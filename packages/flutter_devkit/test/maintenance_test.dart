@@ -1,0 +1,255 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_devkit/src/maintenance.dart';
+import 'package:flutter_devkit/src/project.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+void main() {
+  late Directory root;
+  late Project project;
+  const emptySdkEnvironment = <String, String>{};
+  final gitAvailable = _gitAvailable();
+
+  setUp(() {
+    root = Directory.systemTemp.createTempSync('devkit-maintenance-');
+    project = Project.find(path: root.path);
+  });
+
+  tearDown(() => root.deleteSync(recursive: true));
+
+  File write(String path, String contents, {Directory? inDirectory}) {
+    final base = inDirectory ?? root;
+    return File(p.joinAll([base.path, ...path.split('/')]))
+      ..createSync(recursive: true)
+      ..writeAsStringSync(contents);
+  }
+
+  void git(List<String> args) {
+    final result = Process.runSync(
+      'git',
+      args,
+      workingDirectory: root.path,
+      environment: {
+        for (final entry in Platform.environment.entries)
+          if (!entry.key.toUpperCase().startsWith('GIT_'))
+            entry.key: entry.value,
+        'GIT_CONFIG_NOSYSTEM': '1',
+        'GIT_CONFIG_GLOBAL': Platform.isWindows ? 'NUL' : '/dev/null',
+      },
+      includeParentEnvironment: false,
+    );
+    expect(
+      result.exitCode,
+      0,
+      reason: 'git ${args.join(' ')}: ${result.stderr}',
+    );
+  }
+
+  void init() {
+    git(['init', '-q']);
+    git(['symbolic-ref', 'HEAD', 'refs/heads/main']);
+    git(['config', 'user.email', 'fixture@example.invalid']);
+    git(['config', 'user.name', 'Fixture']);
+    git(['config', 'commit.gpgsign', 'false']);
+  }
+
+  test(
+    'inventories staged, unstaged, renamed and untracked project paths',
+    () async {
+      init();
+      write('packages/app/old name.dart', 'void oldName() {}');
+      write('packages/app/both.dart', 'int value = 0;');
+      write('packages/other/app.dart', 'int outside = 0;');
+      git(['add', '.']);
+      git(['commit', '-qm', 'Fixture baseline']);
+      git(['mv', 'packages/app/old name.dart', 'packages/app/new name.dart']);
+      write('packages/app/both.dart', 'int value = 1;');
+      git(['add', 'packages/app/both.dart']);
+      write('packages/app/both.dart', 'int value = 2;');
+      final oddName = Platform.isWindows ? '-new file.dart' : '-new\nfile.dart';
+      write('packages/app/$oddName', 'void created() {}');
+      write('packages/other/app.dart', 'int outside = 1;');
+      final index = File(p.join(root.path, '.git', 'index'));
+      final indexBefore = index.readAsBytesSync();
+      final selected = Project.find(path: p.join(root.path, 'packages', 'app'));
+      final result = await MaintenanceService(selected).changes();
+      expect(result['status'], 'available');
+      expect(result['branch'], 'main');
+      expect(result['project_prefix'], 'packages/app');
+      expect(result['clean'], isFalse);
+      final list = result['changes']! as List<Map<String, Object?>>;
+      final byPath = {for (final entry in list) entry['path']: entry};
+      expect(
+        byPath.keys,
+        unorderedEquals([
+          'packages/app/new name.dart',
+          'packages/app/both.dart',
+          'packages/app/$oddName',
+        ]),
+      );
+      expect(
+        byPath['packages/app/new name.dart']!['original_path'],
+        'packages/app/old name.dart',
+      );
+      expect(byPath['packages/app/new name.dart']!['index_status'], 'R');
+      expect(byPath['packages/app/both.dart']!['staged'], isTrue);
+      expect(byPath['packages/app/both.dart']!['unstaged'], isTrue);
+      expect(byPath['packages/app/$oddName']!['untracked'], isTrue);
+      expect(byPath['packages/app/$oddName']!['staged'], isFalse);
+      expect(index.readAsBytesSync(), indexBefore);
+    },
+    skip: gitAvailable ? false : 'Git is unavailable.',
+  );
+
+  test('reports clean unborn and detached worktrees', () async {
+    init();
+    var result = await MaintenanceService(project).changes();
+    expect(result['branch'], 'main');
+    expect(result['clean'], isTrue);
+
+    git(['commit', '--allow-empty', '-qm', 'Fixture baseline']);
+    git(['checkout', '--detach', '-q']);
+    result = await MaintenanceService(project).changes();
+    expect(result['status'], 'available');
+    expect(result['branch'], isNull);
+    expect(result['changes'], isEmpty);
+  }, skip: gitAvailable ? false : 'Git is unavailable.');
+
+  test('skips baseline when Git has configured executable filters', () async {
+    init();
+    git(['config', 'filter.fixture.clean', 'untrusted-tool']);
+    final result = await MaintenanceService(project).changes();
+    expect(result['status'], 'unavailable');
+    expect(result['evidence'], contains('executable content filters'));
+    expect(jsonEncode(result), isNot(contains('untrusted-tool')));
+  }, skip: gitAvailable ? false : 'Git is unavailable.');
+
+  test(
+    'records pending SDK and target verification without toolchain',
+    () async {
+      final baseline = await MaintenanceService(
+        project,
+        sdkEnvironment: emptySdkEnvironment,
+      ).upgradePlan(mode: 'safe');
+      expect(baseline['status'], 'partial');
+      expect(baseline['pubspec_present'], isFalse);
+      expect((baseline['sdk']! as Map)['status'], 'unavailable');
+      expect(
+        (baseline['steps']! as List).map((step) => step['id']),
+        containsAll([
+          'select_target',
+          'detect_sdk',
+          'release_evidence',
+          'target_verification',
+        ]),
+      );
+    },
+  );
+
+  test('reads SDK cache, project version pin and platform presence', () async {
+    final sdk = Directory.systemTemp.createTempSync('devkit-sdk-');
+    addTearDown(() => sdk.deleteSync(recursive: true));
+    write(
+      'bin/cache/flutter.version.json',
+      jsonEncode({
+        'frameworkVersion': '3.50.1',
+        'dartSdkVersion': '3.14.0',
+        'frameworkRevision': 'example-revision',
+        'repositoryUrl': 'https://example.invalid/sensitive-metadata',
+      }),
+      inDirectory: sdk,
+    );
+    write(
+      'bin/cache/flutter_tools.stamp',
+      'example-revision:\n',
+      inDirectory: sdk,
+    );
+    write('pubspec.yaml', '''
+name: fixture
+environment:
+  sdk: '>=3.6.0 <4.0.0'
+  flutter: '>=3.30.0'
+''');
+    write('pubspec.lock', 'packages: {}');
+    write('.fvmrc', '{"flutter":"3.50.1"}');
+    Directory(p.join(root.path, 'ios')).createSync();
+    Directory(p.join(root.path, 'web')).createSync();
+
+    final service = MaintenanceService(
+      project,
+      sdkEnvironment: {'FLUTTER_ROOT': sdk.path},
+    );
+    final result = await service.upgradePlan(
+      mode: 'modernize',
+      target: '3.51.0-0.1.pre',
+    );
+    final cached = result['sdk']! as Map;
+    expect(cached['status'], 'cached');
+    expect(cached['flutter_version'], '3.50.1');
+    expect(cached['bundled_dart_version'], '3.14.0');
+    expect(cached['matches_project_version_pin'], isTrue);
+    expect(jsonEncode(result), isNot(contains('sensitive-metadata')));
+    expect(result['target'], '3.51.0-0.1.pre');
+    expect(result['constraints'], {
+      'sdk': '>=3.6.0 <4.0.0',
+      'flutter': '>=3.30.0',
+    });
+    expect(result['lockfile_present'], isTrue);
+    expect((result['platforms']! as List).map((item) => item['platform']), [
+      'ios',
+      'web',
+    ]);
+    expect(
+      (result['platforms']! as List).first['status'],
+      Platform.isMacOS ? 'toolchain_unverified' : 'host_unsupported',
+    );
+    final steps = result['steps']! as List<Map<String, String>>;
+    expect(
+      steps.any(
+        (step) => step['id'] == 'modernizations' && step['kind'] == 'optional',
+      ),
+      isTrue,
+    );
+    expect(steps.every((step) => step['status'] == 'pending'), isTrue);
+
+    final full = await service.upgradePlan(mode: 'full', target: '3.51.0');
+    expect(
+      (full['steps']! as List).map((step) => step['id']),
+      contains('extended_audit'),
+    );
+
+    write(
+      'bin/cache/flutter_tools.stamp',
+      'different-revision:\n',
+      inDirectory: sdk,
+    );
+    final stale = await service.upgradePlan(mode: 'safe', target: '3.51.0');
+    expect((stale['sdk']! as Map)['status'], 'unavailable');
+    expect((stale['sdk']! as Map)['evidence'], contains('disagree'));
+  });
+
+  test('rejects unknown modes and malformed explicit targets', () async {
+    final service = MaintenanceService(
+      project,
+      sdkEnvironment: emptySdkEnvironment,
+    );
+    await expectLater(
+      service.upgradePlan(mode: 'unknown'),
+      throwsFormatException,
+    );
+    await expectLater(
+      service.upgradePlan(mode: 'safe', target: '--force'),
+      throwsFormatException,
+    );
+  });
+}
+
+bool _gitAvailable() {
+  try {
+    return Process.runSync('git', ['--version']).exitCode == 0;
+  } on ProcessException {
+    return false;
+  }
+}

@@ -677,13 +677,20 @@ class ${name}Form extends StatefulWidget {
 
 class _${name}FormState extends State<${name}Form> {
   final _form = GlobalKey<FormState>();
-  final _inputs = <String, Object?>{
-    for (final field in _fields)
-      if (field.defaultValue != null)
-        field.name: field.isNumber ? field.defaultValue.toString() : field.defaultValue,
-  };
+  final _inputs = <String, Object?>{};
   bool _submitting = false;
   String? _feedback;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final field in _fields) {
+      final value = field.defaultValue;
+      if (value != null) {
+        _inputs[field.name] = field.isNumber ? value.toString() : value;
+      }
+    }
+  }
 
   Future<void> _submit() async {
     if (_submitting || !_form.currentState!.validate()) return;
@@ -835,8 +842,12 @@ class _RequestField {
     }
     if (value is String) {
       final length = value.runes.length;
-      if (minLength != null && length < minLength!) return 'Minimum characters: \$minLength.';
-      if (maxLength != null && length > maxLength!) return 'Maximum characters: \$maxLength.';
+      if (minLength != null && length < minLength!) {
+        return 'Minimum characters: \$minLength.';
+      }
+      if (maxLength != null && length > maxLength!) {
+        return 'Maximum characters: \$maxLength.';
+      }
     }
     return null;
   }

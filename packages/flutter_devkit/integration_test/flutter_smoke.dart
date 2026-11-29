@@ -2,7 +2,13 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-Future<void> main() async {
+Future<void> main(List<String> arguments) async {
+  if (arguments.any((argument) => argument != '--build-web')) {
+    throw ArgumentError(
+      'Usage: dart run integration_test/flutter_smoke.dart [--build-web]',
+    );
+  }
+  final buildWeb = arguments.contains('--build-web');
   final repository = File.fromUri(Platform.script).parent.parent;
   final fixtures = Directory(
     p.join(repository.path, 'integration_test', 'fixtures', 'openapi'),
@@ -10,10 +16,21 @@ Future<void> main() async {
   final project = Directory.systemTemp.createTempSync('devkit-flutter-smoke-');
   final flutter = Platform.environment['DEVKIT_TEST_FLUTTER'] ?? 'flutter';
   try {
+    if (buildWeb) {
+      await _run(flutter, [
+        'create',
+        '--no-pub',
+        '--platforms=web',
+        '--project-name',
+        'contract_smoke_fixture',
+        '.',
+      ], project);
+    }
     for (final (source, target) in [
       ('pubspec.yaml.txt', 'pubspec.yaml'),
       ('contract.yaml', 'contract.yaml'),
       ('widget_test.dart.txt', 'test/widget_test.dart'),
+      if (buildWeb) ('main.dart.txt', 'lib/main.dart'),
     ]) {
       final output = File(p.join(project.path, target));
       output.parent.createSync(recursive: true);

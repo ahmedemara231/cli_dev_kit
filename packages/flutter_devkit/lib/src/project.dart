@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
@@ -6,23 +7,48 @@ import 'package:yaml/yaml.dart';
 const configurationFile = 'devkit.yaml';
 
 Map<String, dynamic> readYamlObject(File file) {
-  final value = loadYaml(file.readAsStringSync());
-  if (value is! Map) {
-    throw FormatException('${p.basename(file.path)} must contain a mapping.');
+  const maxBytes = 16 * 1024 * 1024;
+  final name = p.basename(file.path);
+  if (FileSystemEntity.typeSync(file.path, followLinks: false) !=
+      FileSystemEntityType.file) {
+    throw FormatException('Expected a regular document for $name.');
   }
-  return _normalizeYaml(value) as Map<String, dynamic>;
-}
-
-Object? _normalizeYaml(Object? value) {
-  return switch (value) {
-    Map() => <String, dynamic>{
-        for (final entry in value.entries)
-          _yamlKey(entry.key): _normalizeYaml(entry.value),
+  final input = file.openSync();
+  final List<int> bytes;
+  try {
+    bytes = input.readSync(maxBytes + 1);
+  } finally {
+    input.closeSync();
+  }
+  if (bytes.length > maxBytes) {
+    throw FormatException('$name exceeds the document size limit.');
+  }
+  final value = loadYaml(utf8.decode(bytes));
+  if (value is! Map) {
+    throw FormatException('$name must contain a mapping.');
+  }
+  var remaining = 500000;
+  Object? normalize(Object? item, int depth) {
+    if (depth > 96 || remaining-- <= 0) {
+      throw const FormatException(
+        'Expanded document structure exceeds its limit.',
+      );
+    }
+    return switch (item) {
+      Map() => <String, dynamic>{
+        for (final entry in item.entries)
+          _yamlKey(entry.key): normalize(entry.value, depth + 1),
       },
-    List() => [for (final item in value) _normalizeYaml(item)],
-    null || String() || num() || bool() => value,
-    _ => throw const FormatException('Unsupported YAML value.'),
-  };
+      List() => [for (final child in item) normalize(child, depth + 1)],
+      num() when !item.isFinite => throw const FormatException(
+        'Document numbers must be finite.',
+      ),
+      null || String() || num() || bool() => item,
+      _ => throw const FormatException('Unsupported YAML value.'),
+    };
+  }
+
+  return normalize(value, 0) as Map<String, dynamic>;
 }
 
 String _yamlKey(Object? key) {
@@ -37,7 +63,8 @@ final class Project {
     var directory = Directory(path ?? (start ?? Directory.current).path);
     if (!directory.existsSync()) {
       throw FormatException(
-          'Project directory does not exist: ${directory.path}');
+        'Project directory does not exist: ${directory.path}',
+      );
     }
     directory = Directory(directory.resolveSymbolicLinksSync());
     final initial = directory;
@@ -80,12 +107,14 @@ final class Project {
     final config = readYamlObject(file);
     if (config['schema_version'] != 1) {
       throw const FormatException(
-          'Unsupported devkit.yaml schema_version. Expected 1.');
+        'Unsupported devkit.yaml schema_version. Expected 1.',
+      );
     }
     if (config['profile'] is! String ||
         !RegExp(r'^[a-z][a-z0-9_-]*$').hasMatch(config['profile'] as String)) {
       throw const FormatException(
-          'devkit.yaml profile must be a profile identifier.');
+        'devkit.yaml profile must be a profile identifier.',
+      );
     }
     final roots = config['infrastructure_roots'];
     if (roots != null) {
@@ -93,8 +122,10 @@ final class Project {
         resolve(relative);
       }
     }
-    for (final relative
-        in stringList(config['protected_paths'], 'protected_paths')) {
+    for (final relative in stringList(
+      config['protected_paths'],
+      'protected_paths',
+    )) {
       validateRelativePath(relative);
     }
     return config;
@@ -108,13 +139,15 @@ final class Project {
       final type = FileSystemEntity.typeSync(current, followLinks: false);
       if (type == FileSystemEntityType.link) {
         throw FormatException(
-            'Project path crosses a symbolic link: $relative');
+          'Project path crosses a symbolic link: $relative',
+        );
       }
       if (i + 1 < parts.length &&
           type != FileSystemEntityType.directory &&
           type != FileSystemEntityType.notFound) {
         throw FormatException(
-            'A parent of the project path is not a directory: $relative');
+          'A parent of the project path is not a directory: $relative',
+        );
       }
     }
     return current;
@@ -124,7 +157,7 @@ final class Project {
 List<String> validateRelativePath(String relative) {
   final parts = relative.split('/');
   final reserved = RegExp(
-    r'^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)',
+    r'^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)',
     caseSensitive: false,
   );
   if (parts.any(

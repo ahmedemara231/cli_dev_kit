@@ -1,0 +1,188 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_devkit/src/handoff.dart';
+import 'package:flutter_devkit/src/project.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+void main() {
+  late Directory root;
+  late HandoffService handoff;
+
+  File write(String path, String contents) {
+    final file = File(p.joinAll([root.path, ...path.split('/')]));
+    file.parent.createSync(recursive: true);
+    file.writeAsStringSync(contents);
+    return file;
+  }
+
+  List<String> files() =>
+      root
+          .listSync(recursive: true, followLinks: false)
+          .map((entry) => p.relative(entry.path, from: root.path))
+          .toList()
+        ..sort();
+
+  setUp(() {
+    root = Directory.systemTemp.createTempSync('devkit handoff fixture ');
+    handoff = HandoffService(Project.find(path: root.path));
+    write(_specPath, _spec);
+  });
+
+  tearDown(() => root.deleteSync(recursive: true));
+
+  test(
+    'exports requirements and verification work with portable provenance',
+    () {
+      final document = handoff.build('catalog', 'properties');
+      final feature = document['feature']! as Map<String, Object?>;
+      final manifest = document['context_manifest']! as Map<String, Object?>;
+      final resources = manifest['resources']! as List<Map<String, Object?>>;
+
+      expect(document['schema_version'], 1);
+      expect(document['kind'], 'feature_handoff');
+      expect(feature['status'], 'verification_pending');
+      expect(feature['requirements'], ['List properties in München.']);
+      expect(feature['acceptance'], ['Display an empty state.']);
+      expect(feature['unknowns'], ['Which sorting order is approved?']);
+      expect(feature['pending_enhancements'], [
+        {
+          'id': 'adapt_ui',
+          'area': 'ui',
+          'reason': 'Verify the recorded design [Figma link omitted] .',
+          'required_inputs': ['Approved frame from [Figma link omitted]'],
+          'status': 'pending',
+        },
+        {
+          'id': 'review_reference',
+          'area': 'ui',
+          'reason': '[Reference]([Credential-bearing link omitted])',
+          'required_inputs': [],
+          'status': 'pending',
+        },
+      ]);
+      expect(
+        document['verification_checklist'],
+        everyElement(containsPair('status', 'pending')),
+      );
+      expect(resources.single['path'], _specPath);
+      expect(manifest['files_read'], 1);
+      expect(manifest['provider_tokens'], isNull);
+      expect(jsonEncode(document), isNot(contains(root.path)));
+    },
+  );
+
+  test('omits design URLs and auth links without reading unrelated files', () {
+    final config = write('devkit.yaml', 'unused unrelated config marker');
+    final source = write('lib/other.dart', 'unused unrelated source marker');
+    final before = files();
+    final document = handoff.build('catalog', 'properties');
+    final json = jsonEncode(document);
+    final manifest = document['context_manifest']! as Map<String, Object?>;
+
+    expect(json, isNot(contains('figma.com')));
+    expect(json, isNot(contains('figma.site')));
+    expect(json, isNot(contains('design_refs')));
+    expect(json, isNot(contains('sample_user:sample_password')));
+    expect(json, isNot(contains('unused unrelated')));
+    expect(manifest['redacted_figma_links'], 2);
+    expect(manifest['redacted_credential_links'], 1);
+    expect(files(), before);
+    expect(config.readAsStringSync(), 'unused unrelated config marker');
+    expect(source.readAsStringSync(), 'unused unrelated source marker');
+  });
+
+  test('counts exact UTF-8 payload bytes and honors the limit', () {
+    Map<String, Object?> budget(Map<String, Object?> document) {
+      final manifest = document['context_manifest']! as Map<String, Object?>;
+      return manifest['budget']! as Map<String, Object?>;
+    }
+
+    final defaultDocument = handoff.build('catalog', 'properties');
+    final defaultSize = utf8.encode(jsonEncode(defaultDocument)).length;
+    expect(budget(defaultDocument)['payload_bytes'], defaultSize);
+    expect(defaultSize, greaterThan(jsonEncode(defaultDocument).length));
+
+    // Read the payload size again with a four-digit limit. Its metadata can
+    // occupy a different number of bytes than the five-digit default limit.
+    final sizedDocument = handoff.build(
+      'catalog',
+      'properties',
+      maxBytes: 9999,
+    );
+    final limit = budget(sizedDocument)['payload_bytes']! as int;
+    final exact = handoff.build('catalog', 'properties', maxBytes: limit);
+    expect(utf8.encode(jsonEncode(exact)).length, limit);
+    expect(budget(exact)['limit_bytes'], limit);
+    expect(
+      () => handoff.build('catalog', 'properties', maxBytes: limit - 1),
+      throwsA(
+        isA<FormatException>().having(
+          (error) => error.message,
+          'message',
+          allOf(
+            contains('requires $limit UTF-8 bytes'),
+            contains('requirements'),
+          ),
+        ),
+      ),
+    );
+    expect(
+      () => handoff.build('catalog', 'properties', maxBytes: 0),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
+  test('is deterministic and fingerprints changed exported context', () {
+    Object? fingerprint(Map<String, Object?> document) {
+      final manifest = document['context_manifest']! as Map<String, Object?>;
+      final resources = manifest['resources']! as List<Map<String, Object?>>;
+      final fingerprint =
+          resources.single['fingerprint']! as Map<String, Object?>;
+      expect(fingerprint['algorithm'], 'sha256');
+      expect(fingerprint['value'], matches(r'^[a-f0-9]{64}$'));
+      return fingerprint['value'];
+    }
+
+    final original = handoff.build('catalog', 'properties');
+    expect(handoff.build('catalog', 'properties'), original);
+    write(_specPath, _spec.replaceFirst('empty state', 'loading state'));
+    final changed = handoff.build('catalog', 'properties');
+    expect(fingerprint(changed), isNot(fingerprint(original)));
+  });
+
+  test('rejects unknown or invalid scoped feature identity', () {
+    expect(
+      () => handoff.build('catalog', 'missing'),
+      throwsA(isA<FormatException>()),
+    );
+    expect(
+      () => handoff.build('../catalog', 'properties'),
+      throwsA(isA<FormatException>()),
+    );
+  });
+}
+
+const _specPath = '.devkit/features/catalog/properties.yaml';
+const _spec = '''
+schema_version: 1
+scope: catalog
+name: properties
+type: read
+requirements: [List properties in München.]
+acceptance: [Display an empty state.]
+unknowns: [Which sorting order is approved?]
+pending_enhancements:
+  - id: adapt_ui
+    area: ui
+    reason: "Verify the recorded design https://www.figma.com/design/abc123 ."
+    required_inputs:
+      - Approved frame from preview.figma.site/property-preview
+  - id: review_reference
+    area: ui
+    reason: "[Reference](https://sample_user:sample_password@demo.example/frame)"
+design_refs:
+  - url: https://www.figma.com/design/a1b2c3/Property-List?node-id=1-2
+    role: empty_state
+''';

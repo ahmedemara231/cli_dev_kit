@@ -1,0 +1,293 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:yaml/yaml.dart';
+
+import 'generation.dart';
+import 'guidance.dart';
+import 'project.dart';
+
+/// Catalogs declarative profiles installed in the selected project.
+final class ProfileCatalog {
+  ProfileCatalog(this.project);
+
+  final Project project;
+
+  static const _directory = '.devkit/profiles';
+  static final _id = RegExp(r'^[a-z][a-z0-9_-]*$');
+  static const _prereleaseIdentifier =
+      r'(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)';
+  static final _semver = RegExp(
+    r'^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)'
+    '(?:-$_prereleaseIdentifier(?:\\.$_prereleaseIdentifier)*)?'
+    r'(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$',
+  );
+
+  /// Validates a local YAML or JSON manifest and plans an immutable record.
+  Map<String, String> importProfile(String relativeSource) {
+    final source = _regularFile(relativeSource);
+    final Map<String, dynamic> document;
+    try {
+      document = readYamlObject(source);
+    } on YamlException {
+      throw const FormatException('Invalid profile manifest YAML or JSON.');
+    }
+    final manifest = _parse(document);
+    final path = _path(manifest['id'] as String, manifest['version'] as String);
+    project.resolve(path);
+    return {path: '${const JsonEncoder.withIndent('  ').convert(manifest)}\n'};
+  }
+
+  /// Lists installed profiles in lexical identifier and version order.
+  List<Map<String, Object?>> list() {
+    final root = project.resolve(_directory);
+    if (FileSystemEntity.typeSync(root, followLinks: false) ==
+        FileSystemEntityType.notFound) {
+      return [];
+    }
+
+    final entries = <Map<String, Object?>>[];
+    for (final id in _entries(root).where(_id.hasMatch)) {
+      for (final file in _entries(project.resolve('$_directory/$id'))) {
+        if (!file.endsWith('.json')) continue;
+        final version = p.basenameWithoutExtension(file);
+        if (!_semver.hasMatch(version)) continue;
+        final profile = load(id, version);
+        entries.add({
+          'id': id,
+          'version': version,
+          'path': _path(id, version),
+          if (profile.containsKey('description'))
+            'description': profile['description'],
+        });
+      }
+    }
+    return entries;
+  }
+
+  /// Loads and validates a record at the exact requested identifier and version.
+  Map<String, dynamic> load(String id, String version) {
+    final path = _path(_profileId(id), _version(version));
+    final file = _regularFile(path);
+    final manifest = _parse(_readRecord(file));
+    if (manifest['id'] != id || manifest['version'] != version) {
+      throw const FormatException(
+        'Profile identity must match its catalog path.',
+      );
+    }
+    return manifest;
+  }
+
+  /// Applies an explicit local pin to a configuration in memory.
+  ///
+  /// Project generator and rule definitions replace profile definitions of the
+  /// same identifier. Protected paths from both scopes always apply.
+  Map<String, dynamic> effectiveConfig(Map<String, dynamic> projectConfig) {
+    if (!projectConfig.containsKey('profile_version')) return projectConfig;
+    final manifest = load(
+      _profileId(projectConfig['profile']),
+      _version(projectConfig['profile_version']),
+    );
+
+    final generators = <String, dynamic>{
+      ..._generatorMap(manifest['generators']),
+      ..._generatorMap(projectConfig['generators']),
+    };
+    final rules = <String, Map<String, dynamic>>{
+      for (final rule in _ruleList(manifest['rules']))
+        rule['id'] as String: rule,
+      for (final rule in _ruleList(projectConfig['rules']))
+        rule['id'] as String: rule,
+    };
+
+    return {
+      ...projectConfig,
+      'generators': generators,
+      'rules': rules.values.toList(),
+      'protected_paths': [
+        ...stringList(manifest['protected_paths'], 'protected_paths'),
+        ..._protectedPaths(projectConfig['protected_paths']),
+      ],
+    };
+  }
+
+  Map<String, dynamic> _parse(Map<String, dynamic> document) {
+    _checkFields(document, const {
+      'schema_version',
+      'id',
+      'version',
+      'description',
+      'generators',
+      'rules',
+      'protected_paths',
+    }, 'profile manifest');
+    final schema = document['schema_version'];
+    if (schema is! int || schema != 1) {
+      throw const FormatException('Expected profile schema_version: 1.');
+    }
+    final id = _profileId(document['id']);
+    final version = _version(document['version']);
+    final description = document['description'];
+    if (document.containsKey('description') &&
+        (description is! String || description.trim().isEmpty)) {
+      throw const FormatException(
+        'Profile description must be a nonempty string.',
+      );
+    }
+
+    final generators = _generatorMap(document['generators']);
+    for (final definition in generators.values) {
+      if (definition is! Map ||
+          definition.containsKey('template') ||
+          definition['content'] is! String ||
+          (definition['content'] as String).trim().isEmpty) {
+        throw const FormatException(
+          'Installed profile generators require nonempty inline content.',
+        );
+      }
+    }
+    // Reuse the CLI's generator parser. Render-time variables and Dart code are
+    // validated by the generation/write pipeline with the caller's real inputs.
+    GenerationService(project.root, {'profile': id, 'generators': generators});
+
+    final rules = _ruleList(document['rules']);
+    for (final rule in rules) {
+      _validateManifestRule(rule);
+    }
+    return {
+      'schema_version': schema,
+      'id': id,
+      'version': version,
+      if (description != null) 'description': description,
+      'generators': generators,
+      'rules': rules,
+      'protected_paths': _protectedPaths(document['protected_paths']),
+    };
+  }
+
+  List<Map<String, dynamic>> _ruleList(Object? value) {
+    if (value == null) return [];
+    if (value is! List ||
+        value.any((entry) => entry is! Map<String, dynamic>)) {
+      throw const FormatException('Profile rules must be a list of mappings.');
+    }
+    final rules = value.cast<Map<String, dynamic>>();
+    // listRules validates structure and duplicate identifiers without evaluating
+    // rules or inspecting project source.
+    GuidanceService(project.root, {'rules': rules}).listRules();
+    return rules;
+  }
+
+  static void _validateManifestRule(Map<String, dynamic> rule) {
+    const common = {
+      'id',
+      'severity',
+      'enforcement',
+      'description',
+      'scope',
+      'exceptions',
+    };
+    if (rule['enforcement'] != 'deterministic') {
+      _checkFields(rule, common, 'profile rule');
+      return;
+    }
+
+    _checkFields(rule, {...common, 'validator', 'config'}, 'profile rule');
+    final config = rule['config'] as Map;
+    final fields = rule['validator'] == 'file_name_pattern'
+        ? const {'pattern', 'regex', 'target'}
+        : const {'paths'};
+    _checkFields(config, fields, 'profile rule configuration');
+  }
+
+  static List<String> _protectedPaths(Object? value) {
+    final paths = stringList(value, 'protected_paths');
+    for (final path in paths) {
+      validateRelativePath(path);
+    }
+    return paths;
+  }
+
+  static void _checkFields(
+    Map<Object?, Object?> input,
+    Set<String> allowed,
+    String context,
+  ) {
+    if (input.keys.any((key) => !allowed.contains(key))) {
+      throw FormatException('Unsupported fields in $context.');
+    }
+  }
+
+  static Map<String, dynamic> _generatorMap(Object? value) {
+    if (value == null) return {};
+    if (value is! Map || value.keys.any((key) => key is! String)) {
+      throw const FormatException('Profile generators must be a mapping.');
+    }
+    return value.cast<String, dynamic>();
+  }
+
+  static String _profileId(Object? value) {
+    if (value is! String || !_id.hasMatch(value)) {
+      throw const FormatException('Expected a lowercase profile identifier.');
+    }
+    return value;
+  }
+
+  static String _version(Object? value) {
+    if (value is! String || !_semver.hasMatch(value)) {
+      throw const FormatException(
+        'Expected an exact semantic profile version.',
+      );
+    }
+    return value;
+  }
+
+  static String _path(String id, String version) =>
+      '$_directory/$id/$version.json';
+
+  List<String> _entries(String path) {
+    if (FileSystemEntity.typeSync(path, followLinks: false) !=
+        FileSystemEntityType.directory) {
+      throw const FormatException('Expected a profile catalog directory.');
+    }
+    return Directory(path)
+        .listSync(followLinks: false)
+        .map((entry) => p.basename(entry.path))
+        .toList()
+      ..sort();
+  }
+
+  File _regularFile(String relative) {
+    final absolute = project.resolve(relative);
+    if (FileSystemEntity.typeSync(absolute, followLinks: false) !=
+        FileSystemEntityType.file) {
+      throw FormatException('Expected a regular profile file at $relative.');
+    }
+    return File(absolute);
+  }
+
+  static Map<String, dynamic> _readRecord(File file) {
+    // The reviver sees each property before duplicate keys are collapsed.
+    var lostProperties = 0;
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(
+        utf8.decode(file.readAsBytesSync()),
+        reviver: (key, value) {
+          if (key is String) lostProperties++;
+          if (value is Map<String, dynamic>) lostProperties -= value.length;
+          return value;
+        },
+      );
+    } on FormatException {
+      throw const FormatException('Invalid profile record JSON.');
+    }
+    if (decoded is! Map<String, dynamic> || lostProperties != 0) {
+      throw const FormatException(
+        'Expected a profile JSON object with unique keys.',
+      );
+    }
+    return decoded;
+  }
+}

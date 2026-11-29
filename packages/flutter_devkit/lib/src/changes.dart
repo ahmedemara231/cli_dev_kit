@@ -8,7 +8,7 @@ import 'project.dart';
 /// writing. Earlier files remain on disk if a later write fails.
 final class CreateFiles {
   CreateFiles(this.project, {Iterable<String> protectedPaths = const []})
-      : _protected = protectedPaths.map((path) => path.toLowerCase()).toSet();
+    : _protected = protectedPaths.map((path) => path.toLowerCase()).toSet();
 
   final Project project;
   final Set<String> _protected;
@@ -73,7 +73,7 @@ final class CreateFiles {
 
 final class WriteFailure implements Exception {
   WriteFailure(this.path, List<String> created, this.reason)
-      : created = List.unmodifiable(created);
+    : created = List.unmodifiable(created);
 
   final String path;
   final List<String> created;
@@ -85,24 +85,26 @@ Future<Map<String, String>> formatDartFiles(Map<String, String> draft) async {
   if (!files.keys.any((path) => path.endsWith('.dart'))) return files;
   final stage = Directory.systemTemp.createTempSync('devkit-format-');
   try {
-    for (final entry
-        in files.entries.where((entry) => entry.key.endsWith('.dart'))) {
+    for (final entry in files.entries.where(
+      (entry) => entry.key.endsWith('.dart'),
+    )) {
       final parts = validateRelativePath(entry.key);
       final file = File(p.joinAll([stage.path, ...parts]));
       file.parent.createSync(recursive: true);
       file.writeAsStringSync(entry.value);
     }
-    final result = await Process.run(
-      Platform.resolvedExecutable,
-      ['format', stage.path],
-    );
+    final result = await Process.run(Platform.resolvedExecutable, [
+      'format',
+      stage.path,
+    ]);
     if (result.exitCode != 0) {
       throw const FormatException(
-          'Generated Dart could not be formatted. Check the source template.');
+        'Generated Dart could not be formatted. Check the source template.',
+      );
     }
     for (final path in files.keys.where((path) => path.endsWith('.dart'))) {
-      files[path] =
-          File(p.joinAll([stage.path, ...path.split('/')])).readAsStringSync();
+      files[path] = File(p.joinAll([stage.path, ...path.split('/')]))
+          .readAsStringSync();
     }
     return files;
   } finally {

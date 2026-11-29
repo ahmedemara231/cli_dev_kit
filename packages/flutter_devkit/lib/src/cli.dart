@@ -2,15 +2,27 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:args/args.dart';
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
 import 'build_info.dart';
 import 'changes.dart';
+import 'contract_catalog.dart';
 import 'contracts.dart';
+import 'core_snapshots.dart';
+import 'features.dart';
 import 'generation.dart';
 import 'guidance.dart';
+import 'handoff.dart';
+import 'infrastructure.dart';
+import 'localization.dart';
+import 'maintenance.dart';
+import 'mcp.dart';
+import 'profiles.dart';
 import 'project.dart';
+import 'security.dart';
+import 'workflows.dart';
 
 const _usage =
     '''
@@ -19,18 +31,34 @@ DevKit $version
 Usage: devkit [options] <command>
 
 Commands
-  init [--protect PATH] [--core-root PATH]   Initialize project configuration
+  init [--core-root PATH] [--protect PATH]  Initialize project configuration
+       [--profile ID] [--profile-version VERSION]
   doctor                                    Report local tool and project availability
   status                                    Report project configuration state
   config show | validate                    Read or validate devkit.yaml
-  profile list | inspect                    Show bundled and configured profiles
+  profile list | inspect [ID VERSION]      Show bundled and local profile versions
+  profile import FILE                       Import a local versioned profile
   make list | TYPE NAME [--var KEY=VALUE]   List or run local generators
   generator list                            List available generator types
   skill list                                Discover locally configured skills
   rule list | validate                      List or evaluate project rules
   validate [--fast | --deep]                Evaluate rules and report evidence gaps
+  security secrets [--path PATH]            Scan local project files for known secret shapes
+  workflow validate | run FILE              Check or run allowlisted read-only steps
+  feature import FILE | list | pending      Store and inspect local feature requirements
+  feature inspect SCOPE NAME                Read the recorded feature specification
+  feature export SCOPE NAME [--max-bytes N] Build a portable implementation handoff
+  core discover | validate                  Resolve contracts in configured local roots
+  core find SYMBOL                          Find contracts by exact symbol name
+  core index ID | snapshots | diff OLD NEW  Save and compare immutable core snapshots
+  changes                                   Inspect staged, unstaged and untracked files
+  mcp serve                                 Start a scoped read-only MCP stdio server
+  upgrade flutter [--mode MODE] [--to VERSION]
+                                            Produce a read-only upgrade plan
   api import FILE [--name NAME]             Import a local OpenAPI contract
-  api operations CONTRACT                   List imported operations
+  api list | operations CONTRACT            List imported contracts or operations
+  api diff OLD NEW                          Compare stored contract operations
+  l10n audit SOURCE TARGET [TARGET...]      Check Flutter ARB catalog coverage
   api generate KIND NAME --contract CONTRACT --operation ID
                                             Generate a Flutter list or form
 
@@ -58,10 +86,11 @@ final _globalFlags = {
 };
 
 final class DevKitCli {
-  DevKitCli({required this.stdout, required this.stderr});
+  DevKitCli({required this.stdout, required this.stderr, this.input});
 
   final StringSink stdout;
   final StringSink stderr;
+  final Stream<List<int>>? input;
 
   Future<int> run(List<String> arguments) async {
     final json = arguments
@@ -71,7 +100,14 @@ final class DevKitCli {
         '${pid.toRadixString(36)}-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
     late final _Result result;
     try {
-      result = await _dispatch(_parse(arguments));
+      final invocation = _parse(arguments);
+      if (invocation.command.firstOrNull == 'mcp' &&
+          !invocation.options.flag('help') &&
+          !invocation.options.flag('version')) {
+        await _serveMcp(invocation);
+        return 0;
+      }
+      result = await _dispatch(invocation);
     } on YamlException {
       return _write(
         _Result.error(2, 'invalid_yaml', 'Invalid YAML syntax.'),
@@ -115,6 +151,73 @@ final class DevKitCli {
     return _write(result, json, operationId);
   }
 
+  Future<void> _serveMcp(_Invocation invocation) async {
+    _requireCount(invocation.command, 2, 'mcp serve');
+    if (invocation.command[1] != 'serve' ||
+        invocation.options.flag('json') ||
+        invocation.options.flag('dry-run') ||
+        invocation.options.flag('ai-required')) {
+      throw const FormatException('Usage: devkit [--project PATH] mcp serve');
+    }
+    final stream = input;
+    if (stream == null) {
+      throw const FormatException('MCP requires a standard input stream.');
+    }
+    final project = Project.find(path: invocation.options.option('project'));
+    final handoffs = HandoffService(project);
+    const emptySchema = {
+      'type': 'object',
+      'properties': <String, Object?>{},
+      'additionalProperties': false,
+    };
+    const featureSchema = {
+      'type': 'object',
+      'properties': {
+        'scope': {'type': 'string'},
+        'name': {'type': 'string'},
+      },
+      'required': ['scope', 'name'],
+      'additionalProperties': false,
+    };
+    final server = McpServer(
+      tools: const [
+        {
+          'name': 'inspect_project',
+          'description': 'Read DevKit configuration presence and profile for the selected project.',
+          'inputSchema': emptySchema,
+        },
+        {
+          'name': 'get_feature_spec',
+          'description': 'Read portable requirements for one recorded feature.',
+          'inputSchema': featureSchema,
+        },
+        {
+          'name': 'get_pending_tasks',
+          'description': 'Read recorded pending enhancements for one feature.',
+          'inputSchema': featureSchema,
+        },
+      ],
+      call: (name, arguments) async {
+        final config = project.config(required: false);
+        if (name == 'inspect_project') {
+          return {
+            'initialized': config.isNotEmpty,
+            'profile': config['profile'],
+            'schema_version': config['schema_version'],
+          };
+        }
+        final pack = handoffs.build(
+          arguments['scope'] as String,
+          arguments['name'] as String,
+        );
+        final feature = pack['feature'] as Map<String, Object?>;
+        if (name == 'get_feature_spec') return {'feature': feature};
+        return {'enhancements': feature['pending_enhancements']};
+      },
+    );
+    await server.serve(stream, stdout);
+  }
+
   Future<_Result> _dispatch(_Invocation invocation) async {
     final options = invocation.options;
     final command = invocation.command;
@@ -137,7 +240,12 @@ final class DevKitCli {
             verb == 'make' && command.length > 2 ||
             verb == 'api' &&
                 command.length > 1 &&
-                ['import', 'generate'].contains(command[1]))) {
+                ['import', 'generate'].contains(command[1]) ||
+            verb == 'feature' && command.length > 1 && command[1] == 'import' ||
+            verb == 'core' && command.length > 1 && command[1] == 'index' ||
+            verb == 'profile' &&
+                command.length > 1 &&
+                command[1] == 'import')) {
       throw const FormatException(
         '--dry-run requires a supported write command.',
       );
@@ -158,23 +266,11 @@ final class DevKitCli {
           'profile': config['profile'],
         });
       case 'profile':
-        _requireCount(command, 2, 'profile list | inspect');
-        final config = project.config(required: false);
-        final active = config['profile'] as String? ?? 'minimal';
-        if (command[1] == 'list') {
-          return _Result.ok({
-            'profiles': {'minimal', active}.toList(),
-            'active': active,
-          });
-        }
-        if (command[1] == 'inspect') {
-          return _Result.ok({
-            'id': active,
-            'source': active == 'minimal' ? 'built-in' : 'project',
-            'generators': GenerationService(project.root, config).types,
-          });
-        }
-        throw const FormatException('Usage: devkit profile list | inspect');
+        return _profile(
+          project,
+          command.skip(1).toList(),
+          options.flag('dry-run'),
+        );
       case 'make':
         return _make(
           project,
@@ -195,7 +291,7 @@ final class DevKitCli {
         return _Result.ok({
           'skills': GuidanceService(
             project.root,
-            project.config(),
+            _effectiveConfig(project),
           ).listSkills(),
         });
       case 'rule':
@@ -205,7 +301,7 @@ final class DevKitCli {
             return _Result.ok({
               'rules': GuidanceService(
                 project.root,
-                project.config(),
+                _effectiveConfig(project),
               ).listRules(),
             });
           case 'validate':
@@ -215,21 +311,48 @@ final class DevKitCli {
         }
       case 'validate':
         return _validate(project, command.skip(1).toList());
+      case 'security':
+        return _security(project, command.skip(1).toList());
+      case 'l10n':
+        return _localization(project, command.skip(1).toList());
+      case 'workflow':
+        return _workflow(project, command.skip(1).toList());
+      case 'core':
+        return _core(
+          project,
+          command.skip(1).toList(),
+          options.flag('dry-run'),
+        );
+      case 'changes':
+        _requireCount(command, 1, 'changes');
+        final data = await MaintenanceService(project).changes();
+        if (data['status'] != 'available') {
+          return _Result.error(
+            5,
+            'unavailable',
+            'Git change evidence is unavailable.',
+            data,
+          );
+        }
+        return _Result.ok(data);
+      case 'upgrade':
+        return _upgrade(project, command.skip(1).toList());
+      case 'feature':
+        return _feature(
+          project,
+          command.skip(1).toList(),
+          options.flag('dry-run'),
+        );
       case 'api':
         return _api(project, command.skip(1).toList(), options.flag('dry-run'));
       case 'config':
         _requireCount(command, 2, 'config show | validate');
-        final config = project.config();
+        final config = _effectiveConfig(project);
         switch (command[1]) {
           case 'show':
             return _Result.ok({'project': project.path, 'config': config});
           case 'validate':
-            GenerationService(project.root, config).types;
-            GuidanceService(project.root, config).listRules();
-            return _Result.ok({
-              'valid': true,
-              'schema_version': config['schema_version'],
-            });
+            return _validateConfiguration(project, config);
           default:
             throw const FormatException('Usage: devkit config show | validate');
         }
@@ -238,17 +361,87 @@ final class DevKitCli {
     }
   }
 
+  Map<String, dynamic> _effectiveConfig(Project project) =>
+      ProfileCatalog(project).effectiveConfig(project.config());
+
+  _Result _validateConfiguration(Project project, Map<String, dynamic> config) {
+    GenerationService(project.root, config).types;
+    GuidanceService(project.root, config).listRules();
+    return _Result.ok({
+      'valid': true,
+      'schema_version': config['schema_version'],
+    });
+  }
+
+  Future<_Result> _profile(
+    Project project,
+    List<String> arguments,
+    bool dryRun,
+  ) async {
+    const syntax = 'profile list | inspect [ID VERSION] | import FILE';
+    if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
+    final catalog = ProfileCatalog(project);
+    final config = project.config(required: false);
+    final active = config['profile'] as String? ?? 'minimal';
+    switch (arguments.first) {
+      case 'list':
+        _requireCount(arguments, 1, 'profile list');
+        final installed = catalog.list();
+        return _Result.ok({
+          'profiles': {
+            'minimal',
+            active,
+            ...installed.map((profile) => profile['id'] as String),
+          }.toList(),
+          'active': active,
+          'active_version': config['profile_version'],
+          'installed': installed,
+        });
+      case 'inspect':
+        if (arguments.length == 3) {
+          return _Result.ok(catalog.load(arguments[1], arguments[2]));
+        }
+        _requireCount(arguments, 1, syntax);
+        final effective = catalog.effectiveConfig(config);
+        return _Result.ok({
+          'id': active,
+          'version': config['profile_version'],
+          'source': config['profile_version'] != null
+              ? 'catalog'
+              : active == 'minimal'
+              ? 'built-in'
+              : 'project',
+          'generators': GenerationService(project.root, effective).types,
+        });
+      case 'import':
+        _requireCount(arguments, 2, 'profile import FILE');
+        return _apply(
+          project,
+          catalog.effectiveConfig(config),
+          catalog.importProfile(arguments[1]),
+          dryRun,
+        );
+      default:
+        throw const FormatException('Usage: devkit $syntax');
+    }
+  }
+
   _Result _init(Project project, List<String> arguments, ArgResults options) {
     final parser = ArgParser()
       ..addMultiOption('core-root', splitCommas: false)
       ..addMultiOption('protect', splitCommas: false)
-      ..addOption('profile', defaultsTo: 'minimal');
+      ..addOption('profile', defaultsTo: 'minimal')
+      ..addOption('profile-version');
     final local = parser.parse(arguments);
     _requireCount(local.rest, 0, 'init [--core-root PATH] [--protect PATH]');
     final roots = local.multiOption('core-root');
     final profile = local.option('profile')!;
+    final profileVersion = local.option('profile-version');
     if (!RegExp(r'^[a-z][a-z0-9_-]*$').hasMatch(profile)) {
       throw const FormatException('Profile must be a profile identifier.');
+    }
+    if (profileVersion != null) {
+      ProfileCatalog(project).load(profile, profileVersion);
     }
     for (final root in roots) {
       if (!Directory(project.resolve(root)).existsSync()) {
@@ -263,6 +456,7 @@ final class DevKitCli {
     final config = <String, Object>{
       'schema_version': 1,
       'profile': profile,
+      if (profileVersion != null) 'profile_version': profileVersion,
       'infrastructure_roots': roots,
       'protected_paths': protected.toList(),
     };
@@ -284,7 +478,10 @@ final class DevKitCli {
   }
 
   _Result _generatorList(Project project) {
-    final generation = GenerationService(project.root, project.config());
+    final generation = GenerationService(
+      project.root,
+      _effectiveConfig(project),
+    );
     return _Result.ok({'types': generation.types});
   }
 
@@ -311,7 +508,7 @@ final class DevKitCli {
       }
       variables[key] = assignment.substring(separator + 1);
     }
-    final config = project.config();
+    final config = _effectiveConfig(project);
     final files = GenerationService(
       project.root,
       config,
@@ -329,26 +526,34 @@ final class DevKitCli {
     if (deep && local.flag('fast')) {
       throw const FormatException('--fast and --deep are mutually exclusive.');
     }
-    final findings = GuidanceService(project.root, project.config()).validate();
+    final findings = GuidanceService(
+      project.root,
+      _effectiveConfig(project),
+    ).validate();
     final failed = findings.any(
       (item) => item['status'] == 'failed' && item['severity'] == 'error',
     );
     final pending = findings.any(
       (item) => item['status'] == 'pending' && item['severity'] == 'error',
     );
+    final checks = ProjectChecks(project);
+    final syntax = deep ? checks.dartSyntax() : null;
+    final secrets = deep ? checks.secrets() : null;
     final data = {
       'mode': deep ? 'deep' : 'fast',
       'findings': findings,
+      if (deep) 'dart_syntax': syntax,
+      if (deep) 'secret_scan': secrets,
       if (deep)
         'missing_evidence': [
-          'Behavioral and complete project acceptance checks.',
+          'Resolved application analysis, behavioral tests and complete acceptance evidence.',
         ],
     };
-    if (failed) {
+    if (failed || _hasFindings(syntax) || _hasFindings(secrets)) {
       return _Result.error(
         3,
         'validation_failed',
-        'One or more rules failed.',
+        'One or more project checks failed.',
         data,
       );
     }
@@ -363,6 +568,308 @@ final class DevKitCli {
     return _Result.ok(data);
   }
 
+  _Result _localization(Project project, List<String> arguments) {
+    if (arguments.length < 3 || arguments.first != 'audit') {
+      throw const FormatException(
+        'Usage: devkit l10n audit SOURCE TARGET [TARGET...]',
+      );
+    }
+    final data = LocalizationService(project)
+        .audit(arguments[1], arguments.skip(2).toList());
+    return switch (data['status']) {
+      'failed' => _Result.error(
+        3,
+        'validation_failed',
+        'ARB coverage checks failed.',
+        data,
+      ),
+      'review_required' => _Result.error(
+        4,
+        'partial',
+        'ARB findings require review.',
+        data,
+      ),
+      _ => _Result.ok(data),
+    };
+  }
+
+  _Result _security(Project project, List<String> arguments) {
+    const syntax = 'security secrets [--path PATH]';
+    if (arguments.isEmpty || arguments.first != 'secrets') {
+      throw const FormatException('Usage: devkit $syntax');
+    }
+    final local = (ArgParser()..addMultiOption('path', splitCommas: false))
+        .parse(arguments.skip(1).toList());
+    _requireCount(local.rest, 0, syntax);
+    final data = ProjectChecks(project)
+        .secrets(roots: local.multiOption('path'));
+    if (_hasFindings(data)) {
+      return _Result.error(
+        3,
+        'validation_failed',
+        'Potential secrets detected.',
+        data,
+      );
+    }
+    if ((data['skipped'] as List).isNotEmpty) {
+      return _Result.error(
+        4,
+        'partial',
+        'Some paths could not be scanned.',
+        data,
+      );
+    }
+    return _Result.ok(data);
+  }
+
+  Future<_Result> _workflow(Project project, List<String> arguments) async {
+    const syntax = 'workflow validate | run FILE';
+    _requireCount(arguments, 2, syntax);
+    if (!['validate', 'run'].contains(arguments.first)) {
+      throw const FormatException('Usage: devkit $syntax');
+    }
+    const actions = {
+      'config.validate',
+      'rules.validate',
+      'feature.inspect',
+      'security.secrets',
+    };
+    final source = File(project.resolve(arguments[1]));
+    if (!source.existsSync()) {
+      throw const FormatException('Workflow file was not found.');
+    }
+    final plan = WorkflowPlan.fromDocument(
+      readYamlObject(source),
+      allowedActions: actions,
+    );
+    if (arguments.first == 'validate') {
+      return _Result.ok({'steps': plan.orderedIds});
+    }
+    final steps = await plan.run((action, input) async {
+      final _Result result;
+      switch (action) {
+        case 'config.validate':
+          if (input.isNotEmpty) {
+            throw const FormatException('This action takes no input.');
+          }
+          result = _validateConfiguration(project, _effectiveConfig(project));
+        case 'rules.validate':
+          if (input.isNotEmpty) {
+            throw const FormatException('This action takes no input.');
+          }
+          result = _validate(project, ['--fast']);
+        case 'feature.inspect':
+          final scope = input['scope'];
+          final name = input['name'];
+          if (scope is! String || name is! String || input.length != 2) {
+            throw const FormatException('Feature scope and name are required.');
+          }
+          result = _Result.ok(FeatureService(project).inspect(scope, name));
+        case 'security.secrets':
+          if (input.isNotEmpty) {
+            throw const FormatException('This action takes no input.');
+          }
+          result = _security(project, ['secrets']);
+        default:
+          throw const FormatException('Unsupported action.');
+      }
+      return {
+        'status': switch (result.code) {
+          0 => 'ok',
+          4 => 'partial',
+          _ => 'failed',
+        },
+        'data': result.data,
+      };
+    });
+    final data = {'steps': steps};
+    if (steps.any((step) => step['status'] == 'failed')) {
+      return _Result.error(
+        3,
+        'validation_failed',
+        'One or more workflow steps failed.',
+        data,
+      );
+    }
+    if (steps.any((step) => step['status'] != 'ok')) {
+      return _Result.error(
+        4,
+        'partial',
+        'One or more workflow steps remain incomplete.',
+        data,
+      );
+    }
+    return _Result.ok(data);
+  }
+
+  bool _hasFindings(Map<String, Object?>? result) =>
+      (result?['findings'] as List?)?.isNotEmpty ?? false;
+
+  Future<_Result> _feature(
+    Project project,
+    List<String> arguments,
+    bool dryRun,
+  ) async {
+    const syntax = 'feature import FILE | list | inspect SCOPE NAME | pending';
+    if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
+    final config = _effectiveConfig(project);
+    final service = FeatureService(project);
+    switch (arguments.first) {
+      case 'import':
+        _requireCount(arguments, 2, 'feature import FILE');
+        return _apply(
+          project,
+          config,
+          service.importSpec(arguments[1]),
+          dryRun,
+        );
+      case 'list':
+        _requireCount(arguments, 1, 'feature list');
+        return _Result.ok({'features': service.list()});
+      case 'inspect':
+        _requireCount(arguments, 3, 'feature inspect SCOPE NAME');
+        return _Result.ok(service.inspect(arguments[1], arguments[2]));
+      case 'pending':
+        _requireCount(arguments, 1, 'feature pending');
+        return _Result.ok({'enhancements': service.pending()});
+      case 'export':
+        final local = (ArgParser()..addOption('max-bytes', defaultsTo: '32768'))
+            .parse(arguments.skip(1).toList());
+        _requireCount(
+          local.rest,
+          2,
+          'feature export SCOPE NAME [--max-bytes N]',
+        );
+        final limit = int.tryParse(local.option('max-bytes')!);
+        if (limit == null || limit < 1) {
+          throw const FormatException(
+            '--max-bytes must be a positive integer.',
+          );
+        }
+        return _Result.ok(
+          HandoffService(project)
+              .build(local.rest[0], local.rest[1], maxBytes: limit),
+        );
+      default:
+        throw const FormatException('Usage: devkit $syntax');
+    }
+  }
+
+  Future<_Result> _core(
+    Project project,
+    List<String> arguments,
+    bool dryRun,
+  ) async {
+    const syntax =
+        'core discover | validate | find SYMBOL | index ID | snapshots | diff OLD NEW';
+    if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
+    final verb = arguments.first;
+    final snapshots = CoreSnapshots(project);
+    final config = _effectiveConfig(project);
+    switch (verb) {
+      case 'snapshots':
+        _requireCount(arguments, 1, 'core snapshots');
+        return _Result.ok({'ids': snapshots.list()});
+      case 'diff':
+        _requireCount(arguments, 3, 'core diff OLD NEW');
+        return _Result.ok(snapshots.diff(arguments[1], arguments[2]));
+      case 'discover':
+      case 'validate':
+        _requireCount(arguments, 1, syntax);
+      case 'find':
+      case 'index':
+        _requireCount(arguments, 2, syntax);
+      default:
+        throw const FormatException('Usage: devkit $syntax');
+    }
+    final report = await InfrastructureService(project, config).discover();
+    final findings = (report['findings'] as List).cast<Map>();
+    final roles = (report['roles'] as List).cast<Map>();
+    if (verb == 'index') {
+      final id = arguments[1];
+      final result = await _apply(
+        project,
+        config,
+        snapshots.create(id, report),
+        dryRun,
+      );
+      final data = {...result.data, 'snapshot': id, 'findings': findings};
+      if (findings.isNotEmpty) {
+        return _Result.error(
+          4,
+          'partial',
+          'The snapshot contains unresolved infrastructure.',
+          data,
+        );
+      }
+      return _Result.ok(data);
+    }
+    if (verb == 'find') {
+      final symbols = (report['symbols'] as List)
+          .cast<Map>()
+          .where((symbol) => symbol['name'] == arguments[1])
+          .toList();
+      final data = {
+        'symbols': symbols,
+        'findings': findings,
+        'limitations': report['limitations'],
+      };
+      if (findings.isNotEmpty) {
+        return _Result.error(
+          4,
+          'partial',
+          'Some infrastructure could not be resolved.',
+          data,
+        );
+      }
+      return _Result.ok(data);
+    }
+    if (verb == 'validate' &&
+        roles.any((role) => role['status'] != 'resolved')) {
+      return _Result.error(
+        3,
+        'validation_failed',
+        'One or more infrastructure roles did not resolve.',
+        report,
+      );
+    }
+    if (findings.isNotEmpty) {
+      return _Result.error(
+        4,
+        'partial',
+        'Some infrastructure could not be resolved.',
+        report,
+      );
+    }
+    return _Result.ok(report);
+  }
+
+  Future<_Result> _upgrade(Project project, List<String> arguments) async {
+    const syntax =
+        'upgrade flutter [--mode safe|modernize|full] [--to VERSION]';
+    if (arguments.isEmpty || arguments.first != 'flutter') {
+      throw const FormatException('Usage: devkit $syntax');
+    }
+    final local =
+        (ArgParser()
+              ..addOption(
+                'mode',
+                allowed: ['safe', 'modernize', 'full'],
+                defaultsTo: 'safe',
+              )
+              ..addOption('to'))
+            .parse(arguments.skip(1).toList());
+    _requireCount(local.rest, 0, syntax);
+    final data = await MaintenanceService(project)
+        .upgradePlan(mode: local.option('mode')!, target: local.option('to'));
+    return _Result.error(
+      4,
+      'partial',
+      'Compatibility evidence is pending. The upgrade plan is read-only.',
+      data,
+    );
+  }
+
   Future<_Result> _api(
     Project project,
     List<String> arguments,
@@ -370,24 +877,44 @@ final class DevKitCli {
   ) async {
     const syntax = 'api import FILE | operations CONTRACT | generate KIND NAME';
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
-    final config = project.config();
+    final config = _effectiveConfig(project);
     final rest = arguments.skip(1).toList();
+    final catalog = ContractCatalog(project);
     switch (arguments.first) {
+      case 'list':
+        _requireCount(rest, 0, 'api list');
+        return _Result.ok({'contracts': catalog.list()});
+      case 'diff':
+        _requireCount(rest, 2, 'api diff OLD NEW');
+        final data = catalog.diff(rest[0], rest[1]);
+        if (data['review_required'] == true) {
+          return _Result.error(
+            4,
+            'partial',
+            'Contract changes need compatibility review.',
+            data,
+          );
+        }
+        return _Result.ok(data);
       case 'import':
         final local = (ArgParser()..addOption('name')).parse(rest);
         _requireCount(local.rest, 1, 'api import FILE [--name NAME]');
         final source = local.rest.single;
-        final name = _identifier(
-          local.option('name') ?? p.basenameWithoutExtension(source),
-        );
+        final name = local.option('name') ?? p.basenameWithoutExtension(source);
+        final destination = ContractCatalog.pathFor(name);
         final file = File(project.resolve(source));
-        if (!file.existsSync())
+        if (!file.existsSync()) {
           throw const FormatException('OpenAPI source file was not found.');
+        }
         final document = readYamlObject(file);
+        if (secretFindings(jsonEncode(document), source).isNotEmpty) {
+          throw const FormatException(
+            'Remove credential-shaped values from the contract before import.',
+          );
+        }
         final operations = ContractService(document).operations();
         final changes = await _apply(project, config, {
-          _contractPath(name): const JsonEncoder.withIndent('  ')
-              .convert(document),
+          destination: const JsonEncoder.withIndent('  ').convert(document),
         }, dryRun);
         return _Result.ok({
           ...changes.data,
@@ -396,7 +923,7 @@ final class DevKitCli {
         });
       case 'operations':
         _requireCount(rest, 1, 'api operations CONTRACT');
-        final service = _loadContract(project, rest.single);
+        final service = catalog.load(rest.single);
         return _Result.ok({
           'contract': rest.single,
           'operations': service.operations(),
@@ -428,34 +955,18 @@ final class DevKitCli {
             'A Flutter SDK dependency is required for UI generation.',
           );
         }
-        final files = _loadContract(project, contract).render(
-          operation,
-          local.rest[1],
-          kind: local.rest[0],
-          useMaterialUi: dependencies.containsKey('material_ui'),
-        );
+        final files = catalog
+            .load(contract)
+            .render(
+              operation,
+              local.rest[1],
+              kind: local.rest[0],
+              useMaterialUi: dependencies.containsKey('material_ui'),
+            );
         return _apply(project, config, files, dryRun);
       default:
         throw const FormatException('Usage: devkit $syntax');
     }
-  }
-
-  ContractService _loadContract(Project project, String name) {
-    final path = _contractPath(_identifier(name));
-    final file = File(project.resolve(path));
-    if (!file.existsSync()) {
-      throw FormatException('Unknown imported contract: $name');
-    }
-    return ContractService(readYamlObject(file));
-  }
-
-  String _contractPath(String name) => '.devkit/contracts/$name.json';
-
-  String _identifier(String value) {
-    if (!RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(value)) {
-      throw const FormatException('Expected a lower_snake_case identifier.');
-    }
-    return value;
   }
 
   Future<_Result> _apply(
@@ -480,6 +991,10 @@ final class DevKitCli {
       'project': project.path,
       'dry_run': dryRun,
       'files': paths,
+      'sha256': {
+        for (final path in paths)
+          path: sha256.convert(utf8.encode(formatted[path]!)).toString(),
+      },
     });
   }
 

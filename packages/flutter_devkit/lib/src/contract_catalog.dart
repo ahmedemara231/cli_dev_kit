@@ -1,0 +1,382 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+
+import 'contracts.dart';
+import 'project.dart';
+
+/// Lists and compares project-owned OpenAPI documents without network access.
+final class ContractCatalog {
+  ContractCatalog(this._project);
+
+  static const _directory = '.devkit/contracts';
+  static final _validId = RegExp(r'^[a-z][a-z0-9_]*$');
+
+  final Project _project;
+
+  static String pathFor(String id) {
+    if (!_validId.hasMatch(id)) {
+      throw const FormatException('Expected a lowercase contract identifier.');
+    }
+    final path = '$_directory/$id.json';
+    validateRelativePath(path);
+    return path;
+  }
+
+  /// Lists sorted identifiers of regular JSON files in the catalog.
+  ///
+  /// Documents are parsed and checked on [load] or [diff].
+  List<String> list() {
+    final path = _project.resolve(_directory);
+    final type = FileSystemEntity.typeSync(path, followLinks: false);
+    if (type == FileSystemEntityType.notFound) return [];
+    if (type != FileSystemEntityType.directory) {
+      throw const FormatException('The contract catalog must be a directory.');
+    }
+    final ids = <String>[];
+    for (final entry in Directory(path).listSync(followLinks: false)) {
+      if (entry is! File || p.extension(entry.path) != '.json') continue;
+      final id = p.basenameWithoutExtension(entry.path);
+      try {
+        pathFor(id);
+      } on FormatException {
+        continue;
+      }
+      ids.add(id);
+    }
+    return ids..sort();
+  }
+
+  ContractService load(String id) => _load(id).service;
+
+  /// Compares exact method and path pairs and follows reachable local refs.
+  ///
+  /// Map key ordering is ignored. Array ordering, references, and extension
+  /// values are structural input. Only document-local JSON pointers are
+  /// resolved. External, scoped, and dynamic references require human review.
+  Map<String, Object?> diff(String before, String after) {
+    final previous = _load(before);
+    final current = _load(after);
+    final previousOperations = _snapshot(previous);
+    final currentOperations = _snapshot(current);
+    final keys =
+        {...previousOperations.keys, ...currentOperations.keys}.toList()
+          ..sort((a, b) {
+            final difference = a.path.compareTo(b.path);
+            return difference != 0 ? difference : a.method.compareTo(b.method);
+          });
+
+    final added = <Map<String, Object?>>[];
+    final removed = <Map<String, Object?>>[];
+    final changed = <Map<String, Object?>>[];
+    final unresolved = <Map<String, Object?>>[];
+    var unchanged = 0;
+    for (final key in keys) {
+      final old = previousOperations[key];
+      final next = currentOperations[key];
+      final oldUnresolved = old?.unresolvedReferences ?? 0;
+      final nextUnresolved = next?.unresolvedReferences ?? 0;
+      if (oldUnresolved != 0 || nextUnresolved != 0) {
+        unresolved.add({
+          'method': key.method,
+          'path': key.path,
+          'before': oldUnresolved,
+          'after': nextUnresolved,
+        });
+      }
+      if (old == null) {
+        added.add(next!.summary);
+      } else if (next == null) {
+        removed.add(old.summary);
+      } else {
+        final fields = _changedKeys(old.structure, next.structure);
+        if (fields.isEmpty) {
+          unchanged++;
+        } else {
+          final oldStatuses = old.summary['responses'] as List<String>;
+          final nextStatuses = next.summary['responses'] as List<String>;
+          changed.add({
+            'method': key.method,
+            'path': key.path,
+            'before': old.summary,
+            'after': next.summary,
+            'changed_fields': fields,
+            'added_statuses': [
+              for (final code in nextStatuses)
+                if (!oldStatuses.contains(code)) code,
+            ],
+            'removed_statuses': [
+              for (final code in oldStatuses)
+                if (!nextStatuses.contains(code)) code,
+            ],
+            'potential_breaking': fields.any(
+              (field) => !_metadataFields.contains(field),
+            ),
+          });
+        }
+      }
+    }
+
+    final metadata = [
+      for (final key in ['info', 'openapi'])
+        if (_canonical(previous.document[key]) !=
+            _canonical(current.document[key]))
+          key,
+    ];
+    final potentialBreaking =
+        metadata.contains('openapi') ||
+        removed.isNotEmpty ||
+        changed.any((operation) => operation['potential_breaking'] == true);
+    return {
+      'before': before,
+      'after': after,
+      'added': added,
+      'removed': removed,
+      'changed': changed,
+      'unchanged': unchanged,
+      'metadata_changes': metadata,
+      'unresolved_references': unresolved,
+      'potential_breaking': potentialBreaking,
+      'review_required': potentialBreaking || unresolved.isNotEmpty,
+    };
+  }
+
+  _StoredContract _load(String id) {
+    final path = _project.resolve(pathFor(id));
+    if (FileSystemEntity.typeSync(path, followLinks: false) !=
+        FileSystemEntityType.file) {
+      throw FormatException('Unknown imported contract: $id.');
+    }
+
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(
+        File(path).readAsStringSync(),
+        reviver: (_, value) {
+          if (value is num && !value.isFinite) {
+            throw const FormatException(
+              'Number is outside the supported range.',
+            );
+          }
+          return value;
+        },
+      );
+    } on FormatException {
+      throw FormatException('Imported contract $id must contain valid JSON.');
+    }
+    if (decoded is! Map<String, dynamic>) {
+      throw FormatException('Imported contract $id must contain an object.');
+    }
+    final service = ContractService(decoded);
+    return _StoredContract(decoded, service, service.operations());
+  }
+}
+
+typedef _OperationKey = ({String method, String path});
+
+final class _StoredContract {
+  const _StoredContract(this.document, this.service, this.operations);
+
+  final Map<String, dynamic> document;
+  final ContractService service;
+  final List<Map<String, Object?>> operations;
+}
+
+final class _OperationSnapshot {
+  const _OperationSnapshot(
+    this.summary,
+    this.structure,
+    this.unresolvedReferences,
+  );
+
+  final Map<String, Object?> summary;
+  final Map<String, String> structure;
+  final int unresolvedReferences;
+}
+
+const _metadataFields = {
+  'operation.summary',
+  'operation.description',
+  'operation.tags',
+  'operation.externalDocs',
+  'operation.deprecated',
+  'path_item.summary',
+  'path_item.description',
+};
+
+const _methods = {
+  'get',
+  'put',
+  'post',
+  'delete',
+  'options',
+  'head',
+  'patch',
+  'trace',
+};
+
+Map<_OperationKey, _OperationSnapshot> _snapshot(_StoredContract contract) {
+  final paths = contract.document['paths'] as Map<String, dynamic>;
+  final resolver = _FragmentResolver(contract.document);
+  return {
+    for (final summary in contract.operations)
+      (method: summary['method'] as String, path: summary['path'] as String):
+          _snapshotOperation(summary, paths, resolver),
+  };
+}
+
+_OperationSnapshot _snapshotOperation(
+  Map<String, Object?> summary,
+  Map<String, dynamic> paths,
+  _FragmentResolver resolver,
+) {
+  final path = resolver.pathItem(paths[summary['path']]);
+  final method = (summary['method'] as String).toLowerCase();
+  final operation = path[method] as Map<String, dynamic>;
+  final security = operation.containsKey('security')
+      ? operation['security']
+      : resolver.document['security'];
+  final schemes = resolver.securitySchemes(security);
+  final servers = operation.containsKey('servers')
+      ? operation['servers']
+      : path['servers'] ?? resolver.document['servers'];
+  final values = <String, Object?>{
+    for (final entry in operation.entries)
+      'operation.${entry.key}': entry.value,
+    for (final entry in path.entries)
+      if (!_methods.contains(entry.key)) 'path_item.${entry.key}': entry.value,
+    'effective_security': security,
+    'effective_servers': servers,
+    'security_schemes': schemes,
+  };
+  final refs = resolver.collect(values);
+  return _OperationSnapshot(summary, {
+    for (final entry in values.entries) entry.key: _canonical(entry.value),
+    'referenced_definitions': _canonical(refs.targets),
+  }, refs.unresolved + schemes.values.where((scheme) => scheme == null).length);
+}
+
+List<String> _changedKeys(
+  Map<String, String> before,
+  Map<String, String> after,
+) => {
+  ...before.keys,
+  ...after.keys,
+}.where((key) => before[key] != after[key]).toList()..sort();
+
+String _canonical(Object? value) => jsonEncode(_ordered(value));
+
+Object? _ordered(Object? value) {
+  if (value is Map<String, dynamic>) {
+    return {
+      for (final key in value.keys.toList()..sort()) key: _ordered(value[key]),
+    };
+  }
+  if (value is List) return value.map(_ordered).toList();
+  return value;
+}
+
+final class _FragmentResolver {
+  const _FragmentResolver(this.document);
+
+  final Map<String, dynamic> document;
+
+  Map<String, dynamic> pathItem(Object? initial) {
+    // The service already validates Path Item references during inventory.
+    var route = initial as Map<String, dynamic>;
+    while (route.containsKey(r'$ref')) {
+      route = _target(route[r'$ref'] as String)!.value as Map<String, dynamic>;
+    }
+    return route;
+  }
+
+  Map<String, Object?> securitySchemes(Object? requirements) {
+    if (requirements is! List) return {};
+    final components = document['components'];
+    final schemes = components is Map ? components['securitySchemes'] : null;
+    return {
+      for (final requirement in requirements.whereType<Map<String, dynamic>>())
+        for (final name in requirement.keys)
+          name: schemes is Map ? schemes[name] : null,
+    };
+  }
+
+  ({Map<String, Object?> targets, int unresolved}) collect(
+    Map<String, Object?> values,
+  ) {
+    final pending = <({Object? value, bool unknownScope})>[
+      (value: values, unknownScope: false),
+    ];
+    final targets = <String, Object?>{};
+    final accessed = <({String keyword, String value, bool unknownScope})>{};
+    var unresolved = 0;
+    while (pending.isNotEmpty) {
+      final item = pending.removeLast();
+      final current = item.value;
+      if (current is List) {
+        pending.addAll(
+          current.map(
+            (value) => (value: value, unknownScope: item.unknownScope),
+          ),
+        );
+      }
+      if (current is! Map<String, dynamic>) continue;
+      final unknownScope = item.unknownScope || current[r'$id'] is String;
+      pending.addAll(
+        current.values.map(
+          (value) => (value: value, unknownScope: unknownScope),
+        ),
+      );
+      for (final keyword in const [r'$ref', r'$dynamicRef', r'$recursiveRef']) {
+        final reference = current[keyword];
+        if (reference is! String ||
+            !accessed.add((
+              keyword: keyword,
+              value: reference,
+              unknownScope: unknownScope,
+            ))) {
+          continue;
+        }
+        final target = keyword == r'$ref' && !unknownScope
+            ? _target(reference)
+            : null;
+        if (target == null) {
+          unresolved++;
+        } else if (!targets.containsKey(target.pointer)) {
+          targets[target.pointer] = target.value;
+          pending.add((value: target.value, unknownScope: false));
+        }
+      }
+    }
+    return (targets: targets, unresolved: unresolved);
+  }
+
+  ({String pointer, Object? value})? _target(String reference) {
+    if (!reference.startsWith('#/')) return null;
+    final String pointer;
+    try {
+      pointer = Uri.decodeComponent(reference.substring(1));
+    } on ArgumentError {
+      return null;
+    } on FormatException {
+      return null;
+    }
+    Object? target = document;
+    for (final segment in pointer.substring(1).split('/')) {
+      if (RegExp(r'~(?:[^01]|$)').hasMatch(segment)) return null;
+      final key = segment.replaceAll('~1', '/').replaceAll('~0', '~');
+      if (target is Map<String, dynamic> && target.containsKey(key)) {
+        target = target[key];
+      } else if (target is List &&
+          RegExp(r'^(?:0|[1-9][0-9]*)$').hasMatch(key)) {
+        final index = int.tryParse(key);
+        if (index == null || index >= target.length) return null;
+        target = target[index];
+      } else {
+        return null;
+      }
+    }
+    return (pointer: pointer, value: target);
+  }
+}

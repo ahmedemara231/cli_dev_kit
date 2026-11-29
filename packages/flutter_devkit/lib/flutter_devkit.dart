@@ -1,6 +1,21 @@
-/// Core project discovery and create-only file changes for Flutter DevKit.
+/// Local discovery, generation, inspection and verification services for
+/// Flutter and Dart projects.
 library;
 
 export 'src/build_info.dart' show version;
 export 'src/changes.dart' show CreateFiles, WriteFailure;
+export 'src/contract_catalog.dart' show ContractCatalog;
+export 'src/contracts.dart' show ContractService;
+export 'src/core_snapshots.dart' show CoreSnapshots;
+export 'src/features.dart' show FeatureService;
+export 'src/generation.dart' show GenerationService;
+export 'src/guidance.dart' show GuidanceService;
+export 'src/handoff.dart' show HandoffService;
+export 'src/infrastructure.dart' show InfrastructureService;
+export 'src/localization.dart' show LocalizationService;
+export 'src/maintenance.dart' show MaintenanceService;
+export 'src/mcp.dart' show McpServer, McpToolCall;
+export 'src/profiles.dart' show ProfileCatalog;
 export 'src/project.dart' show Project;
+export 'src/security.dart' show ProjectChecks;
+export 'src/workflows.dart' show WorkflowPlan;

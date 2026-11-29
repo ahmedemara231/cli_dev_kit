@@ -1,0 +1,194 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_devkit/src/cli.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+void main() {
+  late Directory directory;
+
+  setUp(() => directory = Directory.systemTemp.createTempSync('devkit-flow-'));
+  tearDown(() => directory.deleteSync(recursive: true));
+
+  File write(String relative, String contents) {
+    final file = File(p.joinAll([directory.path, ...relative.split('/')]));
+    file.parent.createSync(recursive: true);
+    return file..writeAsStringSync(contents);
+  }
+
+  Future<Map<String, dynamic>> cli(List<String> command, int expected) async {
+    final output = StringBuffer();
+    final errors = StringBuffer();
+    final code = await DevKitCli(stdout: output, stderr: errors).run([
+      '--project',
+      directory.path,
+      '--json',
+      '--offline',
+      '--no-ai',
+      ...command,
+    ]);
+    expect(errors.toString(), isEmpty);
+    final document = jsonDecode(output.toString()) as Map<String, dynamic>;
+    expect(code, expected, reason: document.toString());
+    expect(document['exit_code'], expected);
+    return document['data'] as Map<String, dynamic>;
+  }
+
+  test(
+    'custom profile generates only allowed files and respects dry-run',
+    () async {
+      write('devkit.yaml', '''
+schema_version: 1
+profile: vertical_slice
+infrastructure_roots: [lib/shared]
+generators:
+  command_receipt:
+    content: 'final class {{class_name}}Receipt {}'
+    output: 'lib/commands/{{name}}'
+    naming: '{{name}}_receipt.dart'
+  blocked:
+    content: 'final class {{class_name}} {}'
+    output: lib/shared
+    naming: '{{name}}.dart'
+''');
+      final preview = await cli([
+        'make',
+        'command_receipt',
+        'logout',
+        '--dry-run',
+      ], 0);
+      const target = 'lib/commands/logout/logout_receipt.dart';
+      final file = File(p.joinAll([directory.path, ...target.split('/')]));
+      expect(preview['files'], [target]);
+      expect(file.existsSync(), isFalse);
+      final written = await cli(['make', 'command_receipt', 'logout'], 0);
+      expect(written['sha256'], preview['sha256']);
+      expect(file.readAsStringSync(), contains('class LogoutReceipt'));
+      await cli(['make', 'model', 'user'], 2);
+      await cli(['make', 'blocked', 'protected'], 2);
+      await cli(['make', 'command_receipt', 'logout'], 2);
+      expect(file.readAsStringSync(), contains('class LogoutReceipt'));
+    },
+  );
+
+  test(
+    'uses a pinned local profile without dropping its path protections',
+    () async {
+      write('profile.yaml', '''
+schema_version: 1
+id: custom
+version: 1.0.0
+protected_paths: [lib/core]
+generators:
+  receipt:
+    content: 'final class {{class_name}}Receipt {}'
+    output: lib/receipts
+    naming: '{{name}}.dart'
+  collision:
+    content: 'final class {{class_name}} {}'
+    output: lib/core
+    naming: '{{name}}.dart'
+''');
+      await cli(['profile', 'import', 'profile.yaml', '--dry-run'], 0);
+      expect((await cli(['profile', 'list'], 0))['installed'], isEmpty);
+      await cli(['profile', 'import', 'profile.yaml'], 0);
+      await cli([
+        'init',
+        '--profile',
+        'custom',
+        '--profile-version',
+        '1.0.0',
+      ], 0);
+      expect((await cli(['profile', 'inspect'], 0))['source'], 'catalog');
+      await cli(['make', 'receipt', 'payment'], 0);
+      await cli(['make', 'collision', 'payment'], 2);
+      expect(
+        File(p.join(directory.path, 'lib', 'core', 'payment.dart'))
+            .existsSync(),
+        isFalse,
+      );
+    },
+  );
+
+  test('records and exports scoped requirements with no design link', () async {
+    await cli(['init'], 0);
+    write('inventory.yaml', '''
+schema_version: 1
+scope: catalog
+name: inventory
+type: read
+requirements: [List the inventory.]
+acceptance: [Show an empty state when there are no items.]
+unknowns: [Confirm caching requirements.]
+design_refs:
+  - url: https://www.figma.com/design/abc/Example?node-id=1-2
+    role: list
+pending_enhancements:
+  - id: design_review
+    area: ui
+    reason: Review reference frame.
+''');
+    await cli(['feature', 'import', 'inventory.yaml', '--dry-run'], 0);
+    expect((await cli(['feature', 'list'], 0))['features'], isEmpty);
+    await cli(['feature', 'import', 'inventory.yaml'], 0);
+    expect(
+      (await cli(['feature', 'pending'], 0))['enhancements'],
+      hasLength(1),
+    );
+    final handoff = await cli(['feature', 'export', 'catalog', 'inventory'], 0);
+    expect(handoff['kind'], 'feature_handoff');
+    expect(jsonEncode(handoff), isNot(contains('figma.com')));
+    expect(jsonEncode(handoff), contains('Confirm caching requirements'));
+    await cli([
+      'feature',
+      'export',
+      'catalog',
+      'inventory',
+      '--max-bytes',
+      '1',
+    ], 2);
+  });
+
+  test(
+    'workflow runs independent work and reports skipped dependents',
+    () async {
+      write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+rules:
+  - id: DOC-001
+    severity: error
+    enforcement: manual
+    description: Review the user-facing behavior.
+''');
+      write('review.yaml', '''
+schema_version: 1
+steps:
+  - id: review
+    action: rules.validate
+  - id: dependent
+    action: security.secrets
+    depends_on: [review]
+  - id: config
+    action: config.validate
+''');
+      expect((await cli(['workflow', 'validate', 'review.yaml'], 0))['steps'], [
+        'review',
+        'dependent',
+        'config',
+      ]);
+      final results = await cli(['workflow', 'run', 'review.yaml'], 4);
+      final steps = (results['steps'] as List).cast<Map>();
+      expect(steps.map((step) => step['status']), ['partial', 'skipped', 'ok']);
+    },
+  );
+
+  test('deep validation reports parsing errors and remains partial without evidence', () async {
+    await cli(['init'], 0);
+    await cli(['validate', '--deep'], 4);
+    write('lib/invalid.dart', 'void main( {\n');
+    final result = await cli(['validate', '--deep'], 3);
+    expect((result['dart_syntax'] as Map)['findings'], isNotEmpty);
+  });
+}

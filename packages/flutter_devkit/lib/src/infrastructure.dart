@@ -1,0 +1,408 @@
+import 'dart:io';
+
+import 'package:analyzer/dart/analysis/analysis_context_collection.dart';
+import 'package:analyzer/dart/analysis/results.dart';
+import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/dart/element/element.dart';
+import 'package:analyzer/diagnostic/diagnostic.dart';
+import 'package:path/path.dart' as p;
+
+import 'project.dart';
+
+/// Resolves declaration signatures from the project's configured core roots.
+final class InfrastructureService {
+  InfrastructureService(this.project, this.config);
+
+  final Project project;
+  final Map<String, dynamic> config;
+
+  Future<Map<String, Object?>> discover() async {
+    final selectors = _roleSelectors(config['infrastructure_roles']);
+    final roots = stringList(
+      config['infrastructure_roots'],
+      'infrastructure_roots',
+    ).toSet().toList()..sort();
+    final findings = <Map<String, Object?>>[];
+    final files = <String>{};
+    for (final root in roots) {
+      final directory = Directory(project.resolve(root));
+      if (directory.existsSync()) {
+        files.addAll(_dartFiles(directory));
+      } else {
+        findings.add({'source': root, 'status': 'missing_root'});
+      }
+    }
+
+    final symbols = <Map<String, Object?>>[];
+    if (files.isNotEmpty) {
+      final barrels = <String>{
+        for (final directory
+            in files.map(_packageLib).whereType<String>().toSet())
+          ..._dartFiles(Directory(directory), recursive: false),
+      };
+      final collection = AnalysisContextCollection(
+        includedPaths: [
+          ...{...files, ...barrels},
+        ]..sort(),
+      );
+      try {
+        final resolved = <String, ResolvedUnitResult>{};
+        final candidates = {...files, ...barrels}.toList()..sort();
+        for (final file in candidates) {
+          final source = _relative(file);
+          final session = collection.contextFor(file).currentSession;
+          final parsed = session.getParsedUnit(project.resolve(source));
+          if (parsed is! ParsedUnitResult) {
+            findings.add({'source': source, 'status': 'unresolved'});
+            continue;
+          }
+          if (!_localFileDirectives(file, parsed.unit)) {
+            findings.add({
+              'source': source,
+              'status': 'out_of_scope_directive',
+            });
+            continue;
+          }
+          final unit = await session.getResolvedUnit(file);
+          if (unit is! ResolvedUnitResult || !unit.exists) {
+            findings.add({'source': source, 'status': 'unresolved'});
+            continue;
+          }
+          final errors = unit.diagnostics.where(
+            (error) => error.severity == Severity.error,
+          );
+          if (errors.isNotEmpty) {
+            final codes =
+                errors
+                    .map((error) => error.diagnosticCode.lowerCaseName)
+                    .toSet()
+                    .toList()
+                  ..sort();
+            findings.add({
+              'source': source,
+              'status': 'analysis_errors',
+              'codes': codes,
+            });
+            continue;
+          }
+          resolved[file] = unit;
+        }
+        final publicLibraries = [
+          for (final barrel in barrels)
+            if (resolved[barrel] case final unit? when unit.isLibrary)
+              if (_publicPackageLibrary(unit.libraryElement))
+                unit.libraryElement,
+        ];
+        for (final file in files.toList()..sort()) {
+          final unit = resolved[file];
+          if (unit == null) continue;
+          final ownLibrary = unit.libraryElement;
+          final librarySource = ownLibrary.firstFragment.source.fullName;
+          if (!p.isWithin(project.path, librarySource)) {
+            findings.add({
+              'source': _relative(file),
+              'status': 'out_of_scope_library',
+            });
+            continue;
+          }
+          final imports = {
+            for (final imported in unit.libraryFragment.importedLibraries)
+              if (imported.uri.scheme == 'package' ||
+                  imported.uri.scheme == 'dart')
+                imported.uri.toString(),
+          }.toList()..sort();
+          final libraries = {
+            ...publicLibraries,
+            if (_publicPackageLibrary(ownLibrary)) ownLibrary,
+          };
+          final libraryUri = ownLibrary.uri.scheme == 'package'
+              ? ownLibrary.uri.toString()
+              : 'project:${_relative(librarySource)}';
+          for (final declaration in _declarations(unit.libraryFragment)) {
+            if (!declaration.isPublic ||
+                declaration.lookupName == null ||
+                declaration.firstFragment.libraryFragment?.source.fullName !=
+                    file) {
+              continue;
+            }
+            final uris = <String>{
+              for (final candidate in libraries)
+                if (_exports(candidate, declaration)) candidate.uri.toString(),
+            }.toList()..sort();
+            symbols.add({
+              ..._signature(declaration),
+              'id': '$libraryUri#${declaration.lookupName}',
+              'library_uri': libraryUri,
+              'package': ownLibrary.uri.scheme == 'package'
+                  ? ownLibrary.uri.pathSegments.first
+                  : null,
+              'source': _relative(file),
+              'line': unit.lineInfo
+                  .getLocation(declaration.firstFragment.offset)
+                  .lineNumber,
+              'import_uris': uris,
+              'visibility': 'public_declaration',
+              'protected': true,
+              'library_dependencies': imports,
+            });
+          }
+        }
+      } finally {
+        await collection.dispose();
+      }
+    }
+
+    symbols.sort((a, b) => (a['id'] as String).compareTo(b['id'] as String));
+    return {
+      'roots': roots,
+      'symbols': symbols,
+      'roles': [
+        for (final selector in selectors) _matchRole(selector, symbols),
+      ],
+      'findings': findings,
+      'limitations': [
+        'Only declarations in configured local roots are indexed.',
+        'Analysis uses the active Dart SDK and the existing project package configuration.',
+        'Internal libraries require a verified export through a top-level lib Dart file.',
+        'Inventory covers declared members and import dependencies. Usage, inherited members, and contract compatibility are pending.',
+      ],
+    };
+  }
+
+  bool _localFileDirectives(String file, CompilationUnit unit) {
+    for (final directive in unit.directives) {
+      final literals = [
+        if (directive is UriBasedDirective) directive.uri,
+        if (directive is NamespaceDirective)
+          for (final configuration in directive.configurations)
+            configuration.uri,
+        if (directive is PartOfDirective && directive.uri != null)
+          directive.uri!,
+      ];
+      for (final literal in literals) {
+        final value = literal.stringValue;
+        if (value == null) continue;
+        final uri = Uri.tryParse(value);
+        if (uri == null) return false;
+        if (uri.hasAuthority || uri.hasQuery || uri.hasFragment) {
+          return false;
+        }
+        if (uri.scheme == 'package' || uri.scheme == 'dart') {
+          if (uri.pathSegments.any((part) => part == '..' || part == '.')) {
+            return false;
+          }
+          continue;
+        }
+        if (uri.hasScheme) return false;
+        try {
+          final relative = uri.toFilePath(windows: Platform.isWindows);
+          if (p.isAbsolute(relative)) return false;
+          final path = p.normalize(p.join(p.dirname(file), relative));
+          if (!p.isWithin(project.path, path)) return false;
+          project.resolve(_relative(path));
+        } on FormatException {
+          return false;
+        } on UnsupportedError {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  Iterable<String> _dartFiles(
+    Directory directory, {
+    bool recursive = true,
+  }) sync* {
+    for (final entity in directory.listSync(followLinks: false)) {
+      if (entity is File && p.extension(entity.path) == '.dart') {
+        yield entity.path;
+      } else if (recursive &&
+          entity is Directory &&
+          !p.basename(entity.path).startsWith('.') &&
+          p.basename(entity.path) != 'build') {
+        yield* _dartFiles(entity);
+      }
+    }
+  }
+
+  String? _packageLib(String file) {
+    var directory = p.dirname(file);
+    while (directory == project.path || p.isWithin(project.path, directory)) {
+      final lib = p.join(directory, 'lib');
+      final pubspec = p.join(directory, 'pubspec.yaml');
+      if (p.isWithin(lib, file) &&
+          FileSystemEntity.typeSync(pubspec, followLinks: false) ==
+              FileSystemEntityType.file) {
+        return lib;
+      }
+      if (directory == project.path) break;
+      directory = p.dirname(directory);
+    }
+    return null;
+  }
+
+  String _relative(String file) =>
+      p.split(p.relative(file, from: project.path)).join('/');
+}
+
+bool _publicPackageLibrary(LibraryElement library) =>
+    library.uri.scheme == 'package' &&
+    library.uri.pathSegments.length >= 2 &&
+    library.uri.pathSegments[1] != 'src';
+
+bool _exports(LibraryElement library, Element declaration) {
+  final key = declaration.lookupName;
+  if (key == null) return false;
+  final target = library.exportNamespace.get2(key)?.baseElement;
+  if (target == declaration.baseElement) return true;
+  return declaration is PropertyInducingElement &&
+      target != null &&
+      target == declaration.getter?.baseElement;
+}
+
+Iterable<Element> _declarations(LibraryFragment unit) => [
+  for (final declaration in [
+    ...unit.classes,
+    ...unit.enums,
+    ...unit.mixins,
+    ...unit.extensions,
+    ...unit.extensionTypes,
+    ...unit.functions,
+    ...unit.topLevelVariables.where((item) => item.element.isOriginDeclaration),
+    ...unit.getters.where((item) => !item.element.variable.isOriginDeclaration),
+    ...unit.setters.where((item) => !item.element.variable.isOriginDeclaration),
+    ...unit.typeAliases,
+  ])
+    declaration.element,
+];
+
+Map<String, Object?> _signature(Element element) => {
+  'name': element.displayName.isEmpty ? element.name : element.displayName,
+  'kind': element.kind.name.toLowerCase(),
+  'documented': element.documentationComment != null,
+  if (element is TypeParameterizedElement)
+    'type_parameters': [
+      for (final parameter in element.typeParameters)
+        {
+          'name': parameter.name,
+          if (parameter.bound case final bound?)
+            'bound': bound.getDisplayString(),
+        },
+    ],
+  if (element is ExecutableElement) ...{
+    'return_type': element.returnType.getDisplayString(),
+    if (element.returnType.alias case final alias?)
+      'return_type_alias': alias.element.name,
+    'parameters': [
+      for (final parameter in element.formalParameters)
+        {
+          'name': parameter.name,
+          'type': parameter.type.getDisplayString(),
+          if (parameter.type.alias case final alias?)
+            'type_alias': alias.element.name,
+          'named': parameter.isNamed,
+          'required': parameter.isRequired,
+          'has_default': parameter.hasDefaultValue,
+        },
+    ],
+    'static': element.isStatic,
+  },
+  if (element is VariableElement) ...{
+    'type': element.type.getDisplayString(),
+    if (element.type.alias case final alias?) 'type_alias': alias.element.name,
+    'static': element.isStatic,
+    'writable': !element.isFinal && !element.isConst,
+  },
+  if (element is TypeAliasElement)
+    'type': element.aliasedType.getDisplayString(),
+  if (element is InterfaceElement) ...{
+    if (element.supertype case final supertype?)
+      'supertype': supertype.getDisplayString(),
+    'interfaces': [
+      for (final interface in element.interfaces) interface.getDisplayString(),
+    ],
+    'mixins': [for (final mixin in element.mixins) mixin.getDisplayString()],
+    'constructors': _publicSignatures(element.constructors),
+  },
+  if (element is InstanceElement) ...{
+    'methods': _publicSignatures(element.methods),
+    'fields': _publicSignatures(
+      element.fields.where((field) => !field.isOriginGetterSetter),
+    ),
+    'getters': _publicSignatures(
+      element.getters.where((getter) => getter.variable.isOriginGetterSetter),
+    ),
+    'setters': _publicSignatures(
+      element.setters.where((setter) => setter.variable.isOriginGetterSetter),
+    ),
+  },
+};
+
+List<Map<String, Object?>> _publicSignatures(Iterable<Element> members) {
+  final sorted = members.where((member) => member.isPublic).toList()
+    ..sort((a, b) => (a.lookupName ?? '').compareTo(b.lookupName ?? ''));
+  return sorted.map(_signature).toList();
+}
+
+typedef _RoleSelector = ({String role, String symbol, String? libraryUri});
+
+List<_RoleSelector> _roleSelectors(Object? raw) {
+  if (raw == null) return [];
+  if (raw is! Map) {
+    throw const FormatException('infrastructure_roles must be an object.');
+  }
+  final selectors = <_RoleSelector>[];
+  for (final entry in raw.entries) {
+    final role = entry.key;
+    final value = entry.value;
+    if (role is! String ||
+        role.trim().isEmpty ||
+        value is! Map ||
+        value['symbol'] is! String ||
+        (value['symbol'] as String).trim().isEmpty ||
+        (value.containsKey('library_uri') &&
+            (value['library_uri'] is! String ||
+                (value['library_uri'] as String).trim().isEmpty))) {
+      throw const FormatException(
+        'Each infrastructure role requires a symbol and may specify a library_uri.',
+      );
+    }
+    if (value.keys.any((key) => key != 'symbol' && key != 'library_uri')) {
+      throw FormatException('Unsupported infrastructure role field: $role.');
+    }
+    selectors.add((
+      role: role,
+      symbol: value['symbol'] as String,
+      libraryUri: value['library_uri'] as String?,
+    ));
+  }
+  return selectors..sort((a, b) => a.role.compareTo(b.role));
+}
+
+Map<String, Object?> _matchRole(
+  _RoleSelector selector,
+  List<Map<String, Object?>> symbols,
+) {
+  final matches = symbols.where((symbol) {
+    final imports = symbol['import_uris'] as List<String>;
+    return symbol['name'] == selector.symbol &&
+        (selector.libraryUri == null ||
+            symbol['library_uri'] == selector.libraryUri ||
+            imports.contains(selector.libraryUri));
+  }).toList();
+  final status = switch (matches.length) {
+    0 => 'missing',
+    1 when (matches.single['import_uris'] as List<String>).isEmpty =>
+      'not_importable',
+    1 => 'resolved',
+    _ => 'ambiguous',
+  };
+  return {
+    'role': selector.role,
+    'symbol': selector.symbol,
+    'status': status,
+    'candidates': [for (final candidate in matches) candidate['id']],
+    if (status == 'resolved') 'contract_id': matches.single['id'],
+  };
+}

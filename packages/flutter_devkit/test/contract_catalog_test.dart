@@ -1,0 +1,333 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_devkit/src/contract_catalog.dart';
+import 'package:flutter_devkit/src/project.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+Map<String, Object?> _openApi(
+  Map<String, Object?> paths, {
+  Map<String, Object?> extras = const {},
+}) => {
+  'openapi': '3.1.0',
+  'info': {'title': 'Demo', 'version': '1'},
+  'paths': paths,
+  ...extras,
+};
+
+Map<String, Object?> _operation({
+  String? id,
+  List<String> statuses = const ['200'],
+  Map<String, Object?> extras = const {},
+}) => {
+  if (id != null) 'operationId': id,
+  'responses': {
+    for (final code in statuses) code: {'description': 'HTTP $code'},
+  },
+  ...extras,
+};
+
+List<Map<String, Object?>> _operations(Map<String, Object?> diff, String key) =>
+    diff[key] as List<Map<String, Object?>>;
+
+void main() {
+  late Directory root;
+  late ContractCatalog catalog;
+
+  File stored(String id) =>
+      File(p.join(root.path, ContractCatalog.pathFor(id)));
+
+  void save(String id, Map<String, Object?> data) {
+    stored(id)
+      ..createSync(recursive: true)
+      ..writeAsStringSync(jsonEncode(data));
+  }
+
+  setUp(() {
+    root = Directory.systemTemp.createTempSync('devkit_contract_catalog_');
+    catalog = ContractCatalog(Project.find(path: root.path));
+  });
+
+  tearDown(() => root.deleteSync(recursive: true));
+
+  test(
+    'lists only sorted regular catalog files whose identifiers are valid',
+    () {
+      expect(catalog.list(), isEmpty);
+      save('zeta', _openApi({}));
+      save('alpha', _openApi({}));
+      final folder = stored('alpha').parent.path;
+      File(p.join(folder, 'Upper.json')).createSync();
+      File(p.join(folder, 'notes.yaml')).createSync();
+      File(p.join(folder, 'bad.name.json')).createSync();
+      Directory(p.join(folder, 'nested.json')).createSync();
+      File(p.join(folder, 'broken.json')).writeAsStringSync('{');
+
+      expect(catalog.list(), ['alpha', 'broken', 'zeta']);
+      expect(() => catalog.load('broken'), throwsFormatException);
+    },
+  );
+
+  test('validates local JSON structure and loads indexed operations', () {
+    save(
+      'alpha',
+      _openApi({
+        '/items': {'get': _operation(id: 'listItems')},
+      }),
+    );
+    expect(catalog.load('alpha').operations().single['id'], 'listItems');
+    final unreadable = stored('alpha');
+    unreadable.writeAsStringSync('[]');
+    expect(() => catalog.load('alpha'), throwsFormatException);
+    unreadable.writeAsStringSync(
+      '{"openapi":"3.1.0","paths":{},"x-n":1e999999}',
+    );
+    expect(() => catalog.load('alpha'), throwsFormatException);
+    expect(() => catalog.load('missing'), throwsFormatException);
+    for (final id in ['../outside', r'a\outside', 'Name', 'nul']) {
+      expect(() => catalog.load(id), throwsFormatException, reason: id);
+    }
+  });
+
+  test('rejects symlinked files and catalog directories', () {
+    save('regular', _openApi({}));
+    Link(stored('linked').path).createSync(stored('regular').path);
+    expect(catalog.list(), ['regular']);
+    expect(() => catalog.load('linked'), throwsFormatException);
+
+    final folder = stored('regular').parent;
+    final target = folder.renameSync(p.join(root.path, 'target'));
+    Link(folder.path).createSync(target.path);
+    expect(catalog.list, throwsFormatException);
+    expect(() => catalog.load('regular'), throwsFormatException);
+  }, skip: Platform.isWindows);
+
+  test('matches operations without operation IDs by exact method and path', () {
+    save(
+      'before',
+      _openApi({
+        '/items': {'get': _operation()},
+        '/gone': {
+          'delete': _operation(statuses: ['204']),
+        },
+      }),
+    );
+    save(
+      'after',
+      _openApi({
+        '/items': {
+          'get': _operation(),
+          'put': _operation(statuses: ['201']),
+        },
+      }),
+    );
+    final diff = catalog.diff('before', 'after');
+    final added = _operations(diff, 'added').single;
+    expect(added['method'], 'PUT');
+    expect(added['path'], '/items');
+    expect(added['id'], isNull);
+    final removed = _operations(diff, 'removed').single;
+    expect(removed['method'], 'DELETE');
+    expect(removed['path'], '/gone');
+    expect(diff['unchanged'], 1);
+    expect(diff['potential_breaking'], isTrue);
+    expect(diff['review_required'], isTrue);
+  });
+
+  test(
+    'reports operation ID, request body presence, and response status changes',
+    () {
+      save(
+        'before',
+        _openApi({
+          '/items': {
+            'post': _operation(id: 'create', statuses: ['200', '400']),
+          },
+        }),
+      );
+      save(
+        'after',
+        _openApi({
+          '/items': {
+            'post': _operation(
+              id: 'createItem',
+              statuses: ['201', '400'],
+              extras: {
+                'requestBody': {'description': 'Input'},
+              },
+            ),
+          },
+        }),
+      );
+      final change = _operations(
+        catalog.diff('before', 'after'),
+        'changed',
+      ).single;
+      expect(change['changed_fields'], [
+        'operation.operationId',
+        'operation.requestBody',
+        'operation.responses',
+      ]);
+      expect(change['added_statuses'], ['201']);
+      expect(change['removed_statuses'], ['200']);
+      expect((change['before'] as Map)['requestBody'], isFalse);
+      expect((change['after'] as Map)['requestBody'], isTrue);
+      expect(change['potential_breaking'], isTrue);
+    },
+  );
+
+  test(
+    'ignores map key ordering and treats description changes as metadata',
+    () {
+      save(
+        'before',
+        _openApi({
+          '/items': {
+            'get': _operation(
+              statuses: ['200', '400'],
+              extras: {
+                'description': 'Old description',
+                'tags': ['one', 'two'],
+              },
+            ),
+          },
+        }),
+      );
+      save(
+        'after',
+        _openApi(
+          {
+            '/items': {
+              'get': _operation(
+                statuses: ['400', '200'],
+                extras: {
+                  'tags': ['one', 'two'],
+                  'description': 'New description',
+                },
+              ),
+            },
+          },
+          extras: {
+            'info': {'title': 'Renamed demo', 'version': '1'},
+          },
+        ),
+      );
+      final diff = catalog.diff('before', 'after');
+      expect(diff['metadata_changes'], ['info']);
+      final change = _operations(diff, 'changed').single;
+      expect(change['changed_fields'], ['operation.description']);
+      expect(change['added_statuses'], isEmpty);
+      expect(change['removed_statuses'], isEmpty);
+      expect(diff['potential_breaking'], isFalse);
+      expect(diff['review_required'], isFalse);
+    },
+  );
+
+  test('follows recursive local references and ignores unused components', () {
+    Map<String, Object?> spec(String type, String unrelated) => _openApi(
+      {
+        '/items': {r'$ref': '#/components/pathItems/Items'},
+      },
+      extras: {
+        'components': {
+          'pathItems': {
+            'Items': {
+              'get': _operation(
+                extras: {
+                  'responses': {
+                    '200': {r'$ref': '#/components/responses/Result'},
+                  },
+                },
+              ),
+            },
+          },
+          'responses': {
+            'Result': {
+              'content': {
+                'application/json': {
+                  'schema': {r'$ref': '#/components/schemas/Tree~1Node'},
+                },
+              },
+            },
+          },
+          'schemas': {
+            'Tree/Node': {
+              'type': 'object',
+              'properties': {
+                'child': {r'$ref': '#/components/schemas/Tree~1Node'},
+                'value': {r'$ref': '#/components/schemas/Value'},
+              },
+            },
+            'Value': {'type': type},
+            'Unused': {'type': unrelated},
+          },
+        },
+      },
+    );
+
+    save('before', spec('integer', 'number'));
+    save('ignored', spec('integer', 'boolean'));
+    save('after', spec('string', 'number'));
+    expect(catalog.diff('before', 'ignored')['unchanged'], 1);
+    final diff = catalog.diff('before', 'after');
+    expect(diff['unresolved_references'], isEmpty);
+    expect(_operations(diff, 'changed').single['changed_fields'], [
+      'referenced_definitions',
+    ]);
+    expect(diff['potential_breaking'], isTrue);
+  });
+
+  test('reports unresolved references without publishing URL values', () {
+    Map<String, Object?> spec() => _openApi({
+      '/items': {
+        'get': _operation(
+          extras: {
+            'responses': {
+              '200': {r'$ref': 'https://example.invalid/spec?private=example'},
+              '400': {r'$ref': '#/components/responses/Missing'},
+              '401': {r'$ref': '#/components/responses/%'},
+            },
+          },
+        ),
+      },
+    });
+    save('before', spec());
+    save('after', spec());
+    final diff = catalog.diff('before', 'after');
+    expect(diff['unresolved_references'], [
+      {'method': 'GET', 'path': '/items', 'before': 3, 'after': 3},
+    ]);
+    expect(diff['unchanged'], 1);
+    expect(diff['review_required'], isTrue);
+    expect(jsonEncode(diff), isNot(contains('private=example')));
+  });
+
+  test('reports inherited security scheme changes only where in use', () {
+    Map<String, Object?> spec(String header) => _openApi(
+      {
+        '/anonymous': {
+          'get': _operation(extras: {'security': []}),
+        },
+        '/private': {'get': _operation()},
+      },
+      extras: {
+        'security': [
+          {'key': []},
+        ],
+        'components': {
+          'securitySchemes': {
+            'key': {'type': 'apiKey', 'in': 'header', 'name': header},
+          },
+        },
+      },
+    );
+    save('before', spec('Origin-Key'));
+    save('after', spec('New-Key'));
+    final diff = catalog.diff('before', 'after');
+    expect(diff['unchanged'], 1);
+    final change = _operations(diff, 'changed').single;
+    expect(change['path'], '/private');
+    expect(change['changed_fields'], ['security_schemes']);
+  });
+}

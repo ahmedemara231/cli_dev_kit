@@ -9,7 +9,7 @@ import 'package:yaml/yaml.dart';
 /// rules. External scripts and human review remain outside this service.
 class GuidanceService {
   GuidanceService(Directory root, this.config)
-      : _root = root.resolveSymbolicLinksSync();
+    : _root = root.resolveSymbolicLinksSync();
 
   final String _root;
   final Map<String, dynamic> config;
@@ -22,8 +22,9 @@ class GuidanceService {
     if (config.containsKey('skills')) {
       for (final path in _strings(config['skills'], 'skills')) {
         _checkRelative(path);
-        final manifest =
-            p.posix.basename(path) == 'SKILL.md' ? path : '$path/SKILL.md';
+        final manifest = p.posix.basename(path) == 'SKILL.md'
+            ? path
+            : '$path/SKILL.md';
         if (_type(manifest) != FileSystemEntityType.file) {
           throw FormatException('Missing regular skill manifest at $manifest.');
         }
@@ -88,8 +89,10 @@ class GuidanceService {
     final description = _text(fields['description'], 'description in $path');
     if (name.runes.length > 64 ||
         name != name.toLowerCase() ||
-        !RegExp(r'^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$', unicode: true)
-            .hasMatch(name) ||
+        !RegExp(
+          r'^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$',
+          unicode: true,
+        ).hasMatch(name) ||
         name != p.posix.basename(p.posix.dirname(path))) {
       throw FormatException(
         'Skill name in $path must match its directory and use up to 64 '
@@ -98,7 +101,8 @@ class GuidanceService {
     }
     if (description.runes.length > 1024) {
       throw FormatException(
-          'Skill description in $path exceeds 1024 characters.');
+        'Skill description in $path exceeds 1024 characters.',
+      );
     }
     final result = <String, Object?>{
       'name': name,
@@ -113,7 +117,8 @@ class GuidanceService {
         }
         if (key == 'compatibility' && value.runes.length > 500) {
           throw FormatException(
-              'Compatibility in $path exceeds 500 characters.');
+            'Compatibility in $path exceeds 500 characters.',
+          );
         }
         result[key] = value;
       }
@@ -121,8 +126,9 @@ class GuidanceService {
     if (fields.containsKey('metadata')) {
       final metadata = fields['metadata'];
       if (metadata is! Map ||
-          metadata.entries
-              .any((entry) => entry.key is! String || entry.value is! String)) {
+          metadata.entries.any(
+            (entry) => entry.key is! String || entry.value is! String,
+          )) {
         throw FormatException('metadata in $path must be a string mapping.');
       }
       result['metadata'] = Map<String, String>.from(metadata);
@@ -132,18 +138,19 @@ class GuidanceService {
 
   /// Returns validated entries from the project's top-level rules list.
   List<Map<String, Object?>> listRules() => [
-        for (final rule in _rules()) rule.details,
-      ];
+    for (final rule in _rules()) rule.details,
+  ];
 
   /// Evaluates deterministic rules and reports unresolved review requirements.
   /// A naming rule with no matching source files stays pending.
   List<Map<String, Object?>> validate() => [
-        for (final rule in _rules()) ..._evaluate(rule),
-      ];
+    for (final rule in _rules()) ..._evaluate(rule),
+  ];
 
   List<_Rule> _rules() {
-    final entries =
-        config.containsKey('rules') ? config['rules'] : const <Object?>[];
+    final entries = config.containsKey('rules')
+        ? config['rules']
+        : const <Object?>[];
     if (entries is! List) throw const FormatException('rules must be a list.');
     final seen = <String>{};
     final rules = <_Rule>[];
@@ -204,14 +211,15 @@ class GuidanceService {
           final regex = options['regex'];
           if ((pattern == null) == (regex == null)) {
             throw FormatException(
-                '$id requires exactly one of pattern or regex.');
+              '$id requires exactly one of pattern or regex.',
+            );
           }
           final source = pattern == null
               ? _text(regex, '$id regex')
               : _text(pattern, '$id pattern')
-                  .split('{name}')
-                  .map(RegExp.escape)
-                  .join(r'[a-z][a-z0-9]*(?:_[a-z0-9]+)*');
+                    .split('{name}')
+                    .map(RegExp.escape)
+                    .join(r'[a-z][a-z0-9]*(?:_[a-z0-9]+)*');
           final target = options.containsKey('target')
               ? _text(options['target'], '$id target')
               : null;
@@ -232,7 +240,8 @@ class GuidanceService {
             );
           } on FormatException catch (error) {
             throw FormatException(
-                'Invalid file name expression in $id: ${error.message}');
+              'Invalid file name expression in $id: ${error.message}',
+            );
           }
         case 'required_paths':
         case 'forbidden_paths':
@@ -244,7 +253,8 @@ class GuidanceService {
           rules.add(_Rule(details, scope, exceptions, paths: paths));
         default:
           throw FormatException(
-              'Unsupported deterministic validator "$validator" in $id.');
+            'Unsupported deterministic validator "$validator" in $id.',
+          );
       }
     }
     return rules;
@@ -262,23 +272,25 @@ class GuidanceService {
       case 'file_name_pattern':
         if (rule.scope.isEmpty && rule.target != null) {
           return [
-            rule.finding('pending',
-                'Define the file scope for target "${rule.target}".'),
+            rule.finding(
+              'pending',
+              'Define the file scope for target "${rule.target}".',
+            ),
           ];
         }
-        final source =
-            rule.scope.isEmpty ? [_glob('lib/**/*.dart')] : rule.scope;
+        final source = rule.scope.isEmpty
+            ? [_glob('lib/**/*.dart')]
+            : rule.scope;
         final candidates = {
           for (final scope in source)
             for (final entry in _matchingPaths(scope).entries)
               if (entry.value == FileSystemEntityType.file &&
                   rule.includes(entry.key))
                 entry.key,
-        }.toList()
-          ..sort();
+        }.toList()..sort();
         if (candidates.isEmpty) {
           return [
-            rule.finding('pending', 'No regular files matched the rule scope.')
+            rule.finding('pending', 'No regular files matched the rule scope.'),
           ];
         }
         final expression = rule.namePattern!;
@@ -286,15 +298,21 @@ class GuidanceService {
         for (final path in candidates) {
           final fileName = p.posix.basename(path);
           if (expression.matchAsPrefix(fileName)?.end != fileName.length) {
-            findings.add(rule.finding(
-                'failed', 'File name does not match the rule.',
-                path: path));
+            findings.add(
+              rule.finding(
+                'failed',
+                'File name does not match the rule.',
+                path: path,
+              ),
+            );
           }
         }
         return findings.isEmpty
             ? [
-                rule.finding('passed',
-                    'Matched file names for ${candidates.length} file(s).')
+                rule.finding(
+                  'passed',
+                  'Matched file names for ${candidates.length} file(s).',
+                ),
               ]
             : findings;
       case 'required_paths':
@@ -307,21 +325,27 @@ class GuidanceService {
           }
           checked++;
           final exists = _matchingPaths(selector).entries.any(
-                (entry) =>
-                    (entry.value == FileSystemEntityType.file ||
-                        entry.value == FileSystemEntityType.directory) &&
-                    rule.includes(entry.key),
-              );
+            (entry) =>
+                (entry.value == FileSystemEntityType.file ||
+                    entry.value == FileSystemEntityType.directory) &&
+                rule.includes(entry.key),
+          );
           if (!exists) {
-            findings.add(rule.finding('failed',
+            findings.add(
+              rule.finding(
+                'failed',
                 'No regular file or directory matches the required path.',
-                path: selector.pattern));
+                path: selector.pattern,
+              ),
+            );
           }
         }
         if (checked == 0) {
           return [
             rule.finding(
-                'pending', 'All required paths are outside the rule scope.')
+              'pending',
+              'All required paths are outside the rule scope.',
+            ),
           ];
         }
         return findings.isEmpty
@@ -331,13 +355,12 @@ class GuidanceService {
         final matches = {
           for (final selector in rule.paths)
             ..._matchingPaths(selector).keys.where(rule.includes),
-        }.toList()
-          ..sort();
+        }.toList()..sort();
         return matches.isEmpty
             ? [rule.finding('passed', 'No forbidden paths found in scope.')]
             : [
                 for (final path in matches)
-                  rule.finding('failed', 'Forbidden path exists.', path: path)
+                  rule.finding('failed', 'Forbidden path exists.', path: path),
               ];
       default:
         throw StateError('A rule was evaluated before validator parsing.');
@@ -362,8 +385,9 @@ class GuidanceService {
       return {};
     }
     final maxDepth = segments.length - wildcard;
-    final recursive =
-        segments.skip(wildcard).any((segment) => segment.contains('**'));
+    final recursive = segments
+        .skip(wildcard)
+        .any((segment) => segment.contains('**'));
     final directories = <(String, int)>[(prefix, 0)];
     final matches = <String, FileSystemEntityType>{};
     while (directories.isNotEmpty) {
@@ -372,8 +396,9 @@ class GuidanceService {
           _type(parent) != FileSystemEntityType.directory) {
         continue;
       }
-      for (final entity
-          in Directory(_resolve(parent)).listSync(followLinks: false)) {
+      for (final entity in Directory(
+        _resolve(parent),
+      ).listSync(followLinks: false)) {
         final basename = p.basename(entity.path);
         final path = parent.isEmpty ? basename : '$parent/$basename';
         final type = FileSystemEntity.typeSync(entity.path, followLinks: false);
@@ -430,7 +455,7 @@ class GuidanceService {
       throw FormatException('$id $field must specify at least one path.');
     }
     return [
-      for (final pattern in patterns) _glob(pattern, matchOnly: matchOnly)
+      for (final pattern in patterns) _glob(pattern, matchOnly: matchOnly),
     ];
   }
 
@@ -441,19 +466,25 @@ class GuidanceService {
         _wildcard.hasMatch(segments.first) &&
         (segments.length > 1 || segments.first.contains('**'))) {
       throw FormatException(
-          'Recursive path selectors require a project directory: $pattern.');
+        'Recursive path selectors require a project directory: $pattern.',
+      );
     }
     return Glob(pattern, context: p.posix);
   }
 
   static void _checkRelative(String value) {
     if (value.contains(RegExp(r'[:\\\x00]')) ||
-        value.split('/').any((segment) =>
-            segment.isEmpty ||
-            segment.endsWith(' ') ||
-            segment.endsWith('.'))) {
+        value
+            .split('/')
+            .any(
+              (segment) =>
+                  segment.isEmpty ||
+                  segment.endsWith(' ') ||
+                  segment.endsWith('.'),
+            )) {
       throw FormatException(
-          'Expected a normalized project-relative path: $value.');
+        'Expected a normalized project-relative path: $value.',
+      );
     }
   }
 }
@@ -479,13 +510,15 @@ class _Rule {
       (scope.isEmpty || scope.any((glob) => glob.matches(path))) &&
       !exceptions.any((glob) => glob.matches(path));
 
-  Map<String, Object?> finding(String status, String evidence,
-          {String? path}) =>
-      {
-        'id': details['id'],
-        'severity': details['severity'],
-        'status': status,
-        'evidence': evidence,
-        if (path != null) 'path': path,
-      };
+  Map<String, Object?> finding(
+    String status,
+    String evidence, {
+    String? path,
+  }) => {
+    'id': details['id'],
+    'severity': details['severity'],
+    'status': status,
+    'evidence': evidence,
+    if (path != null) 'path': path,
+  };
 }

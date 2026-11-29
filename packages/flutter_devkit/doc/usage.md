@@ -1,0 +1,102 @@
+# DevKit usage
+
+## Profiles and local generators
+
+The built-in `minimal` profile uses simple folders under `lib/`. It exposes Flutter generators when the project already declares the Flutter SDK. It selects the separate `material_ui` package when declared, otherwise the Flutter SDK's bundled Material library. Dart test scaffolds require a test dependency and are explicitly skipped until a real case is supplied. Run `devkit make list` for the compatible types. State-management-specific generators require a project template.
+
+Use another profile ID to supply a custom set of types. This profile groups project directives in `devkit.yaml`.
+
+```yaml
+schema_version: 1
+profile: vertical_slice
+infrastructure_roots: [lib/shared]
+protected_paths: [lib/platform]
+generators:
+  command_receipt:
+    content: |
+      final class {{class_name}}Receipt {
+        const {{class_name}}Receipt(this.id);
+        final String id;
+      }
+    output: 'lib/commands/{{name}}'
+    naming: '{{name}}_receipt.dart'
+```
+
+Run `devkit make command_receipt logout`. A definition may use `template: path/to/template.dart.txt` instead of `content`. Declare optional string defaults or required null values in `variables`; supply them with repeated `--var KEY=VALUE`. The available identity placeholders are `name`, `class_name`, `camel_name`, and `feature_path`. Rendering produces one Dart file and uses literal substitutions. Template hooks are outside the supported format.
+
+To reuse a local profile manifest, use `profile import profile.yaml`, then pin it in a new project with `init --profile ID --profile-version VERSION`. Existing projects can explicitly set `profile` and `profile_version` in `devkit.yaml`. A manifest requires `schema_version: 1`, `id` and an exact semantic `version`. It can supply inline generators, rules, and protected paths. The project can override named definitions and add protected paths. Imported protection and existing project protection both apply. Catalog entries are immutable. A profile version is selected only when explicitly pinned.
+
+## Skills, rules and evidence
+
+Skill manifests can be in `skills/`, `.devkit/skills/`, or explicitly selected with `skills: [path/to/SKILL.md]`. DevKit inventories metadata and does not run scripts. Rules support deterministic `file_name_pattern`, `required_paths`, and `forbidden_paths` checks with scopes and exceptions. A naming rule accepts a pattern with `{name}` or a Dart regex. A path rule takes `config.paths`. Protected-path rules depend on change evidence and currently remain pending. Use `infrastructure_roots` and `protected_paths` for actual write prevention. All paths are project-relative, use forward slashes, and cannot traverse links.
+
+```yaml
+rules:
+  - id: WRK-001
+    severity: error
+    enforcement: deterministic
+    scope: ['lib/commands/**/*.dart']
+    validator: file_name_pattern
+    config:
+      pattern: '{name}_receipt.dart'
+```
+
+Fast validation evaluates rules. Required pending rules return partial. Deep validation adds Dart parser checks and a bounded secret scan, and reports partial until resolved application analysis, behavior, and acceptance evidence are available. Run the app's analyzer, tests and applicable builds independently.
+
+## Infrastructure
+
+Add explicit existing roots at initialization or in `devkit.yaml`. With the project's package configuration resolved, `core discover` reports declarations, resolved signatures, importable package URIs, and role matches. Set a role with `infrastructure_roles: {request_client: {symbol: AppClient, library_uri: 'package:my_app/my_app.dart'}}`. A same-named declaration in multiple libraries stays ambiguous without a qualifier. A declaration under `lib/src/` is eligible when a public top-level library actually exports it. Discovery reports limits around dependency metadata, current SDK, external packages and usage. Automatic role reuse during generation is pending.
+
+`core index ID` saves an immutable local snapshot using the current resolved view. `core snapshots` lists saved IDs. `core diff OLD NEW` compares declaration and role changes and includes the exact snapshot hashes. The comparison cannot identify all callers or prove source compatibility.
+
+## Local API and design fallback
+
+Local OpenAPI 3.0/3.1 is supported. Import accepts a project-relative YAML or JSON file. Keep authentication examples and secrets out of the input. A generated list needs a GET with one successful JSON response containing an array of records and an operation-level `x-devkit-presentation` mapping with an explicitly selected `titleField` and optional `subtitleField`. Known sensitive fields are rejected. A form needs a POST, PUT, or PATCH with a flat, primitive JSON object. It supports an explicitly defined subset of scalar defaults, enums, lengths, required values and inclusive numeric bounds. String format selection may alter the keyboard without additional semantic validation. Unsupported schemas fail with a diagnostic. Remote references are never fetched. `api diff OLD NEW` compares stored contracts by method and path, follows reachable local references, and flags potential compatibility changes or unresolved references for review. It does not prove compatibility. The Flutter dropdown generated for string enums uses `initialValue`, requiring Flutter 3.35 or later.
+
+Generated UI covers loading, empty, retry, and data states for lists, and validation, submission progress, success, and retry feedback for forms. A Flutter widget test checks these behaviors on the supported fixture. Neither OpenAPI import nor schema-based presentation fetches design assets.
+
+## Feature specifications and handoffs
+
+Features are stored at `.devkit/features/<scope>/<name>.yaml`. The V1 input requires lower_snake_case `scope`, `name`, and `type`, plus nonempty `requirements` and `acceptance` text lists. Optional `unknowns`, `design_refs`, and `pending_enhancements` preserve explicit gaps. A design reference has a Figma `url` and `role`. An enhancement has an `id`, `area`, `reason`, and optional `required_inputs`. Import records requirements and keeps verification pending.
+
+`feature export` selects this spec's requirements, pending items and review checklist. It omits design URLs, other project files, and external calls. The byte limit applies to the compact UTF-8 JSON payload, including its manifest. A payload that does not fit reports an error so requirements remain intact. Review owner-authored free text before sharing a handoff.
+
+## Read-only workflows
+
+Use a versioned manifest with named steps and explicit dependencies.
+
+```yaml
+schema_version: 1
+steps:
+  - id: configuration
+    action: config.validate
+  - id: architecture
+    action: rules.validate
+    depends_on: [configuration]
+  - id: secret_scan
+    action: security.secrets
+    depends_on: [configuration]
+```
+
+The supported actions are `config.validate`, `rules.validate`, `security.secrets`, and `feature.inspect` (input keys `scope` and `name`). The graph validator rejects cycles or unknown actions. An unsuccessful prerequisite blocks its dependent steps. Independent work continues and is reflected in the result.
+
+## Localization and MCP
+
+Use `l10n audit lib/l10n/app_en.arb lib/l10n/app_es.arb` to compare explicit Flutter ARB catalogs. The report identifies missing entries, blank or source-identical translation candidates, obsolete keys, and mismatches between declared placeholders. ICU parsing and translation quality remain separate acceptance checks.
+
+An MCP client can launch `devkit --project /path/to/project mcp serve` over stdio. This server supports protocol version 2025-11-25 and advertises `inspect_project`, `get_feature_spec` and `get_pending_tasks`. Choose the project boundary when launching the process. Connect clients you trust with the app's scoped requirements. The feature tools use the same sanitized data as the portable handoff. The client controls any subsequent use or sharing of returned data.
+
+## Upgrade planning and exits
+
+`devkit changes` inspects scoped staged, unstaged and untracked evidence. `devkit upgrade flutter --mode modernize --to 3.50.1` records a read-only plan using installed Flutter cache metadata, project constraints, Git state and platform presence. Modes are `safe`, `modernize`, and `full`. The plan remains partial pending release guidance, compatibility checks, and migration verification. It performs no installation or upgrade.
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Requested operation completed. |
+| 2 | Invalid input, configuration, or path conflict. |
+| 3 | A supported validation or workflow check failed. |
+| 4 | Partial results or required evidence pending. |
+| 5 | Requested capability or source unavailable. |
+| 6 | Filesystem or process failure. |
+
+Use `--ai-required` only when the absence of an AI provider should fail the command. This build reports it unavailable.

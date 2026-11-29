@@ -1,11 +1,62 @@
 # Flutter DevKit
 
-Flutter DevKit is a local Dart CLI for Flutter and Dart engineering. From this package directory, use Dart 3.13 or newer to run:
+DevKit is a local Dart CLI for generating and checking code in Flutter and Dart projects. The minimal profile includes Dart and Flutter generators. You can also supply project-local templates. The commands run without an AI account or provider.
+
+This is a development release. See the supported commands below and [supported inputs and limits](doc/usage.md).
+
+## Install and try it
+
+Use Dart 3.13 or newer. From the checkout, activate the executable and then run it from your project.
 
 ```sh
 dart pub get
 dart pub global activate --source=path .
-devkit --help
+devkit --version
+devkit --project /path/to/your/project init --non-interactive
+devkit --project /path/to/your/project make model user --dry-run --json
+devkit --project /path/to/your/project make model user
 ```
 
-The minimal profile includes Dart and Flutter generators. The CLI also supports local custom templates, rule checks, and OpenAPI-derived Flutter lists and forms. Run commands in your own project or select a project with `--project`. Use `--dry-run --json` to preview supported writes.
+If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devkit`. DevKit uses the nearest ancestor with a `devkit.yaml` or `pubspec.yaml` when `--project` is omitted.
+
+## Local commands
+
+| Command | Use |
+| --- | --- |
+| `init [--core-root PATH] [--protect PATH] [--profile ID] [--profile-version VERSION]` | Create versioned project settings. Confirm infrastructure by giving its exact path. |
+| `doctor`, `status`, `config show\|validate` | Inspect the toolchain or project settings. |
+| `profile list\|inspect [ID VERSION]`, `profile import FILE` | Inspect or install local profile versions. |
+| `generator list`, `make list` | Inspect compatible generator types. |
+| `make TYPE NAME [--var KEY=VALUE]` | Generate from a built-in or configured Dart template. |
+| `api import FILE`, `api list`, `api operations ID`, `api diff OLD NEW` | Import and compare local OpenAPI operations. |
+| `api generate list\|form NAME --contract ID --operation OP` | Generate Flutter UI from a supported local schema. |
+| `skill list`, `rule list\|validate`, `validate [--fast\|--deep]` | Inventory local guidance and check deterministic rules and evidence gaps. |
+| `feature import FILE`, `feature list\|pending`, `feature inspect SCOPE NAME` | Record feature requirements and pending enhancements. |
+| `feature export SCOPE NAME [--max-bytes N]` | Write a portable, scoped handoff to stdout. |
+| `core discover\|validate`, `core find SYMBOL` | Resolve local declarations and configured infrastructure roles. |
+| `core index ID`, `core snapshots`, `core diff OLD NEW` | Save and compare immutable local core snapshots. |
+| `l10n audit SOURCE TARGET [TARGET...]` | Audit Flutter ARB translation coverage. |
+| `mcp serve` | Serve scoped read-only MCP tools over stdio. |
+| `workflow validate\|run FILE` | Validate or execute an allowlisted, read-only dependency graph. |
+| `security secrets [--path PATH]` | Check supported files for known credential shapes. |
+| `changes`, `upgrade flutter [--mode MODE] [--to VERSION]` | Report Git changes and prepare a read-only SDK migration plan. |
+
+Write commands are create-only and refuse an existing target. For make, feature import, and API writes, the dry-run result records paths and SHA-256 of the formatted bytes. Use `--json` to receive one structured result, including on errors. Use `--offline --no-ai` to make these local modes explicit.
+
+## No-AI Flutter workflow
+
+The synthetic OpenAPI fixture contains a reviewed projection for a GET list and a separate JSON request schema for a form. Copy [contract.yaml](integration_test/fixtures/openapi/contract.yaml) to the root of an existing Flutter project, then run:
+
+```sh
+devkit init
+devkit api import contract.yaml
+devkit api generate list item --contract contract --operation listItems
+devkit api generate form edit_item --contract contract --operation addItem
+devkit validate --fast
+```
+
+Import the generated files under `lib/devkit_generated/`. Pass a loading callback to the list and a submission callback to the form. Your application owns transport, auth, pagination, localization, navigation, and business behavior.
+
+The [Flutter smoke test](integration_test/flutter_smoke.dart) exercises these commands with real Flutter analysis and widget tests. Run `dart run integration_test/flutter_smoke.dart` with Flutter 3.50.1 on your path. Add `--build-web` to compile the generated fixture for Web.
+
+Exit codes, configuration examples, and verification limits are in [the usage guide](doc/usage.md). File access and trust boundaries are in [SECURITY.md](SECURITY.md).

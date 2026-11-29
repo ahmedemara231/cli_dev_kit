@@ -1,0 +1,27 @@
+import 'package:contract_smoke_fixture/devkit_generated/edit_item_form.dart';
+import 'package:contract_smoke_fixture/devkit_generated/item_list.dart';
+import 'package:material_ui/material_ui.dart';
+
+void main() {
+  runApp(
+    MaterialApp(
+      home: Scaffold(
+        appBar: AppBar(title: const Text('Inventory fixture')),
+        body: Row(
+          children: [
+            Expanded(
+              child: ItemList(
+                loadItems: () async => [
+                  ItemListRow.fromJson({'label': 'Sample inventory', 'count': 2}),
+                ],
+              ),
+            ),
+            Expanded(
+              child: EditItemForm(submit: (_) async {}),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

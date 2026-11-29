@@ -1,0 +1,526 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:path/path.dart' as p;
+
+import 'project.dart';
+
+/// Read-only Git inventory and Flutter SDK upgrade planning.
+final class MaintenanceService {
+  MaintenanceService(
+    this.project, {
+    this.timeout = const Duration(seconds: 15),
+    Map<String, String>? sdkEnvironment,
+  }) : _sdkEnvironment = sdkEnvironment ?? Platform.environment;
+
+  final Project project;
+  final Duration timeout;
+  final Map<String, String> _sdkEnvironment;
+
+  /// Inventories the selected project's changes without refreshing Git's
+  /// on-disk index or examining the worktrees of submodules.
+  Future<Map<String, Object?>> changes() async {
+    try {
+      final rootResult = await _git(['rev-parse', '--show-toplevel']);
+      if (rootResult.code != 0) {
+        return _unavailable('Git did not identify a readable worktree.');
+      }
+      final root = _singleLine(rootResult.stdout);
+      if (!p.isAbsolute(root)) {
+        return _unavailable('Git did not return an absolute worktree path.');
+      }
+      final canonicalRoot = Directory(root).resolveSymbolicLinksSync();
+      if (!p.equals(canonicalRoot, project.path) &&
+          !p.isWithin(canonicalRoot, project.path)) {
+        return _unavailable('Git worktree does not contain the project.');
+      }
+
+      // Git can execute a configured clean/process filter while comparing
+      // index and working-tree contents. Leave such a baseline unresolved.
+      final filters = await _git([
+        'config',
+        '--name-only',
+        '--get-regexp',
+        r'^filter\..*\.(clean|process)$',
+      ]);
+      if (filters.code != 1) {
+        return _unavailable(
+          filters.code == 0
+              ? 'Git has configured executable content filters.'
+              : 'Git filter configuration could not be checked.',
+        );
+      }
+
+      final result = await _git([
+        'status',
+        '--porcelain=v1',
+        '-z',
+        '--branch',
+        '--renames',
+        '--untracked-files=all',
+        '--ignore-submodules=dirty',
+        '--',
+        '.',
+      ]);
+      if (result.code != 0) {
+        return _unavailable('Git status failed.', exitCode: result.code);
+      }
+      final (branch, entries) = _parseStatus(result.stdout);
+      return {
+        'status': 'available',
+        'repository': canonicalRoot,
+        'branch': branch,
+        'project_prefix': p.equals(canonicalRoot, project.path)
+            ? ''
+            : p.split(p.relative(project.path, from: canonicalRoot)).join('/'),
+        'clean': entries.isEmpty,
+        'changes': entries,
+      };
+    } on ProcessException {
+      return _unavailable('Git could not be started.');
+    } on TimeoutException {
+      return _unavailable('Git inventory timed out.');
+    } on FileSystemException {
+      return _unavailable('The Git worktree could not be inspected.');
+    } on FormatException {
+      return _unavailable('Git returned an unsupported status response.');
+    }
+  }
+
+  /// Plans review and verification. A Flutter CLI invocation can refresh
+  /// engine metadata or bootstrap tools, even with --version and --machine.
+  /// Use existing, explicitly labeled cache evidence to avoid those effects.
+  Future<Map<String, Object?>> upgradePlan({
+    required String mode,
+    String? target,
+  }) async {
+    if (!const {'safe', 'modernize', 'full'}.contains(mode)) {
+      throw const FormatException(
+        'Upgrade mode must be safe, modernize or full.',
+      );
+    }
+    if (target != null && !_versionPattern.hasMatch(target)) {
+      throw const FormatException(
+        'Provide a Flutter target version, such as 3.50.1.',
+      );
+    }
+    final pubspecFile = File(project.resolve('pubspec.yaml'));
+    final pubspec = pubspecFile.existsSync()
+        ? readYamlObject(pubspecFile)
+        : null;
+    final environment = pubspec?['environment'];
+    if (environment != null && environment is! Map<String, dynamic>) {
+      throw const FormatException(
+        'pubspec.yaml environment must be a mapping.',
+      );
+    }
+    final constraints = <String, String>{};
+    if (environment is Map<String, dynamic>) {
+      for (final key in ['sdk', 'flutter']) {
+        if (!environment.containsKey(key)) continue;
+        final value = environment[key];
+        if (value is! String || value.trim().isEmpty) {
+          throw FormatException(
+            'pubspec.yaml environment.$key must be a constraint string.',
+          );
+        }
+        constraints[key] = value;
+      }
+    }
+    final sdk = _flutterBaseline();
+    final platforms = _platforms();
+    final git = await changes();
+    return {
+      'status': 'partial',
+      'mode': mode,
+      if (target != null) 'target': target,
+      'host': Platform.operatingSystem,
+      'sdk': sdk,
+      'pubspec_present': pubspec != null,
+      'constraints': constraints,
+      'lockfile_present': File(project.resolve('pubspec.lock')).existsSync(),
+      'platforms': platforms,
+      'git': git,
+      'steps': [
+        if (target == null)
+          _step(
+            'select_target',
+            'required',
+            'Select an explicit target Flutter release.',
+          ),
+        if (sdk['status'] != 'cached' ||
+            sdk['matches_project_version_pin'] == false)
+          _step(
+            'detect_sdk',
+            'required',
+            'Identify the project-pinned or active Flutter SDK.',
+          ),
+        if (git['clean'] != true)
+          _step(
+            'preserve_worktree',
+            'required',
+            'Preserve the project worktree before preparing changes.',
+          ),
+        _step(
+          'release_evidence',
+          'required',
+          'Collect official guidance for the intervening Flutter and bundled Dart releases.',
+        ),
+        _step(
+          'dependency_compatibility',
+          'required',
+          'Verify target SDK constraints and dependency resolvability.',
+        ),
+        _step(
+          'baseline_checks',
+          'required',
+          'Record analyzer and test results on the current pinned toolchain.',
+        ),
+        if (platforms.isNotEmpty)
+          _step(
+            'native_compatibility',
+            'required',
+            'Review detected platform targets and applicable native toolchain requirements.',
+          ),
+        if (mode != 'safe')
+          _step(
+            'modernizations',
+            'optional',
+            'Review compatible deprecations and deterministic Dart fix candidates.',
+          ),
+        if (mode == 'full')
+          _step(
+            'extended_audit',
+            'optional',
+            'Review profile, templates, skills, architecture and test coverage for compatibility.',
+          ),
+        _step(
+          'review_migration',
+          'required',
+          'Review required changes and an isolated migration plan with recovery steps.',
+        ),
+        _step(
+          'target_verification',
+          'required',
+          'Run analyzer, tests and supported builds with the pinned target toolchain.',
+        ),
+      ],
+    };
+  }
+
+  Future<({int code, List<int> stdout})> _git(List<String> args) async {
+    final process = await Process.start(
+      'git',
+      ['--no-optional-locks', '-c', 'core.fsmonitor=false', ...args],
+      workingDirectory: project.path,
+      includeParentEnvironment: false,
+      environment: {
+        for (final entry in Platform.environment.entries)
+          if (!entry.key.toUpperCase().startsWith('GIT_'))
+            entry.key: entry.value,
+        'LC_ALL': 'C',
+        'GIT_ALLOW_PROTOCOL': '',
+        'GIT_NO_LAZY_FETCH': '1',
+        'GIT_TERMINAL_PROMPT': '0',
+      },
+    );
+    final stdout = BytesBuilder(copy: false);
+    try {
+      await Future.wait<void>([
+        process.stdout.forEach(stdout.add),
+        process.stderr.drain<void>(),
+        process.exitCode.then<void>((_) {}),
+      ]).timeout(timeout);
+    } on TimeoutException {
+      process.kill(
+        Platform.isWindows ? ProcessSignal.sigterm : ProcessSignal.sigkill,
+      );
+      rethrow;
+    }
+    return (code: await process.exitCode, stdout: stdout.takeBytes());
+  }
+
+  Map<String, Object?> _flutterBaseline() {
+    final pin = _projectFlutterPin();
+    final dart = Platform.version.split(' ').first;
+    final candidate = _flutterCache();
+    final baseline = <String, Object?>{
+      'status': 'unavailable',
+      'devkit_dart_version': dart,
+      if (pin != null) 'project_flutter_pin': pin,
+    };
+    if (candidate == null) {
+      return {...baseline, 'evidence': 'No Flutter SDK version cache found.'};
+    }
+    final (cache, source) = candidate;
+    try {
+      final Object? data = jsonDecode(cache.readAsStringSync());
+      if (data is! Map<String, dynamic>) {
+        return {
+          ...baseline,
+          'evidence': 'Flutter SDK version cache is invalid.',
+        };
+      }
+      final flutter = data['frameworkVersion'] ?? data['flutterVersion'];
+      final bundledDart = data['dartSdkVersion'];
+      if (flutter is! String ||
+          !_versionPattern.hasMatch(flutter) ||
+          bundledDart is! String ||
+          !_versionPattern.hasMatch(bundledDart)) {
+        return {
+          ...baseline,
+          'evidence': 'Flutter SDK version cache is incomplete.',
+        };
+      }
+      final revision = data['frameworkRevision'];
+      final stamp = File(p.join(cache.parent.path, 'flutter_tools.stamp'));
+      if (revision is String && stamp.existsSync()) {
+        final stamped = stamp.readAsStringSync().trim().split(':').first;
+        if (stamped != revision) {
+          return {
+            ...baseline,
+            'evidence': 'Flutter cache and tool snapshot stamp disagree.',
+          };
+        }
+      }
+      return {
+        ...baseline,
+        'status': 'cached',
+        'source': source,
+        'evidence': 'Flutter-generated bin/cache/flutter.version.json. Runtime and SDK compatibility remain unverified.',
+        'flutter_version': flutter,
+        'bundled_dart_version': bundledDart,
+        if (pin != null && _versionPattern.hasMatch(pin))
+          'matches_project_version_pin': pin == flutter,
+      };
+    } on FormatException {
+      return {...baseline, 'evidence': 'Flutter SDK version cache is invalid.'};
+    } on FileSystemException {
+      return {
+        ...baseline,
+        'evidence': 'Flutter SDK version cache is unreadable.',
+      };
+    }
+  }
+
+  (File, String)? _flutterCache() {
+    final flutterRoot = _sdkEnvironment['FLUTTER_ROOT'];
+    final roots = <(String, String)>[
+      if (flutterRoot != null && p.isAbsolute(flutterRoot))
+        (flutterRoot, 'FLUTTER_ROOT'),
+    ];
+    final path =
+        _sdkEnvironment['PATH'] ??
+        (Platform.isWindows ? _sdkEnvironment['Path'] : null) ??
+        '';
+    final windows = Platform.isWindows;
+    final launcher = windows ? 'flutter.bat' : 'flutter';
+    for (final directory in path.split(windows ? ';' : ':')) {
+      if (!p.isAbsolute(directory)) continue;
+      final file = File(p.join(directory, launcher));
+      if (!file.existsSync()) continue;
+      try {
+        final real = file.resolveSymbolicLinksSync();
+        final bin = p.dirname(real);
+        if (p.basename(bin) == 'bin') roots.add((p.dirname(bin), 'PATH'));
+      } on FileSystemException {
+        // An inaccessible launcher does not provide an SDK baseline.
+      }
+      break;
+    }
+    for (final (root, source) in roots) {
+      final file = File(p.join(root, 'bin', 'cache', 'flutter.version.json'));
+      if (FileSystemEntity.typeSync(file.path, followLinks: false) ==
+          FileSystemEntityType.file) {
+        return (file, source);
+      }
+    }
+    return null;
+  }
+
+  String? _projectFlutterPin() {
+    for (final (path, key) in [
+      ('.fvmrc', 'flutter'),
+      ('.fvm/fvm_config.json', 'flutterSdkVersion'),
+    ]) {
+      try {
+        final file = File(project.resolve(path));
+        if (!file.existsSync()) continue;
+        final Object? data = jsonDecode(file.readAsStringSync());
+        final value = data is Map<String, dynamic> ? data[key] : null;
+        if (value is String &&
+            (_versionPattern.hasMatch(value) ||
+                const {'stable', 'beta', 'main', 'master'}.contains(value))) {
+          return value;
+        }
+      } on FileSystemException {
+        // Missing pin evidence cannot be used to select or verify an SDK.
+      } on FormatException {
+        // Ignore unreadable pins and report only supported version evidence.
+      }
+    }
+    return null;
+  }
+
+  List<Map<String, Object?>> _platforms() {
+    final supportedHost = {
+      'android': Platform.isLinux || Platform.isMacOS || Platform.isWindows,
+      'ios': Platform.isMacOS,
+      'linux': Platform.isLinux,
+      'macos': Platform.isMacOS,
+      'web': Platform.isLinux || Platform.isMacOS || Platform.isWindows,
+      'windows': Platform.isWindows,
+    };
+    const checks = {
+      'android': [
+        'Gradle',
+        'Android Gradle Plugin',
+        'Java',
+        'Kotlin',
+        'Android SDK',
+      ],
+      'ios': [
+        'Xcode',
+        'iOS deployment target',
+        'Swift',
+        'native dependencies',
+        'signing',
+      ],
+      'linux': ['CMake', 'C++ compiler', 'native libraries'],
+      'macos': [
+        'Xcode',
+        'macOS deployment target',
+        'native dependencies',
+        'entitlements',
+      ],
+      'web': [
+        'bootstrap',
+        'JavaScript interoperability',
+        'web build configuration',
+      ],
+      'windows': ['CMake', 'MSVC', 'Windows SDK', 'native libraries'],
+    };
+    final result = <Map<String, Object?>>[];
+    for (final entry in supportedHost.entries) {
+      final type = FileSystemEntity.typeSync(
+        p.join(project.path, entry.key),
+        followLinks: false,
+      );
+      if (type != FileSystemEntityType.directory &&
+          type != FileSystemEntityType.link) {
+        continue;
+      }
+      result.add({
+        'platform': entry.key,
+        'status': type == FileSystemEntityType.link
+            ? 'path_unverified'
+            : entry.value
+            ? 'toolchain_unverified'
+            : 'host_unsupported',
+        'checks': checks[entry.key],
+      });
+    }
+    return result;
+  }
+}
+
+final _versionPattern = RegExp(
+  r'^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z][0-9A-Za-z.-]{0,63})?(?:\+[0-9A-Za-z.-]{1,64})?$',
+);
+
+Map<String, Object?> _unavailable(String evidence, {int? exitCode}) => {
+  'status': 'unavailable',
+  'evidence': evidence,
+  if (exitCode != null) 'git_exit_code': exitCode,
+};
+
+Map<String, String> _step(String id, String kind, String description) => {
+  'id': id,
+  'kind': kind,
+  'description': description,
+  'status': 'pending',
+};
+
+String _singleLine(List<int> bytes) {
+  final value = utf8.decode(bytes);
+  if (!value.endsWith('\n')) {
+    throw const FormatException('Expected a newline-terminated Git response.');
+  }
+  final terminator = Platform.isWindows && value.endsWith('\r\n') ? 2 : 1;
+  return value.substring(0, value.length - terminator);
+}
+
+(String?, List<Map<String, Object?>>) _parseStatus(List<int> bytes) {
+  if (bytes.isEmpty || bytes.last != 0) {
+    throw const FormatException('Expected NUL-terminated Git status entries.');
+  }
+  final records = <List<int>>[];
+  var start = 0;
+  for (var i = 0; i < bytes.length; i++) {
+    if (bytes[i] != 0) continue;
+    records.add(bytes.sublist(start, i));
+    start = i + 1;
+  }
+  final header = utf8.decode(records.first, allowMalformed: true);
+  if (!header.startsWith('## ')) {
+    throw const FormatException('Git status omitted the branch header.');
+  }
+  final head = header.substring(3);
+  const unborn = 'No commits yet on ';
+  final branch = head == 'HEAD (no branch)'
+      ? null
+      : head.startsWith(unborn)
+      ? head.substring(unborn.length)
+      : head.split('...').first;
+  final changes = <Map<String, Object?>>[];
+  for (var i = 1; i < records.length; i++) {
+    final record = records[i];
+    if (record.length < 4 || record[2] != 32) {
+      throw const FormatException('Malformed Git status entry.');
+    }
+    final status = ascii.decode(record.take(2).toList());
+    if (status != '??' && !RegExp(r'^[ MADRCTU]{2}$').hasMatch(status)) {
+      throw const FormatException('Unrecognized Git status code.');
+    }
+    final index = status[0];
+    final worktree = status[1];
+    final untracked = status == '??';
+    final conflict = const {
+      'DD',
+      'AU',
+      'UD',
+      'UA',
+      'DU',
+      'AA',
+      'UU',
+    }.contains(status);
+    final move = status.contains('R') || status.contains('C');
+    if (move && (i + 1 == records.length || records[i + 1].isEmpty)) {
+      throw const FormatException('Git status omitted a rename source.');
+    }
+    changes.add({
+      ..._pathFields('path', record.sublist(3)),
+      'index_status': index,
+      'worktree_status': worktree,
+      'staged': !untracked && !conflict && index != ' ',
+      'unstaged': !untracked && !conflict && worktree != ' ',
+      'untracked': untracked,
+      'conflicted': conflict,
+      if (move) ..._pathFields('original_path', records[++i]),
+    });
+  }
+  return (branch, changes);
+}
+
+Map<String, String> _pathFields(String field, List<int> bytes) {
+  try {
+    return {field: utf8.decode(bytes)};
+  } on FormatException {
+    return {
+      field: utf8.decode(bytes, allowMalformed: true),
+      '${field}_bytes_base64': base64Encode(bytes),
+    };
+  }
+}

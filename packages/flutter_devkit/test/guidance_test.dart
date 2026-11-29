@@ -35,16 +35,15 @@ Run the local example script.
     Map<String, Object?> config, {
     List<String>? scope,
     List<String>? exceptions,
-  }) =>
-      {
-        'id': id,
-        'severity': 'error',
-        'enforcement': 'deterministic',
-        'validator': validator,
-        'config': config,
-        if (scope != null) 'scope': scope,
-        if (exceptions != null) 'exceptions': exceptions,
-      };
+  }) => {
+    'id': id,
+    'severity': 'error',
+    'enforcement': 'deterministic',
+    'validator': validator,
+    'config': config,
+    if (scope != null) 'scope': scope,
+    if (exceptions != null) 'exceptions': exceptions,
+  };
 
   test('inventories only manifest metadata in known skill roots', () {
     write(
@@ -89,9 +88,10 @@ Run the local example script.
     expect(guidance.listSkills().single['name'], 'ترجمة');
 
     skill.writeAsStringSync(
-      skill
-          .readAsStringSync()
-          .replaceFirst('metadata:', 'compatibility: ${'x' * 501}\nmetadata:'),
+      skill.readAsStringSync().replaceFirst(
+        'metadata:',
+        'compatibility: ${'x' * 501}\nmetadata:',
+      ),
     );
     expect(guidance.listSkills, throwsFormatException);
   });
@@ -103,11 +103,13 @@ Run the local example script.
 
     expect(
       guidance.listSkills,
-      throwsA(isA<FormatException>().having(
-        (error) => error.message,
-        'message',
-        contains('Duplicate skill'),
-      )),
+      throwsA(
+        isA<FormatException>().having(
+          (error) => error.message,
+          'message',
+          contains('Duplicate skill'),
+        ),
+      ),
     );
 
     duplicate.writeAsStringSync('---\n{}\n---\n');
@@ -159,10 +161,7 @@ Run the local example script.
     expect(guidance.validate().single['status'], 'passed');
 
     write('lib/example.dart.backup.dart');
-    expect(
-      guidance.validate().single['path'],
-      'lib/example.dart.backup.dart',
-    );
+    expect(guidance.validate().single['path'], 'lib/example.dart.backup.dart');
   });
 
   test('checks both missing required paths and present forbidden paths', () {
@@ -212,33 +211,36 @@ Run the local example script.
       [base, base],
       [deterministic('NAME-001', unknown, {})],
       [
-        deterministic('NAME-001', 'file_name_pattern', {'regex': '('})
+        deterministic('NAME-001', 'file_name_pattern', {'regex': '('}),
       ],
       [
         deterministic('PATH-001', 'required_paths', {
-          'paths': ['../secret']
-        })
+          'paths': ['../secret'],
+        }),
       ],
       [
         deterministic('PATH-001', 'required_paths', {
-          'paths': ['lib/.. /secret']
-        })
+          'paths': ['lib/.. /secret'],
+        }),
       ],
       [
         deterministic('PATH-001', 'forbidden_paths', {
-          'paths': ['**/*.dart']
-        })
+          'paths': ['**/*.dart'],
+        }),
       ],
     ]) {
-      expect(GuidanceService(root, {'rules': entries}).listRules,
-          throwsFormatException);
+      expect(
+        GuidanceService(root, {'rules': entries}).listRules,
+        throwsFormatException,
+      );
     }
     for (final path in ['../outside/feature', '/absolute', r'C:\external']) {
       expect(
-          GuidanceService(root, {
-            'skills': [path]
-          }).listSkills,
-          throwsFormatException);
+        GuidanceService(root, {
+          'skills': [path],
+        }).listSkills,
+        throwsFormatException,
+      );
     }
   });
 
@@ -264,7 +266,7 @@ Run the local example script.
       expect(guidance.listSkills(), isEmpty);
       expect(
         GuidanceService(root, {
-          'skills': ['skills/external']
+          'skills': ['skills/external'],
         }).listSkills,
         throwsFormatException,
       );
@@ -273,7 +275,8 @@ Run the local example script.
         'failed',
       ]);
     },
-    skip:
-        Platform.isWindows ? 'Creating symlinks may require elevation.' : false,
+    skip: Platform.isWindows
+        ? 'Creating symlinks may require elevation.'
+        : false,
   );
 }

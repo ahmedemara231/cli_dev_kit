@@ -44,11 +44,9 @@ void main() {
 }
 ''');
 
-    final result = await Process.run(
-      Platform.resolvedExecutable,
-      [verification.path],
-      workingDirectory: root.path,
-    );
+    final result = await Process.run(Platform.resolvedExecutable, [
+      verification.path,
+    ], workingDirectory: root.path);
     expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
   });
 
@@ -76,8 +74,10 @@ dev_dependencies:
     final screen = generator.render('feature', 'user_account');
     expect(screen.keys, ['lib/features/user_account/user_account_screen.dart']);
     expect(screen.values.single, contains('class UserAccountScreen'));
-    expect(screen.values.single,
-        contains("import 'package:flutter/material.dart';"));
+    expect(
+      screen.values.single,
+      contains("import 'package:flutter/material.dart';"),
+    );
     final test = generator.render('test', 'user_account').values.single;
     expect(test, contains("import 'package:flutter_test/flutter_test.dart';"));
     expect(test, contains('skip: '));
@@ -92,9 +92,11 @@ dev_dependencies:
     );
     for (final values in ['open, open', 'closed, default', 'new-status', '']) {
       expect(
-        () => generator.render('enum', 'property_status', variables: {
-          'values': values,
-        }),
+        () => generator.render(
+          'enum',
+          'property_status',
+          variables: {'values': values},
+        ),
         throwsA(isA<FormatException>()),
       );
     }
@@ -114,7 +116,7 @@ dev_dependencies:
       'bloc',
       'provider',
       'notifier',
-      'interceptor'
+      'interceptor',
     ]) {
       expect(generator.types, isNot(contains(type)));
       expect(
@@ -124,50 +126,53 @@ dev_dependencies:
     }
   });
 
-  test('loads a local template and resolves declared variables and defaults',
-      () {
-    writeFixture('templates/receipt.dart.tmpl', '''
+  test(
+    'loads a local template and resolves declared variables and defaults',
+    () {
+      writeFixture('templates/receipt.dart.tmpl', '''
 final class {{ class_name }}Receipt {
   const {{ class_name }}Receipt();
 
   static const event = '{{event}}';
 }
 ''');
-    final generator = GenerationService(root, {
-      'profile': 'custom',
-      'generators': {
-        'command_receipt': {
-          'template': 'templates/receipt.dart.tmpl',
-          'output': '{{feature_path}}/{{directory}}',
-          'naming': '{{name}}_receipt.dart',
-          'variables': {'directory': 'data/models', 'event': null},
+      final generator = GenerationService(root, {
+        'profile': 'custom',
+        'generators': {
+          'command_receipt': {
+            'template': 'templates/receipt.dart.tmpl',
+            'output': '{{feature_path}}/{{directory}}',
+            'naming': '{{name}}_receipt.dart',
+            'variables': {'directory': 'data/models', 'event': null},
+          },
         },
-      },
-    });
+      });
 
-    expect(generator.types, ['command_receipt']);
-    final plan = generator.render(
-      'command_receipt',
-      'log_out',
-      variables: {'event': 'logout'},
-    );
-    expect(
-        plan.keys, ['lib/features/log_out/data/models/log_out_receipt.dart']);
-    expect(plan.values.single, contains('class LogOutReceipt'));
-    expect(plan.values.single, contains("event = 'logout'"));
-    expect(
-      () => generator.render('command_receipt', 'log_out'),
-      throwsA(isA<FormatException>()),
-    );
-    expect(
-      () => generator.render(
+      expect(generator.types, ['command_receipt']);
+      final plan = generator.render(
         'command_receipt',
         'log_out',
-        variables: {'event': 'logout', 'unknown': 'value'},
-      ),
-      throwsA(isA<FormatException>()),
-    );
-  });
+        variables: {'event': 'logout'},
+      );
+      expect(plan.keys, [
+        'lib/features/log_out/data/models/log_out_receipt.dart',
+      ]);
+      expect(plan.values.single, contains('class LogOutReceipt'));
+      expect(plan.values.single, contains("event = 'logout'"));
+      expect(
+        () => generator.render('command_receipt', 'log_out'),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => generator.render(
+          'command_receipt',
+          'log_out',
+          variables: {'event': 'logout', 'unknown': 'value'},
+        ),
+        throwsA(isA<FormatException>()),
+      );
+    },
+  );
 
   test('blocks traversal and invalid file names in each plan component', () {
     final generator = GenerationService(root, {
@@ -186,11 +191,14 @@ final class {{ class_name }}Receipt {
       '/tmp',
       'C:/Temp',
       r'lib\nested',
-      'lib/CON'
+      'lib/CON',
     ]) {
       expect(
-        () => generator
-            .render('custom', 'safe', variables: {'directory': directory}),
+        () => generator.render(
+          'custom',
+          'safe',
+          variables: {'directory': directory},
+        ),
         throwsA(isA<FormatException>()),
       );
     }
@@ -198,11 +206,14 @@ final class {{ class_name }}Receipt {
       '../outside.dart',
       'a/b.dart',
       'example.yaml',
-      'nul.dart'
+      'nul.dart',
     ]) {
       expect(
-        () => generator
-            .render('custom', 'safe', variables: {'filename': filename}),
+        () => generator.render(
+          'custom',
+          'safe',
+          variables: {'filename': filename},
+        ),
         throwsA(isA<FormatException>()),
       );
     }
@@ -213,9 +224,7 @@ final class {{ class_name }}Receipt {
     expect(root.listSync(), isEmpty);
   });
 
-  test(
-      'rejects executable directives, malformed placeholders and missing templates',
-      () {
+  test('rejects executable directives, malformed placeholders and missing templates', () {
     GenerationService create(Map<String, Object> source) {
       return GenerationService(root, {
         'generators': {
@@ -227,7 +236,7 @@ final class {{ class_name }}Receipt {
     expect(
       () => create({
         'content': 'class Safe {}',
-        'hooks': ['dart some_script.dart']
+        'hooks': ['dart some_script.dart'],
       }),
       throwsA(isA<FormatException>()),
     );
