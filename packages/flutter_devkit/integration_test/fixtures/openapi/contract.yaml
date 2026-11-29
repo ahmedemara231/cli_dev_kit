@@ -1,0 +1,69 @@
+openapi: '3.1.0'
+info:
+  title: Independent inventory
+  version: '1'
+paths:
+  /items:
+    get:
+      operationId: listItems
+      x-devkit-presentation:
+        titleField: label
+        subtitleField: count
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Item'
+        '401':
+          description: Unauthorized
+    post:
+      operationId: addItem
+      requestBody:
+        $ref: '#/components/requestBodies/AddItem'
+      responses:
+        '201':
+          description: Created
+components:
+  schemas:
+    Item:
+      type: object
+      required: [label]
+      properties:
+        label:
+          type: string
+        count:
+          type: integer
+        access_token:
+          type: string
+    Request:
+      type: object
+      required: ['item$label', count]
+      properties:
+        'item$label':
+          type: string
+          minLength: 1
+          maxLength: 20
+          default: 'special "$label"'
+        count:
+          type: integer
+          minimum: 1
+          maximum: 4
+        cost:
+          type: number
+          minimum: 0
+        active:
+          type: boolean
+          default: false
+        category:
+          type: string
+          enum: [standard, 'daily $offer']
+          default: standard
+  requestBodies:
+    AddItem:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Request'

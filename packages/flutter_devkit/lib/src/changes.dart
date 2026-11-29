@@ -1,0 +1,111 @@
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+
+import 'project.dart';
+
+/// Preflights and creates files. Each target is reserved exclusively before
+/// writing. Earlier files remain on disk if a later write fails.
+final class CreateFiles {
+  CreateFiles(this.project, {Iterable<String> protectedPaths = const []})
+      : _protected = protectedPaths.map((path) => path.toLowerCase()).toSet();
+
+  final Project project;
+  final Set<String> _protected;
+
+  List<String> preflight(Iterable<String> paths) {
+    final names = <String>{};
+    final relativePaths = paths.toList()..sort();
+    for (final relative in relativePaths) {
+      final target = project.resolve(relative);
+      final key = relative.toLowerCase();
+      if (!names.add(key)) {
+        throw FormatException('Output paths conflict: $relative');
+      }
+      if (_protected.any((root) => key == root || key.startsWith('$root/'))) {
+        throw FormatException('Output targets a protected path: $relative');
+      }
+      if (FileSystemEntity.typeSync(target, followLinks: false) !=
+          FileSystemEntityType.notFound) {
+        throw FormatException('Output already exists: $relative');
+      }
+      final parentParts = relative.split('/')..removeLast();
+      var parent = '';
+      for (final part in parentParts) {
+        parent = parent.isEmpty ? part : '$parent/$part';
+        if (names.contains(parent.toLowerCase())) {
+          throw FormatException('Output overlaps a parent path: $relative');
+        }
+      }
+    }
+    // The original spelling's sort order may place an upper-case child before
+    // its lower-case parent on a case-insensitive filesystem.
+    for (final key in names) {
+      for (var i = key.indexOf('/'); i != -1; i = key.indexOf('/', i + 1)) {
+        if (names.contains(key.substring(0, i))) {
+          throw FormatException('Output overlaps a parent path: $key');
+        }
+      }
+    }
+    return relativePaths;
+  }
+
+  List<String> apply(Map<String, String> files) {
+    final paths = preflight(files.keys);
+    final created = <String>[];
+    for (final relative in paths) {
+      try {
+        final target = project.resolve(relative);
+        Directory(p.dirname(target)).createSync(recursive: true);
+        final file = File(project.resolve(relative));
+        file.createSync(exclusive: true);
+        created.add(relative);
+        file.writeAsStringSync(files[relative]!, flush: true);
+      } on FileSystemException catch (error) {
+        throw WriteFailure(relative, created, error.osError?.message);
+      } on FormatException catch (error) {
+        throw WriteFailure(relative, created, error.message);
+      }
+    }
+    return created;
+  }
+}
+
+final class WriteFailure implements Exception {
+  WriteFailure(this.path, List<String> created, this.reason)
+      : created = List.unmodifiable(created);
+
+  final String path;
+  final List<String> created;
+  final String? reason;
+}
+
+Future<Map<String, String>> formatDartFiles(Map<String, String> draft) async {
+  final files = Map<String, String>.of(draft);
+  if (!files.keys.any((path) => path.endsWith('.dart'))) return files;
+  final stage = Directory.systemTemp.createTempSync('devkit-format-');
+  try {
+    for (final entry
+        in files.entries.where((entry) => entry.key.endsWith('.dart'))) {
+      final parts = validateRelativePath(entry.key);
+      final file = File(p.joinAll([stage.path, ...parts]));
+      file.parent.createSync(recursive: true);
+      file.writeAsStringSync(entry.value);
+    }
+    final result = await Process.run(
+      Platform.resolvedExecutable,
+      ['format', stage.path],
+    );
+    if (result.exitCode != 0) {
+      throw const FormatException(
+          'Generated Dart could not be formatted. Check the source template.');
+    }
+    for (final path in files.keys.where((path) => path.endsWith('.dart'))) {
+      files[path] =
+          File(p.joinAll([stage.path, ...path.split('/')])).readAsStringSync();
+    }
+    return files;
+  } finally {
+    stage.deleteSync(recursive: true);
+  }
+}

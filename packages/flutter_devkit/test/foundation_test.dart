@@ -1,0 +1,119 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_devkit/flutter_devkit.dart';
+import 'package:flutter_devkit/src/cli.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+void main() {
+  late Directory directory;
+
+  setUp(
+      () => directory = Directory.systemTemp.createTempSync('devkit project '));
+  tearDown(() => directory.deleteSync(recursive: true));
+
+  Future<(int, Map<String, dynamic>)> cli(List<String> args) async {
+    final output = StringBuffer();
+    final errors = StringBuffer();
+    final code = await DevKitCli(stdout: output, stderr: errors).run([
+      '--project',
+      directory.path,
+      '--json',
+      ...args,
+    ]);
+    expect(errors.toString(), isEmpty);
+    final result = jsonDecode(output.toString()) as Map<String, dynamic>;
+    expect(result['exit_code'], code);
+    expect(result['operation_id'], isNotEmpty);
+    return (code, result);
+  }
+
+  test('dry-run init previews without writing, then init discovers config',
+      () async {
+    final dryRun = await cli(['init', '--dry-run', '--non-interactive']);
+    expect(dryRun.$1, 0);
+    expect((dryRun.$2['data'] as Map)['files'], ['devkit.yaml']);
+    expect(directory.listSync(), isEmpty);
+    expect((await cli(['init'])).$1, 0);
+    final nested = Directory(p.join(directory.path, 'lib', 'widgets'))
+      ..createSync(recursive: true);
+    final discovered = Project.find(start: nested);
+    expect(discovered.path, directory.resolveSymbolicLinksSync());
+    expect(discovered.config()['profile'], 'minimal');
+  });
+
+  test('init preserves existing data and lists approved core roots', () async {
+    Directory(p.join(directory.path, 'lib', 'shared'))
+        .createSync(recursive: true);
+    expect((await cli(['init', '--core-root', 'lib/shared'])).$1, 0);
+    final file = File(p.join(directory.path, 'devkit.yaml'));
+    final before = file.readAsStringSync();
+    expect((await cli(['init'])).$1, 2);
+    expect(file.readAsStringSync(), before);
+    expect(Project.find(path: directory.path).config()['protected_paths'],
+        ['lib/shared']);
+  });
+
+  test('JSON errors keep YAML excerpts and credentials out of stdout',
+      () async {
+    File(p.join(directory.path, 'devkit.yaml'))
+        .writeAsStringSync('token: [secret');
+    final result = await cli(['config', 'validate']);
+    expect(result.$1, 2);
+    expect(result.$2['status'], 'invalid_yaml');
+    expect(jsonEncode(result.$2), isNot(contains('secret')));
+  });
+
+  test('missing provider fails only when AI is required', () async {
+    expect((await cli(['doctor', '--offline', '--no-ai'])).$1, 0);
+    expect((await cli(['doctor', '--ai-required'])).$1, 5);
+    expect((await cli(['doctor', '--ai-required', '--no-ai'])).$1, 2);
+  });
+
+  test('preflight rejects traversal, protected paths and overlapping targets',
+      () {
+    final changes = CreateFiles(
+      Project.find(path: directory.path),
+      protectedPaths: ['lib/shared'],
+    );
+    for (final paths in [
+      ['../outside.dart'],
+      ['/absolute.dart'],
+      ['lib/.git/config'],
+      ['lib/a\\b.dart'],
+      ['lib/shared/new.dart'],
+      ['lib/file.dart', 'lib/File.dart'],
+      ['lib/foo', 'lib/Foo/x.dart'],
+    ]) {
+      expect(() => changes.preflight(paths), throwsFormatException);
+    }
+    expect(directory.listSync(), isEmpty);
+  });
+
+  test('preflight checks all conflicts before writing any files', () {
+    final file = File(p.join(directory.path, 'existing.dart'))
+      ..writeAsStringSync('keep');
+    final changes = CreateFiles(Project.find(path: directory.path));
+    expect(
+      () => changes.apply({'a_new.dart': 'new', 'existing.dart': 'replace'}),
+      throwsFormatException,
+    );
+    expect(directory.listSync().map((entity) => p.basename(entity.path)),
+        ['existing.dart']);
+    expect(file.readAsStringSync(), 'keep');
+  });
+
+  test('a symbolic link inside a project cannot redirect output', () {
+    final elsewhere = Directory.systemTemp.createTempSync('devkit-outside-');
+    addTearDown(() => elsewhere.deleteSync(recursive: true));
+    Link(p.join(directory.path, 'redirect')).createSync(elsewhere.path);
+    final changes = CreateFiles(Project.find(path: directory.path));
+    expect(() => changes.apply({'redirect/new.dart': 'new'}),
+        throwsFormatException);
+    expect(elsewhere.listSync(), isEmpty);
+  },
+      skip: Platform.isWindows
+          ? 'Windows symlink creation requires developer mode or elevation.'
+          : false);
+}

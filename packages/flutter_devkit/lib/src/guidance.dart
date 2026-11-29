@@ -1,0 +1,491 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:glob/glob.dart';
+import 'package:path/path.dart' as p;
+import 'package:yaml/yaml.dart';
+
+/// Reads project-local skill manifests and evaluates declarative, path-based
+/// rules. External scripts and human review remain outside this service.
+class GuidanceService {
+  GuidanceService(Directory root, this.config)
+      : _root = root.resolveSymbolicLinksSync();
+
+  final String _root;
+  final Map<String, dynamic> config;
+
+  /// Discovers SKILL.md files directly inside skills/ and .devkit/skills/ or
+  /// one child directory below them. The project can supply exact project-
+  /// relative manifest or skill directory paths in its top-level skills list.
+  List<Map<String, Object?>> listSkills() {
+    final paths = <String>{};
+    if (config.containsKey('skills')) {
+      for (final path in _strings(config['skills'], 'skills')) {
+        _checkRelative(path);
+        final manifest =
+            p.posix.basename(path) == 'SKILL.md' ? path : '$path/SKILL.md';
+        if (_type(manifest) != FileSystemEntityType.file) {
+          throw FormatException('Missing regular skill manifest at $manifest.');
+        }
+        paths.add(manifest);
+      }
+    } else {
+      for (final directory in ['skills', '.devkit/skills']) {
+        if (_type(directory) != FileSystemEntityType.directory) continue;
+        final manifest = '$directory/SKILL.md';
+        if (_type(manifest) == FileSystemEntityType.file) paths.add(manifest);
+        for (final child in Directory(
+          _resolve(directory),
+        ).listSync(followLinks: false).whereType<Directory>()) {
+          final manifest = '$directory/${p.basename(child.path)}/SKILL.md';
+          if (_type(manifest) == FileSystemEntityType.file) paths.add(manifest);
+        }
+      }
+    }
+    final listed = <Map<String, Object?>>[];
+    final seen = <String, String>{};
+    for (final path in paths.toList()..sort()) {
+      final skill = _readSkill(path);
+      final name = skill['name'] as String;
+      final existing = seen[name];
+      if (existing != null) {
+        throw FormatException(
+          'Duplicate skill "$name" at $existing and $path.',
+        );
+      }
+      seen[name] = path;
+      listed.add(skill);
+    }
+    return listed;
+  }
+
+  Map<String, Object?> _readSkill(String path) {
+    if (_type(path) != FileSystemEntityType.file) {
+      throw FormatException('Missing regular skill manifest at $path.');
+    }
+    final lines = const LineSplitter().convert(
+      File(_resolve(path)).readAsStringSync(),
+    );
+    final end = lines.indexOf('---', 1);
+    if (lines.isEmpty ||
+        lines.first.replaceFirst('\uFEFF', '') != '---' ||
+        end < 2) {
+      throw FormatException('Missing YAML front matter in $path.');
+    }
+
+    final Map<dynamic, dynamic> fields;
+    try {
+      final value = loadYaml(lines.sublist(1, end).join('\n'));
+      if (value is! Map) {
+        throw FormatException('Expected a YAML mapping in $path.');
+      }
+      fields = value;
+    } on YamlException catch (error) {
+      throw FormatException('Invalid YAML in $path: ${error.message}');
+    }
+
+    final name = _text(fields['name'], 'name in $path');
+    final description = _text(fields['description'], 'description in $path');
+    if (name.runes.length > 64 ||
+        name != name.toLowerCase() ||
+        !RegExp(r'^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$', unicode: true)
+            .hasMatch(name) ||
+        name != p.posix.basename(p.posix.dirname(path))) {
+      throw FormatException(
+        'Skill name in $path must match its directory and use up to 64 '
+        'lowercase letters, digits, or single hyphens.',
+      );
+    }
+    if (description.runes.length > 1024) {
+      throw FormatException(
+          'Skill description in $path exceeds 1024 characters.');
+    }
+    final result = <String, Object?>{
+      'name': name,
+      'description': description,
+      'path': path,
+    };
+    for (final key in ['license', 'compatibility', 'allowed-tools']) {
+      if (fields.containsKey(key)) {
+        final value = fields[key];
+        if (value is! String) {
+          throw FormatException('$key in $path must be a string.');
+        }
+        if (key == 'compatibility' && value.runes.length > 500) {
+          throw FormatException(
+              'Compatibility in $path exceeds 500 characters.');
+        }
+        result[key] = value;
+      }
+    }
+    if (fields.containsKey('metadata')) {
+      final metadata = fields['metadata'];
+      if (metadata is! Map ||
+          metadata.entries
+              .any((entry) => entry.key is! String || entry.value is! String)) {
+        throw FormatException('metadata in $path must be a string mapping.');
+      }
+      result['metadata'] = Map<String, String>.from(metadata);
+    }
+    return result;
+  }
+
+  /// Returns validated entries from the project's top-level rules list.
+  List<Map<String, Object?>> listRules() => [
+        for (final rule in _rules()) rule.details,
+      ];
+
+  /// Evaluates deterministic rules and reports unresolved review requirements.
+  /// A naming rule with no matching source files stays pending.
+  List<Map<String, Object?>> validate() => [
+        for (final rule in _rules()) ..._evaluate(rule),
+      ];
+
+  List<_Rule> _rules() {
+    final entries =
+        config.containsKey('rules') ? config['rules'] : const <Object?>[];
+    if (entries is! List) throw const FormatException('rules must be a list.');
+    final seen = <String>{};
+    final rules = <_Rule>[];
+    for (final entry in entries) {
+      if (entry is! Map) {
+        throw const FormatException('Each rule must be a mapping.');
+      }
+      final id = _text(entry['id'], 'rule id');
+      if (!RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]*$').hasMatch(id)) {
+        throw FormatException('Invalid rule identifier "$id".');
+      }
+      if (!seen.add(id)) {
+        throw FormatException('Duplicate rule identifier $id.');
+      }
+      final severity = _text(entry['severity'], '$id severity');
+      if (!const {'error', 'warning', 'info'}.contains(severity)) {
+        throw FormatException('Unsupported severity for rule $id.');
+      }
+      final enforcement = _text(entry['enforcement'], '$id enforcement');
+      if (!const {
+        'deterministic',
+        'semantic',
+        'behavioral',
+        'manual',
+      }.contains(enforcement)) {
+        throw FormatException('Unsupported enforcement for rule $id.');
+      }
+      final scope = _globList(entry, 'scope', id);
+      if (entry.containsKey('scope') && scope.isEmpty) {
+        throw FormatException('$id scope must specify at least one path.');
+      }
+      final exceptions = _globList(entry, 'exceptions', id, matchOnly: true);
+      final details = <String, Object?>{
+        'id': id,
+        'severity': severity,
+        'enforcement': enforcement,
+        if (entry.containsKey('description'))
+          'description': _text(entry['description'], '$id description'),
+        if (scope.isNotEmpty) 'scope': [for (final glob in scope) glob.pattern],
+        if (exceptions.isNotEmpty)
+          'exceptions': [for (final glob in exceptions) glob.pattern],
+      };
+
+      if (enforcement != 'deterministic') {
+        rules.add(_Rule(details, scope, exceptions));
+        continue;
+      }
+
+      final validator = _text(entry['validator'], '$id validator');
+      final options = entry['config'];
+      if (options is! Map) {
+        throw FormatException('$id config must be a mapping.');
+      }
+      details['validator'] = validator;
+      switch (validator) {
+        case 'file_name_pattern':
+          final pattern = options['pattern'];
+          final regex = options['regex'];
+          if ((pattern == null) == (regex == null)) {
+            throw FormatException(
+                '$id requires exactly one of pattern or regex.');
+          }
+          final source = pattern == null
+              ? _text(regex, '$id regex')
+              : _text(pattern, '$id pattern')
+                  .split('{name}')
+                  .map(RegExp.escape)
+                  .join(r'[a-z][a-z0-9]*(?:_[a-z0-9]+)*');
+          final target = options.containsKey('target')
+              ? _text(options['target'], '$id target')
+              : null;
+          details['config'] = {
+            if (pattern != null) 'pattern': pattern,
+            if (regex != null) 'regex': regex,
+            if (target != null) 'target': target,
+          };
+          try {
+            rules.add(
+              _Rule(
+                details,
+                scope,
+                exceptions,
+                namePattern: RegExp('(?:$source)(?![\\s\\S])'),
+                target: target,
+              ),
+            );
+          } on FormatException catch (error) {
+            throw FormatException(
+                'Invalid file name expression in $id: ${error.message}');
+          }
+        case 'required_paths':
+        case 'forbidden_paths':
+        case 'protected_paths':
+          final paths = _globList(options, 'paths', id, required: true);
+          details['config'] = {
+            'paths': [for (final glob in paths) glob.pattern],
+          };
+          rules.add(_Rule(details, scope, exceptions, paths: paths));
+        default:
+          throw FormatException(
+              'Unsupported deterministic validator "$validator" in $id.');
+      }
+    }
+    return rules;
+  }
+
+  List<Map<String, Object?>> _evaluate(_Rule rule) {
+    final enforcement = rule.details['enforcement'];
+    if (enforcement != 'deterministic') {
+      return [rule.finding('pending', 'Requires $enforcement evidence.')];
+    }
+
+    switch (rule.details['validator']) {
+      case 'protected_paths':
+        return [rule.finding('pending', 'Requires a change set or baseline.')];
+      case 'file_name_pattern':
+        if (rule.scope.isEmpty && rule.target != null) {
+          return [
+            rule.finding('pending',
+                'Define the file scope for target "${rule.target}".'),
+          ];
+        }
+        final source =
+            rule.scope.isEmpty ? [_glob('lib/**/*.dart')] : rule.scope;
+        final candidates = {
+          for (final scope in source)
+            for (final entry in _matchingPaths(scope).entries)
+              if (entry.value == FileSystemEntityType.file &&
+                  rule.includes(entry.key))
+                entry.key,
+        }.toList()
+          ..sort();
+        if (candidates.isEmpty) {
+          return [
+            rule.finding('pending', 'No regular files matched the rule scope.')
+          ];
+        }
+        final expression = rule.namePattern!;
+        final findings = <Map<String, Object?>>[];
+        for (final path in candidates) {
+          final fileName = p.posix.basename(path);
+          if (expression.matchAsPrefix(fileName)?.end != fileName.length) {
+            findings.add(rule.finding(
+                'failed', 'File name does not match the rule.',
+                path: path));
+          }
+        }
+        return findings.isEmpty
+            ? [
+                rule.finding('passed',
+                    'Matched file names for ${candidates.length} file(s).')
+              ]
+            : findings;
+      case 'required_paths':
+        final findings = <Map<String, Object?>>[];
+        var checked = 0;
+        for (final selector in rule.paths) {
+          if (!_wildcard.hasMatch(selector.pattern) &&
+              !rule.includes(selector.pattern)) {
+            continue;
+          }
+          checked++;
+          final exists = _matchingPaths(selector).entries.any(
+                (entry) =>
+                    (entry.value == FileSystemEntityType.file ||
+                        entry.value == FileSystemEntityType.directory) &&
+                    rule.includes(entry.key),
+              );
+          if (!exists) {
+            findings.add(rule.finding('failed',
+                'No regular file or directory matches the required path.',
+                path: selector.pattern));
+          }
+        }
+        if (checked == 0) {
+          return [
+            rule.finding(
+                'pending', 'All required paths are outside the rule scope.')
+          ];
+        }
+        return findings.isEmpty
+            ? [rule.finding('passed', 'Found all $checked required path(s).')]
+            : findings;
+      case 'forbidden_paths':
+        final matches = {
+          for (final selector in rule.paths)
+            ..._matchingPaths(selector).keys.where(rule.includes),
+        }.toList()
+          ..sort();
+        return matches.isEmpty
+            ? [rule.finding('passed', 'No forbidden paths found in scope.')]
+            : [
+                for (final path in matches)
+                  rule.finding('failed', 'Forbidden path exists.', path: path)
+              ];
+      default:
+        throw StateError('A rule was evaluated before validator parsing.');
+    }
+  }
+
+  static final _wildcard = RegExp(r'[*?\[{]');
+
+  // Traverse only the literal prefix of a configured path selector. Enumerate
+  // without following links so a rule cannot inspect an external directory.
+  Map<String, FileSystemEntityType> _matchingPaths(Glob selector) {
+    final segments = selector.pattern.split('/');
+    final wildcard = segments.indexWhere(_wildcard.hasMatch);
+    if (wildcard < 0) {
+      final type = _type(selector.pattern);
+      return type == FileSystemEntityType.notFound
+          ? {}
+          : {selector.pattern: type};
+    }
+    final prefix = segments.take(wildcard).join('/');
+    if (prefix.isNotEmpty && _type(prefix) != FileSystemEntityType.directory) {
+      return {};
+    }
+    final maxDepth = segments.length - wildcard;
+    final recursive =
+        segments.skip(wildcard).any((segment) => segment.contains('**'));
+    final directories = <(String, int)>[(prefix, 0)];
+    final matches = <String, FileSystemEntityType>{};
+    while (directories.isNotEmpty) {
+      final (parent, depth) = directories.removeLast();
+      if (parent.isNotEmpty &&
+          _type(parent) != FileSystemEntityType.directory) {
+        continue;
+      }
+      for (final entity
+          in Directory(_resolve(parent)).listSync(followLinks: false)) {
+        final basename = p.basename(entity.path);
+        final path = parent.isEmpty ? basename : '$parent/$basename';
+        final type = FileSystemEntity.typeSync(entity.path, followLinks: false);
+        if (type == FileSystemEntityType.notFound) continue;
+        if (selector.matches(path)) matches[path] = type;
+        if (type == FileSystemEntityType.directory &&
+            (recursive || depth + 1 < maxDepth)) {
+          directories.add((path, depth + 1));
+        }
+      }
+    }
+    return matches;
+  }
+
+  String _resolve(String relative) =>
+      relative.isEmpty ? _root : p.joinAll([_root, ...relative.split('/')]);
+
+  FileSystemEntityType _type(String relative) {
+    var current = _root;
+    var type = FileSystemEntityType.directory;
+    final segments = relative.split('/');
+    for (var i = 0; i < segments.length; i++) {
+      current = p.join(current, segments[i]);
+      type = FileSystemEntity.typeSync(current, followLinks: false);
+      if (i < segments.length - 1 && type != FileSystemEntityType.directory) {
+        return FileSystemEntityType.notFound;
+      }
+    }
+    return type;
+  }
+
+  static String _text(Object? value, String field) {
+    if (value is! String || value.trim().isEmpty) {
+      throw FormatException('$field must be a non-empty string.');
+    }
+    return value;
+  }
+
+  static List<String> _strings(Object? value, String field) {
+    if (value is! List) throw FormatException('$field must be a list.');
+    return [for (final item in value) _text(item, field)];
+  }
+
+  static List<Glob> _globList(
+    Map<dynamic, dynamic> fields,
+    String field,
+    String id, {
+    bool required = false,
+    bool matchOnly = false,
+  }) {
+    if (!required && !fields.containsKey(field)) return [];
+    final patterns = _strings(fields[field], '$id $field');
+    if (required && patterns.isEmpty) {
+      throw FormatException('$id $field must specify at least one path.');
+    }
+    return [
+      for (final pattern in patterns) _glob(pattern, matchOnly: matchOnly)
+    ];
+  }
+
+  static Glob _glob(String pattern, {bool matchOnly = false}) {
+    _checkRelative(pattern);
+    final segments = pattern.split('/');
+    if (!matchOnly &&
+        _wildcard.hasMatch(segments.first) &&
+        (segments.length > 1 || segments.first.contains('**'))) {
+      throw FormatException(
+          'Recursive path selectors require a project directory: $pattern.');
+    }
+    return Glob(pattern, context: p.posix);
+  }
+
+  static void _checkRelative(String value) {
+    if (value.contains(RegExp(r'[:\\\x00]')) ||
+        value.split('/').any((segment) =>
+            segment.isEmpty ||
+            segment.endsWith(' ') ||
+            segment.endsWith('.'))) {
+      throw FormatException(
+          'Expected a normalized project-relative path: $value.');
+    }
+  }
+}
+
+class _Rule {
+  const _Rule(
+    this.details,
+    this.scope,
+    this.exceptions, {
+    this.paths = const [],
+    this.namePattern,
+    this.target,
+  });
+
+  final Map<String, Object?> details;
+  final List<Glob> scope;
+  final List<Glob> exceptions;
+  final List<Glob> paths;
+  final RegExp? namePattern;
+  final String? target;
+
+  bool includes(String path) =>
+      (scope.isEmpty || scope.any((glob) => glob.matches(path))) &&
+      !exceptions.any((glob) => glob.matches(path));
+
+  Map<String, Object?> finding(String status, String evidence,
+          {String? path}) =>
+      {
+        'id': details['id'],
+        'severity': details['severity'],
+        'status': status,
+        'evidence': evidence,
+        if (path != null) 'path': path,
+      };
+}

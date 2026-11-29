@@ -1,0 +1,98 @@
+import 'dart:async';
+
+import 'package:contract_smoke_fixture/devkit_generated/edit_item_form.dart';
+import 'package:contract_smoke_fixture/devkit_generated/item_list.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Widget host(Widget child) => MaterialApp(home: Scaffold(body: child));
+
+void main() {
+  testWidgets('list shows loading, sanitized failure, retry and converted data', (tester) async {
+    final firstLoad = Completer<List<ItemListRow>>();
+    final secondLoad = Completer<List<ItemListRow>>();
+    var calls = 0;
+    await tester.pumpWidget(host(ItemList(loadItems: () {
+      calls++;
+      return calls == 1 ? firstLoad.future : secondLoad.future;
+    })));
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    firstLoad.completeError(StateError('private diagnostic'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not load items.'), findsOneWidget);
+    expect(find.textContaining('private diagnostic'), findsNothing);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    expect(calls, 2);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    secondLoad.complete([
+      ItemListRow.fromJson({'label': 'Visible item', 'count': 2, 'access_token': 'hidden payload'}),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('Visible item'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('hidden payload'), findsNothing);
+    expect(() => ItemListRow.fromJson({'label': 123}), throwsFormatException);
+  });
+
+  testWidgets('list reports an empty response', (tester) async {
+    await tester.pumpWidget(host(ItemList(loadItems: () async => [])));
+    await tester.pumpAndSettle();
+    expect(find.text('No items.'), findsOneWidget);
+  });
+
+  testWidgets('form validates range and submits typed defaults once', (tester) async {
+    final response = Completer<void>();
+    final bodies = <Map<String, Object?>>[];
+    await tester.pumpWidget(host(EditItemForm(submit: (body) {
+      bodies.add(body);
+      return response.future;
+    })));
+    final count = find.byKey(const ValueKey('count'));
+    final submit = find.text('Submit');
+
+    await tester.enterText(count, '5');
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(bodies, isEmpty);
+    expect(find.text('Maximum: 4.'), findsOneWidget);
+
+    await tester.enterText(count, '3');
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pump();
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    await tester.tap(submit);
+    await tester.pump();
+    expect(bodies, [
+      {r'item$label': r'special "$label"', 'count': 3, 'active': false, 'category': 'standard'},
+    ]);
+
+    response.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Submitted.'), findsOneWidget);
+  });
+
+  testWidgets('form exposes retry feedback without exposing exception', (tester) async {
+    var submissions = 0;
+    await tester.pumpWidget(host(EditItemForm(submit: (_) async {
+      submissions++;
+      if (submissions == 1) throw StateError('sensitive server error');
+    })));
+    await tester.enterText(find.byKey(const ValueKey('count')), '1');
+    final submit = find.text('Submit');
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(find.text('Could not submit. Please try again.'), findsOneWidget);
+    expect(find.text('sensitive server error'), findsNothing);
+
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(find.text('Submitted.'), findsOneWidget);
+    expect(submissions, 2);
+  });
+}
