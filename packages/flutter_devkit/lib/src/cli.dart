@@ -616,13 +616,9 @@ final class DevKitCli {
         if (command[1] != '--changed-only') {
           throw const FormatException('Usage: devkit $syntax');
         }
-        final config = _effectiveConfig(project);
         final changes = await MaintenanceService(project).validationChanges();
-        final roots = stringList(
-          config['infrastructure_roots'],
-          'infrastructure_roots',
-        );
-        final report = SourceFingerprints(project).changed(changes, roots);
+        final report = SourceFingerprints(project)
+            .changed(changes, _indexRoots(project));
         return const {'available', 'clean'}.contains(report['status'])
             ? _Result.ok(report)
             : _Result.error(
@@ -738,6 +734,19 @@ final class DevKitCli {
 
   Map<String, dynamic> _effectiveConfig(Project project) =>
       ProfileCatalog(project).effectiveConfig(project.config());
+
+  List<String>? _indexRoots(Project project) {
+    try {
+      return stringList(
+        _effectiveConfig(project)['infrastructure_roots'],
+        'infrastructure_roots',
+      );
+    } on FormatException {
+      return null;
+    } on FileSystemException {
+      return null;
+    }
+  }
 
   Future<_Result> _template(
     Project project,

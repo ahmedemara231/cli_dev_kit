@@ -14,6 +14,7 @@ void main() {
   final gitAvailable = _gitAvailable();
   const project = 'packages/app';
   const packageName = 'impact_fixture';
+  const privateToolingContent = 'unshared_tooling_content';
 
   setUpAll(() async {
     executableDirectory = Directory.systemTemp.createTempSync('devkit-cli-');
@@ -42,6 +43,12 @@ void main() {
   tearDown(() => root.deleteSync(recursive: true));
 
   String absolute(String path) => p.joinAll([root.path, ...path.split('/')]);
+
+  Set<String> projectEntries() =>
+      Directory(absolute(project))
+          .listSync(recursive: true, followLinks: false)
+          .map((entry) => entry.path)
+          .toSet();
 
   File write(String path, String content) => File(absolute(path))
     ..createSync(recursive: true)
@@ -92,6 +99,9 @@ void main() {
         command.first == 'index') {
       expect(report.toString(), isNot(contains(root.path)));
     }
+    if (command.first == 'index') {
+      expect(report.toString(), isNot(contains(privateToolingContent)));
+    }
     return report['data'] as Map<String, dynamic>;
   }
 
@@ -117,6 +127,12 @@ void main() {
     'sha256': sha256.convert(bytes).toString(),
     'bytes': bytes.length,
   };
+
+  Map<String, String> invalidationInput(
+    String path,
+    String kind, {
+    String status = 'changed',
+  }) => {'path': path, 'kind': kind, 'status': status};
 
   Map<String, dynamic> declarationEvidence(
     Map<String, dynamic> report,
@@ -211,7 +227,9 @@ Future<Working> create() async => Working();
       commitBaseline();
       final clean = await changedIndex(0);
       expect(clean['status'], 'clean');
+      expect(clean['source_scope'], 'available');
       expect(clean['paths'], isEmpty);
+      expect(clean['invalidation_inputs'], isEmpty);
 
       const sourceMarker = 'unshared_source_content';
       final modelBytes = utf8.encode(
@@ -237,16 +255,12 @@ Future<Working> create() async => Working();
       write('$project/lib/core/notes.txt', 'Non-Dart file\n');
       write('$project/lib/core_extra/other.dart', 'class Adjacent {}\n');
       write('$project/test/support.dart', 'class Support {}\n');
+      write('$project/.dart_tool/package_config.json', privateToolingContent);
       File(absolute('$project/devkit.yaml')).writeAsStringSync(
         '# Configuration-only change\n',
         mode: FileMode.append,
       );
 
-      Set<String> projectEntries() =>
-          Directory(absolute(project))
-              .listSync(recursive: true, followLinks: false)
-              .map((entry) => entry.path)
-              .toSet();
       final entriesBefore = projectEntries();
       final head = git(['rev-parse', 'HEAD']);
       final index = File(absolute('.git/index'));
@@ -254,6 +268,7 @@ Future<Working> create() async => Working();
       final report = await changedIndex(0);
       expect(report['status'], 'available');
       expect(report['roots'], ['lib/core']);
+      expect(report['source_scope'], 'available');
       expect(
         report['change_set'],
         allOf(
@@ -273,6 +288,9 @@ Future<Working> create() async => Working();
         fingerprinted('lib/core/renamed.dart', renameBytes),
         fingerprinted('lib/core/untracked.dart', newBytes),
       ]);
+      expect(report['invalidation_inputs'], [
+        invalidationInput('devkit.yaml', 'devkit_configuration'),
+      ]);
       expect(report.toString(), isNot(contains(sourceMarker)));
       expect(await changedIndex(0), report);
       expect(model.readAsBytesSync(), modelBytes);
@@ -282,6 +300,132 @@ Future<Working> create() async => Working();
       expect(index.readAsBytesSync(), indexBefore);
       expect(git(['rev-parse', 'HEAD']), head);
       await cli(2, ['index', '--changed-only', 'unexpected']);
+    },
+    skip: gitAvailable ? false : 'Git is unavailable.',
+  );
+
+  test(
+    'reports exact Git-visible invalidation inputs without changed sources',
+    () async {
+      createIndexedProject();
+      write('$project/pubspec.lock', 'packages: {}\n');
+      write('$project/analysis_options.yaml', 'analyzer: {}\n');
+      commitBaseline();
+      const packageConfig = '$project/.dart_tool/package_config.json';
+      git(['add', '-f', packageConfig]);
+      git(['commit', '-qm', 'Track fixture package configuration']);
+
+      final config = File(absolute('$project/devkit.yaml'));
+      config.writeAsStringSync(
+        '# $privateToolingContent\n',
+        mode: FileMode.append,
+      );
+      final packageConfigFile = File(absolute(packageConfig));
+      packageConfigFile.writeAsStringSync('\n', mode: FileMode.append);
+      const analysis = 'analyzer:\n  exclude: [generated/**]\n';
+      final analysisFile = write('$project/analysis_options.yaml', analysis);
+      final manifest = File(absolute('$project/pubspec.yaml'));
+      manifest.writeAsStringSync(
+        'description: Test project\n',
+        mode: FileMode.append,
+      );
+      git(['add', '$project/pubspec.yaml']);
+      git(['rm', '$project/pubspec.lock']);
+      write('$project/lib/core/nested_tooling/pubspec.yaml', 'name: nested\n');
+      write('packages/sibling_tooling/analysis_options.yaml', 'analyzer: {}\n');
+
+      final entries = projectEntries();
+      final index = File(absolute('.git/index'));
+      final indexBytes = index.readAsBytesSync();
+      final head = git(['rev-parse', 'HEAD']);
+      final configBytes = config.readAsBytesSync();
+      final packageConfigBytes = packageConfigFile.readAsBytesSync();
+      final manifestBytes = manifest.readAsBytesSync();
+      final report = await changedIndex(0);
+      expect(report['status'], 'available');
+      expect(report['source_scope'], 'available');
+      expect(report['roots'], ['lib/core']);
+      expect(report['paths'], isEmpty);
+      expect(report['invalidation_inputs'], [
+        invalidationInput(
+          '.dart_tool/package_config.json',
+          'package_configuration',
+        ),
+        invalidationInput('analysis_options.yaml', 'analysis_options'),
+        invalidationInput('devkit.yaml', 'devkit_configuration'),
+        invalidationInput('pubspec.lock', 'dependency_lock', status: 'removed'),
+        invalidationInput('pubspec.yaml', 'package_manifest'),
+      ]);
+      expect(report.toString(), isNot(contains('nested_tooling')));
+      expect(report.toString(), isNot(contains('sibling_tooling')));
+      expect(projectEntries(), entries);
+      expect(config.readAsBytesSync(), configBytes);
+      expect(packageConfigFile.readAsBytesSync(), packageConfigBytes);
+      expect(manifest.readAsBytesSync(), manifestBytes);
+      expect(analysisFile.readAsStringSync(), analysis);
+      expect(index.readAsBytesSync(), indexBytes);
+      expect(git(['rev-parse', 'HEAD']), head);
+    },
+    skip: gitAvailable ? false : 'Git is unavailable.',
+  );
+
+  test(
+    'preserves Git invalidation evidence when DevKit scope is unavailable',
+    () async {
+      createIndexedProject();
+      commitBaseline();
+      const lock = 'packages: {}\n';
+      final lockFile = write('$project/pubspec.lock', lock);
+      const source = 'class Base { final value = 1; }\n';
+      final sourceFile = write('$project/lib/core/base.dart', source);
+      const configPath = '$project/devkit.yaml';
+      const malformed = 'profile: [$privateToolingContent\n';
+      final configFile = write(configPath, malformed);
+      final index = File(absolute('.git/index'));
+      final indexBytes = index.readAsBytesSync();
+      final head = git(['rev-parse', 'HEAD']);
+
+      Future<void> expectUnavailable(String configStatus) async {
+        final report = await changedIndex(4);
+        expect(report['status'], 'partial');
+        expect(report['source_scope'], 'unavailable');
+        expect(report['roots'], isEmpty);
+        expect(report['paths'], isEmpty);
+        expect(report['change_set'], containsPair('status', 'available'));
+        expect(report['invalidation_inputs'], [
+          invalidationInput(
+            'devkit.yaml',
+            'devkit_configuration',
+            status: configStatus,
+          ),
+          invalidationInput('pubspec.lock', 'dependency_lock'),
+        ]);
+      }
+
+      await expectUnavailable('changed');
+      expect(configFile.readAsStringSync(), malformed);
+      configFile.deleteSync();
+      await expectUnavailable('removed');
+      expect(configFile.existsSync(), isFalse);
+
+      write(configPath, '''
+schema_version: 1
+profile: minimal
+infrastructure_roots: []
+''');
+      final unconfigured = await changedIndex(4);
+      expect(unconfigured['status'], 'partial');
+      expect(unconfigured['source_scope'], 'unconfigured');
+      expect(unconfigured['roots'], isEmpty);
+      expect(unconfigured['paths'], isEmpty);
+      expect(unconfigured['invalidation_inputs'], [
+        invalidationInput('devkit.yaml', 'devkit_configuration'),
+        invalidationInput('pubspec.lock', 'dependency_lock'),
+      ]);
+      expect(lockFile.readAsStringSync(), lock);
+      expect(sourceFile.readAsStringSync(), source);
+      expect(index.readAsBytesSync(), indexBytes);
+      expect(git(['rev-parse', 'HEAD']), head);
     },
     skip: gitAvailable ? false : 'Git is unavailable.',
   );

@@ -89,7 +89,10 @@ analysis findings yield partial graph evidence.
 The changed-only index inventory uses staged, unstaged, and untracked Git
 paths. It reads current worktree bytes, up to 128 candidates and 1 MiB per
 file. It reports unsafe paths and candidates above either bound without
-updating a stored index.
+updating a stored index. It also lists changes to Git-visible project inputs
+that can invalidate an index, including dependency manifests, the lockfile,
+DevKit and analyzer configuration, and tracked package configuration. The
+report retains those changes if the current DevKit configuration is unreadable.
 
 ## No-AI Flutter workflow
 

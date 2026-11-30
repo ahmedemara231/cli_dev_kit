@@ -13,9 +13,32 @@ final class SourceFingerprints {
 
   static const _maxFiles = 128;
   static const _maxBytes = 1024 * 1024;
+  static const _invalidationInputs = {
+    '.dart_tool/package_config.json': 'package_configuration',
+    'analysis_options.yaml': 'analysis_options',
+    'devkit.yaml': 'devkit_configuration',
+    'pubspec.lock': 'dependency_lock',
+    'pubspec.yaml': 'package_manifest',
+  };
 
-  Map<String, Object?> changed(GitChangeSet changes, List<String> roots) {
-    final scopedRoots = roots.toSet().toList()..sort();
+  Map<String, Object?> changed(GitChangeSet changes, List<String>? roots) {
+    final scopedRoots = (roots ?? const <String>[]).toSet().toList()..sort();
+    final sourceScope = roots == null
+        ? 'unavailable'
+        : scopedRoots.isEmpty
+        ? 'unconfigured'
+        : 'available';
+    final inputs = [
+      for (final entry in _invalidationInputs.entries)
+        if (changes.paths.contains(entry.key))
+          {
+            'path': entry.key,
+            'kind': entry.value,
+            'status': changes.currentPaths.contains(entry.key)
+                ? 'changed'
+                : 'removed',
+          },
+    ];
     final paths =
         changes.paths
             .where(
@@ -44,7 +67,7 @@ final class SourceFingerprints {
       'unavailable' => 'unavailable',
       'partial' => 'partial',
       _
-          when scopedRoots.isEmpty ||
+          when sourceScope != 'available' ||
               entries.any(
                 (entry) => !const {
                   'fingerprinted',
@@ -52,18 +75,23 @@ final class SourceFingerprints {
                 }.contains(entry['status']),
               ) =>
         'partial',
-      _ when entries.isEmpty => 'clean',
+      _ when entries.isEmpty && inputs.isEmpty => 'clean',
       _ => 'available',
     };
     return {
       'status': status,
+      'source_scope': sourceScope,
       'roots': scopedRoots,
       'paths': entries,
+      'invalidation_inputs': inputs,
       'change_set': changes.summary,
       'limits': {'max_files': _maxFiles, 'max_bytes_per_file': _maxBytes},
       'limitations': [
         'Candidates are scoped Dart paths from staged, unstaged and untracked Git evidence.',
         'Fingerprints describe observed worktree bytes. This command does not resolve Dart or update an index.',
+        'Invalidation inputs use exact Git-visible project paths. Ignored tooling changes and indirect configuration inputs require separate evidence.',
+        if (roots == null)
+          'The active DevKit configuration could not be loaded.',
       ],
     };
   }

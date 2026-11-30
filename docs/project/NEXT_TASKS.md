@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005r, C13.8 (phase 4).** Add explicit changed-only dependency and analysis configuration invalidation. Use exact Git-visible project-level configuration paths. Verify changes with no Dart sources, removed inputs, ignored tooling-input limits, and stable existing source fingerprint evidence.
+1. **T-005s, C13.9 (phase 4).** Implement the initial read-only `index` inventory. Reuse the bounded fingerprint service across configured Dart roots without requiring Git changes. Verify deterministic scope, overlapping roots, traversal and file limits, protected paths and operation outside Git.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

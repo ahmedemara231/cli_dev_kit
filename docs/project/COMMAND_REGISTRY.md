@@ -78,3 +78,5 @@ Requested commands and flags absent from the current supported grammar remain tr
 - `core diff OLD NEW --include-graph` attaches node, source membership, import and export deltas. Scope differences, findings and missing graph snapshots produce exit 4 with the contract comparison intact.
 
 - `index --changed-only` reports bounded SHA-256 for scoped Git-visible Dart files and removed paths. It has no write path. Partial or unavailable scope yields exit 4.
+
+- `index --changed-only` also reports exact Git-visible project input changes independently of Dart fingerprints. Missing active configuration yields a partial source scope and retains input evidence.
