@@ -112,6 +112,41 @@ void main() {
     expect(snapshot.readAsBytesSync(), originalBytes);
   });
 
+  test('links verified series and patches without filling guidance gaps', () {
+    save(
+      _snapshot([
+        _row('3.44.0', 'a'),
+        _row('3.44.1', 'b'),
+        _row('3.47.8', 'c'),
+        _row('3.47.9', 'd'),
+        _row('3.47.10', 'e'),
+        _row('3.50.1', 'f'),
+      ]),
+    );
+    final result = inspect('3.44.0', '3.50.1');
+    final notes = result['release_notes'] as Map;
+    final series = (notes['series_references'] as List).cast<Map>();
+    final patches = (notes['patch_references'] as List).cast<Map>();
+    expect(notes['status'], 'references_available');
+    expect(series.map((entry) => entry['series']), ['3.44', '3.47', '3.50']);
+    expect(
+      series.last['migration_guide_url'],
+      endsWith('#released-in-flutter-3-50'),
+    );
+    expect(patches.map((entry) => entry['version']), [
+      '3.44.1',
+      '3.47.8',
+      '3.47.9',
+      '3.50.1',
+    ]);
+    expect(
+      patches[1]['changelog_url'],
+      contains('c197ca5199e9ee5661e865596c9c07294dfab51c'),
+    );
+    expect(notes['patches_without_reference'], ['3.47.10']);
+    expect((result['project_compatibility'] as Map)['status'], 'unknown');
+  });
+
   test('reports absence of architecture separately from mismatched rows', () {
     save(
       _snapshot([

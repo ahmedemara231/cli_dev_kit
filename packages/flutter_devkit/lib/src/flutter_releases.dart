@@ -174,16 +174,92 @@ final class FlutterReleaseCatalog {
       'architecture_gaps': gaps,
       'architecture_unspecified': unspecified,
       'ambiguous_versions': ambiguous,
-      'release_notes': {
-        'status': 'unknown',
-        'reason': 'This archive index does not contain release notes or migration guidance.',
-      },
+      'release_notes': _guidanceReferences(
+        entries.map((records) => records.first.version!),
+      ),
       'project_compatibility': {
         'status': 'unknown',
         'reason': 'The index does not verify project, dependency, or platform compatibility.',
       },
     };
   }
+}
+
+const _guidanceCheckedOn = '2026-11-30';
+const _docs = 'https://docs.flutter.dev/release';
+const _verifiedSeries = {'3.44', '3.47', '3.50'};
+const _flutterRaw = 'https://raw.githubusercontent.com/flutter/flutter';
+const _stableChangelog =
+    '$_flutterRaw/ae9b586f34a8443573f82ef57c3bf914a908cbf7/CHANGELOG.md';
+const _changelog3479 =
+    '$_flutterRaw/c197ca5199e9ee5661e865596c9c07294dfab51c/CHANGELOG.md';
+const _stablePatchNotes = {
+  '3.44.1',
+  '3.44.2',
+  '3.44.3',
+  '3.44.4',
+  '3.44.5',
+  '3.44.6',
+  '3.44.7',
+  '3.44.8',
+  '3.44.9',
+  '3.47.1',
+  '3.47.2',
+  '3.47.3',
+  '3.47.4',
+  '3.47.5',
+  '3.47.6',
+  '3.47.7',
+  '3.50.1',
+};
+
+Map<String, Object?> _guidanceReferences(Iterable<_Version> versions) {
+  final series = <String>{};
+  final patchReferences = <Map<String, String>>[];
+  final missingPatches = <String>[];
+  for (final version in versions) {
+    final [major, minor, patch] = version.core;
+    series.add('$major.$minor');
+    if (patch == '0' && version.preRelease.isEmpty && version.build.isEmpty) {
+      continue;
+    }
+    final changelog = const {'3.47.8', '3.47.9'}.contains(version.text)
+        ? _changelog3479
+        : _stablePatchNotes.contains(version.text)
+        ? _stableChangelog
+        : null;
+    if (changelog == null) {
+      missingPatches.add(version.text);
+    } else {
+      patchReferences.add({
+        'version': version.text,
+        'changelog_url': changelog,
+      });
+    }
+  }
+  final selectedSeries = series.where(_verifiedSeries.contains);
+  return {
+    'status': selectedSeries.isEmpty ? 'unknown' : 'references_available',
+    'checked_on': _guidanceCheckedOn,
+    'series_references': [
+      for (final version in selectedSeries)
+        {
+          'series': version,
+          'release_notes_url': '$_docs/release-notes/release-notes-$version.0',
+          'migration_guide_url':
+              '$_docs/breaking-changes#released-in-flutter-${version.replaceAll('.', '-')}',
+        },
+    ],
+    'series_without_reference': series
+        .where((v) => !_verifiedSeries.contains(v))
+        .toList(),
+    'patch_references': patchReferences,
+    'patches_without_reference': missingPatches,
+    'limitations': [
+      'References identify published notes checked on the indicated date.',
+      'Release-note coverage, project applicability and compatibility need separate review.',
+    ],
+  };
 }
 
 final _revisionPattern = RegExp(r'^[a-f0-9]{40}$');

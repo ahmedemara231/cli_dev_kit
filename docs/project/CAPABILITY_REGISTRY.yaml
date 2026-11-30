@@ -1732,18 +1732,19 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-008b
+    source_revision: T-008c
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
   limitations:
   - The release catalog reads project-local Linux metadata. Downloaded archives, release notes, project
     compatibility, and migration execution require separate verification.
+  - Flutter 3.44, 3.47 and 3.50 note references have dated or pinned provenance. Project applicability,
+    full coverage, and execution remain pending.
   blockers: []
   remaining_tasks:
-  - Collect authoritative release and breaking-change notes, check project and native compatibility, and
-    implement isolated execution and recovery.
-  next_action: Collect official migration guidance and compatibility constraints for the resolved version
-    range.
+  - Extract and review applicable migration requirements from reference material and verify project and
+    native compatibility.
+  next_action: Map reviewed release changes to project evidence and verified applicability.
 - id: C39
   name: Code Modernization
   specification_refs:

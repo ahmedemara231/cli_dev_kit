@@ -63,3 +63,4 @@ Cross-cutting gates are deterministic operation, authorization and recovery, pro
 - T-005c adds exact declaration lookup and direct/indirect reverse imports within T-005b's resolved graph. Source reference and changed-file evidence are later tasks.
 - T-008b feeds the local archive into the read-only plan when a target and baseline can be selected. T-008c supplies verified release notes and compatibility evidence.
 - T-003f completes same-handle byte observation within the read-only planner. Destructive recovery remains blocked by BLK-06.
+- T-008c verified official migration anchors and real exact-version changelog entries and surfaced them beside local archive observations. T-008d connects reviewed changes to project evidence.

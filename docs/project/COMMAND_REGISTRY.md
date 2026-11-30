@@ -27,3 +27,4 @@ Requested commands and flags absent from the current supported grammar remain tr
 - `upgrade releases FILE --from VERSION --to VERSION [--arch ARCH]` reads an inclusive stable range from a local Linux archive JSON snapshot. Incomplete or conflicting architecture evidence returns exit 4.
 - `impact SYMBOL` finds reverse library importers for an exact name or qualified ID. Ambiguous or incompletely indexed evidence exits 4. A missing symbol in the index exits 5.
 - `upgrade flutter --to VERSION --release-archive FILE [--from VERSION] [--arch ARCH]` attaches the local stable release range. The plan stays partial pending release guidance and compatibility verification.
+- Archive-backed upgrade reports include dated series references, pinned patch changelogs and explicit reference gaps for other versions. Compatibility remains separate.

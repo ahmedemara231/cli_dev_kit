@@ -31,3 +31,4 @@
 - T-005c added scoped reverse import impact and verified a resolved three-library fixture through the CLI.
 - T-008b integrated stable archive metadata into the read-only SDK plan, retaining explicit baseline and cache mismatch evidence.
 - T-003f strengthened same-handle recovery reads and documented the unresolved portable ownership requirement.
+- T-008c verified official Flutter guidance sources and added traceable references to offline release reports.
