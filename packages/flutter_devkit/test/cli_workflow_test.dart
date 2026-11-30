@@ -144,6 +144,107 @@ Read-only inspection must not return the skill body.
     },
   );
 
+  test('inspects explicit skill resources as sorted paths only', () async {
+    write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+skills: [team/verify]
+''');
+    const fixtures = {
+      'team/verify/SKILL.md': '---\nname: verify\ndescription: Review a change.\n---\nmanifest_body_marker',
+      'team/verify/scripts/check.dart': 'script_body_marker',
+      'team/verify/references/guide.md': 'reference_body_marker',
+      'team/verify/examples/sample.json': 'example_body_marker',
+      'team/verify/assets/z.txt': 'asset_body_marker',
+      'team/verify/assets/nested/a.txt': 'asset_body_marker',
+      'team/verify/notes/ignored.md': 'extra_directory_marker',
+      'team/neighbor/references/ignored.md': 'outside_skill_marker',
+    };
+    final files = {
+      for (final entry in fixtures.entries)
+        entry.key: write(entry.key, entry.value),
+    };
+    final pathsBefore = directory
+        .listSync(recursive: true)
+        .map((entry) => entry.path)
+        .toSet();
+
+    const command = ['skill', 'inspect', 'verify'];
+    final baseline = (await cli(command, 0))['skill'] as Map;
+    expect(baseline, isNot(contains('resources')));
+    final report = await cli([...command, '--resources'], 0);
+    expect(report['skill'], {
+      ...baseline,
+      'resources': {
+        'status': 'complete',
+        'files': [
+          {'kind': 'asset', 'path': 'assets/nested/a.txt'},
+          {'kind': 'asset', 'path': 'assets/z.txt'},
+          {'kind': 'example', 'path': 'examples/sample.json'},
+          {'kind': 'reference', 'path': 'references/guide.md'},
+          {'kind': 'script', 'path': 'scripts/check.dart'},
+        ],
+        'skipped': {},
+      },
+    });
+    final rendered = jsonEncode(report);
+    expect(rendered, isNot(contains('_body_marker')));
+    expect(rendered, isNot(contains('outside_skill_marker')));
+    expect(rendered, isNot(contains('extra_directory_marker')));
+    await cli([...command, '--unknown-option'], 2);
+    await cli([...command, '--resources', 'extra'], 2);
+    expect({
+      for (final entry in files.entries)
+        entry.key: entry.value.readAsStringSync(),
+    }, fixtures);
+    expect(
+      directory.listSync(recursive: true).map((entry) => entry.path).toSet(),
+      pathsBefore,
+    );
+  });
+
+  test(
+    'retains skill metadata when resource inspection is partial',
+    () async {
+      write('devkit.yaml', 'schema_version: 1\nprofile: minimal\n');
+      write(
+        'skills/verify/SKILL.md',
+        '---\nname: verify\ndescription: Review a change.\n---\n',
+      );
+      final local = write(
+        'skills/verify/references/local.md',
+        'local_body_marker',
+      );
+      final outside = Directory.systemTemp.createTempSync(
+        'devkit-skill-external-',
+      );
+      addTearDown(() => outside.deleteSync(recursive: true));
+      final external = File(p.join(outside.path, 'external.md'))
+        ..writeAsStringSync('external_body_marker');
+      Link(p.join(local.parent.path, 'linked.md')).createSync(external.path);
+
+      final report = await cli([
+        'skill',
+        'inspect',
+        'verify',
+        '--resources',
+      ], 4);
+      final skill = report['skill'] as Map;
+      expect(skill['name'], 'verify');
+      final resources = skill['resources'] as Map;
+      expect(resources['status'], 'partial');
+      expect(resources['files'], [
+        {'kind': 'reference', 'path': 'references/local.md'},
+      ]);
+      expect(resources['skipped'], isNotEmpty);
+      expect(jsonEncode(report), isNot(contains(external.path)));
+      expect(jsonEncode(report), isNot(contains('_body_marker')));
+    },
+    skip: Platform.isWindows
+        ? 'Symlink creation can require elevation.'
+        : false,
+  );
+
   test(
     'uses a pinned local profile without dropping its path protections',
     () async {

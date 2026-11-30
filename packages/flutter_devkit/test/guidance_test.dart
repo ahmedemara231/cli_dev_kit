@@ -87,6 +87,100 @@ Run the local example script.
     expect(guidance.listSkills().single['path'], 'team/write-feature/SKILL.md');
   });
 
+  test(
+    'reports file metadata for an exact skill without reading support files',
+    () async {
+      const base = 'team/write-feature';
+      write('$base/SKILL.md', manifest);
+      write('$base/references/z.md', 'private reference body');
+      write('$base/references/a/details.md').writeAsBytesSync([255]);
+      write('$base/assets/icon.bin').writeAsBytesSync([0, 28, 254]);
+      write('$base/examples/example.yaml', 'private example body');
+      write('$base/scripts/prepare.sh', 'touch executed');
+      write('$base/unmounted/ignored.md');
+      final guidance = GuidanceService(root, {
+        'skills': [base],
+      });
+      final data = await guidance.inspectSkillResources('write-feature');
+      expect(data['resources'], {
+        'status': 'complete',
+        'files': [
+          {'kind': 'asset', 'path': 'assets/icon.bin'},
+          {'kind': 'example', 'path': 'examples/example.yaml'},
+          {'kind': 'reference', 'path': 'references/a/details.md'},
+          {'kind': 'reference', 'path': 'references/z.md'},
+          {'kind': 'script', 'path': 'scripts/prepare.sh'},
+        ],
+        'skipped': {},
+      });
+      expect(
+        guidance.inspectSkill('write-feature').containsKey('resources'),
+        isFalse,
+      );
+      expect(jsonEncode(data), isNot(contains('private reference body')));
+      expect(File(p.join(root.path, 'executed')).existsSync(), isFalse);
+    },
+  );
+
+  test(
+    'limits depth and withholds arbitrary subsets on entry overflow',
+    () async {
+      const base = 'skills/write-feature';
+      write('$base/SKILL.md', manifest);
+      write('$base/references/near.md');
+      final deep = List.filled(8, 'level').join('/');
+      write('$base/references/$deep/deep.md');
+      final guidance = GuidanceService(root, {});
+      final bounded = await guidance.inspectSkillResources('write-feature');
+      expect(bounded['resources'], {
+        'status': 'partial',
+        'files': [
+          {'kind': 'reference', 'path': 'references/near.md'},
+        ],
+        'skipped': {'depth_limit': 1},
+      });
+      for (var i = 0; i < 513; i++) {
+        write('$base/assets/item-$i');
+      }
+      final overflow = await guidance.inspectSkillResources('write-feature');
+      expect(overflow['resources'], {
+        'status': 'partial',
+        'files': [],
+        'skipped': {'entry_limit': 1},
+      });
+    },
+  );
+
+  test(
+    'does not list links, hidden files or ambiguous portable paths',
+    () async {
+      const base = 'skills/write-feature';
+      write('$base/SKILL.md', manifest);
+      final outside = write('unselected/private-name.md');
+      final hidden = write('$base/references/.private-file');
+      final safe = write('$base/references/public.md');
+      write('$base/references/bad\u202ename.md');
+      Link(p.join(hidden.parent.path, 'linked.md')).createSync(outside.path);
+      Link(p.join(root.path, base, 'assets')).createSync(outside.parent.path);
+      final data = await GuidanceService(
+        root,
+        {},
+      ).inspectSkillResources('write-feature');
+      expect(data['resources'], {
+        'status': 'partial',
+        'files': [
+          {'kind': 'reference', 'path': 'references/public.md'},
+        ],
+        'skipped': {'hidden_path': 1, 'invalid_path': 1, 'symbolic_link': 2},
+      });
+      expect(jsonEncode(data), isNot(contains('private-name.md')));
+      expect(safe.existsSync(), isTrue);
+    },
+    skip: Platform.isWindows
+        ? 'Symbolic links require extra permissions on Windows.'
+        : false,
+  );
+
   test('reads Unicode skill names and checks compatibility length', () {
     final skill = write(
       'skills/ترجمة/SKILL.md',

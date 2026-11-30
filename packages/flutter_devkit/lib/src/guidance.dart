@@ -7,6 +7,8 @@ import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
+import 'project.dart' show validateRelativePath;
+
 /// Reads project-local skill manifests and evaluates declarative, path-based
 /// rules. External scripts and human review remain outside this service.
 class GuidanceService {
@@ -36,6 +38,112 @@ class GuidanceService {
       );
     }
     return skills.single;
+  }
+
+  /// Reports support file paths for the exact local skill without opening
+  /// the files. Manifest inspection still reads only its front matter.
+  Future<Map<String, Object?>> inspectSkillResources(String name) async {
+    final skill = inspectSkill(name);
+    final root = p.posix.dirname(skill['path'] as String);
+    return {...skill, 'resources': await _resourceInventory(root)};
+  }
+
+  Future<Map<String, Object?>> _resourceInventory(String root) async {
+    const kinds = {
+      'assets': 'asset',
+      'examples': 'example',
+      'references': 'reference',
+      'scripts': 'script',
+    };
+    const maxEntries = 512;
+    const maxDepth = 8;
+    final files = <Map<String, String>>[];
+    final skipped = <String, int>{};
+    final pending = [
+      for (final entry in kinds.entries) (entry.key, entry.value, 0),
+    ];
+    var visited = 0;
+
+    void skip(String reason) =>
+        skipped.update(reason, (count) => count + 1, ifAbsent: () => 1);
+
+    while (pending.isNotEmpty) {
+      final (directory, kind, depth) = pending.removeLast();
+      final scopedPath = '$root/$directory';
+      try {
+        final type = _type(scopedPath);
+        if (type == FileSystemEntityType.notFound && depth == 0) continue;
+        if (type != FileSystemEntityType.directory) {
+          skip(
+            type == FileSystemEntityType.link
+                ? 'symbolic_link'
+                : 'unavailable_path',
+          );
+          continue;
+        }
+        await for (final entity in Directory(
+          _resolve(scopedPath),
+        ).list(followLinks: false)) {
+          if (++visited > maxEntries) {
+            // Directory enumeration order varies by filesystem. Omit the
+            // partial list on overflow so the result stays deterministic.
+            return {
+              'status': 'partial',
+              'files': const [],
+              'skipped': {'entry_limit': 1},
+            };
+          }
+          final basename = p.basename(entity.path);
+          final relative = '$directory/$basename';
+          if (basename.startsWith('.')) {
+            skip('hidden_path');
+            continue;
+          }
+          if (relative.length > 512 || !_safeResourcePath(relative)) {
+            skip('invalid_path');
+            continue;
+          }
+          final type = _type('$root/$relative');
+          if (type == FileSystemEntityType.link) {
+            skip('symbolic_link');
+          } else if (type == FileSystemEntityType.file) {
+            files.add({'kind': kind, 'path': relative});
+          } else if (type == FileSystemEntityType.directory) {
+            if (depth + 1 >= maxDepth) {
+              skip('depth_limit');
+            } else {
+              pending.add((relative, kind, depth + 1));
+            }
+          } else {
+            skip('unavailable_path');
+          }
+        }
+      } on FileSystemException {
+        skip('unreadable_directory');
+      }
+    }
+    files.sort((a, b) => a['path']!.compareTo(b['path']!));
+    return {
+      'status': skipped.isEmpty ? 'complete' : 'partial',
+      'files': files,
+      'skipped': {
+        for (final key in skipped.keys.toList()..sort()) key: skipped[key],
+      },
+    };
+  }
+
+  static final _unsafeResourceCharacters = RegExp(
+    r'[\x7f-\x9f\u202a-\u202e\u2066-\u2069]',
+  );
+
+  static bool _safeResourcePath(String relative) {
+    if (_unsafeResourceCharacters.hasMatch(relative)) return false;
+    try {
+      validateRelativePath(relative);
+      return true;
+    } on FormatException {
+      return false;
+    }
   }
 
   /// Validates all local manifests or the manifest for an exact skill name.

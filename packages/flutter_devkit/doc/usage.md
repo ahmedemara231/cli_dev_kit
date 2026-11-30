@@ -32,7 +32,7 @@ Run `profile validate` to check the active profile with project overrides, or `p
 
 Skill manifests can be in `skills/`, `.devkit/skills/`, or explicitly selected with `skills: [path/to/SKILL.md]`. DevKit inventories metadata and does not run scripts. Rules support deterministic `file_name_pattern`, `required_paths`, and `forbidden_paths` checks with scopes and exceptions. A naming rule accepts a pattern with `{name}` or a Dart regex. A path rule takes `config.paths`. Protected-path rules depend on change evidence and currently remain pending. Use `infrastructure_roots` and `protected_paths` for actual write prevention. All paths are project-relative, use forward slashes, and cannot traverse links.
 
-Use `skill inspect NAME` to read one skill's metadata and `skill validate [NAME]` to check one manifest or the full inventory. Names match the manifest's parent directory. `rule inspect ID` returns one rule definition by exact ID. Rule execution is handled by `rule validate` or `validate`.
+Use `skill inspect NAME` to read one skill's metadata and `skill validate [NAME]` to check one manifest or the full inventory. Names match the manifest's parent directory. Add `--resources` to inspect paths under `assets/`, `examples/`, `references/`, and `scripts/`. The inventory lists paths only and skips symlinks, hidden names and paths outside its depth or length bounds. It omits the file list when more than 512 entries are encountered, and reports partial coverage with exit 4. `rule inspect ID` returns one rule definition by exact ID. Rule execution is handled by `rule validate` or `validate`.
 
 ```yaml
 rules:

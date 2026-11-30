@@ -151,6 +151,11 @@ capabilities:
       omit parser excerpts.
     specification_section: 12
     status: verified
+  - id: C03.5
+    requirement: Inspect bounded support file paths within the selected skill without reading files, traversing
+      symbolic links or running scripts.
+    specification_section: 12
+    status: verified
   acceptance_criteria:
   - Import, validate and synchronize versioned skills with progressive loading and trusted scripts.
   implementation_paths:
@@ -161,6 +166,7 @@ capabilities:
   - rule validate
   - validate
   - skill inspect NAME / skill validate [NAME]
+  - skill inspect NAME --resources
   tests:
   - packages/flutter_devkit/test/guidance_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
@@ -169,13 +175,16 @@ capabilities:
     evidence:
     - T-002b/Guidance-commands
     - T-002c/Bounded-skill-scan
-    source_revision: T-002c checkpoint
+    - T-002e/Skill resource inventory
+    source_revision: T-002e
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - Resource inspection inventories conventional local directories. Loading exact content, trusted execution,
+    installation and synchronization remain open.
   blockers: []
   remaining_tasks:
   - Import, validate and synchronize versioned skills with progressive loading and trusted scripts.
-  next_action: Bound front matter reads and add versioned installation and synchronization with explicit trust.
+  next_action: Compare explicitly selected local skill versions before designing installation and synchronization.
 - id: C04
   name: Custom Rules
   specification_refs:

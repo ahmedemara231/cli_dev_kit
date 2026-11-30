@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-002e, C03/C14 (phase 1).** Extend `skill inspect NAME` with an explicit metadata-only resource inventory for standard local skill directories under the same validated manifest root. Test deterministic traversal, symlink and resource bounds, plus default CLI regression. Keep script execution, body injection and external reference retrieval outside this slice. Prerequisite T-002c is verified.
+1. **T-002f, C03 (phase 1).** Add read-only `skill diff BEFORE AFTER` for exact project-local skill directories or manifest paths. Reuse manifest validation, scoped resource inventory and change hashing. Report metadata field names and relative changed resource paths without emitting contents. Set exit 4 for incomplete comparisons and test untrusted paths and limits. Prerequisite T-002e is locally verified.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

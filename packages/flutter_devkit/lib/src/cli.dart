@@ -54,7 +54,8 @@ Commands
                         [--journal]        Record evidence for a generated create
   generator list                            List available generator types
   skill list                                Discover locally configured skills
-  skill inspect NAME | validate [NAME]      Inspect or validate local skill manifests
+  skill inspect NAME [--resources]          Inspect a local skill and optional support files
+  skill validate [NAME]                     Validate local skill manifests
   rule list | inspect ID | validate         List, inspect, or evaluate project rules
   decision add FILE | list                  Record or list architecture decisions
   decision inspect ID | search QUERY       Find recorded decisions and their status
@@ -332,7 +333,8 @@ final class DevKitCli {
         }
         return _generatorList(project);
       case 'skill':
-        const syntax = 'skill list | inspect NAME | validate [NAME]';
+        const syntax =
+            'skill list | inspect NAME [--resources] | validate [NAME]';
         late final guidance = GuidanceService(
           project.root,
           _effectiveConfig(project),
@@ -342,8 +344,25 @@ final class DevKitCli {
             _requireCount(command, 2, 'skill list');
             return _Result.ok({'skills': guidance.listSkills()});
           case 'inspect':
-            _requireCount(command, 3, 'skill inspect NAME');
-            return _Result.ok({'skill': guidance.inspectSkill(command[2])});
+            final local = (ArgParser()..addFlag('resources', negatable: false))
+                .parse(command.skip(2).toList());
+            _requireCount(local.rest, 1, 'skill inspect NAME [--resources]');
+            final name = local.rest.single;
+            if (!local.flag('resources')) {
+              return _Result.ok({'skill': guidance.inspectSkill(name)});
+            }
+            final skill = await guidance.inspectSkillResources(name);
+            final data = {'skill': skill};
+            final resources = skill['resources'] as Map;
+            if (resources['status'] == 'partial') {
+              return _Result.error(
+                4,
+                'partial',
+                'Some skill resources could not be inventoried.',
+                data,
+              );
+            }
+            return _Result.ok(data);
           case 'validate':
             if (command.length > 3) {
               throw const FormatException(
