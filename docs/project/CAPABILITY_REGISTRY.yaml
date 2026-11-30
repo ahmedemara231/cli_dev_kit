@@ -820,7 +820,7 @@ capabilities:
   phase: 4
   dependencies:
   - E04
-  status: not_started
+  status: partially_implemented
   subrequirements:
   - id: C13.1
     requirement: Apply section 25 (Project intelligence and indexing) to Project Intelligence.
@@ -830,20 +830,36 @@ capabilities:
     requirement: Apply section 29 (Impact analysis and dependency graph) to Project Intelligence.
     specification_section: 29
     status: not_started
+  - id: C13.3
+    requirement: Store and inspect immutable versioned scoped library graph snapshots with exact
+      digests, bounded reads and version 1 contract compatibility.
+    specification_section: 25
+    status: verified
   acceptance_criteria:
   - Incrementally index resolved project entities with staleness, provenance and query support.
-  implementation_paths: []
-  commands: []
-  tests: []
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/core_snapshots.dart
+  - packages/flutter_devkit/lib/src/infrastructure.dart
+  - packages/flutter_devkit/lib/src/dependency_graph.dart
+  - packages/flutter_devkit/lib/src/cli.dart
+  commands:
+  - core index ID --include-graph
+  - core graph --snapshot ID
+  tests:
+  - packages/flutter_devkit/test/core_snapshots_test.dart
+  - packages/flutter_devkit/test/cli_workflow_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
-  limitations: []
+    status: partial
+    evidence:
+    - T-005k/Versioned graph snapshots
+    source_revision: T-005k
+  limitations:
+  - Graph snapshots cover configured resolved units. Git revision association, incremental invalidation
+    and application-wide project entity queries remain open.
   blockers: []
   remaining_tasks:
   - Incrementally index resolved project entities with staleness, provenance and query support.
-  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+  next_action: Attach observed Git revision and worktree provenance to captured graphs.
 - id: C14
   name: Smart Context
   specification_refs:
@@ -1114,7 +1130,7 @@ capabilities:
   remaining_tasks:
   - Add affected symbol, feature, contract, and broader test evidence. Historical graph evidence remains
     necessary for dependency impact of removed or renamed sources.
-  next_action: Capture optional versioned library graph snapshots for historical evidence.
+  next_action: Establish snapshot Git provenance before using historical identities.
 - id: C18
   name: Figma Intelligence
   specification_refs:

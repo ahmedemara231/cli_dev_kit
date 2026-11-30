@@ -139,7 +139,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-005j | C17.10, T-005d, T-005h | Add optional explicit base commit comparison for Git impact. Verify exact local commit ID resolution, scoped committed paths, renamed and removed evidence, clean ranges, invalid refs and unchanged worktree behavior. Complete when Git integration tests and Dart gates pass. | Local verified |
 
-| T-005k | C13, C17, T-005f, T-005g, T-005j | Capture an opt-in versioned library graph snapshot through the guarded core index workflow. Verify version 1 compatibility, exact schema and scope, bounded storage, stable digest and dry-run parity. Complete when snapshot and CLI gates pass. | Queued |
+| T-005k | C13.3, C17, T-005f, T-005g, T-005j | Capture an opt-in versioned library graph snapshot through the guarded core index workflow. Verify version 1 compatibility, exact schema and scope, bounded storage, stable digest and dry-run parity. Complete when snapshot and CLI gates pass. | Local verified |
+
+| T-005l | C13, C17, T-005k | Record optional local Git provenance for captured dependency graphs. Verify exact observed HEAD, dirty and unavailable worktree status, bounded compatible storage, snapshot scope and preview parity. Complete when snapshot, Git and CLI gates pass. | Queued |
 
 | T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
 | T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |

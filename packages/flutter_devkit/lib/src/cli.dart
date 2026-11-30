@@ -89,8 +89,10 @@ Commands
   core discover | validate                  Resolve contracts in configured local roots
   architecture discover                     Report observed architecture evidence
   core find SYMBOL                          Find contracts by exact symbol name
-  core index ID | snapshots | diff OLD NEW  Save and compare immutable core snapshots
-  core graph | graph --all | graph --cycles Inspect scoped resolved library dependencies
+  core index ID [--include-graph]            Save a core snapshot with optional graph evidence
+  core snapshots | diff OLD NEW             List and compare immutable core snapshots
+  core graph [--snapshot ID]                Inspect live or captured scoped library dependencies
+  graph --all | --cycles                    Inspect scoped dependency graph or cycles
   impact SYMBOL | --git-diff [--base SHA]   Report potential direct and indirect dependents
   changes                                   Inspect staged, unstaged and untracked files
   transaction list | inspect ID             Inspect recorded create evidence
@@ -1366,15 +1368,29 @@ final class DevKitCli {
     bool dryRun,
   ) async {
     const syntax =
-        'core discover | validate | graph | find SYMBOL | index ID | snapshots | diff OLD NEW';
+        'core discover | validate | graph [--snapshot ID] | find SYMBOL | index ID [--include-graph] | snapshots | diff OLD NEW';
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
     final verb = arguments.first;
-    if (verb == 'graph') {
-      _requireCount(arguments, 1, 'core graph');
-      return _dependencyGraph(project);
-    }
     final snapshots = CoreSnapshots(project);
+    if (verb == 'graph') {
+      final local = (ArgParser()..addOption('snapshot')).parse(
+        arguments.skip(1).toList(),
+      );
+      _requireCount(local.rest, 0, 'core graph [--snapshot ID]');
+      final id = local.option('snapshot');
+      if (id == null) return _dependencyGraph(project);
+      final graph = snapshots.graph(id);
+      return graph['status'] == 'available'
+          ? _Result.ok(graph)
+          : _Result.error(
+              4,
+              'partial',
+              'Some historical graph evidence is unavailable.',
+              graph,
+            );
+    }
     final config = _effectiveConfig(project);
+    ArgResults? indexOptions;
     switch (verb) {
       case 'snapshots':
         _requireCount(arguments, 1, 'core snapshots');
@@ -1386,20 +1402,27 @@ final class DevKitCli {
       case 'validate':
         _requireCount(arguments, 1, syntax);
       case 'find':
-      case 'index':
         _requireCount(arguments, 2, syntax);
+      case 'index':
+        indexOptions = (ArgParser()..addFlag('include-graph', negatable: false))
+            .parse(arguments.skip(1).toList());
+        _requireCount(indexOptions.rest, 1, 'core index ID [--include-graph]');
       default:
         throw const FormatException('Usage: devkit $syntax');
     }
     final report = await InfrastructureService(project, config).discover();
     final findings = (report['findings'] as List).cast<Map>();
     final roles = (report['roles'] as List).cast<Map>();
-    if (verb == 'index') {
-      final id = arguments[1];
+    if (indexOptions != null) {
+      final id = indexOptions.rest.single;
       final result = await _apply(
         project,
         config,
-        snapshots.create(id, report),
+        snapshots.create(
+          id,
+          report,
+          includeGraph: indexOptions.flag('include-graph'),
+        ),
         dryRun,
       );
       final data = {...result.data, 'snapshot': id, 'findings': findings};

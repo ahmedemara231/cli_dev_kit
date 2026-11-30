@@ -563,6 +563,52 @@ dependencies:
     final cycles = await cli(['graph', '--cycles'], 0);
     expect(cycles['cycles'], isEmpty);
     expect(cycles, isNot(contains('nodes')));
+
+    final preview = await cli([
+      'core',
+      'index',
+      'graph_v2',
+      '--include-graph',
+      '--dry-run',
+    ], 0);
+    const snapshotPath = '.devkit/registry/core/graph_v2.json';
+    final snapshotFile = File(
+      p.joinAll([directory.path, ...snapshotPath.split('/')]),
+    );
+    expect(snapshotFile.existsSync(), isFalse);
+    final applied = await cli([
+      'core',
+      'index',
+      'graph_v2',
+      '--include-graph',
+    ], 0);
+    expect(applied['sha256'], preview['sha256']);
+    await cli(['core', 'index', 'contracts_v1'], 0);
+    final legacy = await cli([
+      'core',
+      'graph',
+      '--snapshot',
+      'contracts_v1',
+    ], 4);
+    expect(legacy['status'], 'unavailable');
+    expect((legacy['snapshot'] as Map)['schema_version'], 1);
+    final diff = await cli(['core', 'diff', 'contracts_v1', 'graph_v2'], 0);
+    expect((diff['symbols'] as Map)['changed'], isEmpty);
+
+    write('devkit.yaml', 'profile: [broken');
+    final historical = await cli([
+      'core',
+      'graph',
+      '--snapshot',
+      'graph_v2',
+    ], 0);
+    expect(historical['snapshot'], {
+      'id': 'graph_v2',
+      'sha256': (applied['sha256'] as Map)[snapshotPath],
+      'schema_version': 2,
+    });
+    expect(historical['nodes'], graph['nodes']);
+    expect(historical['outside_scope'], graph['outside_scope']);
   });
 
   test(

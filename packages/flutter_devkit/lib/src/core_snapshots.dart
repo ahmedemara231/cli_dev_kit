@@ -4,9 +4,10 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
+import 'dependency_graph.dart';
 import 'project.dart';
 
-/// Prepares and compares immutable snapshots of resolved core contracts.
+/// Prepares and compares immutable snapshots of core contracts and graphs.
 final class CoreSnapshots {
   CoreSnapshots(this.project);
 
@@ -17,19 +18,51 @@ final class CoreSnapshots {
     r'^(?:[a-z][a-z0-9]*(?:_[a-z0-9]+)*|[0-9a-f]{64})$',
   );
 
-  Map<String, String> create(String id, Map<String, Object?> report) {
+  Map<String, String> create(
+    String id,
+    Map<String, Object?> report, {
+    bool includeGraph = false,
+  }) {
     final path = _path(id);
-    final snapshot = {'schema_version': 1, 'report': report};
+    final contractReport = {...report}
+      ..remove('library_units')
+      ..remove('conditional_directives');
+    final snapshot = {
+      'schema_version': includeGraph ? 2 : 1,
+      'report': contractReport,
+      if (includeGraph)
+        'graph': {'library_units': _graphUnits(report['library_units'])},
+    };
     late final String contents;
     try {
-      contents = const JsonEncoder.withIndent('  ').convert(snapshot);
+      contents = '${const JsonEncoder.withIndent('  ').convert(snapshot)}\n';
     } on JsonUnsupportedObjectError {
       throw const FormatException(
         'Core snapshot data must be JSON compatible.',
       );
     }
     _decode(utf8.encode(contents), id);
-    return {path: '$contents\n'};
+    return {path: contents};
+  }
+
+  Map<String, Object?> graph(String id) {
+    final snapshot = _read(id);
+    final graph = snapshot.graph;
+    final available =
+        graph != null && snapshot.findings.isEmpty && snapshot.roots.isNotEmpty;
+    return {
+      'snapshot': {
+        'id': id,
+        'sha256': snapshot.sha256,
+        'schema_version': snapshot.schemaVersion,
+      },
+      'status': graph == null
+          ? 'unavailable'
+          : available
+          ? 'available'
+          : 'partial',
+      if (graph != null) ...graph,
+    };
   }
 
   List<String> list() {
@@ -93,7 +126,17 @@ final class CoreSnapshots {
     if (!file.existsSync()) {
       throw FormatException('Core snapshot does not exist: $id.');
     }
-    return _decode(file.readAsBytesSync(), id);
+    final input = file.openSync();
+    try {
+      final bytes = input.readSync(maxProjectDocumentBytes + 1);
+      if (bytes.length <= maxProjectDocumentBytes &&
+          input.lengthSync() != bytes.length) {
+        throw const FormatException('Core snapshot changed during inspection.');
+      }
+      return _decode(bytes, id);
+    } finally {
+      input.closeSync();
+    }
   }
 
   String _path(String id) {
@@ -113,6 +156,8 @@ typedef _Row = Map<String, Object?>;
 final class _Snapshot {
   _Snapshot({
     required this.sha256,
+    required this.schemaVersion,
+    required this.graph,
     required this.roots,
     required this.symbols,
     required this.roles,
@@ -121,6 +166,8 @@ final class _Snapshot {
   });
 
   final String sha256;
+  final int schemaVersion;
+  final Map<String, Object?>? graph;
   final List<String> roots;
   final Map<String, _Row> symbols;
   final Map<String, _Row> roles;
@@ -129,16 +176,22 @@ final class _Snapshot {
 }
 
 _Snapshot _decode(List<int> bytes, String id) {
+  if (bytes.length > maxProjectDocumentBytes) {
+    throw const FormatException('Core snapshot exceeds its byte limit.');
+  }
   late final Object? decoded;
   try {
     decoded = jsonDecode(utf8.decode(bytes));
   } on FormatException {
     throw FormatException('Invalid core snapshot JSON: $id.');
+  } on StackOverflowError {
+    throw FormatException('Core snapshot is nested too deeply: $id.');
   }
   if (decoded is! Map<String, Object?>) {
     throw FormatException('Invalid core snapshot object: $id.');
   }
-  if (decoded['schema_version'] is! int || decoded['schema_version'] != 1) {
+  final version = decoded['schema_version'];
+  if (version is! int || (version != 1 && version != 2)) {
     throw FormatException('Unsupported core snapshot schema: $id.');
   }
   final report = decoded['report'];
@@ -178,14 +231,72 @@ _Snapshot _decode(List<int> bytes, String id) {
     }
   }
 
+  final roots = _strings(report['roots'], 'roots');
+  final findings = _rows(report['findings'], 'findings');
+  final Map<String, Object?>? graph;
+  if (version == 2) {
+    final graphData = decoded['graph'];
+    if (graphData is! Map<String, Object?> || graphData.length != 1) {
+      throw const FormatException('Invalid core snapshot dependency graph.');
+    }
+    graph = DependencyGraph.fromInfrastructure({
+      'roots': roots,
+      'findings': findings,
+      'library_units': _graphUnits(graphData['library_units']),
+    });
+  } else {
+    graph = null;
+  }
   return _Snapshot(
     sha256: sha256.convert(bytes).toString(),
-    roots: _strings(report['roots'], 'roots'),
+    schemaVersion: version,
+    graph: graph,
+    roots: roots,
     symbols: symbols,
     roles: roles,
-    findings: _rows(report['findings'], 'findings'),
+    findings: findings,
     limitations: _strings(report['limitations'], 'limitations'),
   );
+}
+
+List<_Row> _graphUnits(Object? raw) {
+  final rows = _rows(raw, 'graph.library_units');
+  const fields = {
+    'source',
+    'library_uri',
+    'library_dependencies',
+    'library_exports',
+  };
+  final seen = <(String, String)>{};
+  final normalized = <_Row>[];
+  for (final row in rows) {
+    if (row.keys.any((key) => !fields.contains(key))) {
+      throw const FormatException(
+        'Unsupported core snapshot library unit field.',
+      );
+    }
+    final source = _nonempty(row['source'], 'graph.library_units.source');
+    final library = _nonempty(
+      row['library_uri'],
+      'graph.library_units.library_uri',
+    );
+    if (!seen.add((source, library))) {
+      throw const FormatException('Duplicate core snapshot library unit.');
+    }
+    normalized.add({
+      'source': source,
+      'library_uri': library,
+      for (final key in ['library_dependencies', 'library_exports'])
+        key: _strings(row[key], 'graph.library_units.$key').toSet().toList()
+          ..sort(),
+    });
+  }
+  return normalized..sort((a, b) {
+    final paths = (a['source'] as String).compareTo(b['source'] as String);
+    return paths == 0
+        ? (a['library_uri'] as String).compareTo(b['library_uri'] as String)
+        : paths;
+  });
 }
 
 void _validateSignature(_Row row) {

@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005k, C13 and C17 (phase 4).** Add an opt-in versioned library graph snapshot through the existing core index workflow. Record resolved unit paths and edge kinds with bounded reads and stable digest. Preserve version 1 compatibility and leave historical impact matching for a following slice.
+1. **T-005l, C13 and C17 (phase 4).** Bind optional graph snapshots to observed local Git HEAD and scope cleanliness. Preserve snapshot compatibility and dry-run parity. Verify clean, dirty and non-Git evidence before using snapshots for historical impact.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

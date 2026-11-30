@@ -80,10 +80,25 @@ void main() {
     return file..writeAsStringSync(contents);
   }
 
-  File save(String id, Map<String, Object?> data) {
-    final entry = snapshots.create(id, data).entries.single;
+  File save(String id, Map<String, Object?> data, {bool includeGraph = false}) {
+    final entry = snapshots
+        .create(id, data, includeGraph: includeGraph)
+        .entries
+        .single;
     return write(entry.key, entry.value);
   }
+
+  Map<String, Object?> unit(
+    String library,
+    String source, {
+    List<String> imports = const [],
+    List<String> exports = const [],
+  }) => {
+    'library_uri': library,
+    'source': source,
+    'library_dependencies': imports,
+    'library_exports': exports,
+  };
 
   test('prepares an unwritten v1 document and lists stored IDs', () {
     final snapshot = snapshots.create('before', report());
@@ -236,6 +251,187 @@ void main() {
   });
 
   test(
+    'persists deterministic graph evidence without changing contract diffs',
+    () {
+      const store = 'package:demo/src/store.dart';
+      const reader = 'package:demo/src/reader.dart';
+      const external = 'package:external/contract.dart';
+      final contracts = report(
+        symbols: [symbol(storeId)],
+        roles: [role('store', storeId)],
+      );
+      final graphUnits = [
+        unit(
+          reader,
+          'lib/src/reader.dart',
+          imports: ['dart:core', store],
+          exports: [store, external],
+        ),
+        unit(store, 'lib/src/store.dart', imports: ['dart:core']),
+        unit(store, 'lib/src/store_part.dart'),
+      ];
+      final graphReport = {...contracts, 'library_units': graphUnits};
+      final legacy = save('legacy', contracts);
+      final current = save('current', graphReport, includeGraph: true);
+      final currentText = current.readAsStringSync();
+      final document = jsonDecode(currentText) as Map;
+      expect(document['schema_version'], 2);
+      expect(document['report'], contracts);
+      expect(document['graph'], {'library_units': graphUnits});
+
+      final reordered = {
+        ...contracts,
+        'library_units': [
+          graphUnits[2],
+          graphUnits[1],
+          unit(
+            reader,
+            'lib/src/reader.dart',
+            imports: [store, 'dart:core'],
+            exports: [external, store],
+          ),
+        ],
+      };
+      expect(
+        snapshots
+            .create('reordered', reordered, includeGraph: true)
+            .values
+            .single,
+        currentText,
+      );
+
+      final legacyGraph = snapshots.graph('legacy');
+      expect(legacyGraph['status'], 'unavailable');
+      expect(legacyGraph['snapshot'], {
+        'id': 'legacy',
+        'sha256': sha256.convert(legacy.readAsBytesSync()).toString(),
+        'schema_version': 1,
+      });
+      final graph = snapshots.graph('current');
+      expect(graph['status'], 'available');
+      expect(graph['snapshot'], {
+        'id': 'current',
+        'sha256': sha256.convert(current.readAsBytesSync()).toString(),
+        'schema_version': 2,
+      });
+      expect(graph['roots'], ['lib/src']);
+      expect(graph['nodes'], [
+        {
+          'id': reader,
+          'sources': ['lib/src/reader.dart'],
+        },
+        {
+          'id': store,
+          'sources': ['lib/src/store.dart', 'lib/src/store_part.dart'],
+        },
+      ]);
+      expect(graph['edges'], [
+        {'from': reader, 'to': store},
+      ]);
+      expect(graph['export_edges'], [
+        {'from': reader, 'to': store},
+      ]);
+      expect(graph['outside_scope_exports'], [
+        {'from': reader, 'to': external},
+      ]);
+      expect(graph['findings'], isEmpty);
+
+      final diff = snapshots.diff('legacy', 'current');
+      expect(diff['symbols'], {'added': [], 'removed': [], 'changed': []});
+      expect(diff['roles'], {'added': [], 'removed': [], 'changed': []});
+      expect(diff['roots_changed'], isFalse);
+    },
+  );
+
+  test('reports partial evidence when the captured graph has findings', () {
+    const findings = [
+      {'source': 'lib/src/unresolved.dart', 'status': 'analysis_errors'},
+    ];
+    save('partial', {
+      ...report(findings: findings),
+      'library_units': [
+        unit('package:demo/src/store.dart', 'lib/src/store.dart'),
+      ],
+    }, includeGraph: true);
+
+    final result = snapshots.graph('partial');
+    expect(result['status'], 'partial');
+    expect(result['findings'], findings);
+    expect(result['nodes'], hasLength(1));
+  });
+
+  test('rejects malformed v2 graph evidence without echoing unsafe paths', () {
+    final invalidGraphs = [
+      {'library_units': 'invalid'},
+      {
+        'library_units': [
+          unit('package:demo/store.dart', '../private_graph_marker.dart'),
+        ],
+      },
+      {
+        'library_units': [
+          unit(
+            'package:demo/store.dart',
+            'lib/store.dart',
+            exports: ['file:///private_graph_marker.dart'],
+          ),
+        ],
+      },
+    ];
+    final redacted = throwsA(
+      isA<FormatException>().having(
+        (error) => error.message,
+        'message',
+        isNot(contains('private_graph_marker')),
+      ),
+    );
+    for (final invalid in invalidGraphs) {
+      expect(
+        () => snapshots.create('invalid_create', {
+          ...report(),
+          ...invalid,
+        }, includeGraph: true),
+        redacted,
+      );
+      write(
+        '.devkit/registry/core/invalid.json',
+        jsonEncode({'schema_version': 2, 'report': report(), 'graph': invalid}),
+      );
+      expect(() => snapshots.graph('invalid'), redacted);
+    }
+    expect(snapshots.list(), ['invalid']);
+  });
+
+  test('enforces the snapshot byte limit on reads and creates', () {
+    const maxBytes = 16 * 1024 * 1024;
+    final sizeError = throwsA(
+      isA<FormatException>().having(
+        (error) => error.message,
+        'message',
+        matches(RegExp('size|limit|MiB', caseSensitive: false)),
+      ),
+    );
+    final stored = save('oversized', report());
+    final handle = stored.openSync(mode: FileMode.append);
+    try {
+      handle.truncateSync(maxBytes + 1);
+    } finally {
+      handle.closeSync();
+    }
+    expect(() => snapshots.graph('oversized'), sizeError);
+    expect(() => snapshots.diff('oversized', 'oversized'), sizeError);
+    expect(
+      () => snapshots.create('oversized_graph', {
+        ...report(),
+        'limitations': ['é' * (maxBytes ~/ 2)],
+        'library_units': [],
+      }, includeGraph: true),
+      sizeError,
+    );
+    expect(snapshots.list(), ['oversized']);
+  });
+
+  test(
     'rejects corrupt JSON without echoing content, versions, and shapes',
     () {
       save('before', report());
@@ -253,7 +449,7 @@ void main() {
 
       write(
         '.devkit/registry/core/future.json',
-        jsonEncode({'schema_version': 2, 'report': report()}),
+        jsonEncode({'schema_version': 3, 'report': report()}),
       );
       expect(() => snapshots.diff('before', 'future'), throwsFormatException);
       expect(
