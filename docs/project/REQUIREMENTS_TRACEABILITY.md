@@ -182,4 +182,5 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C13.21 | §§25, 62 | T-005ae implemented exact compact captured declaration evidence in the snapshot and CLI services. The captured inspection CLI tests verify provenance, scope, sanitized malformed data, and legacy behavior. |
 | C13.22 | §§25, 62 | T-005af persists normalized scoped declarations in v2 graph captures. The captured conditional CLI tests verify legacy availability, dry-run parity, historical reads and redaction. |
 | C13.23 | §§25, 62 | T-005ag compares conditional declaration shapes in `core_snapshots.dart`. Service and CLI tests cover shape changes, duplicate counts, line movement and evidence availability. |
-| C13.24 | §§25, 62 | T-005ah is queued for exact compact resolved file inspection. |
+| C13.24 | §§25, 62 | T-005ah adds exact compact file inspection in `project_inspection.dart`, `core_snapshots.dart` and the CLI. File inspection tests cover part and declaration-free membership, scoped missing and partial cases, safe path rejection and read-only historical lookup. |
+| C13.25 | §§25, 29, 62 | T-005ai is queued for a persisted-evidence resolved refresh plan. |

@@ -83,9 +83,28 @@ final class CoreSnapshots {
 
   /// Looks up compact declarations backed by the captured resolved graph.
   Map<String, Object?> lookup(String id, String query, {String? kind}) {
-    late final _Snapshot snapshot;
+    final snapshot = _readForInspection(id);
+    return ProjectInspection.lookup(
+      snapshot.capturedDeclarations(),
+      query,
+      kind: kind,
+      snapshot: snapshot.provenance(id),
+    );
+  }
+
+  /// Looks up a single resolved file using recorded source membership.
+  Map<String, Object?> file(String id, String path) {
+    final snapshot = _readForInspection(id);
+    return ProjectInspection.file(
+      snapshot.capturedDeclarations(source: path),
+      path,
+      snapshot: snapshot.provenance(id),
+    );
+  }
+
+  _Snapshot _readForInspection(String id) {
     try {
-      snapshot = _read(id);
+      return _read(id);
     } on FormatException {
       throw const FormatException(
         'Expected an existing, valid core snapshot with an exact ID.',
@@ -95,12 +114,6 @@ final class CoreSnapshots {
     } on FileSystemException {
       throw const FileSystemException('Could not read the core snapshot.');
     }
-    return ProjectInspection.lookup(
-      snapshot.capturedDeclarations(),
-      query,
-      kind: kind,
-      snapshot: snapshot.provenance(id),
-    );
   }
 
   List<String> list() {
@@ -383,7 +396,7 @@ final class _Snapshot {
     if (git != null) 'git': git,
   };
 
-  _Row? capturedDeclarations() {
+  _Row? capturedDeclarations({String? source}) {
     final capturedGraph = graph;
     if (capturedGraph == null) return null;
     final sourcesByLibrary = {
@@ -411,6 +424,12 @@ final class _Snapshot {
     return {
       'roots': capturedGraph['roots'],
       'symbols': symbols.values.toList(),
+      if (source != null)
+        'library_units': [
+          for (final entry in sourcesByLibrary.entries)
+            if (entry.value.contains(source))
+              {'source': source, 'library_uri': entry.key},
+        ],
       'findings': [
         for (final finding in findings)
           {

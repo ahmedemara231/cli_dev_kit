@@ -185,3 +185,6 @@
 
 | T-005af/CI | [GitHub Actions at 13e1312](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/46527890324). | Flutter fallback passed. Dart platform checks were pending at the T-005ag gate. |
 | T-005ag/Conditional declaration shape deltas | Linux x64, Dart 3.14.1. Full format and fatal-info analysis, 17 snapshot, three captured-conditional CLI, and five graph tests. | All 25 scoped tests passed. Covers ordered alternatives, line-only movement, duplicate multiplicity, distinct legacy and partial availability, and CLI-only historical comparison after live configuration changes. |
+
+| T-005ag/CI | [GitHub Actions at aeb29bd](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/46528348951). | Running at the T-005ah gate. |
+| T-005ah/Exact resolved file evidence | Linux x64, Dart 3.14.1. Full format and fatal-info analysis, two file CLI, three captured declaration, 17 core snapshot and 36 workflow tests. | All 58 scoped tests passed. Covers declared and declaration-free units, part library identities, exact path and scope, early traversal refusal, partial and legacy results, and captured reads after source deletion and config corruption. |

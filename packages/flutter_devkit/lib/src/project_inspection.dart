@@ -1,3 +1,4 @@
+import 'project.dart';
 import 'resolved_symbols.dart';
 
 /// Produces compact evidence from the configured resolved discovery scope.
@@ -35,35 +36,11 @@ final class ProjectInspection {
     Map<String, Object?>? snapshot,
   }) {
     final coverage = _coverage(discovery, captured: snapshot != null);
-    final candidates =
-        [
-          if (discovery != null)
-            for (final symbol in matchResolvedSymbols(
-              discovery,
-              query,
-              kind: kind,
-            ))
-              {
-                for (final field in [
-                  'id',
-                  'name',
-                  'kind',
-                  'library_uri',
-                  'source',
-                  'line',
-                ])
-                  field: symbol[field],
-              },
-        ]..sort((a, b) {
-          final identity = (a['id'] as String).compareTo(b['id'] as String);
-          if (identity != 0) return identity;
-          final source = (a['source'] as String).compareTo(
-            b['source'] as String,
+    final candidates = discovery == null
+        ? const <Map<String, Object?>>[]
+        : _compactDeclarations(
+            matchResolvedSymbols(discovery, query, kind: kind),
           );
-          return source != 0
-              ? source
-              : (a['line'] as int).compareTo(b['line'] as int);
-        });
     final match = discovery == null
         ? 'not_evaluated'
         : switch (candidates.length) {
@@ -88,6 +65,75 @@ final class ProjectInspection {
       ],
     };
   }
+
+  static Map<String, Object?> file(
+    Map<String, Object?>? discovery,
+    String path, {
+    Map<String, Object?>? snapshot,
+  }) {
+    validateFilePath(path);
+    final coverage = _coverage(discovery, captured: snapshot != null);
+    final libraries = {
+      for (final unit in _rows(discovery, 'library_units'))
+        if (unit['source'] == path) unit['library_uri'] as String,
+    }.toList()..sort();
+    final match = discovery == null
+        ? 'not_evaluated'
+        : libraries.isEmpty
+        ? 'missing'
+        : 'resolved';
+    return {
+      'status': coverage['status'] == 'available' ? match : coverage['status'],
+      'match': match,
+      'path': path,
+      if (snapshot != null) 'snapshot': snapshot,
+      'coverage': coverage,
+      'library_uris': libraries,
+      'declarations': _compactDeclarations(
+        _rows(discovery, 'symbols').where((row) => row['source'] == path),
+      ),
+      'limitations': [
+        'File membership describes successfully resolved units in the selected scope.',
+        'Declaration metadata describes public declarations in this exact file.',
+        ..._scopeLimits(coverage),
+      ],
+    };
+  }
+
+  static void validateFilePath(String path) {
+    try {
+      validateRelativePath(path);
+    } on FormatException {
+      throw const FormatException(
+        'Expected a safe project-relative file path.',
+      );
+    }
+  }
+
+  static List<Map<String, Object?>> _compactDeclarations(
+    Iterable<Map<String, Object?>> symbols,
+  ) =>
+      [
+        for (final symbol in symbols)
+          {
+            for (final field in [
+              'id',
+              'name',
+              'kind',
+              'library_uri',
+              'source',
+              'line',
+            ])
+              field: symbol[field],
+          },
+      ]..sort((a, b) {
+        final identity = (a['id'] as String).compareTo(b['id'] as String);
+        if (identity != 0) return identity;
+        final source = (a['source'] as String).compareTo(b['source'] as String);
+        return source != 0
+            ? source
+            : (a['line'] as int).compareTo(b['line'] as int);
+      });
 
   static Map<String, Object?> _coverage(
     Map<String, Object?>? discovery, {

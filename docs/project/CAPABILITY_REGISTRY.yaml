@@ -939,6 +939,11 @@ capabilities:
     requirement: Query exact resolved file membership and compact declaration evidence from
       configured or explicitly captured roots, including declaration-free files and partial coverage.
     specification_section: 25
+    status: verified
+  - id: C13.25
+    requirement: Plan resolved index invalidation from a persisted source refresh and a compatible
+      base graph, retaining known dependent candidates and gaps that require broader analysis.
+    specification_section: 25
     status: not_started
   acceptance_criteria:
   - Incrementally index resolved project entities with staleness, provenance and query support.
@@ -977,8 +982,10 @@ capabilities:
   - inspect class NAME_OR_ID
   - inspect symbol NAME_OR_ID --snapshot ID
   - inspect class NAME_OR_ID --snapshot ID
+  - inspect file PROJECT_RELATIVE_PATH [--snapshot ID]
   tests:
   - packages/flutter_devkit/test/captured_inspection_cli_test.dart
+  - packages/flutter_devkit/test/resolved_file_inspection_cli_test.dart
   - packages/flutter_devkit/test/captured_conditional_cli_test.dart
   - packages/flutter_devkit/test/core_snapshots_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
@@ -1008,7 +1015,8 @@ capabilities:
     - T-005ae/Captured declaration queries
     - T-005af/Captured conditional directives
     - T-005ag/Conditional declaration shape deltas
-    source_revision: T-005ag
+    - T-005ah/Exact resolved file evidence
+    source_revision: T-005ah
   limitations:
   - Graph snapshots cover configured resolved units and observed local Git state. Incremental invalidation,
     tooling-input freshness and application-wide project entity queries remain open.
@@ -1020,7 +1028,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Incrementally index resolved project entities with staleness, provenance and query support.
-  next_action: Query exact compact captured symbol and class metadata without current analysis.
+  next_action: Plan resolved invalidation from guarded source refresh records and compatible base graphs.
 - id: C14
   name: Smart Context
   specification_refs:

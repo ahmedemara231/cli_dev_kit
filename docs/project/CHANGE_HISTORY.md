@@ -99,3 +99,4 @@
 - T-005ae adds exact compact symbol and class lookup from resolved graph snapshots.
 - T-005af retains declared conditional imports and exports in resolved graph captures.
 - T-005ag compares conditional declaration shapes across graph snapshots.
+- T-005ah adds exact configured and captured resolved file inspection.

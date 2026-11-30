@@ -96,6 +96,8 @@ Commands
                                            Inspect configured resolved project evidence
   inspect symbol NAME_OR_ID --snapshot ID | class NAME_OR_ID --snapshot ID
                                            Inspect declarations from a captured graph
+  inspect file PROJECT_RELATIVE_PATH [--snapshot ID]
+                                           Inspect an exact resolved file
   inspect feature NAME_OR_SCOPE/NAME       Query compact recorded feature evidence
   index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed]
   index --rebuild [--snapshot ID]          Rebuild configured resolved index evidence
@@ -754,6 +756,17 @@ final class DevKitCli {
       final feature = await FeatureService(project).lookup(query);
       return _inspectionResult(feature, feature: true);
     }
+    if (arguments case ['file', final path, ...final options]) {
+      ProjectInspection.validateFilePath(path);
+      final report = switch (options) {
+        [] => ProjectInspection.file(await _readScopedDiscovery(project), path),
+        ['--snapshot', final id] => CoreSnapshots(project).file(id, path),
+        _ => throw const FormatException(
+          'Usage: devkit inspect file PROJECT_RELATIVE_PATH [--snapshot ID]',
+        ),
+      };
+      return _inspectionResult(report);
+    }
     if (arguments
         case ['symbol' || 'class', final query, '--snapshot', final id]
         when query.trim().isNotEmpty) {
@@ -767,7 +780,7 @@ final class DevKitCli {
       ['project'] => null,
       ['symbol' || 'class', final query] when query.trim().isNotEmpty => query,
       _ => throw const FormatException(
-        'Usage: devkit inspect project | symbol NAME_OR_ID [--snapshot ID] | class NAME_OR_ID [--snapshot ID] | feature NAME_OR_SCOPE/NAME',
+        'Usage: devkit inspect project | symbol NAME_OR_ID [--snapshot ID] | class NAME_OR_ID [--snapshot ID] | file PROJECT_RELATIVE_PATH [--snapshot ID] | feature NAME_OR_SCOPE/NAME',
       ),
     };
     final discovery = await _readScopedDiscovery(project);
@@ -802,6 +815,8 @@ final class DevKitCli {
       'unavailable',
       feature
           ? 'Feature was not found in the recorded catalog.'
+          : report.containsKey('path')
+          ? 'The file is absent from the scoped resolved inventory.'
           : report.containsKey('snapshot')
           ? 'Declaration was not found in the captured scope.'
           : 'Declaration was not found in the configured scope.',

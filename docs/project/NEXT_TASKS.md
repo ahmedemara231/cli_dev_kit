@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005ah, C13.24 (phase 4).** Add exact compact path inspection for resolved files from configured or explicitly captured roots. Include declaration-free units, part-to-library identity, partial evidence, and guarded historical lookup. Verify scoped path validation and normal CLI behavior.
+1. **T-005ai, C13.25 (phase 4).** Plan resolved index invalidation from an explicit persisted source refresh and exact base graph. Validate base digest, roots and clean Git provenance. Map changed and removed source paths to resolved libraries and transitive importers and exporters. Report new or unmapped files and incomplete coverage without claiming a refreshed graph.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 
