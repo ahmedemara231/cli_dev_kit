@@ -12,3 +12,5 @@ Counts are from [the individual entries](CAPABILITY_REGISTRY.yaml). Existing tes
 
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
+
+**T-001b.** Fixed the generated nullable map entries that caused the CI analyzer failure. The targeted Dart gate passed. Full Flutter behavior and Web build verification remain pending.

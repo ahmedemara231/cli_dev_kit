@@ -178,6 +178,7 @@ void main() {
       contains('_Kind.boolean, required: false, defaultValue: false'),
     );
     expect(source, contains(r'choices: ["standard", "daily \$offer"]'));
+    expect(source, contains('field.name: ?field.parse(_inputs[field.name])'));
     expect(source, contains('if (_submitting ||'));
     expect(source, contains('Could not submit.'));
   });
@@ -253,7 +254,7 @@ void main() {
     );
   });
 
-  test('generated source parses with the Dart formatter', () async {
+  test('generated source parses at Flutter 3.35’s Dart 3.9 minimum', () async {
     final project = await Directory.systemTemp.createTemp('devkit_contract_');
     addTearDown(() => project.delete(recursive: true));
     final contract = _contract();
@@ -271,6 +272,7 @@ void main() {
     final result = await Process.run(Platform.resolvedExecutable, [
       'format',
       '--output=none',
+      '--language-version=3.9',
       ...paths,
     ]);
     expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');

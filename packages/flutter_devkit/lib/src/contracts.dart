@@ -695,8 +695,7 @@ class _${name}FormState extends State<${name}Form> {
   Future<void> _submit() async {
     if (_submitting || !_form.currentState!.validate()) return;
     final body = <String, Object?>{
-      for (final field in _fields)
-        if (field.parse(_inputs[field.name]) case final value?) field.name: value,
+      for (final field in _fields) field.name: ?field.parse(_inputs[field.name]),
     };
     setState(() {
       _submitting = true;

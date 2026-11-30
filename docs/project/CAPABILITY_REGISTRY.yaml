@@ -3083,6 +3083,11 @@ capabilities:
     requirement: Apply section 90 (Mandatory end-to-end experiences) to Schema-Driven Forms.
     specification_section: 90
     status: not_started
+  - id: E25.4
+    requirement: Omit null optional fields while keeping submitted false and zero values and generating analyzer-compatible
+      Dart.
+    specification_section: 35
+    status: implemented_unverified
   acceptance_criteria:
   - Generate and verify forms from authoritative schema with validation, safe submission and state feedback.
   implementation_paths:
@@ -3097,11 +3102,13 @@ capabilities:
   tests:
   - packages/flutter_devkit/test/contracts_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
+    status: partial
+    evidence:
+    - T-001b/Form-generator
+    source_revision: T-001b checkpoint
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - Targeted Dart checks passed at T-001b. Full Flutter widget and Web integration checks require T-001c.
   blockers: []
   remaining_tasks:
   - Generate and verify forms from authoritative schema with validation, safe submission and state feedback.
