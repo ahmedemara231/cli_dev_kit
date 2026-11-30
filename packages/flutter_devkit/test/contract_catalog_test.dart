@@ -91,6 +91,17 @@ void main() {
   });
 
   test('inspects effective parameters from path items and operations', () {
+    Map<String, Object?> parameter(
+      String name,
+      String location, {
+      bool? required,
+    }) => {
+      'name': name,
+      'in': location,
+      if (required != null) 'required': required,
+      'schema': {'type': 'string'},
+    };
+
     save(
       'items',
       _openApi(
@@ -103,7 +114,7 @@ void main() {
               'Items': {
                 'parameters': [
                   {r'$ref': '#/components/parameters/Base~1Limit'},
-                  {'name': 'id', 'in': 'path', 'required': true},
+                  parameter('id', 'path', required: true),
                 ],
                 'get': _operation(id: 'getItem'),
                 'patch': _operation(
@@ -111,8 +122,8 @@ void main() {
                   extras: {
                     'parameters': [
                       {r'$ref': '#/components/parameters/Override'},
-                      {'name': 'limit', 'in': 'header'},
-                      {'name': 'session', 'in': 'cookie'},
+                      parameter('limit', 'header'),
+                      parameter('session', 'cookie'),
                     ],
                   },
                 ),
@@ -126,7 +137,7 @@ void main() {
                 'example': 'unpublished-example',
               },
               'Override': {r'$ref': '#/components/parameters/Limit'},
-              'Limit': {'name': 'limit', 'in': 'query', 'required': true},
+              'Limit': parameter('limit', 'query', required: true),
             },
           },
         },
