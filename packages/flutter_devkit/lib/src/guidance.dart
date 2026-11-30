@@ -11,7 +11,7 @@ import 'package:yaml/yaml.dart';
 import 'dart_directive_checks.dart';
 import 'dart_inheritance_checks.dart';
 import 'dart_source_checks.dart';
-import 'maintenance.dart' show GitWorktreeChanges;
+import 'maintenance.dart' show GitChangeSet;
 import 'project.dart' show validateRelativePath;
 import 'semantic_version.dart';
 
@@ -1070,7 +1070,7 @@ class GuidanceService {
 
   /// Evaluates deterministic rules and reports unresolved review requirements.
   /// With Git evidence, file-based checks inspect only changed paths.
-  List<Map<String, Object?>> validate({GitWorktreeChanges? changes}) => [
+  List<Map<String, Object?>> validate({GitChangeSet? changes}) => [
     for (final rule in _rules()) ..._evaluate(rule, changes: changes),
   ];
 
@@ -1258,10 +1258,7 @@ class GuidanceService {
     return rules;
   }
 
-  List<Map<String, Object?>> _evaluate(
-    _Rule rule, {
-    GitWorktreeChanges? changes,
-  }) {
+  List<Map<String, Object?>> _evaluate(_Rule rule, {GitChangeSet? changes}) {
     final enforcement = rule.details['enforcement'];
     if (enforcement != 'deterministic') {
       return [rule.finding('pending', 'Requires $enforcement evidence.')];
@@ -1440,7 +1437,7 @@ class GuidanceService {
 
   List<Map<String, Object?>> _noChangedMatches(
     _Rule rule,
-    GitWorktreeChanges changes,
+    GitChangeSet changes,
     String message,
     String status,
   ) => [
@@ -1452,7 +1449,7 @@ class GuidanceService {
   List<Map<String, Object?>> _evaluateForbiddenUris(
     _Rule rule,
     DartDirectiveKind kind,
-    GitWorktreeChanges? changes,
+    GitChangeSet? changes,
   ) => _evaluateDartSourceRule(
     rule,
     changes,
@@ -1467,7 +1464,7 @@ class GuidanceService {
 
   List<Map<String, Object?>> _evaluateDartSourceRule(
     _Rule rule,
-    GitWorktreeChanges? changes,
+    GitChangeSet? changes,
     String checkedSubject,
     List<DartSourceFinding> Function(File) check,
   ) {

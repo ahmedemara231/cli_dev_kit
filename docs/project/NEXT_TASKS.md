@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005j, C17 (phase 4).** Add an explicit base commit for Git impact. Compare a validated local commit with HEAD, scope changed paths to the project, preserve rename and removal evidence, and keep committed and working-tree inputs distinct. Verify nested scope and unavailable or invalid refs.
+1. **T-005k, C13 and C17 (phase 4).** Add an opt-in versioned library graph snapshot through the existing core index workflow. Record resolved unit paths and edge kinds with bounded reads and stable digest. Preserve version 1 compatibility and leave historical impact matching for a following slice.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

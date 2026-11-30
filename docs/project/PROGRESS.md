@@ -8,13 +8,13 @@ Phase 0 is captured by T-000. The existing package contains CLI and configuratio
 | Not started | 39 |
 | Verified complete | 0 |
 
-Capability completion is **0/88**. T-005i completed conditional dependency declaration evidence in phase 4. Next is T-005j in phase 4, explicit committed comparison for Git impact. Unfinished earlier phases remain open. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified later slices.
+Capability completion is **0/88**. T-005j completed explicit committed Git impact comparisons in phase 4. Next is T-005k in phase 4, optional library graph snapshots. Unfinished earlier phases remain open. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified later slices.
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 293 |
-| Implemented | 71 |
-| Verified | 71 |
+| Identified | 294 |
+| Implemented | 72 |
+| Verified | 72 |
 | Implemented, verification outstanding | 0 |
 | Partially implemented | 4 |
 | Remaining | 222 |
@@ -23,7 +23,7 @@ Capability completion is **0/88**. T-005i completed conditional dependency decla
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 71 actionable slices, with 70 completed within their documented scope and one queued. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 72 actionable slices, with 71 completed within their documented scope and one queued. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -162,3 +162,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-005h.** Scoped graph and impact now include resolved project-relative imports outside package URI space. Existing symbol dependency metadata keeps its package and Dart SDK scope.
 
 **T-005i.** Scoped dependency graphs list conditional imports and exports with default and alternative URI declarations, source lines and comparison shape. Analyzer-resolved edges remain independent and preserve the active context.
+
+**T-005j.** `impact --git-diff --base SHA` compares two exact local commits within the project. Committed paths and current graph evidence remain separately labeled. A dirty current tree with a nonempty comparison yields partial impact.

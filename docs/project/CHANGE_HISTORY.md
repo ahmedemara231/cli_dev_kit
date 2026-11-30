@@ -75,3 +75,4 @@
 - T-005g adds resolved export edges and traces impact through re-export barrels.
 - T-005h includes scoped project-local imports from libraries outside package URI space.
 - T-005i adds scoped conditional import and export declaration evidence to the graph.
+- T-005j adds explicit committed Git comparisons for scoped dependency impact.

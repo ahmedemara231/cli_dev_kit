@@ -11,13 +11,17 @@ import 'flutter_releases.dart';
 import 'project.dart';
 import 'security.dart';
 
-/// Scoped path evidence from the local index and worktree.
-final class GitWorktreeChanges {
-  GitWorktreeChanges._(
+/// Scoped path evidence from a local worktree or committed comparison.
+final class GitChangeSet {
+  GitChangeSet._(
     this.status,
     Set<String> paths,
     Set<String> currentPaths, {
     this.reason,
+    this.source = 'git_worktree',
+    this.base,
+    this.head,
+    this.worktreeDirty,
   }) : paths = Set.unmodifiable(paths),
        currentPaths = Set.unmodifiable(currentPaths);
 
@@ -25,9 +29,16 @@ final class GitWorktreeChanges {
   final Set<String> paths;
   final Set<String> currentPaths;
   final String? reason;
+  final String source;
+  final String? base;
+  final String? head;
+  final bool? worktreeDirty;
 
   Map<String, Object?> get summary => {
-    'source': 'git_worktree',
+    'source': source,
+    if (base != null) 'base': base,
+    if (head != null) 'head': head,
+    if (worktreeDirty != null) 'worktree_dirty': worktreeDirty,
     'status': status,
     'path_count': paths.length,
     if (reason != null) 'reason': reason,
@@ -122,17 +133,124 @@ final class MaintenanceService {
   }
 
   /// Converts the Git inventory to safe project-relative validation paths.
-  Future<GitWorktreeChanges> validationChanges() async {
+  Future<GitChangeSet> validationChanges() async {
     final inventory = await changes();
     if (inventory['status'] != 'available') {
-      return GitWorktreeChanges._(
+      return GitChangeSet._(
         'unavailable',
         {},
         {},
         reason: inventory['evidence'] as String?,
       );
     }
-    final prefix = inventory['project_prefix'] as String;
+    return _scopedChanges(
+      inventory['project_prefix'] as String,
+      inventory['changes'] as List<Map<String, Object?>>,
+    );
+  }
+
+  /// Compares an exact local commit to the observed HEAD commit, without
+  /// reading file contents or combining uncommitted paths into the range.
+  Future<GitChangeSet> committedChanges(String base) async {
+    if (!_commitId.hasMatch(base)) {
+      throw const FormatException('Provide a full Git commit ID for --base.');
+    }
+    final normalizedBase = base.toLowerCase();
+    GitChangeSet unavailable(String reason, {String? head}) => GitChangeSet._(
+      'unavailable',
+      {},
+      {},
+      source: 'git_commit_range',
+      reason: reason,
+      base: normalizedBase,
+      head: head,
+    );
+    final inventory = await changes();
+    if (inventory['status'] != 'available') {
+      return unavailable(inventory['evidence'] as String);
+    }
+    try {
+      final head = await _resolveCommit('HEAD');
+      if (head == null) return unavailable('Git HEAD has no readable commit.');
+      final start = await _resolveCommit(normalizedBase);
+      if (start == null || start != normalizedBase) {
+        return unavailable(
+          'The requested local base commit is unavailable.',
+          head: head,
+        );
+      }
+      final diff = await _git([
+        '--no-replace-objects',
+        'diff',
+        '--no-ext-diff',
+        '--no-textconv',
+        '--no-relative',
+        '--name-status',
+        '-z',
+        '--find-renames',
+        '--ignore-submodules=dirty',
+        start,
+        head,
+        '--',
+        '.',
+      ]);
+      if (diff.code != 0) {
+        return unavailable(
+          'Git could not compare the committed trees.',
+          head: head,
+        );
+      }
+      final scope = _scopedChanges(
+        inventory['project_prefix'] as String,
+        _parseNameStatus(diff.stdout),
+      );
+      final changedHead = await _resolveCommit('HEAD') != head;
+      final reasons = [
+        if (scope.reason != null) scope.reason!,
+        if (changedHead) 'Git HEAD changed during the comparison.',
+      ];
+      return GitChangeSet._(
+        reasons.isEmpty ? 'available' : 'partial',
+        scope.paths,
+        scope.currentPaths,
+        source: 'git_commit_range',
+        base: start,
+        head: head,
+        worktreeDirty: inventory['clean'] != true,
+        reason: reasons.isEmpty ? null : reasons.join(' '),
+      );
+    } on ProcessException {
+      return unavailable('Git could not be started for the commit comparison.');
+    } on TimeoutException {
+      return unavailable('Git commit comparison timed out.');
+    } on FormatException {
+      return unavailable(
+        'Git returned an unsupported commit comparison response.',
+      );
+    }
+  }
+
+  Future<String?> _resolveCommit(String revision) async {
+    final result = await _git([
+      '--no-replace-objects',
+      'rev-parse',
+      '--verify',
+      '--end-of-options',
+      '$revision^{commit}',
+    ]);
+    if (result.code != 0) return null;
+    final id = _singleLine(result.stdout);
+    return _commitId.hasMatch(id) ? id : null;
+  }
+
+  static final _commitId = RegExp(
+    r'^(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})(?![\s\S])',
+  );
+
+  GitChangeSet _scopedChanges(
+    String prefix,
+    List<Map<String, Object?>> entries,
+  ) {
     final paths = <String>{};
     final currentPaths = <String>{};
     var incomplete = false;
@@ -161,7 +279,7 @@ final class MaintenanceService {
       if (current) currentPaths.add(relative);
     }
 
-    for (final entry in inventory['changes'] as List<Map<String, Object?>>) {
+    for (final entry in entries) {
       final index = entry['index_status'];
       final worktree = entry['worktree_status'];
       if (entry['conflicted'] == true) incomplete = true;
@@ -170,7 +288,7 @@ final class MaintenanceService {
         record(entry, 'original_path', current: false);
       }
     }
-    return GitWorktreeChanges._(
+    return GitChangeSet._(
       incomplete ? 'partial' : 'available',
       paths,
       currentPaths,
@@ -750,11 +868,10 @@ String _singleLine(List<int> bytes) {
   return value.substring(0, value.length - terminator);
 }
 
-(String?, Map<String, Object?>?, List<Map<String, Object?>>) _parseStatus(
-  List<int> bytes,
-) {
-  if (bytes.isEmpty || bytes.last != 0) {
-    throw const FormatException('Expected NUL-terminated Git status entries.');
+List<List<int>> _nulRecords(List<int> bytes) {
+  if (bytes.isEmpty) return [];
+  if (bytes.last != 0) {
+    throw const FormatException('Expected NUL-terminated Git entries.');
   }
   final records = <List<int>>[];
   var start = 0;
@@ -762,6 +879,44 @@ String _singleLine(List<int> bytes) {
     if (bytes[i] != 0) continue;
     records.add(bytes.sublist(start, i));
     start = i + 1;
+  }
+  return records;
+}
+
+List<Map<String, Object?>> _parseNameStatus(List<int> bytes) {
+  final records = _nulRecords(bytes);
+  final changes = <Map<String, Object?>>[];
+  final statusPattern = RegExp(r'^(?:[AMDT]|[RC][0-9]{1,3})$');
+  for (var i = 0; i < records.length;) {
+    final status = ascii.decode(records[i++]);
+    if (!statusPattern.hasMatch(status)) {
+      throw const FormatException('Unsupported Git comparison change status.');
+    }
+    final moved = status.startsWith('R') || status.startsWith('C');
+    if (i + (moved ? 1 : 0) >= records.length) {
+      throw const FormatException('Git comparison omitted a changed path.');
+    }
+    final first = records[i++];
+    final destination = moved ? records[i++] : first;
+    if (first.isEmpty || destination.isEmpty) {
+      throw const FormatException('Git comparison returned an empty path.');
+    }
+    changes.add({
+      ..._pathFields('path', destination),
+      'index_status': status[0],
+      'worktree_status': ' ',
+      if (moved) ..._pathFields('original_path', first),
+    });
+  }
+  return changes;
+}
+
+(String?, Map<String, Object?>?, List<Map<String, Object?>>) _parseStatus(
+  List<int> bytes,
+) {
+  final records = _nulRecords(bytes);
+  if (records.isEmpty) {
+    throw const FormatException('Git status omitted the branch header.');
   }
   final header = utf8.decode(records.first, allowMalformed: true);
   if (!header.startsWith('## ')) {

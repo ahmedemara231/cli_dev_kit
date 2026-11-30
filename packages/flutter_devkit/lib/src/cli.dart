@@ -91,7 +91,7 @@ Commands
   core find SYMBOL                          Find contracts by exact symbol name
   core index ID | snapshots | diff OLD NEW  Save and compare immutable core snapshots
   core graph | graph --all | graph --cycles Inspect scoped resolved library dependencies
-  impact SYMBOL | --git-diff                Report potential direct and indirect dependents
+  impact SYMBOL | --git-diff [--base SHA]   Report potential direct and indirect dependents
   changes                                   Inspect staged, unstaged and untracked files
   transaction list | inspect ID             Inspect recorded create evidence
   transaction plan-recovery ID              Review interrupted create evidence
@@ -609,9 +609,15 @@ final class DevKitCli {
         }
         return _dependencyGraph(project, cyclesOnly: command[1] == '--cycles');
       case 'impact':
-        const syntax = 'impact SYMBOL | --git-diff';
+        const syntax = 'impact SYMBOL | --git-diff [--base SHA]';
+        if (command.elementAtOrNull(1) == '--git-diff') {
+          final local = (ArgParser()..addOption('base')).parse(
+            command.skip(2).toList(),
+          );
+          _requireCount(local.rest, 0, syntax);
+          return _impactGitDiff(project, base: local.option('base'));
+        }
         _requireCount(command, 2, syntax);
-        if (command[1] == '--git-diff') return _impactGitDiff(project);
         if (command[1].startsWith('-')) {
           throw const FormatException('Usage: devkit $syntax');
         }
@@ -1508,10 +1514,14 @@ final class DevKitCli {
     return _Result.ok(report);
   }
 
-  Future<_Result> _impactGitDiff(Project project) async {
-    final changes = await MaintenanceService(project).validationChanges();
-    const scope =
-        'Git evidence is limited to local staged, unstaged and untracked paths within this project.';
+  Future<_Result> _impactGitDiff(Project project, {String? base}) async {
+    final maintenance = MaintenanceService(project);
+    final changes = base == null
+        ? await maintenance.validationChanges()
+        : await maintenance.committedChanges(base);
+    final scope = base == null
+        ? 'Git evidence is limited to local staged, unstaged and untracked paths within this project.'
+        : 'Git paths compare the two local commits. Dependency evidence comes from the current project worktree.';
     final Map<String, Object?> impact;
     if (changes.paths.isEmpty) {
       impact = {
@@ -1539,7 +1549,9 @@ final class DevKitCli {
         changes.paths,
         changes.currentPaths,
       );
-      if (changes.status == 'partial') impact['status'] = 'partial';
+      if (changes.status == 'partial' || changes.worktreeDirty == true) {
+        impact['status'] = 'partial';
+      }
       impact['limitations'] = [...impact['limitations'] as List<String>, scope];
     }
     final report = {...impact, 'change_set': changes.summary};

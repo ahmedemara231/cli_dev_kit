@@ -1064,6 +1064,11 @@ capabilities:
       resolved edges with source evidence, safe target identities and comparison value redaction.
     specification_section: 25
     status: verified
+  - id: C17.10
+    requirement: Compare exact local commit paths for Git impact, keeping committed path provenance
+      distinct from current graph evidence and reporting dirty worktree limitations.
+    specification_section: 29
+    status: verified
   acceptance_criteria:
   - Compute resolved dependency and impact graphs with cycles, affected tests and uncertainty disclosure.
   implementation_paths:
@@ -1078,15 +1083,17 @@ capabilities:
   - graph --cycles
   - impact SYMBOL
   - impact --git-diff
+  - impact --git-diff --base SHA
   tests:
   - packages/flutter_devkit/test/dependency_graph_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
   - packages/flutter_devkit/test/dependency_impact_test.dart
   - packages/flutter_devkit/test/dependency_impact_cli_test.dart
   - packages/flutter_devkit/test/dependency_git_impact_cli_test.dart
+  - packages/flutter_devkit/test/dependency_committed_impact_cli_test.dart
   verification:
     status: partial
-    source_revision: T-005i
+    source_revision: T-005j
     evidence:
     - T-005b/Dependency-graph
     - T-005c/Reverse impact
@@ -1096,6 +1103,7 @@ capabilities:
     - T-005g/Resolved export edges
     - T-005h/Project-local import edges
     - T-005i/Conditional dependency declarations
+    - T-005j/Committed Git impact
   limitations:
   - Nodes require resolved source units in configured roots. Runtime dependencies, unselected conditional
     edges, and equal URIs in distinct package contexts remain unresolved.
@@ -1104,9 +1112,9 @@ capabilities:
     require separate evidence.
   blockers: []
   remaining_tasks:
-  - Add affected symbol, feature, contract, and broader test evidence. Committed changes and removed paths
-    require historical graph evidence.
-  next_action: Add explicit committed comparison input for Git impact.
+  - Add affected symbol, feature, contract, and broader test evidence. Historical graph evidence remains
+    necessary for dependency impact of removed or renamed sources.
+  next_action: Capture optional versioned library graph snapshots for historical evidence.
 - id: C18
   name: Figma Intelligence
   specification_refs:

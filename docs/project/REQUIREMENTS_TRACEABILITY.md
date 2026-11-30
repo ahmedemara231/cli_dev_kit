@@ -158,3 +158,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C17.7 | §§25, 29 | `infrastructure.dart`, `dependency_graph.dart`, `dependency_impact.dart` and scoped graph and Git CLI tests verify resolved exports and mixed-edge traversal. |
 | C17.8 | §§25, 29, 62 | `infrastructure.dart` and the resolved analyzer and Git impact fixtures verify project-relative import identities, test impact and redaction. |
 | C17.9 | §§25, 29, 62 | `infrastructure.dart`, `dependency_graph.dart` and `dependency_graph_test.dart` verify conditional declarations, scoped URI normalization and independence from active resolved edges. |
+| C17.10 | §§29, 62, 66 | `maintenance.dart`, `cli.dart` and `dependency_committed_impact_cli_test.dart` verify exact committed path provenance, nested scope and worktree limitations. |
