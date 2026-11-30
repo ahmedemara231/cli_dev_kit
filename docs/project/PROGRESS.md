@@ -38,3 +38,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-003c.** `make --journal` and `transaction list|inspect` provide immediate durable evidence. Matching bytes without a receipt remain unconfirmed. Automatic rollback and protection from power-loss or arbitrary concurrent file replacement remain open.
 
 **T-004b.** `api operations` now reports effective path, query, header and cookie metadata. Full parameter schema and serialization validation, alternate contract formats and generated models remain open.
+
+**T-002d.** Interactive `init` now proposes possible local directories and accepts explicit project-relative selections. Candidate names are advisory. Monorepo and external shared-package discovery remain open.

@@ -23,7 +23,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 
 | Command | Use |
 | --- | --- |
-| `init [--core-root PATH] [--protect PATH] [--profile ID] [--profile-version VERSION]` | Create versioned project settings. Confirm infrastructure by giving its exact path. |
+| `init [--core-root PATH] [--protect PATH] [--profile ID] [--profile-version VERSION]` | Create versioned settings and confirm any infrastructure paths. |
 | `doctor`, `status`, `config show\|validate` | Inspect the toolchain or project settings. |
 | `profile list\|inspect [ID VERSION]`, `profile validate [ID VERSION]`, `profile import FILE` | Inspect, check or install local profile versions. |
 | `generator list`, `make list` | Inspect compatible generator types. |

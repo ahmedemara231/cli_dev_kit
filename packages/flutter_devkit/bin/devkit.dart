@@ -7,5 +7,6 @@ Future<void> main(List<String> arguments) async {
     stdout: stdout,
     stderr: stderr,
     input: stdin,
+    terminalInput: stdin.hasTerminal,
   ).run(arguments);
 }

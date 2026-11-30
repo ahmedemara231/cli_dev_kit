@@ -43,4 +43,6 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-004b | C16, T-004a | Inspect effective parameter descriptors and partial metadata with safe local pointer resolution. | Local verified |
 
+| T-002d | E03, C01, T-001 | Prompt in terminal init and protect only explicitly selected scoped roots. | Local verified |
+
 Cross-cutting gates are deterministic operation, authorization and recovery, protected infrastructure, evidence, compatibility and public/private boundaries. Existing code and tests determine which planned slices need further implementation.

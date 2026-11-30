@@ -96,6 +96,30 @@ final class Project {
       ) ==
       FileSystemEntityType.file;
 
+  /// Suggests existing project-relative infrastructure directories for review.
+  /// Checks the types of common paths under `lib` and `lib/src`.
+  List<String> infrastructureCandidates() {
+    const names = ['common', 'config', 'core', 'shared', 'shared_widgets'];
+    final candidates = <String>[];
+    for (final parent in ['lib', 'lib/src']) {
+      for (final name in names) {
+        final relative = '$parent/$name';
+        final String absolute;
+        try {
+          absolute = resolve(relative);
+        } on FormatException {
+          // A linked path or non-directory parent is ineligible.
+          continue;
+        }
+        if (FileSystemEntity.typeSync(absolute, followLinks: false) ==
+            FileSystemEntityType.directory) {
+          candidates.add(relative);
+        }
+      }
+    }
+    return candidates..sort();
+  }
+
   Map<String, dynamic> config({bool required = true}) {
     final file = File(resolve(configurationFile));
     if (!file.existsSync()) {

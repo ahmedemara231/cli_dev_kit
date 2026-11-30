@@ -19,3 +19,4 @@
 | T-003c | `304e816` | Record opt-in create plans and successful-write receipts and inspect current output conflicts. |
 | T-004b | `0fbc4b9` | Report effective OpenAPI parameter metadata without exposing raw references or examples. |
 | T-004b fixture | `cadc152` | Add schemas to positive OpenAPI parameter fixtures to reflect valid Parameter Objects. |
+| T-002d | `7a69887` | Discover possible infrastructure roots and protect only roots explicitly selected during init. |

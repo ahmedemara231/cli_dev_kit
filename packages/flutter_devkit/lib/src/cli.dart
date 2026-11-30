@@ -95,11 +95,17 @@ final _globalFlags = {
 };
 
 final class DevKitCli {
-  DevKitCli({required this.stdout, required this.stderr, this.input});
+  DevKitCli({
+    required this.stdout,
+    required this.stderr,
+    this.input,
+    this.terminalInput = false,
+  });
 
   final StringSink stdout;
   final StringSink stderr;
   final Stream<List<int>>? input;
+  final bool terminalInput;
 
   Future<int> run(List<String> arguments) async {
     final json = arguments
@@ -521,7 +527,11 @@ final class DevKitCli {
     }
   }
 
-  _Result _init(Project project, List<String> arguments, ArgResults options) {
+  Future<_Result> _init(
+    Project project,
+    List<String> arguments,
+    ArgResults options,
+  ) async {
     final parser = ArgParser()
       ..addMultiOption('core-root', splitCommas: false)
       ..addMultiOption('protect', splitCommas: false)
@@ -529,7 +539,7 @@ final class DevKitCli {
       ..addOption('profile-version');
     final local = parser.parse(arguments);
     _requireCount(local.rest, 0, 'init [--core-root PATH] [--protect PATH]');
-    final roots = local.multiOption('core-root');
+    final roots = [...local.multiOption('core-root')];
     final profile = local.option('profile')!;
     final profileVersion = local.option('profile-version');
     if (!RegExp(r'^[a-z][a-z0-9_-]*$').hasMatch(profile)) {
@@ -537,6 +547,38 @@ final class DevKitCli {
     }
     if (profileVersion != null) {
       ProfileCatalog(project).load(profile, profileVersion);
+    }
+    final changes = CreateFiles(project);
+    final dryRun = options.flag('dry-run');
+    final stream = input;
+    if (roots.isEmpty &&
+        stream != null &&
+        terminalInput &&
+        !options.flag('non-interactive') &&
+        !options.flag('json') &&
+        !dryRun) {
+      changes.preflight([configurationFile]);
+      final candidates = project.infrastructureCandidates();
+      if (candidates.isNotEmpty) {
+        stderr.writeln('Possible infrastructure directories');
+        for (final path in candidates) {
+          stderr.writeln('  $path');
+        }
+      }
+      stderr.writeln(
+        'Enter project-relative directories separated by commas, or press '
+        'Enter to skip. DevKit protects the directories you select.',
+      );
+      await for (final line
+          in stream.transform(utf8.decoder).transform(const LineSplitter())) {
+        roots.addAll(
+          line
+              .split(',')
+              .map((path) => path.trim())
+              .where((path) => path.isNotEmpty),
+        );
+        break;
+      }
     }
     for (final root in roots) {
       if (!Directory(project.resolve(root)).existsSync()) {
@@ -560,9 +602,7 @@ final class DevKitCli {
     for (final entry in config.entries) {
       content.writeln('${entry.key}: ${jsonEncode(entry.value)}');
     }
-    final changes = CreateFiles(project);
     final files = {configurationFile: content.toString()};
-    final dryRun = options.flag('dry-run');
     final paths = dryRun ? changes.preflight(files.keys) : changes.apply(files);
     return _Result.ok({
       'project': project.path,
@@ -1186,6 +1226,7 @@ final class DevKitCli {
         ])
           if (Directory(p.join(project.path, name)).existsSync()) name,
       ],
+      'infrastructure_candidates': project.infrastructureCandidates(),
     });
   }
 

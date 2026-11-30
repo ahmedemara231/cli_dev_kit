@@ -29,6 +29,11 @@ capabilities:
     requirement: Apply section 89 (Cross-platform requirements) to CLI Foundation.
     specification_section: 89
     status: not_started
+  - id: C01.5
+    requirement: Run terminal initialization prompts only in interactive human-output mode and preserve deterministic
+      unattended and JSON output.
+    specification_section: 9
+    status: verified
   acceptance_criteria:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
     and cancellation.
@@ -45,10 +50,12 @@ capabilities:
   tests:
   - packages/flutter_devkit/test/foundation_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
+  - packages/flutter_devkit/test/init_cli_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
+    status: partial
+    evidence:
+    - T-002d/Interactive-init
+    source_revision: T-002d checkpoint
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   blockers: []
@@ -2278,6 +2285,11 @@ capabilities:
     requirement: Apply section 17 (Core-first generation and implementation) to Core Infrastructure Configuration.
     specification_section: 17
     status: not_started
+  - id: E03.4
+    requirement: Discover advisory local infrastructure roots and explicitly confirm selected paths without applying
+      suggestions to unattended projects.
+    specification_section: 14
+    status: verified
   acceptance_criteria:
   - Discover and explicitly confirm local roots, workspace packages, external approval and protection policies.
   implementation_paths:
@@ -2292,16 +2304,19 @@ capabilities:
   tests:
   - packages/flutter_devkit/test/foundation_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
+  - packages/flutter_devkit/test/init_cli_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
+    status: partial
+    evidence:
+    - T-002d/Interactive-init
+    source_revision: T-002d checkpoint
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   blockers: []
   remaining_tasks:
   - Discover and explicitly confirm local roots, workspace packages, external approval and protection policies.
-  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+  next_action: Add workspace shared-package and explicitly approved external infrastructure configuration with scoped
+    discovery.
 - id: E04
   name: Core Infrastructure Discovery
   specification_refs:
