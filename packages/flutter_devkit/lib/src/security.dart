@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/dart/analysis/utilities.dart';
+import 'package:analyzer/dart/ast/ast.dart';
 import 'package:path/path.dart' as p;
 
 import 'project.dart';
@@ -77,30 +79,71 @@ final class ProjectChecks {
     };
   }
 
-  Map<String, Object?> dartSyntax() {
+  Map<String, Object?> dartSyntax() => _scanDart((parsed, path) sync* {
+    for (final diagnostic in parsed.errors) {
+      final location = parsed.lineInfo.getLocation(diagnostic.offset);
+      yield {
+        'id': diagnostic.diagnosticCode.lowerCaseName,
+        'path': path,
+        'line': location.lineNumber,
+        'column': location.columnNumber,
+      };
+    }
+  });
+
+  /// Finds exact Dart import and export URI literals, including alternatives.
+  Map<String, Object?> dartPackageImports(Set<String> uris) =>
+      _scanDart((parsed, path) sync* {
+        for (final directive
+            in parsed.unit.directives.whereType<NamespaceDirective>()) {
+          for (final (literal, conditional) in [
+            (directive.uri, false),
+            for (final configuration in directive.configurations)
+              (configuration.uri, true),
+          ]) {
+            final uri = literal.stringValue;
+            if (!uris.contains(uri)) continue;
+            final location = parsed.lineInfo.getLocation(literal.offset);
+            yield {
+              'path': path,
+              'line': location.lineNumber,
+              'column': location.columnNumber,
+              'uri': uri,
+              'directive': directive is ImportDirective ? 'import' : 'export',
+              'conditional': conditional,
+            };
+          }
+        }
+      }, requireParsed: true);
+
+  Map<String, Object?> _scanDart(
+    Iterable<Map<String, Object?>> Function(ParseStringResult, String)
+    inspect, {
+    bool requireParsed = false,
+  }) {
     final inventory = _inventory(['lib', 'test', 'integration_test']);
     final findings = <Map<String, Object?>>[];
     var checked = 0;
     for (final file in inventory.files.where(
       (file) => file.path.endsWith('.dart'),
     )) {
-      final text = _read(file, inventory);
-      if (text == null) continue;
-      checked++;
+      final source = _read(file, inventory);
+      if (source == null) continue;
+      final path = _relative(file.path);
       final parsed = parseString(
-        content: text,
+        content: source,
         path: file.path,
         throwIfDiagnostics: false,
       );
-      for (final diagnostic in parsed.errors) {
-        final location = parsed.lineInfo.getLocation(diagnostic.offset);
-        findings.add({
-          'id': diagnostic.diagnosticCode.lowerCaseName,
-          'path': _relative(file.path),
-          'line': location.lineNumber,
-          'column': location.columnNumber,
+      if (requireParsed && parsed.errors.isNotEmpty) {
+        inventory.skipped.add({
+          'path': path,
+          'reason': 'dart_parse_diagnostics',
         });
+        continue;
       }
+      checked++;
+      findings.addAll(inspect(parsed, path));
     }
     return {
       'files_checked': checked,

@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 
 import 'flutter_releases.dart';
 import 'project.dart';
+import 'security.dart';
 
 /// Read-only Git inventory and Flutter SDK upgrade planning.
 final class MaintenanceService {
@@ -159,6 +160,10 @@ final class MaintenanceService {
             releaseArchitecture: releaseArchitecture,
             cachedVersion: sdk['flutter_version'] as String?,
           );
+    final assessments = [
+      if (_includesDesignPackageDeprecation(releaseEvidence))
+        _designPackageAssessment(pubspec?['dependencies']),
+    ];
     final platforms = _platforms();
     final git = await changes();
     return {
@@ -168,6 +173,7 @@ final class MaintenanceService {
       'host': Platform.operatingSystem,
       'sdk': sdk,
       if (releaseEvidence != null) 'release_archive': releaseEvidence,
+      if (assessments.isNotEmpty) 'migration_assessments': assessments,
       'pubspec_present': pubspec != null,
       'constraints': constraints,
       'lockfile_present': File(project.resolve('pubspec.lock')).existsSync(),
@@ -267,6 +273,53 @@ final class MaintenanceService {
       'baseline_source': releaseBaseline == null ? 'sdk_cache' : 'explicit',
       if (releaseBaseline != null && cachedVersion != null)
         'matches_cached_sdk': evidence['from'] == cachedVersion,
+    };
+  }
+
+  bool _includesDesignPackageDeprecation(Map<String, Object?>? evidence) {
+    final rows = evidence?['releases'];
+    if (rows is! List) return false;
+    return rows.cast<Map>().any(
+      (row) =>
+          row['version'] == '3.50.0' &&
+          const {'target', 'intervening'}.contains(row['role']),
+    );
+  }
+
+  Map<String, Object?> _designPackageAssessment(Object? dependencies) {
+    const packages = {
+      'material_ui': (
+        legacy: 'package:flutter/material.dart',
+        replacement: 'package:material_ui/material_ui.dart',
+      ),
+      'cupertino_ui': (
+        legacy: 'package:flutter/cupertino.dart',
+        replacement: 'package:cupertino_ui/cupertino_ui.dart',
+      ),
+    };
+    final observed = ProjectChecks(project)
+        .dartPackageImports({for (final pair in packages.values) pair.legacy});
+    return {
+      'id': 'flutter_3_50_design_packages',
+      'classification': 'review_deprecated_imports',
+      'source_url': 'https://docs.flutter.dev/release/breaking-changes/material-ui-and-cupertino-ui',
+      'source_checked_on': '2026-11-30',
+      'status': (observed['skipped'] as List).isEmpty ? 'observed' : 'partial',
+      'imports': observed,
+      'packages': [
+        for (final entry in packages.entries)
+          {
+            'name': entry.key,
+            'legacy_uri': entry.value.legacy,
+            'standalone_uri': entry.value.replacement,
+            'runtime_dependency_declared':
+                dependencies is Map && dependencies.containsKey(entry.key),
+          },
+      ],
+      'limitations': [
+        'Evidence covers parsed directives in lib, test and integration_test.',
+        'Deprecation is a migration review item. Project compatibility and public API boundary checks require further evidence.',
+      ],
     };
   }
 

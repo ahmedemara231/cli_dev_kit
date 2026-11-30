@@ -270,6 +270,16 @@ environment:
             'dart_sdk_version': '3.14.0',
             'dart_sdk_arch': 'x64',
           },
+          for (final (version, marker) in [('3.47.9', 'c'), ('3.50.0', 'd')])
+            {
+              'hash': marker * 40,
+              'channel': 'stable',
+              'version': version,
+              'release_date': '2026-11-20T00:00:00.000Z',
+              'archive': 'stable/linux/flutter_linux_$version-stable.tar.xz',
+              'sha256': marker * 64,
+              'dart_sdk_arch': 'x64',
+            },
         ],
       }),
     );
@@ -282,6 +292,39 @@ environment:
     expect(archive['status'], 'available');
     expect(archive['baseline_source'], 'sdk_cache');
     expect(archive['from'], '3.50.1');
+    expect(withArchive['migration_assessments'], isNull);
+
+    const source = '''
+import 'package:flutter/material.dart';
+export 'local.dart'
+    if (dart.library.io) 'package:flutter/cupertino.dart';
+const commentOnly = 'package:flutter/material.dart';
+''';
+    final imports = write('lib/design.dart', source);
+    write('test/incomplete.dart', 'void test( {');
+    final crossing = await service.upgradePlan(
+      mode: 'modernize',
+      target: '3.50.1',
+      releaseArchive: 'release_archive.json',
+      releaseBaseline: '3.47.9',
+    );
+    final assessment =
+        (crossing['migration_assessments'] as List).single as Map;
+    expect(assessment['classification'], 'review_deprecated_imports');
+    expect(assessment['status'], 'partial');
+    final importEvidence = assessment['imports'] as Map;
+    final findings = (importEvidence['findings'] as List).cast<Map>();
+    expect(findings.map((item) => item['uri']), [
+      'package:flutter/material.dart',
+      'package:flutter/cupertino.dart',
+    ]);
+    expect(findings.map((item) => item['conditional']), [false, true]);
+    expect((importEvidence['skipped'] as List).single, {
+      'path': 'test/incomplete.dart',
+      'reason': 'dart_parse_diagnostics',
+    });
+    expect(imports.readAsStringSync(), source);
+
     final blocked =
         await MaintenanceService(
           project,

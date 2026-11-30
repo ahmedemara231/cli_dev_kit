@@ -66,3 +66,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-008c.** Stable archive reports now link dated series guides and pinned patch changelogs for Flutter 3.44, 3.47 and 3.50. Versions outside verified coverage remain explicit gaps. Compatibility classification remains pending.
 
 **T-004d.** `api model` generates dependency-free Dart DTOs for selected flat OpenAPI objects. Codecs distinguish nullable values from absent fields, preserve JSON keys and reject incompatible types. More complex schemas remain pending.
+
+**T-008d.** Upgrade plans crossing Flutter 3.50 now report source evidence for legacy Material and Cupertino imports and exports. They classify this guidance as deprecation review, list the standalone dependency declarations and leave compatibility pending.

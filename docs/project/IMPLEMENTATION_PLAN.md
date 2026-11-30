@@ -65,3 +65,4 @@ Cross-cutting gates are deterministic operation, authorization and recovery, pro
 - T-003f completes same-handle byte observation within the read-only planner. Destructive recovery remains blocked by BLK-06.
 - T-008c verified official migration anchors and real exact-version changelog entries and surfaced them beside local archive observations. T-008d connects reviewed changes to project evidence.
 - T-004d produces a typed model for an explicitly selected flat schema component. T-004e will extend reviewed local references and nesting.
+- T-008d applies verified Flutter 3.50 guidance to parsed import and runtime dependency evidence. T-008e verifies target dependencies and platform requirements independently.

@@ -1689,6 +1689,7 @@ capabilities:
   - packages/flutter_devkit/lib/src/maintenance.dart
   - packages/flutter_devkit/lib/src/flutter_releases.dart
   - packages/flutter_devkit/lib/src/cli.dart
+  - packages/flutter_devkit/lib/src/security.dart
   commands:
   - l10n audit
   - mcp serve
@@ -1705,19 +1706,21 @@ capabilities:
   - packages/flutter_devkit/test/flutter_releases_cli_test.dart
   verification:
     status: partial
-    source_revision: T-008b
+    source_revision: T-008d
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - The release catalog reads project-local Linux metadata. Downloaded archives, release notes, project
     compatibility, and migration execution require separate verification.
+  - Flutter 3.50 assessment locates parsed legacy design-library directives and observes direct package
+    declarations. Migration execution, dependency resolution, and compatibility remain pending.
   blockers: []
   remaining_tasks:
   - Collect authoritative release and breaking-change notes, check project and native compatibility, and
     implement isolated execution and recovery.
-  next_action: Collect official migration guidance and compatibility constraints for the resolved version
-    range.
+  next_action: Add reviewed static checks for independently verified migration guidance and verify target
+    compatibility in an isolated project.
 - id: C38
   name: Release Intelligence
   specification_refs:
@@ -1738,6 +1741,7 @@ capabilities:
   - packages/flutter_devkit/lib/src/flutter_releases.dart
   - packages/flutter_devkit/lib/src/cli.dart
   - packages/flutter_devkit/lib/src/maintenance.dart
+  - packages/flutter_devkit/lib/src/security.dart
   commands:
   - upgrade releases
   - upgrade flutter --release-archive
@@ -1747,7 +1751,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-008c
+    source_revision: T-008d
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
   limitations:
@@ -1755,11 +1759,14 @@ capabilities:
     compatibility, and migration execution require separate verification.
   - Flutter 3.44, 3.47 and 3.50 note references have dated or pinned provenance. Project applicability,
     full coverage, and execution remain pending.
+  - Flutter 3.50 assessment locates parsed legacy design-library directives and observes direct package
+    declarations. Migration execution, dependency resolution, and compatibility remain pending.
   blockers: []
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Map reviewed release changes to project evidence and verified applicability.
+  next_action: Add reviewed static checks for independently verified migration guidance and verify target
+    compatibility in an isolated project.
 - id: C39
   name: Code Modernization
   specification_refs:
