@@ -13,3 +13,4 @@
 | T-002b | `3ef382b` | Inspect exact local skill and rule definitions and validate skill manifest metadata offline. |
 | T-001d | `f0127a7` | Compile the actual Flutter Web fixture and require generated Web output when requested. |
 | T-003a | `84e8c97` | Record, query and supersede project-local architecture decision records with create-only writes. |
+| T-001e | `576ef2c` | Verify the corrected Flutter Web build locally and in GitHub Actions. |

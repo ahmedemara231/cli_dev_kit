@@ -3148,6 +3148,10 @@ capabilities:
       tests.
     specification_section: 35
     status: verified
+  - id: E25.6
+    requirement: Build the synthetic schema-driven Flutter fixture for Web and verify actual output artifacts.
+    specification_section: 90
+    status: verified
   acceptance_criteria:
   - Generate and verify forms from authoritative schema with validation, safe submission and state feedback.
   implementation_paths:
@@ -3166,7 +3170,8 @@ capabilities:
     evidence:
     - T-001b/Form-generator
     - T-001c/CI-matrix
-    source_revision: T-001c checkpoint
+    - T-001e/Actual-Web-build
+    source_revision: T-001e checkpoint
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Targeted Dart checks passed at T-001b. Flutter widget tests passed at T-001c for the synthetic fixture.
