@@ -17,6 +17,7 @@ export 'src/infrastructure.dart' show InfrastructureService;
 export 'src/localization.dart' show LocalizationService;
 export 'src/maintenance.dart' show MaintenanceService;
 export 'src/mcp.dart' show McpServer, McpToolCall;
+export 'src/mock_data.dart' show MockDataGenerator;
 export 'src/profiles.dart' show ProfileCatalog;
 export 'src/project.dart' show Project;
 export 'src/security.dart' show ProjectChecks;

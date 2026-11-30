@@ -21,6 +21,7 @@ import 'infrastructure.dart';
 import 'localization.dart';
 import 'maintenance.dart';
 import 'mcp.dart';
+import 'mock_data.dart';
 import 'profiles.dart';
 import 'project.dart';
 import 'security.dart';
@@ -71,6 +72,8 @@ Commands
   l10n audit SOURCE TARGET [TARGET...]      Check Flutter ARB catalog coverage
   api generate KIND NAME --contract CONTRACT --operation ID
                                             Generate a Flutter list or form
+  mock generate FILE [--seed N] [--scenario success|empty]
+                                            Generate a local synthetic JSON fixture
 
 Options
   --project PATH                            Use this project root
@@ -422,6 +425,8 @@ final class DevKitCli {
         );
       case 'api':
         return _api(project, command.skip(1).toList(), options.flag('dry-run'));
+      case 'mock':
+        return _mock(project, command);
       case 'config':
         _requireCount(command, 2, 'config show | validate');
         final config = _effectiveConfig(project);
@@ -1147,6 +1152,36 @@ final class DevKitCli {
       default:
         throw const FormatException('Usage: devkit $syntax');
     }
+  }
+
+  _Result _mock(Project project, List<String> command) {
+    const syntax = 'mock generate FILE [--seed N] [--scenario success|empty]';
+    if (command.elementAtOrNull(1) != 'generate') {
+      throw const FormatException('Usage: devkit $syntax');
+    }
+    final local =
+        (ArgParser()
+              ..addOption('seed', defaultsTo: '0')
+              ..addOption(
+                'scenario',
+                allowed: ['success', 'empty'],
+                defaultsTo: 'success',
+              ))
+            .parse(command.skip(2).toList());
+    _requireCount(local.rest, 1, syntax);
+    final seed = int.tryParse(local.option('seed')!, radix: 10);
+    if (seed == null) {
+      throw const FormatException('--seed must be a decimal integer.');
+    }
+    final scenario = local.option('scenario')!;
+    final fixture = MockDataGenerator(project)
+        .generate(local.rest.single, scenario: scenario, seed: seed);
+    return _Result.ok({
+      'synthetic': true,
+      'scenario': scenario,
+      'seed': seed,
+      'fixture': fixture,
+    });
   }
 
   Future<_Result> _apply(

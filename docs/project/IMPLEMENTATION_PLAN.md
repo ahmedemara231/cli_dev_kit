@@ -47,4 +47,6 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-003e | C36, C25, T-003c | Plan interrupted-create recovery from verified metadata, current protections and conflict evidence. | Local verified, apply open |
 
+| T-004c | C21, C16, T-004b | Generate deterministic local success and empty fixtures with authoritative scalar constraints. | Local verified, broader scenarios open |
+
 Cross-cutting gates are deterministic operation, authorization and recovery, protected infrastructure, evidence, compatibility and public/private boundaries. Existing code and tests determine which planned slices need further implementation.

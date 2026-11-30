@@ -876,7 +876,7 @@ capabilities:
   phase: 3
   dependencies:
   - C16
-  status: not_started
+  status: partially_implemented
   subrequirements:
   - id: C21.1
     requirement: Apply section 37 (Component catalog and preview) to Mock Data and Feature Preview.
@@ -890,20 +890,33 @@ capabilities:
     requirement: Apply section 49 (Mandatory fallback matrix) to Mock Data and Feature Preview.
     specification_section: 49
     status: not_started
+  - id: C21.4
+    requirement: Generate deterministic, explicitly synthetic JSON for supported flat schemas and success or empty
+      scenarios.
+    specification_section: 38
+    status: verified
   acceptance_criteria:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
-  implementation_paths: []
-  commands: []
-  tests: []
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/mock_data.dart
+  - packages/flutter_devkit/lib/src/cli.dart
+  commands:
+  - mock generate FILE
+  tests:
+  - packages/flutter_devkit/test/mock_data_test.dart
+  - packages/flutter_devkit/test/mock_cli_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
-  limitations: []
+    status: partial
+    evidence:
+    - T-004c/Synthetic-fixtures
+    source_revision: T-004c checkpoint
+  limitations:
+  - Inputs are caller-selected standalone schemas. Richer constraints, enum handling, non-success scenarios and
+    interactive previews remain open.
   blockers: []
   remaining_tasks:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
-  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+  next_action: Add supported error and pagination fixtures and recorded contract provenance before integrating previews.
 - id: C22
   name: Localization
   specification_refs:

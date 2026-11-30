@@ -21,3 +21,4 @@
 | T-004b fixture | `cadc152` | Add schemas to positive OpenAPI parameter fixtures to reflect valid Parameter Objects. |
 | T-002d | `7a69887` | Discover possible infrastructure roots and protect only roots explicitly selected during init. |
 | T-003e | `dfac0ba` | Assess interrupted creates using current protection, receipt conflicts, and file fingerprints. |
+| T-004c | `c6b6fb8` | Generate seeded synthetic success and empty JSON fixtures from explicit local schemas. |

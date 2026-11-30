@@ -86,6 +86,10 @@ For `api diff`, an operation overrides an inherited path parameter when both dec
 
 Use `api operations CONTRACT` to inspect effective path, query, header and cookie parameter names, locations and required flags. Unsupported parameter references and malformed declarations produce diagnostics and a partial exit. The inventory keeps parameter values and examples outside the output.
 
+## Synthetic fixtures
+
+`devkit mock generate FILE --seed 17 --scenario success --json` emits a synthetic JSON fixture from an explicitly selected project-relative YAML or JSON Schema Object. The seed and schema determine the result. Supported schemas cover flat scalar objects and arrays of those objects. Use `--scenario empty` where the schema permits an empty value. Fixture generation omits optional fields and rejects unsupported constraints or sensitive required fields. It requires no credentials, AI, examples or network access.
+
 ## Feature specifications and handoffs
 
 Features are stored at `.devkit/features/<scope>/<name>.yaml`. The V1 input requires lower_snake_case `scope`, `name`, and `type`, plus nonempty `requirements` and `acceptance` text lists. Optional `unknowns`, `design_refs`, and `pending_enhancements` preserve explicit gaps. A design reference has a Figma `url` and `role`. An enhancement has an `id`, `area`, `reason`, and optional `required_inputs`. Import records requirements and keeps verification pending.
