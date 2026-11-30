@@ -1398,7 +1398,8 @@ capabilities:
   status: partially_implemented
   subrequirements:
   - id: C32.1
-    requirement: Apply section 5 (Public product and private architecture separation) to Security and Privacy.
+    requirement: Apply section 5 (Public product and private architecture separation) to Security and
+      Privacy.
     specification_section: 5
     status: not_started
   - id: C32.2
@@ -1418,11 +1419,13 @@ capabilities:
     specification_section: 88
     status: verified
   - id: C32.6
-    requirement: Refuse unsafe journal records or paths and honor configured protections when writing journal evidence.
+    requirement: Refuse unsafe journal records or paths and honor configured protections when writing
+      journal evidence.
     specification_section: 62
     status: verified
   acceptance_criteria:
-  - Protect local trust boundaries, redact secrets and verify hostile inputs, paths, symlinks and output handling.
+  - Protect local trust boundaries, redact secrets and verify hostile inputs, paths, symlinks and output
+    handling.
   implementation_paths:
   - packages/flutter_devkit/lib/src/security.dart
   - packages/flutter_devkit/lib/src/changes.dart
@@ -1440,18 +1443,24 @@ capabilities:
   - packages/flutter_devkit/test/security_test.dart
   - packages/flutter_devkit/test/foundation_test.dart
   - packages/flutter_devkit/test/journal_cli_test.dart
+  - packages/flutter_devkit/test/create_journal_test.dart
   verification:
     status: partial
     evidence:
     - T-003b/Portable-file-plan
     - T-003c/Create-journal
-    source_revision: T-003c checkpoint
+    - docs/project/VERIFICATION_REPORT.md#verification-report
+    source_revision: T-003f
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - Same-handle reads strengthen byte consistency. File ownership and conditional deletion remain unverified,
+    so recovery is read-only.
   blockers: []
   remaining_tasks:
-  - Protect local trust boundaries, redact secrets and verify hostile inputs, paths, symlinks and output handling.
-  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+  - Protect local trust boundaries, redact secrets and verify hostile inputs, paths, symlinks and output
+    handling.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced
+    sections.
 - id: C33
   name: Performance Intelligence
   specification_refs:
@@ -1582,17 +1591,18 @@ capabilities:
     specification_section: 66
     status: verified
   - id: C36.5
-    requirement: Verify change inventory and upstream reporting on Linux, macOS and Windows with actual Git fixtures.
+    requirement: Verify change inventory and upstream reporting on Linux, macOS and Windows with actual
+      Git fixtures.
     specification_section: 89
     status: verified
   - id: C36.6
-    requirement: Persist a create plan and observed per-file successful writes and compare current files with recorded
-      hashes after interruption.
+    requirement: Persist a create plan and observed per-file successful writes and compare current files
+      with recorded hashes after interruption.
     specification_section: 88
     status: verified
   - id: C36.7
-    requirement: Plan recovery by comparing current protected paths, valid observed receipts, competing claims and
-      file fingerprints.
+    requirement: Plan recovery by comparing current protected paths, valid observed receipts, competing
+      claims and file fingerprints.
     specification_section: 88
     status: verified
   acceptance_criteria:
@@ -1623,13 +1633,16 @@ capabilities:
     - T-001c/CI-matrix
     - T-003c/Create-journal
     - T-003e/Recovery-evidence
-    source_revision: T-003e checkpoint
+    - docs/project/VERIFICATION_REPORT.md#verification-report
+    source_revision: T-003f
   limitations:
   - Git inventory is read-only and uses local upstream refs. Executable Git filters defer inventory.
   - Owned change checkpoints, journals and conflict-aware recovery remain pending.
-  - Journal is opt-in for make. It has no automatic rollback, disk power-loss guarantee, or prevention of arbitrary
-    concurrent file replacement.
+  - Journal is opt-in for make. It has no automatic rollback, disk power-loss guarantee, or prevention
+    of arbitrary concurrent file replacement.
   - A valid receipt and matching bytes are local review evidence and cannot establish present file identity.
+  - Same-handle reads strengthen byte consistency. File ownership and conditional deletion remain unverified,
+    so recovery is read-only.
   blockers: []
   remaining_tasks:
   - Track staged, unstaged and untracked work and recover only operation-owned changes.

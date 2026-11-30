@@ -241,6 +241,27 @@ void main() {
     },
   );
 
+  test('recovery reads empty and multi-chunk outputs through EOF', () {
+    final files = {'lib/empty': '', 'lib/large': 'x' * (128 * 1024 + 1)};
+    final operation = journal.begin(
+      files.map((path, text) => MapEntry(path, _sha(text))),
+    );
+    for (final entry in files.entries) {
+      write(entry.key, entry.value);
+      operation.markCreated(entry.key);
+    }
+
+    final report = journal.planRecovery(operation.id);
+    expect(report['review_candidates'], 2);
+    expect(report['ownership_confirmation_required'], isTrue);
+    for (final result in (report['paths'] as List).cast<Map>()) {
+      final path = result['path'] as String;
+      expect(result['actual_sha256'], _sha(files[path]!));
+      expect(result['disposition'], 'review_candidate');
+      expect(File(location(path)).readAsStringSync(), files[path]);
+    }
+  });
+
   test('rejects mismatched, forged and oversized records', () {
     final hash = _sha('expected');
     final operation = journal.begin({'output': hash});

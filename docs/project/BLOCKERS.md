@@ -7,3 +7,4 @@
 | BLK-03 | C42, E11, E13 native builds and renders | The local host is Linux. Native Apple and Windows toolchains and actual rendering evidence have not been verified. | Use supported CI hosts and deterministic source and fallback tests. |
 | BLK-04 | §96 publication | License selection and pub.dev publication require owner approval. | Prepare and inspect package artifacts and dry-run locally when applicable. |
 | BLK-05 | §96 package identity | pub.dev already lists an independently published `flutter_devkit` package at version 0.3.0. | Keep path-based activation. The public package requires an approved available name and license. |
+| BLK-06 | §88 destructive recovery | Pure Dart has no atomic compare-and-delete tied to an open file handle. Matching bytes and path metadata can survive an identical replacement. | Keep recovery read-only. A platform-specific protocol needs independent adversarial replacement tests before any destructive operation. |

@@ -60,3 +60,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-005c.** `impact SYMBOL` reports direct and indirect-only importers. Qualified identities resolve duplicate names and unknown or ambiguous lookup remains explicit. Library-level evidence leaves callers, affected tests, and out-of-scope coverage pending.
 
 **T-008b.** A read-only Flutter upgrade plan can attach its local release range using the installed cache or an explicit baseline. Plans report evidence source and cache mismatches when available. Required release guidance, compatibility and execution remain open.
+
+**T-003f.** Recovery verifies length and EOF on the open digest handle and compares path mode and timestamps. A portable ownership-bound delete remains blocked. Reports retain the existing read-only review workflow.

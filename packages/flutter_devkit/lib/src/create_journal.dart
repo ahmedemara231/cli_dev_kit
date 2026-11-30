@@ -152,6 +152,7 @@ final class CreateJournal {
           if (actual == null ||
               after.type != FileSystemEntityType.file ||
               before.size != after.size ||
+              before.mode != after.mode ||
               before.modified != after.modified ||
               before.changed != after.changed) {
             return {'status': 'unsafe'};
@@ -176,6 +177,7 @@ final class CreateJournal {
     final hash = sha256.startChunkedConversion(result);
     final input = file.openSync();
     try {
+      if (input.lengthSync() != length) return null;
       var remaining = length;
       while (remaining > 0) {
         final count = input.readIntoSync(
@@ -186,6 +188,10 @@ final class CreateJournal {
         if (count == 0) return null;
         hash.addSlice(buffer, 0, count, false);
         remaining -= count;
+      }
+      // Check the same open file before accepting its byte evidence.
+      if (input.readByteSync() != -1 || input.lengthSync() != length) {
+        return null;
       }
       hash.close();
       return result.value.toString();

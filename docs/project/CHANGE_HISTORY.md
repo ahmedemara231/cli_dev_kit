@@ -30,3 +30,4 @@
 - T-008a added offline Flutter Linux release-range inspection and verified the real 3.44.0–3.50.1 archive metadata.
 - T-005c added scoped reverse import impact and verified a resolved three-library fixture through the CLI.
 - T-008b integrated stable archive metadata into the read-only SDK plan, retaining explicit baseline and cache mismatch evidence.
+- T-003f strengthened same-handle recovery reads and documented the unresolved portable ownership requirement.
