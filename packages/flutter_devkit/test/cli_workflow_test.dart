@@ -73,6 +73,42 @@ generators:
   );
 
   test(
+    'validates active and exact installed profiles without writes',
+    () async {
+      expect(await cli(['profile', 'validate'], 0), {
+        'valid': true,
+        'id': 'minimal',
+        'version': null,
+        'source': 'built-in',
+      });
+      expect(directory.listSync(), isEmpty);
+
+      write('profile.yaml', 'schema_version: 1\nid: custom\nversion: 1.0.0\n');
+      await cli(['profile', 'import', 'profile.yaml'], 0);
+      final config = write('devkit.yaml', 'profile: [unclosed');
+      final expected = {
+        'valid': true,
+        'id': 'custom',
+        'version': '1.0.0',
+        'source': 'catalog',
+      };
+      expect(
+        await cli(['profile', 'validate', 'custom', '1.0.0'], 0),
+        expected,
+      );
+      await cli(['profile', 'validate', 'custom'], 2);
+      await cli(['profile', 'validate', 'custom', '2.0.0'], 2);
+      await cli(['profile', 'validate'], 2);
+      expect(config.readAsStringSync(), 'profile: [unclosed');
+
+      config.writeAsStringSync(
+        'schema_version: 1\nprofile: custom\nprofile_version: 1.0.0\n',
+      );
+      expect(await cli(['profile', 'validate'], 0), expected);
+    },
+  );
+
+  test(
     'uses a pinned local profile without dropping its path protections',
     () async {
       write('profile.yaml', '''

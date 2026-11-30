@@ -25,7 +25,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | --- | --- |
 | `init [--core-root PATH] [--protect PATH] [--profile ID] [--profile-version VERSION]` | Create versioned project settings. Confirm infrastructure by giving its exact path. |
 | `doctor`, `status`, `config show\|validate` | Inspect the toolchain or project settings. |
-| `profile list\|inspect [ID VERSION]`, `profile import FILE` | Inspect or install local profile versions. |
+| `profile list\|inspect [ID VERSION]`, `profile validate [ID VERSION]`, `profile import FILE` | Inspect, check or install local profile versions. |
 | `generator list`, `make list` | Inspect compatible generator types. |
 | `make TYPE NAME [--var KEY=VALUE]` | Generate from a built-in or configured Dart template. |
 | `api import FILE`, `api list`, `api operations ID`, `api diff OLD NEW` | Import and compare local OpenAPI operations. |

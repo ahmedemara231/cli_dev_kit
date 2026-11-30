@@ -80,6 +80,11 @@ capabilities:
     requirement: Apply section 92 (Architecture independence acceptance) to Custom Architecture Profiles.
     specification_section: 92
     status: not_started
+  - id: C02.4
+    requirement: Validate active project profile definitions and exact installed versions independently without
+      writes.
+    specification_section: 11
+    status: verified
   acceptance_criteria:
   - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
     sources.
@@ -93,19 +98,23 @@ capabilities:
   - generator list
   - make list
   - make TYPE NAME
+  - profile validate [ID VERSION]
   tests:
   - packages/flutter_devkit/test/profiles_test.dart
+  - packages/flutter_devkit/test/cli_workflow_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
+    status: partial
+    evidence:
+    - T-002a/Profile-validation
+    source_revision: T-002a checkpoint
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   blockers: []
   remaining_tasks:
   - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
     sources.
-  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+  next_action: Define a safe explicit profile selection/update operation and retain compatibility and protection
+    checks.
 - id: C03
   name: Skill Management
   specification_refs:

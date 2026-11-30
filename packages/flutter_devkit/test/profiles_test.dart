@@ -124,6 +124,93 @@ void main() {
     }
   });
 
+  test('validates built-in and inline profiles without writing files', () {
+    expect(catalog.validate(), {
+      'valid': true,
+      'id': 'minimal',
+      'version': null,
+      'source': 'built-in',
+    });
+    expect(root.listSync(), isEmpty);
+
+    final inline = jsonEncode({
+      'schema_version': 1,
+      'profile': 'app',
+      'generators': {'local': _generator('lib/local')},
+    });
+    final config = write(configurationFile, inline);
+
+    expect(catalog.validate(), {
+      'valid': true,
+      'id': 'app',
+      'version': null,
+      'source': 'project',
+    });
+    expect(config.readAsStringSync(), inline);
+    expect(root.listSync().map((entry) => entry.path), [config.path]);
+  });
+
+  test('validates an exact catalog record independently of the active pin', () {
+    install(_manifest);
+    final config = write(configurationFile, 'schema_version: [');
+    const path = '.devkit/profiles/app/1.2.3.json';
+    final record = File(project.resolve(path));
+    final original = record.readAsStringSync();
+
+    expect(catalog.validate(id: 'app', version: '1.2.3'), {
+      'valid': true,
+      'id': 'app',
+      'version': '1.2.3',
+      'source': 'catalog',
+    });
+    expect(
+      catalog.validate,
+      throwsA(_formatException(contains(configurationFile))),
+    );
+    expect(
+      () => catalog.validate(id: 'app', version: '2.0.0'),
+      throwsA(_formatException(contains('.devkit/profiles/app/2.0.0.json'))),
+    );
+    for (final validate in [
+      () => catalog.validate(id: 'app'),
+      () => catalog.validate(version: '1.2.3'),
+    ]) {
+      expect(
+        validate,
+        throwsA(_formatException(contains('identifier and an exact version'))),
+      );
+    }
+    expect(config.readAsStringSync(), 'schema_version: [');
+    expect(record.readAsStringSync(), original);
+  });
+
+  test('validates the active exact pin and its project overrides', () {
+    install(_manifest);
+    const pin = '''
+schema_version: 1
+profile: app
+profile_version: 1.2.3
+''';
+    write(configurationFile, pin);
+
+    expect(catalog.validate(), {
+      'valid': true,
+      'id': 'app',
+      'version': '1.2.3',
+      'source': 'catalog',
+    });
+
+    write(configurationFile, '${pin}generators: {receipt: invalid}');
+    expect(
+      catalog.validate,
+      throwsA(
+        _formatException(
+          allOf(contains(configurationFile), contains('Generator "receipt"')),
+        ),
+      ),
+    );
+  });
+
   test('rejects missing pins and nonexact versions', () {
     install(_manifest);
     for (final version in [
@@ -226,17 +313,21 @@ void main() {
 
   test('rejects mismatched and malformed installed records', () {
     const path = '.devkit/profiles/app/1.2.3.json';
-    for (final invalid in [
-      jsonEncode({..._manifest, 'id': 'another'}),
-      jsonEncode({..._manifest, 'version': '2.0.0'}),
-      '{"schema_version":1,"id":"app","version":"1.2.0","version":"1.2.3"}',
-      _profileYaml,
-      '[{"schema_version":1}]',
+    for (final (invalid, diagnostic) in [
+      (jsonEncode({..._manifest, 'id': 'another'}), 'Found another@1.2.3'),
+      (jsonEncode({..._manifest, 'version': '2.0.0'}), 'Found app@2.0.0'),
+      (jsonEncode({..._manifest, 'schema_version': 2}), 'schema_version: 1'),
+      (
+        '{"schema_version":1,"id":"app","version":"1.2.0","version":"1.2.3"}',
+        'unique keys',
+      ),
+      (_profileYaml, 'Invalid profile record JSON'),
+      ('[{"schema_version":1}]', 'profile JSON object'),
     ]) {
       write(path, invalid);
       expect(
-        () => catalog.load('app', '1.2.3'),
-        throwsA(isA<FormatException>()),
+        () => catalog.validate(id: 'app', version: '1.2.3'),
+        throwsA(_formatException(allOf(contains(path), contains(diagnostic)))),
       );
       expect(catalog.list, throwsA(isA<FormatException>()));
     }
@@ -283,6 +374,9 @@ void main() {
         : false,
   );
 }
+
+Matcher _formatException(Matcher message) =>
+    isA<FormatException>().having((error) => error.message, 'message', message);
 
 const _profileYaml = '''
 schema_version: 1

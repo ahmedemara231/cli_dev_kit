@@ -70,13 +70,60 @@ final class ProfileCatalog {
   Map<String, dynamic> load(String id, String version) {
     final path = _path(_profileId(id), _version(version));
     final file = _regularFile(path);
-    final manifest = _parse(_readRecord(file));
+    final Map<String, dynamic> manifest;
+    try {
+      manifest = _parse(_readRecord(file));
+    } on FormatException catch (error) {
+      throw FormatException('Invalid profile at $path. ${error.message}');
+    }
     if (manifest['id'] != id || manifest['version'] != version) {
-      throw const FormatException(
-        'Profile identity must match its catalog path.',
+      throw FormatException(
+        'Profile identity at $path must be $id@$version. '
+        'Found ${manifest['id']}@${manifest['version']}.',
       );
     }
     return manifest;
+  }
+
+  /// Validates the active profile or an exact installed profile in place.
+  ///
+  /// The active profile includes project overrides. When an [id] and [version]
+  /// are supplied, only that catalog record is loaded.
+  Map<String, Object?> validate({String? id, String? version}) {
+    if (id != null || version != null) {
+      if (id == null || version == null) {
+        throw const FormatException(
+          'Supply both a profile identifier and an exact version.',
+        );
+      }
+      load(id, version);
+      return {'valid': true, 'id': id, 'version': version, 'source': 'catalog'};
+    }
+
+    try {
+      final config = project.config(required: false);
+      final effective = effectiveConfig(config);
+      GenerationService(project.root, effective);
+      GuidanceService(project.root, effective).listRules();
+      final active = config['profile'] ?? 'minimal';
+      final pin = config['profile_version'];
+      return {
+        'valid': true,
+        'id': active,
+        'version': pin,
+        'source': pin != null
+            ? 'catalog'
+            : active == 'minimal'
+            ? 'built-in'
+            : 'project',
+      };
+    } on YamlException {
+      throw const FormatException('Invalid YAML syntax in $configurationFile.');
+    } on FormatException catch (error) {
+      throw FormatException(
+        'Invalid active profile for $configurationFile. ${error.message}',
+      );
+    }
   }
 
   /// Applies an explicit local pin to a configuration in memory.

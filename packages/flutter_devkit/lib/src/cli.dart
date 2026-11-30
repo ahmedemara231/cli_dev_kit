@@ -37,6 +37,7 @@ Commands
   status                                    Report project configuration state
   config show | validate                    Read or validate devkit.yaml
   profile list | inspect [ID VERSION]      Show bundled and local profile versions
+  profile validate [ID VERSION]            Check the active or an installed profile
   profile import FILE                       Import a local versioned profile
   make list | TYPE NAME [--var KEY=VALUE]   List or run local generators
   generator list                            List available generator types
@@ -378,9 +379,19 @@ final class DevKitCli {
     List<String> arguments,
     bool dryRun,
   ) async {
-    const syntax = 'profile list | inspect [ID VERSION] | import FILE';
+    const syntax =
+        'profile list | inspect [ID VERSION] | validate [ID VERSION] | import FILE';
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
     final catalog = ProfileCatalog(project);
+    if (arguments.first == 'validate') {
+      if (arguments.length == 3) {
+        return _Result.ok(
+          catalog.validate(id: arguments[1], version: arguments[2]),
+        );
+      }
+      _requireCount(arguments, 1, 'profile validate [ID VERSION]');
+      return _Result.ok(catalog.validate());
+    }
     final config = project.config(required: false);
     final active = config['profile'] as String? ?? 'minimal';
     switch (arguments.first) {

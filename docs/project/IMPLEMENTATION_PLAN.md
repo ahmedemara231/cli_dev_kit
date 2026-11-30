@@ -19,4 +19,6 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 | T-011 | C27, C49, C51–C53, T-006 | Compatible shared services, supported extensions and local/Git distribution. | Planned |
 | T-012 | §90–§99, T-004 through T-011 | Test scenario matrix, cross-platform CI, activation outside checkout, distribution review and per-ID reconciliation. | Planned |
 
+| T-002a | C02, T-001 | Validate active and exact installed profiles using the existing catalog. | Local verified |
+
 Cross-cutting gates are deterministic operation, authorization and recovery, protected infrastructure, evidence, compatibility and public/private boundaries. Existing code and tests determine which planned slices need further implementation.
