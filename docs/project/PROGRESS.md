@@ -34,3 +34,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-003d.** `feature export --include-decisions` now includes exact feature-linked effective ADRs with path, hash and shared link redaction. Default handoff and MCP scope are unchanged. Authority and planning integration remain open.
 
 **T-002c.** Skill inventory reads up to 256 KiB of front matter in bounded chunks. Supporting files, executable hooks and long body content remain outside this operation. A fresh read-only agent recovered the exact next task and confirmed remote visibility from the committed checkout alone.
+
+**T-003c.** `make --journal` and `transaction list|inspect` provide immediate durable evidence. Matching bytes without a receipt remain unconfirmed. Automatic rollback and protection from power-loss or arbitrary concurrent file replacement remain open.

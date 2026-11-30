@@ -15,3 +15,7 @@ Owner approved publishing the full specification and owner execution instruction
 ## ADR-004 — Append-only project decision records
 
 Accepted for C06. Store normalized versioned local decisions by stable ID. Preserve the original record when a later accepted record explicitly supersedes it. Derive effective status from validated history. The history can report a conflict when concurrent or external writes introduce competing successors. Link metadata records the author's references. Authority checks and integration into feature context remain open.
+
+## ADR-005 — Create plans and successful-write receipts
+
+Accepted for C32 and C36. Publish a versioned plan before writes and immutable receipts after each observed successful create. Keep expected hashes and paths, with no source file bodies. A matching hash without a receipt is uncertain. Inspect current output with scoped paths and bounded hashing. This first integration is opt-in for `make`. The journal supplies evidence for later recovery and does not authorize file deletion. Full power-loss durability and safe transactional rollback remain open.

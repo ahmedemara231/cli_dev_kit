@@ -16,3 +16,4 @@
 | T-001e | `576ef2c` | Verify the corrected Flutter Web build locally and in GitHub Actions. |
 | T-003d | `982eb87` | Include accepted feature-linked architecture decisions in an explicitly requested handoff. |
 | T-002c | `56a59f0` | Bound skill front matter scanning and avoid decoding unrelated body bytes. |
+| T-003c | `304e816` | Record opt-in create plans and successful-write receipts and inspect current output conflicts. |

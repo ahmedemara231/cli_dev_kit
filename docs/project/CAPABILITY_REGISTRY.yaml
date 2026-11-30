@@ -1345,11 +1345,17 @@ capabilities:
     requirement: Reject ambiguous planned parent directories by portable spelling before any project write.
     specification_section: 88
     status: verified
+  - id: C32.6
+    requirement: Refuse unsafe journal records or paths and honor configured protections when writing journal evidence.
+    specification_section: 62
+    status: verified
   acceptance_criteria:
   - Protect local trust boundaries, redact secrets and verify hostile inputs, paths, symlinks and output handling.
   implementation_paths:
   - packages/flutter_devkit/lib/src/security.dart
   - packages/flutter_devkit/lib/src/changes.dart
+  - packages/flutter_devkit/lib/src/create_journal.dart
+  - packages/flutter_devkit/lib/src/cli.dart
   commands:
   - l10n audit
   - mcp serve
@@ -1361,11 +1367,13 @@ capabilities:
   tests:
   - packages/flutter_devkit/test/security_test.dart
   - packages/flutter_devkit/test/foundation_test.dart
+  - packages/flutter_devkit/test/journal_cli_test.dart
   verification:
     status: partial
     evidence:
     - T-003b/Portable-file-plan
-    source_revision: T-003b checkpoint
+    - T-003c/Create-journal
+    source_revision: T-003c checkpoint
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   blockers: []
@@ -1505,11 +1513,18 @@ capabilities:
     requirement: Verify change inventory and upstream reporting on Linux, macOS and Windows with actual Git fixtures.
     specification_section: 89
     status: verified
+  - id: C36.6
+    requirement: Persist a create plan and observed per-file successful writes and compare current files with recorded
+      hashes after interruption.
+    specification_section: 88
+    status: verified
   acceptance_criteria:
   - Track staged, unstaged and untracked work and recover only operation-owned changes.
   implementation_paths:
   - packages/flutter_devkit/lib/src/maintenance.dart
   - packages/flutter_devkit/lib/src/changes.dart
+  - packages/flutter_devkit/lib/src/create_journal.dart
+  - packages/flutter_devkit/lib/src/cli.dart
   commands:
   - l10n audit
   - mcp serve
@@ -1518,21 +1533,26 @@ capabilities:
   - upgrade flutter
   - workflow validate
   - workflow run
+  - make --journal / transaction list / transaction inspect ID
   tests:
   - packages/flutter_devkit/test/maintenance_test.dart
+  - packages/flutter_devkit/test/create_journal_test.dart
   verification:
     status: partial
     evidence:
     - T-001/Git-inventory
     - T-001c/CI-matrix
-    source_revision: T-001c checkpoint
+    - T-003c/Create-journal
+    source_revision: T-003c checkpoint
   limitations:
   - Git inventory is read-only and uses local upstream refs. Executable Git filters defer inventory.
   - Owned change checkpoints, journals and conflict-aware recovery remain pending.
+  - Journal is opt-in for make. It has no automatic rollback, disk power-loss guarantee, or prevention of arbitrary
+    concurrent file replacement.
   blockers: []
   remaining_tasks:
   - Track staged, unstaged and untracked work and recover only operation-owned changes.
-  next_action: Define and verify a recoverable owned change journal without modifying unrelated Git state.
+  next_action: Implement safe recovery planning and verify conflict detection for later user edits.
 - id: C37
   name: Flutter SDK Upgrade
   specification_refs:

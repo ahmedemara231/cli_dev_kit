@@ -58,7 +58,11 @@ final class CreateFiles {
     return relativePaths;
   }
 
-  List<String> apply(Map<String, String> files) {
+  /// Calls [onCreated] after each successful, flushed file write.
+  List<String> apply(
+    Map<String, String> files, {
+    void Function(String relative)? onCreated,
+  }) {
     final paths = preflight(files.keys);
     final created = <String>[];
     for (final relative in paths) {
@@ -69,6 +73,7 @@ final class CreateFiles {
         file.createSync(exclusive: true);
         created.add(relative);
         file.writeAsStringSync(files[relative]!, flush: true);
+        onCreated?.call(relative);
       } on FileSystemException catch (error) {
         throw WriteFailure(relative, created, error.osError?.message);
       } on FormatException catch (error) {
@@ -80,12 +85,17 @@ final class CreateFiles {
 }
 
 final class WriteFailure implements Exception {
-  WriteFailure(this.path, List<String> created, this.reason)
-    : created = List.unmodifiable(created);
+  WriteFailure(
+    this.path,
+    List<String> created,
+    this.reason, {
+    this.transactionId,
+  }) : created = List.unmodifiable(created);
 
   final String path;
   final List<String> created;
   final String? reason;
+  final String? transactionId;
 }
 
 Future<Map<String, String>> formatDartFiles(Map<String, String> draft) async {

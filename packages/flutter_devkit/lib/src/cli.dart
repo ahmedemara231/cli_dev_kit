@@ -11,6 +11,7 @@ import 'changes.dart';
 import 'contract_catalog.dart';
 import 'contracts.dart';
 import 'core_snapshots.dart';
+import 'create_journal.dart';
 import 'decisions.dart';
 import 'features.dart';
 import 'generation.dart';
@@ -41,6 +42,7 @@ Commands
   profile validate [ID VERSION]            Check the active or an installed profile
   profile import FILE                       Import a local versioned profile
   make list | TYPE NAME [--var KEY=VALUE]   List or run local generators
+                        [--journal]        Record evidence for a generated create
   generator list                            List available generator types
   skill list                                Discover locally configured skills
   skill inspect NAME | validate [NAME]      Inspect or validate local skill manifests
@@ -58,6 +60,7 @@ Commands
   core find SYMBOL                          Find contracts by exact symbol name
   core index ID | snapshots | diff OLD NEW  Save and compare immutable core snapshots
   changes                                   Inspect staged, unstaged and untracked files
+  transaction list | inspect ID             Inspect recorded create evidence
   mcp serve                                 Start a scoped read-only MCP stdio server
   upgrade flutter [--mode MODE] [--to VERSION]
                                             Produce a read-only upgrade plan
@@ -136,6 +139,8 @@ final class DevKitCli {
             'created': error.created,
             'path': error.path,
             'reason': error.reason,
+            if (error.transactionId != null)
+              'transaction_id': error.transactionId,
           },
         ),
         json,
@@ -370,6 +375,20 @@ final class DevKitCli {
           );
         }
         return _Result.ok(data);
+      case 'transaction':
+        final journal = CreateJournal(project);
+        switch (command.elementAtOrNull(1)) {
+          case 'list':
+            _requireCount(command, 2, 'transaction list');
+            return _Result.ok({'transactions': journal.list()});
+          case 'inspect':
+            _requireCount(command, 3, 'transaction inspect ID');
+            return _Result.ok(journal.inspect(command[2]));
+          default:
+            throw const FormatException(
+              'Usage: devkit transaction list | inspect ID',
+            );
+        }
       case 'upgrade':
         return _upgrade(project, command.skip(1).toList());
       case 'feature':
@@ -569,9 +588,15 @@ final class DevKitCli {
     if (arguments.length == 1 && arguments.first == 'list') {
       return _generatorList(project);
     }
-    final parser = ArgParser()..addMultiOption('var', splitCommas: false);
+    final parser = ArgParser()
+      ..addMultiOption('var', splitCommas: false)
+      ..addFlag('journal', negatable: false);
     final local = parser.parse(arguments);
-    _requireCount(local.rest, 2, 'make TYPE NAME [--var KEY=VALUE]');
+    _requireCount(
+      local.rest,
+      2,
+      'make TYPE NAME [--var KEY=VALUE] [--journal]',
+    );
     final variables = <String, String>{};
     for (final assignment in local.multiOption('var')) {
       final separator = assignment.indexOf('=');
@@ -589,7 +614,13 @@ final class DevKitCli {
       project.root,
       config,
     ).render(local.rest[0], local.rest[1], variables: variables);
-    return _apply(project, config, files, dryRun);
+    return _apply(
+      project,
+      config,
+      files,
+      dryRun,
+      journal: local.flag('journal'),
+    );
   }
 
   _Result _validate(Project project, List<String> arguments) {
@@ -1056,28 +1087,73 @@ final class DevKitCli {
     Project project,
     Map<String, dynamic> config,
     Map<String, String> files,
-    bool dryRun,
-  ) async {
-    final changes = CreateFiles(
-      project,
-      protectedPaths: [
-        ...stringList(config['infrastructure_roots'], 'infrastructure_roots'),
-        ...stringList(config['protected_paths'], 'protected_paths'),
-      ],
-    );
-    changes.preflight(files.keys);
+    bool dryRun, {
+    bool journal = false,
+  }) async {
+    final protectedPaths = [
+      ...stringList(config['infrastructure_roots'], 'infrastructure_roots'),
+      ...stringList(config['protected_paths'], 'protected_paths'),
+    ];
+    if (journal &&
+        protectedPaths.any((path) {
+          final key = path.toLowerCase();
+          const storage = CreateJournal.storagePath;
+          return key == storage ||
+              key.startsWith('$storage/') ||
+              storage.startsWith('$key/');
+        })) {
+      throw const FormatException(
+        'Transaction storage overlaps a protected path.',
+      );
+    }
+    final changes = CreateFiles(project, protectedPaths: protectedPaths);
+    final planned = changes.preflight(files.keys);
     final formatted = await formatDartFiles(files);
-    final paths = dryRun
-        ? changes.preflight(formatted.keys)
-        : changes.apply(formatted);
+    final digests = {
+      for (final path in planned)
+        path: sha256.convert(utf8.encode(formatted[path]!)).toString(),
+    };
+    final operation = journal && !dryRun
+        ? CreateJournal(project).begin(digests)
+        : null;
+    final List<String> paths;
+    try {
+      paths = dryRun
+          ? changes.preflight(formatted.keys)
+          : changes.apply(formatted, onCreated: operation?.markCreated);
+    } on WriteFailure catch (error) {
+      if (operation == null) rethrow;
+      throw WriteFailure(
+        error.path,
+        error.created,
+        error.reason,
+        transactionId: operation.id,
+      );
+    } on FormatException catch (error) {
+      if (operation == null) rethrow;
+      return _Result.error(2, 'write_conflict', error.message, {
+        'transaction_id': operation.id,
+      });
+    }
+    if (operation != null) {
+      try {
+        operation.complete();
+      } on Exception catch (error) {
+        if (error is! FileSystemException && error is! FormatException) rethrow;
+        return _Result.error(
+          4,
+          'journal_incomplete',
+          'Files were created, but the journal could not be finalized.',
+          {'transaction_id': operation.id, 'files': paths},
+        );
+      }
+    }
     return _Result.ok({
       'project': project.path,
       'dry_run': dryRun,
       'files': paths,
-      'sha256': {
-        for (final path in paths)
-          path: sha256.convert(utf8.encode(formatted[path]!)).toString(),
-      },
+      'sha256': digests,
+      if (operation != null) 'transaction_id': operation.id,
     });
   }
 

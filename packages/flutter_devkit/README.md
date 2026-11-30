@@ -27,7 +27,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `doctor`, `status`, `config show\|validate` | Inspect the toolchain or project settings. |
 | `profile list\|inspect [ID VERSION]`, `profile validate [ID VERSION]`, `profile import FILE` | Inspect, check or install local profile versions. |
 | `generator list`, `make list` | Inspect compatible generator types. |
-| `make TYPE NAME [--var KEY=VALUE]` | Generate from a built-in or configured Dart template. |
+| `make TYPE NAME [--var KEY=VALUE] [--journal]` | Generate from a built-in or configured Dart template. |
 | `api import FILE`, `api list`, `api operations ID`, `api diff OLD NEW` | Import and compare local OpenAPI operations. |
 | `api generate list\|form NAME --contract ID --operation OP` | Generate Flutter UI from a supported local schema. |
 | `skill list\|inspect NAME\|validate [NAME]`, `rule list\|inspect ID\|validate`, `validate [--fast\|--deep]` | Inspect local guidance and check manifests, deterministic rules and evidence gaps. |
@@ -41,6 +41,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `workflow validate\|run FILE` | Validate or execute an allowlisted, read-only dependency graph. |
 | `security secrets [--path PATH]` | Check supported files for known credential shapes. |
 | `changes`, `upgrade flutter [--mode MODE] [--to VERSION]` | Report Git changes and prepare a read-only SDK migration plan. |
+| `transaction list\|inspect ID` | Inspect recorded create operations and compare files with their recorded hashes. |
 
 Write commands are create-only and refuse an existing target. For make, feature import, and API writes, the dry-run result records paths and SHA-256 of the formatted bytes. Use `--json` to receive one structured result, including on errors. Use `--offline --no-ai` to make these local modes explicit.
 

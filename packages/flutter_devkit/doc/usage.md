@@ -119,6 +119,8 @@ An MCP client can launch `devkit --project /path/to/project mcp serve` over stdi
 
 `devkit changes` inspects scoped staged, unstaged and untracked evidence. It reports the configured upstream and ahead/behind counts from local Git references, or reports that the upstream is gone. It does not fetch. Git inventory remains unavailable when the selected configuration contains executable content filters.
 
+Use `devkit make TYPE NAME --journal` to record an opt-in create plan and successful file writes under `.devkit/transactions/`. A dry-run reports the planned outputs without recording a journal. Use `devkit transaction list` to find the returned transaction ID and `devkit transaction inspect ID` to compare the planned hashes with the current files. An interrupted operation can have outputs without a successful-write record. Inspection preserves all files and reports that uncertainty.
+
 `devkit upgrade flutter --mode modernize --to 3.50.1` records a read-only plan using installed Flutter cache metadata, project constraints, Git state and platform presence. Modes are `safe`, `modernize`, and `full`. The plan remains partial pending release guidance, compatibility checks, and migration verification. It performs no installation or upgrade.
 
 | Code | Meaning |
