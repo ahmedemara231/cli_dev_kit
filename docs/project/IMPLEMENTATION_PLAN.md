@@ -4,8 +4,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | ID | Scope and prerequisite | Deliverable and acceptance | Status |
 | --- | --- | --- | --- |
-| T-000 | Continuity, existing branch and owner publication approval | Exact source specification, owner execution instructions, 88 IDs, clean scoped commit and verified remote branch | Checkpoint |
-| T-001 | C01, C32, C36, E21, T-000 | Reproduce tests and static analysis. Review write boundaries and address the first concrete failure with regression tests. | Ready |
+| T-000 | Continuity, existing branch and owner publication approval | Exact source specification, owner execution instructions, 88 IDs, clean scoped commit and verified remote branch | Verified on branch |
+| T-001 | C01, C32, C36, E21, T-000 | Reproduce tests and static analysis. Report local Git upstream state and preserve filter policy with regression tests. | Local verified |
+| T-001b | C11, E25, T-001 | Fix the generated form analyzer regression and verify Flutter behavior. | Active |
 | T-002 | C02, C03, C04, E03, T-001 | Fill narrow profile, guidance and infrastructure configuration gaps with independent tests. | Planned |
 | T-003 | C05, C08–C12, E01–E07, E09, T-002 | Resolve source roles and wire safe profile, spec, template and wizard behavior through normal CLI entry points. | Planned |
 | T-004 | C16, C21, E22–E27, E29, E35, T-003 | Extend contracts and deterministic UI/form/workflow behavior. Run generated Flutter behavior tests. | Planned |

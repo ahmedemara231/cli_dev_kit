@@ -9,3 +9,6 @@ Phase 0 is captured by T-000. The existing package contains CLI and configuratio
 | Verified complete | 0 |
 
 Counts are from [the individual entries](CAPABILITY_REGISTRY.yaml). Existing tests are indexed without assigning verified status. Run the baseline and reconcile exact behavior before narrowing any remaining requirement. [Next tasks](NEXT_TASKS.md) and [verification](VERIFICATION_REPORT.md) record the executable queue and evidence.
+
+
+Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.

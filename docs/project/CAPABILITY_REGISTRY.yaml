@@ -1424,6 +1424,10 @@ capabilities:
     requirement: Apply section 90 (Mandatory end-to-end experiences) to Git and Change Management.
     specification_section: 90
     status: not_started
+  - id: C36.4
+    requirement: Report upstream and local divergence beside scoped worktree changes.
+    specification_section: 66
+    status: verified
   acceptance_criteria:
   - Track staged, unstaged and untracked work and recover only operation-owned changes.
   implementation_paths:
@@ -1440,15 +1444,16 @@ capabilities:
   tests:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
+    status: partial
+    evidence: [T-001/Git-inventory]
+    source_revision: T-001 checkpoint
   limitations:
-  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - Git inventory is read-only and uses local upstream refs. Executable Git filters defer inventory.
+  - Owned change checkpoints, journals and conflict-aware recovery remain pending.
   blockers: []
   remaining_tasks:
   - Track staged, unstaged and untracked work and recover only operation-owned changes.
-  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+  next_action: Define and verify a recoverable owned change journal without modifying unrelated Git state.
 - id: C37
   name: Flutter SDK Upgrade
   specification_refs:

@@ -11,6 +11,12 @@ void main() {
   late Project project;
   const emptySdkEnvironment = <String, String>{};
   final gitAvailable = _gitAvailable();
+  final gitEnvironment = {
+    for (final entry in Platform.environment.entries)
+      if (!entry.key.toUpperCase().startsWith('GIT_')) entry.key: entry.value,
+    'GIT_CONFIG_NOSYSTEM': '1',
+    'GIT_CONFIG_GLOBAL': Platform.isWindows ? 'NUL' : '/dev/null',
+  };
 
   setUp(() {
     root = Directory.systemTemp.createTempSync('devkit-maintenance-');
@@ -26,18 +32,15 @@ void main() {
       ..writeAsStringSync(contents);
   }
 
+  MaintenanceService maintenance([Project? selected]) =>
+      MaintenanceService(selected ?? project, gitEnvironment: gitEnvironment);
+
   void git(List<String> args) {
     final result = Process.runSync(
       'git',
       args,
       workingDirectory: root.path,
-      environment: {
-        for (final entry in Platform.environment.entries)
-          if (!entry.key.toUpperCase().startsWith('GIT_'))
-            entry.key: entry.value,
-        'GIT_CONFIG_NOSYSTEM': '1',
-        'GIT_CONFIG_GLOBAL': Platform.isWindows ? 'NUL' : '/dev/null',
-      },
+      environment: gitEnvironment,
       includeParentEnvironment: false,
     );
     expect(
@@ -74,8 +77,12 @@ void main() {
       final index = File(p.join(root.path, '.git', 'index'));
       final indexBefore = index.readAsBytesSync();
       final selected = Project.find(path: p.join(root.path, 'packages', 'app'));
-      final result = await MaintenanceService(selected).changes();
-      expect(result['status'], 'available');
+      final result = await maintenance(selected).changes();
+      expect(
+        result['status'],
+        'available',
+        reason: result['evidence'] as String?,
+      );
       expect(result['branch'], 'main');
       expect(result['project_prefix'], 'packages/app');
       expect(result['clean'], isFalse);
@@ -105,22 +112,82 @@ void main() {
 
   test('reports clean unborn and detached worktrees', () async {
     init();
-    var result = await MaintenanceService(project).changes();
+    var result = await maintenance().changes();
+    expect(
+      result['status'],
+      'available',
+      reason: result['evidence'] as String?,
+    );
     expect(result['branch'], 'main');
+    expect(result['upstream'], isNull);
     expect(result['clean'], isTrue);
 
     git(['commit', '--allow-empty', '-qm', 'Fixture baseline']);
     git(['checkout', '--detach', '-q']);
-    result = await MaintenanceService(project).changes();
+    result = await maintenance().changes();
     expect(result['status'], 'available');
     expect(result['branch'], isNull);
+    expect(result['upstream'], isNull);
     expect(result['changes'], isEmpty);
   }, skip: gitAvailable ? false : 'Git is unavailable.');
+
+  test(
+    'reports upstream counts and missing upstream without fetching',
+    () async {
+      init();
+      git(['commit', '--allow-empty', '-qm', 'Fixture baseline']);
+      git(['branch', 'upstream']);
+      git(['branch', '--set-upstream-to=upstream']);
+      git(['config', 'status.aheadBehind', 'false']);
+
+      final service = maintenance();
+      Map<String, Object?> tracking(int ahead, int behind) => {
+        'name': 'upstream',
+        'status': 'available',
+        'ahead': ahead,
+        'behind': behind,
+      };
+
+      expect((await service.changes())['upstream'], tracking(0, 0));
+      git(['commit', '--allow-empty', '-qm', 'Local change']);
+      expect((await service.changes())['upstream'], tracking(1, 0));
+      git(['checkout', '-q', 'upstream']);
+      git(['commit', '--allow-empty', '-qm', 'Upstream change']);
+      git(['branch', 'behind', 'HEAD^']);
+      git(['checkout', '-q', 'behind']);
+      git(['branch', '--set-upstream-to=upstream']);
+      expect((await service.changes())['upstream'], tracking(0, 1));
+      git(['checkout', '-q', 'main']);
+      expect((await service.changes())['upstream'], tracking(1, 1));
+
+      git(['branch', '-D', 'upstream']);
+      expect((await service.changes())['upstream'], {
+        'name': 'upstream',
+        'status': 'gone',
+      });
+    },
+    skip: gitAvailable ? false : 'Git is unavailable.',
+  );
 
   test('skips baseline when Git has configured executable filters', () async {
     init();
     git(['config', 'filter.fixture.clean', 'untrusted-tool']);
-    final result = await MaintenanceService(project).changes();
+    final result = await maintenance().changes();
+    expect(result['status'], 'unavailable');
+    expect(result['evidence'], contains('executable content filters'));
+    expect(jsonEncode(result), isNot(contains('untrusted-tool')));
+  }, skip: gitAvailable ? false : 'Git is unavailable.');
+
+  test('checks explicitly selected global Git filters', () async {
+    init();
+    final file = write(
+      'fixture.gitconfig',
+      '[filter "fixture"]\n  clean = untrusted-tool\n',
+    );
+    final result = await MaintenanceService(
+      project,
+      gitEnvironment: {...gitEnvironment, 'GIT_CONFIG_GLOBAL': file.path},
+    ).changes();
     expect(result['status'], 'unavailable');
     expect(result['evidence'], contains('executable content filters'));
     expect(jsonEncode(result), isNot(contains('untrusted-tool')));

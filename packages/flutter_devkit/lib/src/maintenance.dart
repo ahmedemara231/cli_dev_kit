@@ -13,11 +13,14 @@ final class MaintenanceService {
     this.project, {
     this.timeout = const Duration(seconds: 15),
     Map<String, String>? sdkEnvironment,
-  }) : _sdkEnvironment = sdkEnvironment ?? Platform.environment;
+    Map<String, String>? gitEnvironment,
+  }) : _sdkEnvironment = sdkEnvironment ?? Platform.environment,
+       _gitEnvironment = gitEnvironment ?? Platform.environment;
 
   final Project project;
   final Duration timeout;
   final Map<String, String> _sdkEnvironment;
+  final Map<String, String> _gitEnvironment;
 
   /// Inventories the selected project's changes without refreshing Git's
   /// on-disk index or examining the worktrees of submodules.
@@ -58,6 +61,7 @@ final class MaintenanceService {
         '--porcelain=v1',
         '-z',
         '--branch',
+        '--ahead-behind',
         '--renames',
         '--untracked-files=all',
         '--ignore-submodules=dirty',
@@ -67,11 +71,12 @@ final class MaintenanceService {
       if (result.code != 0) {
         return _unavailable('Git status failed.', exitCode: result.code);
       }
-      final (branch, entries) = _parseStatus(result.stdout);
+      final (branch, upstream, entries) = _parseStatus(result.stdout);
       return {
         'status': 'available',
         'repository': canonicalRoot,
         'branch': branch,
+        'upstream': upstream,
         'project_prefix': p.equals(canonicalRoot, project.path)
             ? ''
             : p.split(p.relative(project.path, from: canonicalRoot)).join('/'),
@@ -217,8 +222,15 @@ final class MaintenanceService {
       workingDirectory: project.path,
       includeParentEnvironment: false,
       environment: {
-        for (final entry in Platform.environment.entries)
-          if (!entry.key.toUpperCase().startsWith('GIT_'))
+        for (final entry in _gitEnvironment.entries)
+          // Respect explicit user/system config selection without accepting
+          // repository, index, or command overrides from the environment.
+          if (!entry.key.toUpperCase().startsWith('GIT_') ||
+              const {
+                'GIT_CONFIG_GLOBAL',
+                'GIT_CONFIG_NOSYSTEM',
+                'GIT_CONFIG_SYSTEM',
+              }.contains(entry.key.toUpperCase()))
             entry.key: entry.value,
         'LC_ALL': 'C',
         'GIT_ALLOW_PROTOCOL': '',
@@ -452,7 +464,9 @@ String _singleLine(List<int> bytes) {
   return value.substring(0, value.length - terminator);
 }
 
-(String?, List<Map<String, Object?>>) _parseStatus(List<int> bytes) {
+(String?, Map<String, Object?>?, List<Map<String, Object?>>) _parseStatus(
+  List<int> bytes,
+) {
   if (bytes.isEmpty || bytes.last != 0) {
     throw const FormatException('Expected NUL-terminated Git status entries.');
   }
@@ -469,11 +483,17 @@ String _singleLine(List<int> bytes) {
   }
   final head = header.substring(3);
   const unborn = 'No commits yet on ';
+  final separator = head.indexOf('...');
   final branch = head == 'HEAD (no branch)'
       ? null
       : head.startsWith(unborn)
       ? head.substring(unborn.length)
-      : head.split('...').first;
+      : separator == -1
+      ? head
+      : head.substring(0, separator);
+  final upstream = separator == -1
+      ? null
+      : _parseUpstream(head.substring(separator + 3));
   final changes = <Map<String, Object?>>[];
   for (var i = 1; i < records.length; i++) {
     final record = records[i];
@@ -511,7 +531,29 @@ String _singleLine(List<int> bytes) {
       if (move) ..._pathFields('original_path', records[++i]),
     });
   }
-  return (branch, changes);
+  return (branch, upstream, changes);
+}
+
+Map<String, Object?> _parseUpstream(String tracking) {
+  final split = tracking.indexOf(' ');
+  if (split == -1) {
+    return {'name': tracking, 'status': 'available', 'ahead': 0, 'behind': 0};
+  }
+  final name = tracking.substring(0, split);
+  final details = tracking.substring(split + 1);
+  if (details == '[gone]') return {'name': name, 'status': 'gone'};
+  final counts = RegExp(
+    r'^\[(?:ahead (\d+)(?:, behind (\d+))?|behind (\d+))\]$',
+  ).firstMatch(details);
+  if (counts == null) {
+    throw const FormatException('Unrecognized Git upstream status.');
+  }
+  return {
+    'name': name,
+    'status': 'available',
+    'ahead': int.parse(counts[1] ?? '0'),
+    'behind': int.parse(counts[2] ?? counts[3] ?? '0'),
+  };
 }
 
 Map<String, String> _pathFields(String field, List<int> bytes) {

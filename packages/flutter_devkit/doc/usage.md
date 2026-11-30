@@ -88,7 +88,9 @@ An MCP client can launch `devkit --project /path/to/project mcp serve` over stdi
 
 ## Upgrade planning and exits
 
-`devkit changes` inspects scoped staged, unstaged and untracked evidence. `devkit upgrade flutter --mode modernize --to 3.50.1` records a read-only plan using installed Flutter cache metadata, project constraints, Git state and platform presence. Modes are `safe`, `modernize`, and `full`. The plan remains partial pending release guidance, compatibility checks, and migration verification. It performs no installation or upgrade.
+`devkit changes` inspects scoped staged, unstaged and untracked evidence. It reports the configured upstream and ahead/behind counts from local Git references, or reports that the upstream is gone. It does not fetch. Git inventory remains unavailable when the selected configuration contains executable content filters.
+
+`devkit upgrade flutter --mode modernize --to 3.50.1` records a read-only plan using installed Flutter cache metadata, project constraints, Git state and platform presence. Modes are `safe`, `modernize`, and `full`. The plan remains partial pending release guidance, compatibility checks, and migration verification. It performs no installation or upgrade.
 
 | Code | Meaning |
 | --- | --- |
