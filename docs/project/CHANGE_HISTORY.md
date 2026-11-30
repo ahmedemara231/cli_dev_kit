@@ -45,3 +45,4 @@
 - T-002h added exact versioned local skill storage and inspection without changing active selection.
 - T-002i added managed skill listings and exact validation with partial catalog diagnostics.
 - T-002j added exact, idempotent project-local skill synchronization.
+- T-003g adds read-only recorded feature planning with applicable accepted ADRs and pending evidence.

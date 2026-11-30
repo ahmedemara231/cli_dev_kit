@@ -68,6 +68,7 @@ Commands
   workflow validate | run FILE              Check or run allowlisted read-only steps
   feature import FILE | list | pending      Store and inspect local feature requirements
   feature inspect SCOPE NAME                Read the recorded feature specification
+  feature plan SCOPE NAME [--max-bytes N]   Plan work from the specification and linked ADRs
   feature export SCOPE NAME [--max-bytes N] Build a portable implementation handoff
                  [--include-decisions]      Include accepted ADRs linked to the feature
   core discover | validate                  Resolve contracts in configured local roots
@@ -1039,7 +1040,8 @@ final class DevKitCli {
     List<String> arguments,
     bool dryRun,
   ) async {
-    const syntax = 'feature import FILE | list | inspect SCOPE NAME | pending';
+    const syntax =
+        'feature import FILE | list | inspect SCOPE NAME | plan SCOPE NAME | pending | export SCOPE NAME';
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
     final config = _effectiveConfig(project);
     final service = FeatureService(project);
@@ -1061,16 +1063,15 @@ final class DevKitCli {
       case 'pending':
         _requireCount(arguments, 1, 'feature pending');
         return _Result.ok({'enhancements': service.pending()});
-      case 'export':
-        final local =
-            (ArgParser()
-                  ..addOption('max-bytes', defaultsTo: '32768')
-                  ..addFlag('include-decisions', negatable: false))
-                .parse(arguments.skip(1).toList());
+      case 'export' || 'plan':
+        final planning = arguments.first == 'plan';
+        final parser = ArgParser()..addOption('max-bytes', defaultsTo: '32768');
+        if (!planning) parser.addFlag('include-decisions', negatable: false);
+        final local = parser.parse(arguments.skip(1).toList());
         _requireCount(
           local.rest,
           2,
-          'feature export SCOPE NAME [--max-bytes N] [--include-decisions]',
+          planning ? 'feature plan SCOPE NAME [--max-bytes N]' : 'feature export SCOPE NAME [--max-bytes N] [--include-decisions]',
         );
         final limit = int.tryParse(local.option('max-bytes')!);
         if (limit == null || limit < 1) {
@@ -1078,13 +1079,18 @@ final class DevKitCli {
             '--max-bytes must be a positive integer.',
           );
         }
+        final handoff = HandoffService(project);
+        final scope = local.rest[0];
+        final name = local.rest[1];
         return _Result.ok(
-          HandoffService(project).build(
-            local.rest[0],
-            local.rest[1],
-            maxBytes: limit,
-            includeDecisions: local.flag('include-decisions'),
-          ),
+          planning
+              ? handoff.plan(scope, name, maxBytes: limit)
+              : handoff.build(
+                  scope,
+                  name,
+                  maxBytes: limit,
+                  includeDecisions: local.flag('include-decisions'),
+                ),
         );
       default:
         throw const FormatException('Usage: devkit $syntax');

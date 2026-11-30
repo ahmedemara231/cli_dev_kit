@@ -77,7 +77,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-002j | C03.10, T-002h/T-002i | Synchronize an exact local versioned bundle using existing create-only install and byte comparison. An identical version is a no-op, a new version is installed and a conflicting exact version is rejected. Verify dry-run and protected paths. | Local verified |
 
-| T-003g | C06/C31, T-003d | Add a read-only feature plan with effective linked decisions and rejected alternatives, provenance, pending work and scoped checks. Preserve handoff and MCP behavior. | Queued |
+| T-003g | C06.5, C31, T-003d | Add a read-only feature plan with effective linked decisions and rejected alternatives, provenance, pending work and scoped checks. Preserve handoff and MCP behavior. | Local verified |
+
+| T-003h | C06, T-003g | Verify exact feature and related ADR reference targets from a selected decision. Report unresolved evidence and unsupported namespaces without inferring authority. Verify missing, scoped and malformed links. | Queued |
 
 Cross-cutting gates are deterministic operation, authorization and recovery, protected infrastructure, evidence, compatibility and public/private boundaries. Existing code and tests determine which planned slices need further implementation.
 - T-R01 recovered core variables for custom generation under E06/E07. Schema-specific component matching remains pending.

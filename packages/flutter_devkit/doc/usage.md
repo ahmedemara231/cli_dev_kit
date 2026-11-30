@@ -127,6 +127,8 @@ Use `devkit api model contract Item inventory_item --dry-run --json` to preview 
 
 ## Feature specifications and handoffs
 
+Run `feature plan SCOPE NAME [--max-bytes N]` to review the exact recorded feature, its acceptance and pending work, and effective accepted ADRs linked to it. Plans include the decisions’ rejected alternatives and provenance. Decision authority reflects the recorded local status. Planning leaves the project and MCP tool scope unchanged.
+
 Features are stored at `.devkit/features/<scope>/<name>.yaml`. The V1 input requires lower_snake_case `scope`, `name`, and `type`, plus nonempty `requirements` and `acceptance` text lists. Optional `unknowns`, `design_refs`, and `pending_enhancements` preserve explicit gaps. A design reference has a Figma `url` and `role`. An enhancement has an `id`, `area`, `reason`, and optional `required_inputs`. Import records requirements and keeps verification pending.
 
 `feature export` selects this spec's requirements, pending items and review checklist. It omits design URLs, other project files, and external calls. The byte limit applies to the compact UTF-8 JSON payload, including its manifest. A payload that does not fit reports an error so requirements remain intact. Review owner-authored free text before sharing a handoff.

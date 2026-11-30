@@ -33,11 +33,38 @@ final class HandoffService {
     String name, {
     int maxBytes = 32768,
     bool includeDecisions = false,
+  }) => _build(
+    scope,
+    name,
+    maxBytes: maxBytes,
+    includeDecisions: includeDecisions,
+    planning: false,
+  );
+
+  /// Builds a reviewable plan with the effective local decisions for the
+  /// exact recorded feature and the pending work named by its specification.
+  Map<String, Object?> plan(
+    String scope,
+    String name, {
+    int maxBytes = 32768,
+  }) => _build(
+    scope,
+    name,
+    maxBytes: maxBytes,
+    includeDecisions: true,
+    planning: true,
+  );
+
+  Map<String, Object?> _build(
+    String scope,
+    String name, {
+    required int maxBytes,
+    required bool includeDecisions,
+    required bool planning,
   }) {
+    final label = planning ? 'Feature plan' : 'Handoff';
     if (maxBytes <= 0) {
-      throw const FormatException(
-        'Handoff maxBytes must be greater than zero.',
-      );
+      throw FormatException('$label maxBytes must be greater than zero.');
     }
 
     final recorded = _features.inspect(scope, name);
@@ -92,6 +119,12 @@ final class HandoffService {
           'title': portableText(decision['title'] as String),
           'decision': portableText(decision['decision'] as String),
           'rationale': portableText(decision['rationale'] as String),
+          if (planning) ...{
+            'status': 'accepted',
+            'rejected_alternatives': portableList(
+              decision['alternatives'] as List<String>,
+            ),
+          },
         },
     ];
     final fingerprint = sha256.convert(utf8.encode(jsonEncode(feature)));
@@ -102,9 +135,39 @@ final class HandoffService {
     };
     final document = <String, Object?>{
       'schema_version': 1,
-      'kind': 'feature_handoff',
+      'kind': planning ? 'feature_plan' : 'feature_handoff',
       'feature': feature,
       if (includeDecisions) 'architecture_decisions': decisions,
+      if (planning)
+        'planning': {
+          'status': 'review_required',
+          'decision_authority': 'recorded_status_only',
+          'steps': [
+            if ((recorded['unknowns'] as List<String>).isNotEmpty)
+              {
+                'action': 'resolve_unknowns',
+                'status': 'pending',
+                'source': 'feature.unknowns',
+              },
+            if (decisions.isNotEmpty)
+              {
+                'action': 'review_recorded_decisions',
+                'status': 'pending',
+                'decision_ids': [for (final item in decisions) item['id']],
+              },
+            for (final enhancement in pending)
+              {
+                'action': 'review_enhancement',
+                'status': 'pending',
+                'enhancement_id': enhancement['id'],
+              },
+            {
+              'action': 'verify_acceptance',
+              'status': 'pending',
+              'source': 'feature.acceptance',
+            },
+          ],
+        },
       'verification_checklist': _checklist,
       'context_manifest': {
         'files_read': 1 + (selection?.recordsRead ?? 0),
@@ -164,7 +227,7 @@ final class HandoffService {
     }
     if (size > maxBytes) {
       throw FormatException(
-        'Handoff requires $size UTF-8 bytes. The limit is $maxBytes. '
+        '$label requires $size UTF-8 bytes. The limit is $maxBytes. '
         'Increase the limit to keep all feature requirements.',
       );
     }

@@ -350,30 +350,38 @@ capabilities:
     requirement: Select unsuperseded accepted decisions linked to the exact feature for opt-in portable context.
     specification_section: 61
     status: verified
+  - id: C06.5
+    requirement: Load effective accepted decisions and rejected alternatives into the exact recorded
+      feature plan with redacted provenance and explicit review status.
+    specification_section: 61
+    status: verified
   acceptance_criteria:
   - Persist and query decisions with lifecycle, provenance, supersession and reference links.
   implementation_paths:
   - packages/flutter_devkit/lib/src/decisions.dart
+  - packages/flutter_devkit/lib/src/handoff.dart
   - packages/flutter_devkit/lib/src/cli.dart
   commands:
   - decision add | list | search | inspect
+  - feature plan SCOPE NAME
   tests:
   - packages/flutter_devkit/test/decisions_test.dart
   - packages/flutter_devkit/test/handoff_test.dart
+  - packages/flutter_devkit/test/feature_plan_cli_test.dart
   verification:
     status: partial
     evidence:
     - T-003a/Decision-records
     - T-003d/Decision-context
-    source_revision: T-003d checkpoint
+    - T-003g/Feature planning
+    source_revision: T-003g
   limitations:
-  - Concurrent writes can create contested successors, which queries report. Feature planning and link authority
-    remain unimplemented.
+  - Plans use exact recorded links and recorded acceptance status. External authority, link validation and
+    competing successor serialization remain open.
   blockers: []
   remaining_tasks:
   - Persist and query decisions with lifecycle, provenance, supersession and reference links.
-  next_action: Serialize competing supersession writes and enforce authority and applicability beyond author-supplied
-    links.
+  next_action: Verify whether linked feature records and related ADRs exist in the scoped local catalogs.
 - id: C07
   name: Architecture Versioning and Migration
   specification_refs:
