@@ -23,3 +23,7 @@ Accepted for C32 and C36. Publish a versioned plan before writes and immutable r
 ## Recovery evidence and ownership
 
 At T-003f, DevKit keeps automatic journal recovery read-only. Digests, stable same-handle length, and surrounding metadata support review. They cannot establish operation ownership for an identical replacement. A future destructive workflow needs a platform-specific ownership and race protocol with verification.
+
+## ADR-006 — Separate managed skill versions from active selection
+
+An explicit versioned install derives its identity from the validated skill name and exact Semantic Versioning label in `metadata.version`. Store records under `.devkit/skill-versions/VERSION/NAME/`. Lowercase the version directory for portable collision handling and retain the exact label in the manifest. Create resource files before publishing the manifest, retain create-only conflict checks, and validate identity on load. The existing `skills` paths remain the source of active selection. An install does not change project configuration.

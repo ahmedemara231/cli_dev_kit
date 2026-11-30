@@ -124,3 +124,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C03.5 | §12 | `guidance.dart`, `guidance_test.dart` and `cli_workflow_test.dart` verify opt-in path inventory, enumeration bounds, symlink exclusion and metadata-only defaults. |
 | C03.6 | §12 | `guidance.dart`, `guidance_test.dart` and `cli_workflow_test.dart` verify exact local comparison, binary files, changed instructions and partial behavior. |
 | C03.7 | §12 | `guidance.dart`, `changes.dart` and `skill_add_cli_test.dart` verify exact local bundle capture, protection, binary writes and discovery. |
+| C03.8 | §86 | `guidance.dart`, `semantic_version.dart`, `skill_add_cli_test.dart` and existing profile regressions verify exact managed skill identities and version selection. |

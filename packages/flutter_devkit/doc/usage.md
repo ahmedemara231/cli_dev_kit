@@ -49,6 +49,8 @@ Fast validation evaluates rules. Required pending rules return partial. Deep val
 
 Use `skill add SOURCE --dry-run` to preview installation of an explicitly selected project-relative skill directory or manifest. The command preserves bytes in `SKILL.md` and the conventional resource directories. It installs under `.devkit/skills/NAME` using create-only writes, with the manifest written last. It reads up to 1 MiB per file and 16 MiB per bundle. Explicit `skills` settings determine whether the destination is discoverable. Installation leaves those settings intact and does not execute scripts.
 
+Use `skill add SOURCE --versioned` when the manifest declares an exact semantic version in `metadata.version`. Multiple versions can coexist under `.devkit/skill-versions/`. The directory uses the lowercase version spelling and the manifest retains its exact label. Inspect one with `skill inspect NAME VERSION [--resources]`. To include a version in the active inventory, select its exact path in project `skills` configuration.
+
 Run `skill diff BEFORE AFTER` to compare two exact project-relative skill directories or manifest paths. The output reports changed metadata fields, whether instructions changed, and added, removed or changed support paths. It keeps contents and digests internal. If either inventory is partial, added and removed paths are withheld. Individual content reads are limited to 1 MiB, with a combined 16 MiB budget for resource comparisons. Partial evidence returns exit 4.
 
 ## Architecture decisions

@@ -104,6 +104,89 @@ void main() {
     },
   );
 
+  test('installs and inspects coexisting exact skill versions', () async {
+    const stable = '1.2.3';
+    const prerelease = '1.3.0-RC.1';
+    const stablePath = '.devkit/skill-versions/$stable/verify';
+    const prereleasePath = '.devkit/skill-versions/1.3.0-rc.1/verify';
+    final config = write('devkit.yaml', utf8.encode(_config));
+    final source = write('$_source/SKILL.md', _versionedManifest(stable));
+    final asset = write('$_source/assets/input.bin', [0, 128, 255]);
+    const add = ['skill', 'add', _source, '--versioned'];
+
+    final preview = await cli([...add, '--dry-run'], 0);
+    expect(preview, {
+      'skill': 'verify',
+      'version': stable,
+      'manifest': '$stablePath/SKILL.md',
+      'discoverable': false,
+      'dry_run': true,
+      'files': ['$stablePath/assets/input.bin', '$stablePath/SKILL.md'],
+    });
+    expect(Directory(path('.devkit')).existsSync(), isFalse);
+    expect(await cli(add, 0), {...preview, 'dry_run': false});
+
+    source.writeAsBytesSync(_versionedManifest(prerelease));
+    asset.writeAsBytesSync([255, 128, 0]);
+    final latest = await cli(add, 0);
+    expect(latest['version'], prerelease);
+    expect(latest['manifest'], '$prereleasePath/SKILL.md');
+    expect(latest['discoverable'], isFalse);
+    expect((await cli(['skill', 'list'], 0))['skills'], isEmpty);
+    await cli(['skill', 'inspect', 'verify'], 2);
+
+    final installed = File(path('$prereleasePath/SKILL.md'));
+    expect(installed.readAsBytesSync(), _versionedManifest(prerelease));
+    expect(
+      File(path('$stablePath/SKILL.md')).readAsBytesSync(),
+      _versionedManifest(stable),
+    );
+    expect(File(path('$stablePath/assets/input.bin')).readAsBytesSync(), [
+      0,
+      128,
+      255,
+    ]);
+    expect(File(path('$prereleasePath/assets/input.bin')).readAsBytesSync(), [
+      255,
+      128,
+      0,
+    ]);
+    await cli(add, 2);
+    expect(installed.readAsBytesSync(), _versionedManifest(prerelease));
+
+    const inspect = ['skill', 'inspect', 'verify'];
+    final pinned = (await cli([...inspect, stable], 0))['skill'] as Map;
+    expect(pinned['version'], stable);
+    expect(pinned['path'], '$stablePath/SKILL.md');
+    expect(pinned, isNot(contains('resources')));
+    final withResources =
+        (await cli([...inspect, prerelease, '--resources'], 0))['skill'] as Map;
+    expect(withResources['version'], prerelease);
+    expect(withResources['path'], '$prereleasePath/SKILL.md');
+    expect((withResources['resources'] as Map)['files'], [
+      {'kind': 'asset', 'path': 'assets/input.bin'},
+    ]);
+    await cli([...inspect, '1.3.0'], 2);
+    await cli([...inspect, '1.3.0-rc.1'], 2);
+
+    config.writeAsStringSync('${_config}skills: [$prereleasePath/SKILL.md]\n');
+    final listed = (await cli(['skill', 'list'], 0))['skills'] as List;
+    expect(listed.single, containsPair('path', '$prereleasePath/SKILL.md'));
+
+    installed.writeAsBytesSync(_versionedManifest(stable));
+    await cli([...inspect, prerelease], 2);
+  });
+
+  test('requires valid version metadata before a versioned install', () async {
+    write('devkit.yaml', utf8.encode(_config));
+    final source = write('$_source/SKILL.md', utf8.encode(_manifest));
+    const add = ['skill', 'add', _source, '--versioned'];
+    await cli(add, 2);
+    source.writeAsBytesSync(_versionedManifest('not-semver'));
+    await cli([...add, '--dry-run'], 2);
+    expect(Directory(path('.devkit')).existsSync(), isFalse);
+  });
+
   test('reports a local install outside an explicit skill inventory', () async {
     const config = '${_config}skills: [team/selected]\n';
     final settings = write('devkit.yaml', utf8.encode(config));
@@ -190,3 +273,10 @@ void main() {
         : false,
   );
 }
+
+List<int> _versionedManifest(String version) => utf8.encode(
+  _manifest.replaceFirst(
+    '---\r\nmanifest_body_marker',
+    "metadata: {version: '$version'}\r\n---\r\nmanifest_body_marker",
+  ),
+);

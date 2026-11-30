@@ -166,6 +166,10 @@ capabilities:
       binary support files, protected paths and configured discovery.
     specification_section: 12
     status: verified
+  - id: C03.8
+    requirement: Preserve distinct exact local skill versions with validated metadata and explicit selection.
+    specification_section: 86
+    status: verified
   acceptance_criteria:
   - Import, validate and synchronize versioned skills with progressive loading and trusted scripts.
   implementation_paths:
@@ -179,7 +183,8 @@ capabilities:
   - skill inspect NAME / skill validate [NAME]
   - skill inspect NAME --resources
   - skill diff BEFORE AFTER
-  - skill add SOURCE
+  - skill add SOURCE [--versioned]
+  - skill inspect NAME VERSION
   tests:
   - packages/flutter_devkit/test/guidance_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
@@ -192,15 +197,16 @@ capabilities:
     - T-002e/Skill resource inventory
     - T-002f/Skill comparison
     - T-002g/Skill installation
-    source_revision: T-002g
+    - T-002h/Skill versions
+    source_revision: T-002h
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
-  - A scoped local install preserves manifest and conventional support bytes. Versioned catalog, selection,
-    synchronization, task-specific loading and trusted execution remain open.
+  - A scoped local install preserves manifest and conventional support bytes. Exact versioned records coexist.
+    Catalog inventory, synchronization, task-specific loading and trusted execution remain open.
   blockers: []
   remaining_tasks:
   - Import, validate and synchronize versioned skills with progressive loading and trusted scripts.
-  next_action: Add exact versioned storage and inspection in T-002h.
+  next_action: Add bounded catalog listing and exact validation in T-002i.
 - id: C04
   name: Custom Rules
   specification_refs:

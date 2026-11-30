@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
 import 'project.dart' show validateRelativePath;
+import 'semantic_version.dart';
 
 /// Reads project-local skill manifests and evaluates declarative, path-based
 /// rules. External scripts and human review remain outside this service.
@@ -25,12 +26,23 @@ class GuidanceService {
   List<Map<String, Object?>> listSkills() => _listSkills();
 
   /// Returns the manifest metadata for the exact project-local skill name.
-  Map<String, Object?> inspectSkill(String name) {
+  Map<String, Object?> inspectSkill(String name, {String? version}) {
     if (!_isSkillName(name)) {
       throw const FormatException(
         'Supply a skill name with up to 64 lowercase letters, digits, '
         'or single hyphens. Run devkit skill list to see available names.',
       );
+    }
+    if (version != null) {
+      final exact = _managedVersion(version);
+      final path = '${_managedDirectory(name, exact)}/SKILL.md';
+      final skill = _readSkill(path);
+      if (skill['version'] != exact) {
+        throw const FormatException(
+          'Installed skill version does not match the requested version.',
+        );
+      }
+      return skill;
     }
     final skills = _listSkills(name: name);
     if (skills.isEmpty) {
@@ -43,8 +55,11 @@ class GuidanceService {
 
   /// Reports support file paths for the exact local skill without opening
   /// the files. Manifest inspection still reads only its front matter.
-  Future<Map<String, Object?>> inspectSkillResources(String name) async {
-    final skill = inspectSkill(name);
+  Future<Map<String, Object?>> inspectSkillResources(
+    String name, {
+    String? version,
+  }) async {
+    final skill = inspectSkill(name, version: version);
     final root = p.posix.dirname(skill['path'] as String);
     return {...skill, 'resources': await _resourceInventory(root)};
   }
@@ -54,19 +69,28 @@ class GuidanceService {
     ({
       String name,
       String manifest,
+      String? version,
       bool discoverable,
       Map<String, List<int>> files,
     })
   >
-  planSkillInstall(String source) async {
+  planSkillInstall(String source, {bool versioned = false}) async {
     final sourcePath = _manifestPath(source);
     final sourceRoot = p.posix.dirname(sourcePath);
     final snapshot = _readSkillFrontMatter(sourcePath, captureFile: true);
     final metadata = _skillMetadata(sourcePath, snapshot.text);
     final name = metadata['name'] as String;
-    final destination = '.devkit/skills/$name';
+    final attributes = metadata['metadata'] as Map<String, String>?;
+    final version = versioned ? _managedVersion(attributes?['version']) : null;
+    final destination = version == null
+        ? '.devkit/skills/$name'
+        : _managedDirectory(name, version);
     final manifest = '$destination/SKILL.md';
-    final discoverable = _discoverableInstall(name, manifest);
+    final discoverable = _discoverableInstall(
+      name,
+      manifest,
+      activeByDefault: !versioned,
+    );
     final inventory = await _resourceInventory(sourceRoot);
     if (inventory['status'] != 'complete') {
       final reasons = (inventory['skipped'] as Map).keys.join(', ');
@@ -94,19 +118,24 @@ class GuidanceService {
     return (
       name: name,
       manifest: manifest,
+      version: version,
       discoverable: discoverable,
       files: files,
     );
   }
 
-  bool _discoverableInstall(String name, String manifest) {
+  bool _discoverableInstall(
+    String name,
+    String manifest, {
+    required bool activeByDefault,
+  }) {
     if (!config.containsKey('skills')) {
-      if (_listSkills(name: name).isNotEmpty) {
+      if (activeByDefault && _listSkills(name: name).isNotEmpty) {
         throw const FormatException(
           'A skill with this name is already discoverable.',
         );
       }
-      return true;
+      return activeByDefault;
     }
     final selected = _strings(config['skills'], 'skills').map((path) {
       _checkRelative(path);
@@ -124,6 +153,22 @@ class GuidanceService {
       );
     }
     return true;
+  }
+
+  static const _managedStorage = '.devkit/skill-versions';
+
+  static String _managedDirectory(String name, String version) =>
+      '$_managedStorage/${version.toLowerCase()}/$name';
+
+  static String _managedVersion(Object? value) {
+    if (value is! String ||
+        value.length > 128 ||
+        !isExactSemanticVersion(value)) {
+      throw const FormatException(
+        'A managed skill requires metadata.version with an exact semantic version.',
+      );
+    }
+    return value;
   }
 
   Uint8List? _resourceBytes(String relative, int maximum) {
@@ -632,6 +677,17 @@ class GuidanceService {
         throw FormatException('metadata in $path must be a string mapping.');
       }
       result['metadata'] = Map<String, String>.from(metadata);
+    }
+    final pathParts = path.split('/');
+    if (pathParts.length == 5 && path.startsWith('$_managedStorage/')) {
+      final attributes = result['metadata'] as Map<String, String>?;
+      final version = _managedVersion(attributes?['version']);
+      if (path != '${_managedDirectory(name, version)}/SKILL.md') {
+        throw const FormatException(
+          'Installed skill metadata.version does not match its catalog path.',
+        );
+      }
+      result['version'] = version;
     }
     return result;
   }

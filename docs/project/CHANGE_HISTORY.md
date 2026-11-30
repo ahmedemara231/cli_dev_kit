@@ -42,3 +42,4 @@
 - T-002e added bounded opt-in path inventory for local skill references, examples, assets and scripts.
 - T-002f added bounded read-only comparison of two exact project-local skill bundles.
 - T-002g added protected create-only local skill installation with byte-preserving resource writes.
+- T-002h added exact versioned local skill storage and inspection without changing active selection.

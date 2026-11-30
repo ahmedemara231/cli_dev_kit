@@ -7,6 +7,7 @@ import 'package:yaml/yaml.dart';
 import 'generation.dart';
 import 'guidance.dart';
 import 'project.dart';
+import 'semantic_version.dart';
 
 /// Catalogs declarative profiles installed in the selected project.
 final class ProfileCatalog {
@@ -16,13 +17,6 @@ final class ProfileCatalog {
 
   static const _directory = '.devkit/profiles';
   static final _id = RegExp(r'^[a-z][a-z0-9_-]*$');
-  static const _prereleaseIdentifier =
-      r'(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)';
-  static final _semver = RegExp(
-    r'^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)'
-    '(?:-$_prereleaseIdentifier(?:\\.$_prereleaseIdentifier)*)?'
-    r'(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$',
-  );
 
   /// Validates a local YAML or JSON manifest and plans an immutable record.
   Map<String, String> importProfile(String relativeSource) {
@@ -52,7 +46,7 @@ final class ProfileCatalog {
       for (final file in _entries(project.resolve('$_directory/$id'))) {
         if (!file.endsWith('.json')) continue;
         final version = p.basenameWithoutExtension(file);
-        if (!_semver.hasMatch(version)) continue;
+        if (!isExactSemanticVersion(version)) continue;
         final profile = load(id, version);
         entries.add({
           'id': id,
@@ -282,7 +276,7 @@ final class ProfileCatalog {
   }
 
   static String _version(Object? value) {
-    if (value is! String || !_semver.hasMatch(value)) {
+    if (value is! String || !isExactSemanticVersion(value)) {
       throw const FormatException(
         'Expected an exact semantic profile version.',
       );

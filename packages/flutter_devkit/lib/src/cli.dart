@@ -54,8 +54,9 @@ Commands
                         [--journal]        Record evidence for a generated create
   generator list                            List available generator types
   skill list                                Discover locally configured skills
-  skill add SOURCE                          Install an exact local skill bundle
-  skill inspect NAME [--resources]          Inspect a local skill and optional support files
+  skill add SOURCE [--versioned]            Install an exact local skill bundle
+  skill inspect NAME [VERSION] [--resources]
+                                            Inspect local skill metadata and support paths
   skill validate [NAME]                     Validate local skill manifests
   skill diff BEFORE AFTER                   Compare exact local skill copies
   rule list | inspect ID | validate         List, inspect, or evaluate project rules
@@ -337,7 +338,7 @@ final class DevKitCli {
         return _generatorList(project);
       case 'skill':
         const syntax =
-            'skill list | add SOURCE | inspect NAME [--resources] | validate [NAME] | diff BEFORE AFTER';
+            'skill list | add SOURCE [--versioned] | inspect NAME [VERSION] [--resources] | validate [NAME] | diff BEFORE AFTER';
         late final config = _effectiveConfig(project);
         late final guidance = GuidanceService(project.root, config);
         switch (command.elementAtOrNull(1)) {
@@ -345,8 +346,13 @@ final class DevKitCli {
             _requireCount(command, 2, 'skill list');
             return _Result.ok({'skills': guidance.listSkills()});
           case 'add':
-            _requireCount(command, 3, 'skill add SOURCE');
-            final plan = await guidance.planSkillInstall(command[2]);
+            final local = (ArgParser()..addFlag('versioned', negatable: false))
+                .parse(command.skip(2).toList());
+            _requireCount(local.rest, 1, 'skill add SOURCE [--versioned]');
+            final plan = await guidance.planSkillInstall(
+              local.rest.single,
+              versioned: local.flag('versioned'),
+            );
             final changes = CreateFiles(
               project,
               protectedPaths: _protectedPaths(config),
@@ -358,6 +364,7 @@ final class DevKitCli {
             return _Result.ok({
               'skill': plan.name,
               'manifest': plan.manifest,
+              if (plan.version != null) 'version': plan.version,
               'discoverable': plan.discoverable,
               'dry_run': dryRun,
               'files': files,
@@ -365,12 +372,22 @@ final class DevKitCli {
           case 'inspect':
             final local = (ArgParser()..addFlag('resources', negatable: false))
                 .parse(command.skip(2).toList());
-            _requireCount(local.rest, 1, 'skill inspect NAME [--resources]');
-            final name = local.rest.single;
-            if (!local.flag('resources')) {
-              return _Result.ok({'skill': guidance.inspectSkill(name)});
+            if (local.rest.isEmpty || local.rest.length > 2) {
+              throw const FormatException(
+                'Usage: devkit skill inspect NAME [VERSION] [--resources]',
+              );
             }
-            final skill = await guidance.inspectSkillResources(name);
+            final name = local.rest.first;
+            final version = local.rest.elementAtOrNull(1);
+            if (!local.flag('resources')) {
+              return _Result.ok({
+                'skill': guidance.inspectSkill(name, version: version),
+              });
+            }
+            final skill = await guidance.inspectSkillResources(
+              name,
+              version: version,
+            );
             final data = {'skill': skill};
             final resources = skill['resources'] as Map;
             if (resources['status'] == 'partial') {
