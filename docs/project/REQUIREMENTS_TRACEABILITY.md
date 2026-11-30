@@ -133,3 +133,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C06.8 | §§12, 61, 87 | `decisions.dart`, `guidance.dart` and `decision_cli_test.dart` verify active skill selection, exact manifest paths, stale and unsafe targets and metadata-only evidence. |
 | C06.9 | §§19, 20, 61, 87 | `decisions.dart`, `generation.dart` and `decision_cli_test.dart` verify only exact configured template file paths and expose metadata without opening or rendering the files. |
 | C12.3 | §§19, 20 | `generation.dart`, `cli.dart` and `template_cli_test.dart` cover effective template source inventory, exact file evidence, precedence, partial output and no writes. |
+| C12.4 | §§19, 20, 62 | `generation.dart`, `cli.dart` and `template_cli_test.dart` cover exact metadata inspection, bounded source access, UTF-8 and placeholder diagnostics without rendering or producing files. |

@@ -51,3 +51,4 @@
 - T-003j verifies selected local skill manifests and reports stale and unselected paths without disclosing manifest contents.
 - T-003k verifies exact configured template file references without reading or rendering templates.
 - T-003l adds a read-only inventory of effective custom generator template sources.
+- T-003m adds exact custom template inspection and bounded source and placeholder checks.

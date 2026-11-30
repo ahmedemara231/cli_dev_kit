@@ -54,6 +54,8 @@ Commands
                         [--journal]        Record evidence for a generated create
   generator list                            List available generator types
   template list                             List effective custom generator templates
+  template inspect GENERATOR                Show metadata for an exact custom template
+  template validate GENERATOR               Check bounded source and declared placeholders
   skill list [--versions]                   Discover active skills or list managed versions
   skill add SOURCE [--versioned]            Install an exact local skill bundle
   skill sync SOURCE                         Reconcile an exact local managed version
@@ -342,30 +344,7 @@ final class DevKitCli {
         }
         return _generatorList(project);
       case 'template':
-        _requireCount(command, 2, 'template list');
-        if (command[1] != 'list') {
-          throw const FormatException('Usage: devkit template list');
-        }
-        final templates = GenerationService(
-          project.root,
-          _effectiveConfig(project),
-        ).listCustomTemplates();
-        final data = {
-          'scope': 'effective_custom_generators',
-          'templates': templates,
-        };
-        if (templates.any(
-          (template) =>
-              !const {'configured', 'resolved'}.contains(template['status']),
-        )) {
-          return _Result.error(
-            4,
-            'partial',
-            'Some configured template files could not be resolved.',
-            data,
-          );
-        }
-        return _Result.ok(data);
+        return _template(project, command.skip(1).toList());
       case 'skill':
         const syntax =
             'skill list [--versions] | add SOURCE [--versioned] | sync SOURCE | inspect NAME [VERSION] [--resources] | validate [NAME [VERSION]] | diff BEFORE AFTER';
@@ -630,6 +609,59 @@ final class DevKitCli {
 
   Map<String, dynamic> _effectiveConfig(Project project) =>
       ProfileCatalog(project).effectiveConfig(project.config());
+
+  _Result _template(Project project, List<String> command) {
+    const syntax = 'template list | inspect GENERATOR | validate GENERATOR';
+    const scope = 'effective_custom_generators';
+    const available = {'configured', 'resolved'};
+    late final generation = GenerationService(
+      project.root,
+      _effectiveConfig(project),
+    );
+    switch (command.firstOrNull) {
+      case 'list':
+        _requireCount(command, 1, syntax);
+        final templates = generation.listCustomTemplates();
+        final data = {'scope': scope, 'templates': templates};
+        return templates.any((item) => !available.contains(item['status']))
+            ? _Result.error(
+                4,
+                'partial',
+                'Some configured template files could not be resolved.',
+                data,
+              )
+            : _Result.ok(data);
+      case 'inspect':
+      case 'validate':
+        _requireCount(command, 2, syntax);
+        final template = generation.inspectCustomTemplate(
+          command[1],
+          validate: command.first == 'validate',
+        );
+        final data = {'scope': scope, 'template': template};
+        final validation = template['validation'] as Map?;
+        if (validation?['status'] == 'invalid') {
+          return _Result.error(
+            3,
+            'validation_failed',
+            'Template source checks failed.',
+            data,
+          );
+        }
+        if (validation?['status'] == 'unavailable' ||
+            !available.contains(template['status'])) {
+          return _Result.error(
+            4,
+            'partial',
+            'Some template evidence is unavailable.',
+            data,
+          );
+        }
+        return _Result.ok(data);
+      default:
+        throw const FormatException('Usage: devkit $syntax');
+    }
+  }
 
   Future<_Result> _decision(
     Project project,

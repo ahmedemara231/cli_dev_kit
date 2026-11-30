@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as path;
@@ -27,6 +28,7 @@ final class GenerationService {
     'camel_name',
     'feature_path',
   };
+  static const _maxTemplateBytes = 16 * 1024 * 1024;
 
   final Directory root;
   final String profile;
@@ -55,16 +57,125 @@ final class GenerationService {
     ]);
     return [
       for (final generator in generators)
-        if (_custom[generator]!.template case final reference?)
-          {
-            'generator': generator,
-            'source': 'file',
-            'status': statuses[reference]!,
-            if (statuses[reference] != 'invalid_scope') 'path': reference,
-          }
-        else
-          {'generator': generator, 'source': 'inline', 'status': 'configured'},
+        _customTemplateEntry(generator, _custom[generator]!, statuses),
     ];
+  }
+
+  /// Inspects one exact custom template, optionally validating placeholders.
+  Map<String, Object?> inspectCustomTemplate(
+    String generator, {
+    bool validate = false,
+  }) {
+    final definition = _custom[generator];
+    if (definition == null) {
+      throw const FormatException('Unknown custom template generator.');
+    }
+    final reference = definition.template;
+    final entries = reference == null
+        ? const <String, String>{}
+        : templateReferenceStatuses([reference]);
+    final metadata = _customTemplateEntry(generator, definition, entries);
+    return {
+      ...metadata,
+      if (validate)
+        'validation': _validateTemplate(
+          definition,
+          metadata['status'] as String,
+        ),
+    };
+  }
+
+  static Map<String, Object?> _customTemplateEntry(
+    String generator,
+    _Definition definition,
+    Map<String, String> statuses,
+  ) {
+    final reference = definition.template;
+    final status = reference == null ? 'configured' : statuses[reference]!;
+    return {
+      'generator': generator,
+      'source': reference == null ? 'inline' : 'file',
+      'status': status,
+      if (reference != null && status != 'invalid_scope') 'path': reference,
+    };
+  }
+
+  Map<String, Object?> _validateTemplate(
+    _Definition definition,
+    String status,
+  ) {
+    final (source, sourceIssue) = _validationSource(definition, status);
+    if (source == null) {
+      return {
+        'status': sourceIssue == 'invalid_utf8' ? 'invalid' : 'unavailable',
+        'issues': [
+          {'kind': sourceIssue, 'field': 'source'},
+        ],
+      };
+    }
+    final allowed = {..._standardVariables, ...definition.variables.keys};
+    final issues = <Map<String, Object?>>[
+      if (source.trim().isEmpty) {'kind': 'empty_source', 'field': 'source'},
+    ];
+    for (final (field, value) in [
+      ('source', source),
+      ('output', definition.output),
+      ('naming', definition.naming),
+    ]) {
+      var recognized = 0;
+      var unknown = 0;
+      for (final match in _placeholder.allMatches(value)) {
+        recognized++;
+        if (!allowed.contains(match.group(1))) unknown++;
+      }
+      final malformed = _malformedPlaceholderCount(value, recognized);
+      if (malformed != 0) {
+        issues.add({
+          'kind': 'malformed_placeholder',
+          'field': field,
+          'count': malformed,
+        });
+      }
+      if (unknown > 0) {
+        issues.add({
+          'kind': 'unknown_placeholder',
+          'field': field,
+          'count': unknown,
+        });
+      }
+    }
+    return {'status': issues.isEmpty ? 'valid' : 'invalid', 'issues': issues};
+  }
+
+  (String?, String?) _validationSource(_Definition definition, String status) {
+    if (definition.content case final source?) {
+      if (source.length > _maxTemplateBytes ||
+          utf8.encode(source).length > _maxTemplateBytes) {
+        return (null, 'source_too_large');
+      }
+      return (source, null);
+    }
+    if (status != 'resolved') return (null, 'source_unavailable');
+
+    try {
+      final target = _templateTarget(
+        _pathSegments(definition.template!),
+        exactEntries: {},
+      );
+      if (target.filePath == null) return (null, 'source_unavailable');
+      final input = File(target.filePath!).openSync();
+      try {
+        final bytes = input.readSync(_maxTemplateBytes + 1);
+        if (bytes.length > _maxTemplateBytes) return (null, 'source_too_large');
+        return (utf8.decode(bytes), null);
+      } finally {
+        input.closeSync();
+      }
+    } on FileSystemException {
+      return (null, 'unreadable_source');
+    } on FormatException {
+      return (null, 'invalid_utf8');
+    }
   }
 
   /// Checks exact configured template file paths without opening the files.
@@ -364,8 +475,11 @@ final class GenerationService {
   }
 
   static String _renderText(String source, Map<String, String> values) {
-    if (_placeholder.allMatches(source).length !=
-        '{{'.allMatches(source).length) {
+    if (_malformedPlaceholderCount(
+          source,
+          _placeholder.allMatches(source).length,
+        ) !=
+        0) {
       throw const FormatException(
         'Malformed or unsupported generator placeholder.',
       );
@@ -379,6 +493,9 @@ final class GenerationService {
       return value;
     });
   }
+
+  static int _malformedPlaceholderCount(String source, int recognized) =>
+      '{{'.allMatches(source).length - recognized;
 
   static List<String> _pathSegments(String value) {
     final segments = value.split('/');

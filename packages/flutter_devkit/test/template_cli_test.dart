@@ -45,6 +45,12 @@ void main() {
     return result;
   }
 
+  Map<String, dynamic> templateFrom(Map<String, dynamic> result) {
+    final data = result['data'] as Map;
+    expect(data['scope'], 'effective_custom_generators');
+    return data['template'] as Map<String, dynamic>;
+  }
+
   test(
     'lists an empty effective template catalog and validates usage',
     () async {
@@ -101,6 +107,29 @@ generators:
         ],
       });
       expect(jsonEncode(result), isNot(contains('_body_marker')));
+      final inspected = await run(['template', 'inspect', 'middle'], 0);
+      expect(templateFrom(inspected), {
+        'generator': 'middle',
+        'source': 'file',
+        'status': 'resolved',
+        'path': 'templates/body',
+      });
+      await run(['template', 'inspect', 'Middle'], 2);
+      await run(['template', 'validate', 'unknown'], 2);
+      final inherited = await run(['template', 'validate', 'zeta'], 0);
+      expect(templateFrom(inherited), {
+        'generator': 'zeta',
+        'source': 'inline',
+        'status': 'configured',
+        'validation': {'status': 'valid', 'issues': []},
+      });
+      final binary = await run(['template', 'validate', 'middle'], 3);
+      final validation = templateFrom(binary)['validation'] as Map;
+      expect(validation['status'], 'invalid');
+      expect(
+        (validation['issues'] as List).single,
+        containsPair('kind', 'invalid_utf8'),
+      );
       expect(snapshot(), before);
     },
   );
@@ -150,6 +179,140 @@ generators:
       expect(rendered, isNot(contains('outside_scope_marker')));
       expect(rendered, isNot(contains('_body_marker')));
       expect(snapshot(), before);
+    },
+  );
+
+  test(
+    'validates standard and declared placeholders without rendering',
+    () async {
+      write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+generators:
+  receipt:
+    template: templates/receipt
+    output: '{{feature_path}}/{{ output_folder }}'
+    naming: '{{name}}.dart'
+    variables:
+      output_folder:
+      value: default_value_marker
+''');
+      write('templates/receipt', '''
+class {{ class_name }} {
+  final String {{camel_name}} = '{{value}}';
+}
+''');
+      final before = snapshot();
+
+      final result = await run(['template', 'validate', 'receipt'], 0);
+      expect(templateFrom(result), {
+        'generator': 'receipt',
+        'source': 'file',
+        'status': 'resolved',
+        'path': 'templates/receipt',
+        'validation': {'status': 'valid', 'issues': []},
+      });
+      expect(jsonEncode(result), isNot(contains('default_value_marker')));
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
+    'reports unknown and malformed placeholders without exposing content',
+    () async {
+      write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+generators:
+  receipt:
+    content: 'body_marker {{raw_source_marker}} {{other_source_marker}}'
+    output: 'lib/{{raw_output_marker}}'
+    naming: '{{raw_naming_marker}}_{{bad-name-marker}}_{{unclosed_marker.dart'
+''');
+      final before = snapshot();
+
+      final result = await run(['template', 'validate', 'receipt'], 3);
+      final validation = templateFrom(result)['validation'] as Map;
+      expect(validation['status'], 'invalid');
+      expect(
+        validation['issues'],
+        unorderedEquals([
+          {'kind': 'unknown_placeholder', 'field': 'source', 'count': 2},
+          {'kind': 'unknown_placeholder', 'field': 'output', 'count': 1},
+          {'kind': 'unknown_placeholder', 'field': 'naming', 'count': 1},
+          {'kind': 'malformed_placeholder', 'field': 'naming', 'count': 2},
+        ]),
+      );
+      expect(jsonEncode(result), isNot(contains('_marker')));
+      expect(jsonEncode(result), isNot(contains('bad-name-marker')));
+      expect(snapshot(), before);
+    },
+  );
+
+  test('distinguishes an empty template from an unavailable source', () async {
+    write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+generators:
+  empty: {content: '   ', output: lib, naming: '{{name}}.dart'}
+  missing: {template: templates/missing, output: lib, naming: '{{name}}.dart'}
+''');
+    final before = snapshot();
+
+    final empty = await run(['template', 'validate', 'empty'], 3);
+    final invalid = templateFrom(empty)['validation'] as Map;
+    expect(invalid['status'], 'invalid');
+    expect(
+      (invalid['issues'] as List).single,
+      containsPair('kind', 'empty_source'),
+    );
+    final metadata = await run(['template', 'inspect', 'missing'], 4);
+    expect(templateFrom(metadata), {
+      'generator': 'missing',
+      'source': 'file',
+      'status': 'missing',
+      'path': 'templates/missing',
+    });
+    final missing = await run(['template', 'validate', 'missing'], 4);
+    final unavailable = templateFrom(missing)['validation'] as Map;
+    expect(unavailable['status'], 'unavailable');
+    expect(
+      (unavailable['issues'] as List).single,
+      containsPair('kind', 'source_unavailable'),
+    );
+    expect(snapshot(), before);
+  });
+
+  test(
+    'reports a source beyond the bounded read size as unavailable',
+    () async {
+      write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+generators:
+  oversized: {template: templates/oversized, output: lib, naming: '{{name}}.dart'}
+''');
+      final source = write('templates/oversized', 'source_limit_marker');
+      final file = source.openSync(mode: FileMode.append);
+      try {
+        file.truncateSync(16 * 1024 * 1024 + 1);
+      } finally {
+        file.closeSync();
+      }
+      final before = source.statSync();
+
+      final result = await run(['template', 'validate', 'oversized'], 4);
+      final template = templateFrom(result);
+      expect(template['status'], 'resolved');
+      expect(template['validation'], {
+        'status': 'unavailable',
+        'issues': [
+          {'kind': 'source_too_large', 'field': 'source'},
+        ],
+      });
+      expect(jsonEncode(result), isNot(contains('source_limit_marker')));
+      expect(source.lengthSync(), before.size);
+      expect(source.lastModifiedSync(), before.modified);
     },
   );
 }

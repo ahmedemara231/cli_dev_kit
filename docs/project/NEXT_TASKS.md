@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-003m, C12 and C11 (phase 2).** Inspect and validate a template selected by exact effective generator ID. Reuse catalog selection and path checks. Inspect gives metadata only. Validate checks bounded source and declared placeholder names without rendering or disclosing contents. Verify missing or invalid input, profile overrides, and no writes.
+1. **T-003n, C10 (phase 2).** Add `feature spec validate FILE` for an explicit draft and `feature spec validate SCOPE NAME` for an exact stored record. Reuse current schema parsing, bound reads, and report version and identity with requirement and acceptance counts. Verify malformed or unsafe input, mismatch between identity and path, and no writes.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

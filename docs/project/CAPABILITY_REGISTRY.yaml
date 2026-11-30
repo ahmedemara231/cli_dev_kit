@@ -648,6 +648,11 @@ capabilities:
       template content, preserving the precedence of project definitions over installed profile defaults.
     specification_section: 20
     status: verified
+  - id: C12.4
+    requirement: Inspect an exact effective template and verify bounded UTF-8 source, placeholder syntax and declarations
+      with metadata-only diagnostics and explicit unavailable evidence.
+    specification_section: 20
+    status: verified
   acceptance_criteria:
   - Extract safe parameterized templates with guided variables and reproducible golden outputs.
   implementation_paths:
@@ -655,21 +660,25 @@ capabilities:
   - packages/flutter_devkit/lib/src/cli.dart
   commands:
   - template list
+  - template inspect GENERATOR
+  - template validate GENERATOR
   tests:
   - packages/flutter_devkit/test/template_cli_test.dart
   verification:
     status: partial
     evidence:
     - T-003l/Template inventory
-    source_revision: T-003l
+    - T-003m/Template inspection and validation
+    source_revision: T-003m
   limitations:
-  - Inventory covers effective custom generator definitions and exact local file presence. Template body
-    validation, extraction, golden verification, other catalog sources and distribution remain open.
+  - Checks cover effective custom generator definitions, exact local file presence, bounded UTF-8 and recognized
+    placeholder declarations. Rendered Dart behavior, extraction, golden verification, other catalog sources
+    and distribution remain open.
   blockers: []
   remaining_tasks:
-  - Inspect individual effective definitions, validate source structure, and extend template registration.
+  - Extend template registration and validate rendered output with approved variables and golden fixtures.
   - Extract safe parameterized templates with guided variables and reproducible golden outputs.
-  next_action: Add metadata inspection and source validation for exact selected generator definitions.
+  next_action: Define approved extraction scope and verify a deterministic parameterized template round trip.
 - id: C13
   name: Project Intelligence
   specification_refs:
