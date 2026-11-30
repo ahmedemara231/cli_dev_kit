@@ -929,6 +929,11 @@ capabilities:
     requirement: Persist configured conditional import and export declarations in resolved graph
       captures and distinguish older snapshots without captured directive evidence.
     specification_section: 25
+    status: verified
+  - id: C13.23
+    requirement: Compare captured conditional declaration shapes and preserve explicit scope,
+      partial evidence and legacy gaps in graph deltas.
+    specification_section: 25
     status: not_started
   acceptance_criteria:
   - Incrementally index resolved project entities with staleness, provenance and query support.
@@ -969,6 +974,7 @@ capabilities:
   - inspect class NAME_OR_ID --snapshot ID
   tests:
   - packages/flutter_devkit/test/captured_inspection_cli_test.dart
+  - packages/flutter_devkit/test/captured_conditional_cli_test.dart
   - packages/flutter_devkit/test/core_snapshots_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
   - packages/flutter_devkit/test/dependency_committed_impact_cli_test.dart
@@ -995,7 +1001,8 @@ capabilities:
     - T-005ac/Compact feature catalog inspection
     - T-005ad/Configured resolved index rebuild
     - T-005ae/Captured declaration queries
-    source_revision: T-005ae
+    - T-005af/Captured conditional directives
+    source_revision: T-005af
   limitations:
   - Graph snapshots cover configured resolved units and observed local Git state. Incremental invalidation,
     tooling-input freshness and application-wide project entity queries remain open.

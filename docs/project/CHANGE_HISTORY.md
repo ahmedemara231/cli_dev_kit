@@ -97,3 +97,4 @@
 - T-005ac adds compact exact feature catalog inspection.
 - T-005ad rebuilds configured resolved evidence with optional guarded core graph capture.
 - T-005ae adds exact compact symbol and class lookup from resolved graph snapshots.
+- T-005af retains declared conditional imports and exports in resolved graph captures.

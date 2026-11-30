@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005af, C13.22 (phase 4).** Persist scoped conditional import and export declarations in new graph captures. Reuse existing declared evidence normalization. Preserve older snapshot reads and distinguish unavailable from captured empty evidence. Verify guarded capture, historical reads and malformed input rejection.
+1. **T-005ag, C13.23 (phase 4).** Extend captured graph diffs with conditional directive shape deltas. Compare ordered conditions and targets independently of resolved edges. Verify legacy, partial coverage, line movement, and repeated directives.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

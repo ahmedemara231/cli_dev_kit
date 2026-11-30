@@ -10,6 +10,10 @@ final class DependencyGraph {
           ({Set<String> sources, Set<String> imports, Set<String> exports})
         >{};
     final hasUnits = report.containsKey('library_units');
+    final roots = stringList(
+      report['roots'],
+      'roots',
+    ).map(_relativePath).toSet().toList()..sort();
     for (final unit in _rows(report, hasUnits ? 'library_units' : 'symbols')) {
       final id = _libraryId(unit['library_uri']);
       final library = libraries.putIfAbsent(
@@ -59,10 +63,7 @@ final class DependencyGraph {
     }
 
     return {
-      'roots': stringList(
-        report['roots'],
-        'roots',
-      ).map(_relativePath).toSet().toList()..sort(),
+      'roots': roots,
       'nodes': [
         for (final id in ids)
           {'id': id, 'sources': libraries[id]!.sources.toList()..sort()},
@@ -71,7 +72,7 @@ final class DependencyGraph {
       'outside_scope': outsideScope,
       'export_edges': exportEdges,
       'outside_scope_exports': outsideScopeExports,
-      'conditional_directives': _conditionalDeclarations(report),
+      'conditional_directives': conditionalDeclarations(report, roots),
       'cycles': _cycleGroups(adjacency),
       'findings': _rows(report, 'findings'),
       'limitations': [
@@ -85,6 +86,28 @@ final class DependencyGraph {
       ],
     };
   }
+
+  /// Normalizes parsed directives while retaining alternative precedence.
+  static List<Map<String, Object?>> conditionalDeclarations(
+    Map<String, Object?> report,
+    List<String> roots,
+  ) {
+    if (!report.containsKey('conditional_directives')) return [];
+    final declarations = _rows(report, 'conditional_directives');
+    final normalized = [
+      for (final entry in declarations) _conditionalDeclaration(entry, roots),
+    ];
+    final ordered = normalized.indexed.toList()
+      ..sort((a, b) {
+        final source = (a.$2['source'] as String).compareTo(
+          b.$2['source'] as String,
+        );
+        if (source != 0) return source;
+        final line = (a.$2['line'] as int).compareTo(b.$2['line'] as int);
+        return line != 0 ? line : a.$1.compareTo(b.$1);
+      });
+    return [for (final (_, declaration) in ordered) declaration];
+  }
 }
 
 List<Map<String, Object?>> _rows(Map<String, Object?> report, String field) {
@@ -95,33 +118,70 @@ List<Map<String, Object?>> _rows(Map<String, Object?> report, String field) {
   return rows.cast<Map<String, Object?>>();
 }
 
-List<Map<String, Object?>> _conditionalDeclarations(
-  Map<String, Object?> report,
+Map<String, Object?> _conditionalDeclaration(
+  Map<String, Object?> entry,
+  List<String> roots,
 ) {
-  if (!report.containsKey('conditional_directives')) return [];
-  final declarations = _rows(report, 'conditional_directives');
-  return [
-    for (final entry in declarations)
-      {
-        'source': _relativePath(entry['source']),
-        'line': entry['line'] as int,
-        'kind': entry['kind'] as String,
-        'default_target': _declaredTarget(entry['default_target']),
-        'alternatives': [
-          for (final alternative in _rows(entry, 'alternatives'))
-            {
-              'condition': alternative['condition'] as String,
-              'target': _declaredTarget(alternative['target']),
-              'has_comparison': alternative['has_comparison'] as bool,
-            },
-        ],
-        'evidence': 'declared',
-      },
-  ];
+  final source = _relativePath(entry['source']);
+  final line = entry['line'];
+  final kind = entry['kind'];
+  final alternatives = _rows(entry, 'alternatives');
+  if (line is! int ||
+      line < 1 ||
+      (kind != 'import' && kind != 'export') ||
+      !entry.containsKey('default_target') ||
+      !source.endsWith('.dart') ||
+      !roots.any((root) => source.startsWith('$root/')) ||
+      alternatives.isEmpty) {
+    throw const FormatException('Invalid conditional core directive evidence.');
+  }
+  return {
+    'source': source,
+    'line': line,
+    'kind': kind,
+    'default_target': _declaredTarget(entry['default_target']),
+    'alternatives': [
+      for (final alternative in alternatives)
+        _conditionalAlternative(alternative),
+    ],
+    'evidence': 'declared',
+  };
 }
 
-String? _declaredTarget(Object? value) =>
-    value == null ? null : _libraryId(value);
+final _conditionName = RegExp(
+  r'^[A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)*$',
+);
+
+Map<String, Object?> _conditionalAlternative(Map<String, Object?> alternative) {
+  final condition = alternative['condition'];
+  final hasComparison = alternative['has_comparison'];
+  if (condition is! String ||
+      _conditionName.matchAsPrefix(condition)?.end != condition.length ||
+      hasComparison is! bool ||
+      !alternative.containsKey('target')) {
+    throw const FormatException(
+      'Invalid conditional core directive alternative.',
+    );
+  }
+  return {
+    'condition': condition,
+    'target': _declaredTarget(alternative['target']),
+    'has_comparison': hasComparison,
+  };
+}
+
+String? _declaredTarget(Object? value) {
+  if (value == null) return null;
+  final id = _libraryId(value);
+  if (!id.startsWith('project:') &&
+      Uri.parse(id).pathSegments
+          .any((segment) => segment == '.' || segment == '..')) {
+    throw const FormatException(
+      'Expected a scoped conditional directive target.',
+    );
+  }
+  return id;
+}
 
 String _relativePath(Object? value) {
   if (value is String) {

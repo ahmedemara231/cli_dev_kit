@@ -179,3 +179,6 @@
 | T-005ad/CI | [GitHub Actions at 932a927](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/46526009598). | Linux and Windows Dart checks and Flutter fallback passed. macOS was queued at the T-005ae intent checkpoint. |
 
 | T-005ae/Captured declaration queries | Linux x64, Dart 3.14.1. Full format and fatal-info analysis, 51 baseline workflow and core snapshot tests, and three captured CLI tests. | Gates passed. Covers exact and ambiguous names, class and accessor identities, source and config independence, partial evidence, bounded malformed fields, and legacy graph availability. |
+
+| T-005ae/CI | [GitHub Actions at 8b5dae2](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/46527381423). | Flutter fallback passed. Dart platform checks were running during T-005af verification. |
+| T-005af/Captured conditional directives | Linux x64, Dart 3.14.1. Full format and fatal-info analysis, 54 core snapshot and workflow tests, five graph regressions, and three captured conditional CLI tests. | All 62 scoped tests passed. Includes conditional import and export precedence, historical read independence, dry-run digest parity, legacy and empty evidence, and redacted malformed records. |

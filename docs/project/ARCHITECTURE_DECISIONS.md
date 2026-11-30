@@ -72,3 +72,12 @@ Eligible refresh outcomes use a separate immutable record under
 `.devkit/registry/index-refresh/ID.json`. The record retains the original
 baseline digest and both Git revisions. Each fingerprint carries its observed
 or carried designation. The original baseline remains an exact reference.
+
+## Captured conditional declarations
+
+New core graph captures can store normalized `report.conditional_directives`
+in schema v2. Older v2 readers already ignore extra contract report fields.
+Older records lack conditional evidence and remain readable. An explicit
+empty list records an observed empty scope. Preserve alternative precedence,
+resolved edge independence, and the presence of condition comparisons while
+keeping their literal values out of the record.

@@ -30,6 +30,13 @@ final class CoreSnapshots {
     final contractReport = {...report}
       ..remove('library_units')
       ..remove('conditional_directives');
+    if (includeGraph && report.containsKey('conditional_directives')) {
+      contractReport['conditional_directives'] =
+          DependencyGraph.conditionalDeclarations(
+            report,
+            _strings(report['roots'], 'roots'),
+          );
+    }
     final snapshot = {
       'schema_version': includeGraph ? 2 : 1,
       'report': contractReport,
@@ -68,6 +75,7 @@ final class CoreSnapshots {
           ? 'available'
           : 'partial',
       if (graph != null) ...graph,
+      if (graph == null) 'conditional_evidence': 'unavailable',
       if (currentGit != null)
         'git_comparison': _compareGraphGit(snapshot.git, currentGit),
     };
@@ -437,11 +445,17 @@ _Snapshot _decode(List<int> bytes, String id) {
       throw const FormatException('Invalid core snapshot dependency graph.');
     }
     if (graphData.containsKey('git')) git = _graphGit(graphData['git']);
-    graph = DependencyGraph.fromInfrastructure({
-      'roots': roots,
-      'findings': findings,
-      'library_units': _graphUnits(graphData['library_units']),
-    });
+    final hasDirectives = report.containsKey('conditional_directives');
+    graph = {
+      ...DependencyGraph.fromInfrastructure({
+        'roots': roots,
+        'findings': findings,
+        'library_units': _graphUnits(graphData['library_units']),
+        if (hasDirectives)
+          'conditional_directives': report['conditional_directives'],
+      }),
+      'conditional_evidence': hasDirectives ? 'captured' : 'unavailable',
+    };
   } else {
     graph = null;
   }
