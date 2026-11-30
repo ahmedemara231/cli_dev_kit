@@ -58,10 +58,10 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 | T-005b | C17, E04, T-005a | Report scoped resolved graph and cycles from configured public declaration evidence. | Local verified, broader index and impact open |
 
 Cross-cutting gates are deterministic operation, authorization and recovery, protected infrastructure, evidence, compatibility and public/private boundaries. Existing code and tests determine which planned slices need further implementation.
-- T-R01 recovered core variables for custom generation under E06/E07. Schema-specific component matching remains pending. T-008a remains the next dependency-ready unit.
+- T-R01 recovered core variables for custom generation under E06/E07. Schema-specific component matching remains pending.
 - T-008a adds a local Linux release catalog with exact endpoint selection and archive provenance. T-008b connects the evidence to upgrade planning.
 - T-005c adds exact declaration lookup and direct/indirect reverse imports within T-005b's resolved graph. Source reference and changed-file evidence are later tasks.
-- T-008b feeds the local archive into the read-only plan when a target and baseline can be selected. T-008c supplies verified release notes and compatibility evidence.
+- T-008b feeds the local archive into the read-only plan when a target and baseline can be selected. T-008c verifies release-note references. Project compatibility remains a separate acceptance check.
 - T-003f completes same-handle byte observation within the read-only planner. Destructive recovery remains blocked by BLK-06.
 - T-008c verified official migration anchors and real exact-version changelog entries and surfaced them beside local archive observations. T-008d connects reviewed changes to project evidence.
 - T-004d produces a typed model for an explicitly selected flat schema component. T-004e will extend reviewed local references and nesting.
