@@ -25,6 +25,118 @@ class GuidanceService {
   /// relative manifest or skill directory paths in its top-level skills list.
   List<Map<String, Object?>> listSkills() => _listSkills();
 
+  /// Lists complete managed versions and flags incomplete catalog evidence.
+  Future<Map<String, Object?>> listManagedSkills() async {
+    const limit = 1024;
+    final selected = _configuredSkillPaths() ?? const <String>{};
+    final skills = <Map<String, Object>>[];
+    final skipped = <String, int>{};
+    var visited = 0;
+
+    void skip(String reason) =>
+        skipped.update(reason, (count) => count + 1, ifAbsent: () => 1);
+    Map<String, Object?> result() => {
+      'status': skipped.isEmpty ? 'complete' : 'partial',
+      'skills': skills,
+      'skipped': {
+        for (final key in skipped.keys.toList()..sort()) key: skipped[key],
+      },
+    };
+    Map<String, Object?> overflow() => {
+      'status': 'partial',
+      'skills': const [],
+      'skipped': {'entry_limit': 1},
+    };
+
+    final devkit = _type('.devkit');
+    if (devkit == FileSystemEntityType.notFound) return result();
+    if (devkit != FileSystemEntityType.directory) {
+      skip('blocked_catalog_path');
+      return result();
+    }
+    final catalog = _type(_managedStorage);
+    if (catalog == FileSystemEntityType.notFound) return result();
+    if (catalog != FileSystemEntityType.directory) {
+      skip('blocked_catalog_path');
+      return result();
+    }
+    await for (final versionEntry in _catalogEntries(_managedStorage, skip)) {
+      if (++visited > limit) return overflow();
+      final version = p.basename(versionEntry.path);
+      final versionPath = '$_managedStorage/$version';
+      if (!_isManagedVersion(version) || version != version.toLowerCase()) {
+        skip('invalid_record');
+        continue;
+      }
+      if (!_catalogDirectory(versionPath, skip)) continue;
+      await for (final skillEntry in _catalogEntries(versionPath, skip)) {
+        if (++visited > limit) return overflow();
+        final name = p.basename(skillEntry.path);
+        final directory = '$versionPath/$name';
+        if (!_isSkillName(name) || !_safeResourcePath(directory)) {
+          skip('invalid_record');
+          continue;
+        }
+        if (!_catalogDirectory(directory, skip)) continue;
+        final path = '$directory/SKILL.md';
+        final manifestType = _type(path);
+        if (manifestType != FileSystemEntityType.file) {
+          skip(
+            manifestType == FileSystemEntityType.link
+                ? 'symbolic_link'
+                : 'incomplete_record',
+          );
+          continue;
+        }
+        try {
+          final skill = _readSkill(path);
+          skills.add({
+            'name': name,
+            'version': skill['version'] as String,
+            'path': path,
+            'selected': selected.contains(path),
+          });
+        } on FormatException {
+          skip('invalid_record');
+        } on FileSystemException {
+          skip('incomplete_record');
+        }
+      }
+    }
+    skills.sort((a, b) {
+      final name = (a['name'] as String).compareTo(b['name'] as String);
+      return name != 0
+          ? name
+          : (a['version'] as String).compareTo(b['version'] as String);
+    });
+    return result();
+  }
+
+  bool _catalogDirectory(String path, void Function(String) skip) {
+    final type = _type(path);
+    if (type == FileSystemEntityType.directory) return true;
+    skip(
+      type == FileSystemEntityType.link ? 'symbolic_link' : 'invalid_record',
+    );
+    return false;
+  }
+
+  Stream<FileSystemEntity> _catalogEntries(
+    String directory,
+    void Function(String) skip,
+  ) async* {
+    try {
+      if (!_catalogDirectory(directory, skip)) return;
+      await for (final entry in Directory(
+        _resolve(directory),
+      ).list(followLinks: false)) {
+        yield entry;
+      }
+    } on FileSystemException {
+      skip('unreadable_directory');
+    }
+  }
+
   /// Returns the manifest metadata for the exact project-local skill name.
   Map<String, Object?> inspectSkill(String name, {String? version}) {
     if (!_isSkillName(name)) {
@@ -129,7 +241,8 @@ class GuidanceService {
     String manifest, {
     required bool activeByDefault,
   }) {
-    if (!config.containsKey('skills')) {
+    final selected = _configuredSkillPaths();
+    if (selected == null) {
       if (activeByDefault && _listSkills(name: name).isNotEmpty) {
         throw const FormatException(
           'A skill with this name is already discoverable.',
@@ -137,10 +250,6 @@ class GuidanceService {
       }
       return activeByDefault;
     }
-    final selected = _strings(config['skills'], 'skills').map((path) {
-      _checkRelative(path);
-      return p.posix.basename(path) == 'SKILL.md' ? path : '$path/SKILL.md';
-    }).toSet();
     if (!selected.contains(manifest)) return false;
     if (selected.any(
       (path) =>
@@ -155,21 +264,30 @@ class GuidanceService {
     return true;
   }
 
+  Set<String>? _configuredSkillPaths() {
+    if (!config.containsKey('skills')) return null;
+    return _strings(config['skills'], 'skills').map((path) {
+      _checkRelative(path);
+      return p.posix.basename(path) == 'SKILL.md' ? path : '$path/SKILL.md';
+    }).toSet();
+  }
+
   static const _managedStorage = '.devkit/skill-versions';
 
   static String _managedDirectory(String name, String version) =>
       '$_managedStorage/${version.toLowerCase()}/$name';
 
   static String _managedVersion(Object? value) {
-    if (value is! String ||
-        value.length > 128 ||
-        !isExactSemanticVersion(value)) {
+    if (value is! String || !_isManagedVersion(value)) {
       throw const FormatException(
         'A managed skill requires metadata.version with an exact semantic version.',
       );
     }
     return value;
   }
+
+  static bool _isManagedVersion(String value) =>
+      value.length <= 128 && isExactSemanticVersion(value);
 
   Uint8List? _resourceBytes(String relative, int maximum) {
     try {
@@ -405,8 +523,17 @@ class GuidanceService {
   }
 
   /// Validates all local manifests or the manifest for an exact skill name.
-  List<Map<String, Object?>> validateSkills([String? name]) =>
-      name == null ? listSkills() : [inspectSkill(name)];
+  List<Map<String, Object?>> validateSkills([String? name, String? version]) {
+    if (name == null) {
+      if (version != null) {
+        throw const FormatException(
+          'Supply a skill name with an exact version.',
+        );
+      }
+      return listSkills();
+    }
+    return [inspectSkill(name, version: version)];
+  }
 
   List<Map<String, Object?>> _listSkills({String? name}) {
     final paths = <String>{};

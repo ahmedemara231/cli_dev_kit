@@ -51,6 +51,8 @@ Use `skill add SOURCE --dry-run` to preview installation of an explicitly select
 
 Use `skill add SOURCE --versioned` when the manifest declares an exact semantic version in `metadata.version`. Multiple versions can coexist under `.devkit/skill-versions/`. The directory uses the lowercase version spelling and the manifest retains its exact label. Inspect one with `skill inspect NAME VERSION [--resources]`. To include a version in the active inventory, select its exact path in project `skills` configuration.
 
+Run `skill list --versions` to list managed records and see which manifest paths appear in the configured selection. Validate one exact record with `skill validate NAME VERSION`. The managed inventory scans up to 1,024 directory entries and returns exit 4 for incomplete evidence. Default `skill list` still lists only the active inventory.
+
 Run `skill diff BEFORE AFTER` to compare two exact project-relative skill directories or manifest paths. The output reports changed metadata fields, whether instructions changed, and added, removed or changed support paths. It keeps contents and digests internal. If either inventory is partial, added and removed paths are withheld. Individual content reads are limited to 1 MiB, with a combined 16 MiB budget for resource comparisons. Partial evidence returns exit 4.
 
 ## Architecture decisions

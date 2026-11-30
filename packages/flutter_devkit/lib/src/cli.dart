@@ -53,11 +53,11 @@ Commands
   make list | TYPE NAME [--var KEY=VALUE]   List or run local generators
                         [--journal]        Record evidence for a generated create
   generator list                            List available generator types
-  skill list                                Discover locally configured skills
+  skill list [--versions]                   Discover active skills or list managed versions
   skill add SOURCE [--versioned]            Install an exact local skill bundle
   skill inspect NAME [VERSION] [--resources]
                                             Inspect local skill metadata and support paths
-  skill validate [NAME]                     Validate local skill manifests
+  skill validate [NAME [VERSION]]           Validate local skill manifests
   skill diff BEFORE AFTER                   Compare exact local skill copies
   rule list | inspect ID | validate         List, inspect, or evaluate project rules
   decision add FILE | list                  Record or list architecture decisions
@@ -338,13 +338,26 @@ final class DevKitCli {
         return _generatorList(project);
       case 'skill':
         const syntax =
-            'skill list | add SOURCE [--versioned] | inspect NAME [VERSION] [--resources] | validate [NAME] | diff BEFORE AFTER';
+            'skill list [--versions] | add SOURCE [--versioned] | inspect NAME [VERSION] [--resources] | validate [NAME [VERSION]] | diff BEFORE AFTER';
         late final config = _effectiveConfig(project);
         late final guidance = GuidanceService(project.root, config);
         switch (command.elementAtOrNull(1)) {
           case 'list':
-            _requireCount(command, 2, 'skill list');
-            return _Result.ok({'skills': guidance.listSkills()});
+            final local = (ArgParser()..addFlag('versions', negatable: false))
+                .parse(command.skip(2).toList());
+            _requireCount(local.rest, 0, 'skill list [--versions]');
+            if (!local.flag('versions')) {
+              return _Result.ok({'skills': guidance.listSkills()});
+            }
+            final inventory = await guidance.listManagedSkills();
+            return inventory['status'] == 'partial'
+                ? _Result.error(
+                    4,
+                    'partial',
+                    'Some managed skill records could not be listed.',
+                    inventory,
+                  )
+                : _Result.ok(inventory);
           case 'add':
             final local = (ArgParser()..addFlag('versioned', negatable: false))
                 .parse(command.skip(2).toList());
@@ -412,14 +425,17 @@ final class DevKitCli {
                   )
                 : _Result.ok(diff);
           case 'validate':
-            if (command.length > 3) {
+            if (command.length > 4) {
               throw const FormatException(
-                'Usage: devkit skill validate [NAME]',
+                'Usage: devkit skill validate [NAME [VERSION]]',
               );
             }
             return _Result.ok({
               'valid': true,
-              'skills': guidance.validateSkills(command.elementAtOrNull(2)),
+              'skills': guidance.validateSkills(
+                command.elementAtOrNull(2),
+                command.elementAtOrNull(3),
+              ),
             });
           default:
             throw const FormatException('Usage: devkit $syntax');

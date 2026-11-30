@@ -73,7 +73,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-002h | C03.8, T-002g | Store explicit versioned local bundles in a separate catalog with exact inspection and concurrent version coexistence. Preserve active configuration and create-only protection. Verify scope, version metadata, duplicates and malformed inputs. | Local verified |
 
-| T-002i | C03, T-002h | List and validate managed skill versions through read-only commands. Report malformed, incomplete or linked catalog records with bounded and redacted diagnostics. Preserve the active inventory behavior. | Queued |
+| T-002i | C03.9, T-002h | List and validate managed skill versions through read-only commands. Report malformed, incomplete or linked catalog records with bounded and redacted diagnostics. Preserve the active inventory behavior. | Local verified |
+
+| T-002j | C03, T-002h/T-002i | Synchronize an exact local versioned bundle using existing create-only install and byte comparison. An identical version is a no-op, a new version is installed and a conflicting exact version is rejected. Verify dry-run and protected paths. | Queued |
 
 Cross-cutting gates are deterministic operation, authorization and recovery, protected infrastructure, evidence, compatibility and public/private boundaries. Existing code and tests determine which planned slices need further implementation.
 - T-R01 recovered core variables for custom generation under E06/E07. Schema-specific component matching remains pending.

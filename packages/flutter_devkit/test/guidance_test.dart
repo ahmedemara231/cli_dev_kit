@@ -249,6 +249,46 @@ Run the local example script.
     expect(guidance.listSkills, throwsFormatException);
   });
 
+  test(
+    'bounds managed catalog enumeration without an order-dependent subset',
+    () async {
+      final guidance = GuidanceService(root, {});
+      expect(await guidance.listManagedSkills(), {
+        'status': 'complete',
+        'skills': [],
+        'skipped': {},
+      });
+      for (var version = 0; version < 1025; version++) {
+        Directory(
+          p.join(root.path, '.devkit', 'skill-versions', '1.0.$version'),
+        ).createSync(recursive: true);
+      }
+      expect(await guidance.listManagedSkills(), {
+        'status': 'partial',
+        'skills': [],
+        'skipped': {'entry_limit': 1},
+      });
+    },
+  );
+
+  test(
+    'leaves a linked managed catalog unresolved',
+    () async {
+      final outside = write('other/1.0.0/write-feature/SKILL.md', manifest);
+      Directory(p.join(root.path, '.devkit')).createSync();
+      Link(p.join(root.path, '.devkit', 'skill-versions'))
+          .createSync(p.join(root.path, 'other'));
+      final guidance = GuidanceService(root, {});
+      expect(await guidance.listManagedSkills(), {
+        'status': 'partial',
+        'skills': [],
+        'skipped': {'blocked_catalog_path': 1},
+      });
+      expect(outside.readAsStringSync(), manifest);
+    },
+    skip: Platform.isWindows ? 'Symbolic links can require elevation.' : false,
+  );
+
   test('detects manifest errors and duplicate skill names', () {
     write('skills/write-feature/SKILL.md', manifest);
     final duplicate = write('.devkit/skills/write-feature/SKILL.md', manifest);

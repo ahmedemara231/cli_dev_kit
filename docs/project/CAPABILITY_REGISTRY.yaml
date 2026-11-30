@@ -170,6 +170,11 @@ capabilities:
     requirement: Preserve distinct exact local skill versions with validated metadata and explicit selection.
     specification_section: 86
     status: verified
+  - id: C03.9
+    requirement: List bounded managed skill versions and validate one exact record with explicit selection
+      evidence and redacted incomplete-record diagnostics.
+    specification_section: 12
+    status: verified
   acceptance_criteria:
   - Import, validate and synchronize versioned skills with progressive loading and trusted scripts.
   implementation_paths:
@@ -185,10 +190,13 @@ capabilities:
   - skill diff BEFORE AFTER
   - skill add SOURCE [--versioned]
   - skill inspect NAME VERSION
+  - skill list --versions
+  - skill validate NAME VERSION
   tests:
   - packages/flutter_devkit/test/guidance_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
   - packages/flutter_devkit/test/skill_add_cli_test.dart
+  - packages/flutter_devkit/test/skill_versions_cli_test.dart
   verification:
     status: partial
     evidence:
@@ -198,15 +206,16 @@ capabilities:
     - T-002f/Skill comparison
     - T-002g/Skill installation
     - T-002h/Skill versions
-    source_revision: T-002h
+    - T-002i/Managed skill inventory
+    source_revision: T-002i
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - A scoped local install preserves manifest and conventional support bytes. Exact versioned records coexist.
-    Catalog inventory, synchronization, task-specific loading and trusted execution remain open.
+    Synchronization, task-specific loading and trusted execution remain open.
   blockers: []
   remaining_tasks:
   - Import, validate and synchronize versioned skills with progressive loading and trusted scripts.
-  next_action: Add bounded catalog listing and exact validation in T-002i.
+  next_action: Reconcile incoming local bundles with the exact managed version in T-002j.
 - id: C04
   name: Custom Rules
   specification_refs:

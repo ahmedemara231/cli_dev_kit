@@ -125,3 +125,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C03.6 | §12 | `guidance.dart`, `guidance_test.dart` and `cli_workflow_test.dart` verify exact local comparison, binary files, changed instructions and partial behavior. |
 | C03.7 | §12 | `guidance.dart`, `changes.dart` and `skill_add_cli_test.dart` verify exact local bundle capture, protection, binary writes and discovery. |
 | C03.8 | §86 | `guidance.dart`, `semantic_version.dart`, `skill_add_cli_test.dart` and existing profile regressions verify exact managed skill identities and version selection. |
+| C03.9 | §12 | `guidance.dart`, `guidance_test.dart` and `skill_versions_cli_test.dart` verify bounded managed inventory, selection evidence and exact validation. |
