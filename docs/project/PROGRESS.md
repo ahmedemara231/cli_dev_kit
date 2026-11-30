@@ -56,3 +56,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-R01.** Reconciled older local changes with remote 9cb98a6. Recovered the explicit core binding path for custom templates. Targeted CLI tests execute a generated app that calls the existing synthetic core contract. Automatic component matching and broader role compatibility remain open.
 
 **T-008a.** Offline archive inspection reports stable Flutter Linux releases over an exact inclusive range. It distinguishes architecture gaps and conflicting rows, and records the snapshot hash. Release guidance and project compatibility remain open.
+
+**T-005c.** `impact SYMBOL` reports direct and indirect-only importers. Qualified identities resolve duplicate names and unknown or ambiguous lookup remains explicit. Library-level evidence leaves callers, affected tests, and out-of-scope coverage pending.

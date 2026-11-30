@@ -16,6 +16,7 @@ import 'core_snapshots.dart';
 import 'create_journal.dart';
 import 'decisions.dart';
 import 'dependency_graph.dart';
+import 'dependency_impact.dart';
 import 'features.dart';
 import 'flutter_releases.dart';
 import 'generation.dart';
@@ -66,6 +67,7 @@ Commands
   core find SYMBOL                          Find contracts by exact symbol name
   core index ID | snapshots | diff OLD NEW  Save and compare immutable core snapshots
   core graph | graph --all | graph --cycles Inspect scoped resolved library dependencies
+  impact SYMBOL                             Report potential direct and indirect importers
   changes                                   Inspect staged, unstaged and untracked files
   transaction list | inspect ID             Inspect recorded create evidence
   transaction plan-recovery ID              Review interrupted create evidence
@@ -404,6 +406,12 @@ final class DevKitCli {
           throw const FormatException('Usage: devkit graph --all | --cycles');
         }
         return _dependencyGraph(project, cyclesOnly: command[1] == '--cycles');
+      case 'impact':
+        _requireCount(command, 2, 'impact SYMBOL');
+        if (command[1].startsWith('-')) {
+          throw const FormatException('Usage: devkit impact SYMBOL');
+        }
+        return _impact(project, command[1]);
       case 'changes':
         _requireCount(command, 1, 'changes');
         final data = await MaintenanceService(project).changes();
@@ -1082,6 +1090,37 @@ final class DevKitCli {
         4,
         'partial',
         'Some scoped dependency evidence is unavailable.',
+        report,
+      );
+    }
+    return _Result.ok(report);
+  }
+
+  Future<_Result> _impact(Project project, String symbol) async {
+    final config = _effectiveConfig(project);
+    final evidence = await InfrastructureService(project, config).discover();
+    final report = DependencyImpact.fromInfrastructure(evidence, symbol);
+    if (report['status'] == 'ambiguous') {
+      return _Result.error(
+        4,
+        'partial',
+        'Select a qualified symbol from the candidates.',
+        report,
+      );
+    }
+    if ((report['findings'] as List).isNotEmpty) {
+      return _Result.error(
+        4,
+        'partial',
+        'Some scoped dependency evidence is unavailable.',
+        report,
+      );
+    }
+    if (report['status'] == 'missing') {
+      return _Result.error(
+        5,
+        'unavailable',
+        'Symbol was not found in the configured index.',
         report,
       );
     }

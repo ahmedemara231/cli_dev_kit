@@ -72,13 +72,15 @@ Use `related` to link other ADR IDs and `supersedes` on an accepted ADR to repla
 
 On a terminal, `init` shows possible infrastructure directories and prompts for exact project-relative paths. Enter your paths or press Enter to skip. Only the paths you confirm become tracked and protected. For scripts, use `--non-interactive` and pass each root with `--core-root PATH`. JSON mode and dry runs also skip prompting. You can edit the roots in `devkit.yaml` later.
 
-With the project's package configuration resolved, `core discover` reports declarations, resolved signatures, importable package URIs, and role matches. Set a role with `infrastructure_roles: {request_client: {symbol: AppClient, library_uri: 'package:my_app/my_app.dart'}}`. A same-named declaration in multiple libraries stays ambiguous without a qualifier. A declaration under `lib/src/` is eligible when a public top-level library actually exports it. Discovery reports limits around dependency metadata, current SDK, external packages and usage. Automatic role reuse during generation is pending.
+With the project's package configuration resolved, `core discover` reports declarations, resolved signatures, importable package URIs, and role matches. Set a role with `infrastructure_roles: {request_client: {symbol: AppClient, library_uri: 'package:my_app/my_app.dart'}}`. A same-named declaration in multiple libraries stays ambiguous without a qualifier. A declaration under `lib/src/` is eligible when a public top-level library actually exports it. Discovery reports limits around dependency metadata, current SDK, external packages and usage. Automatic component matching remains open.
 
 `core index ID` saves an immutable local snapshot using the current resolved view. `core snapshots` lists saved IDs. `core diff OLD NEW` compares declaration and role changes and includes the exact snapshot hashes. The comparison cannot identify all callers or prove source compatibility.
 
 `architecture discover` lists scoped observations such as dependency names, candidate directories, configured roots, and resolved infrastructure evidence when configured. It reports inference separately from observations. Findings that need review return a partial status. Discovery leaves configuration and source files untouched.
 
 `core graph` and `graph --all` use configured core declarations to report resolved library dependencies. The report retains observed imports outside the indexed scope. `graph --cycles` shows strongly connected groups among indexed libraries. Dynamic dependencies and libraries without indexed declarations may require separate review.
+
+`impact AppClient` lists imports toward the symbol’s declaring library from within the configured index. Direct importers and indirect-only importers are reported separately. If more than one symbol matches, supply the qualified ID from the reported candidates, for example `impact 'package:my_app/core/client.dart#AppClient'`. Use source references, affected test selection, and runtime evidence to confirm behavior outside the library graph.
 
 A custom generator can fill declared template variables using a public core contract. Configure an infrastructure role and add bindings for the generator:
 

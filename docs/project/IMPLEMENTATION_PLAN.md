@@ -60,3 +60,4 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 Cross-cutting gates are deterministic operation, authorization and recovery, protected infrastructure, evidence, compatibility and public/private boundaries. Existing code and tests determine which planned slices need further implementation.
 - T-R01 recovered core variables for custom generation under E06/E07. Schema-specific component matching remains pending. T-008a remains the next dependency-ready unit.
 - T-008a adds a local Linux release catalog with exact endpoint selection and archive provenance. T-008b connects the evidence to upgrade planning.
+- T-005c adds exact declaration lookup and direct/indirect reverse imports within T-005b's resolved graph. Source reference and changed-file evidence are later tasks.

@@ -12,6 +12,7 @@ export 'src/core_snapshots.dart' show CoreSnapshots;
 export 'src/create_journal.dart' show CreateJournal, CreateOperation;
 export 'src/decisions.dart' show DecisionService;
 export 'src/dependency_graph.dart' show DependencyGraph;
+export 'src/dependency_impact.dart' show DependencyImpact;
 export 'src/features.dart' show FeatureService;
 export 'src/flutter_releases.dart' show FlutterReleaseCatalog;
 export 'src/generation.dart' show GenerationService;

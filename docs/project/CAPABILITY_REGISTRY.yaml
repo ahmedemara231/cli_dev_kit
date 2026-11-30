@@ -752,7 +752,8 @@ capabilities:
   status: partially_implemented
   subrequirements:
   - id: C17.1
-    requirement: Apply section 29 (Impact analysis and dependency graph) to Impact Analysis and Dependency Graph.
+    requirement: Apply section 29 (Impact analysis and dependency graph) to Impact Analysis and Dependency
+      Graph.
     specification_section: 29
     status: not_started
   - id: C17.2
@@ -760,8 +761,8 @@ capabilities:
     specification_section: 65
     status: not_started
   - id: C17.3
-    requirement: Report resolved indexed library dependencies and strongly connected groups with explicit outside-scope
-      targets and limitations.
+    requirement: Report resolved indexed library dependencies and strongly connected groups with explicit
+      outside-scope targets and limitations.
     specification_section: 29
     status: verified
   acceptance_criteria:
@@ -769,25 +770,31 @@ capabilities:
   implementation_paths:
   - packages/flutter_devkit/lib/src/dependency_graph.dart
   - packages/flutter_devkit/lib/src/cli.dart
+  - packages/flutter_devkit/lib/src/dependency_impact.dart
   commands:
   - core graph
   - graph --all
   - graph --cycles
+  - impact SYMBOL
   tests:
   - packages/flutter_devkit/test/dependency_graph_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
+  - packages/flutter_devkit/test/dependency_impact_test.dart
+  - packages/flutter_devkit/test/dependency_impact_cli_test.dart
   verification:
     status: partial
+    source_revision: T-005c
     evidence:
-    - T-005b/Dependency-graph
-    source_revision: T-005b checkpoint
+    - docs/project/VERIFICATION_REPORT.md#verification-report
   limitations:
-  - Nodes require resolved public declaration evidence in configured roots. Runtime dependencies, some export and
-    conditional edges, and equal URIs in distinct package contexts remain unresolved.
+  - Nodes require resolved public declaration evidence in configured roots. Runtime dependencies, some
+    export and conditional edges, and equal URIs in distinct package contexts remain unresolved.
+  - Reverse import evidence is limited to indexed declaring libraries. Symbol references, affected tests,
+    and runtime dependencies require separate evidence.
   blockers: []
   remaining_tasks:
-  - Compute resolved dependency and impact graphs with cycles, affected tests and uncertainty disclosure.
-  next_action: Add scoped reverse dependency impact and explain ambiguity and non-indexed results.
+  - Add affected symbol, feature, contract, and test evidence and changed-file inputs.
+  next_action: Connect the scoped graph to evidence for callers and changed files.
 - id: C18
   name: Figma Intelligence
   specification_refs:
