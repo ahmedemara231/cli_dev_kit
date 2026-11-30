@@ -73,6 +73,7 @@ Commands
   feature import FILE | list | pending      Store and inspect local feature requirements
   feature inspect SCOPE NAME                Read the recorded feature specification
   feature spec validate FILE | SCOPE NAME  Check a draft or stored specification schema
+  feature spec migrate FILE OUTPUT         Create a version 2 migration candidate
   feature plan SCOPE NAME [--max-bytes N]   Plan work from the specification and linked ADRs
   feature export SCOPE NAME [--max-bytes N] Build a portable implementation handoff
                  [--include-decisions]      Include accepted ADRs linked to the feature
@@ -290,7 +291,10 @@ final class DevKitCli {
             verb == 'api' &&
                 command.length > 1 &&
                 ['import', 'generate', 'model'].contains(command[1]) ||
-            verb == 'feature' && command.length > 1 && command[1] == 'import' ||
+            verb == 'feature' &&
+                (command.elementAtOrNull(1) == 'import' ||
+                    (command.elementAtOrNull(1) == 'spec' &&
+                        command.elementAtOrNull(2) == 'migrate')) ||
             verb == 'decision' && command.length > 1 && command[1] == 'add' ||
             verb == 'core' && command.length > 1 && command[1] == 'index' ||
             verb == 'profile' &&
@@ -1117,19 +1121,11 @@ final class DevKitCli {
     bool dryRun,
   ) async {
     const syntax =
-        'feature import FILE | list | inspect SCOPE NAME | spec validate FILE | plan SCOPE NAME | pending | export SCOPE NAME';
+        'feature import FILE | list | inspect SCOPE NAME | spec | plan SCOPE NAME | pending | export SCOPE NAME';
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
     final service = FeatureService(project);
     if (arguments.first == 'spec') {
-      const usage = 'Usage: devkit feature spec validate FILE | SCOPE NAME';
-      if (arguments.elementAtOrNull(1) != 'validate') {
-        throw const FormatException(usage);
-      }
-      return switch (arguments.length) {
-        3 => _Result.ok(service.validateDraft(arguments[2])),
-        4 => _Result.ok(service.validateStored(arguments[2], arguments[3])),
-        _ => throw const FormatException(usage),
-      };
+      return _featureSpec(project, service, arguments.skip(1).toList(), dryRun);
     }
     final config = _effectiveConfig(project);
     switch (arguments.first) {
@@ -1181,6 +1177,36 @@ final class DevKitCli {
         );
       default:
         throw const FormatException('Usage: devkit $syntax');
+    }
+  }
+
+  Future<_Result> _featureSpec(
+    Project project,
+    FeatureService service,
+    List<String> arguments,
+    bool dryRun,
+  ) async {
+    switch (arguments.firstOrNull) {
+      case 'validate':
+        return switch (arguments.length) {
+          2 => _Result.ok(service.validateDraft(arguments[1])),
+          3 => _Result.ok(service.validateStored(arguments[1], arguments[2])),
+          _ => throw const FormatException(
+            'Usage: devkit feature spec validate FILE | SCOPE NAME',
+          ),
+        };
+      case 'migrate':
+        _requireCount(arguments, 3, 'feature spec migrate FILE OUTPUT');
+        return _apply(
+          project,
+          _effectiveConfig(project),
+          service.migrateToV2(arguments[1], arguments[2]),
+          dryRun,
+        );
+      default:
+        throw const FormatException(
+          'Usage: devkit feature spec validate FILE | SCOPE NAME | migrate FILE OUTPUT',
+        );
     }
   }
 

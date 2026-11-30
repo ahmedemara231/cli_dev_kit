@@ -8,13 +8,13 @@ Phase 0 is captured by T-000. The existing package contains CLI and configuratio
 | Not started | 39 |
 | Verified complete | 0 |
 
-Capability completion is **0/88**. T-003o completed schema v2 profile provenance in phase 2. Next is T-003p in phase 2. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified slices in later phases.
+Capability completion is **0/88**. T-003p completed create-only feature spec migration in phase 2. Next is T-003q in phase 2. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified slices in later phases.
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 271 |
-| Implemented | 49 |
-| Verified | 49 |
+| Identified | 272 |
+| Implemented | 50 |
+| Verified | 50 |
 | Implemented, verification outstanding | 0 |
 | Partially implemented | 4 |
 | Remaining | 222 |
@@ -23,7 +23,7 @@ Capability completion is **0/88**. T-003o completed schema v2 profile provenance
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 50 actionable slices, with 49 completed within their documented scope and one queued. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 51 actionable slices, with 50 completed within their documented scope and one queued. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -120,3 +120,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-003n.** `feature spec validate` checks a user-selected draft or exact stored feature record and reports schema version, identity and requirement counts. The check works without a project configuration and preserves source files.
 
 **T-003o.** Feature schema v2 carries explicit profile identity and exact version provenance or null values. Existing v1 records remain valid. Scoped validation, inspection and portable context report the recorded identity independently of current project configuration.
+
+**T-003p.** `feature spec migrate FILE OUTPUT` produces a guarded v2 candidate from a v1 input. Dry-run and applied files have identical digests. A candidate adds explicit unknown profile fields and keeps the source and active catalog intact.

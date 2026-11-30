@@ -54,3 +54,4 @@
 - T-003m adds exact custom template inspection and bounded source and placeholder checks.
 - T-003n adds read-only schema validation for feature drafts and exact stored records.
 - T-003o accepts feature schema v2 with explicit recorded profile provenance and preserves v1 records.
+- T-003p adds dry-run and create-only migration of v1 specifications to v2 candidates.

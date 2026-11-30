@@ -39,6 +39,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `decision inspect ID --verify-links` | Check exact local links to features, related decisions, effective rules, active skill manifests and configured template files. A partial report exits with code 4. |
 | `feature import FILE`, `feature list\|pending`, `feature inspect SCOPE NAME` | Record feature requirements and pending enhancements. |
 | `feature spec validate FILE`, `feature spec validate SCOPE NAME` | Check a draft or exact stored feature schema and report identity and counts. |
+| `feature spec migrate FILE OUTPUT` | Create a v2 migration candidate outside the active catalog. Use `--dry-run` to preview the output and digest. |
 | `feature export SCOPE NAME [--max-bytes N] [--include-decisions]` | Write a portable, scoped handoff to stdout. |
 | `core discover\|validate`, `core find SYMBOL` | Resolve local declarations and configured infrastructure roles. |
 | `architecture discover` | Report local architecture observations and unresolved evidence. |

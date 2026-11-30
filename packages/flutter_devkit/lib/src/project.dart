@@ -5,9 +5,9 @@ import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
 const configurationFile = 'devkit.yaml';
+const maxProjectDocumentBytes = 16 * 1024 * 1024;
 
 Map<String, dynamic> readYamlObject(File file) {
-  const maxBytes = 16 * 1024 * 1024;
   final name = p.basename(file.path);
   if (FileSystemEntity.typeSync(file.path, followLinks: false) !=
       FileSystemEntityType.file) {
@@ -16,11 +16,11 @@ Map<String, dynamic> readYamlObject(File file) {
   final input = file.openSync();
   final List<int> bytes;
   try {
-    bytes = input.readSync(maxBytes + 1);
+    bytes = input.readSync(maxProjectDocumentBytes + 1);
   } finally {
     input.closeSync();
   }
-  if (bytes.length > maxBytes) {
+  if (bytes.length > maxProjectDocumentBytes) {
     throw FormatException('$name exceeds the document size limit.');
   }
   final value = loadYaml(utf8.decode(bytes));

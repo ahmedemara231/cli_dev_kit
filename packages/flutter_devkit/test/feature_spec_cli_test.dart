@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_devkit/src/cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
@@ -245,6 +246,132 @@ void main() {
       final result = await run(['$name.yaml'], 2);
       expect(jsonEncode(result), isNot(contains(credential)));
     }
+    expect(snapshot(), before);
+  });
+
+  test(
+    'previews and creates a normalized v2 candidate without replacing v1',
+    () async {
+      await cli(['init'], 0);
+      const originalPath = '.devkit/features/catalog/inventory.yaml';
+      const candidatePath = 'draft space/inventory_v2.yaml';
+      const original = '# Author comment.\n$_spec';
+      final source = write(originalPath, original);
+      final before = snapshot();
+      const command = [
+        'feature',
+        'spec',
+        'migrate',
+        originalPath,
+        candidatePath,
+      ];
+
+      final preview = await cli([...command, '--dry-run'], 0);
+      final proposed = preview['data'] as Map;
+      expect(proposed['files'], [candidatePath]);
+      expect(proposed['dry_run'], isTrue);
+      expect(snapshot(), before);
+
+      final applied = await cli(command, 0);
+      final receipt = applied['data'] as Map;
+      expect(receipt['files'], proposed['files']);
+      expect(receipt['sha256'], proposed['sha256']);
+      expect(receipt['dry_run'], isFalse);
+      for (final result in [preview, applied]) {
+        expect(jsonEncode(result), isNot(contains('_marker')));
+        expect(jsonEncode(result), isNot(contains('figma.com')));
+      }
+
+      final candidate = File(
+        p.joinAll([root.path, ...candidatePath.split('/')]),
+      );
+      final bytes = candidate.readAsBytesSync();
+      expect(receipt['sha256'], {
+        candidatePath: sha256.convert(bytes).toString(),
+      });
+      expect(jsonDecode(utf8.decode(bytes)), {
+        'schema_version': 2,
+        'scope': 'catalog',
+        'name': 'inventory',
+        'type': 'read',
+        'profile': null,
+        'profile_version': null,
+        'requirements': [
+          'First_requirement_marker.',
+          'Second_requirement_marker.',
+        ],
+        'acceptance': ['Acceptance_marker.'],
+        'unknowns': ['Unknown_marker.'],
+        'pending_enhancements': [
+          {
+            'id': 'check_layout',
+            'area': 'ui',
+            'reason': 'Enhancement_marker.',
+            'required_inputs': [],
+          },
+        ],
+        'design_refs': [
+          {
+            'url': 'https://www.figma.com/design/a1b2c3/Fixture?node-id=1-2',
+            'role': 'empty_state',
+          },
+        ],
+      });
+      final validated = await run([candidatePath], 0);
+      expect(validated['data'], {
+        ..._summary,
+        'schema_version': 2,
+        'profile': null,
+        'profile_version': null,
+        'source': 'draft',
+      });
+      expect((await run(['catalog', 'inventory'], 0))['data'], {
+        ..._summary,
+        'source': 'stored',
+      });
+      expect(source.readAsStringSync(), original);
+
+      final after = snapshot();
+      await cli(command, 2);
+      expect(snapshot(), after);
+    },
+  );
+
+  test('rejects unsafe destinations and ineligible migration sources without writes', () async {
+    write('v1.yaml', _spec);
+    const prefix = ['feature', 'spec', 'migrate'];
+    final uninitialized = snapshot();
+    await cli([...prefix, 'v1.yaml', 'candidate.yaml'], 2);
+    expect(snapshot(), uninitialized);
+
+    await cli(['init', '--protect', 'protected'], 0);
+    write(
+      'v2.yaml',
+      _v2Spec('inventory', 'profile: null\nprofile_version: null'),
+    );
+    write('invalid.yaml', 'requirements: [unclosed_migration_marker\n');
+    write('existing.yaml', 'Keep this user file.');
+    final before = snapshot();
+    for (final (input, output) in [
+      ('v1.yaml', 'existing.yaml'),
+      ('v1.yaml', '../outside.yaml'),
+      ('v1.yaml', 'protected/candidate.yaml'),
+      ('v1.yaml', '.devkit/features/catalog/candidate.yaml'),
+      ('v1.yaml', '.DevKit/Features/catalog/candidate.yaml'),
+      ('v1.yaml', '.devkit/features'),
+      ('../v1.yaml', 'candidate.yaml'),
+      ('invalid.yaml', 'candidate.yaml'),
+      ('v2.yaml', 'candidate.yaml'),
+    ]) {
+      final result = await cli([...prefix, input, output], 2);
+      expect(jsonEncode(result), isNot(contains('unclosed_migration_marker')));
+    }
+    await cli([
+      ...prefix,
+      'v1.yaml',
+      'protected/candidate.yaml',
+      '--dry-run',
+    ], 2);
     expect(snapshot(), before);
   });
 }

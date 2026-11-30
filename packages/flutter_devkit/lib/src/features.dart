@@ -25,9 +25,45 @@ final class FeatureService {
   /// the input are omitted from the normalized, JSON-compatible YAML document.
   Map<String, String> importSpec(String relativeSource) {
     final spec = _read(relativeSource);
-    return {
-      spec.path: '${const JsonEncoder.withIndent('  ').convert(spec.data)}\n',
-    };
+    return {spec.path: _serialize(spec)};
+  }
+
+  /// Plans a create-only migration candidate outside the active catalog.
+  Map<String, String> migrateToV2(
+    String relativeSource,
+    String relativeOutput,
+  ) {
+    final parts = validateRelativePath(relativeOutput);
+    if (parts.length >= 2 &&
+        parts[0].toLowerCase() == '.devkit' &&
+        parts[1].toLowerCase() == 'features') {
+      throw const FormatException(
+        'Choose a migration output outside the active feature catalog.',
+      );
+    }
+    final source = _read(relativeSource);
+    if (source.data['schema_version'] != 1) {
+      throw const FormatException('Migration requires a schema v1 source.');
+    }
+    final candidate = _FeatureSpec.parse({
+      ...source.data,
+      'schema_version': 2,
+      'profile': null,
+      'profile_version': null,
+    });
+    return {relativeOutput: _serialize(candidate)};
+  }
+
+  static String _serialize(_FeatureSpec spec) {
+    final content =
+        '${const JsonEncoder.withIndent('  ').convert(spec.data)}\n';
+    if (content.length > maxProjectDocumentBytes ||
+        utf8.encode(content).length > maxProjectDocumentBytes) {
+      throw const FormatException(
+        'Normalized feature specification exceeds the document size limit.',
+      );
+    }
+    return content;
   }
 
   /// Lists recorded features in scope and name order.

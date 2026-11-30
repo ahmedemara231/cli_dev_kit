@@ -544,6 +544,11 @@ capabilities:
       unknowns and carrying recorded v2 fields through bounded portable context.
     specification_section: 86
     status: verified
+  - id: C10.5
+    requirement: Explicitly migrate a v1 specification to a create-only v2 candidate while preserving content,
+      unknowns and configured write protections.
+    specification_section: 86
+    status: verified
   acceptance_criteria:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
   implementation_paths:
@@ -557,6 +562,7 @@ capabilities:
   - feature pending
   - feature export
   - feature spec validate FILE | SCOPE NAME
+  - feature spec migrate FILE OUTPUT
   tests:
   - packages/flutter_devkit/test/features_test.dart
   - packages/flutter_devkit/test/feature_spec_cli_test.dart
@@ -567,14 +573,16 @@ capabilities:
     evidence:
     - T-003n/Feature specification validation
     - T-003o/Feature schema profile provenance
-    source_revision: T-003o
+    - T-003p/Feature schema migration
+    source_revision: T-003p
   limitations:
-  - Schemas 1 and 2 have validated storage identities. Schema 2 adds recorded profile provenance. Other
-    versioned metadata, explicit migration, and remaining feature specification fields are open.
+  - Schemas 1 and 2 have validated storage identities. Schema 2 adds recorded profile provenance. Explicit
+    v1-to-v2 migration creates a separate candidate. Active record replacement and remaining feature fields
+    are open.
   blockers: []
   remaining_tasks:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
-  next_action: Generate explicit v2 migration candidates without changing existing records.
+  next_action: Compare recorded v2 profile provenance with effective project configuration in feature planning.
 - id: C11
   name: Code Generation
   specification_refs:

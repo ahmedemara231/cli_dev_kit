@@ -31,3 +31,5 @@ An explicit versioned install derives its identity from the validated skill name
 ## ADR-007 — Recorded profile provenance in feature specifications
 
 Accept schema v1 feature records in their existing shape. Schema v2 requires `profile` and `profile_version` keys. A null value records unknown provenance, and a version requires a profile ID and an exact Semantic Versioning label. Recorded values describe the specification and do not choose the active project profile. Portable context carries both v2 values in the nested feature. The portable envelope retains its own version and byte budget.
+
+An explicit v1 migration creates a separate v2 candidate through the existing protected create pipeline. The migration preserves the input and initializes provenance to unknown. An active record replacement requires its own safe edit workflow.

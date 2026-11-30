@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-003p, C10 and C36 (phase 2).** Implement explicit `feature spec migrate FILE OUTPUT` for v1 to v2. Create a candidate outside the active feature catalog, preserving requirements, related data and unknowns. Initialize both new fields to unknown. Verify preview parity, configured protections, existing output rejection and preservation of the original.
+1. **T-003q, C10, C02 and C06 (phase 2).** Compare a recorded v2 profile ID and exact version with effective project configuration in `feature plan`. Report known matches, mismatches and unknown values without changing active settings. Check exact SemVer labels, portable limits and unchanged v1 behavior.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

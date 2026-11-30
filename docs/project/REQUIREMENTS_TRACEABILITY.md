@@ -136,3 +136,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C12.4 | §§19, 20, 62 | `generation.dart`, `cli.dart` and `template_cli_test.dart` cover exact metadata inspection, bounded source access, UTF-8 and placeholder diagnostics without rendering or producing files. |
 | C10.3 | §§23, 86 | `features.dart`, `cli.dart` and `feature_spec_cli_test.dart` cover read-only schema validation, exact catalog identity, bounded input and metadata-only output. |
 | C10.4 | §§23, 26, 53, 86 | `features.dart`, `handoff.dart`, `feature_spec_cli_test.dart`, `handoff_test.dart` and `mcp_cli_test.dart` verify schema compatibility, recorded provenance, explicit unknowns and bounded portable output. |
+| C10.5 | §§23, 86, 88 | `features.dart`, `cli.dart` and `feature_spec_cli_test.dart` verify explicit migration candidates, preservation, dry-run hash parity, candidate validation and guarded writes. |
