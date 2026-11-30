@@ -179,7 +179,7 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-005ad | C13.20, T-005k, T-005l, T-005ac | Add `index --rebuild` for configured resolved discovery and an optional guarded graph snapshot. Reuse the same resolved format and provenance workflow as `core index`. Verify scope and counts, partial findings, snapshot/dry-run parity, protected paths and existing CLI behavior. Complete when CLI and graph gates pass. | Local verified |
 
-| T-005ae | C13.21, T-005k, T-005ab, T-005ad | Add explicit captured symbol and class lookup through the existing compact inspection commands. Verify exact snapshot and identity, bounded validated stored fields, partial coverage and independence from current files/configuration. Complete when snapshot and CLI gates pass. | Queued |
+| T-005ae | C13.21, T-005k, T-005ab, T-005ad | Add explicit captured symbol and class lookup through the existing compact inspection commands. Verify exact snapshot and identity, bounded validated stored fields, partial coverage and independence from current files/configuration. Complete when snapshot and CLI gates pass. | In progress |
 
 | T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
 | T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |

@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005ae, C13.21 (phase 4).** Query exact compact symbol and class evidence from an explicit captured graph snapshot. Preserve validated path and library identities, partial coverage and legacy compatibility. Verify independence from current files and configuration.
+1. **Active: T-005ae, C13.21 (phase 4).** Query exact compact symbol and class evidence from an explicit captured graph snapshot. Preserve validated path and library identities, partial coverage and legacy compatibility. Verify independence from current files and configuration.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 
