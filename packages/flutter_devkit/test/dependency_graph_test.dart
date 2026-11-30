@@ -1,0 +1,191 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_devkit/src/dependency_graph.dart';
+import 'package:flutter_devkit/src/infrastructure.dart';
+import 'package:flutter_devkit/src/project.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+Map<String, Object?> report(
+  List<Map<String, Object?>> symbols, {
+  List<String> roots = const ['lib/core'],
+  List<Map<String, Object?>> findings = const [],
+}) => {'roots': roots, 'symbols': symbols, 'findings': findings};
+
+Map<String, Object?> declaration(
+  String library,
+  List<String> imports, {
+  String? source,
+}) => {
+  'library_uri': library,
+  'source': source ?? 'lib/${library.split('/').last}',
+  'library_dependencies': imports,
+};
+
+Map<String, String> edge(String from, String to) => {'from': from, 'to': to};
+
+void main() {
+  test('deduplicates edges and finds strongly connected groups in order', () {
+    const a = 'package:demo/a.dart';
+    const b = 'package:demo/b.dart';
+    const c = 'package:demo/c.dart';
+    const d = 'package:demo/d.dart';
+    const e = 'package:demo/e.dart';
+    const f = 'package:demo/f.dart';
+    const isolated = 'project:lib/isolated.dart';
+    const external = 'package:external/helper.dart';
+    const sdk = 'dart:core';
+    final symbols = [
+      declaration(isolated, []),
+      declaration(f, [f, f]),
+      declaration(e, [d]),
+      declaration(d, [e]),
+      declaration(c, [sdk, a, external]),
+      declaration(b, [c]),
+      declaration(a, [d, b, b]),
+      declaration(a, [sdk, b], source: 'lib/parts/a_part.dart'),
+      declaration(a, [b]),
+    ];
+
+    final graph = DependencyGraph.fromInfrastructure(report(symbols));
+
+    expect(graph['nodes'], [
+      {
+        'id': a,
+        'sources': ['lib/a.dart', 'lib/parts/a_part.dart'],
+      },
+      for (final id in [b, c, d, e, f, isolated])
+        {
+          'id': id,
+          'sources': ['lib/${id.split('/').last}'],
+        },
+    ]);
+    expect(graph['edges'], [
+      edge(a, b),
+      edge(a, d),
+      edge(b, c),
+      edge(c, a),
+      edge(d, e),
+      edge(e, d),
+      edge(f, f),
+    ]);
+    expect(graph['outside_scope'], [
+      edge(a, sdk),
+      edge(c, sdk),
+      edge(c, external),
+    ]);
+    expect(graph['cycles'], [
+      [a, b, c],
+      [d, e],
+      [f],
+    ]);
+    expect(
+      DependencyGraph.fromInfrastructure(report(symbols.reversed.toList())),
+      graph,
+    );
+  });
+
+  test('preserves discovery findings with an empty configured scope', () {
+    const findings = [
+      {
+        'source': 'lib/unresolved.dart',
+        'status': 'analysis_errors',
+        'codes': ['uri_does_not_exist'],
+      },
+    ];
+    final graph = DependencyGraph.fromInfrastructure(
+      report([], roots: [], findings: findings),
+    );
+
+    for (final section in [
+      'roots',
+      'nodes',
+      'edges',
+      'outside_scope',
+      'cycles',
+    ]) {
+      expect(graph[section], isEmpty);
+    }
+    expect(graph['findings'], findings);
+    expect(graph['limitations'], isNotEmpty);
+  });
+
+  test('derives a graph from an actual resolved scoped project', () async {
+    final root = Directory.systemTemp.createTempSync('devkit library graph ');
+    addTearDown(() => root.deleteSync(recursive: true));
+
+    void write(String path, String text) {
+      final file = File(p.joinAll([root.path, ...path.split('/')]));
+      file.parent.createSync(recursive: true);
+      file.writeAsStringSync(text);
+    }
+
+    write('pubspec.yaml', 'name: demo\nenvironment:\n  sdk: ^3.13.0\n');
+    write(
+      '.dart_tool/package_config.json',
+      jsonEncode({
+        'configVersion': 2,
+        'packages': [
+          {
+            'name': 'demo',
+            'rootUri': '../',
+            'packageUri': 'lib/',
+            'languageVersion': '3.13',
+          },
+        ],
+      }),
+    );
+    write('lib/core/a.dart', '''
+import 'b.dart';
+import '../auxiliary/helper.dart';
+class A { B? b; Helper? helper; }
+''');
+    write('lib/core/b.dart', '''
+import 'a.dart';
+class B { A? a; }
+''');
+    write('lib/auxiliary/helper.dart', 'class Helper {}\n');
+    write(
+      'lib/core/unresolved.dart',
+      "import 'missing.dart';\nclass Unresolved {}\n",
+    );
+    final project = Project.find(path: root.path);
+    final source = await InfrastructureService(project, {
+      'infrastructure_roots': ['lib/missing_root', 'lib/core'],
+    }).discover();
+    final graph = DependencyGraph.fromInfrastructure(source);
+    const a = 'package:demo/core/a.dart';
+    const b = 'package:demo/core/b.dart';
+    const helper = 'package:demo/auxiliary/helper.dart';
+
+    expect(graph['roots'], ['lib/core', 'lib/missing_root']);
+    expect(graph['nodes'], [
+      {
+        'id': a,
+        'sources': ['lib/core/a.dart'],
+      },
+      {
+        'id': b,
+        'sources': ['lib/core/b.dart'],
+      },
+    ]);
+    expect(graph['edges'], [edge(a, b), edge(b, a)]);
+    expect(graph['outside_scope'], [
+      edge(a, 'dart:core'),
+      edge(a, helper),
+      edge(b, 'dart:core'),
+    ]);
+    expect(graph['cycles'], [
+      [a, b],
+    ]);
+    expect(graph['findings'], [
+      {'source': 'lib/missing_root', 'status': 'missing_root'},
+      {
+        'source': 'lib/core/unresolved.dart',
+        'status': 'analysis_errors',
+        'codes': ['uri_does_not_exist'],
+      },
+    ]);
+  });
+}

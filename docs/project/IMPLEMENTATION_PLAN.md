@@ -55,4 +55,6 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-012b | §90:A, T-012a | Run the whole activated offline no-AI Flutter scenario. | Linux verified |
 
+| T-005b | C17, E04, T-005a | Report scoped resolved graph and cycles from configured public declaration evidence. | Local verified, broader index and impact open |
+
 Cross-cutting gates are deterministic operation, authorization and recovery, protected infrastructure, evidence, compatibility and public/private boundaries. Existing code and tests determine which planned slices need further implementation.

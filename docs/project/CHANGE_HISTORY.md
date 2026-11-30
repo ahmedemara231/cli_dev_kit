@@ -25,3 +25,4 @@
 | T-005a | `4438f92` | Report observed architecture, configured infrastructure and explicitly tentative convention evidence. |
 | T-012a | `8060a24` | Verify Linux path activation and clean-checkout regression, and record scenario A–L coverage. |
 | T-012b | `497aaba` | Verify the complete activated CLI no-AI scenario against a generated Flutter project. |
+| T-005b | `4696900` | Report scoped resolved library dependencies, outside-scope imports and strongly connected cycles. |

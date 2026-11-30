@@ -38,6 +38,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `core discover\|validate`, `core find SYMBOL` | Resolve local declarations and configured infrastructure roles. |
 | `architecture discover` | Report local architecture observations and unresolved evidence. |
 | `core index ID`, `core snapshots`, `core diff OLD NEW` | Save and compare immutable local core snapshots. |
+| `core graph`, `graph --all`, `graph --cycles` | Inspect dependencies and cycles within configured resolved libraries. |
 | `l10n audit SOURCE TARGET [TARGET...]` | Audit Flutter ARB translation coverage. |
 | `mcp serve` | Serve scoped read-only MCP tools over stdio. |
 | `workflow validate\|run FILE` | Validate or execute an allowlisted, read-only dependency graph. |

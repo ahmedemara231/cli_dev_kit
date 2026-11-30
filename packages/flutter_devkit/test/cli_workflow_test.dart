@@ -286,6 +286,23 @@ dependencies:
     },
   );
 
+  test('reports configured library dependencies and scoped cycles', () async {
+    write('pubspec.yaml', 'name: fixture\n');
+    write(
+      'lib/core/catalog.dart',
+      "import 'dart:async';\nFutureOr<int> itemCount() => 1;\n",
+    );
+    await cli(['init', '--core-root', 'lib/core'], 0);
+    final graph = await cli(['graph', '--all'], 0);
+    expect(graph['roots'], ['lib/core']);
+    expect(graph['nodes'], isNotEmpty);
+    expect(graph['outside_scope'], contains(containsPair('to', 'dart:async')));
+    expect(await cli(['core', 'graph'], 0), graph);
+    final cycles = await cli(['graph', '--cycles'], 0);
+    expect(cycles['cycles'], isEmpty);
+    expect(cycles, isNot(contains('nodes')));
+  });
+
   test(
     'workflow runs independent work and reports skipped dependents',
     () async {

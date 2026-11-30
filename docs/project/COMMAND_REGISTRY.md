@@ -20,5 +20,6 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C25, C36 | `transaction plan-recovery ID` | `test/create_journal_test.dart`, `test/journal_cli_test.dart` |
 | C21 | `mock generate FILE [--seed N] [--scenario success\|empty]` | `test/mock_data_test.dart`, `test/mock_cli_test.dart` |
 | C05 | `architecture discover` | `test/architecture_test.dart`, `test/cli_workflow_test.dart` |
+| C17 | `core graph`, `graph --all`, `graph --cycles` | `test/dependency_graph_test.dart`, `test/cli_workflow_test.dart` |
 
 Requested commands and flags absent from the current supported grammar remain tracked in the corresponding capability and specification.

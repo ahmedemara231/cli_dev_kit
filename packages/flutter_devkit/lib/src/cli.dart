@@ -14,6 +14,7 @@ import 'contracts.dart';
 import 'core_snapshots.dart';
 import 'create_journal.dart';
 import 'decisions.dart';
+import 'dependency_graph.dart';
 import 'features.dart';
 import 'generation.dart';
 import 'guidance.dart';
@@ -62,6 +63,7 @@ Commands
   architecture discover                     Report observed architecture evidence
   core find SYMBOL                          Find contracts by exact symbol name
   core index ID | snapshots | diff OLD NEW  Save and compare immutable core snapshots
+  core graph | graph --all | graph --cycles Inspect scoped resolved library dependencies
   changes                                   Inspect staged, unstaged and untracked files
   transaction list | inspect ID             Inspect recorded create evidence
   transaction plan-recovery ID              Review interrupted create evidence
@@ -392,6 +394,12 @@ final class DevKitCli {
           );
         }
         return _Result.ok(report);
+      case 'graph':
+        _requireCount(command, 2, 'graph --all | --cycles');
+        if (!const {'--all', '--cycles'}.contains(command[1])) {
+          throw const FormatException('Usage: devkit graph --all | --cycles');
+        }
+        return _dependencyGraph(project, cyclesOnly: command[1] == '--cycles');
       case 'changes':
         _requireCount(command, 1, 'changes');
         final data = await MaintenanceService(project).changes();
@@ -956,9 +964,13 @@ final class DevKitCli {
     bool dryRun,
   ) async {
     const syntax =
-        'core discover | validate | find SYMBOL | index ID | snapshots | diff OLD NEW';
+        'core discover | validate | graph | find SYMBOL | index ID | snapshots | diff OLD NEW';
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
     final verb = arguments.first;
+    if (verb == 'graph') {
+      _requireCount(arguments, 1, 'core graph');
+      return _dependencyGraph(project);
+    }
     final snapshots = CoreSnapshots(project);
     final config = _effectiveConfig(project);
     switch (verb) {
@@ -1033,6 +1045,36 @@ final class DevKitCli {
         4,
         'partial',
         'Some infrastructure could not be resolved.',
+        report,
+      );
+    }
+    return _Result.ok(report);
+  }
+
+  Future<_Result> _dependencyGraph(
+    Project project, {
+    bool cyclesOnly = false,
+  }) async {
+    final config = _effectiveConfig(project);
+    final evidence = await InfrastructureService(project, config).discover();
+    final graph = DependencyGraph.fromInfrastructure(evidence);
+    final findings = [
+      ...(graph['findings'] as List),
+      if ((graph['roots'] as List).isEmpty) {'status': 'no_configured_roots'},
+    ];
+    final report = cyclesOnly
+        ? {
+            'roots': graph['roots'],
+            'cycles': graph['cycles'],
+            'limitations': graph['limitations'],
+            'findings': findings,
+          }
+        : {...graph, 'findings': findings};
+    if (findings.isNotEmpty) {
+      return _Result.error(
+        4,
+        'partial',
+        'Some scoped dependency evidence is unavailable.',
         report,
       );
     }

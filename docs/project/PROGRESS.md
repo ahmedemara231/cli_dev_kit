@@ -4,8 +4,8 @@ Phase 0 is captured by T-000. The existing package contains CLI and configuratio
 
 | Registry status | Count |
 | --- | ---: |
-| Partially implemented | 42 |
-| Not started | 46 |
+| Partially implemented | 43 |
+| Not started | 45 |
 | Verified complete | 0 |
 
 Counts are from [the individual entries](CAPABILITY_REGISTRY.yaml). Existing tests are indexed without assigning verified status. Run the baseline and reconcile exact behavior before narrowing any remaining requirement. [Next tasks](NEXT_TASKS.md) and [verification](VERIFICATION_REPORT.md) record the executable queue and evidence.
@@ -50,3 +50,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-012a.** Linux outside-checkout activation and generation passed. The scenario matrix records the observed evidence and remaining acceptance for A–L. Source revision 8060a24 passed the 184-test Linux Dart gate.
 
 **T-012b.** Verified scenario A with the activated CLI in one independent Flutter fixture on Linux.
+
+**T-005b.** `core graph`, `graph --all` and `graph --cycles` report index-scoped library dependencies and cycle evidence. Impact traversal and application-wide incremental indexing remain open.

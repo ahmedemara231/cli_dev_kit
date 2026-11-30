@@ -10,6 +10,7 @@ export 'src/contracts.dart' show ContractService;
 export 'src/core_snapshots.dart' show CoreSnapshots;
 export 'src/create_journal.dart' show CreateJournal, CreateOperation;
 export 'src/decisions.dart' show DecisionService;
+export 'src/dependency_graph.dart' show DependencyGraph;
 export 'src/features.dart' show FeatureService;
 export 'src/generation.dart' show GenerationService;
 export 'src/guidance.dart' show GuidanceService;
