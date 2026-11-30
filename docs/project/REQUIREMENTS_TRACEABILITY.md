@@ -120,3 +120,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | E22.3 | §50 | `ai_capabilities.dart`, `cli.dart`, and the T-007b report and foundation tests verify readiness, offline policy and read-only inventory output. |
 | C37.3 | §67 | `maintenance.dart` and `maintenance_test.dart` verify target ranges and provenance. The T-008e report records the actual Flutter target from a detached checkout. |
 | C41.2 | §72 | `maintenance.dart` and the isolated T-008e dependency rehearsal compare declared constraints with actual solver evidence. |
+| C42.2 | §73 | `android_upgrade_assessment.dart`, `android_upgrade_assessment_test.dart` and real offline T-008f CLI evidence cover static Android Gradle metadata for Flutter 3.50.1. |

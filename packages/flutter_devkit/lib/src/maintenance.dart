@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:path/path.dart' as p;
 import 'package:pub_semver/pub_semver.dart';
 
+import 'android_upgrade_assessment.dart';
 import 'flutter_releases.dart';
 import 'project.dart';
 import 'security.dart';
@@ -161,11 +162,14 @@ final class MaintenanceService {
             releaseArchitecture: releaseArchitecture,
             cachedVersion: sdk['flutter_version'] as String?,
           );
+    final platforms = _platforms();
     final assessments = [
       if (_includesDesignPackageDeprecation(releaseEvidence))
         _designPackageAssessment(pubspec?['dependencies']),
+      if (target == '3.50.1' &&
+          platforms.any((entry) => entry['platform'] == 'android'))
+        flutter3501AndroidAssessment(project),
     ];
-    final platforms = _platforms();
     final git = await changes();
     return {
       'status': 'partial',

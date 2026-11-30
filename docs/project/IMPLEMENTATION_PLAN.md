@@ -63,7 +63,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-008e | C37.3, C41.2, T-008d | Assess declared target constraints and rehearse target resolution and platform checks in an isolated checkout. | Local verified |
 
-| T-008f | C37/C42, T-008e | Assess static Android declarations against the pinned Flutter 3.50.1 Gradle checker. Report dynamic or missing evidence and keep execution pending. Verify Kotlin and Groovy fixtures. | Queued |
+| T-008f | C42.2, T-008e | Assess static Android declarations against the pinned Flutter 3.50.1 Gradle checker. Report dynamic or missing evidence and keep execution pending. Verify Kotlin and Groovy fixtures. | Local verified |
+
+| T-002e | C03/C14, T-002c | Add opt-in inventory of scoped local skill references, assets and scripts with deterministic ordering and explicit bounds. Verify output, path handling and default metadata-only behavior in service and CLI tests. | Queued |
 
 Cross-cutting gates are deterministic operation, authorization and recovery, protected infrastructure, evidence, compatibility and public/private boundaries. Existing code and tests determine which planned slices need further implementation.
 - T-R01 recovered core variables for custom generation under E06/E07. Schema-specific component matching remains pending.

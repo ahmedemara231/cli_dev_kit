@@ -1886,8 +1886,8 @@ capabilities:
     specification_section: 72
     status: not_started
   - id: C41.2
-    requirement: Compare project SDK constraints against a reviewed target and report dependency
-      resolution as pending until separately verified.
+    requirement: Keep the static upgrade plan’s dependency resolution status pending and verify target
+      lockfile enforcement and package resolution independently in an isolated checkout.
     specification_section: 72
     status: verified
   acceptance_criteria:
@@ -1919,28 +1919,40 @@ capabilities:
   dependencies:
   - C37
   - C43
-  status: not_started
+  status: partially_implemented
   subrequirements:
   - id: C42.1
     requirement: Apply section 73 (Native platform migration) to Native Platform Migration.
     specification_section: 73
     status: not_started
+  - id: C42.2
+    requirement: Identify reviewed Gradle and AGP risks from static Android declarations for Flutter 3.50.1
+      and distinguish unresolved metadata from runtime and native build verification.
+    specification_section: 73
+    status: verified
   acceptance_criteria:
   - Migrate enabled platform configs without losing custom settings, and verify only on available toolchains.
-  implementation_paths: []
-  commands: []
-  tests: []
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/android_upgrade_assessment.dart
+  - packages/flutter_devkit/lib/src/maintenance.dart
+  commands:
+  - upgrade flutter --to VERSION
+  tests:
+  - packages/flutter_devkit/test/android_upgrade_assessment_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
-  limitations: []
+    status: partial
+    evidence:
+    - T-008f/Android declarations
+    source_revision: T-008f
+  limitations:
+  - Covers static Gradle wrapper and AGP literals for Flutter 3.50.1. Effective plugin and toolchain
+    resolution, other versions, other native targets and migrations remain open.
   blockers:
   - BLK-03
   - BLK-07
   remaining_tasks:
   - Migrate enabled platform configs without losing custom settings, and verify only on available toolchains.
-  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+  next_action: Accumulate official target policy and supported native toolchain evidence before any migration.
 - id: C43
   name: Migration Verification and Recovery
   specification_refs:

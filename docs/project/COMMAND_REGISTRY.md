@@ -32,3 +32,4 @@ Requested commands and flags absent from the current supported grammar remain tr
 - Archive-backed `upgrade flutter` plans crossing 3.50 include a read-only Material/Cupertino import assessment when the indexed release range includes the 3.50.0 transition.
 - `ai status` reports the versioned local adapter inventory and the no-AI and offline modes. The current inventory is empty.
 - `upgrade flutter --to VERSION` checks declared Flutter and Dart ranges. The Dart result needs an exact compatible archive row or a matching SDK cache. The command does not run the dependency solver.
+- `upgrade flutter --to 3.50.1` reports static Android Gradle wrapper and AGP findings when an Android target is present. Effective configuration and builds stay pending.
