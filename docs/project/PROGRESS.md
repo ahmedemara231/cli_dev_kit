@@ -4,17 +4,17 @@ Phase 0 is captured by T-000. The existing package contains CLI and configuratio
 
 | Registry status | Count |
 | --- | ---: |
-| Partially implemented | 48 |
-| Not started | 40 |
+| Partially implemented | 49 |
+| Not started | 39 |
 | Verified complete | 0 |
 
-Capability completion is **0/88**. T-003k completed configured template link checks in phase 5. Next is T-003l in phase 2 to build on that verified catalog evidence. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified slices in later phases.
+Capability completion is **0/88**. T-003l completed effective custom template inventory in phase 2. Next is T-003m in phase 2. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified slices in later phases.
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 267 |
-| Implemented | 45 |
-| Verified | 45 |
+| Identified | 268 |
+| Implemented | 46 |
+| Verified | 46 |
 | Implemented, verification outstanding | 0 |
 | Partially implemented | 4 |
 | Remaining | 222 |
@@ -23,7 +23,7 @@ Capability completion is **0/88**. T-003k completed configured template link che
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 46 actionable slices, with 45 completed within their documented scope and one queued. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 47 actionable slices, with 46 completed within their documented scope and one queued. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -112,3 +112,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-003j.** Decision link inspection checks exact active skill manifest paths against configured or default catalog selection. It reports missing, invalid and unselected records without returning skill contents. Existing records stay readable if their link target is later replaced with a symlink.
 
 **T-003k.** Decision link inspection checks exact template file paths declared by effective custom generators. Installed profiles retain inline definitions. Project overrides can register files. Logical IDs without a matching registration stay unresolved.
+
+**T-003l.** `template list` shows configured inline sources and exact file evidence for the effective custom generator catalog. Missing and unsafe file sources yield partial output. Template validation, extraction and other sources remain open.

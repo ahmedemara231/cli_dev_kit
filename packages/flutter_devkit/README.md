@@ -27,6 +27,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `doctor`, `status`, `config show\|validate` | Inspect the toolchain or project settings. |
 | `profile list\|inspect [ID VERSION]`, `profile validate [ID VERSION]`, `profile import FILE` | Inspect, check or install local profile versions. |
 | `generator list`, `make list` | Inspect compatible generator types. |
+| `template list` | List effective custom generator template sources. Missing and invalid paths yield partial output and exit code 4. |
 | `make TYPE NAME [--var KEY=VALUE] [--journal]` | Generate from a built-in or configured Dart template. |
 | `api import FILE`, `api list`, `api operations ID`, `api diff OLD NEW` | Import and compare local OpenAPI operations. |
 | `api model CONTRACT COMPONENT NAME` | Generate a typed Dart model from a supported OpenAPI component. |

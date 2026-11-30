@@ -633,7 +633,7 @@ capabilities:
   phase: 2
   dependencies:
   - C11
-  status: not_started
+  status: partially_implemented
   subrequirements:
   - id: C12.1
     requirement: Apply section 20 (Template engine and extraction) to Template Extraction and Builder.
@@ -643,20 +643,33 @@ capabilities:
     requirement: Apply section 49 (Mandatory fallback matrix) to Template Extraction and Builder.
     specification_section: 49
     status: not_started
+  - id: C12.3
+    requirement: List effective custom generator template sources with exact file path evidence and no
+      template content, preserving the precedence of project definitions over installed profile defaults.
+    specification_section: 20
+    status: verified
   acceptance_criteria:
   - Extract safe parameterized templates with guided variables and reproducible golden outputs.
-  implementation_paths: []
-  commands: []
-  tests: []
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/generation.dart
+  - packages/flutter_devkit/lib/src/cli.dart
+  commands:
+  - template list
+  tests:
+  - packages/flutter_devkit/test/template_cli_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
-  limitations: []
+    status: partial
+    evidence:
+    - T-003l/Template inventory
+    source_revision: T-003l
+  limitations:
+  - Inventory covers effective custom generator definitions and exact local file presence. Template body
+    validation, extraction, golden verification, other catalog sources and distribution remain open.
   blockers: []
   remaining_tasks:
+  - Inspect individual effective definitions, validate source structure, and extend template registration.
   - Extract safe parameterized templates with guided variables and reproducible golden outputs.
-  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+  next_action: Add metadata inspection and source validation for exact selected generator definitions.
 - id: C13
   name: Project Intelligence
   specification_refs:

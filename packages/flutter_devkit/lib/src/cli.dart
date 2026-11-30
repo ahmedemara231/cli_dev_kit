@@ -53,6 +53,7 @@ Commands
   make list | TYPE NAME [--var KEY=VALUE]   List or run local generators
                         [--journal]        Record evidence for a generated create
   generator list                            List available generator types
+  template list                             List effective custom generator templates
   skill list [--versions]                   Discover active skills or list managed versions
   skill add SOURCE [--versioned]            Install an exact local skill bundle
   skill sync SOURCE                         Reconcile an exact local managed version
@@ -340,6 +341,31 @@ final class DevKitCli {
           throw const FormatException('Usage: devkit generator list');
         }
         return _generatorList(project);
+      case 'template':
+        _requireCount(command, 2, 'template list');
+        if (command[1] != 'list') {
+          throw const FormatException('Usage: devkit template list');
+        }
+        final templates = GenerationService(
+          project.root,
+          _effectiveConfig(project),
+        ).listCustomTemplates();
+        final data = {
+          'scope': 'effective_custom_generators',
+          'templates': templates,
+        };
+        if (templates.any(
+          (template) =>
+              !const {'configured', 'resolved'}.contains(template['status']),
+        )) {
+          return _Result.error(
+            4,
+            'partial',
+            'Some configured template files could not be resolved.',
+            data,
+          );
+        }
+        return _Result.ok(data);
       case 'skill':
         const syntax =
             'skill list [--versions] | add SOURCE [--versioned] | sync SOURCE | inspect NAME [VERSION] [--resources] | validate [NAME [VERSION]] | diff BEFORE AFTER';

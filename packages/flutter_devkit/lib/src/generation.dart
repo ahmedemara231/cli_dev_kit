@@ -46,6 +46,27 @@ final class GenerationService {
     return names.toList()..sort();
   }
 
+  /// Lists effective custom template metadata in generator name order.
+  List<Map<String, Object?>> listCustomTemplates() {
+    final generators = _custom.keys.toList()..sort();
+    final statuses = templateReferenceStatuses([
+      for (final definition in _custom.values)
+        if (definition.template case final reference?) reference,
+    ]);
+    return [
+      for (final generator in generators)
+        if (_custom[generator]!.template case final reference?)
+          {
+            'generator': generator,
+            'source': 'file',
+            'status': statuses[reference]!,
+            if (statuses[reference] != 'invalid_scope') 'path': reference,
+          }
+        else
+          {'generator': generator, 'source': 'inline', 'status': 'configured'},
+    ];
+  }
+
   /// Checks exact configured template file paths without opening the files.
   Map<String, String> templateReferenceStatuses(List<String> paths) {
     final registered = _custom.values
