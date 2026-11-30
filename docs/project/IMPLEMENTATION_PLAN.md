@@ -69,7 +69,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-002f | C03.6, T-002e | Compare two exact project-local skill copies. Report changed metadata fields, instructions and reviewed resource files without exposing contents. Verify binary resources, malformed manifests, bounded reads and protected paths. | Local verified |
 
-| T-002g | C03, C32, T-002f | Install an explicit project-local skill bundle with bounded binary copies, protected-path and conflict preflight. Verify dry-run, binary preservation, registry discovery and manifest publication ordering. | Queued |
+| T-002g | C03.7, C32, T-002f | Install an explicit project-local skill bundle with bounded binary copies, protected-path and conflict preflight. Verify dry-run, binary preservation, registry discovery and manifest publication ordering. | Local verified |
+
+| T-002h | C03, §§12/86, T-002g | Store explicit versioned local bundles in a separate catalog with exact inspection and concurrent version coexistence. Preserve active configuration and create-only protection. Verify scope, version metadata, duplicates and malformed inputs. | Queued |
 
 Cross-cutting gates are deterministic operation, authorization and recovery, protected infrastructure, evidence, compatibility and public/private boundaries. Existing code and tests determine which planned slices need further implementation.
 - T-R01 recovered core variables for custom generation under E06/E07. Schema-specific component matching remains pending.

@@ -35,3 +35,4 @@ Requested commands and flags absent from the current supported grammar remain tr
 - `upgrade flutter --to 3.50.1` reports static Android Gradle wrapper and AGP findings when an Android target is present. Effective configuration and builds stay pending.
 - `skill inspect NAME --resources` returns sorted skill-relative support paths and skipped counts. Partial inventory exits 4.
 - `skill diff BEFORE AFTER` compares exact project-local skill directories or manifests. Incomplete evidence exits 4.
+- `skill add SOURCE [--dry-run]` installs a local manifest and conventional support files. The report includes destination paths and whether configured skill discovery includes the installation.

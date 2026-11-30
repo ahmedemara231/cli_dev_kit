@@ -54,6 +54,7 @@ Commands
                         [--journal]        Record evidence for a generated create
   generator list                            List available generator types
   skill list                                Discover locally configured skills
+  skill add SOURCE                          Install an exact local skill bundle
   skill inspect NAME [--resources]          Inspect a local skill and optional support files
   skill validate [NAME]                     Validate local skill manifests
   skill diff BEFORE AFTER                   Compare exact local skill copies
@@ -276,6 +277,7 @@ final class DevKitCli {
     if (options.flag('dry-run') &&
         !(verb == 'init' ||
             verb == 'make' && command.length > 2 ||
+            verb == 'skill' && command.elementAtOrNull(1) == 'add' ||
             verb == 'api' &&
                 command.length > 1 &&
                 ['import', 'generate', 'model'].contains(command[1]) ||
@@ -335,15 +337,31 @@ final class DevKitCli {
         return _generatorList(project);
       case 'skill':
         const syntax =
-            'skill list | inspect NAME [--resources] | validate [NAME] | diff BEFORE AFTER';
-        late final guidance = GuidanceService(
-          project.root,
-          _effectiveConfig(project),
-        );
+            'skill list | add SOURCE | inspect NAME [--resources] | validate [NAME] | diff BEFORE AFTER';
+        late final config = _effectiveConfig(project);
+        late final guidance = GuidanceService(project.root, config);
         switch (command.elementAtOrNull(1)) {
           case 'list':
             _requireCount(command, 2, 'skill list');
             return _Result.ok({'skills': guidance.listSkills()});
+          case 'add':
+            _requireCount(command, 3, 'skill add SOURCE');
+            final plan = await guidance.planSkillInstall(command[2]);
+            final changes = CreateFiles(
+              project,
+              protectedPaths: _protectedPaths(config),
+            );
+            final dryRun = options.flag('dry-run');
+            final files = dryRun
+                ? changes.preflight(plan.files.keys, publishLast: plan.manifest)
+                : changes.applyBytes(plan.files, publishLast: plan.manifest);
+            return _Result.ok({
+              'skill': plan.name,
+              'manifest': plan.manifest,
+              'discoverable': plan.discoverable,
+              'dry_run': dryRun,
+              'files': files,
+            });
           case 'inspect':
             final local = (ArgParser()..addFlag('resources', negatable: false))
                 .parse(command.skip(2).toList());
@@ -1395,6 +1413,11 @@ final class DevKitCli {
     });
   }
 
+  List<String> _protectedPaths(Map<String, dynamic> config) => [
+    ...stringList(config['infrastructure_roots'], 'infrastructure_roots'),
+    ...stringList(config['protected_paths'], 'protected_paths'),
+  ];
+
   Future<_Result> _apply(
     Project project,
     Map<String, dynamic> config,
@@ -1402,10 +1425,7 @@ final class DevKitCli {
     bool dryRun, {
     bool journal = false,
   }) async {
-    final protectedPaths = [
-      ...stringList(config['infrastructure_roots'], 'infrastructure_roots'),
-      ...stringList(config['protected_paths'], 'protected_paths'),
-    ];
+    final protectedPaths = _protectedPaths(config);
     if (journal &&
         protectedPaths.any((path) {
           final key = path.toLowerCase();

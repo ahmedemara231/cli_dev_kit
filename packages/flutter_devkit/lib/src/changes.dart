@@ -13,7 +13,7 @@ final class CreateFiles {
   final Project project;
   final Set<String> _protected;
 
-  List<String> preflight(Iterable<String> paths) {
+  List<String> preflight(Iterable<String> paths, {String? publishLast}) {
     final names = <String>{};
     final parents = <String, String>{};
     final relativePaths = paths.toList()..sort();
@@ -55,6 +55,14 @@ final class CreateFiles {
         }
       }
     }
+    if (publishLast != null) {
+      if (!relativePaths.remove(publishLast)) {
+        throw const FormatException(
+          'Publication marker must be a planned file.',
+        );
+      }
+      relativePaths.add(publishLast);
+    }
     return relativePaths;
   }
 
@@ -62,8 +70,26 @@ final class CreateFiles {
   List<String> apply(
     Map<String, String> files, {
     void Function(String relative)? onCreated,
+  }) => _write(
+    preflight(files.keys),
+    (file, relative) => file.writeAsStringSync(files[relative]!, flush: true),
+    onCreated: onCreated,
+  );
+
+  /// Creates exact byte copies, publishing the discoverable marker last.
+  List<String> applyBytes(
+    Map<String, List<int>> files, {
+    required String publishLast,
+  }) => _write(
+    preflight(files.keys, publishLast: publishLast),
+    (file, relative) => file.writeAsBytesSync(files[relative]!, flush: true),
+  );
+
+  List<String> _write(
+    List<String> paths,
+    void Function(File file, String relative) write, {
+    void Function(String relative)? onCreated,
   }) {
-    final paths = preflight(files.keys);
     final created = <String>[];
     for (final relative in paths) {
       try {
@@ -72,7 +98,7 @@ final class CreateFiles {
         final file = File(project.resolve(relative));
         file.createSync(exclusive: true);
         created.add(relative);
-        file.writeAsStringSync(files[relative]!, flush: true);
+        write(file, relative);
         onCreated?.call(relative);
       } on FileSystemException catch (error) {
         throw WriteFailure(relative, created, error.osError?.message);

@@ -123,3 +123,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C42.2 | §73 | `android_upgrade_assessment.dart`, `android_upgrade_assessment_test.dart` and real offline T-008f CLI evidence cover static Android Gradle metadata for Flutter 3.50.1. |
 | C03.5 | §12 | `guidance.dart`, `guidance_test.dart` and `cli_workflow_test.dart` verify opt-in path inventory, enumeration bounds, symlink exclusion and metadata-only defaults. |
 | C03.6 | §12 | `guidance.dart`, `guidance_test.dart` and `cli_workflow_test.dart` verify exact local comparison, binary files, changed instructions and partial behavior. |
+| C03.7 | §12 | `guidance.dart`, `changes.dart` and `skill_add_cli_test.dart` verify exact local bundle capture, protection, binary writes and discovery. |

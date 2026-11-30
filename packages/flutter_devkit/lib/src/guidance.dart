@@ -49,6 +49,97 @@ class GuidanceService {
     return {...skill, 'resources': await _resourceInventory(root)};
   }
 
+  /// Captures an explicit local bundle for create-only project installation.
+  Future<
+    ({
+      String name,
+      String manifest,
+      bool discoverable,
+      Map<String, List<int>> files,
+    })
+  >
+  planSkillInstall(String source) async {
+    final sourcePath = _manifestPath(source);
+    final sourceRoot = p.posix.dirname(sourcePath);
+    final snapshot = _readSkillFrontMatter(sourcePath, captureFile: true);
+    final metadata = _skillMetadata(sourcePath, snapshot.text);
+    final name = metadata['name'] as String;
+    final destination = '.devkit/skills/$name';
+    final manifest = '$destination/SKILL.md';
+    final discoverable = _discoverableInstall(name, manifest);
+    final inventory = await _resourceInventory(sourceRoot);
+    if (inventory['status'] != 'complete') {
+      final reasons = (inventory['skipped'] as Map).keys.join(', ');
+      throw FormatException(
+        'Skill resource inventory is incomplete ($reasons).',
+      );
+    }
+    final manifestBytes = snapshot.contents!;
+    final files = <String, List<int>>{manifest: manifestBytes};
+    var remaining = _maxBundleBytes - manifestBytes.length;
+    for (final resource in inventory['files'] as List<Map<String, String>>) {
+      final path = resource['path']!;
+      final bytes = _resourceBytes(
+        '$sourceRoot/$path',
+        min(remaining, _maxComparedFileBytes),
+      );
+      if (bytes == null) {
+        throw const FormatException(
+          'A skill resource is unreadable, changed during capture, or exceeds the bundle limits.',
+        );
+      }
+      remaining -= bytes.length;
+      files['$destination/$path'] = bytes;
+    }
+    return (
+      name: name,
+      manifest: manifest,
+      discoverable: discoverable,
+      files: files,
+    );
+  }
+
+  bool _discoverableInstall(String name, String manifest) {
+    if (!config.containsKey('skills')) {
+      if (_listSkills(name: name).isNotEmpty) {
+        throw const FormatException(
+          'A skill with this name is already discoverable.',
+        );
+      }
+      return true;
+    }
+    final selected = _strings(config['skills'], 'skills').map((path) {
+      _checkRelative(path);
+      return p.posix.basename(path) == 'SKILL.md' ? path : '$path/SKILL.md';
+    }).toSet();
+    if (!selected.contains(manifest)) return false;
+    if (selected.any(
+      (path) =>
+          path != manifest &&
+          _skillDirectoryName(path) == name &&
+          _type(path) == FileSystemEntityType.file,
+    )) {
+      throw const FormatException(
+        'A skill with this name is already discoverable.',
+      );
+    }
+    return true;
+  }
+
+  Uint8List? _resourceBytes(String relative, int maximum) {
+    try {
+      if (_type(relative) != FileSystemEntityType.file) return null;
+      final input = File(_resolve(relative)).openSync();
+      try {
+        return _readStableSlice(input, 0, maximum);
+      } finally {
+        input.closeSync();
+      }
+    } on FileSystemException {
+      return null;
+    }
+  }
+
   /// Compares two exact local skill copies without emitting their contents.
   Future<Map<String, Object?>> diffSkills(String before, String after) async {
     final beforePath = _manifestPath(before);
@@ -117,7 +208,7 @@ class GuidanceService {
         old['status'] == 'complete' && next['status'] == 'complete';
     final changed = <String>[];
     final unverified = <String>[];
-    var remaining = 16 * 1024 * 1024;
+    var remaining = _maxBundleBytes;
     Digest? digest(String root, String resource) {
       final relative = '$root/$resource';
       try {
@@ -168,6 +259,7 @@ class GuidanceService {
   }
 
   static const _maxComparedFileBytes = 1024 * 1024;
+  static const _maxBundleBytes = 16 * 1024 * 1024;
 
   Future<Map<String, Object?>> _resourceInventory(String root) async {
     const kinds = {
@@ -334,9 +426,11 @@ class GuidanceService {
   static String _skillDirectoryName(String path) =>
       p.posix.basename(p.posix.dirname(path));
 
-  ({String text, Digest? bodyDigest}) _readSkillFrontMatter(
+  ({String text, Digest? bodyDigest, Uint8List? contents})
+  _readSkillFrontMatter(
     String path, {
     bool digestBody = false,
+    bool captureFile = false,
   }) {
     if (_type(path) != FileSystemEntityType.file) {
       throw FormatException('Missing regular skill manifest at $path.');
@@ -394,9 +488,13 @@ class GuidanceService {
             final prefix = _decodeSkillPrefix(bytes, offset, path);
             final lines = const LineSplitter().convert(prefix);
             if (lines.length < 3) throw missing;
+            final capture = captureFile
+                ? _captureManifest(file, bytes, offset, atEof)
+                : null;
             return (
               text: lines.sublist(1, lines.length - 1).join('\n'),
               bodyDigest: digestBody ? _digestSkillBody(file, offset) : null,
+              contents: capture,
             );
           }
           lineStart = offset + 1;
@@ -414,16 +512,8 @@ class GuidanceService {
 
   static Digest? _digestSkillBody(RandomAccessFile file, int offset) {
     try {
-      final length = file.lengthSync();
-      final remaining = length - offset;
-      if (remaining < 0 || remaining > _maxComparedFileBytes + 2) return null;
-      file.setPositionSync(offset);
-      final bytes = file.readSync(remaining);
-      if (bytes.length != remaining ||
-          file.lengthSync() != length ||
-          file.readByteSync() != -1) {
-        return null;
-      }
+      final bytes = _readStableSlice(file, offset, _maxComparedFileBytes + 2);
+      if (bytes == null) return null;
       var start = 0;
       if (bytes.firstOrNull == 0x0d) start++;
       if (start < bytes.length && bytes[start] == 0x0a) start++;
@@ -433,6 +523,45 @@ class GuidanceService {
     } on FileSystemException {
       return null;
     }
+  }
+
+  static Uint8List _captureManifest(
+    RandomAccessFile file,
+    Uint8List observed,
+    int offset,
+    bool atEof,
+  ) {
+    final bytes = _readStableSlice(file, 0, _maxComparedFileBytes);
+    const invalid = FormatException(
+      'Skill manifest exceeds the bundle limit or changed during capture.',
+    );
+    final observedLength = offset + (atEof ? 0 : 1);
+    if (bytes == null ||
+        bytes.length < observedLength ||
+        atEof && bytes.length != offset) {
+      throw invalid;
+    }
+    for (var i = 0; i < observedLength; i++) {
+      if (bytes[i] != observed[i]) throw invalid;
+    }
+    return bytes;
+  }
+
+  static Uint8List? _readStableSlice(
+    RandomAccessFile file,
+    int offset,
+    int maximum,
+  ) {
+    final length = file.lengthSync();
+    final remaining = length - offset;
+    if (remaining < 0 || remaining > maximum) return null;
+    file.setPositionSync(offset);
+    final bytes = file.readSync(remaining);
+    return bytes.length == remaining &&
+            file.lengthSync() == length &&
+            file.readByteSync() == -1
+        ? bytes
+        : null;
   }
 
   static String _decodeSkillPrefix(Uint8List bytes, int end, String path) {

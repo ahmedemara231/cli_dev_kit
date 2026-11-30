@@ -47,6 +47,8 @@ rules:
 
 Fast validation evaluates rules. Required pending rules return partial. Deep validation adds Dart parser checks and a bounded secret scan, and reports partial until resolved application analysis, behavior, and acceptance evidence are available. Run the app's analyzer, tests and applicable builds independently.
 
+Use `skill add SOURCE --dry-run` to preview installation of an explicitly selected project-relative skill directory or manifest. The command preserves bytes in `SKILL.md` and the conventional resource directories. It installs under `.devkit/skills/NAME` using create-only writes, with the manifest written last. It reads up to 1 MiB per file and 16 MiB per bundle. Explicit `skills` settings determine whether the destination is discoverable. Installation leaves those settings intact and does not execute scripts.
+
 Run `skill diff BEFORE AFTER` to compare two exact project-relative skill directories or manifest paths. The output reports changed metadata fields, whether instructions changed, and added, removed or changed support paths. It keeps contents and digests internal. If either inventory is partial, added and removed paths are withheld. Individual content reads are limited to 1 MiB, with a combined 16 MiB budget for resource comparisons. Partial evidence returns exit 4.
 
 ## Architecture decisions

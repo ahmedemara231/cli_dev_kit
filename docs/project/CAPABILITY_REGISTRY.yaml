@@ -161,10 +161,16 @@ capabilities:
       and support file differences with bounds and without exposing content.
     specification_section: 12
     status: verified
+  - id: C03.7
+    requirement: Install an exact project-local skill bundle through bounded create-only writes, preserving
+      binary support files, protected paths and configured discovery.
+    specification_section: 12
+    status: verified
   acceptance_criteria:
   - Import, validate and synchronize versioned skills with progressive loading and trusted scripts.
   implementation_paths:
   - packages/flutter_devkit/lib/src/guidance.dart
+  - packages/flutter_devkit/lib/src/changes.dart
   commands:
   - skill list
   - rule list
@@ -173,9 +179,11 @@ capabilities:
   - skill inspect NAME / skill validate [NAME]
   - skill inspect NAME --resources
   - skill diff BEFORE AFTER
+  - skill add SOURCE
   tests:
   - packages/flutter_devkit/test/guidance_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
+  - packages/flutter_devkit/test/skill_add_cli_test.dart
   verification:
     status: partial
     evidence:
@@ -183,15 +191,16 @@ capabilities:
     - T-002c/Bounded-skill-scan
     - T-002e/Skill resource inventory
     - T-002f/Skill comparison
-    source_revision: T-002f
+    - T-002g/Skill installation
+    source_revision: T-002g
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
-  - Resource inspection and comparison cover conventional local directories. Loading selected content for
-    context, trusted execution, installation and synchronization remain open.
+  - A scoped local install preserves manifest and conventional support bytes. Versioned catalog, selection,
+    synchronization, task-specific loading and trusted execution remain open.
   blockers: []
   remaining_tasks:
   - Import, validate and synchronize versioned skills with progressive loading and trusted scripts.
-  next_action: Install exact local bundles through scoped create-only writes in T-002g.
+  next_action: Add exact versioned storage and inspection in T-002h.
 - id: C04
   name: Custom Rules
   specification_refs:

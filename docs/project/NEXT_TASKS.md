@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-002g, C03/C32 (phase 1).** Implement `skill add SOURCE` for exact project-local bundles with create-only installation under `.devkit/skills`. Reuse resource inventory, byte bounds and existing protected-path preflight. Preserve binary support files and publish the manifest last. Verify dry-run, existing conflicts and explicit configured discovery. Keep unattended replacement, remote synchronization and script execution pending. T-002f passed the local gate.
+1. **T-002h, C03 (phase 1).** Extend local installation with exact versioned storage and inspection. Use validated manifest metadata for a portable managed version identifier, allow two versions to coexist without changing active configuration, and preserve T-002g byte and write safeguards. Verify malformed versions, duplicate versions, and exact configured selection. Prerequisite T-002g passed the local gate.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 
