@@ -5,6 +5,8 @@ import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
 import 'features.dart';
+import 'guidance.dart';
+import 'profiles.dart';
 import 'project.dart';
 import 'security.dart';
 
@@ -83,6 +85,9 @@ final class DecisionService {
     Map<String, _Decision> records,
   ) {
     final features = FeatureService(project);
+    late final ruleStatuses = _effectiveGuidance()?.ruleReferenceStatuses(
+      decision.links['rules']!,
+    );
     final references = <Map<String, String>>[
       for (final id in decision.document['related'] as List<String>)
         {
@@ -101,7 +106,10 @@ final class DecisionService {
             'reference': reference,
             if (entry.key == 'features')
               ...features.referenceEvidence(reference)
-            else
+            else if (entry.key == 'rules') ...{
+              'status': ruleStatuses?[reference] ?? 'unavailable_catalog',
+              'source': 'effective_rule_catalog',
+            } else
               'status': 'unsupported',
           },
     ];
@@ -111,6 +119,19 @@ final class DecisionService {
           : 'partial',
       'references': references,
     };
+  }
+
+  GuidanceService? _effectiveGuidance() {
+    try {
+      return GuidanceService(
+        project.root,
+        ProfileCatalog(project).effectiveConfig(project.config()),
+      );
+    } on FormatException {
+      return null;
+    } on FileSystemException {
+      return null;
+    }
   }
 
   /// Selects effective accepted decisions with an exact feature reference.

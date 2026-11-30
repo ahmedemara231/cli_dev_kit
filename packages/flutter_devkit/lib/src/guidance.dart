@@ -867,6 +867,40 @@ class GuidanceService {
     return rules.single.details;
   }
 
+  /// Checks exact rule references without evaluating or revealing their rules.
+  Map<String, String> ruleReferenceStatuses(List<String> ids) {
+    final results = <String, String>{};
+    final candidates = <String, List<Map<Object?, Object?>>>{};
+    for (final id in ids) {
+      if (_ruleIdPattern.hasMatch(id)) {
+        candidates[id] = [];
+      } else {
+        results[id] = 'invalid_scope';
+      }
+    }
+    if (candidates.isEmpty) return results;
+    try {
+      for (final entry in _ruleEntries()) {
+        candidates[entry['id']]?.add(entry);
+      }
+    } on FormatException {
+      return {
+        ...results,
+        for (final id in candidates.keys) id: 'invalid_record',
+      };
+    }
+    for (final entry in candidates.entries) {
+      try {
+        results[entry.key] = _parseRules(entry.value).isEmpty
+            ? 'missing'
+            : 'resolved';
+      } on FormatException {
+        results[entry.key] = 'invalid_record';
+      }
+    }
+    return results;
+  }
+
   /// Evaluates deterministic rules and reports unresolved review requirements.
   /// A naming rule with no matching source files stays pending.
   List<Map<String, Object?>> validate() => [
@@ -881,18 +915,27 @@ class GuidanceService {
     }
   }
 
-  List<_Rule> _rules({String? onlyId}) {
+  List<_Rule> _rules({String? onlyId}) => _parseRules(
+    _ruleEntries().where((entry) => onlyId == null || entry['id'] == onlyId),
+  );
+
+  Iterable<Map<Object?, Object?>> _ruleEntries() sync* {
     final entries = config.containsKey('rules')
         ? config['rules']
         : const <Object?>[];
     if (entries is! List) throw const FormatException('rules must be a list.');
+    for (final entry in entries) {
+      if (entry is! Map<Object?, Object?>) {
+        throw const FormatException('Each rule must be a mapping.');
+      }
+      yield entry;
+    }
+  }
+
+  List<_Rule> _parseRules(Iterable<Map<Object?, Object?>> entries) {
     final seen = <String>{};
     final rules = <_Rule>[];
     for (final entry in entries) {
-      if (entry is! Map) {
-        throw const FormatException('Each rule must be a mapping.');
-      }
-      if (onlyId != null && entry['id'] != onlyId) continue;
       final id = _text(entry['id'], 'rule id');
       _checkRuleId(id);
       if (!seen.add(id)) {

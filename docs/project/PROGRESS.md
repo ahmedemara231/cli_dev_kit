@@ -8,13 +8,13 @@ Phase 0 is captured by T-000. The existing package contains CLI and configuratio
 | Not started | 40 |
 | Verified complete | 0 |
 
-Capability completion is **0/88**. T-003h completed scoped feature and related ADR link checks in phase 5. Next is T-003i in phase 5. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified slices in later phases.
+Capability completion is **0/88**. T-003i completed effective rule link checks in phase 5. Next is T-003j in phase 5. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified slices in later phases.
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 264 |
-| Implemented | 42 |
-| Verified | 42 |
+| Identified | 265 |
+| Implemented | 43 |
+| Verified | 43 |
 | Implemented, verification outstanding | 0 |
 | Partially implemented | 4 |
 | Remaining | 222 |
@@ -23,7 +23,7 @@ Capability completion is **0/88**. T-003h completed scoped feature and related A
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 43 actionable slices, with 42 completed within their documented scope and one queued. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 44 actionable slices, with 43 completed within their documented scope and one queued. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -106,3 +106,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-003g.** `feature plan SCOPE NAME` combines the exact feature specification, effective accepted ADRs and their recorded rejected alternatives with pending work and verification. It preserves handoff and MCP scope and exposes recorded authority limits.
 
 **T-003h.** `decision inspect ID --verify-links` checks exact recorded feature identities and related ADR IDs. Unresolved links return partial evidence with exit 4. The decision lifecycle, default inspection and feature planning applicability continue to use the recorded decisions.
+
+**T-003i.** Decision link inspection checks exact rule IDs against the effective profile and project rule registry. It reports missing and invalid entries independently and reports an unavailable catalog when effective configuration cannot be loaded.

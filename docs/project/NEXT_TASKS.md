@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-003i, C06 and C04 (phase 5).** Extend `decision inspect ID --verify-links` to resolve exact rule IDs through the effective rule catalog used by `rule inspect`. Keep lookups read-only and return scoped, redacted evidence. Test profile defaults, project overrides, missing and invalid references, malformed records, and unchanged default inspection.
+1. **T-003j, C06 and C03 (phase 5).** Resolve exact active local `SKILL.md` paths in `decision inspect ID --verify-links`, using the same configured or default selection and manifest validation as `skill inspect`. Check missing, malformed, unselected and linked paths. Verify that inspection discloses no body or resource content, changes no files and leaves decision applicability unchanged.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

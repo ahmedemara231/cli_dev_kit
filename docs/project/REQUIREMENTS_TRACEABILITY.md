@@ -129,3 +129,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C03.10 | §12 | `guidance.dart`, `cli.dart` and `skill_sync_cli_test.dart` verify exact local sync, byte conflicts and unchanged active selection. |
 | C06.5 | §61 | `handoff.dart`, `cli.dart` and `feature_plan_cli_test.dart` verify effective feature decisions in read-only plans, with pending steps and provenance. |
 | C06.6 | §§61, 87 | `decisions.dart`, `features.dart` and `decision_cli_test.dart` verify exact local feature and related ADR link resolution, partial diagnostics and read-only behavior. |
+| C06.7 | §§61, 87 | `decisions.dart`, `guidance.dart` and `decision_cli_test.dart` verify exact effective rule lookups, local overrides, malformed records, partial evidence and metadata-only output. |

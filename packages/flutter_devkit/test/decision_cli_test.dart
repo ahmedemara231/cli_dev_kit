@@ -75,6 +75,28 @@ void main() {
       },
   };
 
+  void expectRuleEvidence(
+    Map<String, dynamic> data,
+    Map<String, String> rules,
+  ) {
+    final report = (data['decision'] as Map)['link_verification'] as Map;
+    expect(
+      report['status'],
+      rules.values.every((status) => status == 'resolved')
+          ? 'complete'
+          : 'partial',
+    );
+    expect(report['references'], [
+      for (final rule in rules.entries)
+        {
+          'kind': 'rules',
+          'reference': rule.key,
+          'status': rule.value,
+          'source': 'effective_rule_catalog',
+        },
+    ]);
+  }
+
   test('previews, records, searches and supersedes decisions', () async {
     await run(['init'], 0);
     writeManifest('initial.json', 'ADR-001');
@@ -215,7 +237,7 @@ void main() {
           ('features', 'inventory'): 'invalid_scope',
           ('features', 'catalog/broken'): 'invalid_record',
           ('features', 'catalog/uppercase'): 'missing',
-          ('rules', 'inventory_rules'): 'unsupported',
+          ('rules', 'inventory_rules'): 'missing',
           ('skills', 'inventory_skill'): 'unsupported',
           ('templates', 'inventory_template'): 'unsupported',
         },
@@ -274,5 +296,140 @@ void main() {
     skip: Platform.isWindows
         ? 'Creating symbolic links may require privileges.'
         : false,
+  );
+
+  test('verifies exact rules from the active profile and project', () async {
+    await run(['init'], 0);
+    File(p.join(root.path, 'profile.yaml')).writeAsStringSync('''
+schema_version: 1
+id: review
+version: 1.0.0
+rules:
+  - id: PROFILE-DEFAULT
+    severity: warning
+    enforcement: manual
+    description: Profile default text.
+  - id: OVERRIDE
+    severity: info
+    enforcement: manual
+    description: Inherited override text.
+''');
+    await run(['profile', 'import', 'profile.yaml'], 0);
+    File(p.join(root.path, 'devkit.yaml')).writeAsStringSync('''
+schema_version: 1
+profile: review
+profile_version: 1.0.0
+rules:
+  - id: OVERRIDE
+    severity: error
+    enforcement: manual
+    description: Project override text.
+  - id: PROJECT-ONLY
+    severity: info
+    enforcement: manual
+    description: Project-only text.
+''');
+    writeManifest(
+      'rules.json',
+      'ADR-001',
+      links: {
+        'rules': ['PROFILE-DEFAULT', 'PROJECT-ONLY', 'OVERRIDE'],
+      },
+    );
+    await run(['decision', 'add', 'rules.json'], 0);
+    final before = projectContents();
+    final overridden = await run(['rule', 'inspect', 'OVERRIDE'], 0);
+    expect(
+      (overridden['rule'] as Map)['description'],
+      'Project override text.',
+    );
+    final data = await run([
+      'decision',
+      'inspect',
+      'ADR-001',
+      '--verify-links',
+    ], 0);
+    expectRuleEvidence(data, {
+      'PROFILE-DEFAULT': 'resolved',
+      'PROJECT-ONLY': 'resolved',
+      'OVERRIDE': 'resolved',
+    });
+    expect(jsonEncode(data), isNot(contains(' text.')));
+    expect(projectContents(), before);
+  });
+
+  test(
+    'reports case mismatches and malformed or ambiguous rule matches',
+    () async {
+      await run(['init'], 0);
+      File(p.join(root.path, 'devkit.yaml')).writeAsStringSync('''
+schema_version: 1
+profile: minimal
+rules:
+  - id: EXACT
+    severity: warning
+    enforcement: manual
+  - id: BROKEN
+    severity: unsupported
+    enforcement: manual
+    description: Malformed rule text.
+  - id: DUPLICATE
+    severity: error
+    enforcement: manual
+  - id: DUPLICATE
+    severity: info
+    enforcement: manual
+''');
+      writeManifest(
+        'rules.json',
+        'ADR-001',
+        links: {
+          'rules': ['EXACT', 'exact', 'catalog/EXACT', 'BROKEN', 'DUPLICATE'],
+        },
+      );
+      await run(['decision', 'add', 'rules.json'], 0);
+      final before = projectContents();
+      final data = await run([
+        'decision',
+        'inspect',
+        'ADR-001',
+        '--verify-links',
+      ], 4);
+      expectRuleEvidence(data, {
+        'EXACT': 'resolved',
+        'exact': 'missing',
+        'catalog/EXACT': 'invalid_scope',
+        'BROKEN': 'invalid_record',
+        'DUPLICATE': 'invalid_record',
+      });
+      expect(jsonEncode(data), isNot(contains('Malformed rule text.')));
+      expect(projectContents(), before);
+    },
+  );
+
+  test(
+    'preserves default decision inspection when config cannot be loaded',
+    () async {
+      await run(['init'], 0);
+      writeManifest(
+        'rules.json',
+        'ADR-001',
+        links: {
+          'rules': ['REVIEW'],
+        },
+      );
+      await run(['decision', 'add', 'rules.json'], 0);
+      const command = ['decision', 'inspect', 'ADR-001'];
+      final original = await run(command, 0);
+      File(p.join(root.path, 'devkit.yaml'))
+          .writeAsStringSync('rules: [unclosed\n');
+      final before = projectContents();
+
+      expect(await run(command, 0), original);
+      final data = await run([...command, '--verify-links'], 4);
+      expectRuleEvidence(data, {'REVIEW': 'unavailable_catalog'});
+      expect(jsonEncode(data), isNot(contains('unclosed')));
+      expect(projectContents(), before);
+    },
   );
 }

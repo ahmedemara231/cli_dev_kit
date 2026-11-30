@@ -47,3 +47,4 @@
 - T-002j added exact, idempotent project-local skill synchronization.
 - T-003g adds read-only recorded feature planning with applicable accepted ADRs and pending evidence.
 - T-003h adds optional exact local feature and related ADR link checks to decision inspection.
+- T-003i resolves exact ADR rule links through the effective rule registry, including project overrides.

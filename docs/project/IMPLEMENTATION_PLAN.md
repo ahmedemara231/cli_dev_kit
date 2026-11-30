@@ -81,7 +81,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-003h | C06.6, T-003g | Verify exact feature and related ADR reference targets from a selected decision. Report unresolved evidence and unsupported namespaces without inferring authority. Verify missing, scoped and malformed links. | Local verified |
 
-| T-003i | C06, C04, T-003h | Resolve opt-in ADR rule links by exact ID using the effective rule catalog. Verify profile defaults, project overrides, missing and malformed records, and unchanged default inspection and rule evaluation. | Queued |
+| T-003i | C06.7, C04, T-003h | Resolve opt-in ADR rule links by exact ID using the effective rule catalog. Verify profile defaults, project overrides, missing and malformed records, and unchanged default inspection and rule evaluation. | Local verified |
+
+| T-003j | C06, C03, T-003i and T-002j | Verify exact selected local `SKILL.md` paths through the active skill catalog. Verify default and configured selection, malformed and missing files, path scope, redaction and read-only output. | Queued |
 
 Cross-cutting gates are deterministic operation, authorization and recovery, protected infrastructure, evidence, compatibility and public/private boundaries. Existing code and tests determine which planned slices need further implementation.
 - T-R01 recovered core variables for custom generation under E06/E07. Schema-specific component matching remains pending.

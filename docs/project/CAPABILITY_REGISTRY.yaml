@@ -360,11 +360,17 @@ capabilities:
       and distinguish missing, invalid and unsupported references without changing decision status.
     specification_section: 61
     status: verified
+  - id: C06.7
+    requirement: Verify exact ADR rule references through the effective rule registry and report missing,
+      invalid or unavailable evidence without exposing rule content or executing validators.
+    specification_section: 61
+    status: verified
   acceptance_criteria:
   - Persist and query decisions with lifecycle, provenance, supersession and reference links.
   implementation_paths:
   - packages/flutter_devkit/lib/src/decisions.dart
   - packages/flutter_devkit/lib/src/features.dart
+  - packages/flutter_devkit/lib/src/guidance.dart
   - packages/flutter_devkit/lib/src/handoff.dart
   - packages/flutter_devkit/lib/src/cli.dart
   commands:
@@ -383,16 +389,17 @@ capabilities:
     - T-003d/Decision-context
     - T-003g/Feature planning
     - T-003h/Decision links
-    source_revision: T-003h
+    - T-003i/Decision rule links
+    source_revision: T-003i
   limitations:
-  - Plans use exact recorded links and recorded acceptance status. Local link evidence covers feature and
-    related ADR records. Rule, skill and template evidence, authority conflicts and competing successor
+  - Plans use exact recorded links and recorded acceptance status. Local link evidence covers feature,
+    rule and related ADR records. Skill and template evidence, authority conflicts and competing successor
     serialization remain open.
   blockers: []
   remaining_tasks:
-  - Verify rule, skill and template links against the correct effective catalogs.
+  - Verify skill and template links against the correct effective catalogs.
   - Report discrepancies across authoritative sources and address competing successor serialization.
-  next_action: Verify exact rule links using the effective rule catalog.
+  next_action: Verify exact selected skill manifest paths.
 - id: C07
   name: Architecture Versioning and Migration
   specification_refs:
