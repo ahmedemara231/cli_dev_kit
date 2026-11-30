@@ -88,7 +88,11 @@ final class CoreSnapshots {
     ]..sort();
   }
 
-  Map<String, Object?> diff(String before, String after) {
+  Map<String, Object?> diff(
+    String before,
+    String after, {
+    bool includeGraph = false,
+  }) {
     final earlier = _read(before);
     final later = _read(after);
     final symbols = _compare(
@@ -122,6 +126,7 @@ final class CoreSnapshots {
         'before': earlier.findings.length,
         'after': later.findings.length,
       },
+      if (includeGraph) 'graph': _compareGraphs(earlier, later),
       'limitations': [
         'Comparison covers captured declarations and role mappings.',
         'Removed IDs can reflect analysis gaps, root changes, or a declaration move.',
@@ -160,6 +165,97 @@ final class CoreSnapshots {
     validateRelativePath(path);
     return path;
   }
+}
+
+Map<String, Object?> _compareGraphs(_Snapshot before, _Snapshot after) {
+  final earlier = before.graph;
+  final later = after.graph;
+  final earlierRoots = earlier?['roots'] as List<String>?;
+  final laterRoots = later?['roots'] as List<String>?;
+  final hasGraphs = earlier != null && later != null;
+  final comparable =
+      hasGraphs &&
+      earlierRoots?.isNotEmpty == true &&
+      _same('roots', earlierRoots, laterRoots) &&
+      before.findings.isEmpty &&
+      after.findings.isEmpty;
+  return {
+    'status': !hasGraphs
+        ? 'unavailable'
+        : comparable
+        ? 'available'
+        : 'partial',
+    'before_roots': earlierRoots,
+    'after_roots': laterRoots,
+    if (earlier != null && later != null) ...{
+      'nodes': _compareNodes(earlier, later),
+      for (final field in [
+        'edges',
+        'export_edges',
+        'outside_scope',
+        'outside_scope_exports',
+      ])
+        field: _compareEdges(
+          _rows(earlier[field], field),
+          _rows(later[field], field),
+        ),
+    },
+    'limitations': [
+      'Deltas compare captured graph evidence. Coverage can differ with configured roots or analysis findings.',
+      'Edges that move between indexed and outside-scope evidence appear in both categories.',
+      'A removed node or edge does not establish a source deletion or a runtime change.',
+    ],
+  };
+}
+
+Map<String, Object?> _compareNodes(
+  Map<String, Object?> before,
+  Map<String, Object?> after,
+) {
+  final earlier = _indexRows(before['nodes'], 'id', 'nodes');
+  final later = _indexRows(after['nodes'], 'id', 'nodes');
+  final changed = <Map<String, Object?>>[];
+  for (final id in earlier.keys.where(later.containsKey)) {
+    final oldSources = (earlier[id]!['sources'] as List<String>).toSet();
+    final newSources = (later[id]!['sources'] as List<String>).toSet();
+    final added = newSources.difference(oldSources);
+    final removed = oldSources.difference(newSources);
+    if (added.isNotEmpty || removed.isNotEmpty) {
+      changed.add({
+        'id': id,
+        'added_sources': added.toList()..sort(),
+        'removed_sources': removed.toList()..sort(),
+      });
+    }
+  }
+  return {
+    'added': [
+      for (final entry in later.entries)
+        if (!earlier.containsKey(entry.key)) entry.value,
+    ],
+    'removed': [
+      for (final entry in earlier.entries)
+        if (!later.containsKey(entry.key)) entry.value,
+    ],
+    'changed': changed,
+  };
+}
+
+Map<String, Object?> _compareEdges(List<_Row> before, List<_Row> after) {
+  (String, String) identity(_Row row) =>
+      (row['from'] as String, row['to'] as String);
+  final earlier = before.map(identity).toSet();
+  final later = after.map(identity).toSet();
+  return {
+    'added': [
+      for (final row in after)
+        if (!earlier.contains(identity(row))) row,
+    ],
+    'removed': [
+      for (final row in before)
+        if (!later.contains(identity(row))) row,
+    ],
+  };
 }
 
 typedef _Row = Map<String, Object?>;

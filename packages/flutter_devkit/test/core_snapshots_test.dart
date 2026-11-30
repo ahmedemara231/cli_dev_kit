@@ -345,8 +345,228 @@ void main() {
       expect(diff['symbols'], {'added': [], 'removed': [], 'changed': []});
       expect(diff['roles'], {'added': [], 'removed': [], 'changed': []});
       expect(diff['roots_changed'], isFalse);
+      for (final (before, after, beforeRoots, afterRoots) in [
+        ('legacy', 'current', null, ['lib/src']),
+        ('current', 'legacy', ['lib/src'], null),
+        ('legacy', 'legacy', null, null),
+      ]) {
+        final enriched = snapshots.diff(before, after, includeGraph: true);
+        final graphDiff = enriched.remove('graph') as Map;
+        expect(enriched, snapshots.diff(before, after));
+        expect(graphDiff, {
+          'status': 'unavailable',
+          'before_roots': beforeRoots,
+          'after_roots': afterRoots,
+          'limitations': isNotEmpty,
+        });
+      }
     },
   );
+
+  test('compares captured nodes, source membership, imports, and exports', () {
+    const reader = 'package:demo/src/reader.dart';
+    const stable = 'package:demo/src/stable.dart';
+    const addedA = 'package:demo/src/added_a.dart';
+    const addedZ = 'package:demo/src/added_z.dart';
+    const removedA = 'package:demo/src/removed_a.dart';
+    const removedZ = 'package:demo/src/removed_z.dart';
+    const outsideOld = 'package:vendor/old.dart';
+    const outsideNew = 'package:vendor/new.dart';
+
+    final before = save('before', {
+      ...report(symbols: [symbol(storeId)], roots: ['lib/src', 'lib/api']),
+      'library_units': [
+        unit(removedZ, 'lib/src/removed_z.dart'),
+        unit(reader, 'lib/src/reader_old_z.dart'),
+        unit(
+          reader,
+          'lib/src/reader.dart',
+          imports: [stable, removedA, outsideOld, addedZ],
+          exports: [stable, removedZ, outsideOld, addedA],
+        ),
+        unit(removedA, 'lib/src/removed_a.dart'),
+        unit(reader, 'lib/src/reader_old_a.dart'),
+        unit(
+          stable,
+          'lib/src/stable.dart',
+          imports: [removedZ],
+          exports: [removedA],
+        ),
+      ],
+    }, includeGraph: true);
+    final after = save('after', {
+      ...report(symbols: [symbol(addedId)], roots: ['lib/api', 'lib/src']),
+      'library_units': [
+        unit(reader, 'lib/src/reader_new_z.dart'),
+        unit(addedZ, 'lib/src/added_z.dart'),
+        unit(
+          stable,
+          'lib/src/stable.dart',
+          imports: [addedA],
+          exports: [addedZ],
+        ),
+        unit(addedA, 'lib/src/added_a.dart'),
+        unit(
+          reader,
+          'lib/src/reader.dart',
+          imports: [outsideNew, addedZ, removedA, stable],
+          exports: [outsideNew, addedA, removedZ, stable],
+        ),
+        unit(reader, 'lib/src/reader_new_a.dart'),
+      ],
+    }, includeGraph: true);
+    final beforeBytes = before.readAsBytesSync();
+    final afterBytes = after.readAsBytesSync();
+    final contractDiff = snapshots.diff('before', 'after');
+    expect(contractDiff, isNot(contains('graph')));
+    expect(contractDiff['before'], {
+      'id': 'before',
+      'sha256': sha256.convert(beforeBytes).toString(),
+    });
+    expect(contractDiff['after'], {
+      'id': 'after',
+      'sha256': sha256.convert(afterBytes).toString(),
+    });
+
+    final enriched = snapshots.diff('before', 'after', includeGraph: true);
+    final graph = enriched.remove('graph') as Map;
+    expect(enriched, contractDiff);
+    expect(graph['status'], 'available');
+    expect(graph['before_roots'], ['lib/api', 'lib/src']);
+    expect(graph['after_roots'], ['lib/api', 'lib/src']);
+    expect(graph['limitations'], isNotEmpty);
+    expect(graph['nodes'], {
+      'added': [
+        {
+          'id': addedA,
+          'sources': ['lib/src/added_a.dart'],
+        },
+        {
+          'id': addedZ,
+          'sources': ['lib/src/added_z.dart'],
+        },
+      ],
+      'removed': [
+        {
+          'id': removedA,
+          'sources': ['lib/src/removed_a.dart'],
+        },
+        {
+          'id': removedZ,
+          'sources': ['lib/src/removed_z.dart'],
+        },
+      ],
+      'changed': [
+        {
+          'id': reader,
+          'added_sources': [
+            'lib/src/reader_new_a.dart',
+            'lib/src/reader_new_z.dart',
+          ],
+          'removed_sources': [
+            'lib/src/reader_old_a.dart',
+            'lib/src/reader_old_z.dart',
+          ],
+        },
+      ],
+    });
+    expect(graph['edges'], {
+      'added': [
+        {'from': reader, 'to': addedZ},
+        {'from': stable, 'to': addedA},
+      ],
+      'removed': [
+        {'from': reader, 'to': removedA},
+        {'from': stable, 'to': removedZ},
+      ],
+    });
+    expect(graph['export_edges'], {
+      'added': [
+        {'from': reader, 'to': addedA},
+        {'from': stable, 'to': addedZ},
+      ],
+      'removed': [
+        {'from': reader, 'to': removedZ},
+        {'from': stable, 'to': removedA},
+      ],
+    });
+    expect(graph['outside_scope'], {
+      'added': [
+        {'from': reader, 'to': removedA},
+        {'from': reader, 'to': outsideNew},
+      ],
+      'removed': [
+        {'from': reader, 'to': addedZ},
+        {'from': reader, 'to': outsideOld},
+      ],
+    });
+    expect(graph['outside_scope_exports'], {
+      'added': [
+        {'from': reader, 'to': removedZ},
+        {'from': reader, 'to': outsideNew},
+      ],
+      'removed': [
+        {'from': reader, 'to': addedA},
+        {'from': reader, 'to': outsideOld},
+      ],
+    });
+    expect(before.readAsBytesSync(), beforeBytes);
+    expect(after.readAsBytesSync(), afterBytes);
+  });
+
+  test('retains observed graph deltas across findings and scope gaps', () {
+    const library = 'package:demo/src/store.dart';
+    const source = 'lib/src/store.dart';
+    const marker = 'unshared_graph_finding';
+    save('complete', {...report(), 'library_units': []}, includeGraph: true);
+    save('with_findings', {
+      ...report(
+        findings: [
+          {'source': '/private/$marker.dart', 'status': 'analysis_errors'},
+        ],
+      ),
+      'library_units': [unit(library, source)],
+    }, includeGraph: true);
+    save('broader', {
+      ...report(roots: ['lib']),
+      'library_units': [unit(library, source)],
+    }, includeGraph: true);
+    save('empty', {
+      ...report(roots: []),
+      'library_units': [],
+    }, includeGraph: true);
+
+    for (final (after, roots, findings) in [
+      ('with_findings', ['lib/src'], 1),
+      ('broader', ['lib'], 0),
+    ]) {
+      final diff = snapshots.diff('complete', after, includeGraph: true);
+      expect(diff['finding_counts'], {'before': 0, 'after': findings});
+      expect(diff.toString(), isNot(contains(marker)));
+      final graph = diff['graph'] as Map;
+      expect(graph['status'], 'partial');
+      expect(graph['before_roots'], ['lib/src']);
+      expect(graph['after_roots'], roots);
+      expect(graph['limitations'], isNotEmpty);
+      expect(graph['nodes'], {
+        'added': [
+          {
+            'id': library,
+            'sources': [source],
+          },
+        ],
+        'removed': [],
+        'changed': [],
+      });
+    }
+
+    final empty =
+        snapshots.diff('empty', 'empty', includeGraph: true)['graph'] as Map;
+    expect(empty['status'], 'partial');
+    expect(empty['before_roots'], isEmpty);
+    expect(empty['after_roots'], isEmpty);
+    expect(empty['nodes'], {'added': [], 'removed': [], 'changed': []});
+  });
 
   test('reports partial evidence when the captured graph has findings', () {
     const findings = [

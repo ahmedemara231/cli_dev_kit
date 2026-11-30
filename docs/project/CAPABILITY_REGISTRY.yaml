@@ -849,6 +849,11 @@ capabilities:
     requirement: Compare captured library graphs by node membership, source paths and import and export
       edges, with explicit coverage and scope limitations.
     specification_section: 25
+    status: verified
+  - id: C13.7
+    requirement: Report bounded content fingerprints and removal evidence for configured Dart sources
+      on exact local Git changed paths for incremental refresh.
+    specification_section: 25
     status: not_started
   acceptance_criteria:
   - Incrementally index resolved project entities with staleness, provenance and query support.
@@ -861,6 +866,7 @@ capabilities:
   - core index ID --include-graph
   - core graph --snapshot ID
   - core graph --snapshot ID --check-current
+  - core diff OLD NEW --include-graph
   tests:
   - packages/flutter_devkit/test/core_snapshots_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
@@ -871,7 +877,8 @@ capabilities:
     - T-005k/Versioned graph snapshots
     - T-005l/Graph snapshot Git provenance
     - T-005o/Snapshot current Git check
-    source_revision: T-005o
+    - T-005p/Captured graph comparison
+    source_revision: T-005p
   limitations:
   - Graph snapshots cover configured resolved units and observed local Git state. Incremental invalidation,
     tooling-input freshness and application-wide project entity queries remain open.
@@ -880,7 +887,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Incrementally index resolved project entities with staleness, provenance and query support.
-  next_action: Report deterministic graph deltas between two exact captured snapshots.
+  next_action: Report bounded source fingerprints for changed-only index refresh candidates.
 - id: C14
   name: Smart Context
   specification_refs:

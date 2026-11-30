@@ -74,3 +74,5 @@ Requested commands and flags absent from the current supported grammar remain tr
 - `impact --git-diff --include-declarations` adds public declaration candidates on exact current changed paths. It reports indexed empty files, partial coverage, and unavailable Git evidence separately.
 
 - `core graph --snapshot ID --check-current` compares captured clean Git provenance to the current scoped observation. The stored graph remains available for inspection when the Git comparison yields exit 4.
+
+- `core diff OLD NEW --include-graph` attaches node, source membership, import and export deltas. Scope differences, findings and missing graph snapshots produce exit 4 with the contract comparison intact.

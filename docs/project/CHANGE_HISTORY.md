@@ -81,3 +81,4 @@
 - T-005m adds opt-in historical Git impact for removed and renamed sources.
 - T-005n adds opt-in indexed public declaration candidates on exact current changed paths.
 - T-005o adds an opt-in current Git observation when inspecting captured core graphs.
+- T-005p adds opt-in node, source and edge deltas to captured core graph comparisons.

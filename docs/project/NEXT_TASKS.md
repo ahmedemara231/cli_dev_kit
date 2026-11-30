@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005p, C13.6 (phase 4).** Compare two exact captured library graphs on request. Report node membership, source path and import and export edge deltas. Verify deterministic ordering, captured scope and partial coverage, legacy snapshots and unchanged default contract diffs.
+1. **T-005q, C13.7 (phase 4).** Add read-only `index --changed-only` evidence for incremental refresh. Use exact local Git paths in configured Dart scope, bounded fingerprints for current files and explicit removal, unsafe and unavailable evidence. Preserve source files and Git state.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

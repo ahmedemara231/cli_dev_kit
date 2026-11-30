@@ -80,6 +80,11 @@ clean revision match, uncommitted changes, a different HEAD, and unavailable
 evidence. The command reads the saved graph and checks Git. Ignored files and
 analyzer inputs remain outside that comparison.
 
+Add `--include-graph` to `core diff OLD NEW` to compare captured library nodes,
+source membership, imports, and exports alongside the contract diff. Indexed
+and outside-scope edges have separate deltas. Differences in capture scope or
+analysis findings yield partial graph evidence.
+
 ## No-AI Flutter workflow
 
 The synthetic OpenAPI fixture contains a reviewed projection for a GET list and a separate JSON request schema for a form. Copy [contract.yaml](integration_test/fixtures/openapi/contract.yaml) to the root of an existing Flutter project, then run:

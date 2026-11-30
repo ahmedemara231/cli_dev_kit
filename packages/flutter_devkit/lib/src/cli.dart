@@ -90,7 +90,8 @@ Commands
   architecture discover                     Report observed architecture evidence
   core find SYMBOL                          Find contracts by exact symbol name
   core index ID [--include-graph]            Save a core snapshot with optional graph evidence
-  core snapshots | diff OLD NEW             List and compare immutable core snapshots
+  core snapshots | diff OLD NEW [--include-graph]
+                                           List and compare immutable core snapshots
   core graph [--snapshot ID [--check-current]]
                                            Inspect live or captured scoped library dependencies
   graph --all | --cycles                    Inspect scoped dependency graph or cycles
@@ -1433,9 +1434,25 @@ final class DevKitCli {
         _requireCount(arguments, 1, 'core snapshots');
         return _Result.ok({'ids': snapshots.list()});
       case 'diff':
-        _effectiveConfig(project);
-        _requireCount(arguments, 3, 'core diff OLD NEW');
-        return _Result.ok(snapshots.diff(arguments[1], arguments[2]));
+        final local = (ArgParser()..addFlag('include-graph', negatable: false))
+            .parse(arguments.skip(1).toList());
+        _requireCount(local.rest, 2, 'core diff OLD NEW [--include-graph]');
+        final includeGraph = local.flag('include-graph');
+        if (!includeGraph) _effectiveConfig(project);
+        final report = snapshots.diff(
+          local.rest[0],
+          local.rest[1],
+          includeGraph: includeGraph,
+        );
+        final graph = report['graph'] as Map<String, Object?>?;
+        return graph == null || graph['status'] == 'available'
+            ? _Result.ok(report)
+            : _Result.error(
+                4,
+                'partial',
+                'Some captured graph comparison evidence is unavailable.',
+                report,
+              );
       case 'discover':
       case 'validate':
         _requireCount(arguments, 1, syntax);

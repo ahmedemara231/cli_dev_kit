@@ -594,6 +594,7 @@ dependencies:
     expect((legacy['snapshot'] as Map)['schema_version'], 1);
     final diff = await cli(['core', 'diff', 'contracts_v1', 'graph_v2'], 0);
     expect((diff['symbols'] as Map)['changed'], isEmpty);
+    expect(diff, isNot(contains('graph')));
 
     write('devkit.yaml', 'profile: [broken');
     final historical = await cli([
@@ -610,6 +611,31 @@ dependencies:
     });
     expect(historical['nodes'], graph['nodes']);
     expect(historical['outside_scope'], graph['outside_scope']);
+
+    final legacyDiff = await cli([
+      'core',
+      'diff',
+      'contracts_v1',
+      'graph_v2',
+      '--include-graph',
+    ], 4);
+    final legacyGraphDiff = legacyDiff.remove('graph') as Map;
+    expect(legacyGraphDiff['status'], 'unavailable');
+    expect(legacyDiff, diff);
+
+    final capturedDiff = await cli([
+      'core',
+      'diff',
+      'graph_v2',
+      'graph_v2',
+      '--include-graph',
+    ], 0);
+    final graphDiff = capturedDiff['graph'] as Map;
+    expect(graphDiff['status'], 'available');
+    expect(graphDiff['before_roots'], ['lib/core']);
+    expect(graphDiff['nodes'], {'added': [], 'removed': [], 'changed': []});
+    expect(graphDiff['outside_scope'], {'added': [], 'removed': []});
+    expect(snapshotFile.existsSync(), isTrue);
   });
 
   test(

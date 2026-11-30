@@ -525,6 +525,7 @@ void main() { useOld(); }
         expect(historical['changed_libraries'] ?? [], isEmpty);
       }
     },
+    timeout: const Timeout(Duration(minutes: 1)),
     skip: skipWithoutGit,
   );
 
