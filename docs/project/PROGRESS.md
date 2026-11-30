@@ -8,13 +8,13 @@ Phase 0 is captured by T-000. The existing package contains CLI and configuratio
 | Not started | 39 |
 | Verified complete | 0 |
 
-Capability completion is **0/88**. T-003x completed exact managed rule selection in phase 1. Next is T-003y in phase 1, rule provenance reporting. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified later slices.
+Capability completion is **0/88**. T-003y completed managed rule provenance in phase 1. Next is T-003z in phase 1, deterministic import validation. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified later slices.
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 280 |
-| Implemented | 58 |
-| Verified | 58 |
+| Identified | 281 |
+| Implemented | 59 |
+| Verified | 59 |
 | Implemented, verification outstanding | 0 |
 | Partially implemented | 4 |
 | Remaining | 222 |
@@ -23,7 +23,7 @@ Capability completion is **0/88**. T-003x completed exact managed rule selection
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 59 actionable slices, with 58 completed within their documented scope and one queued. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 60 actionable slices, with 59 completed within their documented scope and one queued. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -138,3 +138,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-003w.** Exact inspection validates one managed rule record. Bounded inventory lists metadata and reports malformed, mismatched and unsafe entries with redacted partial results.
 
 **T-003x.** Project rule pins activate exact stored definitions in the existing evaluator. Pins override matching profile defaults, conflict with same-ID project inline definitions, and can be supplied later through a guarded install.
+
+**T-003y.** Active rule reports and resolved ADR rule links now include the precise version and manifest path for an explicitly selected managed rule.

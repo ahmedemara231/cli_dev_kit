@@ -491,6 +491,12 @@ final class DevKitCli {
             throw const FormatException('Usage: devkit $syntax');
         }
       case 'rule':
+        late final ruleConfig = _effectiveConfig(project);
+        late final guidance = GuidanceService(project.root, ruleConfig);
+        Map<String, Object?> withProvenance(Map<String, Object?> rule) => {
+          ...rule,
+          ...RuleCatalog.activeProvenance(ruleConfig, rule['id'] as String),
+        };
         switch (command.elementAtOrNull(1)) {
           case 'add':
             _requireCount(command, 3, 'rule add FILE');
@@ -518,10 +524,9 @@ final class DevKitCli {
                   : _Result.ok(inventory);
             }
             return _Result.ok({
-              'rules': GuidanceService(
-                project.root,
-                _effectiveConfig(project),
-              ).listRules(),
+              'rules': [
+                for (final rule in guidance.listRules()) withProvenance(rule),
+              ],
             });
           case 'inspect':
             if (command.length == 4) {
@@ -531,18 +536,15 @@ final class DevKitCli {
             }
             _requireCount(command, 3, 'rule inspect ID [VERSION]');
             return _Result.ok({
-              'rule': GuidanceService(
-                project.root,
-                _effectiveConfig(project),
-              ).inspectRule(command[2]),
+              'rule': withProvenance(guidance.inspectRule(command[2])),
             });
           case 'explain':
             _requireCount(command, 3, 'rule explain ID');
-            final report = GuidanceService(
-              project.root,
-              _effectiveConfig(project),
-            ).explainRule(command[2]);
-            final rule = report['rule'] as Map<String, Object?>;
+            final explanation = guidance.explainRule(command[2]);
+            final rule = withProvenance(
+              explanation['rule'] as Map<String, Object?>,
+            );
+            final report = {...explanation, 'rule': rule};
             if (rule['severity'] != 'error') return _Result.ok(report);
             return switch (report['evaluation']) {
               'failed' => _Result.error(

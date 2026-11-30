@@ -44,6 +44,8 @@ Use `rule inspect ID VERSION` to read one exact managed record. `rule list --ver
 
 Set `rule_versions` in `devkit.yaml` to activate an installed version by exact ID and version. A pin overrides a profile's matching rule. An inline project rule with the same ID produces a configuration conflict. An existing pin can be repaired by installing its selected version.
 
+Active rule listings, inspection and explanation include the selected managed rule's exact `version` and project-relative `path`. Opt-in ADR link verification includes the same provenance for a resolved managed rule.
+
 ```yaml
 rule_versions:
   Require-Feature-Tests: 1.2.0

@@ -9,6 +9,7 @@ import 'generation.dart';
 import 'guidance.dart';
 import 'profiles.dart';
 import 'project.dart';
+import 'rule_catalog.dart';
 import 'security.dart';
 
 /// Plans append-only imports and queries project-local architecture decisions.
@@ -121,6 +122,8 @@ final class DecisionService {
             else if (entry.key == 'rules') ...{
               'status': ruleStatuses?[reference] ?? 'unavailable_catalog',
               'source': 'effective_rule_catalog',
+              if (ruleStatuses?[reference] == 'resolved')
+                ...RuleCatalog.activeProvenance(config!, reference),
             } else if (entry.key == 'skills') ...{
               'status': skillStatuses?[reference] ?? 'unavailable_catalog',
               'source': 'active_skill_catalog',

@@ -267,6 +267,11 @@ capabilities:
       override precedence, conflict evidence and missing-version recovery.
     specification_section: 86
     status: verified
+  - id: C04.8
+    requirement: Report an active managed rule's exact version and verified manifest path in rule definitions
+      and opt-in ADR link evidence.
+    specification_section: 13
+    status: verified
   acceptance_criteria:
   - Enforce versioned scoped deterministic, semantic, behavioral and manual rules with evidence.
   implementation_paths:
@@ -296,14 +301,15 @@ capabilities:
     - T-003v/Versioned rule installation
     - T-003w/Managed rule inspection and inventory
     - T-003x/Managed rule activation
-    source_revision: T-003x
+    - T-003y/Active rule provenance
+    source_revision: T-003y
   limitations:
-  - Exact managed versions can be selected through project settings. Active managed provenance reporting,
-    broader validators and review evidence ingestion remain open.
+  - Exact managed versions can be selected through project settings with inspection and decision link
+    provenance. Broader validators and review evidence ingestion remain open.
   blockers: []
   remaining_tasks:
   - Enforce versioned scoped deterministic, semantic, behavioral and manual rules with evidence.
-  next_action: Report resolved managed version provenance in active rule and ADR evidence.
+  next_action: Add deterministic import validation through the shared evaluator.
 - id: C05
   name: Architecture Discovery
   specification_refs:

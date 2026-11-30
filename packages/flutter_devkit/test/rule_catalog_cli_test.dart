@@ -67,6 +67,15 @@ void main() {
     'path': catalogPath(ruleId, label),
   };
 
+  Map<String, Object?> selectedRule(
+    Map<String, Object?> definition,
+    String label,
+  ) => {
+    ...definition,
+    'version': label,
+    'path': catalogPath(definition['id'] as String, label),
+  };
+
   test('persists exact versions without changing the effective rule', () async {
     file('devkit.yaml').writeAsStringSync('''
 schema_version: 1
@@ -322,10 +331,17 @@ rules:
 ''');
       await run(['profile', 'import', 'profile.yaml'], 0);
       final config = file('devkit.yaml');
+      const inlineId = 'PROJECT-INLINE';
+      const inline = {
+        'id': inlineId,
+        'severity': 'info',
+        'enforcement': 'manual',
+      };
       const settings = {
         'schema_version': 1,
         'profile': 'review',
         'profile_version': '1.0.0',
+        'rules': [inline],
       };
       config.writeAsStringSync(jsonEncode(settings));
       final candidate = file('candidate.yaml')
@@ -339,6 +355,21 @@ rules:
       };
       candidate.writeAsStringSync(jsonEncode({...manifest, 'rule': pinOnly}));
       await run(add, 0);
+      const alternateVersion = '2.0.0';
+      final alternate = <String, Object?>{
+        ...rule,
+        'config': {
+          'paths': ['lib/alternate.dart'],
+        },
+      };
+      candidate.writeAsStringSync(
+        jsonEncode({
+          ...manifest,
+          'version': alternateVersion,
+          'rule': alternate,
+        }),
+      );
+      await run(add, 0);
       final managedInventory = (await run([
         'rule',
         'list',
@@ -347,6 +378,13 @@ rules:
 
       final inherited = (await run(['rule', 'inspect', id], 0))['data'] as Map;
       expect(inherited['rule'], containsPair('description', 'Profile review.'));
+      expect(
+        (inherited['rule'] as Map).keys,
+        isNot(contains(anyOf('version', 'path'))),
+      );
+      expect((await run(['rule', 'inspect', inlineId], 0))['data'], {
+        'rule': inline,
+      });
       await run(['rule', 'inspect', pinOnlyId], 2);
       file('decision.json').writeAsStringSync(
         jsonEncode({
@@ -360,24 +398,37 @@ rules:
           'rationale': 'The project selects relevant rules explicitly.',
           'alternatives': ['Review all local manifests.'],
           'links': {
-            'rules': [id, pinOnlyId],
+            'rules': [id, pinOnlyId, inlineId],
           },
         }),
       );
       await run(['decision', 'add', 'decision.json'], 0);
       const verify = ['decision', 'inspect', 'ADR-001', '--verify-links'];
-      Map<String, dynamic> linkStatuses(Map<String, dynamic> response) {
+      Map<String, Map> links(Map<String, dynamic> response) {
         final decision = (response['data'] as Map)['decision'] as Map;
         final verification = decision['link_verification'] as Map;
         return {
           for (final link in (verification['references'] as List).cast<Map>())
-            link['reference'] as String: link['status'],
+            link['reference'] as String: link,
         };
       }
 
-      expect(linkStatuses(await run(verify, 4)), {
-        id: 'resolved',
-        pinOnlyId: 'missing',
+      Map<String, String> link(String ruleId, String status, {String? label}) =>
+          {
+            'kind': 'rules',
+            'reference': ruleId,
+            'status': status,
+            'source': 'effective_rule_catalog',
+            if (label != null) ...{
+              'version': label,
+              'path': catalogPath(ruleId, label),
+            },
+          };
+
+      expect(links(await run(verify, 4)), {
+        id: link(id, 'resolved'),
+        pinOnlyId: link(pinOnlyId, 'missing'),
+        inlineId: link(inlineId, 'resolved'),
       });
 
       config.writeAsStringSync(jsonEncode({...settings, 'rule_versions': {}}));
@@ -389,23 +440,42 @@ rules:
         }),
       );
       final pinned = snapshot();
-      expect((await run(['rule', 'inspect', id], 0))['data'], {'rule': rule});
+      final exact =
+          (await run(['rule', 'inspect', id, version], 0))['data'] as Map;
+      final chosen = selectedRule(rule, version);
+      expect(chosen, {
+        ...(exact['rule'] as Map),
+        'version': exact['version'],
+        'path': exact['path'],
+      });
+      expect((await run(['rule', 'inspect', id], 0))['data'], {'rule': chosen});
       final effective = (await run(['rule', 'list'], 0))['data'] as Map;
       expect(
-        (effective['rules'] as List).map((item) => (item as Map)['id']),
-        unorderedEquals([id, pinOnlyId, 'PROFILE-DEFAULT']),
+        (effective['rules'] as List),
+        unorderedEquals([
+          chosen,
+          selectedRule(pinOnly, version),
+          inline,
+          {
+            'id': 'PROFILE-DEFAULT',
+            'severity': 'info',
+            'enforcement': 'semantic',
+          },
+        ]),
       );
       final explained = (await run(['rule', 'explain', id], 3))['data'] as Map;
       expect(explained['evaluation'], 'failed');
+      expect(explained['rule'], chosen);
       expect(
         (explained['findings'] as List).single,
         containsPair('path', 'lib/required.dart'),
       );
       final failed = (await run(['rule', 'validate'], 3))['data'] as Map;
       expect(failed['findings'], contains(containsPair('id', id)));
-      expect(linkStatuses(await run(verify, 0)), {
-        id: 'resolved',
-        pinOnlyId: 'resolved',
+      expect(links(await run(verify, 0)), {
+        id: link(id, 'resolved', label: version),
+        pinOnlyId: link(pinOnlyId, 'resolved', label: version),
+        inlineId: link(inlineId, 'resolved'),
       });
       expect(
         (await run(['rule', 'list', '--versions'], 0))['data'],
@@ -419,6 +489,40 @@ rules:
       final withEvidence = snapshot();
       await run(['rule', 'validate'], 0);
       expect(snapshot(), withEvidence);
+
+      config.writeAsStringSync(
+        jsonEncode({
+          ...settings,
+          'rule_versions': {id: alternateVersion, pinOnlyId: version},
+        }),
+      );
+      final changedPin = snapshot();
+      final newDefinition = selectedRule(alternate, alternateVersion);
+      expect((await run(['rule', 'inspect', id], 0))['data'], {
+        'rule': newDefinition,
+      });
+      final changed = (await run(['rule', 'explain', id], 3))['data'] as Map;
+      expect(changed['rule'], newDefinition);
+      expect(
+        (changed['findings'] as List).single,
+        containsPair('path', 'lib/alternate.dart'),
+      );
+      expect(
+        links(await run(verify, 0))[id],
+        link(id, 'resolved', label: alternateVersion),
+      );
+      expect(snapshot(), changedPin);
+
+      config.writeAsStringSync(
+        jsonEncode({
+          ...settings,
+          'rule_versions': {id: '3.0.0'},
+        }),
+      );
+      final missingPin = snapshot();
+      await run(['rule', 'inspect', id], 2);
+      expect(links(await run(verify, 4))[id], link(id, 'unavailable_catalog'));
+      expect(snapshot(), missingPin);
     },
   );
 
@@ -437,7 +541,9 @@ rules:
       await run(['rule', 'inspect', id], 2);
       await run(add, 0);
       expect(config.readAsStringSync(), selected);
-      expect((await run(['rule', 'inspect', id], 0))['data'], {'rule': rule});
+      expect((await run(['rule', 'inspect', id], 0))['data'], {
+        'rule': selectedRule(rule, version),
+      });
       final inventory = (await run(['rule', 'list', '--versions'], 0))['data'];
       for (final choice in <Map<String, Object?>>[
         {'rule_versions': null},

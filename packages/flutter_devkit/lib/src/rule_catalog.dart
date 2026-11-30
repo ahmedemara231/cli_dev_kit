@@ -265,6 +265,18 @@ final class RuleCatalog {
     record['version'] as String,
   );
 
+  /// Reports the identity of a managed pin from a resolved effective config.
+  static Map<String, String> activeProvenance(
+    Map<String, dynamic> effectiveConfig,
+    String id,
+  ) {
+    final pins = effectiveConfig['rule_versions'];
+    final version = pins is Map<String, dynamic> ? pins[id] : null;
+    return version is String
+        ? {'version': version, 'path': _recordPath(id, version)}
+        : const {};
+  }
+
   static String _recordPath(String id, String version) {
     final key = sha256.convert(utf8.encode(jsonEncode([id, version])));
     return '$_directory/$key.yaml';
