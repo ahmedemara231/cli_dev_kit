@@ -257,7 +257,7 @@ capabilities:
   phase: 5
   dependencies:
   - C01
-  status: not_started
+  status: partially_implemented
   subrequirements:
   - id: C06.1
     requirement: Apply section 61 (Architecture decision records) to Architecture Decision Records.
@@ -267,20 +267,31 @@ capabilities:
     requirement: Apply section 87 (Sources of truth and conflicts) to Architecture Decision Records.
     specification_section: 87
     status: not_started
+  - id: C06.3
+    requirement: Record immutable project-local ADR versions and query effective status, supersession and rationale.
+    specification_section: 61
+    status: verified
   acceptance_criteria:
   - Persist and query decisions with lifecycle, provenance, supersession and reference links.
-  implementation_paths: []
-  commands: []
-  tests: []
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/decisions.dart
+  - packages/flutter_devkit/lib/src/cli.dart
+  commands:
+  - decision add | list | search | inspect
+  tests:
+  - packages/flutter_devkit/test/decisions_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
-  limitations: []
+    status: partial
+    evidence:
+    - T-003a/Decision-records
+    source_revision: T-003a checkpoint
+  limitations:
+  - Concurrent writes can create contested successors, which queries report. Feature planning and link authority
+    remain unimplemented.
   blockers: []
   remaining_tasks:
   - Persist and query decisions with lifecycle, provenance, supersession and reference links.
-  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+  next_action: Serialize competing successor writes and load applicable accepted ADRs during feature planning.
 - id: C07
   name: Architecture Versioning and Migration
   specification_refs:

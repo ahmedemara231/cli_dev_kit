@@ -11,3 +11,7 @@ Accepted from §§3, 6, 11, 16 and 34. The universal CLI owns deterministic serv
 ## ADR-003 — Scoped public GitHub continuation
 
 Owner approved publishing the full specification and owner execution instructions to `codex/flutter-devkit` on the existing public repository. Use that branch and PR #1 for ongoing implementation checkpoints. The approval applies to these project documents. Conditional private input remains subject to its own authorization. Package publishing requires separate approval. This implements Appendix A and the owner’s release boundaries.
+
+## ADR-004 — Append-only project decision records
+
+Accepted for C06. Store normalized versioned local decisions by stable ID. Preserve the original record when a later accepted record explicitly supersedes it. Derive effective status from validated history. The history can report a conflict when concurrent or external writes introduce competing successors. Link metadata records the author's references. Authority checks and integration into feature context remain open.

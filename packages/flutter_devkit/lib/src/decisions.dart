@@ -1,0 +1,390 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:yaml/yaml.dart';
+
+import 'project.dart';
+import 'security.dart';
+
+/// Plans append-only imports and queries project-local architecture decisions.
+final class DecisionService {
+  DecisionService(this.project);
+
+  final Project project;
+
+  static const _directory = '.devkit/decisions';
+  // Match the shared readYamlObject size limit for stored documents.
+  static const _maxDocumentBytes = 16 * 1024 * 1024;
+
+  /// Returns the normalized create-only file plan for a version 1 manifest.
+  Map<String, String> add(String relativeSource) {
+    final decision = _read(relativeSource);
+    final decisions = _stored();
+    if (decisions.containsKey(decision.id)) {
+      throw FormatException('Decision ${decision.id} already exists.');
+    }
+    project.resolve(decision.path);
+    decisions[decision.id] = decision;
+    _supersession(decisions);
+    final content =
+        '${const JsonEncoder.withIndent('  ').convert(decision.document)}\n';
+    if (content.length > _maxDocumentBytes ||
+        utf8.encode(content).length > _maxDocumentBytes) {
+      throw const FormatException(
+        'Normalized ADR exceeds the document size limit.',
+      );
+    }
+    return {decision.path: content};
+  }
+
+  /// Lists decision metadata in ascending ID order.
+  List<Map<String, Object?>> list() {
+    final decisions = _stored();
+    final successors = _supersession(decisions);
+    return [
+      for (final decision in decisions.values)
+        decision.summary(successors[decision.id]),
+    ];
+  }
+
+  /// Finds case-insensitive literal matches in decision text and references.
+  List<Map<String, Object?>> search(String query) {
+    final term = query.trim().toLowerCase();
+    if (term.isEmpty) {
+      throw const FormatException('Decision search requires a nonempty query.');
+    }
+    final decisions = _stored();
+    final successors = _supersession(decisions);
+    return [
+      for (final decision in decisions.values)
+        if (decision.matches(term, successors[decision.id]))
+          decision.summary(successors[decision.id]),
+    ];
+  }
+
+  /// Reads a decision and its effective lifecycle status.
+  Map<String, Object?> inspect(String id) {
+    _Decision.checkId(id, 'Decision ID');
+    final decisions = _stored();
+    final decision = decisions[id];
+    if (decision == null) throw FormatException('Decision $id was not found.');
+    final successors = _supersession(decisions);
+    return {...decision.document, ...decision.summary(successors[id])};
+  }
+
+  Map<String, _Decision> _stored() {
+    final directory = project.resolve(_directory);
+    switch (FileSystemEntity.typeSync(directory, followLinks: false)) {
+      case FileSystemEntityType.notFound:
+        return {};
+      case FileSystemEntityType.directory:
+        break;
+      default:
+        throw const FormatException('Expected an ADR manifest directory.');
+    }
+    final manifests =
+        Directory(directory)
+            .listSync(followLinks: false)
+            .map((entry) => p.basename(entry.path))
+            .where(
+              (name) => const {
+                '.yaml',
+                '.yml',
+              }.contains(p.extension(name).toLowerCase()),
+            )
+            .toList()
+          ..sort((first, second) {
+            final width = first.length.compareTo(second.length);
+            return width == 0 ? first.compareTo(second) : width;
+          });
+    return {
+      for (final name in manifests)
+        _Decision.checkId(p.basenameWithoutExtension(name), 'ADR filename'):
+            _readManifest(name),
+    };
+  }
+
+  _Decision _readManifest(String name) {
+    if (!name.endsWith('.yaml')) {
+      throw const FormatException(
+        'ADR filenames must use the .yaml extension.',
+      );
+    }
+    final path = '$_directory/$name';
+    final decision = _read(path);
+    if (decision.path != path) {
+      throw FormatException('Stored decision ID must match its path: $path.');
+    }
+    return decision;
+  }
+
+  _Decision _read(String relativePath) {
+    _Decision.text(relativePath, 'ADR source path');
+    final source = project.resolve(relativePath);
+    try {
+      final document = readYamlObject(File(source));
+      _checkExpandedText(document);
+      return _Decision.parse(project, document);
+    } on YamlException {
+      throw FormatException('Invalid ADR YAML in $relativePath.');
+    } on FormatException catch (error) {
+      throw FormatException('${error.message} (in $relativePath)');
+    }
+  }
+
+  static void _checkExpandedText(Map<String, dynamic> document) {
+    // YAML aliases can repeat a large string without taking more source bytes.
+    var remaining = _maxDocumentBytes;
+    void count(Object? value) {
+      switch (value) {
+        case String():
+          remaining -= value.length;
+          if (remaining < 0) {
+            throw const FormatException(
+              'Expanded ADR text exceeds the document size limit.',
+            );
+          }
+        case Map():
+          for (final entry in value.entries) {
+            count(entry.key);
+            count(entry.value);
+          }
+        case List():
+          for (final item in value) {
+            count(item);
+          }
+      }
+    }
+
+    count(document);
+  }
+
+  static Map<String, String> _supersession(Map<String, _Decision> decisions) {
+    final successors = <String, String>{};
+    for (final decision in decisions.values) {
+      for (final priorId in decision.supersedes) {
+        final prior = decisions[priorId];
+        if (prior == null || prior.status != 'accepted') {
+          throw FormatException(
+            '${decision.id} supersedes $priorId, which must be an existing '
+            'accepted decision.',
+          );
+        }
+        if (decision.date.compareTo(prior.date) < 0) {
+          throw FormatException(
+            '${decision.id} is dated before the decision it supersedes, '
+            '$priorId.',
+          );
+        }
+        final existing = successors[priorId];
+        if (existing != null) {
+          throw FormatException(
+            '$priorId is superseded by both $existing and ${decision.id}.',
+          );
+        }
+        successors[priorId] = decision.id;
+      }
+    }
+    final checked = <String>{};
+    for (final id in successors.keys) {
+      final chain = <String>{};
+      String? current = id;
+      while (current != null && !checked.contains(current)) {
+        if (!chain.add(current)) {
+          throw FormatException(
+            'ADR supersession contains a cycle at $current.',
+          );
+        }
+        current = successors[current];
+      }
+      checked.addAll(chain);
+    }
+    return successors;
+  }
+}
+
+final class _Decision {
+  _Decision(this.document);
+
+  factory _Decision.parse(Project project, Map<String, dynamic> input) {
+    const fields = {
+      'schema_version',
+      'id',
+      'title',
+      'date',
+      'status',
+      'context',
+      'decision',
+      'rationale',
+      'alternatives',
+      'related',
+      'supersedes',
+      'links',
+    };
+    if (input.keys.any((key) => !fields.contains(key))) {
+      throw const FormatException('Unsupported fields in decision manifest.');
+    }
+    final version = input['schema_version'];
+    if (version is! int || version != 1) {
+      throw const FormatException('Expected ADR schema_version: 1.');
+    }
+    final id = checkId(input['id'], 'Decision ID');
+    final date = input['date'];
+    final parsedDate = date is String && _date.hasMatch(date)
+        ? DateTime.tryParse('${date}T00:00:00Z')
+        : null;
+    if (parsedDate == null ||
+        !parsedDate.toIso8601String().startsWith('${date}T')) {
+      throw const FormatException(
+        'Decision date must be a valid YYYY-MM-DD date.',
+      );
+    }
+    final status = input['status'];
+    if (!const {'proposed', 'accepted', 'rejected'}.contains(status)) {
+      throw const FormatException(
+        'Decision status must be proposed, accepted, or rejected.',
+      );
+    }
+    final alternatives = input['alternatives'];
+    if (alternatives is! List) {
+      throw const FormatException('alternatives must be a list of strings.');
+    }
+    final supersedes = _ids(input['supersedes'], 'supersedes', id);
+    if (supersedes.isNotEmpty && status != 'accepted') {
+      throw const FormatException(
+        'Only accepted decisions can supersede an ADR.',
+      );
+    }
+    return _Decision({
+      'schema_version': version,
+      'id': id,
+      'title': text(input['title'], 'title'),
+      'date': date,
+      'status': status,
+      'context': text(input['context'], 'context'),
+      'decision': text(input['decision'], 'decision'),
+      'rationale': text(input['rationale'], 'rationale'),
+      'alternatives': [
+        for (final value in alternatives) text(value, 'alternatives'),
+      ],
+      'related': _ids(input['related'], 'related', id),
+      'supersedes': supersedes,
+      'links': _links(project, input['links']),
+    });
+  }
+
+  final Map<String, Object?> document;
+
+  String get id => document['id'] as String;
+  String get status => document['status'] as String;
+  String get date => document['date'] as String;
+  List<String> get supersedes => document['supersedes'] as List<String>;
+  String get path => '${DecisionService._directory}/$id.yaml';
+
+  Map<String, Object?> summary(String? successor) => {
+    'id': id,
+    'title': document['title'],
+    'date': date,
+    'status': successor == null ? status : 'superseded',
+    if (successor != null) 'recorded_status': status,
+    if (successor != null) 'superseded_by': successor,
+    'path': path,
+  };
+
+  bool matches(String term, String? successor) => [
+    id,
+    status,
+    date,
+    for (final field in ['title', 'context', 'decision', 'rationale'])
+      document[field] as String,
+    ...document['alternatives'] as List<String>,
+    ...document['related'] as List<String>,
+    ...supersedes,
+    for (final refs in (document['links'] as Map<String, List<String>>).values)
+      ...refs,
+    if (successor != null) ...['superseded', successor],
+  ].any((value) => value.toLowerCase().contains(term));
+
+  static final _id = RegExp(r'^ADR-(?:00[1-9]|0[1-9][0-9]|[1-9][0-9]{2,})$');
+  static final _date = RegExp(r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+  static final _credential = RegExp(
+    r'\b(?:gh[pousr]_[a-z0-9_]{20,}|github_pat_[a-z0-9_]{20,}|'
+    r'xox[baprs]-[a-z0-9-]{12,}|figd_[a-z0-9_-]{20,}|sk-[a-z0-9_-]{20,})\b|'
+    r'\bbearer\s+[a-z0-9_./+~-]{20,}|'
+    r'\b(?:password|api[_ -]?key|(?:access|refresh|api)[_ -]?token|client[_ -]?secret)'
+    r'''\s*[:=]\s*["']?[^\s"',;]{4,}|https?://[^/:\s@]+:[^/\s@]+@''',
+    caseSensitive: false,
+  );
+
+  static String checkId(Object? input, String field) {
+    if (input is! String || !_id.hasMatch(input)) {
+      throw FormatException(
+        '$field must use the ADR-NNN format (e.g. ADR-001).',
+      );
+    }
+    return input;
+  }
+
+  static String text(Object? input, String field) {
+    if (input is! String || input.trim().isEmpty) {
+      throw FormatException('$field must contain nonempty text.');
+    }
+    if (_credential.hasMatch(input) ||
+        secretFindings(input, field).isNotEmpty) {
+      throw FormatException('$field contains a possible live credential.');
+    }
+    return input;
+  }
+
+  static List<String> _ids(Object? input, String field, String id) {
+    final seen = <String>{};
+    for (final entry in stringList(input, field)) {
+      final reference = checkId(entry, field);
+      if (reference == id || !seen.add(reference)) {
+        throw FormatException(
+          '$field must contain distinct IDs other than $id.',
+        );
+      }
+    }
+    return seen.toList();
+  }
+
+  static Map<String, List<String>> _links(Project project, Object? input) {
+    const kinds = ['rules', 'skills', 'templates', 'features'];
+    if (input == null) return {};
+    if (input is! Map || input.keys.any((key) => !kinds.contains(key))) {
+      throw const FormatException(
+        'links must map rule, skill, template or feature categories to lists.',
+      );
+    }
+    return {
+      for (final kind in kinds)
+        if (input.containsKey(kind))
+          kind: _references(project, input[kind], 'links.$kind'),
+    };
+  }
+
+  static List<String> _references(
+    Project project,
+    Object? input,
+    String field,
+  ) {
+    if (input is! List) {
+      throw FormatException('$field must be a list of references.');
+    }
+    final seen = <String>{};
+    final references = <String>[];
+    for (final entry in input) {
+      final reference = text(entry, field);
+      if (reference != reference.trim() || !seen.add(reference)) {
+        throw FormatException(
+          '$field must contain distinct unpadded references.',
+        );
+      }
+      project.resolve(reference);
+      references.add(reference);
+    }
+    return references;
+  }
+}

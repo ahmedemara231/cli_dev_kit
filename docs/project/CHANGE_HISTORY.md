@@ -12,3 +12,4 @@
 | T-003b | `8b9a89b` | Fail create-only plans before writing when parent directories differ only in letter case. |
 | T-002b | `3ef382b` | Inspect exact local skill and rule definitions and validate skill manifest metadata offline. |
 | T-001d | `f0127a7` | Compile the actual Flutter Web fixture and require generated Web output when requested. |
+| T-003a | `84e8c97` | Record, query and supersede project-local architecture decision records with create-only writes. |

@@ -47,6 +47,27 @@ rules:
 
 Fast validation evaluates rules. Required pending rules return partial. Deep validation adds Dart parser checks and a bounded secret scan, and reports partial until resolved application analysis, behavior, and acceptance evidence are available. Run the app's analyzer, tests and applicable builds independently.
 
+## Architecture decisions
+
+Import a project-local YAML manifest with `decision add FILE`. Use `--dry-run` to preview the output path and content hash. Records are stored under `.devkit/decisions/`. List them with `decision list`, find a literal case-insensitive match with `decision search QUERY`, or load one with `decision inspect ID`.
+
+```yaml
+schema_version: 1
+id: ADR-001
+title: Keep application transport at the application boundary
+date: '2026-11-30'
+status: accepted
+context: Generated screens need a way to load data.
+decision: Pass a typed callback into each generated widget.
+rationale: The application already owns authentication and networking.
+alternatives:
+  - Let the generated widget select a networking library.
+links:
+  features: [catalog/inventory]
+```
+
+Use `related` to link other ADR IDs and `supersedes` on an accepted ADR to replace an earlier accepted decision. Superseded decisions remain readable and report their successor. Link values are project-relative references supplied by the author.
+
 ## Infrastructure
 
 Add explicit existing roots at initialization or in `devkit.yaml`. With the project's package configuration resolved, `core discover` reports declarations, resolved signatures, importable package URIs, and role matches. Set a role with `infrastructure_roles: {request_client: {symbol: AppClient, library_uri: 'package:my_app/my_app.dart'}}`. A same-named declaration in multiple libraries stays ambiguous without a qualifier. A declaration under `lib/src/` is eligible when a public top-level library actually exports it. Discovery reports limits around dependency metadata, current SDK, external packages and usage. Automatic role reuse during generation is pending.

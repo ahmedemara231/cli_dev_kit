@@ -11,6 +11,7 @@ import 'changes.dart';
 import 'contract_catalog.dart';
 import 'contracts.dart';
 import 'core_snapshots.dart';
+import 'decisions.dart';
 import 'features.dart';
 import 'generation.dart';
 import 'guidance.dart';
@@ -44,6 +45,8 @@ Commands
   skill list                                Discover locally configured skills
   skill inspect NAME | validate [NAME]      Inspect or validate local skill manifests
   rule list | inspect ID | validate         List, inspect, or evaluate project rules
+  decision add FILE | list                  Record or list architecture decisions
+  decision inspect ID | search QUERY       Find recorded decisions and their status
   validate [--fast | --deep]                Evaluate rules and report evidence gaps
   security secrets [--path PATH]            Scan local project files for known secret shapes
   workflow validate | run FILE              Check or run allowlisted read-only steps
@@ -244,6 +247,7 @@ final class DevKitCli {
                 command.length > 1 &&
                 ['import', 'generate'].contains(command[1]) ||
             verb == 'feature' && command.length > 1 && command[1] == 'import' ||
+            verb == 'decision' && command.length > 1 && command[1] == 'add' ||
             verb == 'core' && command.length > 1 && command[1] == 'index' ||
             verb == 'profile' &&
                 command.length > 1 &&
@@ -339,6 +343,8 @@ final class DevKitCli {
         }
       case 'validate':
         return _validate(project, command.skip(1).toList());
+      case 'decision':
+        return _decision(project, command, options.flag('dry-run'));
       case 'security':
         return _security(project, command.skip(1).toList());
       case 'l10n':
@@ -391,6 +397,37 @@ final class DevKitCli {
 
   Map<String, dynamic> _effectiveConfig(Project project) =>
       ProfileCatalog(project).effectiveConfig(project.config());
+
+  Future<_Result> _decision(
+    Project project,
+    List<String> command,
+    bool dryRun,
+  ) async {
+    final decisions = DecisionService(project);
+    switch (command.elementAtOrNull(1)) {
+      case 'add':
+        _requireCount(command, 3, 'decision add FILE');
+        return _apply(
+          project,
+          _effectiveConfig(project),
+          decisions.add(command[2]),
+          dryRun,
+        );
+      case 'list':
+        _requireCount(command, 2, 'decision list');
+        return _Result.ok({'decisions': decisions.list()});
+      case 'search':
+        _requireCount(command, 3, 'decision search QUERY');
+        return _Result.ok({'decisions': decisions.search(command[2])});
+      case 'inspect':
+        _requireCount(command, 3, 'decision inspect ID');
+        return _Result.ok({'decision': decisions.inspect(command[2])});
+      default:
+        throw const FormatException(
+          'Usage: devkit decision add FILE | list | search QUERY | inspect ID',
+        );
+    }
+  }
 
   _Result _validateConfiguration(Project project, Map<String, dynamic> config) {
     GenerationService(project.root, config).types;

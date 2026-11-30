@@ -4,8 +4,8 @@ Phase 0 is captured by T-000. The existing package contains CLI and configuratio
 
 | Registry status | Count |
 | --- | ---: |
-| Partially implemented | 39 |
-| Not started | 49 |
+| Partially implemented | 40 |
+| Not started | 48 |
 | Verified complete | 0 |
 
 Counts are from [the individual entries](CAPABILITY_REGISTRY.yaml). Existing tests are indexed without assigning verified status. Run the baseline and reconcile exact behavior before narrowing any remaining requirement. [Next tasks](NEXT_TASKS.md) and [verification](VERIFICATION_REPORT.md) record the executable queue and evidence.
@@ -26,3 +26,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-002b.** `skill inspect`, `skill validate`, and `rule inspect` are available through the normal CLI. Versioned skill synchronization, richer rule lifecycle, and scoped support resources remain open.
 
 **T-001d.** The `--build-web` smoke flag now compiles the fixture and checks for Web output. It previously ended after widget tests, so earlier evidence has been corrected.
+
+**T-003a.** C06 is partially implemented. All four ADR CLI entry points and the Dart service work. Feature planning consumption, reference authority and concurrent successor serialization remain open.

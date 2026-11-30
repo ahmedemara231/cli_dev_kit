@@ -31,4 +31,6 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-001d | C11, E25, §§90/98, T-001c | Compile Web fixture and require expected artifacts through the existing smoke flag. | Build pending |
 
+| T-003a | C06, T-001 | Store versioned local ADRs and query effective supersession via CLI and Dart. | Local verified, planning integration pending |
+
 Cross-cutting gates are deterministic operation, authorization and recovery, protected infrastructure, evidence, compatibility and public/private boundaries. Existing code and tests determine which planned slices need further implementation.
