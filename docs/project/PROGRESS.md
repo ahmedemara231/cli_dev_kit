@@ -32,3 +32,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-001e.** The Web compiler and artifact gate passed locally and on GitHub. The results cover the synthetic schema-driven fallback fixture.
 
 **T-003d.** `feature export --include-decisions` now includes exact feature-linked effective ADRs with path, hash and shared link redaction. Default handoff and MCP scope are unchanged. Authority and planning integration remain open.
+
+**T-002c.** Skill inventory reads up to 256 KiB of front matter in bounded chunks. Supporting files, executable hooks and long body content remain outside this operation. A fresh read-only agent recovered the exact next task and confirmed remote visibility from the committed checkout alone.

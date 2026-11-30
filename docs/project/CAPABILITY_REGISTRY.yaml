@@ -139,6 +139,11 @@ capabilities:
       skill bodies.
     specification_section: 12
     status: verified
+  - id: C03.4
+    requirement: Read bounded front matter for manifest inventory and inspection, with metadata diagnostics that
+      omit parser excerpts.
+    specification_section: 12
+    status: verified
   acceptance_criteria:
   - Import, validate and synchronize versioned skills with progressive loading and trusted scripts.
   implementation_paths:
@@ -156,7 +161,8 @@ capabilities:
     status: partial
     evidence:
     - T-002b/Guidance-commands
-    source_revision: T-002b checkpoint
+    - T-002c/Bounded-skill-scan
+    source_revision: T-002c checkpoint
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   blockers: []
@@ -588,6 +594,10 @@ capabilities:
     requirement: Include scoped effective ADR context with provenance, link redaction and payload budget checks.
     specification_section: 26
     status: verified
+  - id: C14.4
+    requirement: Avoid loading skill bodies when only front matter metadata is needed.
+    specification_section: 26
+    status: verified
   acceptance_criteria:
   - Build bounded redacted context with resource manifest, provenance, budgets and preserved mandatory rules.
   implementation_paths:
@@ -600,7 +610,8 @@ capabilities:
     status: partial
     evidence:
     - T-003d/Decision-context
-    source_revision: T-003d checkpoint
+    - T-002c/Bounded-skill-scan
+    source_revision: T-002c checkpoint
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   blockers: []

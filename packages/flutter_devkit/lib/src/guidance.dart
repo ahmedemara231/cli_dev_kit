@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
@@ -103,27 +105,92 @@ class GuidanceService {
   static String _skillDirectoryName(String path) =>
       p.posix.basename(p.posix.dirname(path));
 
+  String _readSkillFrontMatter(String path) {
+    const limit = 256 * 1024;
+    const chunkSize = 4096;
+    const carriageReturn = 0x0d;
+    const lineFeed = 0x0a;
+    const hyphen = 0x2d;
+    final missing = FormatException('Missing YAML front matter in $path.');
+    var bytes = Uint8List(chunkSize);
+    var bytesRead = 0;
+    var lineStart = 0;
+    final file = File(_resolve(path)).openSync();
+    try {
+      while (true) {
+        if (bytesRead == bytes.length) {
+          bytes = Uint8List(min(bytes.length * 2, limit + 1))
+            ..setRange(0, bytesRead, bytes);
+        }
+        final count = file.readIntoSync(
+          bytes,
+          bytesRead,
+          min(bytesRead + chunkSize, bytes.length),
+        );
+        final end = bytesRead + count;
+        final atEof = count == 0;
+        final scanEnd = atEof ? end + 1 : end;
+        // Scan for the delimiters before decoding any bytes that may be body
+        // content. The final read can include part of the body in this chunk.
+        for (var offset = bytesRead; offset < scanEnd; offset++) {
+          if (!atEof && offset == limit) {
+            throw FormatException(
+              'YAML front matter in $path exceeds 256 KiB.',
+            );
+          }
+          final byte = offset == end ? null : bytes[offset];
+          if (byte == lineFeed &&
+              offset > 0 &&
+              bytes[offset - 1] == carriageReturn) {
+            lineStart = offset + 1;
+            continue;
+          }
+          if (byte != null && byte != lineFeed && byte != carriageReturn) {
+            continue;
+          }
+
+          if (lineStart == 0) {
+            final opening = _decodeSkillPrefix(bytes, offset, path);
+            if (opening.replaceFirst('\uFEFF', '') != '---') throw missing;
+          } else if (offset - lineStart == 3 &&
+              bytes[lineStart] == hyphen &&
+              bytes[lineStart + 1] == hyphen &&
+              bytes[lineStart + 2] == hyphen) {
+            final prefix = _decodeSkillPrefix(bytes, offset, path);
+            final lines = const LineSplitter().convert(prefix);
+            if (lines.length < 3) throw missing;
+            return lines.sublist(1, lines.length - 1).join('\n');
+          }
+          lineStart = offset + 1;
+        }
+        if (atEof) {
+          _decodeSkillPrefix(bytes, end, path);
+          throw missing;
+        }
+        bytesRead = end;
+      }
+    } finally {
+      file.closeSync();
+    }
+  }
+
+  static String _decodeSkillPrefix(Uint8List bytes, int end, String path) {
+    try {
+      return utf8.decode(Uint8List.sublistView(bytes, 0, end));
+    } on FormatException {
+      throw FormatException('Skill manifest at $path must use UTF-8.');
+    }
+  }
+
   Map<String, Object?> _readSkill(String path) {
     if (_type(path) != FileSystemEntityType.file) {
       throw FormatException('Missing regular skill manifest at $path.');
     }
-    final String contents;
-    try {
-      contents = utf8.decode(File(_resolve(path)).readAsBytesSync());
-    } on FormatException {
-      throw FormatException('Skill manifest at $path must use UTF-8.');
-    }
-    final lines = const LineSplitter().convert(contents);
-    final end = lines.indexOf('---', 1);
-    if (lines.isEmpty ||
-        lines.first.replaceFirst('\uFEFF', '') != '---' ||
-        end < 2) {
-      throw FormatException('Missing YAML front matter in $path.');
-    }
+    final frontMatter = _readSkillFrontMatter(path);
 
     final Map<dynamic, dynamic> fields;
     try {
-      final value = loadYaml(lines.sublist(1, end).join('\n'));
+      final value = loadYaml(frontMatter);
       if (value is! Map) {
         throw FormatException('Expected a YAML mapping in $path.');
       }
@@ -133,7 +200,7 @@ class GuidanceService {
       final position = location == null
           ? ''
           : ' at line ${location.line + 2}, column ${location.column + 1}';
-      throw FormatException('Invalid YAML in $path$position: ${error.message}');
+      throw FormatException('Invalid YAML in $path$position.');
     }
 
     final name = _text(fields['name'], 'name in $path');

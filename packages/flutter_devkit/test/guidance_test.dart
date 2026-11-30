@@ -214,10 +214,74 @@ Run the local example script.
       () => guidance.validateSkills('write-feature'),
       formatMessage('Invalid YAML in skills/write-feature/SKILL.md at line 3'),
     );
+    file.writeAsStringSync(
+      '---\nname: write-feature\ndescription: !!private-marker example\n---\n',
+    );
+    expect(
+      () => guidance.validateSkills('write-feature'),
+      throwsA(
+        isA<FormatException>().having(
+          (error) => error.message,
+          'message',
+          allOf(contains('at line 3'), isNot(contains('private-marker'))),
+        ),
+      ),
+    );
     file.writeAsBytesSync([255]);
     expect(
       () => guidance.validateSkills('write-feature'),
       formatMessage('skills/write-feature/SKILL.md must use UTF-8'),
+    );
+  });
+
+  test('reads a split closing delimiter and skips a large invalid body', () {
+    const opening =
+        '\uFEFF---\r\nname: write-feature\r\ndescription: Example.\r\n#';
+    final padding = 'x' * (4095 - utf8.encode(opening).length - 2);
+    final file = write(
+      'skills/write-feature/SKILL.md',
+      '$opening$padding\r\n---\r\n',
+    );
+    file.writeAsBytesSync(List.filled(300 * 1024, 255), mode: FileMode.append);
+
+    final guidance = GuidanceService(root, {});
+    expect(guidance.listSkills().single['description'], 'Example.');
+    expect(guidance.inspectSkill('write-feature')['name'], 'write-feature');
+    expect(guidance.validateSkills('write-feature'), hasLength(1));
+  });
+
+  test('rejects metadata beyond the 256 KiB front matter limit', () {
+    final file = write(
+      'skills/write-feature/SKILL.md',
+      '---\nname: write-feature\ndescription: Example.\n'
+          'metadata:\n  value: ${'a' * (256 * 1024)}\n---\n',
+    );
+    final guidance = GuidanceService(root, {});
+
+    expect(
+      () => guidance.validateSkills('write-feature'),
+      formatMessage(
+        'YAML front matter in skills/write-feature/SKILL.md exceeds 256 KiB',
+      ),
+    );
+    file.writeAsStringSync('---\nname: write-feature\ndescription: Example.\n');
+    expect(
+      () => guidance.validateSkills('write-feature'),
+      formatMessage(
+        'Missing YAML front matter in skills/write-feature/SKILL.md',
+      ),
+    );
+  });
+
+  test('accepts a closing delimiter at EOF after CR line endings', () {
+    write(
+      'skills/write-feature/SKILL.md',
+      '---\rname: write-feature\rdescription: Example.\r---',
+    );
+
+    expect(
+      GuidanceService(root, {}).listSkills().single['description'],
+      'Example.',
     );
   });
 
