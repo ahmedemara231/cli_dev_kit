@@ -143,3 +143,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C12.6 | §§12, 20, 49, 62, 88 | `guidance.dart`, `generation.dart`, `cli.dart` and `template_cli_test.dart` verify exact skill example selection, guarded extraction, and reproducible generation. |
 | C04.4 | §§13, 55 | `guidance.dart`, `cli.dart` and `rule_explain_cli_test.dart` verify exact rule explanation, effective profile overrides, scoped evidence and severity-sensitive exit behavior. |
 | C04.5 | §§13, 62, 86, 88 | `rule_catalog.dart`, `cli.dart` and `rule_catalog_cli_test.dart` verify bounded exact rule version installation, create-only protection, preview parity and unchanged active configuration. |
+| C04.6 | §§13, 62, 86, 89 | `rule_catalog.dart`, `cli.dart` and `rule_catalog_cli_test.dart` verify exact inspection, bounded inventory, hashed identity and redacted partial output. |

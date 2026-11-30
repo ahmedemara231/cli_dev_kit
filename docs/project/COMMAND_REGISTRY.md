@@ -21,6 +21,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C12.6 | `template create OUTPUT --from-skills NAME --example PATH --replace NAME=LITERAL` | `test/template_cli_test.dart`. Creates a template from one explicit active or exact-version skill example. |
 | C04.4 | `rule explain ID` | `test/rule_explain_cli_test.dart`. Evaluates one exact effective rule and reports its evidence. |
 | C04.5 | `rule add FILE` | `test/rule_catalog_cli_test.dart`. Creates a managed local rule version with optional dry-run evidence. |
+| C04.6 | `rule inspect ID VERSION`, `rule list --versions` | `test/rule_catalog_cli_test.dart`. Checks one exact record or lists bounded managed metadata. |
 | C10.3 | `feature spec validate FILE`, `feature spec validate SCOPE NAME` | `test/feature_spec_cli_test.dart`. Checks draft or exact recorded schema and reports identity and counts. |
 | C10.4 | `feature import`, `feature inspect`, `feature spec validate`, `feature plan`, `feature export` | `test/feature_spec_cli_test.dart`, `test/handoff_test.dart` and `test/mcp_cli_test.dart`. Preserve v1 and carry recorded v2 profile provenance. |
 | C10.5 | `feature spec migrate FILE OUTPUT` | `test/feature_spec_cli_test.dart`. Creates an explicit schema v2 candidate with unknown profile fields and preserves the input. |

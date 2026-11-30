@@ -59,6 +59,14 @@ void main() {
   String catalogPath(String ruleId, String label) =>
       '.devkit/rule-versions/${sha256.convert(utf8.encode(jsonEncode([ruleId, label])))}.yaml';
 
+  Map<String, String> summary(String ruleId, String label) => {
+    'id': ruleId,
+    'version': label,
+    'severity': 'error',
+    'enforcement': 'deterministic',
+    'path': catalogPath(ruleId, label),
+  };
+
   test('persists exact versions without changing the effective rule', () async {
     file('devkit.yaml').writeAsStringSync('''
 schema_version: 1
@@ -119,6 +127,30 @@ rules:
       snapshot()[p.normalize('devkit.yaml')],
       before[p.normalize('devkit.yaml')],
     );
+
+    file('devkit.yaml').writeAsStringSync('invalid_yaml: [');
+    final invalidConfig = snapshot();
+    expect((await run(['rule', 'inspect', id, version], 0))['data'], {
+      ...manifest,
+      'path': expected,
+    });
+    expect((await run(['rule', 'list', '--versions'], 0))['data'], {
+      'status': 'complete',
+      'rules': [
+        summary(id, version),
+        summary(id, '1.2.3-rc.1+build'),
+        summary('style-001', version),
+      ],
+      'skipped': {},
+    });
+    for (final (ruleId, label) in [
+      ('Style-001', version),
+      (id, '1.2.3-rc.1+BUILD'),
+      (id, '^1.2.3'),
+    ]) {
+      await run(['rule', 'inspect', ruleId, label], 2);
+    }
+    expect(snapshot(), invalidConfig);
   });
 
   test(
@@ -175,5 +207,99 @@ rules:
     await run([...add, '--dry-run'], 2);
     await run(add, 2);
     expect(snapshot(), before);
+  });
+
+  test('returns empty inventory before managed rules are installed', () async {
+    expect((await run(['rule', 'list', '--versions'], 0))['data'], {
+      'status': 'complete',
+      'rules': [],
+      'skipped': {},
+    });
+    await run(['rule', 'inspect', id, version], 2);
+    expect(snapshot(), isEmpty);
+  });
+
+  test(
+    'reports bounded partial evidence around invalid stored rules',
+    () async {
+      await run(['init'], 0);
+      file('candidate.yaml').writeAsStringSync(jsonEncode(manifest));
+      await run(add, 0);
+      final valid = file(catalogPath(id, version));
+      final malformed = file(catalogPath('MALFORMED-001', version))
+        ..writeAsStringSync('malformed_body_marker: [unfinished');
+      final wrongIdentity = file(catalogPath('WRONG-001', version))
+        ..writeAsBytesSync(valid.readAsBytesSync());
+      Directory(file(catalogPath('DIRECTORY-001', version)).path).createSync();
+      if (!Platform.isWindows) {
+        Link(file(catalogPath('LINK-001', version)).path)
+            .createSync(valid.path);
+      }
+
+      final before = snapshot();
+      final report = await run(['rule', 'list', '--versions'], 4);
+      final data = report['data'] as Map;
+      expect(data['status'], 'partial');
+      expect(data['rules'], [summary(id, version)]);
+      expect(data['skipped'], {
+        'invalid_record': 2,
+        'unsafe_entry': Platform.isWindows ? 1 : 2,
+      });
+      for (final marker in [
+        'malformed_body_marker',
+        'lib/required.dart',
+        p.basename(malformed.path),
+        p.basename(wrongIdentity.path),
+      ]) {
+        expect(jsonEncode(report), isNot(contains(marker)));
+      }
+      await run(['rule', 'inspect', 'WRONG-001', version], 2);
+      expect((await run(['rule', 'inspect', id, version], 0))['data'], {
+        ...manifest,
+        'path': catalogPath(id, version),
+      });
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
+    'reports partial inventory when the entry budget is exhausted',
+    () async {
+      for (var index = 0; index < 1025; index++) {
+        final key = index.toRadixString(16).padLeft(64, '0');
+        Directory(file('.devkit/rule-versions/$key.yaml').path)
+            .createSync(recursive: true);
+      }
+      final before = snapshot();
+      expect((await run(['rule', 'list', '--versions'], 4))['data'], {
+        'status': 'partial',
+        'rules': [],
+        'skipped': {'entry_limit': 1},
+      });
+      expect(snapshot(), before);
+    },
+  );
+
+  test('stops inventory when the cumulative read budget is exceeded', () async {
+    const bytes = 33 * 1024 * 1024;
+    final records = [
+      for (final ruleId in ['FIRST-001', 'SECOND-001'])
+        file(catalogPath(ruleId, version)),
+    ];
+    records.first.parent.createSync(recursive: true);
+    for (final record in records) {
+      final handle = record.openSync(mode: FileMode.write);
+      try {
+        handle.truncateSync(bytes);
+      } finally {
+        handle.closeSync();
+      }
+    }
+    expect((await run(['rule', 'list', '--versions'], 4))['data'], {
+      'status': 'partial',
+      'rules': [],
+      'skipped': {'byte_limit': 1},
+    });
+    expect(records.map((record) => record.lengthSync()), [bytes, bytes]);
   });
 }

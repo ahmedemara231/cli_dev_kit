@@ -257,6 +257,11 @@ capabilities:
       active rule selection and configured write protections.
     specification_section: 13
     status: verified
+  - id: C04.6
+    requirement: Inspect exact managed rule versions and list a bounded inventory with deterministic order,
+      hashed identity checks and redacted partial diagnostics.
+    specification_section: 13
+    status: verified
   acceptance_criteria:
   - Enforce versioned scoped deterministic, semantic, behavioral and manual rules with evidence.
   implementation_paths:
@@ -271,6 +276,8 @@ capabilities:
   - rule inspect ID
   - rule explain ID
   - rule add FILE
+  - rule inspect ID VERSION
+  - rule list --versions
   tests:
   - packages/flutter_devkit/test/guidance_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
@@ -282,14 +289,15 @@ capabilities:
     - T-002b/Guidance-commands
     - T-003u/Rule explanation
     - T-003v/Versioned rule installation
-    source_revision: T-003v
+    - T-003w/Managed rule inspection and inventory
+    source_revision: T-003w
   limitations:
-  - Effective local rules can be inspected, evaluated and explained. Managed rule installation is separate
-    from activation. Managed inventory and selection, broader validators and review evidence ingestion remain open.
+  - Managed rule installation, inspection and inventory are separate from activation. Managed selection,
+    broader validators and review evidence ingestion remain open.
   blockers: []
   remaining_tasks:
   - Enforce versioned scoped deterministic, semantic, behavioral and manual rules with evidence.
-  next_action: Verify exact installed rule versions and add bounded managed inventory.
+  next_action: Resolve explicitly pinned managed versions into active effective rule selection.
 - id: C05
   name: Architecture Discovery
   specification_refs:

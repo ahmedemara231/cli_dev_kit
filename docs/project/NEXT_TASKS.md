@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-003w, C04 and C32 (phase 1).** Add `rule inspect ID VERSION` and `rule list --versions`. Verify exact label and hashed storage identity, report bounded partial catalog evidence, and preserve active rule listing, inspection and evaluation. Test malformed or linked records, deterministic order, no writes and redacted diagnostics.
+1. **T-003x, C04 and C02 (phase 1).** Resolve exact managed definitions selected by `rule_versions` in project settings. Explicit pins override profile defaults. Report disagreement with an inline definition of the same ID, missing or damaged records, and invalid labels. Verify normal rule commands and ADR links without changing settings.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

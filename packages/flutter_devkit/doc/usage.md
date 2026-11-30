@@ -40,6 +40,8 @@ Use `skill inspect NAME` to read one skill's metadata and `skill validate [NAME]
 
 `rule add FILE` installs one exact version to the managed local catalog. Append `--dry-run` to preview the new record. Active rule selection still comes from effective profile and project settings.
 
+Use `rule inspect ID VERSION` to read one exact managed record. `rule list --versions` lists metadata for up to 1,024 catalog entries and 64 MiB of candidate manifest bytes. Invalid or unsafe entries yield partial results. If a catalog exceeds either bound, the command reports the limit and omits the list.
+
 ```yaml
 schema_version: 1
 version: 1.2.0

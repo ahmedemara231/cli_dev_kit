@@ -61,3 +61,4 @@
 - T-003t adds deterministic template creation from an exact selected local skill example.
 - T-003u adds read-only scoped explanation and evidence for one exact effective rule.
 - T-003v adds protected create-only installation of exact managed local rule versions.
+- T-003w adds exact managed rule inspection and bounded metadata inventory.

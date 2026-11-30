@@ -69,7 +69,8 @@ Commands
                                             Inspect local skill metadata and support paths
   skill validate [NAME [VERSION]]           Validate local skill manifests
   skill diff BEFORE AFTER                   Compare exact local skill copies
-  rule list | inspect ID | validate         List, inspect, or evaluate project rules
+  rule list [--versions] | validate          List or evaluate project rules
+  rule inspect ID [VERSION]                Show an effective rule or exact local version
   rule add FILE                             Install an exact local rule version
   rule explain ID                            Evaluate and explain one exact rule
   decision add FILE | list                  Record or list architecture decisions
@@ -500,7 +501,20 @@ final class DevKitCli {
               options.flag('dry-run'),
             );
           case 'list':
-            _requireCount(command, 2, 'rule list');
+            final local = (ArgParser()..addFlag('versions', negatable: false))
+                .parse(command.skip(2).toList());
+            _requireCount(local.rest, 0, 'rule list [--versions]');
+            if (local.flag('versions')) {
+              final inventory = await RuleCatalog(project).listVersions();
+              return inventory['status'] == 'partial'
+                  ? _Result.error(
+                      4,
+                      'partial',
+                      'Some managed rule evidence is unavailable.',
+                      inventory,
+                    )
+                  : _Result.ok(inventory);
+            }
             return _Result.ok({
               'rules': GuidanceService(
                 project.root,
@@ -508,7 +522,12 @@ final class DevKitCli {
               ).listRules(),
             });
           case 'inspect':
-            _requireCount(command, 3, 'rule inspect ID');
+            if (command.length == 4) {
+              return _Result.ok(
+                RuleCatalog(project).inspect(command[2], command[3]),
+              );
+            }
+            _requireCount(command, 3, 'rule inspect ID [VERSION]');
             return _Result.ok({
               'rule': GuidanceService(
                 project.root,
@@ -543,7 +562,7 @@ final class DevKitCli {
             return _validate(project, ['--fast']);
           default:
             throw const FormatException(
-              'Usage: devkit rule add FILE | list | inspect ID | explain ID | validate',
+              'Usage: devkit rule add FILE | list [--versions] | inspect ID [VERSION] | explain ID | validate',
             );
         }
       case 'validate':
