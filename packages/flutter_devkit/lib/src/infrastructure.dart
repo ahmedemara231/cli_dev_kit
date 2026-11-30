@@ -106,12 +106,16 @@ final class InfrastructureService {
             });
             continue;
           }
-          final imports = {
-            for (final imported in unit.libraryFragment.importedLibraries)
-              if (imported.uri.scheme == 'package' ||
-                  imported.uri.scheme == 'dart')
-                imported.uri.toString(),
-          }.toList()..sort();
+          final imports =
+              unit.libraryFragment.importedLibraries
+                  .map(_dependencyLibraryId)
+                  .whereType<String>()
+                  .toSet()
+                  .toList()
+                ..sort();
+          final publicImports = imports
+              .where((id) => !id.startsWith('project:'))
+              .toList();
           final libraries = {
             ...publicLibraries,
             if (_publicPackageLibrary(ownLibrary)) ownLibrary,
@@ -128,7 +132,7 @@ final class InfrastructureService {
               unit.libraryFragment.libraryExports
                   .map((directive) => directive.exportedLibrary)
                   .whereType<LibraryElement>()
-                  .map(_exportedLibraryId)
+                  .map(_dependencyLibraryId)
                   .whereType<String>()
                   .toSet()
                   .toList()
@@ -149,6 +153,7 @@ final class InfrastructureService {
               ..._signature(declaration),
               'id': '$libraryUri#${declaration.lookupName}',
               ...unitEvidence,
+              'library_dependencies': publicImports,
               'package': ownLibrary.uri.scheme == 'package'
                   ? ownLibrary.uri.pathSegments.first
                   : null,
@@ -184,7 +189,7 @@ final class InfrastructureService {
     };
   }
 
-  String? _exportedLibraryId(LibraryElement library) {
+  String? _dependencyLibraryId(LibraryElement library) {
     final uri = library.uri;
     if (uri.scheme == 'package' || uri.scheme == 'dart') return uri.toString();
     final source = library.firstFragment.source.fullName;

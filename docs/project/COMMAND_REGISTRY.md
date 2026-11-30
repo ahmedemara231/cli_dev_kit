@@ -63,3 +63,4 @@ Requested commands and flags absent from the current supported grammar remain tr
 - `impact SYMBOL` and `impact --git-diff` include `test_evidence` for scoped indexed test candidates and state when no test index was available.
 - `core graph`, `graph --all`, and `impact --git-diff` cover configured resolved Dart files without public declarations.
 - `core graph` and `graph --all` report separate resolved export edges. Both impact modes traverse export and import dependencies.
+- `graph --all` and both impact modes include resolved project-relative local import dependencies.

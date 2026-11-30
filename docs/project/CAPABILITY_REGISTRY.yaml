@@ -1054,6 +1054,11 @@ capabilities:
       export and import dependencies, including declaration-free barrels.
     specification_section: 29
     status: verified
+  - id: C17.8
+    requirement: Include resolved project-relative import edges with indexed and outside-root endpoints
+      while preserving package identities and public symbol dependencies.
+    specification_section: 29
+    status: verified
   acceptance_criteria:
   - Compute resolved dependency and impact graphs with cycles, affected tests and uncertainty disclosure.
   implementation_paths:
@@ -1076,7 +1081,7 @@ capabilities:
   - packages/flutter_devkit/test/dependency_git_impact_cli_test.dart
   verification:
     status: partial
-    source_revision: T-005g
+    source_revision: T-005h
     evidence:
     - T-005b/Dependency-graph
     - T-005c/Reverse impact
@@ -1084,6 +1089,7 @@ capabilities:
     - T-005e/Indexed test candidates
     - T-005f/Resolved library units
     - T-005g/Resolved export edges
+    - T-005h/Project-local import edges
   limitations:
   - Nodes require resolved source units in configured roots. Runtime dependencies, unselected conditional
     edges, and equal URIs in distinct package contexts remain unresolved.
@@ -1094,7 +1100,7 @@ capabilities:
   remaining_tasks:
   - Add affected symbol, feature, contract, and broader test evidence. Committed changes and removed paths
     require historical graph evidence.
-  next_action: Add resolved local file imports to the scoped graph using project-relative identities.
+  next_action: Report conditional alternatives separately from active resolved dependencies.
 - id: C18
   name: Figma Intelligence
   specification_refs:

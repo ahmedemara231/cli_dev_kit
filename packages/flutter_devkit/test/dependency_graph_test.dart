@@ -239,9 +239,24 @@ class _Private { final B b; _Private(this.b); }
       "import 'missing.dart';\nclass Unresolved {}\n",
     );
     write('lib/core/unsafe.dart', "import '../../../outside.dart';\n");
+    write('test/reporter_test.dart', '''
+import 'dart:async';
+import 'package:demo/core/a.dart';
+import 'test_helper.dart';
+import '../tool/support.dart';
+
+class ReporterTest {
+  A? feature;
+  TestHelper? helper;
+  ToolSupport? tool;
+  Stream<int>? events;
+}
+''');
+    write('test/test_helper.dart', 'class TestHelper {}\n');
+    write('tool/support.dart', 'class ToolSupport {}\n');
     final project = Project.find(path: root.path);
     final source = await InfrastructureService(project, {
-      'infrastructure_roots': ['lib/missing_root', 'lib/core'],
+      'infrastructure_roots': ['lib/missing_root', 'lib/core', 'test'],
     }).discover();
     final graph = DependencyGraph.fromInfrastructure(source);
     const a = 'package:demo/core/a.dart';
@@ -250,6 +265,9 @@ class _Private { final B b; _Private(this.b); }
     const empty = 'package:demo/core/empty.dart';
     const private = 'package:demo/core/private.dart';
     const helper = 'package:demo/auxiliary/helper.dart';
+    const reporterTest = 'project:test/reporter_test.dart';
+    const testHelper = 'project:test/test_helper.dart';
+    const toolSupport = 'project:tool/support.dart';
 
     final units = (source['library_units'] as List).cast<Map>();
     expect(
@@ -261,6 +279,8 @@ class _Private { final B b; _Private(this.b); }
         ('lib/core/barrel.dart', barrel),
         ('lib/core/empty.dart', empty),
         ('lib/core/private.dart', private),
+        ('test/reporter_test.dart', reporterTest),
+        ('test/test_helper.dart', testHelper),
       ]),
     );
     expect(
@@ -276,10 +296,25 @@ class _Private { final B b; _Private(this.b); }
       [helper, b],
     );
     expect(
-      (source['symbols'] as List).cast<Map>().map((symbol) => symbol['id']),
-      ['$a#A', '$b#B'],
+      units.singleWhere(
+        (unit) => unit['library_uri'] == reporterTest,
+      )['library_dependencies'],
+      ['dart:async', 'dart:core', a, testHelper, toolSupport],
     );
-    expect(graph['roots'], ['lib/core', 'lib/missing_root']);
+    final symbols = (source['symbols'] as List).cast<Map>();
+    expect(symbols.map((symbol) => symbol['id']), [
+      '$a#A',
+      '$b#B',
+      '$reporterTest#ReporterTest',
+      '$testHelper#TestHelper',
+    ]);
+    expect(
+      symbols.singleWhere(
+        (symbol) => symbol['id'] == '$reporterTest#ReporterTest',
+      )['library_dependencies'],
+      ['dart:async', 'dart:core', a],
+    );
+    expect(graph['roots'], ['lib/core', 'lib/missing_root', 'test']);
     expect(graph['nodes'], [
       {
         'id': a,
@@ -301,8 +336,22 @@ class _Private { final B b; _Private(this.b); }
         'id': private,
         'sources': ['lib/core/private.dart'],
       },
+      {
+        'id': reporterTest,
+        'sources': ['test/reporter_test.dart'],
+      },
+      {
+        'id': testHelper,
+        'sources': ['test/test_helper.dart'],
+      },
     ]);
-    expect(graph['edges'], [edge(a, b), edge(b, a), edge(private, b)]);
+    expect(graph['edges'], [
+      edge(a, b),
+      edge(b, a),
+      edge(private, b),
+      edge(reporterTest, a),
+      edge(reporterTest, testHelper),
+    ]);
     expect(graph['outside_scope'], [
       edge(a, 'dart:core'),
       edge(a, helper),
@@ -310,6 +359,10 @@ class _Private { final B b; _Private(this.b); }
       edge(barrel, 'dart:core'),
       edge(empty, 'dart:core'),
       edge(private, 'dart:core'),
+      edge(reporterTest, 'dart:async'),
+      edge(reporterTest, 'dart:core'),
+      edge(reporterTest, toolSupport),
+      edge(testHelper, 'dart:core'),
     ]);
     expect(graph['export_edges'], [edge(barrel, b)]);
     expect(graph['outside_scope_exports'], [edge(barrel, helper)]);
@@ -325,5 +378,6 @@ class _Private { final B b; _Private(this.b); }
       },
       {'source': 'lib/core/unsafe.dart', 'status': 'out_of_scope_directive'},
     ]);
+    expect(jsonEncode(graph), isNot(contains(p.basename(root.path))));
   });
 }

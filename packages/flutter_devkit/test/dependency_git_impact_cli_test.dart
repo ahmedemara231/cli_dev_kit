@@ -292,6 +292,44 @@ Reexported createExported() => Reexported();
     ]);
   }, skip: gitAvailable ? false : 'Git is unavailable.');
 
+  test('follows a changed project-local test support library', () async {
+    createIndexedProject(includeTests: true);
+    write('$project/test/support.dart', 'class TestSupport {}\n');
+    write('$project/test/local_test.dart', """
+import 'support.dart';
+TestSupport createSupport() => TestSupport();
+""");
+    commitBaseline();
+    write(
+      '$project/test/support.dart',
+      'class TestSupport { final value = 1; }\n',
+    );
+
+    final report = await impact(0);
+    expect(report['changed_libraries'], [
+      {
+        'id': 'project:test/support.dart',
+        'sources': ['test/support.dart'],
+      },
+    ]);
+    expect(report['direct'], [
+      {
+        'id': 'project:test/local_test.dart',
+        'sources': ['test/local_test.dart'],
+      },
+    ]);
+    expect(
+      report['test_evidence'],
+      containsPair('candidates', [
+        {
+          'path': 'test/local_test.dart',
+          'libraries': ['project:test/local_test.dart'],
+          'relationships': ['direct'],
+        },
+      ]),
+    );
+  }, skip: gitAvailable ? false : 'Git is unavailable.');
+
   test('returns a clean result without a resolved package index', () async {
     write(
       '$project/devkit.yaml',

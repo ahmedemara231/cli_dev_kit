@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005h, C17 (phase 4).** Include resolved project-local import targets outside package URI space. Use stable project-relative library identities. Verify indexed and outside-root endpoints, retained package and Dart edges, redaction, and impact through local test support libraries.
+1. **T-005i, C17 (phase 4).** Report conditional import and export alternatives separately from the active resolved graph. Keep unresolved and unselected targets explicit. Verify conditional branches, source evidence, stable ordering and path redaction without claiming platform or runtime coverage.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

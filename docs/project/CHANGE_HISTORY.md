@@ -73,3 +73,4 @@
 - T-005e reports indexed test candidates separately from library impact and test execution.
 - T-005f includes resolved library and part files in dependency evidence without changing public symbol lookup.
 - T-005g adds resolved export edges and traces impact through re-export barrels.
+- T-005h includes scoped project-local imports from libraries outside package URI space.
