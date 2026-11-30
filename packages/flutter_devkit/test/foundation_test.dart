@@ -120,6 +120,31 @@ void main() {
     expect(file.readAsStringSync(), 'keep');
   });
 
+  test('rejects alternative spellings of planned parent directories', () {
+    final changes = CreateFiles(Project.find(path: directory.path));
+    expect(
+      () => changes.apply({
+        'lib/Shared/first.dart': 'first',
+        'lib/shared/second.dart': 'second',
+      }),
+      throwsA(
+        isA<FormatException>().having(
+          (error) => error.message,
+          'message',
+          contains('Output directories differ only by case'),
+        ),
+      ),
+    );
+    expect(directory.listSync(), isEmpty);
+    expect(
+      changes.apply({
+        'lib/shared/first.dart': 'first',
+        'lib/shared/second.dart': 'second',
+      }),
+      ['lib/shared/first.dart', 'lib/shared/second.dart'],
+    );
+  });
+
   test(
     'a symbolic link inside a project cannot redirect output',
     () {

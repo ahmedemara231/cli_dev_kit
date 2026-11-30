@@ -25,4 +25,6 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-001c | E25, C36, T-001b, T-004a | Record actual cross-platform CI and generated fixture results. | CI verified |
 
+| T-003b | C32, C36, T-001 | Reject case-folded parent aliases within an entire create plan. | Local verified |
+
 Cross-cutting gates are deterministic operation, authorization and recovery, protected infrastructure, evidence, compatibility and public/private boundaries. Existing code and tests determine which planned slices need further implementation.

@@ -1291,6 +1291,10 @@ capabilities:
     requirement: Apply section 88 (File safety and transactions) to Security and Privacy.
     specification_section: 88
     status: not_started
+  - id: C32.5
+    requirement: Reject ambiguous planned parent directories by portable spelling before any project write.
+    specification_section: 88
+    status: verified
   acceptance_criteria:
   - Protect local trust boundaries, redact secrets and verify hostile inputs, paths, symlinks and output handling.
   implementation_paths:
@@ -1306,10 +1310,12 @@ capabilities:
   - workflow run
   tests:
   - packages/flutter_devkit/test/security_test.dart
+  - packages/flutter_devkit/test/foundation_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
+    status: partial
+    evidence:
+    - T-003b/Portable-file-plan
+    source_revision: T-003b checkpoint
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   blockers: []
@@ -3110,7 +3116,7 @@ capabilities:
     requirement: Omit null optional fields while keeping submitted false and zero values and generating analyzer-compatible
       Dart.
     specification_section: 35
-    status: implemented_unverified
+    status: verified
   - id: E25.5
     requirement: Verify generated primitive schema form submission and optional value omission in Flutter widget
       tests and a Web build.
@@ -3137,7 +3143,7 @@ capabilities:
     source_revision: T-001c checkpoint
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
-  - Targeted Dart checks passed at T-001b. Full Flutter widget and Web integration checks require T-001c.
+  - Targeted Dart checks passed at T-001b. Flutter widget tests and Web build passed at T-001c for the synthetic fixture.
   blockers: []
   remaining_tasks:
   - Generate and verify forms from authoritative schema with validation, safe submission and state feedback.

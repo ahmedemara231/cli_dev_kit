@@ -20,3 +20,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-004a.** `api diff` handles effective parameter inheritance using exact operation override identity. Full import support for normalized parameters and additional API formats remains open. The integrated Dart suite across the first implementation wave passed 124 tests.
 
 **T-001c.** All four GitHub Actions jobs passed at d746879. C36 remains partial for journal/recovery. E25 remains partial beyond the covered schema and widget behavior.
+
+**T-003b.** A file plan now rejects ambiguous parent directory spelling before any source write. Persistent owned-file journal and recovery remain open.

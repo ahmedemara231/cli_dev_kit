@@ -15,6 +15,7 @@ final class CreateFiles {
 
   List<String> preflight(Iterable<String> paths) {
     final names = <String>{};
+    final parents = <String, String>{};
     final relativePaths = paths.toList()..sort();
     for (final relative in relativePaths) {
       final target = project.resolve(relative);
@@ -33,7 +34,14 @@ final class CreateFiles {
       var parent = '';
       for (final part in parentParts) {
         parent = parent.isEmpty ? part : '$parent/$part';
-        if (names.contains(parent.toLowerCase())) {
+        final parentKey = parent.toLowerCase();
+        final spelling = parents.putIfAbsent(parentKey, () => parent);
+        if (spelling != parent) {
+          throw FormatException(
+            'Output directories differ only by case: $spelling and $parent',
+          );
+        }
+        if (names.contains(parentKey)) {
           throw FormatException('Output overlaps a parent path: $relative');
         }
       }
