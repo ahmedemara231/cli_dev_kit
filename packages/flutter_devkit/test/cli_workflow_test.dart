@@ -264,6 +264,29 @@ paths:
   });
 
   test(
+    'reports architecture observations without exposing dependencies',
+    () async {
+      write('pubspec.yaml', '''
+name: fixture
+dependencies:
+  local_dependency:
+    path: /private/example-path
+''');
+      write('lib/core/example.dart', 'class Example {}');
+      final report = await cli(['architecture', 'discover'], 0);
+      final observed = report['observed'] as Map;
+      expect(observed['infrastructure_candidates'], ['lib/core']);
+      expect(observed['pubspec']['dependency_names'], ['local_dependency']);
+      expect(jsonEncode(report), isNot(contains('/private/example-path')));
+      expect(File(p.join(directory.path, 'devkit.yaml')).existsSync(), isFalse);
+      write('devkit.yaml', 'private_key: [not_echoed_marker');
+      final partial = await cli(['architecture', 'discover'], 4);
+      expect(partial['findings'], isNotEmpty);
+      expect(jsonEncode(partial), isNot(contains('not_echoed_marker')));
+    },
+  );
+
+  test(
     'workflow runs independent work and reports skipped dependents',
     () async {
       write('devkit.yaml', '''

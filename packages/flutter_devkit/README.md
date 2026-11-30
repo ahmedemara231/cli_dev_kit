@@ -36,6 +36,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `feature import FILE`, `feature list\|pending`, `feature inspect SCOPE NAME` | Record feature requirements and pending enhancements. |
 | `feature export SCOPE NAME [--max-bytes N] [--include-decisions]` | Write a portable, scoped handoff to stdout. |
 | `core discover\|validate`, `core find SYMBOL` | Resolve local declarations and configured infrastructure roles. |
+| `architecture discover` | Report local architecture observations and unresolved evidence. |
 | `core index ID`, `core snapshots`, `core diff OLD NEW` | Save and compare immutable local core snapshots. |
 | `l10n audit SOURCE TARGET [TARGET...]` | Audit Flutter ARB translation coverage. |
 | `mcp serve` | Serve scoped read-only MCP tools over stdio. |

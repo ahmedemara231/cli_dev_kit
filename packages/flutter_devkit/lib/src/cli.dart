@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
+import 'architecture.dart';
 import 'build_info.dart';
 import 'changes.dart';
 import 'contract_catalog.dart';
@@ -58,6 +59,7 @@ Commands
   feature export SCOPE NAME [--max-bytes N] Build a portable implementation handoff
                  [--include-decisions]      Include accepted ADRs linked to the feature
   core discover | validate                  Resolve contracts in configured local roots
+  architecture discover                     Report observed architecture evidence
   core find SYMBOL                          Find contracts by exact symbol name
   core index ID | snapshots | diff OLD NEW  Save and compare immutable core snapshots
   changes                                   Inspect staged, unstaged and untracked files
@@ -373,6 +375,23 @@ final class DevKitCli {
           command.skip(1).toList(),
           options.flag('dry-run'),
         );
+      case 'architecture':
+        _requireCount(command, 2, 'architecture discover');
+        if (command[1] != 'discover') {
+          throw const FormatException('Usage: devkit architecture discover');
+        }
+        final report = await ArchitectureService(project).discover();
+        if ((report['findings'] as List).any(
+          (finding) => finding['severity'] != 'info',
+        )) {
+          return _Result.error(
+            4,
+            'partial',
+            'Some architecture evidence needs review.',
+            report,
+          );
+        }
+        return _Result.ok(report);
       case 'changes':
         _requireCount(command, 1, 'changes');
         final data = await MaintenanceService(project).changes();

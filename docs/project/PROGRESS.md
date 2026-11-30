@@ -4,8 +4,8 @@ Phase 0 is captured by T-000. The existing package contains CLI and configuratio
 
 | Registry status | Count |
 | --- | ---: |
-| Partially implemented | 41 |
-| Not started | 47 |
+| Partially implemented | 42 |
+| Not started | 46 |
 | Verified complete | 0 |
 
 Counts are from [the individual entries](CAPABILITY_REGISTRY.yaml). Existing tests are indexed without assigning verified status. Run the baseline and reconcile exact behavior before narrowing any remaining requirement. [Next tasks](NEXT_TASKS.md) and [verification](VERIFICATION_REPORT.md) record the executable queue and evidence.
@@ -44,3 +44,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-003e.** `transaction plan-recovery` reports current recovery evidence and competing receipts. The review found that local receipts and byte matches cannot establish file identity or ownership after replacement. Destructive recovery remains open.
 
 **T-004c.** `mock generate FILE` produces synthetic required scalar values for supported flat objects and arrays. Error/pagination scenarios, complex schemas and the preview harness remain open.
+
+**T-005a.** `architecture discover` now reports scoped observations and distinguishes tentative conventions from configuration and resolved facts. Complete application structure, ownership and reusable architecture export remain open.

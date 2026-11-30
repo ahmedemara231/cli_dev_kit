@@ -233,7 +233,7 @@ capabilities:
   phase: 2
   dependencies:
   - E04
-  status: not_started
+  status: partially_implemented
   subrequirements:
   - id: C05.1
     requirement: Apply section 24 (Architecture discovery) to Architecture Discovery.
@@ -247,20 +247,34 @@ capabilities:
     requirement: Apply section 92 (Architecture independence acceptance) to Architecture Discovery.
     specification_section: 92
     status: not_started
+  - id: C05.4
+    requirement: Report observed local layout, dependency names and resolved configured infrastructure independently
+      of tentative convention inference.
+    specification_section: 24
+    status: verified
   acceptance_criteria:
   - Reports separate discovered patterns, interpretation, debt and reviewed architecture rules.
-  implementation_paths: []
-  commands: []
-  tests: []
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/architecture.dart
+  - packages/flutter_devkit/lib/src/cli.dart
+  commands:
+  - architecture discover
+  tests:
+  - packages/flutter_devkit/test/architecture_test.dart
+  - packages/flutter_devkit/test/cli_workflow_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
-  limitations: []
+    status: partial
+    evidence:
+    - T-005a/Architecture-discovery
+    source_revision: T-005a checkpoint
+  limitations:
+  - Analysis is limited to configured core roots and selected metadata. Profile drafts and broader application-pattern
+    discovery remain open.
   blockers: []
   remaining_tasks:
   - Reports separate discovered patterns, interpretation, debt and reviewed architecture rules.
-  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+  next_action: Add scoped dependency evidence without inferring unapproved architecture or exporting raw dependency
+    values.
 - id: C06
   name: Architecture Decision Records
   specification_refs:

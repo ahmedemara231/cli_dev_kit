@@ -49,4 +49,6 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-004c | C21, C16, T-004b | Generate deterministic local success and empty fixtures with authoritative scalar constraints. | Local verified, broader scenarios open |
 
+| T-005a | C05, E04, T-002d | Report verified observations and tentative conventions from scoped configured source. | Local verified, project-wide extraction open |
+
 Cross-cutting gates are deterministic operation, authorization and recovery, protected infrastructure, evidence, compatibility and public/private boundaries. Existing code and tests determine which planned slices need further implementation.
