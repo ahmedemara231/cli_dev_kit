@@ -57,3 +57,4 @@
 - T-003p adds dry-run and create-only migration of v1 specifications to v2 candidates.
 - T-003q compares recorded feature profile provenance with effective settings and flags unresolved evidence.
 - T-003r bounds expanded feature document text and normalized output before writing.
+- T-003s adds guarded developer-guided extraction of single-file Dart templates.

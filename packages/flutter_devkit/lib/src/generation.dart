@@ -5,6 +5,7 @@ import 'package:path/path.dart' as path;
 import 'package:yaml/yaml.dart';
 
 import 'project.dart' show validateRelativePath;
+import 'security.dart' show secretFindings;
 
 /// Resolves project-local generators into a plan of relative Dart paths.
 ///
@@ -156,12 +157,12 @@ final class GenerationService {
       return (source, null);
     }
     if (status != 'resolved') return (null, 'source_unavailable');
+    return _readBoundedTemplate(_pathSegments(definition.template!));
+  }
 
+  (String?, String?) _readBoundedTemplate(List<String> segments) {
     try {
-      final target = _templateTarget(
-        _pathSegments(definition.template!),
-        exactEntries: {},
-      );
+      final target = _templateTarget(segments, exactEntries: {});
       if (target.filePath == null) return (null, 'source_unavailable');
       final input = File(target.filePath!).openSync();
       try {
@@ -176,6 +177,77 @@ final class GenerationService {
     } on FormatException {
       return (null, 'invalid_utf8');
     }
+  }
+
+  /// Plans a template from explicitly selected Dart source and literal values.
+  Map<String, String> extractTemplate(
+    String source,
+    String output,
+    Map<String, String> replacements,
+  ) {
+    validateRelativePath(source);
+    validateRelativePath(output);
+    final segments = _pathSegments(source);
+    _pathSegments(output);
+    if (!source.endsWith('.dart') || output.toLowerCase().endsWith('.dart')) {
+      throw const FormatException(
+        'Choose Dart source and a non-Dart template output file.',
+      );
+    }
+    if (replacements.isEmpty) {
+      throw const FormatException('Select at least one literal replacement.');
+    }
+    final variablesByLiteral = <String, String>{};
+    for (final MapEntry(key: name, value: literal) in replacements.entries) {
+      if (_placeholder.firstMatch('{{$name}}')?.group(1) != name ||
+          literal.isEmpty ||
+          variablesByLiteral.containsKey(literal)) {
+        throw const FormatException(
+          'Use valid template variable names and distinct nonempty literals.',
+        );
+      }
+      variablesByLiteral[literal] = name;
+    }
+    final (text, issue) = _readBoundedTemplate(segments);
+    if (text == null) {
+      throw FormatException('Cannot read selected Dart source ($issue).');
+    }
+    if (text.contains('{{') || secretFindings(text, source).isNotEmpty) {
+      throw const FormatException(
+        'Selected source contains template syntax or possible credentials.',
+      );
+    }
+
+    final literals = variablesByLiteral.keys.toList()
+      ..sort((first, second) => second.length.compareTo(first.length));
+    final pattern = RegExp(literals.map(RegExp.escape).join('|'));
+    final matched = <String>{};
+    final draft = StringBuffer();
+    var offset = 0;
+    for (final match in pattern.allMatches(text)) {
+      final literal = match.group(0)!;
+      final name = variablesByLiteral[literal]!;
+      draft
+        ..write(text.substring(offset, match.start))
+        ..write('{{$name}}');
+      if (draft.length > _maxTemplateBytes) {
+        throw const FormatException('Extracted template exceeds 16 MiB.');
+      }
+      matched.add(literal);
+      offset = match.end;
+    }
+    if (matched.length != variablesByLiteral.length) {
+      throw const FormatException(
+        'At least one selected literal has no replacement site.',
+      );
+    }
+    draft.write(text.substring(offset));
+    final content = draft.toString();
+    if (content.length > _maxTemplateBytes ||
+        utf8.encode(content).length > _maxTemplateBytes) {
+      throw const FormatException('Extracted template exceeds 16 MiB.');
+    }
+    return {output: content};
   }
 
   /// Checks exact configured template file paths without opening the files.

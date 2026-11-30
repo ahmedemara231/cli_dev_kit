@@ -29,6 +29,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `generator list`, `make list` | Inspect compatible generator types. |
 | `template list` | List effective custom generator template sources. Missing and invalid paths yield partial output and exit code 4. |
 | `template inspect GENERATOR`, `template validate GENERATOR` | Inspect an exact effective custom template and check nonempty UTF-8 source and declared placeholders. Validation covers up to 16 MiB of source. |
+| `template extract SOURCE OUTPUT --replace NAME=LITERAL` | Extract a template from one selected Dart file using exact literal replacements. `--dry-run` previews the create-only output. |
 | `make TYPE NAME [--var KEY=VALUE] [--journal]` | Generate from a built-in or configured Dart template. |
 | `api import FILE`, `api list`, `api operations ID`, `api diff OLD NEW` | Import and compare local OpenAPI operations. |
 | `api model CONTRACT COMPONENT NAME` | Generate a typed Dart model from a supported OpenAPI component. |

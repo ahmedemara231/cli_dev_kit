@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_devkit/src/cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
@@ -314,5 +315,170 @@ generators:
       expect(source.lengthSync(), before.size);
       expect(source.lastModifiedSync(), before.modified);
     },
+  );
+
+  test(
+    'extracts exact overlapping substitutions and generates from the result',
+    () async {
+      await run(['init'], 0);
+      const original = '''
+class InventoryEntry {
+  const InventoryEntry();
+  static const label = 'Inventory';
+}
+''';
+      final source = write('lib/source.dart', original);
+      final before = snapshot();
+      const path = 'templates/new_generator.source';
+      const command = [
+        'template',
+        'extract',
+        'lib/source.dart',
+        path,
+        '--replace',
+        'name=Inventory',
+        '--replace',
+        'class_name=InventoryEntry',
+      ];
+
+      final preview = await run([...command, '--dry-run'], 0);
+      final proposed = preview['data'] as Map;
+      expect(proposed['dry_run'], isTrue);
+      expect(proposed['files'], [path]);
+      expect(snapshot(), before);
+
+      final applied = await run(command, 0);
+      final receipt = applied['data'] as Map;
+      expect(receipt['dry_run'], isFalse);
+      expect(receipt['files'], proposed['files']);
+      expect(receipt['sha256'], proposed['sha256']);
+      final template = File(
+        p.join(root.path, 'templates', 'new_generator.source'),
+      );
+      expect(receipt['sha256'], {
+        path: sha256.convert(template.readAsBytesSync()).toString(),
+      });
+      expect(template.readAsStringSync(), '''
+class {{class_name}} {
+  const {{class_name}}();
+  static const label = '{{name}}';
+}
+''');
+      for (final result in [preview, applied]) {
+        expect(jsonEncode(result), isNot(contains('Inventory')));
+        expect(jsonEncode(result), isNot(contains('static const label')));
+      }
+      expect(source.readAsStringSync(), original);
+
+      write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+generators:
+  from_example: {template: $path, output: lib/generated, naming: '{{name}}.dart'}
+''');
+      await run(['template', 'validate', 'from_example'], 0);
+      await run(['make', 'from_example', 'delivery'], 0);
+      final generated = File(
+        p.join(root.path, 'lib', 'generated', 'delivery.dart'),
+      );
+      expect(generated.readAsStringSync(), '''
+class Delivery {
+  const Delivery();
+  static const label = 'delivery';
+}
+''');
+      expect(source.readAsStringSync(), original);
+    },
+  );
+
+  test(
+    'rejects ambiguous selections and unsafe extraction inputs without writes',
+    () async {
+      await run(['init', '--protect', 'protected'], 0);
+      final credential = 'ghp_${'a' * 36}';
+      write('lib/source.dart', 'class InventoryEntry {}\n');
+      write('lib/templated.dart', 'class InventoryEntry {} // {{existing}}\n');
+      write(
+        'lib/credential.dart',
+        "class InventoryEntry {}\nconst token = '$credential';\n",
+      );
+      write('lib/other.txt', 'class InventoryEntry {}\n');
+      write('existing.source', 'Keep this existing template.');
+      final before = snapshot();
+      const extraction = ['template', 'extract'];
+      const selected = ['--replace', 'class_name=InventoryEntry'];
+      for (final (input, output) in [
+        ('lib/source.dart', 'existing.source'),
+        ('lib/source.dart', 'protected/output.source'),
+        ('lib/source.dart', '../output.source'),
+        ('lib/source.dart', 'output.dart'),
+        ('../source.dart', 'output.source'),
+        ('lib/other.txt', 'output.source'),
+        ('lib/templated.dart', 'output.source'),
+        ('lib/credential.dart', 'output.source'),
+      ]) {
+        final result = await run([
+          ...extraction,
+          input,
+          output,
+          ...selected,
+        ], 2);
+        expect(jsonEncode(result), isNot(contains(credential)));
+        expect(jsonEncode(result), isNot(contains('{{existing}}')));
+      }
+      const command = [...extraction, 'lib/source.dart', 'output.source'];
+      for (final options in const <List<String>>[
+        [],
+        ['--replace', 'class_name'],
+        ['--replace', 'class_name='],
+        ['--replace', 'ClassName=InventoryEntry'],
+        ['--replace', 'class_name=Unmatched'],
+        [
+          '--replace',
+          'class_name=InventoryEntry',
+          '--replace',
+          'class_name=Inventory',
+        ],
+        [
+          '--replace',
+          'class_name=InventoryEntry',
+          '--replace',
+          'name=InventoryEntry',
+        ],
+      ]) {
+        await run([...command, ...options], 2);
+      }
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
+    'rejects linked extraction sources and destinations',
+    () async {
+      await run(['init'], 0);
+      final source = write('lib/source.dart', 'class InventoryEntry {}\n');
+      Link(p.join(source.parent.path, 'aliased.dart')).createSync(source.path);
+      final target = Directory(p.join(root.path, 'destination'))..createSync();
+      Link(p.join(root.path, 'aliased')).createSync(target.path);
+      final before = snapshot();
+
+      for (final (input, output) in [
+        ('lib/aliased.dart', 'output.source'),
+        ('lib/source.dart', 'aliased/output.source'),
+      ]) {
+        await run([
+          'template',
+          'extract',
+          input,
+          output,
+          '--replace',
+          'class_name=InventoryEntry',
+        ], 2);
+      }
+      expect(snapshot(), before);
+    },
+    skip: Platform.isWindows
+        ? 'Creating symbolic links may require privileges.'
+        : false,
   );
 }

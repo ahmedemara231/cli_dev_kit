@@ -694,6 +694,11 @@ capabilities:
       with metadata-only diagnostics and explicit unavailable evidence.
     specification_section: 20
     status: verified
+  - id: C12.5
+    requirement: Extract a template from explicitly selected local Dart source using exact approved literals,
+      guarded create-only writes and reproducible generation from the extracted source.
+    specification_section: 20
+    status: verified
   acceptance_criteria:
   - Extract safe parameterized templates with guided variables and reproducible golden outputs.
   implementation_paths:
@@ -703,6 +708,7 @@ capabilities:
   - template list
   - template inspect GENERATOR
   - template validate GENERATOR
+  - template extract SOURCE OUTPUT --replace NAME=LITERAL
   tests:
   - packages/flutter_devkit/test/template_cli_test.dart
   verification:
@@ -710,16 +716,17 @@ capabilities:
     evidence:
     - T-003l/Template inventory
     - T-003m/Template inspection and validation
-    source_revision: T-003m
+    - T-003s/Guided template extraction
+    source_revision: T-003s
   limitations:
   - Checks cover effective custom generator definitions, exact local file presence, bounded UTF-8 and recognized
-    placeholder declarations. Rendered Dart behavior, extraction, golden verification, other catalog sources
-    and distribution remain open.
+    placeholder declarations. Guided extraction covers one explicitly selected Dart file and one golden
+    round trip. Feature-wide extraction, other catalog sources and distribution remain open.
   blockers: []
   remaining_tasks:
   - Extend template registration and validate rendered output with approved variables and golden fixtures.
-  - Extract safe parameterized templates with guided variables and reproducible golden outputs.
-  next_action: Define approved extraction scope and verify a deterministic parameterized template round trip.
+  - Extend guided extraction to reviewed skill examples and whole selected features.
+  next_action: Add guided creation from an explicitly selected local skill example.
 - id: C13
   name: Project Intelligence
   specification_refs:

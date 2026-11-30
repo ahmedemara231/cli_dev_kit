@@ -56,6 +56,8 @@ Commands
   template list                             List effective custom generator templates
   template inspect GENERATOR                Show metadata for an exact custom template
   template validate GENERATOR               Check bounded source and declared placeholders
+  template extract SOURCE OUTPUT --replace NAME=LITERAL
+                                            Extract a template from selected Dart source
   skill list [--versions]                   Discover active skills or list managed versions
   skill add SOURCE [--versioned]            Install an exact local skill bundle
   skill sync SOURCE                         Reconcile an exact local managed version
@@ -286,6 +288,7 @@ final class DevKitCli {
     if (options.flag('dry-run') &&
         !(verb == 'init' ||
             verb == 'make' && command.length > 2 ||
+            verb == 'template' && command.elementAtOrNull(1) == 'extract' ||
             verb == 'skill' &&
                 const {'add', 'sync'}.contains(command.elementAtOrNull(1)) ||
             verb == 'api' &&
@@ -349,7 +352,11 @@ final class DevKitCli {
         }
         return _generatorList(project);
       case 'template':
-        return _template(project, command.skip(1).toList());
+        return _template(
+          project,
+          command.skip(1).toList(),
+          options.flag('dry-run'),
+        );
       case 'skill':
         const syntax =
             'skill list [--versions] | add SOURCE [--versioned] | sync SOURCE | inspect NAME [VERSION] [--resources] | validate [NAME [VERSION]] | diff BEFORE AFTER';
@@ -615,14 +622,17 @@ final class DevKitCli {
   Map<String, dynamic> _effectiveConfig(Project project) =>
       ProfileCatalog(project).effectiveConfig(project.config());
 
-  _Result _template(Project project, List<String> command) {
-    const syntax = 'template list | inspect GENERATOR | validate GENERATOR';
+  Future<_Result> _template(
+    Project project,
+    List<String> command,
+    bool dryRun,
+  ) async {
+    const syntax =
+        'template list | inspect GENERATOR | validate GENERATOR | extract SOURCE OUTPUT --replace NAME=LITERAL';
     const scope = 'effective_custom_generators';
     const available = {'configured', 'resolved'};
-    late final generation = GenerationService(
-      project.root,
-      _effectiveConfig(project),
-    );
+    late final config = _effectiveConfig(project);
+    late final generation = GenerationService(project.root, config);
     switch (command.firstOrNull) {
       case 'list':
         _requireCount(command, 1, syntax);
@@ -663,6 +673,38 @@ final class DevKitCli {
           );
         }
         return _Result.ok(data);
+      case 'extract':
+        final local =
+            (ArgParser()..addMultiOption('replace', splitCommas: false)).parse(
+              command.skip(1).toList(),
+            );
+        _requireCount(
+          local.rest,
+          2,
+          'template extract SOURCE OUTPUT --replace NAME=LITERAL',
+        );
+        final replacements = <String, String>{};
+        for (final assignment in local.multiOption('replace')) {
+          final separator = assignment.indexOf('=');
+          if (separator < 1) {
+            throw const FormatException('Expected --replace NAME=LITERAL.');
+          }
+          final name = assignment.substring(0, separator);
+          if (replacements.containsKey(name)) {
+            throw const FormatException('Repeated template variable.');
+          }
+          replacements[name] = assignment.substring(separator + 1);
+        }
+        return _apply(
+          project,
+          config,
+          generation.extractTemplate(
+            local.rest[0],
+            local.rest[1],
+            replacements,
+          ),
+          dryRun,
+        );
       default:
         throw const FormatException('Usage: devkit $syntax');
     }
