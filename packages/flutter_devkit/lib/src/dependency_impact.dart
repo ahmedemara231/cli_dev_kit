@@ -85,6 +85,63 @@ final class DependencyImpact {
     Set<String> paths,
   ) => _pathImpact(graph, paths, paths, historical: true);
 
+  /// Reports public declarations located on exact current changed paths.
+  static Map<String, Object?> changedDeclarations(
+    Map<String, Object?>? report,
+    List<Map<String, Object?>> changedPaths, {
+    required String gitStatus,
+    required bool worktreeDirty,
+  }) {
+    final bySource = <String, List<Map<String, Object?>>>{};
+    for (final row in changedPaths) {
+      if (row['status'] == 'indexed') bySource[row['path'] as String] = [];
+    }
+    final symbols = (report?['symbols'] as List?) ?? const [];
+    for (final symbol in symbols.cast<Map<String, Object?>>()) {
+      final declarations = bySource[symbol['source']];
+      if (declarations == null) continue;
+      declarations.add({
+        for (final key in ['id', 'name', 'kind', 'library_uri', 'line'])
+          key: symbol[key],
+      });
+    }
+    for (final declarations in bySource.values) {
+      declarations.sort(
+        (a, b) => (a['id'] as String).compareTo(b['id'] as String),
+      );
+    }
+    final sources = [
+      for (final row in changedPaths)
+        if (row['status'] != 'removed')
+          {
+            'path': row['path'],
+            'status': row['status'],
+            'declarations': bySource[row['path']] ?? const <Object>[],
+          },
+    ];
+    final status = switch (gitStatus) {
+      'unavailable' => 'unavailable',
+      'partial' => 'partial',
+      _ when sources.isEmpty => 'not_applicable',
+      _
+          when worktreeDirty ||
+              report == null ||
+              (report['findings'] as List).isNotEmpty ||
+              sources.any((row) => row['status'] == 'unindexed') =>
+        'partial',
+      _ => 'indexed_only',
+    };
+    return {
+      'status': status,
+      'sources': sources,
+      'limitations': [
+        'Candidates are public declarations in currently indexed source files.',
+        'A changed file can contain unchanged declarations. Symbol edits, references, and runtime use require separate evidence.',
+        if (worktreeDirty) 'The current worktree includes uncommitted changes.',
+      ],
+    };
+  }
+
   static Map<String, Object?> _pathImpact(
     Map<String, Object?> graph,
     Set<String> paths,

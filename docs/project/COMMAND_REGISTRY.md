@@ -70,3 +70,5 @@ Requested commands and flags absent from the current supported grammar remain tr
 - `core index ID --include-graph` records observed Git HEAD and scoped worktree state when available. `core graph --snapshot ID` displays captured provenance.
 
 - `impact --git-diff --base SHA --base-snapshot ID` attaches historical evidence for removed and old rename paths using the selected clean exact-base graph. Historical and current statuses are independent. Missing or partial requested evidence preserves the current report and yields exit 4.
+
+- `impact --git-diff --include-declarations` adds public declaration candidates on exact current changed paths. It reports indexed empty files, partial coverage, and unavailable Git evidence separately.

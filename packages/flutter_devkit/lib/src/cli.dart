@@ -94,6 +94,7 @@ Commands
   core graph [--snapshot ID]                Inspect live or captured scoped library dependencies
   graph --all | --cycles                    Inspect scoped dependency graph or cycles
   impact SYMBOL | --git-diff [--base SHA [--base-snapshot ID]]
+                           [--include-declarations]
                                            Report potential direct and indirect dependents
   changes                                   Inspect staged, unstaged and untracked files
   transaction list | inspect ID             Inspect recorded create evidence
@@ -613,12 +614,14 @@ final class DevKitCli {
         return _dependencyGraph(project, cyclesOnly: command[1] == '--cycles');
       case 'impact':
         const syntax =
-            'impact SYMBOL | --git-diff [--base SHA [--base-snapshot ID]]';
+            'impact SYMBOL | --git-diff [--base SHA [--base-snapshot ID]] '
+            '[--include-declarations]';
         if (command.elementAtOrNull(1) == '--git-diff') {
           final local =
               (ArgParser()
                     ..addOption('base')
-                    ..addOption('base-snapshot'))
+                    ..addOption('base-snapshot')
+                    ..addFlag('include-declarations', negatable: false))
                   .parse(command.skip(2).toList());
           _requireCount(local.rest, 0, syntax);
           final base = local.option('base');
@@ -630,6 +633,7 @@ final class DevKitCli {
             project,
             base: base,
             baseSnapshot: baseSnapshot,
+            includeDeclarations: local.flag('include-declarations'),
           );
         }
         _requireCount(command, 2, syntax);
@@ -1563,6 +1567,7 @@ final class DevKitCli {
     Project project, {
     String? base,
     String? baseSnapshot,
+    required bool includeDeclarations,
   }) async {
     final maintenance = MaintenanceService(project);
     final changes = base == null
@@ -1572,7 +1577,9 @@ final class DevKitCli {
         ? 'Git evidence is limited to local staged, unstaged and untracked paths within this project.'
         : 'Git paths compare the two local commits. Dependency evidence comes from the current project worktree.';
     final Map<String, Object?> impact;
+    final Map<String, Object?>? evidence;
     if (changes.paths.isEmpty) {
+      evidence = null;
       impact = {
         'status': switch (changes.status) {
           'available' => 'clean',
@@ -1592,7 +1599,7 @@ final class DevKitCli {
       };
     } else {
       final config = _effectiveConfig(project);
-      final evidence = await InfrastructureService(project, config).discover();
+      evidence = await InfrastructureService(project, config).discover();
       impact = DependencyImpact.fromChangedPaths(
         evidence,
         changes.paths,
@@ -1609,6 +1616,13 @@ final class DevKitCli {
     final report = {
       ...impact,
       'change_set': changes.summary,
+      if (includeDeclarations)
+        'declaration_evidence': DependencyImpact.changedDeclarations(
+          evidence,
+          (impact['changed_paths'] as List).cast<Map<String, Object?>>(),
+          gitStatus: changes.status,
+          worktreeDirty: changes.worktreeDirty == true,
+        ),
       if (historical != null) 'historical_impact': historical,
     };
     return const {'resolved', 'clean'}.contains(impact['status']) &&

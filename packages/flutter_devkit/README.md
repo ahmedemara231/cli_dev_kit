@@ -69,6 +69,11 @@ compare. The `historical_impact` result covers deletions and old rename paths in
 the captured roots. Its provenance records observed Git state. The current
 graph and its status are reported independently.
 
+Add `--include-declarations` to a Git impact query to list public declarations
+on exact current changed paths. An indexed file can have an empty declaration
+list. The evidence describes declarations on changed files. Individual edits
+and references require separate analysis.
+
 ## No-AI Flutter workflow
 
 The synthetic OpenAPI fixture contains a reviewed projection for a GET list and a separate JSON request schema for a form. Copy [contract.yaml](integration_test/fixtures/openapi/contract.yaml) to the root of an existing Flutter project, then run:

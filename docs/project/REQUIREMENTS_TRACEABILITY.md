@@ -162,4 +162,5 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C13.3 | §§25, 29, 62, 86 | `core_snapshots.dart`, `core_snapshots_test.dart` and `cli_workflow_test.dart` verify optional graph persistence, bounded read and create, digests and v1 compatibility. |
 | C13.4 | §§25, 29, 66, 86 | `maintenance.dart`, `core_snapshots.dart` and the snapshot and Git CLI tests verify observed Git revision, cleanliness, exact digests and legacy snapshot compatibility. |
 | C17.11 | §§29, 62, 66 | `cli.dart`, `dependency_impact.dart` and `dependency_committed_impact_cli_test.dart` verify exact clean base snapshots, scoped removed paths and independent historical reverse evidence. |
-| C17.12 | §§25, 29 | T-005n is queued for scoped declaration candidates on exact current Git changed paths. |
+| C17.12 | §§25, 29 | `dependency_impact.dart`, `cli.dart` and `dependency_git_impact_cli_test.dart` verify exact current source membership, qualified identity, empty indexed coverage, and compatibility with the historical report. |
+| C13.5 | §§25, 66 | T-005o is queued for an opt-in current Git observation against captured graph provenance. |

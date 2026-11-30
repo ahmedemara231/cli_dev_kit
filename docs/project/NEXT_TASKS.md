@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005n, C17.12 (phase 4).** Report opt-in public declaration candidates for current Git changed paths using exact indexed source locations. Verify qualified identity, deterministic order, coverage for files with zero known declarations, and unchanged default and historical reports.
+1. **T-005o, C13.5 (phase 4).** Compare stored graph Git provenance with the current scoped Git observation on request. Verify exact clean match, dirty scope, changed HEAD and missing evidence. Keep default snapshot inspection independent of current configuration and avoid rebuilding the graph.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

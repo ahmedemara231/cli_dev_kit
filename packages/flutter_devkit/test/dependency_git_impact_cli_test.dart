@@ -45,7 +45,7 @@ void main() {
     ..createSync(recursive: true)
     ..writeAsStringSync(content);
 
-  void git(List<String> arguments) {
+  String git(List<String> arguments) {
     final result = Process.runSync(
       'git',
       arguments,
@@ -54,6 +54,7 @@ void main() {
       includeParentEnvironment: false,
     );
     expect(result.exitCode, 0, reason: result.stderr as String);
+    return (result.stdout as String).trim();
   }
 
   void commitBaseline() {
@@ -66,7 +67,7 @@ void main() {
     git(['commit', '-qm', 'Fixture baseline']);
   }
 
-  Future<Map<String, dynamic>> impact(int expected) async {
+  Future<Map<String, dynamic>> cli(int expected, List<String> command) async {
     final result = await Process.run(
       Platform.resolvedExecutable,
       [
@@ -76,8 +77,7 @@ void main() {
         '--json',
         '--offline',
         '--no-ai',
-        'impact',
-        '--git-diff',
+        ...command,
       ],
       environment: gitEnvironment,
       includeParentEnvironment: false,
@@ -86,10 +86,50 @@ void main() {
     final report = jsonDecode(result.stdout as String) as Map<String, dynamic>;
     expect(result.exitCode, expected, reason: report.toString());
     expect(report['exit_code'], expected);
+    if (command.contains('--include-declarations')) {
+      expect(report.toString(), isNot(contains(root.path)));
+    }
     return report['data'] as Map<String, dynamic>;
   }
 
+  Future<Map<String, dynamic>> impact(
+    int expected, {
+    bool includeDeclarations = false,
+    String? base,
+    String? baseSnapshot,
+  }) => cli(expected, [
+    'impact',
+    '--git-diff',
+    if (base != null) ...['--base', base],
+    if (baseSnapshot != null) ...['--base-snapshot', baseSnapshot],
+    if (includeDeclarations) '--include-declarations',
+  ]);
+
+  Map<String, dynamic> declarationEvidence(
+    Map<String, dynamic> report,
+    Map<String, dynamic> baseline,
+  ) {
+    final evidence =
+        report.remove('declaration_evidence') as Map<String, dynamic>;
+    expect(report, baseline);
+    expect(evidence['limitations'], isNotEmpty);
+    return evidence;
+  }
+
   String library(String name) => 'package:$packageName/core/$name.dart';
+
+  Map<String, Object?> declaration(
+    String libraryName,
+    String name,
+    int line, {
+    String kind = 'class',
+  }) => {
+    'id': '${library(libraryName)}#$name',
+    'name': name,
+    'kind': kind,
+    'library_uri': library(libraryName),
+    'line': line,
+  };
 
   Map<String, Object?> node(String name) => {
     'id': library(name),
@@ -262,6 +302,63 @@ Base createHelper() => Base();
     expect(report['direct'], [node('no_symbols_importer')]);
   }, skip: gitAvailable ? false : 'Git is unavailable.');
 
+  test('reports public declarations from exact changed sources', () async {
+    createIndexedProject();
+    write('$project/lib/core/owner.dart', '''
+part 'changed_part.dart';
+part 'stable_part.dart';
+class OwnerOnly {}
+''');
+    write('$project/lib/core/changed_part.dart', "part of 'owner.dart';\n");
+    write('$project/lib/core/stable_part.dart', '''
+part of 'owner.dart';
+class StableOnly {}
+''');
+    write('$project/lib/core/other.dart', 'class Shared {}\n');
+    write('$project/lib/core/private_only.dart', 'class _Private {}\n');
+    commitBaseline();
+    write(
+      '$project/lib/core/other.dart',
+      'class Shared { final value = 1; }\n',
+    );
+    write('$project/lib/core/private_only.dart', 'class _PrivateChanged {}\n');
+    write('$project/lib/core/changed_part.dart', '''
+part of 'owner.dart';
+int createValue() => 1;
+class _Hidden {}
+class Shared {}
+''');
+
+    final baseline = await impact(0);
+    expect(baseline, isNot(contains('declaration_evidence')));
+    final evidence = declarationEvidence(
+      await impact(0, includeDeclarations: true),
+      baseline,
+    );
+    expect(evidence['status'], 'indexed_only');
+    expect(evidence['sources'], [
+      {
+        'path': 'lib/core/changed_part.dart',
+        'status': 'indexed',
+        'declarations': [
+          declaration('owner', 'Shared', 4),
+          declaration('owner', 'createValue', 2, kind: 'function'),
+        ],
+      },
+      {
+        'path': 'lib/core/other.dart',
+        'status': 'indexed',
+        'declarations': [declaration('other', 'Shared', 1)],
+      },
+      {
+        'path': 'lib/core/private_only.dart',
+        'status': 'indexed',
+        'declarations': [],
+      },
+    ]);
+    await cli(2, ['impact', 'Shared', '--include-declarations']);
+  }, skip: gitAvailable ? false : 'Git is unavailable.');
+
   test('traces changes through a declaration-free re-export barrel', () async {
     createIndexedProject();
     write('$project/lib/core/reexported.dart', 'class Reexported {}\n');
@@ -354,15 +451,28 @@ TestSupport createSupport() => TestSupport();
     ]) {
       expect(report[field], isEmpty, reason: field);
     }
+    final evidence = declarationEvidence(
+      await impact(0, includeDeclarations: true),
+      report,
+    );
+    expect(evidence['status'], 'not_applicable');
+    expect(evidence['sources'], isEmpty);
   }, skip: gitAvailable ? false : 'Git is unavailable.');
 
   test(
     'retains known impact alongside deleted, renamed and unindexed paths',
     () async {
       createIndexedProject();
+      write(
+        '.gitignore',
+        '$project/.dart_tool/\n$project/.devkit/registry/core/\n',
+      );
       write('$project/lib/core/old_name.dart', 'class Moved {}\n');
       write('$project/lib/core/removed.dart', 'class Removed {}\n');
       commitBaseline();
+      final base = git(['rev-parse', 'HEAD']);
+      const snapshot = 'base_graph';
+      await cli(0, ['core', 'index', snapshot, '--include-graph']);
       git([
         'mv',
         '$project/lib/core/old_name.dart',
@@ -393,8 +503,45 @@ TestSupport createSupport() => TestSupport();
       expect(report['changed_libraries'], [node('base'), node('renamed')]);
       expect(report['direct'], [node('working')]);
       expect(report['transitive'], [node('direct'), node('screen')]);
+
+      final sources = [
+        {
+          'path': 'lib/core/base.dart',
+          'status': 'indexed',
+          'declarations': [declaration('base', 'Base', 1)],
+        },
+        {
+          'path': 'lib/core/renamed.dart',
+          'status': 'indexed',
+          'declarations': [declaration('renamed', 'Moved', 1)],
+        },
+        {
+          'path': 'lib/unindexed.dart',
+          'status': 'unindexed',
+          'declarations': [],
+        },
+      ];
+      git(['add', '.']);
+      git(['commit', '-qm', 'Move and remove fixture sources']);
+      final committed = await impact(4, base: base, baseSnapshot: snapshot);
+      expect(
+        committed['historical_impact'],
+        containsPair('status', 'resolved'),
+      );
+      final committedEvidence = declarationEvidence(
+        await impact(
+          4,
+          base: base,
+          baseSnapshot: snapshot,
+          includeDeclarations: true,
+        ),
+        committed,
+      );
+      expect(committedEvidence['status'], 'partial');
+      expect(committedEvidence['sources'], sources);
     },
     skip: gitAvailable ? false : 'Git is unavailable.',
+    timeout: const Timeout(Duration(minutes: 1)),
   );
 
   test('reports unavailable Git evidence without inferring impact', () async {
@@ -417,6 +564,12 @@ TestSupport createSupport() => TestSupport();
     ]) {
       expect(report[field], isEmpty, reason: field);
     }
+    final evidence = declarationEvidence(
+      await impact(4, includeDeclarations: true),
+      report,
+    );
+    expect(evidence['status'], 'unavailable');
+    expect(evidence['sources'], isEmpty);
   });
 }
 
