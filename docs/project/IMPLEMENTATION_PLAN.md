@@ -135,7 +135,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-005h | C17.8, T-005f, T-005g | Resolve safe project-local import identities outside package URI space. Verify indexed and outside-root edges, existing package and Dart imports, no absolute path output and test support impact. Complete when graph and CLI tests and Dart gates pass. | Local verified |
 
-| T-005i | C17, T-005g, T-005h | Report scoped conditional URI alternatives independently of active resolved edges. Verify direct and conditional import and export alternatives, bounded safe paths and explicit unresolved evidence. Complete when graph and CLI tests and Dart gates pass. | Queued |
+| T-005i | C17.9, T-005g, T-005h | Report scoped conditional URI alternatives independently of active resolved edges. Verify direct and conditional import and export alternatives, safe paths and declaration-only evidence. Complete when graph and CLI tests and Dart gates pass. | Local verified |
+
+| T-005j | C17, T-005d, T-005h | Add optional explicit base commit comparison for Git impact. Verify exact local commit ID resolution, scoped committed paths, renamed and removed evidence, clean ranges, invalid refs and unchanged worktree behavior. Complete when Git integration tests and Dart gates pass. | Queued |
 
 | T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
 | T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |

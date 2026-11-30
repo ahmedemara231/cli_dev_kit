@@ -71,6 +71,7 @@ final class DependencyGraph {
       'outside_scope': outsideScope,
       'export_edges': exportEdges,
       'outside_scope_exports': outsideScopeExports,
+      'conditional_directives': _conditionalDeclarations(report),
       'cycles': _cycleGroups(adjacency),
       'findings': _rows(report, 'findings'),
       'limitations': [
@@ -78,7 +79,7 @@ final class DependencyGraph {
             ? 'Nodes and sources come from resolved units in configured infrastructure roots.'
             : 'Legacy evidence includes only resolved public declaration rows and declaring files.',
         'Library identities use the URIs from core discovery. Separate package contexts can use the same URI.',
-        'Import and export edges are recorded separately. Unselected conditional alternatives and runtime dependencies require separate evidence.',
+        'Import and export edges are recorded separately. Resolved edges reflect the analyzer context. Conditional declarations record source alternatives.',
         'Outside-scope targets have no indexed library node. Their outgoing dependencies are unknown.',
         'Cycle groups combine resolved import and export edges. Unresolved and out-of-scope files may leave gaps.',
       ],
@@ -93,6 +94,34 @@ List<Map<String, Object?>> _rows(Map<String, Object?> report, String field) {
   }
   return rows.cast<Map<String, Object?>>();
 }
+
+List<Map<String, Object?>> _conditionalDeclarations(
+  Map<String, Object?> report,
+) {
+  if (!report.containsKey('conditional_directives')) return [];
+  final declarations = _rows(report, 'conditional_directives');
+  return [
+    for (final entry in declarations)
+      {
+        'source': _relativePath(entry['source']),
+        'line': entry['line'] as int,
+        'kind': entry['kind'] as String,
+        'default_target': _declaredTarget(entry['default_target']),
+        'alternatives': [
+          for (final alternative in _rows(entry, 'alternatives'))
+            {
+              'condition': alternative['condition'] as String,
+              'target': _declaredTarget(alternative['target']),
+              'has_comparison': alternative['has_comparison'] as bool,
+            },
+        ],
+        'evidence': 'declared',
+      },
+  ];
+}
+
+String? _declaredTarget(Object? value) =>
+    value == null ? null : _libraryId(value);
 
 String _relativePath(Object? value) {
   if (value is String) {

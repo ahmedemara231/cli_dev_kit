@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005i, C17 (phase 4).** Report conditional import and export alternatives separately from the active resolved graph. Keep unresolved and unselected targets explicit. Verify conditional branches, source evidence, stable ordering and path redaction without claiming platform or runtime coverage.
+1. **T-005j, C17 (phase 4).** Add an explicit base commit for Git impact. Compare a validated local commit with HEAD, scope changed paths to the project, preserve rename and removal evidence, and keep committed and working-tree inputs distinct. Verify nested scope and unavailable or invalid refs.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

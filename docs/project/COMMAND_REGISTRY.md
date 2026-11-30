@@ -64,3 +64,4 @@ Requested commands and flags absent from the current supported grammar remain tr
 - `core graph`, `graph --all`, and `impact --git-diff` cover configured resolved Dart files without public declarations.
 - `core graph` and `graph --all` report separate resolved export edges. Both impact modes traverse export and import dependencies.
 - `graph --all` and both impact modes include resolved project-relative local import dependencies.
+- `core graph` and `graph --all` include scoped conditional directive declarations separately from resolved edges.

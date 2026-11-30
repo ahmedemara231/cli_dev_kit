@@ -35,6 +35,7 @@ final class InfrastructureService {
 
     final symbols = <Map<String, Object?>>[];
     final libraryUnits = <Map<String, Object?>>[];
+    final conditionalDirectives = <Map<String, Object?>>[];
     if (files.isNotEmpty) {
       final barrels = <String>{
         for (final directory
@@ -63,6 +64,14 @@ final class InfrastructureService {
               'status': 'out_of_scope_directive',
             });
             continue;
+          }
+          if (files.contains(file) &&
+              !parsed.diagnostics.any(
+                (error) => error.severity == Severity.error,
+              )) {
+            conditionalDirectives.addAll(
+              _conditionalDirectives(file, source, parsed),
+            );
           }
           final unit = await session.getResolvedUnit(file);
           if (unit is! ResolvedUnitResult || !unit.exists) {
@@ -176,6 +185,7 @@ final class InfrastructureService {
       'roots': roots,
       'symbols': symbols,
       'library_units': libraryUnits,
+      'conditional_directives': conditionalDirectives,
       'roles': [
         for (final selector in selectors) _matchRole(selector, symbols),
       ],
@@ -198,6 +208,64 @@ final class InfrastructureService {
         : null;
   }
 
+  Iterable<Map<String, Object?>> _conditionalDirectives(
+    String file,
+    String source,
+    ParsedUnitResult parsed,
+  ) sync* {
+    for (final directive
+        in parsed.unit.directives.whereType<NamespaceDirective>()) {
+      if (directive.configurations.isEmpty) continue;
+      yield {
+        'source': source,
+        'line': parsed.lineInfo.getLocation(directive.offset).lineNumber,
+        'kind': directive is ImportDirective ? 'import' : 'export',
+        'default_target': _directiveTarget(file, directive.uri.stringValue),
+        'alternatives': [
+          for (final configuration in directive.configurations)
+            {
+              'condition': configuration.name.tokens
+                  .map((token) => token.lexeme)
+                  .join(),
+              'target': _directiveTarget(file, configuration.uri.stringValue),
+              'has_comparison': configuration.equalToken != null,
+            },
+        ],
+        'evidence': 'declared',
+      };
+    }
+  }
+
+  String? _directiveTarget(String file, String? value) {
+    if (value == null) return null;
+    final uri = Uri.tryParse(value);
+    if (uri == null || uri.hasAuthority || uri.hasQuery || uri.hasFragment) {
+      return null;
+    }
+    if (uri.scheme == 'package' || uri.scheme == 'dart') {
+      if (uri.path.isEmpty ||
+          uri.path.startsWith('/') ||
+          uri.pathSegments.any((part) => part == '..' || part == '.')) {
+        return null;
+      }
+      return uri.toString();
+    }
+    if (uri.hasScheme) return null;
+    try {
+      final relative = uri.toFilePath(windows: Platform.isWindows);
+      if (p.isAbsolute(relative)) return null;
+      final path = p.normalize(p.join(p.dirname(file), relative));
+      if (!p.isWithin(project.path, path)) return null;
+      final scoped = _relative(path);
+      project.resolve(scoped);
+      return 'project:$scoped';
+    } on FormatException {
+      return null;
+    } on UnsupportedError {
+      return null;
+    }
+  }
+
   bool _localFileDirectives(String file, CompilationUnit unit) {
     for (final directive in unit.directives) {
       final literals = [
@@ -210,28 +278,7 @@ final class InfrastructureService {
       ];
       for (final literal in literals) {
         final value = literal.stringValue;
-        if (value == null) continue;
-        final uri = Uri.tryParse(value);
-        if (uri == null) return false;
-        if (uri.hasAuthority || uri.hasQuery || uri.hasFragment) {
-          return false;
-        }
-        if (uri.scheme == 'package' || uri.scheme == 'dart') {
-          if (uri.pathSegments.any((part) => part == '..' || part == '.')) {
-            return false;
-          }
-          continue;
-        }
-        if (uri.hasScheme) return false;
-        try {
-          final relative = uri.toFilePath(windows: Platform.isWindows);
-          if (p.isAbsolute(relative)) return false;
-          final path = p.normalize(p.join(p.dirname(file), relative));
-          if (!p.isWithin(project.path, path)) return false;
-          project.resolve(_relative(path));
-        } on FormatException {
-          return false;
-        } on UnsupportedError {
+        if (value != null && _directiveTarget(file, value) == null) {
           return false;
         }
       }

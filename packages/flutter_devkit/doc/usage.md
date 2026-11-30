@@ -125,7 +125,7 @@ With the project's package configuration resolved, `core discover` reports decla
 
 `core graph` and `graph --all` use configured core declarations to report resolved library dependencies. The report retains observed imports outside the indexed scope. `graph --cycles` shows strongly connected groups among indexed libraries. Dynamic dependencies and libraries without indexed declarations may require separate review.
 
-`graph --all` identifies resolved local libraries outside package URI space with `project:` paths. These paths stay relative to the selected project. Import and export targets outside configured roots appear as separate graph evidence.
+`graph --all` identifies resolved local libraries outside package URI space with `project:` paths. These paths stay relative to the selected project. Import and export targets outside configured roots appear as separate graph evidence. Conditional directives report their declared default and alternatives separately from active graph edges. A condition identifies its variable and whether it compares a value. The comparison value stays out of the report.
 
 `impact AppClient` lists imports toward the symbol’s declaring library from within the configured index. Direct and indirect-only dependents are reported separately. Both import and re-export dependencies contribute to impact. If more than one symbol matches, supply the qualified ID from the reported candidates, for example `impact 'package:my_app/core/client.dart#AppClient'`. Use source references, affected test selection, and runtime evidence to confirm behavior outside the library graph.
 

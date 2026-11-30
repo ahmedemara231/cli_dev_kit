@@ -79,6 +79,7 @@ void main() {
     ]);
     expect(graph['export_edges'], isEmpty);
     expect(graph['outside_scope_exports'], isEmpty);
+    expect(graph['conditional_directives'], isEmpty);
     expect(graph['cycles'], [
       [a, b, c],
       [d, e],
@@ -109,6 +110,7 @@ void main() {
       'outside_scope',
       'export_edges',
       'outside_scope_exports',
+      'conditional_directives',
       'cycles',
     ]) {
       expect(graph[section], isEmpty);
@@ -225,7 +227,10 @@ import 'a.dart';
 class B { A? a; }
 ''');
     write('lib/core/barrel.dart', '''
-export 'b.dart' show B;
+export 'package:demo/core/b.dart'
+    if (devkit.fixture.alt) 'dart:math'
+    if (devkit.fixture.choice == 'fixture_only_comparison') '../auxiliary/alternate.dart'
+    show B;
 export '../auxiliary/helper.dart';
 ''');
     write('lib/core/empty.dart', '');
@@ -234,15 +239,20 @@ import 'b.dart';
 class _Private { final B b; _Private(this.b); }
 ''');
     write('lib/auxiliary/helper.dart', 'class Helper {}\n');
+    write('lib/auxiliary/alternate.dart', 'class B {}\n');
     write(
       'lib/core/unresolved.dart',
       "import 'missing.dart';\nclass Unresolved {}\n",
     );
-    write('lib/core/unsafe.dart', "import '../../../outside.dart';\n");
+    write('lib/core/unsafe.dart', '''
+import 'b.dart' if (devkit.fixture.unsafe) '../../../outside.dart';
+''');
     write('test/reporter_test.dart', '''
-import 'dart:async';
+import 'dart:async' if (devkit.fixture.async) 'dart:collection';
 import 'package:demo/core/a.dart';
-import 'test_helper.dart';
+import 'test_helper.dart'
+    if (devkit.fixture.tool == 'fixture_only_comparison') '../tool/alternate.dart'
+    if (devkit.fixture.package) 'package:demo/core/b.dart';
 import '../tool/support.dart';
 
 class ReporterTest {
@@ -254,6 +264,7 @@ class ReporterTest {
 ''');
     write('test/test_helper.dart', 'class TestHelper {}\n');
     write('tool/support.dart', 'class ToolSupport {}\n');
+    write('tool/alternate.dart', 'class TestHelper {}\n');
     final project = Project.find(path: root.path);
     final source = await InfrastructureService(project, {
       'infrastructure_roots': ['lib/missing_root', 'lib/core', 'test'],
@@ -366,6 +377,60 @@ class ReporterTest {
     ]);
     expect(graph['export_edges'], [edge(barrel, b)]);
     expect(graph['outside_scope_exports'], [edge(barrel, helper)]);
+    expect(graph['conditional_directives'], [
+      {
+        'source': 'lib/core/barrel.dart',
+        'line': 1,
+        'kind': 'export',
+        'default_target': b,
+        'alternatives': [
+          {
+            'condition': 'devkit.fixture.alt',
+            'target': 'dart:math',
+            'has_comparison': false,
+          },
+          {
+            'condition': 'devkit.fixture.choice',
+            'target': 'project:lib/auxiliary/alternate.dart',
+            'has_comparison': true,
+          },
+        ],
+        'evidence': 'declared',
+      },
+      {
+        'source': 'test/reporter_test.dart',
+        'line': 1,
+        'kind': 'import',
+        'default_target': 'dart:async',
+        'alternatives': [
+          {
+            'condition': 'devkit.fixture.async',
+            'target': 'dart:collection',
+            'has_comparison': false,
+          },
+        ],
+        'evidence': 'declared',
+      },
+      {
+        'source': 'test/reporter_test.dart',
+        'line': 3,
+        'kind': 'import',
+        'default_target': testHelper,
+        'alternatives': [
+          {
+            'condition': 'devkit.fixture.tool',
+            'target': 'project:tool/alternate.dart',
+            'has_comparison': true,
+          },
+          {
+            'condition': 'devkit.fixture.package',
+            'target': b,
+            'has_comparison': false,
+          },
+        ],
+        'evidence': 'declared',
+      },
+    ]);
     expect(graph['cycles'], [
       [a, b],
     ]);
@@ -379,5 +444,6 @@ class ReporterTest {
       {'source': 'lib/core/unsafe.dart', 'status': 'out_of_scope_directive'},
     ]);
     expect(jsonEncode(graph), isNot(contains(p.basename(root.path))));
+    expect(jsonEncode(graph), isNot(contains('fixture_only_comparison')));
   });
 }
