@@ -116,3 +116,5 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C11.5 | §18 | `api_models.dart`, `api_models_test.dart` and `api_model_cli_test.dart` exercise strict nested DTO field codecs. |
 | C16.5 | §28 | `api_models.dart` and the T-004d and T-004e Dart codec tests verify typed selected component generation. |
 | C16.6 | §28 | `api_models.dart`, `json_pointer.dart` and the T-004e service and CLI tests verify scoped reference resolution and rejection before writing. |
+| C23.5 | §42 | `ai_capabilities.dart` and `ai_capabilities_test.dart` verify strict versioned reports and execution-kind boundaries. |
+| E22.3 | §50 | `ai_capabilities.dart`, `cli.dart`, and the T-007b report and foundation tests verify readiness, offline policy and read-only inventory output. |

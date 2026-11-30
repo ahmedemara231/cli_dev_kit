@@ -2,6 +2,13 @@
 /// Flutter and Dart projects.
 library;
 
+export 'src/ai_capabilities.dart'
+    show
+        AiAdapterKind,
+        AiAdapterReport,
+        AiCapability,
+        AiEligibility,
+        AiReadiness;
 export 'src/api_models.dart' show ApiModelService;
 export 'src/architecture.dart' show ArchitectureService;
 export 'src/build_info.dart' show version;

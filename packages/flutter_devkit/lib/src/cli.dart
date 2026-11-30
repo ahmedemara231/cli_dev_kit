@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
+import 'ai_capabilities.dart';
 import 'api_models.dart';
 import 'architecture.dart';
 import 'build_info.dart';
@@ -44,6 +45,7 @@ Commands
        [--profile ID] [--profile-version VERSION]
   doctor                                    Report local tool and project availability
   status                                    Report project configuration state
+  ai status                                 Report optional AI adapters and mode
   config show | validate                    Read or validate devkit.yaml
   profile list | inspect [ID VERSION]      Show bundled and local profile versions
   profile validate [ID VERSION]            Check the active or an installed profile
@@ -299,6 +301,17 @@ final class DevKitCli {
           'project': project.path,
           'initialized': config.isNotEmpty,
           'profile': config['profile'],
+        });
+      case 'ai':
+        _requireCount(command, 2, 'ai status');
+        if (command[1] != 'status') {
+          throw const FormatException('Usage: devkit ai status');
+        }
+        return _Result.ok({
+          'schema_version': AiAdapterReport.schemaVersion,
+          'mode': options.flag('no-ai') ? 'no_ai' : 'auto',
+          'offline': options.flag('offline'),
+          'adapters': const <Object?>[],
         });
       case 'profile':
         return _profile(

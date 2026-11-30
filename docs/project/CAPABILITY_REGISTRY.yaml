@@ -1036,7 +1036,7 @@ capabilities:
   dependencies:
   - E14
   - E19
-  status: not_started
+  status: partially_implemented
   subrequirements:
   - id: C23.1
     requirement: Apply section 40 (Hybrid AI architecture) to AI Agent Integration.
@@ -1054,21 +1054,34 @@ capabilities:
     requirement: Apply section 43 (AI setup and model routing) to AI Agent Integration.
     specification_section: 43
     status: not_started
+  - id: C23.5
+    requirement: Validate and serialize versioned capability and readiness reports from trusted adapters,
+      distinguishing reasoning, coding agents and manual handoff.
+    specification_section: 42
+    status: verified
   acceptance_criteria:
   - Integrate optional verified local, remote and manual adapters with explicit capabilities and real auth reporting.
-  implementation_paths: []
-  commands: []
-  tests: []
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/cli.dart
+  - packages/flutter_devkit/lib/src/ai_capabilities.dart
+  commands:
+  - ai status
+  tests:
+  - packages/flutter_devkit/test/ai_capabilities_test.dart
+  - packages/flutter_devkit/test/foundation_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
-  limitations: []
+    status: partial
+    evidence:
+    - T-007b/Adapter reports
+    source_revision: T-007b
+  limitations:
+  - CLI inventory is empty in this build. Controlled evidence tests cover the report and preflight.
+    Real adapter discovery, auth, capabilities and routing remain open.
   blockers:
   - BLK-02
   remaining_tasks:
   - Integrate optional verified local, remote and manual adapters with explicit capabilities and real auth reporting.
-  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+  next_action: Define scoped provider discovery after E14 and E19 dependencies have executable contracts.
 - id: C24
   name: Agent Orchestration
   specification_refs:
@@ -3226,28 +3239,40 @@ capabilities:
     requirement: Apply section 50 (Capability negotiation) to Capability Negotiation.
     specification_section: 50
     status: not_started
+  - id: E22.3
+    requirement: Evaluate reported AI availability and capabilities against no-AI and offline policy and
+      report the local adapter inventory without starting providers.
+    specification_section: 50
+    status: verified
   acceptance_criteria:
   - Preflight real capabilities and explain unsupported toolchains, contracts, designs and permissions.
   implementation_paths:
   - packages/flutter_devkit/lib/src/cli.dart
+  - packages/flutter_devkit/lib/src/ai_capabilities.dart
   commands:
+  - ai status
   - init
   - doctor
   - status
   - config show
   - config validate
   tests:
+  - packages/flutter_devkit/test/ai_capabilities_test.dart
+  - packages/flutter_devkit/test/foundation_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
+    status: partial
+    evidence:
+    - T-007b/Adapter reports
+    source_revision: T-007b
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - CLI inventory is empty in this build. Controlled evidence tests cover the report and preflight.
+    Real adapter discovery, auth, capabilities and routing remain open.
   blockers: []
   remaining_tasks:
   - Preflight real capabilities and explain unsupported toolchains, contracts, designs and permissions.
-  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+  next_action: Extend preflight with actual supported provider and project capability evidence as adapters become available.
 - id: E23
   name: Deterministic Fallback Registry
   specification_refs:

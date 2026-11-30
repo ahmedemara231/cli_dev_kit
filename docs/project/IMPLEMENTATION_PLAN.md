@@ -57,9 +57,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-005b | C17, E04, T-005a | Report scoped resolved graph and cycles from configured public declaration evidence. | Local verified, broader index and impact open |
 
-| T-004e | C11.5, C16.5–C16.6, T-004d | Generate nested typed codecs from supported finite local component graphs. Run full Dart gates and the generated Flutter CI fixture. | Dart verified, CI pending |
+| T-004e | C11.5, C16.5–C16.6, T-004d | Generate nested typed codecs from supported finite local component graphs. Run full Dart gates and the generated Flutter CI fixture. | Verified |
 
-| T-007b | C23/E22, T-001 | Add versioned adapter descriptions, observed readiness and deterministic read-only preflight. Verify schema, policy and MCP scope. | Queued |
+| T-007b | C23.5, E22.3, T-001 | Add versioned adapter descriptions, observed readiness and deterministic read-only preflight. Verify schema, policy and MCP scope. | Local verified |
 
 | T-008e | C37/C41, T-008d | Check a reviewed target against dependency and platform requirements in an isolated checkout. Record command, target and platform evidence or exact unavailable inputs. | Queued |
 

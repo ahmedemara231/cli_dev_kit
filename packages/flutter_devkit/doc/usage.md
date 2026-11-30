@@ -169,4 +169,4 @@ To attach the snapshot to a plan, run `devkit upgrade flutter --to 3.50.1 --rele
 | 5 | Requested capability or source unavailable. |
 | 6 | Filesystem or process failure. |
 
-Use `--ai-required` only when the absence of an AI provider should fail the command. This build reports it unavailable.
+Run `devkit ai status --json` to read the versioned adapter inventory and active no-AI and offline flags. This build has an empty inventory. The status command reads no provider configuration, starts no processes and makes no requests. Use `--ai-required` when the absence of an available AI adapter should return exit 5.

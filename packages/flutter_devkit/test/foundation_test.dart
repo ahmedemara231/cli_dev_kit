@@ -79,10 +79,75 @@ void main() {
   });
 
   test('missing provider fails only when AI is required', () async {
-    expect((await cli(['doctor', '--offline', '--no-ai'])).$1, 0);
+    final doctor = await cli(['doctor', '--offline', '--no-ai']);
+    expect(doctor.$1, 0);
+    expect(doctor.$2['data']['ai'], 'unavailable');
     expect((await cli(['doctor', '--ai-required'])).$1, 5);
     expect((await cli(['doctor', '--ai-required', '--no-ai'])).$1, 2);
+    final required = await cli(['ai', 'status', '--ai-required']);
+    expect(required.$1, 5);
+    expect(required.$2['status'], 'ai_unavailable');
   });
+
+  test(
+    'AI status reports the local inventory without inspecting providers',
+    () async {
+      const config = '''
+schema_version: 1
+profile: minimal
+ai:
+  enabled: true
+  default_provider: private_provider_marker
+  api_key_env: PRIVATE_DEVKIT_FIXTURE_KEY
+  endpoint: https://example.invalid
+''';
+      final file = File(p.join(directory.path, 'devkit.yaml'))
+        ..writeAsStringSync(config);
+
+      await HttpOverrides.runZoned(
+        () async {
+          for (final (flags, mode, offline) in [
+            (<String>[], 'auto', false),
+            (['--offline'], 'auto', true),
+            (['--no-ai'], 'no_ai', false),
+            (['--offline', '--no-ai'], 'no_ai', true),
+          ]) {
+            final (code, output) = await cli(['ai', 'status', ...flags]);
+            expect(code, 0);
+            expect(output['data'], {
+              'schema_version': 1,
+              'mode': mode,
+              'offline': offline,
+              'adapters': <Object?>[],
+            });
+            final rendered = jsonEncode(output);
+            for (final privateValue in [
+              'private_provider_marker',
+              'PRIVATE_DEVKIT_FIXTURE_KEY',
+              'example.invalid',
+            ]) {
+              expect(rendered, isNot(contains(privateValue)));
+            }
+          }
+        },
+        createHttpClient: (_) =>
+            throw StateError('AI status opened an HTTP client.'),
+      );
+
+      for (final args in [
+        ['ai', 'unsupported'],
+        ['ai', 'status', '--dry-run'],
+      ]) {
+        final (code, output) = await cli(args);
+        expect(code, 2);
+        expect(output['status'], 'invalid_input');
+      }
+      expect(file.readAsStringSync(), config);
+      expect(directory.listSync().map((entry) => p.basename(entry.path)), [
+        'devkit.yaml',
+      ]);
+    },
+  );
 
   test(
     'preflight rejects traversal, protected paths and overlapping targets',
