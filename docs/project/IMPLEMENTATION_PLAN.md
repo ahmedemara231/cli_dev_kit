@@ -99,7 +99,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-003q | C10.6, C02, C06, T-003o | Compare recorded v2 profile provenance with the effective project profile inside `feature plan`. Distinguish known matches, disagreements and unknown values. Verify exact versions, no writes, legacy v1 behavior and the existing portable context budget. | Local verified |
 
-| T-003r | C10, C32, T-003p | Bound alias-expanded feature input and normalized output before expensive processing. Ensure newly written specs and migration candidates stay within the project format's read limits. Verify repeated YAML aliases, structural expansion, output escaping, redaction and no partial writes. | Queued |
+| T-003r | C10.7, C32, T-003p | Bound alias-expanded feature input and normalized output before expensive processing. Ensure newly written specs and migration candidates stay within the project format's read limits. Verify repeated YAML aliases, output escaping, redaction and no partial writes. | Local verified |
+
+| T-003s | C12, C11, T-003m | Add developer-guided extraction from one explicitly selected local Dart file, using exact literal-to-variable mappings and create-only template output. Verify secret checks, protected paths, dry-run parity and a real generator golden round trip. | Queued |
 
 | T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
 | T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |

@@ -7,7 +7,10 @@ import 'package:yaml/yaml.dart';
 const configurationFile = 'devkit.yaml';
 const maxProjectDocumentBytes = 16 * 1024 * 1024;
 
-Map<String, dynamic> readYamlObject(File file) {
+Map<String, dynamic> readYamlObject(
+  File file, {
+  bool boundExpandedText = false,
+}) {
   final name = p.basename(file.path);
   if (FileSystemEntity.typeSync(file.path, followLinks: false) !=
       FileSystemEntityType.file) {
@@ -27,7 +30,29 @@ Map<String, dynamic> readYamlObject(File file) {
   if (value is! Map) {
     throw FormatException('$name must contain a mapping.');
   }
+  return normalizeProjectDocument(value, boundExpandedText: boundExpandedText);
+}
+
+/// Applies the project document structure budget and optional expanded text
+/// budget to a decoded or newly assembled document.
+Map<String, dynamic> normalizeProjectDocument(
+  Map<Object?, Object?> document, {
+  bool boundExpandedText = false,
+}) {
   var remaining = 500000;
+  var textRemaining = maxProjectDocumentBytes;
+  String checkText(String value) {
+    if (boundExpandedText) {
+      textRemaining -= value.length;
+      if (textRemaining < 0) {
+        throw const FormatException(
+          'Expanded document text exceeds its limit.',
+        );
+      }
+    }
+    return value;
+  }
+
   Object? normalize(Object? item, int depth) {
     if (depth > 96 || remaining-- <= 0) {
       throw const FormatException(
@@ -37,18 +62,19 @@ Map<String, dynamic> readYamlObject(File file) {
     return switch (item) {
       Map() => <String, dynamic>{
         for (final entry in item.entries)
-          _yamlKey(entry.key): normalize(entry.value, depth + 1),
+          checkText(_yamlKey(entry.key)): normalize(entry.value, depth + 1),
       },
       List() => [for (final child in item) normalize(child, depth + 1)],
       num() when !item.isFinite => throw const FormatException(
         'Document numbers must be finite.',
       ),
-      null || String() || num() || bool() => item,
+      String() => checkText(item),
+      null || num() || bool() => item,
       _ => throw const FormatException('Unsupported YAML value.'),
     };
   }
 
-  return normalize(value, 0) as Map<String, dynamic>;
+  return normalize(document, 0) as Map<String, dynamic>;
 }
 
 String _yamlKey(Object? key) {

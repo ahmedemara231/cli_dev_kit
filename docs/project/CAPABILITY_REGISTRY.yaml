@@ -554,6 +554,11 @@ capabilities:
       without disclosing project configuration or inferring new provenance.
     specification_section: 23
     status: verified
+  - id: C10.7
+    requirement: Bound feature specification alias-expanded input and normalized output with redacted
+      diagnostics and refusal before publishing records or candidates outside reader limits.
+    specification_section: 23
+    status: verified
   acceptance_criteria:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
   implementation_paths:
@@ -582,7 +587,8 @@ capabilities:
     - T-003o/Feature schema profile provenance
     - T-003p/Feature schema migration
     - T-003q/Feature plan profile comparison
-    source_revision: T-003q
+    - T-003r/Feature document limits
+    source_revision: T-003r
   limitations:
   - Schemas 1 and 2 have validated storage identities. Schema 2 adds recorded profile provenance. Explicit
     v1-to-v2 migration creates a separate candidate. Active record replacement and remaining feature fields
@@ -590,7 +596,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
-  next_action: Enforce expanded text and normalized output limits before feature imports and candidate writes.
+  next_action: Decompose remaining typed feature fields and active record editing against the safe write prerequisites.
 - id: C11
   name: Code Generation
   specification_refs:

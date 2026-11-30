@@ -374,6 +374,91 @@ void main() {
     ], 2);
     expect(snapshot(), before);
   });
+
+  test('validates and imports ordinary short YAML aliases', () async {
+    const requirement = 'List items using the project callback.';
+    write('aliased.yaml', _aliasedSpec(requirement, 2));
+    final before = snapshot();
+    final validated = await run(['aliased.yaml'], 0);
+    expect((validated['data'] as Map)['requirements'], 2);
+    expect(snapshot(), before);
+
+    await cli(['init'], 0);
+    await cli(['feature', 'import', 'aliased.yaml'], 0);
+    final recorded = await cli([
+      'feature',
+      'inspect',
+      'catalog',
+      'inventory',
+    ], 0);
+    expect((recorded['data'] as Map)['requirements'], [
+      requirement,
+      requirement,
+    ]);
+  });
+
+  test(
+    'rejects excessive expanded YAML alias text without publishing',
+    () async {
+      await cli(['init'], 0);
+      const marker = 'expanded_text_marker';
+      final source = write(
+        'aliased.yaml',
+        _aliasedSpec('$marker${'x' * (1024 * 1024)}', 17),
+      );
+      expect(source.lengthSync(), lessThan(16 * 1024 * 1024));
+      final before = snapshot();
+
+      final validation = await run(['aliased.yaml'], 2);
+      final imported = await cli(['feature', 'import', 'aliased.yaml'], 2);
+      final migrated = await cli([
+        'feature',
+        'spec',
+        'migrate',
+        'aliased.yaml',
+        'candidate.yaml',
+      ], 2);
+      for (final result in [validation, imported, migrated]) {
+        expect(result['message'], 'Expanded document text exceeds its limit.');
+        expect(jsonEncode(result), isNot(contains(marker)));
+      }
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
+    'rejects normalized JSON with excessive escaped output before publishing',
+    () async {
+      await cli(['init'], 0);
+      const marker = 'escaped_text_marker';
+      const copies = 11;
+      final source = write(
+        'escaped.yaml',
+        _aliasedSpec('$marker${r'\x01' * (256 * 1024)}', copies),
+      );
+      expect(source.lengthSync(), lessThan(16 * 1024 * 1024));
+      final before = snapshot();
+
+      final validation = await run(['escaped.yaml'], 0);
+      expect((validation['data'] as Map)['requirements'], copies);
+      final imported = await cli(['feature', 'import', 'escaped.yaml'], 2);
+      final migrated = await cli([
+        'feature',
+        'spec',
+        'migrate',
+        'escaped.yaml',
+        'candidate.yaml',
+      ], 2);
+      for (final result in [imported, migrated]) {
+        expect(
+          result['message'],
+          'Normalized feature specification exceeds the document size limit.',
+        );
+        expect(jsonEncode(result), isNot(contains(marker)));
+      }
+      expect(snapshot(), before);
+    },
+  );
 }
 
 const _summary = {
@@ -409,3 +494,15 @@ design_refs:
 String _v2Spec(String name, String provenance) => _spec
     .replaceFirst('schema_version: 1', 'schema_version: 2\n$provenance')
     .replaceFirst('name: inventory', 'name: $name');
+
+String _aliasedSpec(String scalar, int copies) =>
+    '''
+schema_version: 1
+scope: catalog
+name: inventory
+type: read
+requirements:
+  - &requirement "$scalar"
+${List.filled(copies - 1, '  - *requirement').join('\n')}
+acceptance: [Show an empty state.]
+''';

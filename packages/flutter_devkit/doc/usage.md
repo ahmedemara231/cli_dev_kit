@@ -137,6 +137,8 @@ For v2 records, `feature plan` compares the recorded profile identity and exact 
 
 Use `devkit feature spec migrate FILE OUTPUT --dry-run` in an initialized project to preview a v1-to-v2 migration. Choose a new project-relative output outside `.devkit/features`. Run the command without `--dry-run` to create the candidate. The candidate preserves the feature data and records both new profile fields as unknown.
 
+Feature specifications have a 16 MiB encoded document limit. Expanded text, including repeated YAML aliases, is limited to 16,777,216 UTF-16 code units. Import and migration check the normalized document before creating a file.
+
 `feature export` selects this spec's requirements, pending items and review checklist. It omits design URLs, other project files, and external calls. The byte limit applies to the compact UTF-8 JSON payload, including its manifest. A payload that does not fit reports an error so requirements remain intact. Review owner-authored free text before sharing a handoff.
 
 Use `feature export SCOPE NAME --include-decisions` to include the effective accepted ADRs with an exact `links.features` entry for `scope/name`. Their selected fields pass through the same link redaction and byte budget as the feature specification. The manifest records the paths and fingerprints of the included decisions.

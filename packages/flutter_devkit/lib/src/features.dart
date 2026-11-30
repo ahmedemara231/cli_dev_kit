@@ -55,8 +55,12 @@ final class FeatureService {
   }
 
   static String _serialize(_FeatureSpec spec) {
+    final normalized = normalizeProjectDocument(
+      spec.data,
+      boundExpandedText: true,
+    );
     final content =
-        '${const JsonEncoder.withIndent('  ').convert(spec.data)}\n';
+        '${const JsonEncoder.withIndent('  ').convert(normalized)}\n';
     if (content.length > maxProjectDocumentBytes ||
         utf8.encode(content).length > maxProjectDocumentBytes) {
       throw const FormatException(
@@ -203,7 +207,7 @@ final class FeatureService {
     }
     final Map<String, dynamic> input;
     try {
-      input = readYamlObject(File(source));
+      input = readYamlObject(File(source), boundExpandedText: true);
     } on YamlException {
       throw const FormatException('Invalid feature specification YAML.');
     }

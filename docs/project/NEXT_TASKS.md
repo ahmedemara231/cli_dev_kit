@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-003r, C10 and C32 (phase 2).** Bound expanded YAML text and normalized output for feature spec validation, import and migration. Reject alias amplification before repeated validation and ensure candidates satisfy the same reader limits. Verify quote escaping, repeated aliases, redaction and no writes on refusal.
+1. **T-003s, C12 and C11 (phase 2).** Add developer-guided template extraction from one selected project-local Dart file. Require exact literal replacement selections and a new output path. Verify bounded reads, credential checks, protected paths, dry-run parity and a generator golden round trip.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 
