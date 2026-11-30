@@ -104,6 +104,8 @@ For `api diff`, an operation overrides an inherited path parameter when both dec
 
 Use `api operations CONTRACT` to inspect effective path, query, header and cookie parameter names, locations and required flags. Unsupported parameter references and malformed declarations produce diagnostics and a partial exit. The inventory keeps parameter values and examples outside the output.
 
+With an explicit `--to` version, `upgrade flutter` compares the declared Flutter range against that release. A unique, matching-architecture archive record or an exact SDK cache match supplies the bundled Dart version for the corresponding Dart range check. Findings describe declared constraints. Dependency resolution and supported platform builds stay pending until checked with the actual target SDK.
+
 ## Synthetic fixtures
 
 `devkit mock generate FILE --seed 17 --scenario success --json` emits a synthetic JSON fixture from an explicitly selected project-relative YAML or JSON Schema Object. The seed and schema determine the result. Supported schemas cover flat scalar objects and arrays of those objects. Use `--scenario empty` where the schema permits an empty value. Fixture generation omits optional fields and rejects unsupported constraints or sensitive required fields. It requires no credentials, AI, examples or network access.

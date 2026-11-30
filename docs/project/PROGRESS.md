@@ -4,17 +4,17 @@ Phase 0 is captured by T-000. The existing package contains CLI and configuratio
 
 | Registry status | Count |
 | --- | ---: |
-| Partially implemented | 46 |
-| Not started | 42 |
+| Partially implemented | 47 |
+| Not started | 41 |
 | Verified complete | 0 |
 
-Capability completion is **0/88**. T-007b completed a contract slice for C23 in phase 6 and E22 in phase 3. Next is T-008e in phase 8. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified slices in later phases.
+Capability completion is **0/88**. T-008e completed the scoped target constraint and dependency rehearsal in phase 8. Next is T-008f in phase 8. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified slices in later phases.
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 253 |
-| Implemented | 31 |
-| Verified | 31 |
+| Identified | 255 |
+| Implemented | 33 |
+| Verified | 33 |
 | Implemented, verification outstanding | 0 |
 | Partially implemented | 4 |
 | Remaining | 222 |
@@ -23,7 +23,7 @@ Capability completion is **0/88**. T-007b completed a contract slice for C23 in 
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 33 actionable slices, with 32 completed within their documented scope and one queued. T-007b has local Dart evidence and awaits the routine CI matrix. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 34 actionable slices, with 33 completed within their documented scope and one queued. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -86,3 +86,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-004e.** Typed OpenAPI DTOs now support finite local component references and nested objects and arrays while preserving strict JSON field validation. Local Dart verification and all four GitHub checks passed. The Flutter fixture exercised the nested codec and compiled for Web.
 
 **T-007b.** The public Dart report validates versioned optional AI adapter capabilities and exposes independent readiness and policy results. `ai status` reports the empty adapter inventory without network access or configuration disclosure. Actual discovery, credentials, routing and provider execution remain open.
+
+**T-008e.** The upgrade plan compares declared SDK ranges against known target versions while leaving actual dependency resolution pending. An isolated Flutter 3.50.1 starter rehearsal recorded the observed dependency and platform limits in the verification report.

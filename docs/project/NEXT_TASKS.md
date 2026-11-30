@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-008e, C37/C41 (phase 8).** Check a reviewed target in an isolated checkout using the T-008d read-only source assessment as input. Capture target SDK and dependency resolution, identify reachable platform checks and record unavailable checks explicitly. Use focused maintenance and CLI tests for any new plan evidence.
+1. **T-008f, C37/C42 (phase 8).** Extend the read-only upgrade plan with static Android Gradle wrapper and AGP declarations checked against the pinned Flutter 3.50.1 checker from T-008e. Report unknown, dynamic, conflicting and unavailable evidence explicitly. Test supported Kotlin and Groovy metadata and fail-safe path behavior. Migration, KGP activation and native build verification remain pending.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

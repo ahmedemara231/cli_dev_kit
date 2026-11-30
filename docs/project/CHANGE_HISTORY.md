@@ -37,3 +37,4 @@
 - Recorded the verified T-008d source matrix, Dart 3.13 floor, package dry run, and current T-004e continuation starting point.
 - T-004e added typed nested OpenAPI DTOs with bounded local component reference resolution and an executable Flutter fixture assertion.
 - T-007b added optional AI capability report and preflight contracts, plus read-only CLI inventory output.
+- T-008e added target constraint checks and verified actual Flutter dependency and platform limitations in an isolated starter checkout.

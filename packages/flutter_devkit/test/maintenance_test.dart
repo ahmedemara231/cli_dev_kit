@@ -293,6 +293,59 @@ environment:
     expect(archive['baseline_source'], 'sdk_cache');
     expect(archive['from'], '3.50.1');
     expect(withArchive['migration_assessments'], isNull);
+    final targetConstraints = withArchive['target_constraints'] as Map;
+    expect(targetConstraints['dependency_resolution'], 'pending');
+    expect(targetConstraints['checks'], [
+      {
+        'field': 'flutter',
+        'status': 'allows_declared_constraint',
+        'target_version': '3.50.1',
+        'version_source': 'explicit_target',
+      },
+      {
+        'field': 'sdk',
+        'status': 'allows_declared_constraint',
+        'target_version': '3.14.0',
+        'version_source': 'local_release_archive',
+      },
+    ]);
+    final cacheOnly = await service.upgradePlan(mode: 'safe', target: '3.50.1');
+    expect(((cacheOnly['target_constraints'] as Map)['checks'] as List).last, {
+      'field': 'sdk',
+      'status': 'allows_declared_constraint',
+      'target_version': '3.14.0',
+      'version_source': 'matching_sdk_cache',
+    });
+    final wrongArch = await service.upgradePlan(
+      mode: 'safe',
+      target: '3.50.1',
+      releaseArchive: 'release_archive.json',
+      releaseArchitecture: 'arm64',
+    );
+    expect(((wrongArch['target_constraints'] as Map)['checks'] as List).last, {
+      'field': 'sdk',
+      'status': 'target_version_unavailable',
+    });
+    final archiveFile = File(p.join(root.path, 'release_archive.json'));
+    final originalArchive = archiveFile.readAsStringSync();
+    final ambiguousSnapshot = jsonDecode(originalArchive) as Map;
+    final rows = ambiguousSnapshot['releases'] as List;
+    rows.add({
+      ...rows.first as Map,
+      'hash': 'e' * 40,
+      'dart_sdk_version': '3.15.0',
+    });
+    archiveFile.writeAsStringSync(jsonEncode(ambiguousSnapshot));
+    final ambiguous = await service.upgradePlan(
+      mode: 'safe',
+      target: '3.50.1',
+      releaseArchive: 'release_archive.json',
+    );
+    expect(((ambiguous['target_constraints'] as Map)['checks'] as List).last, {
+      'field': 'sdk',
+      'status': 'target_version_unavailable',
+    });
+    archiveFile.writeAsStringSync(originalArchive);
 
     const source = '''
 import 'package:flutter/material.dart';
@@ -364,6 +417,13 @@ const commentOnly = 'package:flutter/material.dart';
     );
     expect(steps.every((step) => step['status'] == 'pending'), isTrue);
 
+    final mismatchedTarget =
+        ((result['target_constraints'] as Map)['checks'] as List).last;
+    expect(mismatchedTarget, {
+      'field': 'sdk',
+      'status': 'target_version_unavailable',
+    });
+
     final full = await service.upgradePlan(mode: 'full', target: '3.51.0');
     expect(
       (full['steps']! as List).map((step) => step['id']),
@@ -378,6 +438,35 @@ const commentOnly = 'package:flutter/material.dart';
     final stale = await service.upgradePlan(mode: 'safe', target: '3.51.0');
     expect((stale['sdk']! as Map)['status'], 'unavailable');
     expect((stale['sdk']! as Map)['evidence'], contains('disagree'));
+  });
+
+  test('distinguishes invalid, absent and excluding declarations', () async {
+    final service = MaintenanceService(
+      project,
+      sdkEnvironment: emptySdkEnvironment,
+    );
+    final manifest = write('pubspec.yaml', '''
+name: fixture
+environment:
+  flutter: '<3.50.0'
+  sdk: 'invalid constraint'
+''');
+    final plan = await service.upgradePlan(mode: 'safe', target: '3.50.1');
+    final checks = (plan['target_constraints'] as Map)['checks'] as List;
+    expect(checks.map((check) => check['status']), [
+      'outside_declared_constraint',
+      'invalid_constraint',
+    ]);
+    expect(manifest.readAsStringSync(), contains('invalid constraint'));
+
+    manifest.writeAsStringSync('name: fixture');
+    final without = await service.upgradePlan(mode: 'safe', target: '3.50.1');
+    expect(
+      ((without['target_constraints'] as Map)['checks'] as List).map(
+        (check) => check['status'],
+      ),
+      ['not_declared', 'not_declared'],
+    );
   });
 
   test('rejects unknown modes and malformed explicit targets', () async {

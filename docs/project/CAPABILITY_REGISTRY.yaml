@@ -1709,6 +1709,11 @@ capabilities:
     requirement: Apply section 70 (Migration execution workflow) to Flutter SDK Upgrade.
     specification_section: 70
     status: not_started
+  - id: C37.3
+    requirement: Assess declared Dart and Flutter ranges against a selected Flutter target and its
+      bundled Dart with explicit cold-cache and archive provenance.
+    specification_section: 67
+    status: verified
   acceptance_criteria:
   - Plan and execute authorized project-pinned Flutter upgrades across supported targets with actual verification.
   implementation_paths:
@@ -1732,16 +1737,18 @@ capabilities:
   - packages/flutter_devkit/test/flutter_releases_cli_test.dart
   verification:
     status: partial
-    source_revision: T-008d
+    source_revision: T-008e
     evidence:
-    - docs/project/VERIFICATION_REPORT.md#verification-report
+    - T-008d/Design import review
+    - T-008e/Declared constraints
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - The release catalog reads project-local Linux metadata. Downloaded archives, release notes, project
     compatibility, and migration execution require separate verification.
-  - Flutter 3.50 assessment locates parsed legacy design-library directives and observes direct package
-    declarations. Migration execution, dependency resolution, and compatibility remain pending.
-  blockers: []
+  - The static plan can assess declared SDK constraints and report version provenance. The starter target
+    rehearsal is separate evidence. Complete compatibility, migration execution and recovery remain open.
+  blockers:
+  - BLK-07
   remaining_tasks:
   - Collect authoritative release and breaking-change notes, check project and native compatibility, and
     implement isolated execution and recovery.
@@ -1872,26 +1879,37 @@ capabilities:
   dependencies:
   - C38
   - C43
-  status: not_started
+  status: partially_implemented
   subrequirements:
   - id: C41.1
     requirement: Apply section 72 (Dependency upgrades) to Dependency Upgrade.
     specification_section: 72
     status: not_started
+  - id: C41.2
+    requirement: Compare project SDK constraints against a reviewed target and report dependency
+      resolution as pending until separately verified.
+    specification_section: 72
+    status: verified
   acceptance_criteria:
   - Resolve selective dependency upgrades and verify compatibility and regression effects.
-  implementation_paths: []
-  commands: []
-  tests: []
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/maintenance.dart
+  commands:
+  - upgrade flutter --to VERSION
+  tests:
+  - packages/flutter_devkit/test/maintenance_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
-  limitations: []
-  blockers: []
+    status: partial
+    evidence:
+    - T-008e/Declared constraints
+    source_revision: T-008e
+  limitations:
+  - Declared ranges are static evidence. Selective dependency planning and resolution are open.
+  blockers:
+  - BLK-07
   remaining_tasks:
   - Resolve selective dependency upgrades and verify compatibility and regression effects.
-  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+  next_action: Plan selective dependency review and preserve C38 and C43 dependency requirements.
 - id: C42
   name: Native Platform Migration
   specification_refs:
@@ -1919,6 +1937,7 @@ capabilities:
   limitations: []
   blockers:
   - BLK-03
+  - BLK-07
   remaining_tasks:
   - Migrate enabled platform configs without losing custom settings, and verify only on available toolchains.
   next_action: Implement this capability once its prerequisites support the acceptance criteria.

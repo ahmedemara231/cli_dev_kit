@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
+import 'package:pub_semver/pub_semver.dart';
 
 import 'flutter_releases.dart';
 import 'project.dart';
@@ -176,6 +177,13 @@ final class MaintenanceService {
       if (assessments.isNotEmpty) 'migration_assessments': assessments,
       'pubspec_present': pubspec != null,
       'constraints': constraints,
+      if (target != null)
+        'target_constraints': _targetConstraints(
+          constraints,
+          target,
+          sdk,
+          releaseEvidence,
+        ),
       'lockfile_present': File(project.resolve('pubspec.lock')).existsSync(),
       'platforms': platforms,
       'git': git,
@@ -273,6 +281,90 @@ final class MaintenanceService {
       'baseline_source': releaseBaseline == null ? 'sdk_cache' : 'explicit',
       if (releaseBaseline != null && cachedVersion != null)
         'matches_cached_sdk': evidence['from'] == cachedVersion,
+    };
+  }
+
+  Map<String, Object?> _targetConstraints(
+    Map<String, String> constraints,
+    String target,
+    Map<String, Object?> sdk,
+    Map<String, Object?>? releaseEvidence,
+  ) {
+    final dart = _targetDartEvidence(target, sdk, releaseEvidence);
+    return {
+      'status': 'constraint_review',
+      'checks': [
+        _constraintCheck(
+          'flutter',
+          constraints['flutter'],
+          target,
+          'explicit_target',
+        ),
+        _constraintCheck(
+          'sdk',
+          constraints['sdk'],
+          dart?.version,
+          dart?.source,
+        ),
+      ],
+      'dependency_resolution': 'pending',
+      'evidence': 'Compares declared version ranges only. Resolve the lockfile with the target SDK to verify dependencies.',
+    };
+  }
+
+  ({String version, String source})? _targetDartEvidence(
+    String target,
+    Map<String, Object?> sdk,
+    Map<String, Object?>? releaseEvidence,
+  ) {
+    if (releaseEvidence == null) {
+      final version = sdk['bundled_dart_version'];
+      return sdk['status'] == 'cached' &&
+              sdk['flutter_version'] == target &&
+              version is String
+          ? (version: version, source: 'matching_sdk_cache')
+          : null;
+    }
+    final rows = releaseEvidence['releases'];
+    if (rows is! List<Map<String, Object?>>) return null;
+    final targetRows = rows.where(
+      (row) =>
+          row['version'] == target &&
+          row['architecture'] == releaseEvidence['architecture'],
+    );
+    if (targetRows.length != 1) return null;
+    final version = targetRows.single['dart_sdk_version'];
+    return version is String
+        ? (version: version, source: 'local_release_archive')
+        : null;
+  }
+
+  Map<String, Object?> _constraintCheck(
+    String field,
+    String? constraint,
+    String? targetVersion,
+    String? source,
+  ) {
+    String status;
+    if (constraint == null) {
+      status = 'not_declared';
+    } else {
+      try {
+        final declared = VersionConstraint.parse(constraint);
+        status = targetVersion == null
+            ? 'target_version_unavailable'
+            : declared.allows(Version.parse(targetVersion))
+            ? 'allows_declared_constraint'
+            : 'outside_declared_constraint';
+      } on FormatException {
+        status = 'invalid_constraint';
+      }
+    }
+    return {
+      'field': field,
+      'status': status,
+      if (targetVersion != null) 'target_version': targetVersion,
+      if (source != null) 'version_source': source,
     };
   }
 
