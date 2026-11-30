@@ -48,3 +48,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-005a.** `architecture discover` now reports scoped observations and distinguishes tentative conventions from configuration and resolved facts. Complete application structure, ownership and reusable architecture export remain open.
 
 **T-012a.** Linux outside-checkout activation and generation passed. The scenario matrix records the observed evidence and remaining acceptance for A–L. Source revision 8060a24 passed the 184-test Linux Dart gate.
+
+**T-012b.** Verified scenario A with the activated CLI in one independent Flutter fixture on Linux.

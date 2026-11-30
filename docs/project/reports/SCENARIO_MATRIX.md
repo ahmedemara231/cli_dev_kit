@@ -4,7 +4,7 @@ This matrix follows §90. Each row identifies the observed coverage and the acce
 
 | Scenario | Current evidence | Remaining acceptance |
 | --- | --- | --- |
-| A — No AI or architecture | Linux path activation and offline model generation at `4438f92`. Generated Flutter list and form analysis, four widget tests and Web output at `84e8c97`. | Run the entire workflow from the activated executable in one clean integration fixture. |
+| A — No AI or architecture | Verified end to end locally on Linux at `4438f92`: path activation, offline init, make model/screen, contract import, default list and form, fast validation, Flutter analysis and four widget tests. Real Web build evidence is in T-001e. | Repeat installed CLI flow on macOS and Windows for broader distribution evidence. |
 | B — Custom architecture without AI | Scoped CLI tests exercise a pinned local profile, custom generation and protected paths. Infrastructure tests resolve local public core roles. | Generate profile-compatible features that actually reuse the resolved roles, then verify their behavior and pending review. |
 | C — Figma unavailable | No-design network-free fallback renders the generated Flutter fixture. Feature tests preserve explicit Figma references and pending enhancements. | Exercise discovery failure, default UI and pending final design in one integration scenario. |
 | D — AI later available | Pending feature enhancements and scoped portable handoffs are stored and queried. | Attach a provider, apply a UI-only scoped change and prove API and business logic preservation. |

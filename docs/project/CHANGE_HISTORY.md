@@ -24,3 +24,4 @@
 | T-004c | `c6b6fb8` | Generate seeded synthetic success and empty JSON fixtures from explicit local schemas. |
 | T-005a | `4438f92` | Report observed architecture, configured infrastructure and explicitly tentative convention evidence. |
 | T-012a | `8060a24` | Verify Linux path activation and clean-checkout regression, and record scenario A–L coverage. |
+| T-012b | `497aaba` | Verify the complete activated CLI no-AI scenario against a generated Flutter project. |

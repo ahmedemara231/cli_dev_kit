@@ -53,4 +53,6 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-012a | §96, T-004c, T-005a | Verify Linux path activation outside checkout and clean 184-test regression. | Local verified |
 
+| T-012b | §90:A, T-012a | Run the whole activated offline no-AI Flutter scenario. | Linux verified |
+
 Cross-cutting gates are deterministic operation, authorization and recovery, protected infrastructure, evidence, compatibility and public/private boundaries. Existing code and tests determine which planned slices need further implementation.
