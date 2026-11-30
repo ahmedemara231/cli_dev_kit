@@ -884,12 +884,18 @@ capabilities:
     requirement: Optionally record observed scoped Git provenance in source fingerprint baselines
       and preserve inspection of earlier records.
     specification_section: 25
+    status: verified
+  - id: C13.14
+    requirement: Compare scoped candidates from an exact clean recorded Git base to the current commit
+      with explicit dirty worktree, unavailable Git and configuration evidence.
+    specification_section: 25
     status: not_started
   acceptance_criteria:
   - Incrementally index resolved project entities with staleness, provenance and query support.
   implementation_paths:
   - packages/flutter_devkit/lib/src/source_fingerprints.dart
   - packages/flutter_devkit/lib/src/source_snapshots.dart
+  - packages/flutter_devkit/lib/src/git_provenance.dart
   - packages/flutter_devkit/lib/src/core_snapshots.dart
   - packages/flutter_devkit/lib/src/infrastructure.dart
   - packages/flutter_devkit/lib/src/dependency_graph.dart
@@ -902,6 +908,7 @@ capabilities:
   - index
   - index --changed-only
   - index --snapshot ID
+  - index --snapshot ID --include-git
   - index inspect ID
   - index diff ID
   - index diff ID --changed-only
@@ -923,7 +930,8 @@ capabilities:
     - T-005t/Source fingerprint baselines
     - T-005u/Source baseline comparison
     - T-005v/Git changed-only baseline comparison
-    source_revision: T-005v
+    - T-005w/Source baseline Git provenance
+    source_revision: T-005w
   limitations:
   - Graph snapshots cover configured resolved units and observed local Git state. Incremental invalidation,
     tooling-input freshness and application-wide project entity queries remain open.
@@ -935,7 +943,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Incrementally index resolved project entities with staleness, provenance and query support.
-  next_action: Record opt-in observed Git provenance for source fingerprint baselines.
+  next_action: Compare committed Git candidates against a baseline with observed clean provenance.
 - id: C14
   name: Smart Context
   specification_refs:

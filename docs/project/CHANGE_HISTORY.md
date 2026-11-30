@@ -88,3 +88,4 @@
 - T-005t saves and inspects immutable source fingerprint baselines through guarded creates.
 - T-005u compares captured source fingerprints against current scoped evidence.
 - T-005v adds Git changed-only source baseline comparison.
+- T-005w adds opt-in observed Git provenance to immutable source baselines.

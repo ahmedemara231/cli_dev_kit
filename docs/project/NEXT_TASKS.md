@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005w, C13.13 (phase 4).** Record opt-in scoped Git provenance in immutable source fingerprint baselines. Reuse the observed Git revision service. Verify comparable clean revision, dirty and unavailable evidence, stable dry-run digests and inspection of earlier records.
+1. **T-005x, C13.14 (phase 4).** Reuse committed Git change evidence for one exact baseline captured at an observed clean revision. Compare only scoped committed candidates and preserve dirty current evidence, invalidation inputs, and unavailable or invalid provenance.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

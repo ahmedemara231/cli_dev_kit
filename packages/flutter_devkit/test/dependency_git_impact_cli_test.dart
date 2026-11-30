@@ -14,6 +14,7 @@ void main() {
   final gitAvailable = _gitAvailable();
   const project = 'packages/app';
   const packageName = 'impact_fixture';
+  const indexRegistry = '.devkit/registry/index';
   const privateToolingContent = 'unshared_tooling_content';
 
   setUpAll(() async {
@@ -305,12 +306,130 @@ Future<Working> create() async => Working();
     skip: gitAvailable ? false : 'Git is unavailable.',
   );
 
+  test('captures exact scoped Git provenance in source baselines', () async {
+    createIndexedProject();
+    File(absolute('.gitignore'))
+        .writeAsStringSync('$project/$indexRegistry/\n', mode: FileMode.append);
+    const siblingPath = 'packages/other/lib/core/sibling.dart';
+    write(siblingPath, 'class Sibling {}\n');
+    commitBaseline();
+    write(siblingPath, 'class ChangedSibling {}\n');
+    const sourcePath = 'lib/core/base.dart';
+    final source = File(absolute('$project/$sourcePath'));
+    final sourceBytes = source.readAsBytesSync();
+    final index = File(absolute('.git/index'));
+    final indexBytes = index.readAsBytesSync();
+    final head = git(['rev-parse', 'HEAD']);
+    final cleanGit = {'status': 'clean', 'head': head};
+
+    const cleanId = 'clean_source_baseline';
+    const cleanPath = '$indexRegistry/$cleanId.json';
+    const capture = ['index', '--snapshot', cleanId, '--include-git'];
+    final cleanFile = File(absolute('$project/$cleanPath'));
+    final entries = projectEntries();
+    final preview = await cli(0, [...capture, '--dry-run']);
+    expect(preview['git'], cleanGit);
+    expect(preview['dry_run'], isTrue);
+    expect(preview['files'], [cleanPath]);
+    expect(projectEntries(), entries);
+    expect(cleanFile.existsSync(), isFalse);
+
+    final applied = await cli(0, capture);
+    final cleanBytes = cleanFile.readAsBytesSync();
+    final digest = sha256.convert(cleanBytes).toString();
+    final cleanMetadata = {
+      'id': cleanId,
+      'schema_version': 2,
+      'sha256': digest,
+      'git': cleanGit,
+    };
+    expect(applied['git'], cleanGit);
+    expect(applied['inventory'], preview['inventory']);
+    expect(applied['sha256'], {cleanPath: digest});
+    expect(applied['sha256'], preview['sha256']);
+    final clean = await cli(0, ['index', 'inspect', cleanId]);
+    expect(clean['snapshot'], cleanMetadata);
+    expect(
+      clean['paths'],
+      contains(equals(fingerprinted(sourcePath, sourceBytes))),
+    );
+    expect(source.readAsBytesSync(), sourceBytes);
+    expect(index.readAsBytesSync(), indexBytes);
+
+    const legacyId = 'legacy_source_baseline';
+    final legacy = await cli(0, ['index', '--snapshot', legacyId]);
+    final legacyFile = File(absolute('$project/$indexRegistry/$legacyId.json'));
+    final legacyDigest = sha256
+        .convert(legacyFile.readAsBytesSync())
+        .toString();
+    expect(legacy, isNot(contains('git')));
+    final earlier = await cli(0, ['index', 'inspect', legacyId]);
+    expect(earlier['snapshot'], {
+      'id': legacyId,
+      'schema_version': 1,
+      'sha256': legacyDigest,
+    });
+    expect(earlier['paths'], clean['paths']);
+
+    final dirtySource = utf8.encode(
+      'class Base {}\r\n// $privateToolingContent\r\n',
+    );
+    source.writeAsBytesSync(dirtySource);
+    const dirtyId = 'dirty_source_baseline';
+    const dirtyPath = '$indexRegistry/$dirtyId.json';
+    final dirtyGit = {'status': 'dirty', 'head': head};
+    final captured = await cli(0, [
+      'index',
+      '--snapshot',
+      dirtyId,
+      '--include-git',
+    ]);
+    final dirtyBytes = File(absolute('$project/$dirtyPath')).readAsBytesSync();
+    expect(captured['git'], dirtyGit);
+    expect(utf8.decode(dirtyBytes), isNot(contains(privateToolingContent)));
+    final dirty = await cli(0, ['index', 'inspect', dirtyId]);
+    expect(dirty['snapshot'], {
+      'id': dirtyId,
+      'schema_version': 2,
+      'sha256': sha256.convert(dirtyBytes).toString(),
+      'git': dirtyGit,
+    });
+    expect(
+      dirty['paths'],
+      contains(equals(fingerprinted(sourcePath, dirtySource))),
+    );
+    expect(await cli(0, ['index', 'inspect', cleanId]), clean);
+    final compared = await cli(0, ['index', 'diff', cleanId]);
+    expect(compared['snapshot'], cleanMetadata);
+    expect(source.readAsBytesSync(), dirtySource);
+    expect(cleanFile.readAsBytesSync(), cleanBytes);
+    expect(index.readAsBytesSync(), indexBytes);
+    expect(git(['rev-parse', 'HEAD']), head);
+  }, skip: gitAvailable ? false : 'Git is unavailable.');
+
+  test('retains source baselines when Git provenance is unavailable', () async {
+    createIndexedProject();
+    const id = 'ungit_source_baseline';
+    final captured = await cli(0, ['index', '--snapshot', id, '--include-git']);
+    expect(captured['git'], {'status': 'unavailable'});
+    final file = File(absolute('$project/$indexRegistry/$id.json'));
+    final bytes = file.readAsBytesSync();
+    final inspected = await cli(0, ['index', 'inspect', id]);
+    expect(inspected['snapshot'], {
+      'id': id,
+      'schema_version': 2,
+      'sha256': sha256.convert(bytes).toString(),
+      'git': {'status': 'unavailable'},
+    });
+    expect(inspected['paths'], isNotEmpty);
+    expect(file.readAsBytesSync(), bytes);
+  });
+
   test(
     'compares only Git-visible source candidates against an explicit baseline',
     () async {
       createIndexedProject();
       const id = 'before_changes';
-      const registry = '.devkit/registry/index';
       const basePath = 'lib/core/base.dart';
       const stagedPath = 'lib/core/working.dart';
       const removedPath = 'lib/core/deleted.dart';
@@ -319,7 +438,7 @@ Future<Working> create() async => Working();
       const ignoredPath = 'lib/core/oversized_ignored.dart';
       const privateSource = 'unshared_changed_source';
       File(absolute('.gitignore')).writeAsStringSync(
-        '$project/$registry/\n$project/$ignoredPath\n',
+        '$project/$indexRegistry/\n$project/$ignoredPath\n',
         mode: FileMode.append,
       );
       write('$project/$removedPath', 'class Deleted {}\n');
@@ -327,7 +446,7 @@ Future<Working> create() async => Working();
       final baselineBase = File(absolute('$project/$basePath'));
       final originalBytes = baselineBase.readAsBytesSync();
       await cli(0, ['index', '--snapshot', id]);
-      final snapshot = File(absolute('$project/$registry/$id.json'));
+      final snapshot = File(absolute('$project/$indexRegistry/$id.json'));
       final snapshotBytes = snapshot.readAsBytesSync();
 
       final absent = write('$project/$absentPath', 'class Temporary {}\n');

@@ -22,6 +22,7 @@ import 'dependency_impact.dart';
 import 'features.dart';
 import 'flutter_releases.dart';
 import 'generation.dart';
+import 'git_provenance.dart';
 import 'guidance.dart';
 import 'handoff.dart';
 import 'infrastructure.dart';
@@ -90,7 +91,7 @@ Commands
                  [--include-decisions]      Include accepted ADRs linked to the feature
   core discover | validate                  Resolve contracts in configured local roots
   architecture discover                     Report observed architecture evidence
-  index [--changed-only | --snapshot ID] | inspect ID | diff ID [--changed-only]
+  index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only]
                                            Fingerprint Dart sources and compare saved baselines
   core find SYMBOL                          Find contracts by exact symbol name
   core index ID [--include-graph]            Save a core snapshot with optional graph evidence
@@ -323,8 +324,9 @@ final class DevKitCli {
             verb == 'decision' && command.length > 1 && command[1] == 'add' ||
             verb == 'core' && command.length > 1 && command[1] == 'index' ||
             verb == 'index' &&
-                command.length == 3 &&
-                command[1] == '--snapshot' ||
+                command.elementAtOrNull(1) == '--snapshot' &&
+                (command.length == 3 ||
+                    command.length == 4 && command[3] == '--include-git') ||
             verb == 'profile' &&
                 command.length > 1 &&
                 command[1] == 'import')) {
@@ -744,23 +746,33 @@ final class DevKitCli {
         return _indexResult(
           fingerprints.changed(changes, _indexRoots(project)),
         );
-      case ['--snapshot', final id]:
+      case ['--snapshot', final id] ||
+          ['--snapshot', final id, '--include-git']:
+        final maintenance = arguments.length == 3
+            ? MaintenanceService(project)
+            : null;
+        final before = await maintenance?.graphRevision();
         final config = _effectiveConfig(project);
         final roots = stringList(
           config['infrastructure_roots'],
           'infrastructure_roots',
         );
         final inventory = await fingerprints.initial(roots);
+        final git = capturedGitProvenance(
+          before,
+          await maintenance?.graphRevision(),
+        );
         final result = await _apply(
           project,
           config,
-          snapshots.create(id, inventory),
+          snapshots.create(id, inventory, git: git),
           dryRun,
         );
         return _indexResult({
           ...result.data,
           'snapshot': id,
           'inventory': inventory,
+          if (git != null) 'git': git,
         }, status: inventory['status']);
       case ['inspect', final id]:
         return _indexResult(snapshots.inspect(id));
@@ -779,7 +791,7 @@ final class DevKitCli {
         );
       default:
         throw const FormatException(
-          'Usage: devkit index [--changed-only | --snapshot ID] | inspect ID | diff ID [--changed-only]',
+          'Usage: devkit index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only]',
         );
     }
   }
@@ -1565,14 +1577,10 @@ final class DevKitCli {
     final roles = (report['roles'] as List).cast<Map>();
     if (indexOptions != null) {
       final id = indexOptions.rest.single;
-      final after = await maintenance?.graphRevision();
-      final git = before == null || after == null
-          ? null
-          : <String, Object?>{
-              'status': before == after ? after.status : 'changed',
-              if (before.head == after.head && after.head != null)
-                'head': after.head,
-            };
+      final git = capturedGitProvenance(
+        before,
+        await maintenance?.graphRevision(),
+      );
       final result = await _apply(
         project,
         config,

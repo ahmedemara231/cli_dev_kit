@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 
+import 'git_provenance.dart';
 import 'project.dart';
 import 'source_fingerprints.dart';
 
@@ -28,11 +29,16 @@ final class SourceSnapshots {
     'Invalid or unavailable source fingerprint snapshot.',
   );
 
-  Map<String, String> create(String id, Map<String, Object?> inventory) {
+  Map<String, String> create(
+    String id,
+    Map<String, Object?> inventory, {
+    Map<String, Object?>? git,
+  }) {
     final path = _path(id);
     final record = {
-      'schema_version': 1,
+      'schema_version': git == null ? 1 : 2,
       for (final field in _fields) field: inventory[field],
+      if (git != null) 'git': validateGitProvenance(git, _invalid),
     };
     final contents = '${const JsonEncoder.withIndent('  ').convert(record)}\n';
     _decode(utf8.encode(contents));
@@ -76,6 +82,7 @@ final class SourceSnapshots {
           'id': id,
           'schema_version': record['schema_version'],
           'sha256': sha256.convert(bytes).toString(),
+          if (record.containsKey('git')) 'git': record['git'],
         },
         for (final field in _fields) field: record[field],
       };
@@ -200,10 +207,17 @@ final class SourceSnapshots {
     try {
       final record = jsonDecode(utf8.decode(bytes));
       if (record is! Map<String, Object?> ||
-          record.length != _fields.length + 1 ||
-          record['schema_version'] != 1 ||
           !_fields.every(record.containsKey)) {
         throw _invalid;
+      }
+      final version = record['schema_version'];
+      if (version is! int ||
+          !const {1, 2}.contains(version) ||
+          record.length != _fields.length + version) {
+        throw _invalid;
+      }
+      if (version == 2) {
+        record['git'] = validateGitProvenance(record['git'], _invalid);
       }
       final limits = SourceFingerprints.inventoryLimits;
       final recordedLimits = record['limits'];

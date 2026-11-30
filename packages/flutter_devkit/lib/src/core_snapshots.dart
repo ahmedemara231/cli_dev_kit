@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import 'dependency_graph.dart';
+import 'git_provenance.dart';
 import 'project.dart';
 
 /// Prepares and compares immutable snapshots of core contracts and graphs.
@@ -372,8 +373,6 @@ _Snapshot _decode(List<int> bytes, String id) {
   );
 }
 
-final _graphCommit = RegExp(r'^(?:[0-9a-f]{40}|[0-9a-f]{64})(?![\s\S])');
-
 Map<String, Object?> _compareGraphGit(
   Map<String, Object?>? recorded,
   ({String status, String? head}) current,
@@ -401,21 +400,10 @@ Map<String, Object?> _compareGraphGit(
   };
 }
 
-Map<String, Object?> _graphGit(Object? raw) {
-  if (raw is! Map<String, Object?> ||
-      raw.keys.any((key) => key != 'status' && key != 'head')) {
-    throw const FormatException('Invalid graph snapshot Git provenance.');
-  }
-  final status = raw['status'];
-  final head = raw['head'];
-  if (!const {'clean', 'dirty', 'changed', 'unavailable'}.contains(status) ||
-      (raw.containsKey('head') &&
-          (head is! String || !_graphCommit.hasMatch(head))) ||
-      ((status == 'clean' || status == 'dirty') && head == null)) {
-    throw const FormatException('Invalid graph snapshot Git provenance.');
-  }
-  return {'status': status, if (head != null) 'head': head};
-}
+Map<String, Object?> _graphGit(Object? raw) => validateGitProvenance(
+  raw,
+  const FormatException('Invalid graph snapshot Git provenance.'),
+);
 
 List<_Row> _graphUnits(Object? raw) {
   final rows = _rows(raw, 'graph.library_units');

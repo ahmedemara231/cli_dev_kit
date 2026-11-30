@@ -59,3 +59,7 @@ source discovery.
 A baseline comparison reports known digests independently of coverage.
 Membership additions and removals require matching configured roots and
 complete inventories on both sides.
+
+Opt-in Git observation uses source baseline version 2. An
+exact clean recorded revision describes observed scoped Git state. Ignored
+inputs and changes between observations remain outside that evidence.
