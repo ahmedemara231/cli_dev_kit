@@ -91,7 +91,8 @@ Commands
                  [--include-decisions]      Include accepted ADRs linked to the feature
   core discover | validate                  Resolve contracts in configured local roots
   architecture discover                     Report observed architecture evidence
-  index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed] | refresh ID
+  index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed]
+  index refresh BASE [--snapshot ID] | inspect-refresh ID
                                            Fingerprint Dart sources and compare saved baselines
   core find SYMBOL                          Find contracts by exact symbol name
   core index ID [--include-graph]            Save a core snapshot with optional graph evidence
@@ -327,6 +328,10 @@ final class DevKitCli {
                 command.elementAtOrNull(1) == '--snapshot' &&
                 (command.length == 3 ||
                     command.length == 4 && command[3] == '--include-git') ||
+            verb == 'index' &&
+                command.length == 5 &&
+                command[1] == 'refresh' &&
+                command[3] == '--snapshot' ||
             verb == 'profile' &&
                 command.length > 1 &&
                 command[1] == 'import')) {
@@ -776,6 +781,8 @@ final class DevKitCli {
         }, status: inventory['status']);
       case ['inspect', final id]:
         return _indexResult(snapshots.inspect(id));
+      case ['inspect-refresh', final id]:
+        return _indexResult(snapshots.inspectRefresh(id));
       case ['diff', final id]:
         final baseline = snapshots.inspect(id);
         final inventory = await fingerprints.initial(_indexRoots(project));
@@ -787,7 +794,9 @@ final class DevKitCli {
         return _indexResult(
           SourceSnapshots.compare(baseline, current, gitCandidates: true),
         );
-      case ['diff', final id, '--committed'] || ['refresh', final id]:
+      case ['diff', final id, '--committed'] ||
+          ['refresh', final id] ||
+          ['refresh', final id, '--snapshot', _]:
         final baseline = snapshots.inspect(id);
         final roots = _indexRoots(project);
         final maintenance = MaintenanceService(project);
@@ -811,8 +820,38 @@ final class DevKitCli {
           }
         }
         if (arguments.first == 'refresh') {
+          final preview = SourceSnapshots.previewRefresh(baseline, current);
+          if (arguments.length == 4 && preview['status'] == 'available') {
+            final config = _effectiveConfig(project);
+            final observed = await maintenance.graphRevision();
+            if (observed.status != 'clean' || observed.head != changes.head) {
+              return _indexResult(
+                {
+                  ...preview,
+                  'status': 'partial',
+                  'blocked_reasons': ['current_git_changed'],
+                  'proposed_paths': [],
+                },
+                partialMessage:
+                    'Git changed before the refresh could be saved.',
+              );
+            }
+            final refresh = arguments[3];
+            final result = await _apply(
+              project,
+              config,
+              snapshots.createRefresh(refresh, preview),
+              dryRun,
+            );
+            return _indexResult({
+              ...preview,
+              for (final field in ['dry_run', 'files', 'sha256'])
+                field: result.data[field],
+              'refresh': refresh,
+            });
+          }
           return _indexResult(
-            SourceSnapshots.previewRefresh(baseline, current),
+            preview,
             partialMessage: 'The incremental refresh needs broader evidence.',
           );
         }
@@ -821,7 +860,7 @@ final class DevKitCli {
         );
       default:
         throw const FormatException(
-          'Usage: devkit index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed] | refresh ID',
+          'Usage: devkit index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed] | refresh BASE [--snapshot ID] | inspect-refresh ID',
         );
     }
   }

@@ -67,3 +67,8 @@ inputs and changes between observations remain outside that evidence.
 Incremental refresh previews label carried hashes separately from current
 observations. Changed dependency or configuration inputs require broader
 refresh evidence before a proposal can be persisted.
+
+Eligible refresh outcomes use a separate immutable record under
+`.devkit/registry/index-refresh/ID.json`. The record retains the original
+baseline digest and both Git revisions. Each fingerprint carries its observed
+or carried designation. The original baseline remains an exact reference.

@@ -15,6 +15,7 @@ void main() {
   const project = 'packages/app';
   const packageName = 'impact_fixture';
   const indexRegistry = '.devkit/registry/index';
+  const refreshRegistry = '.devkit/registry/index-refresh';
   const privateToolingContent = 'unshared_tooling_content';
 
   setUpAll(() async {
@@ -638,86 +639,159 @@ Future<Working> create() async => Working();
     skip: gitAvailable ? false : 'Git is unavailable.',
   );
 
-  test(
-    'previews a complete source refresh with observed and carried fingerprints',
-    () async {
-      createIndexedProject();
-      const ignored = 'lib/core/ignored.dart';
-      File(absolute('.gitignore')).writeAsStringSync(
-        '$project/$indexRegistry/\n$project/$ignored\n',
-        mode: FileMode.append,
-      );
-      const id = 'refresh_base';
-      const modified = 'lib/core/base.dart';
-      const removed = 'lib/core/deleted.dart';
-      const added = 'lib/core/extra.dart';
-      final deleted = write('$project/$removed', 'class Deleted {}\n');
-      commitBaseline();
-      await cli(0, ['index', '--snapshot', id, '--include-git']);
-      final snapshot = File(absolute('$project/$indexRegistry/$id.json'));
-      final snapshotBytes = snapshot.readAsBytesSync();
-      const carried = [
-        'lib/core/direct.dart',
-        'lib/core/screen.dart',
-        'lib/core/working.dart',
-      ];
-      final carriedBytes = {
-        for (final path in carried)
-          path: File(absolute('$project/$path')).readAsBytesSync(),
-      };
+  test('previews and stores a source refresh with observed and carried fingerprints', () async {
+    createIndexedProject();
+    const ignored = 'lib/core/ignored.dart';
+    const protectedId = 'protected_refresh';
+    File(absolute('$project/devkit.yaml')).writeAsStringSync(
+      'protected_paths: [$refreshRegistry/$protectedId.json]\n',
+      mode: FileMode.append,
+    );
+    File(absolute('.gitignore')).writeAsStringSync(
+      '$project/$indexRegistry/\n$project/$refreshRegistry/\n$project/$ignored\n',
+      mode: FileMode.append,
+    );
+    const id = 'refresh_base';
+    const modified = 'lib/core/base.dart';
+    const removed = 'lib/core/deleted.dart';
+    const added = 'lib/core/extra.dart';
+    final deleted = write('$project/$removed', 'class Deleted {}\n');
+    commitBaseline();
+    final base = git(['rev-parse', 'HEAD']);
+    await cli(0, ['index', '--snapshot', id, '--include-git']);
+    final snapshot = File(absolute('$project/$indexRegistry/$id.json'));
+    final snapshotBytes = snapshot.readAsBytesSync();
+    const carried = [
+      'lib/core/direct.dart',
+      'lib/core/screen.dart',
+      'lib/core/working.dart',
+    ];
+    final carriedBytes = {
+      for (final path in carried)
+        path: File(absolute('$project/$path')).readAsBytesSync(),
+    };
 
-      final modifiedBytes = utf8.encode('class Base { final value = 1; }\r\n');
-      final newBytes = utf8.encode('class Added {}\r\n');
-      final source = File(absolute('$project/$modified'))
-        ..writeAsBytesSync(modifiedBytes);
-      final addition = write('$project/$added', '')..writeAsBytesSync(newBytes);
-      deleted.deleteSync();
-      git(['add', '.']);
-      git(['commit', '-qm', 'Change the source refresh candidates']);
-      write(
-        '$project/$ignored',
-        '',
-      ).writeAsBytesSync(Uint8List(1024 * 1024 + 1));
+    final modifiedBytes = utf8.encode('class Base { final value = 1; }\r\n');
+    final newBytes = utf8.encode('class Added {}\r\n');
+    final source = File(absolute('$project/$modified'))
+      ..writeAsBytesSync(modifiedBytes);
+    final addition = write('$project/$added', '')..writeAsBytesSync(newBytes);
+    deleted.deleteSync();
+    git(['add', '.']);
+    git(['commit', '-qm', 'Change the source refresh candidates']);
+    write('$project/$ignored', '').writeAsBytesSync(Uint8List(1024 * 1024 + 1));
 
-      final entries = projectEntries();
-      final index = File(absolute('.git/index'));
-      final indexBytes = index.readAsBytesSync();
-      final head = git(['rev-parse', 'HEAD']);
-      final comparison = await cli(0, ['index', 'diff', id, '--committed']);
-      const command = ['index', 'refresh', id];
-      final preview = await cli(0, command);
-      expect(preview['status'], 'available');
-      expect(preview['comparison'], comparison);
-      expect(preview['blocked_reasons'], isEmpty);
-      expect(preview['limitations'], isNotEmpty);
-      Map<String, Object?> proposed(
-        String path,
-        List<int> bytes,
-        String evidence,
-      ) => {
-        'path': path,
-        'sha256': sha256.convert(bytes).toString(),
-        'bytes': bytes.length,
-        'evidence': evidence,
-      };
-      expect(preview['proposed_paths'], [
-        proposed(modified, modifiedBytes, 'observed'),
-        proposed(carried[0], carriedBytes[carried[0]]!, 'carried'),
-        proposed(added, newBytes, 'observed'),
-        proposed(carried[1], carriedBytes[carried[1]]!, 'carried'),
-        proposed(carried[2], carriedBytes[carried[2]]!, 'carried'),
-      ]);
-      expect(await cli(0, command), preview);
-      expect(projectEntries(), entries);
-      expect(snapshot.readAsBytesSync(), snapshotBytes);
-      expect(index.readAsBytesSync(), indexBytes);
-      expect(git(['rev-parse', 'HEAD']), head);
-      expect(source.readAsBytesSync(), modifiedBytes);
-      expect(addition.readAsBytesSync(), newBytes);
-      expect(deleted.existsSync(), isFalse);
-    },
-    skip: gitAvailable ? false : 'Git is unavailable.',
-  );
+    final entries = projectEntries();
+    final index = File(absolute('.git/index'));
+    final indexBytes = index.readAsBytesSync();
+    final head = git(['rev-parse', 'HEAD']);
+    final comparison = await cli(0, ['index', 'diff', id, '--committed']);
+    const command = ['index', 'refresh', id];
+    final preview = await cli(0, command);
+    expect(preview['status'], 'available');
+    expect(preview['comparison'], comparison);
+    expect(preview['blocked_reasons'], isEmpty);
+    expect(preview['limitations'], isNotEmpty);
+    Map<String, Object?> proposed(
+      String path,
+      List<int> bytes,
+      String evidence,
+    ) => {
+      'path': path,
+      'sha256': sha256.convert(bytes).toString(),
+      'bytes': bytes.length,
+      'evidence': evidence,
+    };
+    expect(preview['proposed_paths'], [
+      proposed(modified, modifiedBytes, 'observed'),
+      proposed(carried[0], carriedBytes[carried[0]]!, 'carried'),
+      proposed(added, newBytes, 'observed'),
+      proposed(carried[1], carriedBytes[carried[1]]!, 'carried'),
+      proposed(carried[2], carriedBytes[carried[2]]!, 'carried'),
+    ]);
+    expect(await cli(0, command), preview);
+    expect(projectEntries(), entries);
+    expect(snapshot.readAsBytesSync(), snapshotBytes);
+    expect(index.readAsBytesSync(), indexBytes);
+    expect(git(['rev-parse', 'HEAD']), head);
+    expect(source.readAsBytesSync(), modifiedBytes);
+    expect(addition.readAsBytesSync(), newBytes);
+    expect(deleted.existsSync(), isFalse);
+
+    const refreshId = 'saved_refresh';
+    const relative = '$refreshRegistry/$refreshId.json';
+    const save = [...command, '--snapshot', refreshId];
+    final recordFile = File(absolute('$project/$relative'));
+    await cli(2, [...command, '--snapshot', protectedId]);
+    expect(projectEntries(), entries);
+
+    final dryRun = await cli(0, [...save, '--dry-run']);
+    expect(dryRun['refresh'], refreshId);
+    expect(dryRun['dry_run'], isTrue);
+    expect(dryRun['files'], [relative]);
+    for (final entry in preview.entries) {
+      expect(dryRun[entry.key], entry.value, reason: entry.key);
+    }
+    expect(recordFile.existsSync(), isFalse);
+    expect(projectEntries(), entries);
+
+    final saved = await cli(0, save);
+    final recordBytes = recordFile.readAsBytesSync();
+    final recordDigest = sha256.convert(recordBytes).toString();
+    expect(saved['refresh'], refreshId);
+    expect(saved['dry_run'], isFalse);
+    expect(saved['files'], [relative]);
+    expect(saved['sha256'], {relative: recordDigest});
+    expect(saved['sha256'], dryRun['sha256']);
+    for (final entry in preview.entries) {
+      expect(saved[entry.key], entry.value, reason: entry.key);
+    }
+    expect(projectEntries(), {
+      ...entries,
+      absolute('$project/$refreshRegistry'),
+      recordFile.path,
+    });
+    await cli(2, save);
+
+    const inspect = ['index', 'inspect-refresh', refreshId];
+    final stored = await cli(0, inspect);
+    expect(stored['status'], 'available');
+    expect(stored['refresh'], {
+      'id': refreshId,
+      'schema_version': 1,
+      'sha256': recordDigest,
+    });
+    expect(stored['base_snapshot'], {
+      'id': id,
+      'sha256': sha256.convert(snapshotBytes).toString(),
+      'head': base,
+    });
+    expect(stored['head'], head);
+    expect(stored['roots'], ['lib/core']);
+    expect(stored['paths'], preview['proposed_paths']);
+
+    const malformed = 'profile: [broken\n';
+    final config = write('$project/devkit.yaml', malformed);
+    expect(await cli(0, inspect), stored);
+    expect(config.readAsStringSync(), malformed);
+    expect(recordFile.readAsBytesSync(), recordBytes);
+    expect(snapshot.readAsBytesSync(), snapshotBytes);
+    expect(index.readAsBytesSync(), indexBytes);
+    expect(git(['rev-parse', 'HEAD']), head);
+    expect(source.readAsBytesSync(), modifiedBytes);
+    expect(addition.readAsBytesSync(), newBytes);
+    expect(deleted.existsSync(), isFalse);
+
+    final corrupt = jsonDecode(utf8.decode(recordBytes)) as Map;
+    ((corrupt['paths'] as List).first as Map)['evidence'] =
+        privateToolingContent;
+    final invalid = write(
+      '$project/$refreshRegistry/damaged.json',
+      jsonEncode(corrupt),
+    );
+    await cli(2, ['index', 'inspect-refresh', 'damaged']);
+    expect(invalid.readAsStringSync(), jsonEncode(corrupt));
+  }, skip: gitAvailable ? false : 'Git is unavailable.');
 
   test(
     'blocks source refresh on dirty evidence and configuration invalidation',
@@ -748,6 +822,14 @@ Future<Working> create() async => Working();
       expect(dirty['blocked_reasons'], ['incomplete_comparison']);
       expect(dirty['proposed_paths'], isEmpty);
       expect(dirty['comparison'], await cli(4, compare));
+      final refusedDirty = await cli(4, [
+        ...command,
+        '--snapshot',
+        'dirty_attempt',
+      ]);
+      expect(refusedDirty['blocked_reasons'], dirty['blocked_reasons']);
+      expect(refusedDirty['proposed_paths'], isEmpty);
+      expect(refusedDirty['comparison'], dirty['comparison']);
       expect(
         dirty['comparison'],
         containsPair('current_git', {
@@ -769,6 +851,14 @@ Future<Working> create() async => Working();
       expect(invalidated['status'], 'partial');
       expect(invalidated['blocked_reasons'], ['invalidation_inputs_changed']);
       expect(invalidated['proposed_paths'], isEmpty);
+      final refusedConfig = await cli(4, [
+        ...command,
+        '--snapshot',
+        'invalidated_attempt',
+      ]);
+      expect(refusedConfig['blocked_reasons'], invalidated['blocked_reasons']);
+      expect(refusedConfig['proposed_paths'], isEmpty);
+      expect(refusedConfig['comparison'], invalidated['comparison']);
       final committed = await cli(0, compare);
       expect(invalidated['comparison'], committed);
       expect(committed['invalidation_inputs'], [

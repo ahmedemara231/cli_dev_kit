@@ -116,6 +116,9 @@ evidence partial.
 revision. It labels newly read and carried hashes. Configuration changes,
 incomplete comparison evidence, or a file count above the baseline limit
 produce a partial preview.
+Add `--snapshot ID` to save an eligible refresh as a new immutable record.
+`index inspect-refresh ID` validates the record and displays its baseline
+digest, Git revisions, and observed and carried entries.
 
 ## No-AI Flutter workflow
 

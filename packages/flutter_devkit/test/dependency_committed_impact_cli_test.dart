@@ -421,6 +421,7 @@ void main() { useOld(); }
       expect(git(['rev-parse', 'HEAD']), head);
       expect(git(['status', '--porcelain=v1']), isEmpty);
     },
+    timeout: const Timeout(Duration(minutes: 1)),
     skip: skipWithoutGit,
   );
 

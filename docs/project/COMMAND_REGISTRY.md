@@ -94,3 +94,5 @@ Requested commands and flags absent from the current supported grammar remain tr
 - `index diff ID --committed` compares exact committed candidates from an observed clean source baseline. It labels provenance, current worktree observations and unavailable scope.
 
 - `index refresh ID` previews a clean committed refresh with separate observed and carried hashes. Configuration invalidation, partial comparison and the file-count bound remain explicit.
+
+- `index refresh BASE --snapshot ID` persists an eligible refresh outcome through guarded creation. `index inspect-refresh ID` validates and reports the immutable record.

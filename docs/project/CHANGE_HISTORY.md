@@ -91,3 +91,4 @@
 - T-005w adds opt-in observed Git provenance to immutable source baselines.
 - T-005x compares committed Git candidates against an explicitly selected clean source baseline.
 - T-005y previews scoped incremental refresh while retaining carried-source provenance.
+- T-005z saves and inspects eligible immutable source refresh records.

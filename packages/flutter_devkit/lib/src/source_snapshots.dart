@@ -29,6 +29,10 @@ final class SourceSnapshots {
     'Invalid or unavailable source fingerprint snapshot.',
   );
 
+  static const _invalidRefresh = FormatException(
+    'Invalid or unavailable source refresh record.',
+  );
+
   Map<String, String> create(
     String id,
     Map<String, Object?> inventory, {
@@ -46,24 +50,82 @@ final class SourceSnapshots {
   }
 
   Map<String, Object?> inspect(String id) {
-    final relative = _path(id);
+    final result = _loadRecord(_path(id), _decode, _invalid);
+    final record = result.record;
+    return {
+      'snapshot': {
+        'id': id,
+        'schema_version': record['schema_version'],
+        'sha256': result.sha256,
+        if (record.containsKey('git')) 'git': record['git'],
+      },
+      for (final field in _fields) field: record[field],
+    };
+  }
+
+  Map<String, String> createRefresh(String id, Map<String, Object?> preview) {
+    final path = _path(id, refresh: true);
+    if (preview['status'] != 'available') throw _invalidRefresh;
+    final comparison = preview['comparison'] as Map<String, Object?>;
+    final base = comparison['snapshot'] as Map<String, Object?>;
+    final changeSet = comparison['change_set'] as Map<String, Object?>;
+    final record = {
+      'schema_version': 1,
+      'base_snapshot': {
+        'id': base['id'],
+        'sha256': base['sha256'],
+        'head': changeSet['base'],
+      },
+      'head': changeSet['head'],
+      'roots': comparison['current_roots'],
+      'paths': preview['proposed_paths'],
+    };
+    final contents = '${const JsonEncoder.withIndent('  ').convert(record)}\n';
+    _decodeRefresh(utf8.encode(contents));
+    return {path: contents};
+  }
+
+  Map<String, Object?> inspectRefresh(String id) {
+    final result = _loadRecord(
+      _path(id, refresh: true),
+      _decodeRefresh,
+      _invalidRefresh,
+    );
+    final record = result.record;
+    return {
+      'status': 'available',
+      'refresh': {
+        'id': id,
+        'schema_version': record['schema_version'],
+        'sha256': result.sha256,
+      },
+      for (final key in ['base_snapshot', 'head', 'roots', 'paths'])
+        key: record[key],
+    };
+  }
+
+  ({Map<String, Object?> record, String sha256}) _loadRecord(
+    String relative,
+    Map<String, Object?> Function(List<int>) decode,
+    FormatException invalid,
+  ) {
     try {
       final path = project.resolve(relative);
       if (FileSystemEntity.typeSync(path, followLinks: false) !=
           FileSystemEntityType.file) {
-        throw _invalid;
+        throw invalid;
       }
       final before = FileStat.statSync(path);
       if (before.type != FileSystemEntityType.file ||
           before.size > maxProjectDocumentBytes) {
-        throw _invalid;
+        throw invalid;
       }
       final input = File(path).openSync();
       final List<int> bytes;
       try {
         bytes = input.readSync(maxProjectDocumentBytes + 1);
         if (before.size != bytes.length || input.lengthSync() != bytes.length) {
-          throw _invalid;
+          throw invalid;
         }
       } finally {
         input.closeSync();
@@ -74,22 +136,13 @@ final class SourceSnapshots {
           after.mode != before.mode ||
           after.modified != before.modified ||
           after.changed != before.changed) {
-        throw _invalid;
+        throw invalid;
       }
-      final record = _decode(bytes);
-      return {
-        'snapshot': {
-          'id': id,
-          'schema_version': record['schema_version'],
-          'sha256': sha256.convert(bytes).toString(),
-          if (record.containsKey('git')) 'git': record['git'],
-        },
-        for (final field in _fields) field: record[field],
-      };
+      return (record: decode(bytes), sha256: sha256.convert(bytes).toString());
     } on FormatException {
-      throw _invalid;
+      throw invalid;
     } on FileSystemException {
-      throw _invalid;
+      throw invalid;
     }
   }
 
@@ -257,13 +310,14 @@ final class SourceSnapshots {
     };
   }
 
-  static String _path(String id) {
+  static String _path(String id, {bool refresh = false}) {
     if (!_identifier.hasMatch(id)) {
       throw const FormatException(
         'Source snapshot IDs must be lower snake case.',
       );
     }
-    return '.devkit/registry/index/$id.json';
+    final directory = refresh ? 'index-refresh' : 'index';
+    return '.devkit/registry/$directory/$id.json';
   }
 
   static Map<String, Object?> _decode(List<int> bytes) {
@@ -344,6 +398,63 @@ final class SourceSnapshots {
       return record;
     } on FormatException {
       throw _invalid;
+    }
+  }
+
+  static Map<String, Object?> _decodeRefresh(List<int> bytes) {
+    if (bytes.length > maxProjectDocumentBytes) throw _invalidRefresh;
+    try {
+      final record = jsonDecode(utf8.decode(bytes));
+      if (record is! Map<String, Object?> ||
+          record.length != 5 ||
+          record['schema_version'] is! int ||
+          record['schema_version'] != 1) {
+        throw _invalidRefresh;
+      }
+      final base = record['base_snapshot'];
+      if (base is! Map<String, Object?> ||
+          base.length != 3 ||
+          base['id'] is! String ||
+          !_identifier.hasMatch(base['id'] as String) ||
+          base['sha256'] is! String ||
+          !_digest.hasMatch(base['sha256'] as String)) {
+        throw _invalidRefresh;
+      }
+      for (final head in [base['head'], record['head']]) {
+        validateGitProvenance({
+          'status': 'clean',
+          'head': head,
+        }, _invalidRefresh);
+      }
+      final roots = _paths(record['roots']);
+      final files = _rows(record['paths']);
+      final paths = _paths([for (final file in files) file['path']]);
+      final limits = SourceFingerprints.inventoryLimits;
+      if (roots.isEmpty ||
+          files.length > limits['max_files']! ||
+          paths.any(
+            (path) =>
+                !path.endsWith('.dart') ||
+                !roots.any((root) => path.startsWith('$root/')),
+          )) {
+        throw _invalidRefresh;
+      }
+      for (final file in files) {
+        final hash = file['sha256'];
+        final size = file['bytes'];
+        if (file.length != 4 ||
+            hash is! String ||
+            !_digest.hasMatch(hash) ||
+            size is! int ||
+            size < 0 ||
+            size > limits['max_bytes_per_file']! ||
+            !const {'observed', 'carried'}.contains(file['evidence'])) {
+          throw _invalidRefresh;
+        }
+      }
+      return record;
+    } on FormatException {
+      throw _invalidRefresh;
     }
   }
 
