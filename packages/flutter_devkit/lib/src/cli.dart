@@ -72,6 +72,7 @@ Commands
   workflow validate | run FILE              Check or run allowlisted read-only steps
   feature import FILE | list | pending      Store and inspect local feature requirements
   feature inspect SCOPE NAME                Read the recorded feature specification
+  feature spec validate FILE | SCOPE NAME  Check a draft or stored specification schema
   feature plan SCOPE NAME [--max-bytes N]   Plan work from the specification and linked ADRs
   feature export SCOPE NAME [--max-bytes N] Build a portable implementation handoff
                  [--include-decisions]      Include accepted ADRs linked to the feature
@@ -1116,10 +1117,21 @@ final class DevKitCli {
     bool dryRun,
   ) async {
     const syntax =
-        'feature import FILE | list | inspect SCOPE NAME | plan SCOPE NAME | pending | export SCOPE NAME';
+        'feature import FILE | list | inspect SCOPE NAME | spec validate FILE | plan SCOPE NAME | pending | export SCOPE NAME';
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
-    final config = _effectiveConfig(project);
     final service = FeatureService(project);
+    if (arguments.first == 'spec') {
+      const usage = 'Usage: devkit feature spec validate FILE | SCOPE NAME';
+      if (arguments.elementAtOrNull(1) != 'validate') {
+        throw const FormatException(usage);
+      }
+      return switch (arguments.length) {
+        3 => _Result.ok(service.validateDraft(arguments[2])),
+        4 => _Result.ok(service.validateStored(arguments[2], arguments[3])),
+        _ => throw const FormatException(usage),
+      };
+    }
+    final config = _effectiveConfig(project);
     switch (arguments.first) {
       case 'import':
         _requireCount(arguments, 2, 'feature import FILE');

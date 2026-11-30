@@ -534,28 +534,38 @@ capabilities:
     requirement: Apply section 86 (Configuration and versioning) to Feature Specifications.
     specification_section: 86
     status: not_started
+  - id: C10.3
+    requirement: Validate an explicit feature draft or exact stored record against the import schema with bounded
+      reads, exact identity checking and metadata-only evidence.
+    specification_section: 23
+    status: verified
   acceptance_criteria:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
   implementation_paths:
   - packages/flutter_devkit/lib/src/features.dart
+  - packages/flutter_devkit/lib/src/cli.dart
   commands:
   - feature import
   - feature list
   - feature inspect
   - feature pending
   - feature export
+  - feature spec validate FILE | SCOPE NAME
   tests:
   - packages/flutter_devkit/test/features_test.dart
+  - packages/flutter_devkit/test/feature_spec_cli_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
+    status: partial
+    evidence:
+    - T-003n/Feature specification validation
+    source_revision: T-003n
   limitations:
-  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - Validation covers the current recorded schema and storage identity. Profile and other versioned metadata,
+    explicit migration, and remaining feature specification fields are open.
   blockers: []
   remaining_tasks:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
-  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+  next_action: Preserve v1 and add explicit recorded profile provenance under a versioned schema.
 - id: C11
   name: Code Generation
   specification_refs:

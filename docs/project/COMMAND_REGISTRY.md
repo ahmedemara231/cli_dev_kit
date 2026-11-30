@@ -17,6 +17,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C06.6–C06.9 | `decision inspect ID --verify-links` | `test/decision_cli_test.dart`. Reports metadata-only evidence for feature, ADR, rule, skill, and configured template links, with partial results and exit 4 for unresolved links. |
 | C12.3 | `template list` | `test/template_cli_test.dart`. Lists effective custom generator templates and reports missing or invalid files with exit 4. |
 | C12.4 | `template inspect GENERATOR`, `template validate GENERATOR` | `test/template_cli_test.dart`. Exact effective generator lookup, source checks and redacted diagnostics. |
+| C10.3 | `feature spec validate FILE`, `feature spec validate SCOPE NAME` | `test/feature_spec_cli_test.dart`. Checks draft or exact recorded schema and reports identity and counts. |
 | C06, C14, E32 | `feature export SCOPE NAME --include-decisions` | `test/handoff_test.dart`, `test/cli_workflow_test.dart`, `test/mcp_cli_test.dart` |
 | C32, C36 | `make TYPE NAME --journal`, `transaction list`, `transaction inspect ID` | `test/create_journal_test.dart`, `test/journal_cli_test.dart` |
 | C01, E03 | Terminal `init`, `init --non-interactive`, `doctor` infrastructure candidates | `test/project_discovery_test.dart`, `test/init_cli_test.dart` |

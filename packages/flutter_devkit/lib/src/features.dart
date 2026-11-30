@@ -40,11 +40,17 @@ final class FeatureService {
   ];
 
   Map<String, dynamic> inspect(String scope, String name) {
-    _identifier(scope, 'scope');
-    _identifier(name, 'name');
     final spec = _readStored(scope, name);
     return {...spec.data, ...spec.summary};
   }
+
+  /// Checks a draft with the same schema validation used by import.
+  Map<String, Object?> validateDraft(String relativeSource) =>
+      _read(relativeSource).validation('draft');
+
+  /// Checks a stored record, including its identity and catalog path.
+  Map<String, Object?> validateStored(String scope, String name) =>
+      _readStored(scope, name, exactPath: true).validation('stored');
 
   /// Checks an exact recorded identity without returning the feature contents.
   Map<String, String> referenceEvidence(String reference) {
@@ -60,15 +66,7 @@ final class FeatureService {
       return {'status': 'invalid_scope'};
     }
     try {
-      final path = project.resolve(expected);
-      if (FileSystemEntity.typeSync(path, followLinks: false) ==
-          FileSystemEntityType.notFound) {
-        return {'status': 'missing'};
-      }
-      // Compare directory entries so case-insensitive hosts also require the
-      // exact scope and filename that the feature catalog would recognize.
-      if (!_entries(project.resolve(_directory)).contains(scope) ||
-          !_entries(p.dirname(path)).contains('$name.yaml')) {
+      if (!_hasExactStoredPath(expected, scope)) {
         return {'status': 'missing'};
       }
       return {'status': 'resolved', 'path': _readStored(scope, name).path};
@@ -126,8 +124,28 @@ final class FeatureService {
           .toList()
         ..sort();
 
-  _FeatureSpec _readStored(String scope, String name) {
+  bool _hasExactStoredPath(String expected, String scope) {
+    final path = project.resolve(expected);
+    if (FileSystemEntity.typeSync(path, followLinks: false) ==
+        FileSystemEntityType.notFound) {
+      return false;
+    }
+    // Case-insensitive filesystems can resolve paths the catalog would skip.
+    return _entries(project.resolve(_directory)).contains(scope) &&
+        _entries(p.dirname(path)).contains(p.posix.basename(expected));
+  }
+
+  _FeatureSpec _readStored(
+    String scope,
+    String name, {
+    bool exactPath = false,
+  }) {
+    _identifier(scope, 'scope');
+    _identifier(name, 'name');
     final expected = '$_directory/$scope/$name.yaml';
+    if (exactPath && !_hasExactStoredPath(expected, scope)) {
+      throw const FormatException('Exact stored feature path was not found.');
+    }
     final spec = _read(expected);
     if (spec.path != expected) {
       throw const FormatException(
@@ -215,6 +233,21 @@ final class _FeatureSpec {
     'type': data['type'],
     'path': path,
     'status': FeatureService._status,
+  };
+
+  Map<String, Object?> validation(String source) => {
+    'valid': true,
+    'validation_scope': 'schema',
+    'source': source,
+    for (final field in ['schema_version', 'scope', 'name', 'type'])
+      field: data[field],
+    for (final field in [
+      'requirements',
+      'acceptance',
+      'unknowns',
+      'pending_enhancements',
+    ])
+      field: (data[field] as List).length,
   };
 
   static List<Map<String, Object?>> _enhancements(Object? input) {

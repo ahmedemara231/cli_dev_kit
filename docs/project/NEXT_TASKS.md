@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-003n, C10 (phase 2).** Add `feature spec validate FILE` for an explicit draft and `feature spec validate SCOPE NAME` for an exact stored record. Reuse current schema parsing, bound reads, and report version and identity with requirement and acceptance counts. Verify malformed or unsafe input, mismatch between identity and path, and no writes.
+1. **T-003o, C10, C02 and C14 (phase 2).** Accept feature specification schema v2 with explicit profile ID and exact profile version or unknown values. Preserve v1 validation and records. Verify mixed catalogs, malformed and future versions, and portable context disclosure and budgets. Use recorded profile values without inferring the active profile.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

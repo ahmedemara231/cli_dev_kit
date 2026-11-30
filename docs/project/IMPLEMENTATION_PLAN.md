@@ -91,7 +91,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-003m | C12.4, C11, T-003l | Add scoped `template inspect GENERATOR` and `template validate GENERATOR` for exact configured generators. Inspect safe metadata. Validate local source and declared placeholders without rendering, writing or running hooks. Verify unknown IDs, incomplete files, typed partial evidence and no body disclosure. | Local verified |
 
-| T-003n | C10, C01, T-003g | Add read-only `feature spec validate FILE` and `feature spec validate SCOPE NAME`. Share the canonical import and stored record parsers. Report schema version, exact identity and count evidence. Verify invalid input, wrong stored identity, bounds, redaction and no writes. This supplies the validation baseline for spec migration. | Queued |
+| T-003n | C10.3, C01, T-003g | Add read-only `feature spec validate FILE` and `feature spec validate SCOPE NAME`. Share the canonical import and stored record parsers. Report schema version, exact identity and count evidence. Verify invalid input, wrong stored identity, bounds, redaction and no writes. This supplies the validation baseline for spec migration. | Local verified |
+
+| T-003o | C10, C02, C14, T-003n | Add schema v2 with explicitly recorded profile identity and exact version or unknown values. Continue accepting v1 records. Verify mixed catalogs, invalid version data and metadata in explicitly selected portable context. Keep migration of existing records a separate explicit step. | Queued |
 
 | T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
 | T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |

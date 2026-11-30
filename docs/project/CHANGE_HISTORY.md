@@ -52,3 +52,4 @@
 - T-003k verifies exact configured template file references without reading or rendering templates.
 - T-003l adds a read-only inventory of effective custom generator template sources.
 - T-003m adds exact custom template inspection and bounded source and placeholder checks.
+- T-003n adds read-only schema validation for feature drafts and exact stored records.
