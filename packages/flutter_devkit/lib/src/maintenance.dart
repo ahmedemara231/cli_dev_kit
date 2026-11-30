@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
+import 'flutter_releases.dart';
 import 'project.dart';
 
 /// Read-only Git inventory and Flutter SDK upgrade planning.
@@ -100,6 +101,9 @@ final class MaintenanceService {
   Future<Map<String, Object?>> upgradePlan({
     required String mode,
     String? target,
+    String? releaseArchive,
+    String? releaseBaseline,
+    String releaseArchitecture = 'x64',
   }) async {
     if (!const {'safe', 'modernize', 'full'}.contains(mode)) {
       throw const FormatException(
@@ -109,6 +113,17 @@ final class MaintenanceService {
     if (target != null && !_versionPattern.hasMatch(target)) {
       throw const FormatException(
         'Provide a Flutter target version, such as 3.50.1.',
+      );
+    }
+    if (releaseArchive == null &&
+        (releaseBaseline != null || releaseArchitecture != 'x64')) {
+      throw const FormatException(
+        'Archive baseline and architecture require a release archive.',
+      );
+    }
+    if (releaseArchive != null && target == null) {
+      throw const FormatException(
+        'Provide an explicit target with a release archive.',
       );
     }
     final pubspecFile = File(project.resolve('pubspec.yaml'));
@@ -135,6 +150,15 @@ final class MaintenanceService {
       }
     }
     final sdk = _flutterBaseline();
+    final releaseEvidence = releaseArchive == null
+        ? null
+        : _archiveEvidence(
+            releaseArchive,
+            target!,
+            releaseBaseline: releaseBaseline,
+            releaseArchitecture: releaseArchitecture,
+            cachedVersion: sdk['flutter_version'] as String?,
+          );
     final platforms = _platforms();
     final git = await changes();
     return {
@@ -143,6 +167,7 @@ final class MaintenanceService {
       if (target != null) 'target': target,
       'host': Platform.operatingSystem,
       'sdk': sdk,
+      if (releaseEvidence != null) 'release_archive': releaseEvidence,
       'pubspec_present': pubspec != null,
       'constraints': constraints,
       'lockfile_present': File(project.resolve('pubspec.lock')).existsSync(),
@@ -212,6 +237,36 @@ final class MaintenanceService {
           'Run analyzer, tests and supported builds with the pinned target toolchain.',
         ),
       ],
+    };
+  }
+
+  Map<String, Object?> _archiveEvidence(
+    String snapshot,
+    String target, {
+    required String? releaseBaseline,
+    required String releaseArchitecture,
+    required String? cachedVersion,
+  }) {
+    final baseline = releaseBaseline ?? cachedVersion;
+    if (baseline == null) {
+      project.resolve(snapshot);
+      return {
+        'status': 'blocked',
+        'path': snapshot,
+        'reason': 'Identify the stable baseline with --from or an installed Flutter cache.',
+      };
+    }
+    final evidence = FlutterReleaseCatalog(project).inspect(
+      snapshot,
+      from: baseline,
+      to: target,
+      architecture: releaseArchitecture,
+    );
+    return {
+      ...evidence,
+      'baseline_source': releaseBaseline == null ? 'sdk_cache' : 'explicit',
+      if (releaseBaseline != null && cachedVersion != null)
+        'matches_cached_sdk': evidence['from'] == cachedVersion,
     };
   }
 

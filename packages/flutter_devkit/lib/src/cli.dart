@@ -73,6 +73,7 @@ Commands
   transaction plan-recovery ID              Review interrupted create evidence
   mcp serve                                 Start a scoped read-only MCP stdio server
   upgrade flutter [--mode MODE] [--to VERSION]
+      [--release-archive FILE [--from VERSION] [--arch ARCH]]
                                             Produce a read-only upgrade plan
   upgrade releases FILE --from VERSION --to VERSION [--arch ARCH]
                                             Inspect a local Flutter release archive
@@ -1164,7 +1165,8 @@ final class DevKitCli {
       return _Result.ok(data);
     }
     const syntax =
-        'upgrade flutter [--mode safe|modernize|full] [--to VERSION]';
+        'upgrade flutter [--mode safe|modernize|full] [--to VERSION] '
+        '[--release-archive FILE [--from VERSION] [--arch ARCH]]';
     if (arguments.isEmpty || arguments.first != 'flutter') {
       throw const FormatException('Usage: devkit $syntax');
     }
@@ -1175,11 +1177,26 @@ final class DevKitCli {
                 allowed: ['safe', 'modernize', 'full'],
                 defaultsTo: 'safe',
               )
-              ..addOption('to'))
+              ..addOption('to')
+              ..addOption('release-archive')
+              ..addOption('from')
+              ..addOption('arch', allowed: ['x64', 'arm64'], defaultsTo: 'x64'))
             .parse(arguments.skip(1).toList());
     _requireCount(local.rest, 0, syntax);
-    final data = await MaintenanceService(project)
-        .upgradePlan(mode: local.option('mode')!, target: local.option('to'));
+    final archive = local.option('release-archive');
+    if (archive == null &&
+        (local.wasParsed('from') || local.wasParsed('arch'))) {
+      throw const FormatException(
+        '--from and --arch require --release-archive.',
+      );
+    }
+    final data = await MaintenanceService(project).upgradePlan(
+      mode: local.option('mode')!,
+      target: local.option('to'),
+      releaseArchive: archive,
+      releaseBaseline: local.option('from'),
+      releaseArchitecture: local.option('arch')!,
+    );
     return _Result.error(
       4,
       'partial',

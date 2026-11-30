@@ -44,38 +44,69 @@ void main() {
       archive.writeAsStringSync(original);
 
       Future<Map<String, dynamic>> call(
-        String architecture,
+        List<String> command,
         int expected,
       ) async {
         final output = StringBuffer();
         final errors = StringBuffer();
-        final code = await DevKitCli(stdout: output, stderr: errors).run([
-          '--json',
-          '--offline',
-          '--project',
-          fixture.path,
-          'upgrade',
-          'releases',
-          'archive.json',
-          '--from',
-          '3.44.0',
-          '--to',
-          '3.44.1',
-          '--arch',
-          architecture,
-        ]);
+        final code = await DevKitCli(
+          stdout: output,
+          stderr: errors,
+        ).run(['--json', '--offline', '--project', fixture.path, ...command]);
         expect(code, expected, reason: output.toString());
         expect(errors.toString(), isEmpty);
         return (jsonDecode(output.toString()) as Map<String, dynamic>)['data']
             as Map<String, dynamic>;
       }
 
-      final result = await call('x64', 0);
+      const releases = [
+        'upgrade',
+        'releases',
+        'archive.json',
+        '--from',
+        '3.44.0',
+        '--to',
+        '3.44.1',
+      ];
+      final result = await call(releases, 0);
       expect(
         (result['releases'] as List).map((row) => (row as Map)['version']),
         ['3.44.0', '3.44.1'],
       );
-      expect((await call('arm64', 4))['status'], 'partial');
+      expect(
+        (await call([...releases, '--arch', 'arm64'], 4))['status'],
+        'partial',
+      );
+      final plan = await call([
+        'upgrade',
+        'flutter',
+        '--release-archive',
+        'archive.json',
+        '--from',
+        '3.44.0',
+        '--to',
+        '3.44.1',
+      ], 4);
+      expect(plan['status'], 'partial');
+      final evidence = plan['release_archive'] as Map;
+      expect(evidence['baseline_source'], 'explicit');
+      expect(evidence['status'], 'available');
+      expect((evidence['releases'] as List), hasLength(2));
+      expect(
+        (plan['steps'] as List).any(
+          (step) =>
+              (step as Map)['id'] == 'release_evidence' &&
+              step['status'] == 'pending',
+        ),
+        isTrue,
+      );
+      await call(['upgrade', 'flutter', '--from', '3.44.0'], 2);
+      await call([
+        'upgrade',
+        'flutter',
+        '--release-archive',
+        'archive.json',
+      ], 2);
       expect(archive.readAsStringSync(), original);
       expect(fixture.listSync().map((file) => p.basename(file.path)), [
         'archive.json',

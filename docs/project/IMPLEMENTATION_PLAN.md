@@ -61,3 +61,4 @@ Cross-cutting gates are deterministic operation, authorization and recovery, pro
 - T-R01 recovered core variables for custom generation under E06/E07. Schema-specific component matching remains pending. T-008a remains the next dependency-ready unit.
 - T-008a adds a local Linux release catalog with exact endpoint selection and archive provenance. T-008b connects the evidence to upgrade planning.
 - T-005c adds exact declaration lookup and direct/indirect reverse imports within T-005b's resolved graph. Source reference and changed-file evidence are later tasks.
+- T-008b feeds the local archive into the read-only plan when a target and baseline can be selected. T-008c supplies verified release notes and compatibility evidence.

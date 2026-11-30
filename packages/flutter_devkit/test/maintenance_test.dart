@@ -253,6 +253,46 @@ environment:
       target: '3.51.0-0.1.pre',
     );
     final cached = result['sdk']! as Map;
+    write(
+      'release_archive.json',
+      jsonEncode({
+        'base_url':
+            'https://storage.googleapis.com/flutter_infra_release/releases',
+        'current_release': {'stable': 'a' * 40},
+        'releases': [
+          {
+            'hash': 'a' * 40,
+            'channel': 'stable',
+            'version': '3.50.1',
+            'release_date': '2026-11-20T00:00:00.000Z',
+            'archive': 'stable/linux/flutter_linux_3.50.1-stable.tar.xz',
+            'sha256': 'b' * 64,
+            'dart_sdk_version': '3.14.0',
+            'dart_sdk_arch': 'x64',
+          },
+        ],
+      }),
+    );
+    final withArchive = await service.upgradePlan(
+      mode: 'safe',
+      target: '3.50.1',
+      releaseArchive: 'release_archive.json',
+    );
+    final archive = withArchive['release_archive']! as Map;
+    expect(archive['status'], 'available');
+    expect(archive['baseline_source'], 'sdk_cache');
+    expect(archive['from'], '3.50.1');
+    final blocked =
+        await MaintenanceService(
+          project,
+          sdkEnvironment: emptySdkEnvironment,
+        ).upgradePlan(
+          mode: 'safe',
+          target: '3.50.1',
+          releaseArchive: 'release_archive.json',
+        );
+    expect((blocked['release_archive'] as Map)['status'], 'blocked');
+
     expect(cached['status'], 'cached');
     expect(cached['flutter_version'], '3.50.1');
     expect(cached['bundled_dart_version'], '3.14.0');

@@ -1670,13 +1670,14 @@ capabilities:
   - workflow validate
   - workflow run
   - upgrade releases
+  - upgrade flutter --release-archive
   tests:
   - packages/flutter_devkit/test/maintenance_test.dart
   - packages/flutter_devkit/test/flutter_releases_test.dart
   - packages/flutter_devkit/test/flutter_releases_cli_test.dart
   verification:
     status: partial
-    source_revision: T-008a
+    source_revision: T-008b
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
   limitations:
@@ -1685,9 +1686,10 @@ capabilities:
     compatibility, and migration execution require separate verification.
   blockers: []
   remaining_tasks:
-  - Plan and execute authorized project-pinned Flutter upgrades across supported targets with actual verification.
-  - Feed verified release and compatibility evidence into isolated upgrade planning.
-  next_action: Connect archive evidence to an upgrade plan and collect official migration guidance.
+  - Collect authoritative release and breaking-change notes, check project and native compatibility, and
+    implement isolated execution and recovery.
+  next_action: Collect official migration guidance and compatibility constraints for the resolved version
+    range.
 - id: C38
   name: Release Intelligence
   specification_refs:
@@ -1707,14 +1709,17 @@ capabilities:
   implementation_paths:
   - packages/flutter_devkit/lib/src/flutter_releases.dart
   - packages/flutter_devkit/lib/src/cli.dart
+  - packages/flutter_devkit/lib/src/maintenance.dart
   commands:
   - upgrade releases
+  - upgrade flutter --release-archive
   tests:
   - packages/flutter_devkit/test/flutter_releases_test.dart
   - packages/flutter_devkit/test/flutter_releases_cli_test.dart
+  - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-008a
+    source_revision: T-008b
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
   limitations:
@@ -1722,9 +1727,10 @@ capabilities:
     compatibility, and migration execution require separate verification.
   blockers: []
   remaining_tasks:
-  - Resolve relevant intervening releases from official sources with provenance and offline behavior.
-  - Feed verified release and compatibility evidence into isolated upgrade planning.
-  next_action: Connect archive evidence to an upgrade plan and collect official migration guidance.
+  - Collect authoritative release and breaking-change notes, check project and native compatibility, and
+    implement isolated execution and recovery.
+  next_action: Collect official migration guidance and compatibility constraints for the resolved version
+    range.
 - id: C39
   name: Code Modernization
   specification_refs:

@@ -29,3 +29,4 @@
 - T-R01 restored the verified GitHub branch, integrated the recovered core bindings without replacing newer remote features, and retained both Web artifact assertions while reusing one CLI snapshot in the smoke test.
 - T-008a added offline Flutter Linux release-range inspection and verified the real 3.44.0–3.50.1 archive metadata.
 - T-005c added scoped reverse import impact and verified a resolved three-library fixture through the CLI.
+- T-008b integrated stable archive metadata into the read-only SDK plan, retaining explicit baseline and cache mismatch evidence.

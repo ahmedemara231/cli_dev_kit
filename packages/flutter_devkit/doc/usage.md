@@ -154,6 +154,9 @@ Use `devkit make TYPE NAME --journal` to record an opt-in create plan and succes
 Use `devkit upgrade releases flutter-linux.json --from 3.44.0 --to 3.50.1 --offline --json` with a Linux archive snapshot saved inside the project. DevKit reports stable releases in the inclusive range and includes archive metadata, the bundled Dart version when available, and the local snapshot fingerprint. Use `--arch arm64` to inspect ARM64 metadata. Missing or ambiguous architecture evidence returns partial. Release notes and project compatibility require separate verification. [Flutter SDK archive](https://docs.flutter.dev/install/archive)
 
 
+To attach the snapshot to a plan, run `devkit upgrade flutter --to 3.50.1 --release-archive flutter-linux.json --offline --json`. DevKit uses the installed Flutter cache for the baseline. Use `--from 3.44.0` to supply an explicit baseline and `--arch arm64` to select the archive architecture. The plan reports the baseline source and any available cache mismatch evidence. A missing baseline blocks the archive attachment. Required migration guidance and compatibility checks remain pending.
+
+
 | Code | Meaning |
 | --- | --- |
 | 0 | Requested operation completed. |
