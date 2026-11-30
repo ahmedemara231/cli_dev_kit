@@ -505,6 +505,8 @@ capabilities:
   implementation_paths:
   - packages/flutter_devkit/lib/src/generation.dart
   - packages/flutter_devkit/lib/src/changes.dart
+  - packages/flutter_devkit/lib/src/api_models.dart
+  - packages/flutter_devkit/lib/src/cli.dart
   commands:
   - profile list
   - profile inspect
@@ -512,18 +514,25 @@ capabilities:
   - generator list
   - make list
   - make TYPE NAME
+  - api model CONTRACT COMPONENT NAME
   tests:
   - packages/flutter_devkit/test/generation_test.dart
+  - packages/flutter_devkit/test/api_models_test.dart
+  - packages/flutter_devkit/test/api_model_cli_test.dart
+  - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
+    status: partial
+    source_revision: T-004d
+    evidence:
+    - docs/project/VERIFICATION_REPORT.md#verification-report
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - DTOs support selected flat scalar OpenAPI components and strict JSON value types. Nested, composed,
+    reference, and additional schema constraints remain open.
   blockers: []
   remaining_tasks:
   - Generate profile-compatible code with resolved roles, imports, conflict checks and verification.
-  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+  next_action: Extend supported schemas with explicitly verified containment and compatibility tests.
 - id: C12
   name: Template Extraction and Builder
   specification_refs:
@@ -695,21 +704,23 @@ capabilities:
     specification_section: 90
     status: not_started
   - id: C16.3
-    requirement: Compare path-level parameter inheritance after accounting for operation overrides matched by name
-      and location.
+    requirement: Compare path-level parameter inheritance after accounting for operation overrides matched
+      by name and location.
     specification_section: 28
     status: verified
   - id: C16.4
-    requirement: Inspect effective operation URL parameter descriptors with deterministic ordering and explicit
-      redacted diagnostics.
+    requirement: Inspect effective operation URL parameter descriptors with deterministic ordering and
+      explicit redacted diagnostics.
     specification_section: 28
     status: verified
   acceptance_criteria:
-  - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility and generate
-    supported models.
+  - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
+    and generate supported models.
   implementation_paths:
   - packages/flutter_devkit/lib/src/contracts.dart
   - packages/flutter_devkit/lib/src/contract_catalog.dart
+  - packages/flutter_devkit/lib/src/api_models.dart
+  - packages/flutter_devkit/lib/src/cli.dart
   commands:
   - api import
   - api list
@@ -718,28 +729,32 @@ capabilities:
   - api generate list
   - api generate form
   - api operations CONTRACT
+  - api model CONTRACT COMPONENT NAME
   tests:
   - packages/flutter_devkit/test/contracts_test.dart
   - packages/flutter_devkit/test/contract_catalog_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
+  - packages/flutter_devkit/test/api_models_test.dart
+  - packages/flutter_devkit/test/api_model_cli_test.dart
+  - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
+    source_revision: T-004d
     evidence:
-    - T-004a/Effective-parameters
-    - T-004b/Parameter-inventory
-    source_revision: T-004b checkpoint
+    - docs/project/VERIFICATION_REPORT.md#verification-report
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
-  - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats and generated
-    model compatibility remain incomplete.
+  - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
+    and generated model compatibility remain incomplete.
   - Parameter inspection includes names, locations and required flags. It does not validate schema serialization
     or path-template binding.
+  - DTOs support selected flat scalar OpenAPI components and strict JSON value types. Nested, composed,
+    reference, and additional schema constraints remain open.
   blockers: []
   remaining_tasks:
-  - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility and generate
-    supported models.
-  next_action: Add deterministic fixture generation and extend authoritative schema normalization without network
-    access.
+  - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
+    and generate supported models.
+  next_action: Extend supported schemas with explicitly verified containment and compatibility tests.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:

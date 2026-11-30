@@ -29,6 +29,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `generator list`, `make list` | Inspect compatible generator types. |
 | `make TYPE NAME [--var KEY=VALUE] [--journal]` | Generate from a built-in or configured Dart template. |
 | `api import FILE`, `api list`, `api operations ID`, `api diff OLD NEW` | Import and compare local OpenAPI operations. |
+| `api model CONTRACT COMPONENT NAME` | Generate a typed Dart model from a supported OpenAPI component. |
 | `api generate list\|form NAME --contract ID --operation OP` | Generate Flutter UI from a supported local schema. |
 | `mock generate FILE [--seed N] [--scenario success\|empty]` | Produce deterministic synthetic JSON from a supported local schema. |
 | `skill list\|inspect NAME\|validate [NAME]`, `rule list\|inspect ID\|validate`, `validate [--fast\|--deep]` | Inspect local guidance and check manifests, deterministic rules and evidence gaps. |

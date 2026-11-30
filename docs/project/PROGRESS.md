@@ -64,3 +64,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-003f.** Recovery verifies length and EOF on the open digest handle and compares path mode and timestamps. A portable ownership-bound delete remains blocked. Reports retain the existing read-only review workflow.
 
 **T-008c.** Stable archive reports now link dated series guides and pinned patch changelogs for Flutter 3.44, 3.47 and 3.50. Versions outside verified coverage remain explicit gaps. Compatibility classification remains pending.
+
+**T-004d.** `api model` generates dependency-free Dart DTOs for selected flat OpenAPI objects. Codecs distinguish nullable values from absent fields, preserve JSON keys and reject incompatible types. More complex schemas remain pending.

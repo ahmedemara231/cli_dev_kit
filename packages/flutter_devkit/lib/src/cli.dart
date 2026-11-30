@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
+import 'api_models.dart';
 import 'architecture.dart';
 import 'build_info.dart';
 import 'changes.dart';
@@ -80,6 +81,7 @@ Commands
   api import FILE [--name NAME]             Import a local OpenAPI contract
   api list | operations CONTRACT            List imported contracts or operations
   api diff OLD NEW                          Compare stored contract operations
+  api model CONTRACT COMPONENT NAME         Generate a typed Dart JSON model
   l10n audit SOURCE TARGET [TARGET...]      Check Flutter ARB catalog coverage
   api generate KIND NAME --contract CONTRACT --operation ID
                                             Generate a Flutter list or form
@@ -272,7 +274,7 @@ final class DevKitCli {
             verb == 'make' && command.length > 2 ||
             verb == 'api' &&
                 command.length > 1 &&
-                ['import', 'generate'].contains(command[1]) ||
+                ['import', 'generate', 'model'].contains(command[1]) ||
             verb == 'feature' && command.length > 1 && command[1] == 'import' ||
             verb == 'decision' && command.length > 1 && command[1] == 'add' ||
             verb == 'core' && command.length > 1 && command[1] == 'index' ||
@@ -1210,7 +1212,8 @@ final class DevKitCli {
     List<String> arguments,
     bool dryRun,
   ) async {
-    const syntax = 'api import FILE | operations CONTRACT | generate KIND NAME';
+    const syntax =
+        'api import FILE | operations CONTRACT | model CONTRACT COMPONENT NAME | generate KIND NAME';
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
     final config = _effectiveConfig(project);
     final rest = arguments.skip(1).toList();
@@ -1272,6 +1275,10 @@ final class DevKitCli {
           );
         }
         return _Result.ok(data);
+      case 'model':
+        _requireCount(rest, 3, 'api model CONTRACT COMPONENT NAME');
+        final models = ApiModelService(catalog.document(rest[0]));
+        return _apply(project, config, models.render(rest[1], rest[2]), dryRun);
       case 'generate':
         final local =
             (ArgParser()

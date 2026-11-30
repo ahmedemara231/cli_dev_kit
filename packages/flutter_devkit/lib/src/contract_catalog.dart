@@ -51,6 +51,9 @@ final class ContractCatalog {
 
   ContractService load(String id) => _load(id).service;
 
+  /// Reads a fresh copy of the validated, project-local OpenAPI document.
+  Map<String, dynamic> document(String id) => _load(id).document;
+
   /// Lists operations with effective parameter descriptors and diagnostics.
   ///
   /// Descriptors report the name, location, and requiredness of each parameter,

@@ -32,3 +32,4 @@
 - T-008b integrated stable archive metadata into the read-only SDK plan, retaining explicit baseline and cache mismatch evidence.
 - T-003f strengthened same-handle recovery reads and documented the unresolved portable ownership requirement.
 - T-008c verified official Flutter guidance sources and added traceable references to offline release reports.
+- T-004d added typed Dart model generation and executable serialization fixtures for supported OpenAPI components.

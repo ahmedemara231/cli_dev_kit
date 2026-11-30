@@ -28,3 +28,4 @@ Requested commands and flags absent from the current supported grammar remain tr
 - `impact SYMBOL` finds reverse library importers for an exact name or qualified ID. Ambiguous or incompletely indexed evidence exits 4. A missing symbol in the index exits 5.
 - `upgrade flutter --to VERSION --release-archive FILE [--from VERSION] [--arch ARCH]` attaches the local stable release range. The plan stays partial pending release guidance and compatibility verification.
 - Archive-backed upgrade reports include dated series references, pinned patch changelogs and explicit reference gaps for other versions. Compatibility remains separate.
+- `api model CONTRACT COMPONENT NAME` renders one typed Dart model from stored OpenAPI 3.0/3.1 metadata. Create-only, protected-path, and dry-run rules apply.

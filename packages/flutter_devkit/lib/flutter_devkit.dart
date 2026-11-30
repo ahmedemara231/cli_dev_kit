@@ -2,6 +2,7 @@
 /// Flutter and Dart projects.
 library;
 
+export 'src/api_models.dart' show ApiModelService;
 export 'src/architecture.dart' show ArchitectureService;
 export 'src/build_info.dart' show version;
 export 'src/changes.dart' show CreateFiles, WriteFailure;
