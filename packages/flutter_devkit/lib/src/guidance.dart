@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
 import 'dart_import_checks.dart';
+import 'maintenance.dart' show GitWorktreeChanges;
 import 'project.dart' show validateRelativePath;
 import 'semantic_version.dart';
 
@@ -1066,9 +1067,9 @@ class GuidanceService {
   }
 
   /// Evaluates deterministic rules and reports unresolved review requirements.
-  /// A naming rule with no matching source files stays pending.
-  List<Map<String, Object?>> validate() => [
-    for (final rule in _rules()) ..._evaluate(rule),
+  /// With Git evidence, file-based checks inspect only changed paths.
+  List<Map<String, Object?>> validate({GitWorktreeChanges? changes}) => [
+    for (final rule in _rules()) ..._evaluate(rule, changes: changes),
   ];
 
   static final _ruleIdPattern = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]*$');
@@ -1235,7 +1236,10 @@ class GuidanceService {
     return rules;
   }
 
-  List<Map<String, Object?>> _evaluate(_Rule rule) {
+  List<Map<String, Object?>> _evaluate(
+    _Rule rule, {
+    GitWorktreeChanges? changes,
+  }) {
     final enforcement = rule.details['enforcement'];
     if (enforcement != 'deterministic') {
       return [rule.finding('pending', 'Requires $enforcement evidence.')];
@@ -1243,9 +1247,25 @@ class GuidanceService {
 
     switch (rule.details['validator']) {
       case 'protected_paths':
-        return [rule.finding('pending', 'Requires a change set or baseline.')];
+        if (changes == null) {
+          return [
+            rule.finding('pending', 'Requires a change set or baseline.'),
+          ];
+        }
+        final matches = _changedMatches(changes.paths, rule, rule.paths);
+        return matches.isEmpty
+            ? _noChangedMatches(
+                rule,
+                changes,
+                'No protected paths changed in scope.',
+                'passed',
+              )
+            : [
+                for (final path in matches)
+                  rule.finding('failed', 'Protected path changed.', path: path),
+              ];
       case 'forbidden_imports':
-        return _evaluateForbiddenImports(rule);
+        return _evaluateForbiddenImports(rule, changes);
       case 'file_name_pattern':
         if (rule.scope.isEmpty && rule.target != null) {
           return [
@@ -1258,14 +1278,26 @@ class GuidanceService {
         final source = rule.scope.isEmpty
             ? [_glob('lib/**/*.dart')]
             : rule.scope;
-        final candidates = {
-          for (final scope in source)
-            for (final entry in _matchingPaths(scope).entries)
-              if (entry.value == FileSystemEntityType.file &&
-                  rule.includes(entry.key))
-                entry.key,
-        }.toList()..sort();
+        final candidates = changes != null
+            ? _changedMatches(changes.currentPaths, rule, source)
+                  .where((path) => _type(path) == FileSystemEntityType.file)
+                  .toList()
+            : ({
+                for (final scope in source)
+                  for (final entry in _matchingPaths(scope).entries)
+                    if (entry.value == FileSystemEntityType.file &&
+                        rule.includes(entry.key))
+                      entry.key,
+              }.toList()..sort());
         if (candidates.isEmpty) {
+          if (changes != null) {
+            return _noChangedMatches(
+              rule,
+              changes,
+              'No changed regular files matched the rule scope.',
+              'not_applicable',
+            );
+          }
           return [
             rule.finding('pending', 'No regular files matched the rule scope.'),
           ];
@@ -1283,6 +1315,11 @@ class GuidanceService {
               ),
             );
           }
+        }
+        if (changes?.status == 'partial') {
+          findings.add(
+            rule.finding('pending', 'The Git change inventory is incomplete.'),
+          );
         }
         return findings.isEmpty
             ? [
@@ -1329,47 +1366,97 @@ class GuidanceService {
             ? [rule.finding('passed', 'Found all $checked required path(s).')]
             : findings;
       case 'forbidden_paths':
-        final matches = {
-          for (final selector in rule.paths)
-            ..._matchingPaths(selector).keys.where(rule.includes),
-        }.toList()..sort();
-        return matches.isEmpty
+        final matches = changes != null
+            ? _changedMatches(changes.currentPaths, rule, rule.paths)
+                  .where((path) => _type(path) != FileSystemEntityType.notFound)
+                  .toList()
+            : ({
+                for (final selector in rule.paths)
+                  ..._matchingPaths(selector).keys.where(rule.includes),
+              }.toList()..sort());
+        if (matches.isNotEmpty) {
+          return [
+            for (final path in matches)
+              rule.finding('failed', 'Forbidden path exists.', path: path),
+          ];
+        }
+        return changes == null
             ? [rule.finding('passed', 'No forbidden paths found in scope.')]
-            : [
-                for (final path in matches)
-                  rule.finding('failed', 'Forbidden path exists.', path: path),
-              ];
+            : _noChangedMatches(
+                rule,
+                changes,
+                'No changed paths matched the forbidden selectors.',
+                'not_applicable',
+              );
       default:
         throw StateError('A rule was evaluated before validator parsing.');
     }
   }
 
-  List<Map<String, Object?>> _evaluateForbiddenImports(_Rule rule) {
+  List<String> _changedMatches(
+    Set<String> paths,
+    _Rule rule,
+    List<Glob> selectors,
+  ) =>
+      paths
+          .where(
+            (path) =>
+                rule.includes(path) &&
+                selectors.any((selector) => selector.matches(path)),
+          )
+          .toList()
+        ..sort();
+
+  List<Map<String, Object?>> _noChangedMatches(
+    _Rule rule,
+    GitWorktreeChanges changes,
+    String message,
+    String status,
+  ) => [
+    changes.status == 'available'
+        ? rule.finding(status, message)
+        : rule.finding('pending', 'The Git change inventory is incomplete.'),
+  ];
+
+  List<Map<String, Object?>> _evaluateForbiddenImports(
+    _Rule rule,
+    GitWorktreeChanges? changes,
+  ) {
     const maxSources = 512;
     final scopes = rule.scope.isEmpty ? [_glob('lib/**/*.dart')] : rule.scope;
     final List<String> sources;
     try {
-      final candidates = <String>{};
-      for (final scope in scopes) {
-        final paths = _wildcard.hasMatch(scope.pattern)
-            ? _matchingPaths(scope).keys
-            : [scope.pattern];
-        candidates.addAll(
-          paths.where((path) => path.endsWith('.dart') && rule.includes(path)),
-        );
-      }
-      sources = candidates.toList()..sort();
+      final paths = changes == null
+          ? {
+              for (final scope in scopes)
+                if (_wildcard.hasMatch(scope.pattern))
+                  ..._matchingPaths(scope).keys.where(rule.includes)
+                else if (rule.includes(scope.pattern))
+                  scope.pattern,
+            }
+          : _changedMatches(changes.currentPaths, rule, scopes);
+      sources = paths.where((path) => path.endsWith('.dart')).toList()..sort();
     } on FileSystemException {
       return [
         rule.finding('pending', 'Could not inventory the Dart source scope.'),
       ];
     }
     if (sources.isEmpty) {
+      if (changes != null) {
+        return _noChangedMatches(
+          rule,
+          changes,
+          'No changed Dart files matched the rule scope.',
+          'not_applicable',
+        );
+      }
       return [
         rule.finding('pending', 'No Dart source files matched the rule scope.'),
       ];
     }
     final findings = <Map<String, Object?>>[
+      if (changes?.status == 'partial')
+        rule.finding('pending', 'The Git change inventory is incomplete.'),
       if (sources.length > maxSources)
         rule.finding(
           'pending',

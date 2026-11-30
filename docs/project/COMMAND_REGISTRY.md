@@ -26,6 +26,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C04.8 | `rule list`, `rule inspect ID`, `rule explain ID`, `decision inspect ID --verify-links` | `test/rule_catalog_cli_test.dart`. Active managed references report the exact selected version and manifest path. |
 | C04.9 | `rule explain ID`, `rule validate` | `test/import_rule_cli_test.dart`. Checks configured exact direct and conditional Dart import URIs. |
 | C04.10 | `rule explain ID`, `rule validate`, `validate --fast` | `test/import_rule_cli_test.dart`. Adds explicit `config.uri_prefixes` to the exact import validator. |
+| C04.11, C28.4 | `validate --changed-only` | `test/changed_validation_cli_test.dart`. Runs fast checks from scoped local Git change evidence. |
 | C10.3 | `feature spec validate FILE`, `feature spec validate SCOPE NAME` | `test/feature_spec_cli_test.dart`. Checks draft or exact recorded schema and reports identity and counts. |
 | C10.4 | `feature import`, `feature inspect`, `feature spec validate`, `feature plan`, `feature export` | `test/feature_spec_cli_test.dart`, `test/handoff_test.dart` and `test/mcp_cli_test.dart`. Preserve v1 and carry recorded v2 profile provenance. |
 | C10.5 | `feature spec migrate FILE OUTPUT` | `test/feature_spec_cli_test.dart`. Creates an explicit schema v2 candidate with unknown profile fields and preserves the input. |

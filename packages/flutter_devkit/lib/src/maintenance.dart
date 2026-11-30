@@ -11,6 +11,29 @@ import 'flutter_releases.dart';
 import 'project.dart';
 import 'security.dart';
 
+/// Scoped path evidence from the local index and worktree.
+final class GitWorktreeChanges {
+  GitWorktreeChanges._(
+    this.status,
+    Set<String> paths,
+    Set<String> currentPaths, {
+    this.reason,
+  }) : paths = Set.unmodifiable(paths),
+       currentPaths = Set.unmodifiable(currentPaths);
+
+  final String status;
+  final Set<String> paths;
+  final Set<String> currentPaths;
+  final String? reason;
+
+  Map<String, Object?> get summary => {
+    'source': 'git_worktree',
+    'status': status,
+    'path_count': paths.length,
+    if (reason != null) 'reason': reason,
+  };
+}
+
 /// Read-only Git inventory and Flutter SDK upgrade planning.
 final class MaintenanceService {
   MaintenanceService(
@@ -96,6 +119,65 @@ final class MaintenanceService {
     } on FormatException {
       return _unavailable('Git returned an unsupported status response.');
     }
+  }
+
+  /// Converts the Git inventory to safe project-relative validation paths.
+  Future<GitWorktreeChanges> validationChanges() async {
+    final inventory = await changes();
+    if (inventory['status'] != 'available') {
+      return GitWorktreeChanges._(
+        'unavailable',
+        {},
+        {},
+        reason: inventory['evidence'] as String?,
+      );
+    }
+    final prefix = inventory['project_prefix'] as String;
+    final paths = <String>{};
+    final currentPaths = <String>{};
+    var incomplete = false;
+
+    void record(
+      Map<String, Object?> entry,
+      String key, {
+      required bool current,
+    }) {
+      final path = entry[key] as String;
+      if (prefix.isNotEmpty && !path.startsWith('$prefix/')) return;
+      final relative = prefix.isEmpty
+          ? path
+          : path.substring(prefix.length + 1);
+      if (entry.containsKey('${key}_bytes_base64')) {
+        incomplete = true;
+        return;
+      }
+      try {
+        validateRelativePath(relative);
+      } on FormatException {
+        incomplete = true;
+        return;
+      }
+      paths.add(relative);
+      if (current) currentPaths.add(relative);
+    }
+
+    for (final entry in inventory['changes'] as List<Map<String, Object?>>) {
+      final index = entry['index_status'];
+      final worktree = entry['worktree_status'];
+      if (entry['conflicted'] == true) incomplete = true;
+      record(entry, 'path', current: index != 'D' && worktree != 'D');
+      if (index == 'R' || worktree == 'R') {
+        record(entry, 'original_path', current: false);
+      }
+    }
+    return GitWorktreeChanges._(
+      incomplete ? 'partial' : 'available',
+      paths,
+      currentPaths,
+      reason: incomplete
+          ? 'Some Git changes are conflicted or have unsupported paths.'
+          : null,
+    );
   }
 
   /// Plans review and verification. A Flutter CLI invocation can refresh

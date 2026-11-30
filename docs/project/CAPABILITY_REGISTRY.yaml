@@ -282,6 +282,11 @@ capabilities:
       one finding per matching literal, and shared validation for inline, profile and managed rules.
     specification_section: 13
     status: verified
+  - id: C04.11
+    requirement: Evaluate scoped protected path selectors against local Git changes, including deletions,
+      both rename locations and configured exceptions.
+    specification_section: 13
+    status: verified
   acceptance_criteria:
   - Enforce versioned scoped deterministic, semantic, behavioral and manual rules with evidence.
   implementation_paths:
@@ -305,6 +310,7 @@ capabilities:
   - packages/flutter_devkit/test/rule_explain_cli_test.dart
   - packages/flutter_devkit/test/rule_catalog_cli_test.dart
   - packages/flutter_devkit/test/import_rule_cli_test.dart
+  - packages/flutter_devkit/test/changed_validation_cli_test.dart
   verification:
     status: partial
     evidence:
@@ -316,15 +322,16 @@ capabilities:
     - T-003y/Active rule provenance
     - T-003z/Forbidden Dart import rules
     - T-006a/Import namespace rules
-    source_revision: T-006a
+    - T-006b/Changed-only validation
+    source_revision: T-006b
   limitations:
   - Exact managed versions can be selected through project settings with inspection and decision link
-    provenance. Import validation checks exact literals and lexical prefixes. Resolved dependency checks,
-    protected path change evidence and review evidence ingestion remain open.
+    provenance. Import validation checks exact literals and lexical prefixes. Protected path rules support
+    fast local Git change evidence. Export boundaries, resolved dependencies and review evidence ingestion remain open.
   blockers: []
   remaining_tasks:
   - Enforce versioned scoped deterministic, semantic, behavioral and manual rules with evidence.
-  next_action: Check protected path rules with scoped local Git worktree evidence.
+  next_action: Add deterministic export URI selectors for architecture boundary rules.
 - id: C05
   name: Architecture Discovery
   specification_refs:
@@ -1501,29 +1508,39 @@ capabilities:
     requirement: Apply section 56 (AI visual validation) to Architecture Validation.
     specification_section: 56
     status: not_started
+  - id: C28.4
+    requirement: Support fast changed-only validation over scoped local Git evidence with project-wide
+      required path checks and explicit incomplete inventory.
+    specification_section: 55
+    status: verified
   acceptance_criteria:
   - Report tiered rule evidence without treating missing mandatory semantic, behavioral or manual checks as passes.
   implementation_paths:
   - packages/flutter_devkit/lib/src/guidance.dart
   - packages/flutter_devkit/lib/src/cli.dart
+  - packages/flutter_devkit/lib/src/maintenance.dart
   commands:
   - skill list
   - rule list
   - rule validate
   - validate
+  - validate --changed-only
   tests:
   - packages/flutter_devkit/test/guidance_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
+  - packages/flutter_devkit/test/changed_validation_cli_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
+    status: partial
+    evidence:
+    - T-006b/Changed-only validation
+    source_revision: T-006b
   limitations:
-  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - Changed-only covers local index and worktree paths. Committed ranges, feature ownership, smart
+    and deep scoped validation, and review evidence remain open.
   blockers: []
   remaining_tasks:
   - Report tiered rule evidence without treating missing mandatory semantic, behavioral or manual checks as passes.
-  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+  next_action: Extend deterministic architecture checks with scoped export boundaries.
 - id: C29
   name: Testing Intelligence
   specification_refs:

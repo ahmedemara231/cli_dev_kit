@@ -148,3 +148,5 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C04.8 | §§13, 61, 87 | `rule_catalog.dart`, `cli.dart`, `decisions.dart` and `rule_catalog_cli_test.dart` verify exact active version and manifest path in rule and ADR reports. |
 | C04.9 | §§13, 55, 62 | `guidance.dart`, `dart_import_checks.dart` and `import_rule_cli_test.dart` verify direct and conditional import checks, scope and exceptions, incomplete evidence and local manifest integrations. |
 | C04.10 | §§13, 55, 62 | `guidance.dart`, `dart_import_checks.dart` and `import_rule_cli_test.dart` verify lexical URI prefix boundaries, combined selectors, conditional directives and shared declaration validation. |
+| C04.11 | §§13, 55, 57, 66 | `maintenance.dart`, `guidance.dart` and `changed_validation_cli_test.dart` verify protected change evidence for nested project paths, rename sources, deletions and exceptions. |
+| C28.4 | §§55, 66 | `cli.dart` and `changed_validation_cli_test.dart` verify opt-in fast changed-only scope, independent required paths and unavailable or partial Git coverage. |

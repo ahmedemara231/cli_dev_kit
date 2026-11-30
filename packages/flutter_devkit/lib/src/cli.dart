@@ -76,7 +76,7 @@ Commands
   decision add FILE | list                  Record or list architecture decisions
   decision inspect ID [--verify-links]     Read a decision and optional local link evidence
   decision search QUERY                    Find recorded decisions and their status
-  validate [--fast | --deep]                Evaluate rules and report evidence gaps
+  validate [--fast | --deep] [--changed-only]  Evaluate rules and report evidence gaps
   security secrets [--path PATH]            Scan local project files for known secret shapes
   workflow validate | run FILE              Check or run allowlisted read-only steps
   feature import FILE | list | pending      Store and inspect local feature requirements
@@ -1045,20 +1045,34 @@ final class DevKitCli {
     );
   }
 
-  _Result _validate(Project project, List<String> arguments) {
+  Future<_Result> _validate(Project project, List<String> arguments) async {
     final parser = ArgParser()
       ..addFlag('fast', negatable: false)
-      ..addFlag('deep', negatable: false);
+      ..addFlag('deep', negatable: false)
+      ..addFlag('changed-only', negatable: false);
     final local = parser.parse(arguments);
-    _requireCount(local.rest, 0, 'validate [--fast | --deep]');
+    _requireCount(local.rest, 0, 'validate [--fast | --deep] [--changed-only]');
+    final changedOnly = local.flag('changed-only');
     final deep = local.flag('deep');
     if (deep && local.flag('fast')) {
       throw const FormatException('--fast and --deep are mutually exclusive.');
     }
-    final findings = GuidanceService(
-      project.root,
-      _effectiveConfig(project),
-    ).validate();
+    if (deep && changedOnly) {
+      throw const FormatException('--changed-only requires fast validation.');
+    }
+    final guidance = GuidanceService(project.root, _effectiveConfig(project));
+    final changes = changedOnly
+        ? await MaintenanceService(project).validationChanges()
+        : null;
+    if (changes?.status == 'unavailable') {
+      return _Result.error(
+        4,
+        'partial',
+        'Git change evidence is unavailable.',
+        {'mode': 'fast', 'findings': [], 'change_set': changes!.summary},
+      );
+    }
+    final findings = guidance.validate(changes: changes);
     final failed = findings.any(
       (item) => item['status'] == 'failed' && item['severity'] == 'error',
     );
@@ -1071,6 +1085,7 @@ final class DevKitCli {
     final data = {
       'mode': deep ? 'deep' : 'fast',
       'findings': findings,
+      if (changes != null) 'change_set': changes.summary,
       if (deep) 'dart_syntax': syntax,
       if (deep) 'secret_scan': secrets,
       if (deep)
@@ -1086,7 +1101,7 @@ final class DevKitCli {
         data,
       );
     }
-    if (pending || deep) {
+    if (pending || deep || changes?.status == 'partial') {
       return _Result.error(
         4,
         'partial',
@@ -1186,7 +1201,7 @@ final class DevKitCli {
           if (input.isNotEmpty) {
             throw const FormatException('This action takes no input.');
           }
-          result = _validate(project, ['--fast']);
+          result = await _validate(project, ['--fast']);
         case 'feature.inspect':
           final scope = input['scope'];
           final name = input['name'];
