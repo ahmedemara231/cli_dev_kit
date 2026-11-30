@@ -46,3 +46,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-004c.** `mock generate FILE` produces synthetic required scalar values for supported flat objects and arrays. Error/pagination scenarios, complex schemas and the preview harness remain open.
 
 **T-005a.** `architecture discover` now reports scoped observations and distinguishes tentative conventions from configuration and resolved facts. Complete application structure, ownership and reusable architecture export remain open.
+
+**T-012a.** Linux outside-checkout activation and generation passed. The scenario matrix records the observed evidence and remaining acceptance for A–L. Source revision 8060a24 passed the 184-test Linux Dart gate.

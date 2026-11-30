@@ -106,3 +106,5 @@ The full wording of every requirement is in [the master specification](MASTER_SP
 | [100](MASTER_SPECIFICATION.md#100-final-execution-instructions) | Final execution instructions | Cross-cutting |
 
 Appendices A–D govern repository continuity, coordination, recovery and cloud publication boundaries. Scenario acceptance is indexed under §90 with actual evidence in the verification report.
+
+See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual coverage and open acceptance requirements for scenarios A–L.
