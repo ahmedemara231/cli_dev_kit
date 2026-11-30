@@ -85,7 +85,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-003j | C06.8, C03, T-003i and T-002j | Verify exact selected local `SKILL.md` paths through the active skill catalog. Verify default and configured selection, malformed and missing files, path scope, redaction and read-only output. | Local verified |
 
-| T-003k | C06, C11, C12, T-003j | Verify exact local template paths declared by effective custom generators without reading or rendering them. Distinguish unregistered references, unavailable configuration, missing and unsafe targets. Test configured overrides and unchanged generation. Logical IDs without exact registrations stay unresolved. | Queued |
+| T-003k | C06.9, C11, T-003j | Verify exact local template paths declared by effective custom generators without reading or rendering them. Distinguish unregistered references, unavailable configuration, missing and unsafe targets. Verify installed inline definitions, project file overrides and unchanged generation. Logical IDs without exact registrations stay unresolved. | Local verified |
+
+| T-003l | C12, C11, T-003k | Add `template list` for effective custom generator templates. Identify inline versus file-backed sources and exact path status without rendering or revealing body contents. Verify profile replacement, missing inputs and no writes. Report the scope of the supported inventory. | Queued |
 
 | T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
 | T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |

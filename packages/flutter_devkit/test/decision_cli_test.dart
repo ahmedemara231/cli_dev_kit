@@ -119,6 +119,16 @@ void main() {
     source: 'active_skill_catalog',
   );
 
+  void expectTemplateEvidence(
+    Map<String, dynamic> data,
+    Map<String, String> templates,
+  ) => expectCatalogEvidence(
+    data,
+    templates,
+    kind: 'templates',
+    source: 'effective_generator_catalog',
+  );
+
   File writeSkill(String directory, String name) {
     final file = File(
       p.joinAll([root.path, ...directory.split('/'), 'SKILL.md']),
@@ -275,7 +285,7 @@ ${name}_body_marker
           ('features', 'catalog/uppercase'): 'missing',
           ('rules', 'inventory_rules'): 'missing',
           ('skills', 'inventory_skill'): 'invalid_scope',
-          ('templates', 'inventory_template'): 'unsupported',
+          ('templates', 'inventory_template'): 'unregistered',
         },
       );
       expect(references, everyElement(isNot(contains('path'))));
@@ -601,6 +611,160 @@ skills:
       expect(jsonEncode(data), isNot(contains('skill-target.md')));
       expect(jsonEncode(data), isNot(contains('review_body_marker')));
       await run(['decision', 'add', 'unrecorded.json'], 2);
+      expect(projectContents(), before);
+    },
+    skip: Platform.isWindows
+        ? 'Creating symbolic links may require privileges.'
+        : false,
+  );
+
+  test(
+    'checks registered template files without reading or rendering them',
+    () async {
+      await run(['init'], 0);
+      File(p.join(root.path, 'profile.yaml')).writeAsStringSync('''
+schema_version: 1
+id: review
+version: 1.0.0
+generators:
+  file: {content: 'class {{class_name}} {}', output: lib, naming: '{{name}}.dart'}
+  inline: {content: 'class {{class_name}} {}', output: lib, naming: '{{name}}.dart'}
+''');
+      await run(['profile', 'import', 'profile.yaml'], 0);
+      final templates = Directory(p.join(root.path, 'templates'))..createSync();
+      File(p.join(templates.path, 'binary')).writeAsBytesSync([0xff, 0xfe, 0]);
+      File(p.join(templates.path, 'text.input'))
+          .writeAsStringSync('{{unbound_template_marker}}');
+      File(p.join(templates.path, 'other.input'))
+          .writeAsStringSync('Other file.');
+      File(p.join(templates.path, 'Alias.input'))
+          .writeAsStringSync('Case alias.');
+      Directory(p.join(templates.path, 'directory.input')).createSync();
+      const originalConfig = '''
+schema_version: 1
+profile: review
+profile_version: 1.0.0
+generators:
+  file: {template: templates/text.input, output: lib, naming: '{{name}}.dart'}
+  binary: {template: templates/binary, output: lib, naming: '{{name}}.dart'}
+  missing: {template: templates/missing.input, output: lib, naming: '{{name}}.dart'}
+  directory: {template: templates/directory.input, output: lib, naming: '{{name}}.dart'}
+  alias: {template: templates/alias.input, output: lib, naming: '{{name}}.dart'}
+''';
+      final config = File(p.join(root.path, 'devkit.yaml'))
+        ..writeAsStringSync(originalConfig);
+      writeManifest(
+        'templates.json',
+        'ADR-001',
+        links: {
+          'templates': [
+            'templates/text.input',
+            'templates/binary',
+            'templates/missing.input',
+            'templates/directory.input',
+            'templates/other.input',
+            'templates/alias.input',
+            'templates/ padded.input',
+            'inline',
+          ],
+        },
+      );
+      await run(['decision', 'add', 'templates.json'], 0);
+      final before = projectContents();
+
+      const command = ['decision', 'inspect', 'ADR-001', '--verify-links'];
+      final data = await run(command, 4);
+      const expected = {
+        'templates/text.input': 'resolved',
+        'templates/binary': 'resolved',
+        'templates/missing.input': 'missing',
+        'templates/directory.input': 'invalid_record',
+        'templates/other.input': 'unregistered',
+        'templates/alias.input': 'missing',
+        'templates/ padded.input': 'invalid_scope',
+        'inline': 'unregistered',
+      };
+      expectTemplateEvidence(data, expected);
+      expect(jsonEncode(data), isNot(contains('unbound_template_marker')));
+      expect(projectContents(), before);
+
+      config.writeAsStringSync(
+        originalConfig.replaceFirst(
+          'templates/text.input',
+          'templates/other.input',
+        ),
+      );
+      final edited = projectContents();
+      expectTemplateEvidence(await run(command, 4), {
+        ...expected,
+        'templates/text.input': 'unregistered',
+        'templates/other.input': 'resolved',
+      });
+      expect(projectContents(), edited);
+    },
+  );
+
+  test(
+    'reports unavailable template catalogs without breaking default inspection',
+    () async {
+      await run(['init'], 0);
+      writeManifest(
+        'templates.json',
+        'ADR-001',
+        links: {
+          'templates': ['templates/item.input'],
+        },
+      );
+      await run(['decision', 'add', 'templates.json'], 0);
+      const command = ['decision', 'inspect', 'ADR-001'];
+      final original = await run(command, 0);
+      File(p.join(root.path, 'devkit.yaml')).writeAsStringSync('''
+schema_version: 1
+profile: minimal
+generators: template_catalog_marker
+''');
+      final before = projectContents();
+
+      expect(await run(command, 0), original);
+      final data = await run([...command, '--verify-links'], 4);
+      expectTemplateEvidence(data, {
+        'templates/item.input': 'unavailable_catalog',
+      });
+      expect(jsonEncode(data), isNot(contains('template_catalog_marker')));
+      expect(projectContents(), before);
+    },
+  );
+
+  test(
+    'reports a registered template replaced by a symbolic link',
+    () async {
+      await run(['init'], 0);
+      final manifest = File(p.join(root.path, 'template.input'))
+        ..writeAsStringSync('template_body_marker');
+      File(p.join(root.path, 'devkit.yaml')).writeAsStringSync('''
+schema_version: 1
+profile: minimal
+generators:
+  file: {template: template.input, output: lib, naming: '{{name}}.dart'}
+''');
+      const links = {
+        'templates': ['template.input'],
+      };
+      writeManifest('stored.json', 'ADR-001', links: links);
+      await run(['decision', 'add', 'stored.json'], 0);
+      const command = ['decision', 'inspect', 'ADR-001'];
+      final original = await run(command, 0);
+      final target = manifest.renameSync(
+        p.join(root.path, 'template-target.input'),
+      );
+      Link(manifest.path).createSync(target.path);
+      final before = projectContents();
+
+      expect(await run(command, 0), original);
+      final data = await run([...command, '--verify-links'], 4);
+      expectTemplateEvidence(data, {'template.input': 'invalid_record'});
+      expect(jsonEncode(data), isNot(contains('template-target.input')));
+      expect(jsonEncode(data), isNot(contains('template_body_marker')));
       expect(projectContents(), before);
     },
     skip: Platform.isWindows

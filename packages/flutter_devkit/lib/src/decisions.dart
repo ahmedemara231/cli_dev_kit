@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
 import 'features.dart';
+import 'generation.dart';
 import 'guidance.dart';
 import 'profiles.dart';
 import 'project.dart';
@@ -85,12 +86,19 @@ final class DecisionService {
     Map<String, _Decision> records,
   ) {
     final features = FeatureService(project);
-    late final guidance = _effectiveGuidance();
+    late final config = _effectiveConfig();
+    late final guidance = config == null
+        ? null
+        : GuidanceService(project.root, config);
     late final ruleStatuses = guidance?.ruleReferenceStatuses(
       decision.links['rules']!,
     );
     late final skillStatuses = guidance?.skillReferenceStatuses(
       decision.links['skills']!,
+    );
+    late final templateStatuses = _templateReferenceStatuses(
+      config,
+      decision.links['templates']!,
     );
     final references = <Map<String, String>>[
       for (final id in decision.document['related'] as List<String>)
@@ -116,6 +124,9 @@ final class DecisionService {
             } else if (entry.key == 'skills') ...{
               'status': skillStatuses?[reference] ?? 'unavailable_catalog',
               'source': 'active_skill_catalog',
+            } else if (entry.key == 'templates') ...{
+              'status': templateStatuses?[reference] ?? 'unavailable_catalog',
+              'source': 'effective_generator_catalog',
             } else
               'status': 'unsupported',
           },
@@ -128,15 +139,27 @@ final class DecisionService {
     };
   }
 
-  GuidanceService? _effectiveGuidance() {
+  Map<String, dynamic>? _effectiveConfig() {
     try {
-      return GuidanceService(
-        project.root,
-        ProfileCatalog(project).effectiveConfig(project.config()),
-      );
+      return ProfileCatalog(project).effectiveConfig(project.config());
     } on FormatException {
       return null;
     } on FileSystemException {
+      return null;
+    }
+  }
+
+  Map<String, String>? _templateReferenceStatuses(
+    Map<String, dynamic>? config,
+    List<String> references,
+  ) {
+    if (config == null) return null;
+    try {
+      return GenerationService(
+        project.root,
+        config,
+      ).templateReferenceStatuses(references);
+    } on FormatException {
       return null;
     }
   }
@@ -465,9 +488,11 @@ final class _Decision {
           kind: _references(
             input[kind],
             'links.$kind',
-            // A stored skill link identifies a catalog entry. The catalog is
+            // A stored file link identifies a catalog entry. The catalog is
             // responsible for reporting a target that later becomes unsafe.
-            stored && kind == 'skills' ? validateRelativePath : project.resolve,
+            stored && (kind == 'skills' || kind == 'templates')
+                ? validateRelativePath
+                : project.resolve,
           ),
     };
   }

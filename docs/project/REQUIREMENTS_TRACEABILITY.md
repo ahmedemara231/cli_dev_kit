@@ -131,3 +131,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C06.6 | §§61, 87 | `decisions.dart`, `features.dart` and `decision_cli_test.dart` verify exact local feature and related ADR link resolution, partial diagnostics and read-only behavior. |
 | C06.7 | §§61, 87 | `decisions.dart`, `guidance.dart` and `decision_cli_test.dart` verify exact effective rule lookups, local overrides, malformed records, partial evidence and metadata-only output. |
 | C06.8 | §§12, 61, 87 | `decisions.dart`, `guidance.dart` and `decision_cli_test.dart` verify active skill selection, exact manifest paths, stale and unsafe targets and metadata-only evidence. |
+| C06.9 | §§19, 20, 61, 87 | `decisions.dart`, `generation.dart` and `decision_cli_test.dart` verify only exact configured template file paths and expose metadata without opening or rendering the files. |

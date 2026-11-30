@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:path/path.dart' as path;
 import 'package:yaml/yaml.dart';
 
+import 'project.dart' show validateRelativePath;
+
 /// Resolves project-local generators into a plan of relative Dart paths.
 ///
 /// The caller owns path policy, Dart formatting, dry runs, and writes. This
@@ -42,6 +44,39 @@ final class GenerationService {
       );
     }
     return names.toList()..sort();
+  }
+
+  /// Checks exact configured template file paths without opening the files.
+  Map<String, String> templateReferenceStatuses(List<String> paths) {
+    final registered = _custom.values
+        .map((item) => item.template)
+        .whereType<String>()
+        .toSet();
+    final entries = <String, Set<String>>{};
+    final results = <String, String>{};
+    for (final reference in paths.toSet()) {
+      final List<String> segments;
+      try {
+        validateRelativePath(reference);
+        segments = _pathSegments(reference);
+      } on FormatException {
+        results[reference] = 'invalid_scope';
+        continue;
+      }
+      if (!registered.contains(reference)) {
+        results[reference] = 'unregistered';
+        continue;
+      }
+      try {
+        results[reference] = _templateTarget(
+          segments,
+          exactEntries: entries,
+        ).status;
+      } on FileSystemException {
+        results[reference] = 'invalid_record';
+      }
+    }
+    return results;
   }
 
   /// Renders a generator for a snake_case [name].
@@ -146,22 +181,50 @@ final class GenerationService {
   }
 
   String _readTemplate(String relativePath) {
-    final segments = _pathSegments(relativePath);
+    final target = _templateTarget(_pathSegments(relativePath));
+    if (target.filePath == null) {
+      throw FormatException(
+        'Template "$relativePath" must be a regular project file with no '
+        'symbolic link components.',
+      );
+    }
+    return File(target.filePath!).readAsStringSync();
+  }
+
+  ({String status, String? filePath}) _templateTarget(
+    List<String> segments, {
+    Map<String, Set<String>>? exactEntries,
+  }) {
     var absolutePath = root.absolute.path;
     for (var index = 0; index < segments.length; index++) {
-      absolutePath = path.join(absolutePath, segments[index]);
+      final segment = segments[index];
+      final child = path.join(absolutePath, segment);
+      final type = FileSystemEntity.typeSync(child, followLinks: false);
+      if (type == FileSystemEntityType.notFound) {
+        return (status: 'missing', filePath: null);
+      }
+      if (exactEntries != null) {
+        final names = exactEntries.putIfAbsent(
+          absolutePath,
+          () =>
+              Directory(absolutePath)
+                  .listSync(followLinks: false)
+                  .map((entry) => path.basename(entry.path))
+                  .toSet(),
+        );
+        if (!names.contains(segment)) {
+          return (status: 'missing', filePath: null);
+        }
+      }
       final expected = index == segments.length - 1
           ? FileSystemEntityType.file
           : FileSystemEntityType.directory;
-      if (FileSystemEntity.typeSync(absolutePath, followLinks: false) !=
-          expected) {
-        throw FormatException(
-          'Template "$relativePath" must be a regular project file with no '
-          'symbolic link components.',
-        );
+      if (type != expected) {
+        return (status: 'invalid_record', filePath: null);
       }
+      absolutePath = child;
     }
-    return File(absolutePath).readAsStringSync();
+    return (status: 'resolved', filePath: absolutePath);
   }
 
   _ProjectDependencies _dependencies() {

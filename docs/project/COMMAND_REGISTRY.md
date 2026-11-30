@@ -14,7 +14,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C02 | `profile validate [ID VERSION]` | `test/profiles_test.dart`, `test/cli_workflow_test.dart` |
 | C03, C04 | `skill inspect NAME`, `skill validate [NAME]`, `rule inspect ID` | `test/guidance_test.dart`, `test/cli_workflow_test.dart` |
 | C06 | `decision add FILE`, `decision list`, `decision search QUERY`, `decision inspect ID` | `test/decisions_test.dart`, `test/decision_cli_test.dart` |
-| C06.6–C06.8 | `decision inspect ID --verify-links` | `test/decision_cli_test.dart`. Reports metadata-only evidence for feature, ADR, effective rule, and active skill links, with partial results and exit 4 for unresolved links. |
+| C06.6–C06.9 | `decision inspect ID --verify-links` | `test/decision_cli_test.dart`. Reports metadata-only evidence for feature, ADR, rule, skill, and configured template links, with partial results and exit 4 for unresolved links. |
 | C06, C14, E32 | `feature export SCOPE NAME --include-decisions` | `test/handoff_test.dart`, `test/cli_workflow_test.dart`, `test/mcp_cli_test.dart` |
 | C32, C36 | `make TYPE NAME --journal`, `transaction list`, `transaction inspect ID` | `test/create_journal_test.dart`, `test/journal_cli_test.dart` |
 | C01, E03 | Terminal `init`, `init --non-interactive`, `doctor` infrastructure candidates | `test/project_discovery_test.dart`, `test/init_cli_test.dart` |

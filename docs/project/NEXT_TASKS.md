@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-003k, C06, C11 and C12 (phase 5).** Resolve exact file-backed template paths declared by effective custom generators. Test pinned defaults and project overrides, file scope, missing and unsafe targets, and read-only behavior. Logical template IDs without exact registrations remain unresolved pending the canonical template registry.
+1. **T-003l, C12 and C11 (phase 2).** Add `template list` for effective custom generator sources. List exact generator identity, inline or file-backed source, and scoped file evidence without opening or rendering templates. Verify profile override behavior, missing input, no writes, and informative scope when the catalog is empty.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

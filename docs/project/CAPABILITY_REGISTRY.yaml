@@ -370,12 +370,18 @@ capabilities:
       distinguishing missing, invalid and unselected entries without exposing content.
     specification_section: 61
     status: verified
+  - id: C06.9
+    requirement: Verify exact template file paths declared by effective custom generators, distinguishing
+      unregistered, missing and unsafe targets without rendering or reading templates.
+    specification_section: 61
+    status: verified
   acceptance_criteria:
   - Persist and query decisions with lifecycle, provenance, supersession and reference links.
   implementation_paths:
   - packages/flutter_devkit/lib/src/decisions.dart
   - packages/flutter_devkit/lib/src/features.dart
   - packages/flutter_devkit/lib/src/guidance.dart
+  - packages/flutter_devkit/lib/src/generation.dart
   - packages/flutter_devkit/lib/src/handoff.dart
   - packages/flutter_devkit/lib/src/cli.dart
   commands:
@@ -396,16 +402,17 @@ capabilities:
     - T-003h/Decision links
     - T-003i/Decision rule links
     - T-003j/Decision skill links
-    source_revision: T-003j
+    - T-003k/Decision template links
+    source_revision: T-003k
   limitations:
   - Plans use exact recorded links and recorded acceptance status. Local link evidence covers feature,
-    rule, active skill and related ADR records. Template evidence, authority conflicts and competing successor
-    serialization remain open.
+    rule, active skill, configured template files and related ADR records. Logical template IDs, authority
+    conflicts and competing successor serialization remain open.
   blockers: []
   remaining_tasks:
-  - Verify template links against the correct effective catalog.
+  - Verify logical template links when a canonical registry supplies exact identities.
   - Report discrepancies across authoritative sources and address competing successor serialization.
-  next_action: Verify exact local paths declared by effective custom generators.
+  next_action: Extend the generator-backed template inventory toward canonical template lookup.
 - id: C07
   name: Architecture Versioning and Migration
   specification_refs:
