@@ -55,3 +55,7 @@ findings and the capture limits. A partial capture remains partial on
 inspection. The content digest identifies the stored bytes. Inspection
 validates the bounded record and reads it without current configuration or
 source discovery.
+
+A baseline comparison reports known digests independently of coverage.
+Membership additions and removals require matching configured roots and
+complete inventories on both sides.

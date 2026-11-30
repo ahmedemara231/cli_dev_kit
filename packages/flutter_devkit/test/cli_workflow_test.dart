@@ -332,6 +332,8 @@ protected_paths: [$indexRegistry/blocked.json]
       const marker = 'unshared_snapshot_value';
       await cli(['index', '--snapshot', 'Invalid-ID'], 2);
       await cli(['index', 'inspect', '../$marker'], 2, hiddenMarker: marker);
+      await cli(['index', 'diff', '../$marker'], 2, hiddenMarker: marker);
+      await cli(['index', 'diff', 'no_such_baseline'], 2);
       expect(
         Directory(p.join(directory.path, '.devkit')).existsSync(),
         isFalse,
@@ -339,6 +341,7 @@ protected_paths: [$indexRegistry/blocked.json]
 
       write('$indexRegistry/corrupt.json', '{$marker');
       await cli(['index', 'inspect', 'corrupt'], 2, hiddenMarker: marker);
+      await cli(['index', 'diff', 'corrupt'], 2, hiddenMarker: marker);
       await cli(['index', '--snapshot', 'reference'], 0);
       final reference = indexSnapshot('reference');
       final contents = reference.readAsStringSync();
@@ -365,6 +368,228 @@ protected_paths: [$indexRegistry/blocked.json]
       expect(link.targetSync(), target.path);
     },
   );
+
+  Map<String, Object?> changedFingerprint(
+    String path,
+    String before,
+    String after,
+  ) => {
+    'path': path,
+    'before_sha256': sha256.convert(utf8.encode(before)).toString(),
+    'after_sha256': sha256.convert(utf8.encode(after)).toString(),
+  };
+
+  test(
+    'compares complete source membership and exact hashes without writes',
+    () async {
+      configureIndex(['lib/core/nested', 'lib/core']);
+      const unchanged = ['lib/core/a_stable.dart', 'lib/core/z_stable.dart'];
+      const modified = ['lib/core/edited.dart', 'lib/core/nested/edited.dart'];
+      const removed = ['lib/core/a_removed.dart', 'lib/core/z_removed.dart'];
+      const added = ['lib/core/a_added.dart', 'lib/core/z_added.dart'];
+      const marker = 'unshared_diff_source';
+      final baselineFiles = [...unchanged, ...modified, ...removed]..sort();
+      String original(String path) => '// Original $path\r\n';
+      String edited(String path) => '// Edit $path café $marker\n';
+      final storedFiles = {
+        for (final path in baselineFiles.reversed)
+          path: write(path, original(path)),
+      };
+      const id = 'membership_before';
+      await cli(['index', '--snapshot', id], 0);
+      final snapshot = indexSnapshot(id);
+      final bytes = snapshot.readAsBytesSync();
+      const command = ['index', 'diff', id];
+      final identical = await cli(command, 0);
+      expect(identical['status'], 'available');
+      expect(identical['coverage'], {
+        'baseline_status': 'available',
+        'current_status': 'available',
+        'scope_match': true,
+        'membership': 'complete',
+      });
+      expect(identical['unchanged'], baselineFiles);
+      for (final field in ['added', 'removed', 'changed', 'unresolved']) {
+        expect(identical[field], isEmpty, reason: field);
+      }
+
+      for (final path in modified.reversed) {
+        storedFiles[path]!.writeAsStringSync(edited(path));
+      }
+      for (final path in removed) {
+        storedFiles[path]!.deleteSync();
+      }
+      for (final path in added.reversed) {
+        write(path, '// Added source\n');
+      }
+      configureIndex(['lib/core', 'lib/core/nested']);
+      Map<String, List<int>> projectFiles() => {
+        for (final file
+            in directory
+                .listSync(recursive: true, followLinks: false)
+                .whereType<File>())
+          file.path: file.readAsBytesSync(),
+      };
+      final filesBefore = projectFiles();
+
+      final report = await cli(command, 0, hiddenMarker: marker);
+      expect(report['status'], 'available');
+      expect(report['snapshot'], {
+        'id': id,
+        'sha256': sha256.convert(bytes).toString(),
+        'schema_version': 1,
+      });
+      expect(report['baseline_roots'], ['lib/core', 'lib/core/nested']);
+      expect(report['current_roots'], report['baseline_roots']);
+      expect(report['coverage'], identical['coverage']);
+      expect(report['baseline_scope_findings'], isEmpty);
+      expect(report['current_scope_findings'], isEmpty);
+      expect(report['added'], added);
+      expect(report['removed'], removed);
+      expect(report['changed'], [
+        for (final path in modified)
+          changedFingerprint(path, original(path), edited(path)),
+      ]);
+      expect(report['unchanged'], unchanged);
+      expect(report['unresolved'], isEmpty);
+      expect(report['limitations'], isNotEmpty);
+      expect(report.toString(), isNot(contains(directory.path)));
+      expect(await cli(command, 0), report);
+      expect(projectFiles(), filesBefore);
+      expect(snapshot.readAsBytesSync(), bytes);
+
+      storedFiles[modified.last]!.deleteSync();
+      Directory(p.join(directory.path, 'lib', 'core', 'nested')).deleteSync();
+      final currentGap = await cli(command, 4);
+      expect(currentGap['coverage'], {
+        'baseline_status': 'available',
+        'current_status': 'partial',
+        'scope_match': true,
+        'membership': 'partial',
+      });
+      expect(currentGap['baseline_scope_findings'], isEmpty);
+      expect(currentGap['current_scope_findings'], [
+        {'path': 'lib/core/nested', 'status': 'missing'},
+      ]);
+      expect(currentGap['added'], isEmpty);
+      expect(currentGap['removed'], isEmpty);
+      expect(
+        currentGap['unresolved'],
+        contains(
+          equals({
+            'path': modified.last,
+            'baseline_status': 'fingerprinted',
+            'current_status': 'not_observed',
+          }),
+        ),
+      );
+    },
+  );
+
+  test(
+    'keeps positive comparisons with a partial captured inventory',
+    () async {
+      configureIndex(['lib/core', 'lib/missing']);
+      const beforeOnly = 'lib/core/before.dart';
+      const afterOnly = 'lib/core/after.dart';
+      const edited = 'lib/core/edited.dart';
+      const recovered = 'lib/core/recovered.dart';
+      const stable = 'lib/core/stable.dart';
+      const oldContents = 'class Before {}\n';
+      const newContents = 'class After {}\n';
+      final removedFile = write(beforeOnly, oldContents);
+      write(edited, oldContents);
+      write(recovered, ' ' * (1024 * 1024 + 1));
+      write(stable, oldContents);
+      const id = 'partial_before';
+      await cli(['index', '--snapshot', id], 4);
+
+      removedFile.deleteSync();
+      write(afterOnly, newContents);
+      write(edited, newContents);
+      write(recovered, newContents);
+      write('lib/missing/notes.txt', 'Restored configured directory\n');
+
+      final report = await cli(['index', 'diff', id], 4);
+      expect(report['status'], 'partial');
+      expect(report['coverage'], {
+        'baseline_status': 'partial',
+        'current_status': 'available',
+        'scope_match': true,
+        'membership': 'partial',
+      });
+      expect(report['baseline_scope_findings'], [
+        {'path': 'lib/missing', 'status': 'missing'},
+      ]);
+      expect(report['current_scope_findings'], isEmpty);
+      expect(report['added'], isEmpty);
+      expect(report['removed'], isEmpty);
+      expect(report['changed'], [
+        changedFingerprint(edited, oldContents, newContents),
+      ]);
+      expect(report['unchanged'], [stable]);
+      expect(report['unresolved'], [
+        {
+          'path': afterOnly,
+          'baseline_status': 'not_observed',
+          'current_status': 'fingerprinted',
+        },
+        {
+          'path': beforeOnly,
+          'baseline_status': 'fingerprinted',
+          'current_status': 'not_observed',
+        },
+        {
+          'path': recovered,
+          'baseline_status': 'oversized',
+          'current_status': 'fingerprinted',
+        },
+      ]);
+    },
+  );
+
+  test('keeps positive comparisons when configured roots differ', () async {
+    configureIndex(['lib/core', 'lib/retired']);
+    const shared = 'lib/core/shared.dart';
+    const retired = 'lib/retired/previous.dart';
+    const added = 'lib/current/new.dart';
+    const before = 'class Old {}\n';
+    const after = 'class New {}\n';
+    write(shared, before);
+    write(retired, before);
+    const id = 'earlier_scope';
+    await cli(['index', '--snapshot', id], 0);
+
+    configureIndex(['lib/current', 'lib/core']);
+    write(shared, after);
+    write(added, after);
+    final report = await cli(['index', 'diff', id], 4);
+    expect(report['status'], 'partial');
+    expect(report['baseline_roots'], ['lib/core', 'lib/retired']);
+    expect(report['current_roots'], ['lib/core', 'lib/current']);
+    expect(report['coverage'], {
+      'baseline_status': 'available',
+      'current_status': 'available',
+      'scope_match': false,
+      'membership': 'partial',
+    });
+    expect(report['added'], isEmpty);
+    expect(report['removed'], isEmpty);
+    expect(report['changed'], [changedFingerprint(shared, before, after)]);
+    expect(report['unchanged'], isEmpty);
+    expect(report['unresolved'], [
+      {
+        'path': added,
+        'baseline_status': 'not_observed',
+        'current_status': 'fingerprinted',
+      },
+      {
+        'path': retired,
+        'baseline_status': 'fingerprinted',
+        'current_status': 'not_observed',
+      },
+    ]);
+  });
 
   test(
     'custom profile generates only allowed files and respects dry-run',

@@ -86,6 +86,86 @@ final class SourceSnapshots {
     }
   }
 
+  /// Compares a validated baseline with the current initial source inventory.
+  static Map<String, Object?> compare(
+    Map<String, Object?> baseline,
+    Map<String, Object?> current,
+  ) {
+    final baselineRoots = (baseline['roots'] as List).cast<String>();
+    final currentRoots = (current['roots'] as List).cast<String>();
+    final scopeMatch =
+        baseline['source_scope'] == current['source_scope'] &&
+        baselineRoots.length == currentRoots.length &&
+        baselineRoots.toSet().containsAll(currentRoots);
+    const completeStatuses = {'available', 'clean'};
+    final complete =
+        scopeMatch &&
+        completeStatuses.contains(baseline['status']) &&
+        completeStatuses.contains(current['status']);
+    final before = {
+      for (final row in _rows(baseline['paths'])) row['path'] as String: row,
+    };
+    final after = {
+      for (final row in _rows(current['paths'])) row['path'] as String: row,
+    };
+    final added = <String>[];
+    final removed = <String>[];
+    final changed = <Map<String, Object?>>[];
+    final unchanged = <String>[];
+    final unresolved = <Map<String, Object?>>[];
+    for (final path in {...before.keys, ...after.keys}.toList()..sort()) {
+      final earlier = before[path];
+      final later = after[path];
+      if (earlier?['status'] == 'fingerprinted' &&
+          later?['status'] == 'fingerprinted') {
+        final oldDigest = earlier!['sha256'];
+        final newDigest = later!['sha256'];
+        if (oldDigest == newDigest) {
+          unchanged.add(path);
+        } else {
+          changed.add({
+            'path': path,
+            'before_sha256': oldDigest,
+            'after_sha256': newDigest,
+          });
+        }
+      } else if (complete && earlier == null) {
+        added.add(path);
+      } else if (complete && later == null) {
+        removed.add(path);
+      } else {
+        unresolved.add({
+          'path': path,
+          'baseline_status': earlier?['status'] ?? 'not_observed',
+          'current_status': later?['status'] ?? 'not_observed',
+        });
+      }
+    }
+    return {
+      'status': complete ? 'available' : 'partial',
+      'snapshot': baseline['snapshot'],
+      'baseline_roots': baselineRoots,
+      'current_roots': currentRoots,
+      'baseline_scope_findings': baseline['scope_findings'],
+      'current_scope_findings': current['scope_findings'],
+      'coverage': {
+        'baseline_status': baseline['status'],
+        'current_status': current['status'],
+        'scope_match': scopeMatch,
+        'membership': complete ? 'complete' : 'partial',
+      },
+      'added': added,
+      'removed': removed,
+      'changed': changed,
+      'unchanged': unchanged,
+      'unresolved': unresolved,
+      'limitations': [
+        'Fingerprints compare observed file bytes. Source moves and semantic changes require separate evidence.',
+        'Membership changes require matching roots and complete inventories on both sides.',
+      ],
+    };
+  }
+
   static String _path(String id) {
     if (!_identifier.hasMatch(id)) {
       throw const FormatException(

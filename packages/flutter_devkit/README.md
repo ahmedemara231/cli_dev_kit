@@ -101,6 +101,9 @@ Use `index --snapshot ID --dry-run` to preview an immutable source baseline
 and `index --snapshot ID` to save it. Then `index inspect ID` reads the saved
 fingerprints, coverage, and digest independently of the current source files
 and configuration. A partial capture keeps its findings and returns exit 4.
+`index diff ID` compares the baseline against current scoped fingerprints.
+It reports additions and removals when both inventories cover the same roots
+without gaps, and retains known digest comparisons when coverage is partial.
 
 ## No-AI Flutter workflow
 

@@ -90,8 +90,8 @@ Commands
                  [--include-decisions]      Include accepted ADRs linked to the feature
   core discover | validate                  Resolve contracts in configured local roots
   architecture discover                     Report observed architecture evidence
-  index [--changed-only | --snapshot ID] | inspect ID
-                                           Fingerprint Dart sources or inspect a saved baseline
+  index [--changed-only | --snapshot ID] | inspect ID | diff ID
+                                           Fingerprint Dart sources and compare saved baselines
   core find SYMBOL                          Find contracts by exact symbol name
   core index ID [--include-graph]            Save a core snapshot with optional graph evidence
   core snapshots | diff OLD NEW [--include-graph]
@@ -764,9 +764,13 @@ final class DevKitCli {
         }, status: inventory['status']);
       case ['inspect', final id]:
         return _indexResult(snapshots.inspect(id));
+      case ['diff', final id]:
+        final baseline = snapshots.inspect(id);
+        final current = await fingerprints.initial(_indexRoots(project));
+        return _indexResult(SourceSnapshots.compare(baseline, current));
       default:
         throw const FormatException(
-          'Usage: devkit index [--changed-only | --snapshot ID] | inspect ID',
+          'Usage: devkit index [--changed-only | --snapshot ID] | inspect ID | diff ID',
         );
     }
   }
