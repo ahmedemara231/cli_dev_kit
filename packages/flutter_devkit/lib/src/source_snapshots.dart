@@ -97,8 +97,10 @@ final class SourceSnapshots {
   static Map<String, Object?> compare(
     Map<String, Object?> baseline,
     Map<String, Object?> current, {
-    bool changedOnly = false,
+    bool gitCandidates = false,
   }) {
+    final changeSet = current['change_set'] as Map?;
+    final committed = changeSet?['source'] == 'git_commit_range';
     final baselineRoots = (baseline['roots'] as List).cast<String>();
     final currentRoots = (current['roots'] as List).cast<String>();
     final scopeMatch =
@@ -115,7 +117,7 @@ final class SourceSnapshots {
     };
     final before = {
       for (final row in _rows(baseline['paths']))
-        if (!changedOnly || after.containsKey(row['path']))
+        if (!gitCandidates || after.containsKey(row['path']))
           row['path'] as String: row,
     };
     final added = <String>[];
@@ -157,7 +159,8 @@ final class SourceSnapshots {
     }
     return {
       'status': complete ? 'available' : 'partial',
-      if (changedOnly) 'comparison_mode': 'git_changed_only',
+      if (gitCandidates)
+        'comparison_mode': committed ? 'git_committed' : 'git_changed_only',
       'snapshot': baseline['snapshot'],
       'baseline_roots': baselineRoots,
       'current_roots': currentRoots,
@@ -169,15 +172,19 @@ final class SourceSnapshots {
         'scope_match': scopeMatch,
         'membership': !complete
             ? 'partial'
-            : changedOnly
+            : committed
+            ? 'committed_candidates'
+            : gitCandidates
             ? 'changed_candidates'
             : 'complete',
       },
-      if (changedOnly) ...{
+      if (gitCandidates) ...{
         'change_set': current['change_set'],
         'invalidation_inputs': current['invalidation_inputs'],
         'absent_from_both': absentFromBoth,
       },
+      if (current.containsKey('current_git'))
+        'current_git': current['current_git'],
       'added': added,
       'removed': removed,
       'changed': changed,
@@ -185,7 +192,9 @@ final class SourceSnapshots {
       'unresolved': unresolved,
       'limitations': [
         'Fingerprints compare observed file bytes. Source moves and semantic changes require separate evidence.',
-        if (changedOnly)
+        if (committed)
+          'Only committed path candidates were compared. Hashes reflect observed current worktree bytes.'
+        else if (gitCandidates)
           'Only Git-visible changed Dart candidates were compared. Paths outside the candidate set and ignored tooling inputs were not checked.'
         else
           'Membership changes require matching roots and complete inventories on both sides.',

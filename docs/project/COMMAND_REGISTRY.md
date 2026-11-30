@@ -90,3 +90,5 @@ Requested commands and flags absent from the current supported grammar remain tr
 - `index diff ID --changed-only` compares only Git-visible scoped candidates to the selected baseline. It carries the Git change set and invalidation inputs.
 
 - `index --snapshot ID --include-git` records observed scoped Git state. `index inspect ID` returns that evidence for version 2 source baselines.
+
+- `index diff ID --committed` compares exact committed candidates from an observed clean source baseline. It labels provenance, current worktree observations and unavailable scope.

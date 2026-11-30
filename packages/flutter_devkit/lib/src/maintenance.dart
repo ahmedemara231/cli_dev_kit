@@ -13,6 +13,9 @@ import 'security.dart';
 
 /// Scoped path evidence from a local worktree or committed comparison.
 final class GitChangeSet {
+  GitChangeSet.unavailable({required String source, required String reason})
+    : this._('unavailable', const {}, const {}, source: source, reason: reason);
+
   GitChangeSet._(
     this.status,
     Set<String> paths,

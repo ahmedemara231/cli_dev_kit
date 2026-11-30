@@ -889,6 +889,11 @@ capabilities:
     requirement: Compare scoped candidates from an exact clean recorded Git base to the current commit
       with explicit dirty worktree, unavailable Git and configuration evidence.
     specification_section: 25
+    status: verified
+  - id: C13.15
+    requirement: Produce a read-only incremental refresh preview that distinguishes newly observed
+      digests from carried baseline evidence and reports work that requires broader refresh.
+    specification_section: 25
     status: not_started
   acceptance_criteria:
   - Incrementally index resolved project entities with staleness, provenance and query support.
@@ -912,6 +917,7 @@ capabilities:
   - index inspect ID
   - index diff ID
   - index diff ID --changed-only
+  - index diff ID --committed
   tests:
   - packages/flutter_devkit/test/core_snapshots_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
@@ -931,7 +937,8 @@ capabilities:
     - T-005u/Source baseline comparison
     - T-005v/Git changed-only baseline comparison
     - T-005w/Source baseline Git provenance
-    source_revision: T-005w
+    - T-005x/Committed source baseline comparison
+    source_revision: T-005x
   limitations:
   - Graph snapshots cover configured resolved units and observed local Git state. Incremental invalidation,
     tooling-input freshness and application-wide project entity queries remain open.
@@ -943,7 +950,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Incrementally index resolved project entities with staleness, provenance and query support.
-  next_action: Compare committed Git candidates against a baseline with observed clean provenance.
+  next_action: Preview incremental refresh with explicit carried and newly observed source evidence.
 - id: C14
   name: Smart Context
   specification_refs:

@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005x, C13.14 (phase 4).** Reuse committed Git change evidence for one exact baseline captured at an observed clean revision. Compare only scoped committed candidates and preserve dirty current evidence, invalidation inputs, and unavailable or invalid provenance.
+1. **T-005y, C13.15 (phase 4).** Preview scoped incremental refresh from a clean captured Git baseline. Distinguish newly observed and carried evidence. Report dependent configuration changes, unavailable or partial provenance and incompatible scope before any persisted refresh.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

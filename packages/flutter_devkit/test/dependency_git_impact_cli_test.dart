@@ -422,8 +422,221 @@ Future<Working> create() async => Working();
       'git': {'status': 'unavailable'},
     });
     expect(inspected['paths'], isNotEmpty);
+    final committed = await cli(4, ['index', 'diff', id, '--committed']);
+    expect(committed['change_set'], {
+      'source': 'git_commit_range',
+      'status': 'unavailable',
+      'path_count': 0,
+      'reason': 'The source baseline needs clean Git provenance.',
+    });
+    expect(committed, isNot(contains('current_git')));
+    expect(committed['changed'], isEmpty);
     expect(file.readAsBytesSync(), bytes);
   });
+
+  test(
+    'compares exact committed source candidates against a clean baseline',
+    () async {
+      createIndexedProject();
+      File(
+        absolute('.gitignore'),
+      ).writeAsStringSync('$project/$indexRegistry/\n', mode: FileMode.append);
+      const modified = 'lib/core/base.dart';
+      const removed = 'lib/core/deleted.dart';
+      const added = 'lib/core/extra.dart';
+      const sibling = 'packages/other/lib/core/sibling.dart';
+      write('$project/$removed', 'class Deleted {}\n');
+      write(sibling, 'class Sibling {}\n');
+      commitBaseline();
+      final base = git(['rev-parse', 'HEAD']);
+      final source = File(absolute('$project/$modified'));
+      final originalBytes = source.readAsBytesSync();
+      const id = 'committed_baseline';
+      await cli(0, ['index', '--snapshot', id, '--include-git']);
+      final snapshot = File(absolute('$project/$indexRegistry/$id.json'));
+      final snapshotBytes = snapshot.readAsBytesSync();
+      const command = ['index', 'diff', id, '--committed'];
+      Map<String, Object?> range(
+        String head,
+        int paths, {
+        bool dirty = false,
+      }) => {
+        'source': 'git_commit_range',
+        'base': base,
+        'head': head,
+        'worktree_dirty': dirty,
+        'status': 'available',
+        'path_count': paths,
+      };
+      Map<String, String> fingerprintChange(List<int> after) => {
+        'path': modified,
+        'before_sha256': sha256.convert(originalBytes).toString(),
+        'after_sha256': sha256.convert(after).toString(),
+      };
+
+      final equal = await cli(0, command);
+      expect(equal['comparison_mode'], 'git_committed');
+      expect(equal['snapshot'], {
+        'id': id,
+        'schema_version': 2,
+        'sha256': sha256.convert(snapshotBytes).toString(),
+        'git': {'status': 'clean', 'head': base},
+      });
+      expect(equal['change_set'], range(base, 0));
+      expect(equal['current_git'], {'status': 'clean', 'head': base});
+      expect(equal['coverage'], {
+        'baseline_status': 'available',
+        'current_status': 'clean',
+        'scope_match': true,
+        'membership': 'committed_candidates',
+      });
+      for (final field in [
+        'added',
+        'removed',
+        'changed',
+        'unchanged',
+        'unresolved',
+        'absent_from_both',
+        'invalidation_inputs',
+      ]) {
+        expect(equal[field], isEmpty, reason: field);
+      }
+
+      final committedBytes = utf8.encode('class Base { final value = 1; }\r\n');
+      source.writeAsBytesSync(committedBytes);
+      final addedFile = write('$project/$added', 'class Added {}\n');
+      File(absolute('$project/$removed')).deleteSync();
+      File(
+        absolute('$project/devkit.yaml'),
+      ).writeAsStringSync('# $privateToolingContent\n', mode: FileMode.append);
+      write(sibling, 'class SiblingUpdated {}\n');
+      git(['add', '.']);
+      git(['commit', '-qm', 'Change the scoped fixture']);
+      final head = git(['rev-parse', 'HEAD']);
+      final index = File(absolute('.git/index'));
+      final indexBytes = index.readAsBytesSync();
+      final committed = await cli(0, command);
+      expect(committed['status'], 'available');
+      expect(committed['comparison_mode'], 'git_committed');
+      expect(committed['change_set'], range(head, 4));
+      expect(committed['current_git'], {'status': 'clean', 'head': head});
+      expect(committed['coverage'], {
+        'baseline_status': 'available',
+        'current_status': 'available',
+        'scope_match': true,
+        'membership': 'committed_candidates',
+      });
+      expect(committed['invalidation_inputs'], [
+        invalidationInput('devkit.yaml', 'devkit_configuration'),
+      ]);
+      expect(committed['added'], [added]);
+      expect(committed['removed'], [removed]);
+      expect(committed['changed'], [fingerprintChange(committedBytes)]);
+      expect(committed['unchanged'], isEmpty);
+      expect(committed['unresolved'], isEmpty);
+
+      final full = await cli(0, ['index', 'diff', id]);
+      expect(full, isNot(contains('comparison_mode')));
+      expect(full, isNot(contains('change_set')));
+      expect(full['coverage'], containsPair('membership', 'complete'));
+      expect(full['unchanged'], [
+        'lib/core/direct.dart',
+        'lib/core/screen.dart',
+        'lib/core/working.dart',
+      ]);
+      expect(full['changed'], committed['changed']);
+
+      final dirtyBytes = utf8.encode('class Base { final value = 2; }\n');
+      source.writeAsBytesSync(dirtyBytes);
+      write('$project/lib/core/dirty_only.dart', 'class WorkingTreeOnly {}\n');
+      write('$project/pubspec.lock', 'packages: {}\n');
+      final entries = projectEntries();
+      final dirty = await cli(4, command);
+      expect(dirty['status'], 'partial');
+      expect(dirty['change_set'], range(head, 4, dirty: true));
+      expect(dirty['current_git'], {'status': 'dirty', 'head': head});
+      expect(dirty['coverage'], containsPair('membership', 'partial'));
+      expect(dirty['invalidation_inputs'], committed['invalidation_inputs']);
+      expect(dirty['added'], isEmpty);
+      expect(dirty['removed'], isEmpty);
+      expect(dirty['changed'], [fingerprintChange(dirtyBytes)]);
+      expect(dirty['unchanged'], isEmpty);
+      expect(dirty['unresolved'], [
+        {
+          'path': removed,
+          'baseline_status': 'fingerprinted',
+          'current_status': 'removed',
+        },
+        {
+          'path': added,
+          'baseline_status': 'not_observed',
+          'current_status': 'fingerprinted',
+        },
+      ]);
+      expect(projectEntries(), entries);
+      expect(index.readAsBytesSync(), indexBytes);
+      expect(git(['rev-parse', 'HEAD']), head);
+      expect(snapshot.readAsBytesSync(), snapshotBytes);
+      expect(source.readAsBytesSync(), dirtyBytes);
+      expect(addedFile.readAsStringSync(), 'class Added {}\n');
+    },
+    skip: gitAvailable ? false : 'Git is unavailable.',
+  );
+
+  test(
+    'needs clean captured Git provenance for committed source comparisons',
+    () async {
+      createIndexedProject();
+      File(
+        absolute('.gitignore'),
+      ).writeAsStringSync('$project/$indexRegistry/\n', mode: FileMode.append);
+      commitBaseline();
+      const legacyId = 'legacy_committed_baseline';
+      const dirtyId = 'dirty_committed_baseline';
+      await cli(0, ['index', '--snapshot', legacyId]);
+      write('$project/lib/core/base.dart', 'class Base { final value = 1; }\n');
+      final captured = await cli(0, [
+        'index',
+        '--snapshot',
+        dirtyId,
+        '--include-git',
+      ]);
+      expect(captured['git'], containsPair('status', 'dirty'));
+      git(['add', '.']);
+      git(['commit', '-qm', 'Commit changes after the baselines']);
+
+      for (final id in [legacyId, dirtyId]) {
+        final report = await cli(4, ['index', 'diff', id, '--committed']);
+        expect(report['status'], 'partial');
+        expect(report['comparison_mode'], 'git_committed');
+        expect(
+          report['change_set'],
+          allOf(
+            containsPair('source', 'git_commit_range'),
+            containsPair('status', 'unavailable'),
+            containsPair('path_count', 0),
+            containsPair('reason', contains('clean Git provenance')),
+          ),
+        );
+        expect(report, isNot(contains('current_git')));
+        expect(report['coverage'], containsPair('membership', 'partial'));
+        for (final field in [
+          'added',
+          'removed',
+          'changed',
+          'unchanged',
+          'unresolved',
+          'absent_from_both',
+          'invalidation_inputs',
+        ]) {
+          expect(report[field], isEmpty, reason: '$id $field');
+        }
+        final full = await cli(0, ['index', 'diff', id]);
+        expect(full['coverage'], containsPair('membership', 'complete'));
+      }
+    },
+    skip: gitAvailable ? false : 'Git is unavailable.',
+  );
 
   test(
     'compares only Git-visible source candidates against an explicit baseline',

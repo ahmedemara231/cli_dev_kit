@@ -55,7 +55,11 @@ final class SourceFingerprints {
     final status = switch (changes.status) {
       'unavailable' => 'unavailable',
       'partial' => 'partial',
-      _ when sourceScope != 'available' || _hasGaps(entries) => 'partial',
+      _
+          when sourceScope != 'available' ||
+              changes.worktreeDirty == true ||
+              _hasGaps(entries) =>
+        'partial',
       _ when entries.isEmpty && inputs.isEmpty => 'clean',
       _ => 'available',
     };
@@ -68,7 +72,12 @@ final class SourceFingerprints {
       'change_set': changes.summary,
       'limits': {'max_files': _maxFiles, 'max_bytes_per_file': _maxBytes},
       'limitations': [
-        'Candidates are scoped Dart paths from staged, unstaged and untracked Git evidence.',
+        if (changes.source == 'git_commit_range')
+          'Candidates are scoped Dart paths from the committed Git range.'
+        else
+          'Candidates are scoped Dart paths from staged, unstaged and untracked Git evidence.',
+        if (changes.worktreeDirty == true)
+          'The current worktree contains uncommitted changes.',
         'Fingerprints describe observed worktree bytes. This command does not resolve Dart or update an index.',
         'Invalidation inputs use exact Git-visible project paths. Ignored tooling changes and indirect configuration inputs require separate evidence.',
         if (roots == null)

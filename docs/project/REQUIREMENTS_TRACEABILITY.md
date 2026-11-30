@@ -172,4 +172,5 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C13.11 | §§25, 29 | `source_snapshots.dart`, `cli.dart` and `cli_workflow_test.dart` verify exact digest comparison, complete membership changes and explicit partial coverage. |
 | C13.12 | §§25, 66 | `source_snapshots.dart`, `cli.dart` and `dependency_git_impact_cli_test.dart` verify Git candidate comparison and unexamined-path exclusion. |
 | C13.13 | §§25, 66 | `git_provenance.dart`, `source_snapshots.dart` and `dependency_git_impact_cli_test.dart` verify exact observed Git provenance in v2 source baselines and v1 compatibility. |
-| C13.14 | §§25, 66 | T-005x is queued for exact committed candidates against a clean source baseline. |
+| C13.14 | §§25, 66 | `source_snapshots.dart`, `source_fingerprints.dart`, `cli.dart` and the real Git CLI fixture verify exact committed path comparison and independent current observations. |
+| C13.15 | §§25, 66 | T-005y is queued for a scoped incremental refresh preview with carried evidence. |

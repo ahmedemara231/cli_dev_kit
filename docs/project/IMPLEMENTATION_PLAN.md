@@ -165,7 +165,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-005w | C13.13, T-005l, T-005t, T-005v | Record opt-in observed scoped Git state with immutable source fingerprint baselines. Verify exact clean revision, dirty or unavailable evidence, earlier records, unchanged default capture and dry-run parity. Complete when snapshot and Git CLI tests and Dart gates pass. | Local verified |
 
-| T-005x | C13.14, T-005j, T-005v, T-005w | Compare exact committed Git path candidates from the selected baseline's observed clean base. Verify additions, removals and digest changes in the bounded range, dirty current evidence, clean and unavailable ranges, legacy refusal and unchanged default comparison. Complete when real Git CLI and Dart gates pass. | Queued |
+| T-005x | C13.14, T-005j, T-005v, T-005w | Compare exact committed Git path candidates from the selected baseline's observed clean base. Verify additions, removals and digest changes in the bounded range, dirty current evidence, clean and unavailable ranges, legacy refusal and unchanged default comparison. Complete when real Git CLI and Dart gates pass. | Local verified |
+
+| T-005y | C13.15, T-005r, T-005x | Preview a scoped incremental refresh from an exact clean Git baseline. Verify planned additions, removals and replacements, carried entries with provenance, and refusal to infer a ready refresh across changed configuration, partial Git evidence or incompatible scope. Complete when CLI regressions and Dart gates pass. | Queued |
 
 | T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
 | T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |

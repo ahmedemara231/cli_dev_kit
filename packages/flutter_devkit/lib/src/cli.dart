@@ -91,7 +91,7 @@ Commands
                  [--include-decisions]      Include accepted ADRs linked to the feature
   core discover | validate                  Resolve contracts in configured local roots
   architecture discover                     Report observed architecture evidence
-  index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only]
+  index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed]
                                            Fingerprint Dart sources and compare saved baselines
   core find SYMBOL                          Find contracts by exact symbol name
   core index ID [--include-graph]            Save a core snapshot with optional graph evidence
@@ -776,22 +776,48 @@ final class DevKitCli {
         }, status: inventory['status']);
       case ['inspect', final id]:
         return _indexResult(snapshots.inspect(id));
-      case ['diff', final id] || ['diff', final id, '--changed-only']:
+      case ['diff', final id] ||
+          ['diff', final id, '--changed-only'] ||
+          ['diff', final id, '--committed']:
         final baseline = snapshots.inspect(id);
         final roots = _indexRoots(project);
-        final changedOnly = arguments.length == 3;
-        final current = changedOnly
-            ? fingerprints.changed(
-                await MaintenanceService(project).validationChanges(),
-                roots,
-              )
-            : await fingerprints.initial(roots);
+        if (arguments.length == 2) {
+          final inventory = await fingerprints.initial(roots);
+          return _indexResult(SourceSnapshots.compare(baseline, inventory));
+        }
+
+        final maintenance = MaintenanceService(project);
+        final GitChangeSet changes;
+        if (arguments[2] == '--committed') {
+          final snapshot = baseline['snapshot'] as Map<String, Object?>;
+          final git = snapshot['git'] as Map<String, Object?>?;
+          changes = git?['status'] == 'clean'
+              ? await maintenance.committedChanges(git!['head'] as String)
+              : GitChangeSet.unavailable(
+                  source: 'git_commit_range',
+                  reason: 'The source baseline needs clean Git provenance.',
+                );
+        } else {
+          changes = await maintenance.validationChanges();
+        }
+        final current = fingerprints.changed(changes, roots);
+        if (changes.source == 'git_commit_range' &&
+            changes.status != 'unavailable') {
+          final currentGit = await maintenance.graphRevision();
+          current['current_git'] = {
+            'status': currentGit.status,
+            if (currentGit.head != null) 'head': currentGit.head,
+          };
+          if (currentGit.status != 'clean' || currentGit.head != changes.head) {
+            current['status'] = 'partial';
+          }
+        }
         return _indexResult(
-          SourceSnapshots.compare(baseline, current, changedOnly: changedOnly),
+          SourceSnapshots.compare(baseline, current, gitCandidates: true),
         );
       default:
         throw const FormatException(
-          'Usage: devkit index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only]',
+          'Usage: devkit index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed]',
         );
     }
   }

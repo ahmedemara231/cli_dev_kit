@@ -108,6 +108,10 @@ It reports additions and removals when both inventories cover the same roots
 without gaps, and retains known digest comparisons when coverage is partial.
 Add `--changed-only` to compare only Git-visible changed candidates and report
 dependency and configuration inputs independently.
+Use `index diff ID --committed` to compare paths between the baseline's
+recorded clean Git revision and current HEAD. Digests describe observed
+worktree bytes. A dirty or unstable current observation keeps membership
+evidence partial.
 
 ## No-AI Flutter workflow
 
