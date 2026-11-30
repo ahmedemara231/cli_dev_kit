@@ -180,5 +180,8 @@
 
 | T-005ae/Captured declaration queries | Linux x64, Dart 3.14.1. Full format and fatal-info analysis, 51 baseline workflow and core snapshot tests, and three captured CLI tests. | Gates passed. Covers exact and ambiguous names, class and accessor identities, source and config independence, partial evidence, bounded malformed fields, and legacy graph availability. |
 
-| T-005ae/CI | [GitHub Actions at 8b5dae2](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/46527381423). | Flutter fallback passed. Dart platform checks were running during T-005af verification. |
+| T-005ae/CI | [GitHub Actions at 8b5dae2](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/46527381423). | All four jobs passed, including Linux, Windows and macOS Dart and Flutter fallback. |
 | T-005af/Captured conditional directives | Linux x64, Dart 3.14.1. Full format and fatal-info analysis, 54 core snapshot and workflow tests, five graph regressions, and three captured conditional CLI tests. | All 62 scoped tests passed. Includes conditional import and export precedence, historical read independence, dry-run digest parity, legacy and empty evidence, and redacted malformed records. |
+
+| T-005af/CI | [GitHub Actions at 13e1312](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/46527890324). | Flutter fallback passed. Dart platform checks were pending at the T-005ag gate. |
+| T-005ag/Conditional declaration shape deltas | Linux x64, Dart 3.14.1. Full format and fatal-info analysis, 17 snapshot, three captured-conditional CLI, and five graph tests. | All 25 scoped tests passed. Covers ordered alternatives, line-only movement, duplicate multiplicity, distinct legacy and partial availability, and CLI-only historical comparison after live configuration changes. |

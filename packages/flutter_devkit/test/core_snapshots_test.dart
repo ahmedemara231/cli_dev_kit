@@ -105,6 +105,33 @@ void main() {
     'library_exports': exports,
   };
 
+  Map<String, Object?> declaration(
+    int line, {
+    String source = 'lib/src/store.dart',
+    String kind = 'import',
+    String defaultTarget = 'dart:async',
+    List<Map<String, Object?>> alternatives = const [
+      {
+        'condition': 'dart.library.io',
+        'target': 'dart:collection',
+        'has_comparison': false,
+      },
+    ],
+  }) => {
+    'source': source,
+    'line': line,
+    'kind': kind,
+    'default_target': defaultTarget,
+    'alternatives': alternatives,
+    'evidence': 'declared',
+  };
+
+  void expectDeclarations(Map graph, Map<String, Object?> expected) {
+    final fields = {...graph['conditional_directives'] as Map};
+    expect(fields.remove('limitations'), isNotEmpty);
+    expect(fields, expected);
+  }
+
   test('prepares an unwritten v1 document and lists stored IDs', () {
     final snapshot = snapshots.create('before', report());
     expect(snapshot.keys.single, '.devkit/registry/core/before.json');
@@ -357,6 +384,12 @@ void main() {
           'status': 'unavailable',
           'before_roots': beforeRoots,
           'after_roots': afterRoots,
+          'conditional_directives': {
+            'status': 'unavailable',
+            'before_evidence': 'unavailable',
+            'after_evidence': 'unavailable',
+            'limitations': isNotEmpty,
+          },
           'limitations': isNotEmpty,
         });
       }
@@ -566,6 +599,176 @@ void main() {
     expect(empty['before_roots'], isEmpty);
     expect(empty['after_roots'], isEmpty);
     expect(empty['nodes'], {'added': [], 'removed': [], 'changed': []});
+  });
+
+  test(
+    'compares conditional shapes with ordered alternatives and multiplicity',
+    () {
+      const alternatives = [
+        {
+          'condition': 'dart.library.io',
+          'target': 'dart:collection',
+          'has_comparison': false,
+        },
+        {
+          'condition': 'devkit.fixture.option',
+          'target': 'dart:convert',
+          'has_comparison': true,
+        },
+      ];
+      final changedOrder = declaration(12, alternatives: alternatives);
+      final newOrder = declaration(
+        19,
+        alternatives: alternatives.reversed.toList(),
+      );
+      final moved = declaration(31, kind: 'export');
+      final early = declaration(7);
+      final late = declaration(40);
+      final removed = declaration(2, defaultTarget: 'dart:math');
+      final added = declaration(8, source: 'lib/src/other.dart');
+      final beforeKind = declaration(44, defaultTarget: 'dart:isolate');
+      final afterKind = {...beforeKind, 'kind': 'export'};
+      final firstAlternative = alternatives.first;
+      final beforeComparison = declaration(
+        21,
+        alternatives: [
+          {...firstAlternative, 'target': 'dart:convert'},
+        ],
+      );
+      final afterComparison = declaration(
+        24,
+        alternatives: [
+          {
+            ...firstAlternative,
+            'target': 'dart:convert',
+            'has_comparison': true,
+          },
+        ],
+      );
+      final graphReport = {
+        ...report(),
+        'library_units': [
+          unit('package:demo/src/store.dart', 'lib/src/store.dart'),
+          unit('package:demo/src/other.dart', 'lib/src/other.dart'),
+        ],
+      };
+      save('before', {
+        ...graphReport,
+        'conditional_directives': [
+          late,
+          moved,
+          changedOrder,
+          early,
+          removed,
+          beforeComparison,
+          beforeKind,
+        ],
+      }, includeGraph: true);
+      save('after', {
+        ...graphReport,
+        'conditional_directives': [
+          newOrder,
+          afterComparison,
+          {...early, 'line': 51},
+          {...moved, 'line': 43},
+          added,
+          afterKind,
+        ],
+      }, includeGraph: true);
+
+      final graph =
+          snapshots.diff('before', 'after', includeGraph: true)['graph'] as Map;
+      expect(graph['status'], 'available');
+      expect(graph['edges'], {'added': [], 'removed': []});
+      expectDeclarations(graph, {
+        'status': 'available',
+        'before_evidence': 'captured',
+        'after_evidence': 'captured',
+        'added': [added, newOrder, afterComparison, afterKind],
+        'removed': [removed, changedOrder, beforeComparison, late, beforeKind],
+      });
+
+      final reverse =
+          snapshots.diff('after', 'before', includeGraph: true)['graph'] as Map;
+      final reverseDeclarations = reverse['conditional_directives'] as Map;
+      expect(reverseDeclarations['added'], [
+        removed,
+        changedOrder,
+        beforeComparison,
+        late,
+        beforeKind,
+      ]);
+      expect(reverseDeclarations['removed'], [
+        added,
+        newOrder,
+        afterComparison,
+        afterKind,
+      ]);
+      expect(snapshots.diff('before', 'after'), isNot(contains('graph')));
+    },
+  );
+
+  test('reports conditional evidence gaps without dropping observed partial deltas', () {
+    final row = declaration(4);
+    final units = [unit('package:demo/src/store.dart', 'lib/src/store.dart')];
+    save('empty', {
+      ...report(),
+      'library_units': units,
+      'conditional_directives': [],
+    }, includeGraph: true);
+    save('findings', {
+      ...report(
+        findings: [
+          {'source': 'lib/src/unresolved.dart', 'status': 'analysis_errors'},
+        ],
+      ),
+      'library_units': units,
+      'conditional_directives': [row],
+    }, includeGraph: true);
+    save('broader', {
+      ...report(roots: ['lib']),
+      'library_units': units,
+      'conditional_directives': [row],
+    }, includeGraph: true);
+    save('legacy', {...report(), 'library_units': units}, includeGraph: true);
+    save('contracts', report());
+
+    Map graph(String before, String after) =>
+        snapshots.diff(before, after, includeGraph: true)['graph'] as Map;
+
+    expectDeclarations(graph('empty', 'empty'), {
+      'status': 'available',
+      'before_evidence': 'captured',
+      'after_evidence': 'captured',
+      'added': [],
+      'removed': [],
+    });
+    for (final id in ['findings', 'broader']) {
+      final partial = graph('empty', id);
+      expect(partial['status'], 'partial');
+      expectDeclarations(partial, {
+        'status': 'partial',
+        'before_evidence': 'captured',
+        'after_evidence': 'captured',
+        'added': [row],
+        'removed': [],
+      });
+    }
+
+    for (final (before, after, graphStatus, beforeEvidence, afterEvidence) in [
+      ('legacy', 'empty', 'available', 'unavailable', 'captured'),
+      ('empty', 'legacy', 'available', 'captured', 'unavailable'),
+      ('legacy', 'legacy', 'available', 'unavailable', 'unavailable'),
+      ('contracts', 'empty', 'unavailable', 'unavailable', 'captured'),
+    ]) {
+      final legacy = graph(before, after);
+      expect(legacy['status'], graphStatus);
+      expectDeclarations(legacy, {
+        'status': 'unavailable',
+        'before_evidence': beforeEvidence,
+        'after_evidence': afterEvidence,
+      });
+    }
   });
 
   test('reports partial evidence when the captured graph has findings', () {

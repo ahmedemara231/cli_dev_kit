@@ -214,6 +214,11 @@ Map<String, Object?> _compareGraphs(_Snapshot before, _Snapshot after) {
         : 'partial',
     'before_roots': earlierRoots,
     'after_roots': laterRoots,
+    'conditional_directives': _compareConditionalDirectives(
+      earlier,
+      later,
+      comparable: comparable,
+    ),
     if (earlier != null && later != null) ...{
       'nodes': _compareNodes(earlier, later),
       for (final field in [
@@ -233,6 +238,67 @@ Map<String, Object?> _compareGraphs(_Snapshot before, _Snapshot after) {
       'A removed node or edge does not establish a source deletion or a runtime change.',
     ],
   };
+}
+
+Map<String, Object?> _compareConditionalDirectives(
+  _Row? before,
+  _Row? after, {
+  required bool comparable,
+}) {
+  final beforeEvidence = before?['conditional_evidence'] ?? 'unavailable';
+  final afterEvidence = after?['conditional_evidence'] ?? 'unavailable';
+  final captured = beforeEvidence == 'captured' && afterEvidence == 'captured';
+  final report = <String, Object?>{
+    'status': !captured
+        ? 'unavailable'
+        : comparable
+        ? 'available'
+        : 'partial',
+    'before_evidence': beforeEvidence,
+    'after_evidence': afterEvidence,
+    'limitations': [
+      'Shape comparison ignores line movement and retains the order of alternatives.',
+      'Comparison literals stay private. A literal-only edit leaves the recorded shape unchanged.',
+    ],
+  };
+  if (captured) {
+    final earlier = _rows(
+      before!['conditional_directives'],
+      'conditional_directives',
+    );
+    final later = _rows(
+      after!['conditional_directives'],
+      'conditional_directives',
+    );
+    report['added'] = _unmatchedDirectives(later, earlier);
+    report['removed'] = _unmatchedDirectives(earlier, later);
+  }
+  return report;
+}
+
+List<_Row> _unmatchedDirectives(List<_Row> observed, List<_Row> reference) {
+  String shape(_Row row) => jsonEncode([
+    row['source'],
+    row['kind'],
+    row['default_target'],
+    row['alternatives'],
+  ]);
+
+  final counts = <String, int>{};
+  for (final row in reference) {
+    counts.update(shape(row), (count) => count + 1, ifAbsent: () => 1);
+  }
+  final unmatched = <_Row>[];
+  for (final row in observed) {
+    final key = shape(row);
+    final count = counts[key] ?? 0;
+    if (count == 0) {
+      unmatched.add(row);
+    } else {
+      counts[key] = count - 1;
+    }
+  }
+  return unmatched;
 }
 
 Map<String, Object?> _compareNodes(

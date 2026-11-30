@@ -934,6 +934,11 @@ capabilities:
     requirement: Compare captured conditional declaration shapes and preserve explicit scope,
       partial evidence and legacy gaps in graph deltas.
     specification_section: 25
+    status: verified
+  - id: C13.24
+    requirement: Query exact resolved file membership and compact declaration evidence from
+      configured or explicitly captured roots, including declaration-free files and partial coverage.
+    specification_section: 25
     status: not_started
   acceptance_criteria:
   - Incrementally index resolved project entities with staleness, provenance and query support.
@@ -1002,7 +1007,8 @@ capabilities:
     - T-005ad/Configured resolved index rebuild
     - T-005ae/Captured declaration queries
     - T-005af/Captured conditional directives
-    source_revision: T-005af
+    - T-005ag/Conditional declaration shape deltas
+    source_revision: T-005ag
   limitations:
   - Graph snapshots cover configured resolved units and observed local Git state. Incremental invalidation,
     tooling-input freshness and application-wide project entity queries remain open.

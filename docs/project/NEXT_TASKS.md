@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005ag, C13.23 (phase 4).** Extend captured graph diffs with conditional directive shape deltas. Compare ordered conditions and targets independently of resolved edges. Verify legacy, partial coverage, line movement, and repeated directives.
+1. **T-005ah, C13.24 (phase 4).** Add exact compact path inspection for resolved files from configured or explicitly captured roots. Include declaration-free units, part-to-library identity, partial evidence, and guarded historical lookup. Verify scoped path validation and normal CLI behavior.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

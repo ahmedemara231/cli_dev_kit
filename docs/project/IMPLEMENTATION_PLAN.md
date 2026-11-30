@@ -183,7 +183,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-005af | C13.22, T-005i, T-005k, T-005ad | Persist scoped conditional import and export declarations in new graph snapshots. Verify exact defaults, alternatives, stable normalized order, historical reads, legacy availability distinctions, and bounded malformed input rejection. Complete when snapshot and CLI gates pass. | Local verified |
 
-| T-005ag | C13.23, T-005p, T-005af | Compare scoped conditional declaration shapes with deterministic multi-set deltas and explicit availability. Verify added and removed declarations, precedence changes, line-only moves, repeated declarations and legacy or partial evidence. Complete when graph and CLI gates pass. | Queued |
+| T-005ag | C13.23, T-005p, T-005af | Compare scoped conditional declaration shapes with deterministic multi-set deltas and explicit availability. Verify added and removed declarations, precedence changes, line-only moves, repeated declarations and legacy or partial evidence. Complete when graph and CLI gates pass. | Local verified |
+
+| T-005ah | C13.24, T-005f, T-005aa, T-005ae | Add exact file inspection across live resolved roots and captured graphs. Verify scoped paths, exact source membership, declaration-free files and parts, compact private-content boundaries, legacy coverage and independence from live configuration in captured mode. Complete when CLI and graph gates pass. | Queued |
 
 | T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
 | T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |

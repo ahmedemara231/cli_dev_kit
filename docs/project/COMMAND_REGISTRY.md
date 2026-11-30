@@ -75,7 +75,7 @@ Requested commands and flags absent from the current supported grammar remain tr
 
 - `core graph --snapshot ID --check-current` compares captured clean Git provenance to the current scoped observation. The stored graph remains available for inspection when the Git comparison yields exit 4.
 
-- `core diff OLD NEW --include-graph` attaches node, source membership, import and export deltas. Scope differences, findings and missing graph snapshots produce exit 4 with the contract comparison intact.
+- `core diff OLD NEW --include-graph` attaches node, source membership, import and export deltas, plus conditional declaration shapes with independent evidence status. Scope differences, findings and missing graph snapshots produce exit 4 with the contract comparison intact.
 
 - `index --changed-only` reports bounded SHA-256 for scoped Git-visible Dart files and removed paths. It has no write path. Partial or unavailable scope yields exit 4.
 

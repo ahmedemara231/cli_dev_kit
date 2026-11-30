@@ -88,7 +88,8 @@ analyzer inputs remain outside that comparison.
 Saved graphs report conditional import and export declarations when captured.
 Older graph records report this evidence as unavailable.
 
-Add `--include-graph` to `core diff OLD NEW` to compare captured library nodes,
+Add `--include-graph` to `core diff OLD NEW` to compare conditional declaration
+shapes alongside captured library nodes,
 source membership, imports, and exports alongside the contract diff. Indexed
 and outside-scope edges have separate deltas. Differences in capture scope or
 analysis findings yield partial graph evidence.

@@ -100,6 +100,7 @@ class Entry extends Dependency {}
 
       const replacement = 'class Replaced {}\n';
       final replacedSource = write(source, replacement);
+      await run(['index', '--rebuild', '--snapshot', 'replacement']);
       const invalidConfig = 'profile: [unshared_current_config';
       final config = write('devkit.yaml', invalidConfig);
       final captured = await run([
@@ -150,6 +151,26 @@ class Entry extends Dependency {}
       ]);
       expect(captured['edges'], live['edges']);
       expect(captured['export_edges'], live['export_edges']);
+      final diff = await run([
+        'core',
+        'diff',
+        'conditional',
+        'replacement',
+        '--include-graph',
+      ]);
+      final graphDiff = diff['graph'] as Map;
+      expect(
+        graphDiff['conditional_directives'],
+        containsPair('status', 'available'),
+      );
+      expect(
+        graphDiff['conditional_directives'],
+        containsPair('added', isEmpty),
+      );
+      expect(
+        graphDiff['conditional_directives'],
+        containsPair('removed', captured['conditional_directives']),
+      );
       expect(record.readAsStringSync(), original);
       expect(replacedSource.readAsStringSync(), replacement);
       expect(config.readAsStringSync(), invalidConfig);
