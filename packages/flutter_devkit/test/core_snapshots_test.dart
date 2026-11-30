@@ -409,6 +409,41 @@ void main() {
     }
   });
 
+  test('keeps unstable and unavailable Git observations separate', () {
+    final head = 'a' * 40;
+    final captured = save(
+      'graph',
+      {
+        ...report(),
+        'library_units': [
+          unit('package:demo/src/store.dart', 'lib/src/store.dart'),
+        ],
+      },
+      includeGraph: true,
+      git: {'status': 'clean', 'head': head},
+    );
+    final original = captured.readAsBytesSync();
+    final baseline = snapshots.graph('graph');
+    for (final (current, expected) in [
+      ((status: 'clean', head: head), 'same_revision_clean'),
+      ((status: 'dirty', head: head), 'worktree_dirty'),
+      ((status: 'changed', head: null), 'current_changed'),
+      ((status: 'unavailable', head: head), 'current_unavailable'),
+      ((status: 'clean', head: 'b' * 40), 'head_changed'),
+    ]) {
+      final result = snapshots.graph('graph', currentGit: current);
+      final comparison = result.remove('git_comparison') as Map;
+      expect(result, baseline);
+      expect(comparison['status'], expected);
+      expect(comparison['current'], {
+        'status': current.status,
+        if (current.head != null) 'head': current.head,
+      });
+      expect(comparison['limitations'], isNotEmpty);
+    }
+    expect(captured.readAsBytesSync(), original);
+  });
+
   test('rejects malformed Git provenance without exposing revision input', () {
     const marker = 'unshared_revision_marker';
     final validHead = 'a' * 40;

@@ -842,7 +842,12 @@ capabilities:
     status: verified
   - id: C13.5
     requirement: Compare captured graph Git provenance with the currently observed scoped revision
-      and cleanliness without rebuilding the graph, and disclose the limits of that evidence.
+      and cleanliness without live source discovery, and disclose the limits of that evidence.
+    specification_section: 25
+    status: verified
+  - id: C13.6
+    requirement: Compare captured library graphs by node membership, source paths and import and export
+      edges, with explicit coverage and scope limitations.
     specification_section: 25
     status: not_started
   acceptance_criteria:
@@ -855,6 +860,7 @@ capabilities:
   commands:
   - core index ID --include-graph
   - core graph --snapshot ID
+  - core graph --snapshot ID --check-current
   tests:
   - packages/flutter_devkit/test/core_snapshots_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
@@ -864,14 +870,17 @@ capabilities:
     evidence:
     - T-005k/Versioned graph snapshots
     - T-005l/Graph snapshot Git provenance
-    source_revision: T-005l
+    - T-005o/Snapshot current Git check
+    source_revision: T-005o
   limitations:
   - Graph snapshots cover configured resolved units and observed local Git state. Incremental invalidation,
     tooling-input freshness and application-wide project entity queries remain open.
+  - A matching observed Git revision and clean scope leave ignored files, analyzer inputs and graph
+    freshness unverified.
   blockers: []
   remaining_tasks:
   - Incrementally index resolved project entities with staleness, provenance and query support.
-  next_action: Add an opt-in current Git provenance check to graph snapshot inspection.
+  next_action: Report deterministic graph deltas between two exact captured snapshots.
 - id: C14
   name: Smart Context
   specification_refs:

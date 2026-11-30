@@ -74,6 +74,12 @@ on exact current changed paths. An indexed file can have an empty declaration
 list. The evidence describes declarations on changed files. Individual edits
 and references require separate analysis.
 
+Use `core graph --snapshot ID --check-current` to compare the capture's
+recorded Git state with the current project. The report distinguishes an exact
+clean revision match, uncommitted changes, a different HEAD, and unavailable
+evidence. The command reads the saved graph and checks Git. Ignored files and
+analyzer inputs remain outside that comparison.
+
 ## No-AI Flutter workflow
 
 The synthetic OpenAPI fixture contains a reviewed projection for a GET list and a separate JSON request schema for a form. Copy [contract.yaml](integration_test/fixtures/openapi/contract.yaml) to the root of an existing Flutter project, then run:

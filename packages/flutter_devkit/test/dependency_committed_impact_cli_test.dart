@@ -92,7 +92,8 @@ void main() {
     final result = jsonDecode(process.stdout as String) as Map<String, dynamic>;
     expect(process.exitCode, expected, reason: result.toString());
     expect(result['exit_code'], expected);
-    if (command.contains('--base-snapshot')) {
+    if (command.contains('--base-snapshot') ||
+        command.contains('--check-current')) {
       expect(result.toString(), isNot(contains(root.path)));
     }
     return result['data'] as Map<String, dynamic>;
@@ -121,6 +122,30 @@ void main() {
       if (includeGraph) '--include-graph',
     ], expected);
     return (result['sha256'] as Map)['$snapshotDirectory/$id.json'] as String;
+  }
+
+  Future<Map<String, dynamic>> snapshotGraph(String id, {int expected = 0}) =>
+      cli(['core', 'graph', '--snapshot', id], expected);
+
+  Future<void> expectGraphComparison(
+    String id,
+    Map<String, dynamic> stored, {
+    required String status,
+    required Map<String, String> current,
+    int expected = 4,
+  }) async {
+    final report = await cli([
+      'core',
+      'graph',
+      '--snapshot',
+      id,
+      '--check-current',
+    ], expected);
+    final comparison = report.remove('git_comparison') as Map;
+    expect(report, stored);
+    expect(comparison['status'], status);
+    expect(comparison['current'], current);
+    expect(comparison['limitations'], isNotEmpty);
   }
 
   void createIndexedProject({List<String> roots = const ['lib']}) {
@@ -189,9 +214,11 @@ infrastructure_roots: [${roots.join(', ')}]
   );
 
   test(
-    'captures exact clean and dirty graph snapshot revision evidence',
+    'captures and compares exact scoped Git provenance for stored graphs',
     () async {
       createIndexedProject();
+      const sibling = 'packages/sibling/notes.txt';
+      write(sibling, 'Initial notes\n');
       final head = commitBaseline();
       final index = File(absolute('.git/index'));
       final indexBefore = index.readAsBytesSync();
@@ -209,40 +236,87 @@ infrastructure_roots: [${roots.join(', ')}]
         '--include-graph',
       ], 0);
       expect(applied['sha256'], preview['sha256']);
-      final clean = await cli([
-        'core',
-        'graph',
-        '--snapshot',
-        'clean_graph',
-      ], 0);
+      final cleanFile = File(
+        absolute('$project/$snapshotDirectory/clean_graph.json'),
+      );
+      final cleanBytes = cleanFile.readAsBytesSync();
+      final clean = await snapshotGraph('clean_graph');
+      expect(clean, isNot(contains('git_comparison')));
       expect((clean['snapshot'] as Map)['git'], {
         'head': head,
         'status': 'clean',
       });
+      await cli(['core', 'graph', '--check-current'], 2);
+      write(sibling, 'Sibling work in progress\n');
+      await expectGraphComparison(
+        'clean_graph',
+        clean,
+        status: 'same_revision_clean',
+        current: {'head': head, 'status': 'clean'},
+        expected: 0,
+      );
 
       write('$project/lib/model.dart', 'class Model { final value = 1; }\n');
       await cli(['core', 'index', 'dirty_graph', '--include-graph'], 0);
-      final dirty = await cli([
-        'core',
-        'graph',
-        '--snapshot',
-        'dirty_graph',
-      ], 0);
+      final dirtyFile = File(
+        absolute('$project/$snapshotDirectory/dirty_graph.json'),
+      );
+      final dirtyBytes = dirtyFile.readAsBytesSync();
+      final dirty = await snapshotGraph('dirty_graph');
       expect((dirty['snapshot'] as Map)['git'], {
         'head': head,
         'status': 'dirty',
       });
-      final historical = await cli([
-        'core',
-        'graph',
-        '--snapshot',
+      await expectGraphComparison(
+        'dirty_graph',
+        dirty,
+        status: 'baseline_unavailable',
+        current: {'head': head, 'status': 'dirty'},
+      );
+
+      const configuration = '$project/devkit.yaml';
+      final originalConfig = File(absolute(configuration)).readAsStringSync();
+      const brokenConfig = 'profile: [broken\n';
+      final config = write(configuration, brokenConfig);
+      await expectGraphComparison(
         'clean_graph',
-      ], 0);
-      expect((historical['snapshot'] as Map)['git'], {
-        'head': head,
-        'status': 'clean',
-      });
+        clean,
+        status: 'worktree_dirty',
+        current: {'head': head, 'status': 'dirty'},
+      );
+      expect(await snapshotGraph('clean_graph'), clean);
+      expect(config.readAsStringSync(), brokenConfig);
       expect(index.readAsBytesSync(), indexBefore);
+      expect(git(['rev-parse', 'HEAD']), head);
+
+      write(configuration, originalConfig);
+      final nextHead = commit('Modify the model and sibling notes');
+      final nextIndex = index.readAsBytesSync();
+      await expectGraphComparison(
+        'clean_graph',
+        clean,
+        status: 'head_changed',
+        current: {'head': nextHead, 'status': 'clean'},
+      );
+
+      final gitDirectory = Directory(absolute('.git'));
+      final isolatedGit = gitDirectory.renameSync(absolute('isolated-git'));
+      try {
+        await expectGraphComparison(
+          'clean_graph',
+          clean,
+          status: 'current_unavailable',
+          current: {'status': 'unavailable'},
+        );
+      } finally {
+        isolatedGit.renameSync(gitDirectory.path);
+      }
+
+      expect(cleanFile.readAsBytesSync(), cleanBytes);
+      expect(dirtyFile.readAsBytesSync(), dirtyBytes);
+      expect(index.readAsBytesSync(), nextIndex);
+      expect(git(['rev-parse', 'HEAD']), nextHead);
+      expect(git(['status', '--porcelain=v1']), isEmpty);
     },
     skip: skipWithoutGit,
   );
@@ -401,6 +475,14 @@ void main() { useOld(); }
       final dirtyDigest = await captureSnapshot('dirty_graph');
       write(modelPath, committedModel);
       write('$project/$snapshotDirectory/invalid_graph.json', root.path);
+
+      final legacy = await snapshotGraph('legacy_graph', expected: 4);
+      await expectGraphComparison(
+        'legacy_graph',
+        legacy,
+        status: 'baseline_unavailable',
+        current: {'head': head, 'status': 'clean'},
+      );
 
       await impact(2, baseSnapshot: 'exact_graph');
       final current = await impact(0, base: base);

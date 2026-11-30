@@ -91,7 +91,8 @@ Commands
   core find SYMBOL                          Find contracts by exact symbol name
   core index ID [--include-graph]            Save a core snapshot with optional graph evidence
   core snapshots | diff OLD NEW             List and compare immutable core snapshots
-  core graph [--snapshot ID]                Inspect live or captured scoped library dependencies
+  core graph [--snapshot ID [--check-current]]
+                                           Inspect live or captured scoped library dependencies
   graph --all | --cycles                    Inspect scoped dependency graph or cycles
   impact SYMBOL | --git-diff [--base SHA [--base-snapshot ID]]
                            [--include-declarations]
@@ -1390,19 +1391,38 @@ final class DevKitCli {
     final verb = arguments.first;
     final snapshots = CoreSnapshots(project);
     if (verb == 'graph') {
-      final local = (ArgParser()..addOption('snapshot')).parse(
-        arguments.skip(1).toList(),
+      final local =
+          (ArgParser()
+                ..addOption('snapshot')
+                ..addFlag('check-current', negatable: false))
+              .parse(arguments.skip(1).toList());
+      _requireCount(
+        local.rest,
+        0,
+        'core graph [--snapshot ID [--check-current]]',
       );
-      _requireCount(local.rest, 0, 'core graph [--snapshot ID]');
       final id = local.option('snapshot');
+      final checkCurrent = local.flag('check-current');
+      if (id == null && checkCurrent) {
+        throw const FormatException('--check-current requires --snapshot.');
+      }
       if (id == null) return _dependencyGraph(project);
-      final graph = snapshots.graph(id);
-      return graph['status'] == 'available'
+      final currentGit = checkCurrent
+          ? await MaintenanceService(project).graphRevision()
+          : null;
+      final graph = snapshots.graph(id, currentGit: currentGit);
+      final comparison = graph['git_comparison'] as Map<String, Object?>?;
+      return graph['status'] == 'available' &&
+              (comparison == null ||
+                  comparison['status'] == 'same_revision_clean')
           ? _Result.ok(graph)
           : _Result.error(
               4,
               'partial',
-              'Some historical graph evidence is unavailable.',
+              comparison != null &&
+                      comparison['status'] != 'same_revision_clean'
+                  ? 'The captured graph does not have matching clean Git evidence.'
+                  : 'Some historical graph evidence is unavailable.',
               graph,
             );
     }

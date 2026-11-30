@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005o, C13.5 (phase 4).** Compare stored graph Git provenance with the current scoped Git observation on request. Verify exact clean match, dirty scope, changed HEAD and missing evidence. Keep default snapshot inspection independent of current configuration and avoid rebuilding the graph.
+1. **T-005p, C13.6 (phase 4).** Compare two exact captured library graphs on request. Report node membership, source path and import and export edge deltas. Verify deterministic ordering, captured scope and partial coverage, legacy snapshots and unchanged default contract diffs.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

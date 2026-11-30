@@ -49,7 +49,11 @@ final class CoreSnapshots {
     return {path: contents};
   }
 
-  Map<String, Object?> graph(String id) {
+  /// Reads a captured graph and optionally compares an observed Git revision.
+  Map<String, Object?> graph(
+    String id, {
+    ({String status, String? head})? currentGit,
+  }) {
     final snapshot = _read(id);
     final graph = snapshot.graph;
     final available =
@@ -67,6 +71,8 @@ final class CoreSnapshots {
           ? 'available'
           : 'partial',
       if (graph != null) ...graph,
+      if (currentGit != null)
+        'git_comparison': _compareGraphGit(snapshot.git, currentGit),
     };
   }
 
@@ -271,6 +277,33 @@ _Snapshot _decode(List<int> bytes, String id) {
 }
 
 final _graphCommit = RegExp(r'^(?:[0-9a-f]{40}|[0-9a-f]{64})(?![\s\S])');
+
+Map<String, Object?> _compareGraphGit(
+  Map<String, Object?>? recorded,
+  ({String status, String? head}) current,
+) {
+  final status = switch (current) {
+    _ when recorded?['status'] != 'clean' => 'baseline_unavailable',
+    (status: 'changed', head: _) => 'current_changed',
+    (status: 'unavailable', head: _) ||
+    (status: _, head: null) => 'current_unavailable',
+    _ when recorded?['head'] != current.head => 'head_changed',
+    (status: 'dirty', head: _) => 'worktree_dirty',
+    (status: 'clean', head: _) => 'same_revision_clean',
+    _ => 'current_unavailable',
+  };
+  return {
+    'status': status,
+    'current': {
+      'status': current.status,
+      if (current.head != null) 'head': current.head,
+    },
+    'limitations': [
+      'The check compares recorded and current Git observations for the project scope.',
+      'Ignored files, analyzer inputs and complete graph freshness require separate evidence.',
+    ],
+  };
+}
 
 Map<String, Object?> _graphGit(Object? raw) {
   if (raw is! Map<String, Object?> ||
