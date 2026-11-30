@@ -33,6 +33,7 @@ import 'mock_data.dart';
 import 'profiles.dart';
 import 'project.dart';
 import 'project_inspection.dart';
+import 'resolved_refresh_plan.dart';
 import 'rule_catalog.dart';
 import 'security.dart';
 import 'source_fingerprints.dart';
@@ -103,6 +104,8 @@ Commands
   index --rebuild [--snapshot ID]          Rebuild configured resolved index evidence
   index refresh BASE [--snapshot ID] | inspect-refresh ID
                                            Fingerprint Dart sources and compare saved baselines
+  index plan-resolved-refresh REFRESH_ID GRAPH_ID
+                                           Plan scoped reanalysis from saved evidence
   core find SYMBOL                          Find contracts by exact symbol name
   core index ID [--include-graph]            Save a core snapshot with optional graph evidence
   core snapshots | diff OLD NEW [--include-graph]
@@ -899,6 +902,11 @@ final class DevKitCli {
         return _indexResult(snapshots.inspect(id));
       case ['inspect-refresh', final id]:
         return _indexResult(snapshots.inspectRefresh(id));
+      case ['plan-resolved-refresh', final refresh, final graph]:
+        return _indexResult(
+          ResolvedRefreshPlan.build(project, refresh, graph),
+          partialMessage: 'The resolved refresh plan needs broader evidence.',
+        );
       case ['diff', final id]:
         final baseline = snapshots.inspect(id);
         final inventory = await fingerprints.initial(_indexRoots(project));
@@ -976,7 +984,7 @@ final class DevKitCli {
         );
       default:
         throw const FormatException(
-          'Usage: devkit index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed] | --rebuild [--snapshot ID] | refresh BASE [--snapshot ID] | inspect-refresh ID',
+          'Usage: devkit index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed] | --rebuild [--snapshot ID] | refresh BASE [--snapshot ID] | inspect-refresh ID | plan-resolved-refresh REFRESH_ID GRAPH_ID',
         );
     }
   }

@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005ai, C13.25 (phase 4).** Plan resolved index invalidation from an explicit persisted source refresh and exact base graph. Validate base digest, roots and clean Git provenance. Map changed and removed source paths to resolved libraries and transitive importers and exporters. Report new or unmapped files and incomplete coverage without claiming a refreshed graph.
+1. **T-005aj, C13.26 (phase 4).** Reanalyze only affected scoped Dart candidates from an eligible resolved refresh plan. Check current clean Git provenance, configured roots and recorded fingerprint evidence around analysis. Report affected scope and separate any pending graph merge or full rebuild.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

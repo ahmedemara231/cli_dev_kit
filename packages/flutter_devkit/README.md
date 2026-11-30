@@ -86,6 +86,11 @@ clean revision match, uncommitted changes, a different HEAD, and unavailable
 evidence. The command reads the saved graph and checks Git. Ignored files and
 analyzer inputs remain outside that comparison.
 
+Use `index plan-resolved-refresh REFRESH_ID GRAPH_ID` to identify affected
+libraries from a saved source refresh. The command checks its source baseline
+digest, clean base revision and matching graph roots. The plan reports broader
+analysis requirements for new, unindexed or partially covered files.
+
 Saved graphs report conditional import and export declarations when captured.
 Older graph records report this evidence as unavailable.
 
