@@ -179,4 +179,5 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C13.18 | §§25, 62 | `project_inspection.dart`, `resolved_symbols.dart`, `cli.dart` and `cli_workflow_test.dart` verify exact compact public symbol and class evidence and independent analysis coverage. |
 | C13.19 | §§25, 62 | `features.dart`, `cli.dart` and `cli_workflow_test.dart` verify exact feature metadata, scoped disambiguation and bounded partial catalog evidence. |
 | C13.20 | §§25, 62, 66 | `cli.dart`, `core_snapshots.dart` and `cli_workflow_test.dart` verify configured rebuild, guarded core graph snapshot parity and existing CLI behavior. |
-| C13.21 | §§25, 62 | T-005ae is queued for exact compact captured declaration evidence. |
+| C13.21 | §§25, 62 | T-005ae implemented exact compact captured declaration evidence in the snapshot and CLI services. The captured inspection CLI tests verify provenance, scope, sanitized malformed data, and legacy behavior. |
+| C13.22 | §§25, 62 | T-005af is queued for persisted conditional import and export evidence. |

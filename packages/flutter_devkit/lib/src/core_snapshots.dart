@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'dependency_graph.dart';
 import 'git_provenance.dart';
 import 'project.dart';
+import 'project_inspection.dart';
 
 /// Prepares and compares immutable snapshots of core contracts and graphs.
 final class CoreSnapshots {
@@ -60,12 +61,7 @@ final class CoreSnapshots {
     final available =
         graph != null && snapshot.findings.isEmpty && snapshot.roots.isNotEmpty;
     return {
-      'snapshot': {
-        'id': id,
-        'sha256': snapshot.sha256,
-        'schema_version': snapshot.schemaVersion,
-        if (snapshot.git != null) 'git': snapshot.git,
-      },
+      'snapshot': snapshot.provenance(id),
       'status': graph == null
           ? 'unavailable'
           : available
@@ -75,6 +71,28 @@ final class CoreSnapshots {
       if (currentGit != null)
         'git_comparison': _compareGraphGit(snapshot.git, currentGit),
     };
+  }
+
+  /// Looks up compact declarations backed by the captured resolved graph.
+  Map<String, Object?> lookup(String id, String query, {String? kind}) {
+    late final _Snapshot snapshot;
+    try {
+      snapshot = _read(id);
+    } on FormatException {
+      throw const FormatException(
+        'Expected an existing, valid core snapshot with an exact ID.',
+      );
+    } on StackOverflowError {
+      throw const FormatException('Core snapshot is nested too deeply.');
+    } on FileSystemException {
+      throw const FileSystemException('Could not read the core snapshot.');
+    }
+    return ProjectInspection.lookup(
+      snapshot.capturedDeclarations(),
+      query,
+      kind: kind,
+      snapshot: snapshot.provenance(id),
+    );
   }
 
   List<String> list() {
@@ -283,7 +301,74 @@ final class _Snapshot {
   final Map<String, _Row> roles;
   final List<_Row> findings;
   final List<String> limitations;
+
+  _Row provenance(String id) => {
+    'id': id,
+    'sha256': sha256,
+    'schema_version': schemaVersion,
+    if (git != null) 'git': git,
+  };
+
+  _Row? capturedDeclarations() {
+    final capturedGraph = graph;
+    if (capturedGraph == null) return null;
+    final sourcesByLibrary = {
+      for (final node in _rows(capturedGraph['nodes'], 'nodes'))
+        node['id']: (node['sources'] as List<String>).toSet(),
+    };
+    for (final symbol in symbols.values) {
+      final name = symbol['name'] as String;
+      final kind = symbol['kind'];
+      final library = symbol['library_uri'];
+      final line = symbol['line'];
+      final baseName = kind == 'setter' && name.endsWith('=')
+          ? name.substring(0, name.length - 1)
+          : name;
+      final lookupName = kind == 'setter' ? '$baseName=' : baseName;
+      if (_publicIdentifier.matchAsPrefix(baseName)?.end != baseName.length ||
+          !_declarationKinds.contains(kind) ||
+          line is! int ||
+          line < 1 ||
+          symbol['id'] != '$library#$lookupName' ||
+          !(sourcesByLibrary[library]?.contains(symbol['source']) ?? false)) {
+        throw const FormatException('Invalid captured declaration metadata.');
+      }
+    }
+    return {
+      'roots': capturedGraph['roots'],
+      'symbols': symbols.values.toList(),
+      'findings': [
+        for (final finding in findings)
+          {
+            'status': _findingStatuses.contains(finding['status'])
+                ? finding['status']
+                : 'unknown_finding',
+          },
+      ],
+    };
+  }
 }
+
+final _publicIdentifier = RegExp(r'^[A-Za-z$][A-Za-z0-9_$]*$');
+const _declarationKinds = {
+  'class',
+  'enum',
+  'extension',
+  'extension_type',
+  'function',
+  'getter',
+  'mixin',
+  'setter',
+  'top_level_variable',
+  'type_alias',
+};
+const _findingStatuses = {
+  'analysis_errors',
+  'missing_root',
+  'out_of_scope_directive',
+  'out_of_scope_library',
+  'unresolved',
+};
 
 _Snapshot _decode(List<int> bytes, String id) {
   if (bytes.length > maxProjectDocumentBytes) {

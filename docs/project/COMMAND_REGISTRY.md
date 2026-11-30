@@ -99,7 +99,7 @@ Requested commands and flags absent from the current supported grammar remain tr
 
 - `inspect project` reports compact configured resolved scope, counts and grouped coverage findings.
 
-- `inspect symbol NAME_OR_ID` and `inspect class NAME_OR_ID` report compact scoped matches, interpretation and coverage.
+- `inspect symbol NAME_OR_ID [--snapshot ID]` and `inspect class NAME_OR_ID [--snapshot ID]` report compact scoped matches and coverage. The optional exact record ID selects captured graph evidence and returns the snapshot digest.
 
 - `inspect feature NAME_OR_SCOPE/NAME` queries exact recorded features and their compact scope and requirement metadata. It reports ambiguity and catalog coverage independently.
 

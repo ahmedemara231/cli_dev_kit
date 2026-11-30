@@ -32,8 +32,9 @@ final class ProjectInspection {
     Map<String, Object?>? discovery,
     String query, {
     String? kind,
+    Map<String, Object?>? snapshot,
   }) {
-    final coverage = _coverage(discovery);
+    final coverage = _coverage(discovery, captured: snapshot != null);
     final candidates =
         [
           if (discovery != null)
@@ -75,16 +76,23 @@ final class ProjectInspection {
       'match': match,
       'query': query,
       if (kind != null) 'kind_filter': kind,
+      if (snapshot != null) 'snapshot': snapshot,
       'coverage': coverage,
       'candidates': candidates,
       'limitations': [
-        'Matches use exact public declaration names or qualified identities in the configured roots.',
+        if (snapshot == null)
+          'Matches use exact public declaration names or qualified identities in the configured roots.'
+        else
+          'Matches use exact public declaration names or qualified identities in the captured roots.',
         ..._scopeLimits(coverage),
       ],
     };
   }
 
-  static Map<String, Object?> _coverage(Map<String, Object?>? discovery) {
+  static Map<String, Object?> _coverage(
+    Map<String, Object?>? discovery, {
+    bool captured = false,
+  }) {
     final roots = (discovery?['roots'] as List?)?.cast<String>() ?? const [];
     final findings = _rows(discovery, 'findings');
     final countsByStatus = <String, int>{};
@@ -99,7 +107,9 @@ final class ProjectInspection {
           : roots.isEmpty || findings.isNotEmpty
           ? 'partial'
           : 'available',
-      'scope': 'configured_infrastructure_roots',
+      'scope': captured
+          ? 'captured_infrastructure_roots'
+          : 'configured_infrastructure_roots',
       'roots': roots,
       'finding_counts': {
         for (final status in statuses) status: countsByStatus[status],
@@ -109,10 +119,16 @@ final class ProjectInspection {
 
   static List<String> _scopeLimits(Map<String, Object?> coverage) => [
     if (coverage['status'] == 'unavailable')
-      'Effective configuration or scoped discovery could not be loaded.',
+      if (coverage['scope'] == 'captured_infrastructure_roots')
+        'This legacy snapshot has no resolved graph evidence.'
+      else
+        'Effective configuration or scoped discovery could not be loaded.',
     if (coverage['status'] != 'unavailable' &&
         (coverage['roots'] as List).isEmpty)
-      'No infrastructure roots are configured.',
+      if (coverage['scope'] == 'captured_infrastructure_roots')
+        'The snapshot contains no captured infrastructure roots.'
+      else
+        'No infrastructure roots are configured.',
   ];
 
   static List<Map<String, Object?>> _rows(

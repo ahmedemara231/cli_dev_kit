@@ -94,6 +94,8 @@ Commands
   architecture discover                     Report observed architecture evidence
   inspect project | symbol NAME_OR_ID | class NAME_OR_ID
                                            Inspect configured resolved project evidence
+  inspect symbol NAME_OR_ID --snapshot ID | class NAME_OR_ID --snapshot ID
+                                           Inspect declarations from a captured graph
   inspect feature NAME_OR_SCOPE/NAME       Query compact recorded feature evidence
   index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed]
   index --rebuild [--snapshot ID]          Rebuild configured resolved index evidence
@@ -752,11 +754,20 @@ final class DevKitCli {
       final feature = await FeatureService(project).lookup(query);
       return _inspectionResult(feature, feature: true);
     }
+    if (arguments
+        case ['symbol' || 'class', final query, '--snapshot', final id]
+        when query.trim().isNotEmpty) {
+      return _inspectionResult(
+        CoreSnapshots(
+          project,
+        ).lookup(id, query, kind: arguments.first == 'class' ? 'class' : null),
+      );
+    }
     final query = switch (arguments) {
       ['project'] => null,
       ['symbol' || 'class', final query] when query.trim().isNotEmpty => query,
       _ => throw const FormatException(
-        'Usage: devkit inspect project | symbol NAME_OR_ID | class NAME_OR_ID | feature NAME_OR_SCOPE/NAME',
+        'Usage: devkit inspect project | symbol NAME_OR_ID [--snapshot ID] | class NAME_OR_ID [--snapshot ID] | feature NAME_OR_SCOPE/NAME',
       ),
     };
     final discovery = await _readScopedDiscovery(project);
@@ -791,6 +802,8 @@ final class DevKitCli {
       'unavailable',
       feature
           ? 'Feature was not found in the recorded catalog.'
+          : report.containsKey('snapshot')
+          ? 'Declaration was not found in the captured scope.'
           : 'Declaration was not found in the configured scope.',
       report,
     ),

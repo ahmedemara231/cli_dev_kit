@@ -49,7 +49,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `core discover\|validate`, `core find SYMBOL` | Resolve local declarations and configured infrastructure roles. |
 | `architecture discover` | Report local architecture observations and unresolved evidence. |
 | `inspect project` | Summarize scoped resolved libraries, source files, public declarations, roles, and coverage. |
-| `inspect symbol NAME_OR_ID`, `inspect class NAME_OR_ID` | Query compact resolved declaration evidence and disambiguate by qualified identity. |
+| `inspect symbol NAME_OR_ID [--snapshot ID]`, `inspect class NAME_OR_ID [--snapshot ID]` | Query compact resolved declaration evidence and disambiguate by qualified identity. Select a saved graph to query historical evidence independently of current source and configuration. |
 | `inspect feature NAME_OR_SCOPE/NAME` | Query compact recorded feature evidence and disambiguate by scope. |
 | `index [--changed-only]` | Fingerprint Dart sources in configured roots, optionally limited to local Git changes. |
 | `index --rebuild [--snapshot ID]` | Rebuild configured resolved evidence and optionally save a core graph snapshot. |
