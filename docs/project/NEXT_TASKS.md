@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-003u, C04 and C28 (phase 1).** Add `rule explain ID` using the exact effective rule catalog and existing scoped evaluator. Return the selected definition, applicable findings and pending evidence without evaluating unrelated rules. Verify exact case, pinned overrides, manual evidence and no writes.
+1. **T-003v, C04 and C32 (phase 1).** Add create-only `rule add FILE` for a versioned local rule manifest. Reuse existing rule validation and exact semantic versions. Store records separately from active rules. Check preview parity, protected paths, path-safe storage identity, malformed manifests and existing version conflicts.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

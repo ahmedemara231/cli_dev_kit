@@ -105,7 +105,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-003t | C12.6, C03, T-003s and T-002h | Add deterministic `template create --from-skills` from an exact selected local Dart example in one active or managed skill. Reuse template extraction, preserve protection and check exact version, unsafe path refusal, no scripts and golden generation. | Local verified |
 
-| T-003u | C04, C28, T-003i | Add `rule explain ID` for one exact effective rule. Report the validated definition, scoped findings and evidence status through the existing evaluator. Verify profile override, unrelated rules excluded, manual or semantic evidence pending and no writes. | Queued |
+| T-003u | C04.4, C28, T-003i | Add `rule explain ID` for one exact effective rule. Report the validated definition, scoped findings and evidence status through the existing evaluator. Verify profile override, unrelated rules excluded, manual or semantic evidence pending and no writes. | Local verified |
+
+| T-003v | C04, C32, T-003u | Accept a versioned local rule manifest through `rule add FILE`, using the current rule parser and a separate create-only catalog. Verify exact version, preserved definition, preview parity, malformed records, conflicts and protected paths. Keep catalog installation independent of activation. | Queued |
 
 | T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
 | T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |

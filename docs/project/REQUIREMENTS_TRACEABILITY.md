@@ -141,3 +141,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C10.7 | §§23, 62, 88 | `project.dart`, `features.dart` and `feature_spec_cli_test.dart` verify aggregate YAML text limits, normalized output limits, redaction and refusal before writes. |
 | C12.5 | §§20, 49, 62, 88 | `generation.dart`, `cli.dart` and `template_cli_test.dart` verify explicit literal extraction, protected and previewed writes, and golden generation through `make`. |
 | C12.6 | §§12, 20, 49, 62, 88 | `guidance.dart`, `generation.dart`, `cli.dart` and `template_cli_test.dart` verify exact skill example selection, guarded extraction, and reproducible generation. |
+| C04.4 | §§13, 55 | `guidance.dart`, `cli.dart` and `rule_explain_cli_test.dart` verify exact rule explanation, effective profile overrides, scoped evidence and severity-sensitive exit behavior. |

@@ -69,6 +69,7 @@ Commands
   skill validate [NAME [VERSION]]           Validate local skill manifests
   skill diff BEFORE AFTER                   Compare exact local skill copies
   rule list | inspect ID | validate         List, inspect, or evaluate project rules
+  rule explain ID                            Evaluate and explain one exact rule
   decision add FILE | list                  Record or list architecture decisions
   decision inspect ID [--verify-links]     Read a decision and optional local link evidence
   decision search QUERY                    Find recorded decisions and their status
@@ -503,12 +504,35 @@ final class DevKitCli {
                 _effectiveConfig(project),
               ).inspectRule(command[2]),
             });
+          case 'explain':
+            _requireCount(command, 3, 'rule explain ID');
+            final report = GuidanceService(
+              project.root,
+              _effectiveConfig(project),
+            ).explainRule(command[2]);
+            final rule = report['rule'] as Map<String, Object?>;
+            if (rule['severity'] != 'error') return _Result.ok(report);
+            return switch (report['evaluation']) {
+              'failed' => _Result.error(
+                3,
+                'validation_failed',
+                'The selected rule failed.',
+                report,
+              ),
+              'pending' => _Result.error(
+                4,
+                'partial',
+                'The selected rule requires additional evidence.',
+                report,
+              ),
+              _ => _Result.ok(report),
+            };
           case 'validate':
             _requireCount(command, 2, 'rule validate');
             return _validate(project, ['--fast']);
           default:
             throw const FormatException(
-              'Usage: devkit rule list | inspect ID | validate',
+              'Usage: devkit rule list | inspect ID | explain ID | validate',
             );
         }
       case 'validate':

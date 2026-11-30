@@ -247,30 +247,40 @@ capabilities:
     requirement: Inspect an exact validated rule definition without running it.
     specification_section: 13
     status: verified
+  - id: C04.4
+    requirement: Explain one exact effective rule using its validated definition and scoped findings,
+      including pending evidence and severity-sensitive exit status.
+    specification_section: 13
+    status: verified
   acceptance_criteria:
   - Enforce versioned scoped deterministic, semantic, behavioral and manual rules with evidence.
   implementation_paths:
   - packages/flutter_devkit/lib/src/guidance.dart
+  - packages/flutter_devkit/lib/src/cli.dart
   commands:
   - skill list
   - rule list
   - rule validate
   - validate
   - rule inspect ID
+  - rule explain ID
   tests:
   - packages/flutter_devkit/test/guidance_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
+  - packages/flutter_devkit/test/rule_explain_cli_test.dart
   verification:
     status: partial
     evidence:
     - T-002b/Guidance-commands
-    source_revision: T-002b checkpoint
+    - T-003u/Rule explanation
+    source_revision: T-003u
   limitations:
-  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - Effective local rules can be inspected, evaluated and explained. Managed rule versions, broader validator
+    coverage and semantic, behavioral and manual evidence ingestion remain open.
   blockers: []
   remaining_tasks:
   - Enforce versioned scoped deterministic, semantic, behavioral and manual rules with evidence.
-  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+  next_action: Add create-only installation of an exact local versioned rule manifest.
 - id: C05
   name: Architecture Discovery
   specification_refs:

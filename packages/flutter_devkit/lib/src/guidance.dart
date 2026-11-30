@@ -1001,7 +1001,25 @@ class GuidanceService {
 
   /// Returns the validated definition of a rule with the exact, case-sensitive
   /// [id]. Inspection does not evaluate the rule.
-  Map<String, Object?> inspectRule(String id) {
+  Map<String, Object?> inspectRule(String id) => _findRule(id).details;
+
+  /// Reports the existing evaluator's evidence for one exact rule.
+  Map<String, Object?> explainRule(String id) {
+    final rule = _findRule(id);
+    final findings = _evaluate(rule);
+    final statuses = {for (final finding in findings) finding['status']};
+    return {
+      'rule': rule.details,
+      'evaluation': statuses.contains('failed')
+          ? 'failed'
+          : statuses.length == 1 && statuses.contains('passed')
+          ? 'passed'
+          : 'pending',
+      'findings': findings,
+    };
+  }
+
+  _Rule _findRule(String id) {
     _checkRuleId(id);
     final rules = _rules(onlyId: id);
     if (rules.isEmpty) {
@@ -1009,7 +1027,7 @@ class GuidanceService {
         'Unknown rule "$id". Run devkit rule list to see available IDs.',
       );
     }
-    return rules.single.details;
+    return rules.single;
   }
 
   /// Checks exact rule references without evaluating or revealing their rules.

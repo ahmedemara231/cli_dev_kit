@@ -59,3 +59,4 @@
 - T-003r bounds expanded feature document text and normalized output before writing.
 - T-003s adds guarded developer-guided extraction of single-file Dart templates.
 - T-003t adds deterministic template creation from an exact selected local skill example.
+- T-003u adds read-only scoped explanation and evidence for one exact effective rule.
