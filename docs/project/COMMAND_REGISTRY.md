@@ -67,3 +67,4 @@ Requested commands and flags absent from the current supported grammar remain tr
 - `core graph` and `graph --all` include scoped conditional directive declarations separately from resolved edges.
 - `impact --git-diff --base SHA` compares local committed paths and uses the current graph with explicit dirty-worktree evidence.
 - `core index ID --include-graph` records resolved graph units. `core graph --snapshot ID` reads the stored graph and digest. `core diff` accepts both contract snapshot versions.
+- `core index ID --include-graph` records observed Git HEAD and scoped worktree state when available. `core graph --snapshot ID` displays captured provenance.

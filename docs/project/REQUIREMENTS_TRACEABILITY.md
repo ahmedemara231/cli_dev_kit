@@ -160,3 +160,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C17.9 | §§25, 29, 62 | `infrastructure.dart`, `dependency_graph.dart` and `dependency_graph_test.dart` verify conditional declarations, scoped URI normalization and independence from active resolved edges. |
 | C17.10 | §§29, 62, 66 | `maintenance.dart`, `cli.dart` and `dependency_committed_impact_cli_test.dart` verify exact committed path provenance, nested scope and worktree limitations. |
 | C13.3 | §§25, 29, 62, 86 | `core_snapshots.dart`, `core_snapshots_test.dart` and `cli_workflow_test.dart` verify optional graph persistence, bounded read and create, digests and v1 compatibility. |
+| C13.4 | §§25, 29, 66, 86 | `maintenance.dart`, `core_snapshots.dart` and the snapshot and Git CLI tests verify observed Git revision, cleanliness, exact digests and legacy snapshot compatibility. |

@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005l, C13 and C17 (phase 4).** Bind optional graph snapshots to observed local Git HEAD and scope cleanliness. Preserve snapshot compatibility and dry-run parity. Verify clean, dirty and non-Git evidence before using snapshots for historical impact.
+1. **T-005m, C17 (phase 4).** Attach a clean, exact-base graph snapshot to committed Git impact. Report historical identities and dependents for removed and renamed sources as separate evidence. Verify matching and mismatched snapshot revisions, incomplete coverage and unchanged current impact.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

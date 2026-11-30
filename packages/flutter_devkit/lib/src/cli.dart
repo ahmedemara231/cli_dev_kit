@@ -1389,13 +1389,14 @@ final class DevKitCli {
               graph,
             );
     }
-    final config = _effectiveConfig(project);
     ArgResults? indexOptions;
     switch (verb) {
       case 'snapshots':
+        _effectiveConfig(project);
         _requireCount(arguments, 1, 'core snapshots');
         return _Result.ok({'ids': snapshots.list()});
       case 'diff':
+        _effectiveConfig(project);
         _requireCount(arguments, 3, 'core diff OLD NEW');
         return _Result.ok(snapshots.diff(arguments[1], arguments[2]));
       case 'discover':
@@ -1410,19 +1411,27 @@ final class DevKitCli {
       default:
         throw const FormatException('Usage: devkit $syntax');
     }
+    final includeGraph = indexOptions?.flag('include-graph') ?? false;
+    final maintenance = includeGraph ? MaintenanceService(project) : null;
+    final before = await maintenance?.graphRevision();
+    final config = _effectiveConfig(project);
     final report = await InfrastructureService(project, config).discover();
     final findings = (report['findings'] as List).cast<Map>();
     final roles = (report['roles'] as List).cast<Map>();
     if (indexOptions != null) {
       final id = indexOptions.rest.single;
+      final after = await maintenance?.graphRevision();
+      final git = before == null || after == null
+          ? null
+          : <String, Object?>{
+              'status': before == after ? after.status : 'changed',
+              if (before.head == after.head && after.head != null)
+                'head': after.head,
+            };
       final result = await _apply(
         project,
         config,
-        snapshots.create(
-          id,
-          report,
-          includeGraph: indexOptions.flag('include-graph'),
-        ),
+        snapshots.create(id, report, includeGraph: includeGraph, git: git),
         dryRun,
       );
       final data = {...result.data, 'snapshot': id, 'findings': findings};

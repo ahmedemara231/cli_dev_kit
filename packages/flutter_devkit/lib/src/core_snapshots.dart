@@ -22,6 +22,7 @@ final class CoreSnapshots {
     String id,
     Map<String, Object?> report, {
     bool includeGraph = false,
+    Map<String, Object?>? git,
   }) {
     final path = _path(id);
     final contractReport = {...report}
@@ -31,7 +32,10 @@ final class CoreSnapshots {
       'schema_version': includeGraph ? 2 : 1,
       'report': contractReport,
       if (includeGraph)
-        'graph': {'library_units': _graphUnits(report['library_units'])},
+        'graph': {
+          'library_units': _graphUnits(report['library_units']),
+          if (git != null) 'git': _graphGit(git),
+        },
     };
     late final String contents;
     try {
@@ -55,6 +59,7 @@ final class CoreSnapshots {
         'id': id,
         'sha256': snapshot.sha256,
         'schema_version': snapshot.schemaVersion,
+        if (snapshot.git != null) 'git': snapshot.git,
       },
       'status': graph == null
           ? 'unavailable'
@@ -158,6 +163,7 @@ final class _Snapshot {
     required this.sha256,
     required this.schemaVersion,
     required this.graph,
+    required this.git,
     required this.roots,
     required this.symbols,
     required this.roles,
@@ -168,6 +174,7 @@ final class _Snapshot {
   final String sha256;
   final int schemaVersion;
   final Map<String, Object?>? graph;
+  final Map<String, Object?>? git;
   final List<String> roots;
   final Map<String, _Row> symbols;
   final Map<String, _Row> roles;
@@ -233,12 +240,15 @@ _Snapshot _decode(List<int> bytes, String id) {
 
   final roots = _strings(report['roots'], 'roots');
   final findings = _rows(report['findings'], 'findings');
-  final Map<String, Object?>? graph;
+  Map<String, Object?>? graph;
+  Map<String, Object?>? git;
   if (version == 2) {
     final graphData = decoded['graph'];
-    if (graphData is! Map<String, Object?> || graphData.length != 1) {
+    if (graphData is! Map<String, Object?> ||
+        graphData.keys.any((key) => key != 'library_units' && key != 'git')) {
       throw const FormatException('Invalid core snapshot dependency graph.');
     }
+    if (graphData.containsKey('git')) git = _graphGit(graphData['git']);
     graph = DependencyGraph.fromInfrastructure({
       'roots': roots,
       'findings': findings,
@@ -251,12 +261,31 @@ _Snapshot _decode(List<int> bytes, String id) {
     sha256: sha256.convert(bytes).toString(),
     schemaVersion: version,
     graph: graph,
+    git: git,
     roots: roots,
     symbols: symbols,
     roles: roles,
     findings: findings,
     limitations: _strings(report['limitations'], 'limitations'),
   );
+}
+
+final _graphCommit = RegExp(r'^(?:[0-9a-f]{40}|[0-9a-f]{64})(?![\s\S])');
+
+Map<String, Object?> _graphGit(Object? raw) {
+  if (raw is! Map<String, Object?> ||
+      raw.keys.any((key) => key != 'status' && key != 'head')) {
+    throw const FormatException('Invalid graph snapshot Git provenance.');
+  }
+  final status = raw['status'];
+  final head = raw['head'];
+  if (!const {'clean', 'dirty', 'changed', 'unavailable'}.contains(status) ||
+      (raw.containsKey('head') &&
+          (head is! String || !_graphCommit.hasMatch(head))) ||
+      ((status == 'clean' || status == 'dirty') && head == null)) {
+    throw const FormatException('Invalid graph snapshot Git provenance.');
+  }
+  return {'status': status, if (head != null) 'head': head};
 }
 
 List<_Row> _graphUnits(Object? raw) {

@@ -606,6 +606,7 @@ dependencies:
       'id': 'graph_v2',
       'sha256': (applied['sha256'] as Map)[snapshotPath],
       'schema_version': 2,
+      'git': {'status': 'unavailable'},
     });
     expect(historical['nodes'], graph['nodes']);
     expect(historical['outside_scope'], graph['outside_scope']);

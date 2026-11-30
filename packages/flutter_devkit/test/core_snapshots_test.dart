@@ -80,9 +80,14 @@ void main() {
     return file..writeAsStringSync(contents);
   }
 
-  File save(String id, Map<String, Object?> data, {bool includeGraph = false}) {
+  File save(
+    String id,
+    Map<String, Object?> data, {
+    bool includeGraph = false,
+    Map<String, Object?>? git,
+  }) {
     final entry = snapshots
-        .create(id, data, includeGraph: includeGraph)
+        .create(id, data, includeGraph: includeGraph, git: git)
         .entries
         .single;
     return write(entry.key, entry.value);
@@ -358,6 +363,96 @@ void main() {
     expect(result['status'], 'partial');
     expect(result['findings'], findings);
     expect(result['nodes'], hasLength(1));
+  });
+
+  test('round-trips exact Git provenance within a graph snapshot', () {
+    final head40 = 'a' * 40;
+    final head64 = 'b' * 64;
+    final contracts = report(
+      symbols: [symbol(storeId)],
+      roles: [role('store', storeId)],
+    );
+    final graphReport = {
+      ...contracts,
+      'library_units': [
+        unit('package:demo/src/store.dart', 'lib/src/store.dart'),
+      ],
+    };
+    save('legacy', contracts);
+    final provenance = <Map<String, Object?>>[
+      {'status': 'clean', 'head': head40},
+      {'status': 'dirty', 'head': head64},
+      {'status': 'changed', 'head': head40},
+      {'status': 'changed'},
+      {'status': 'unavailable', 'head': head64},
+      {'status': 'unavailable'},
+    ];
+    for (final (index, git) in provenance.indexed) {
+      final id = 'git_$index';
+      final stored = save(id, graphReport, includeGraph: true, git: git);
+      final document = jsonDecode(stored.readAsStringSync()) as Map;
+      expect(document['report'], contracts);
+      expect(document['graph'], containsPair('git', git));
+      final digest = sha256.convert(stored.readAsBytesSync()).toString();
+      final graph = snapshots.graph(id);
+      expect(graph['status'], 'available');
+      expect(graph['snapshot'], {
+        'id': id,
+        'sha256': digest,
+        'schema_version': 2,
+        'git': git,
+      });
+      final diff = snapshots.diff('legacy', id);
+      expect(diff['after'], {'id': id, 'sha256': digest});
+      expect(diff['symbols'], {'added': [], 'removed': [], 'changed': []});
+      expect(diff['roles'], {'added': [], 'removed': [], 'changed': []});
+    }
+  });
+
+  test('rejects malformed Git provenance without exposing revision input', () {
+    const marker = 'unshared_revision_marker';
+    final validHead = 'a' * 40;
+    final graphReport = {...report(), 'library_units': []};
+    final invalid = <Map<String, Object?>>[
+      {'status': 'clean'},
+      {'status': 'dirty'},
+      {'status': 'clean', 'head': marker},
+      {'status': 'dirty', 'head': 'A' * 40},
+      {'status': 'clean', 'head': '${'a' * 64}\n'},
+      {'status': 'unavailable', 'head': 123},
+      {'status': marker, 'head': validHead},
+      {'status': 'clean', 'head': validHead, marker: true},
+    ];
+    final redacted = throwsA(
+      isA<FormatException>().having(
+        (error) => error.message,
+        'message',
+        isNot(contains(marker)),
+      ),
+    );
+    for (final git in invalid) {
+      expect(
+        () => snapshots.create(
+          'invalid_create',
+          graphReport,
+          includeGraph: true,
+          git: git,
+        ),
+        redacted,
+      );
+    }
+    for (final git in <Object>[...invalid, marker]) {
+      write(
+        '.devkit/registry/core/invalid_git.json',
+        jsonEncode({
+          'schema_version': 2,
+          'report': report(),
+          'graph': {'library_units': [], 'git': git},
+        }),
+      );
+      expect(() => snapshots.graph('invalid_git'), redacted);
+    }
+    expect(snapshots.list(), ['invalid_git']);
   });
 
   test('rejects malformed v2 graph evidence without echoing unsafe paths', () {

@@ -835,6 +835,11 @@ capabilities:
       digests, bounded reads and version 1 contract compatibility.
     specification_section: 25
     status: verified
+  - id: C13.4
+    requirement: Capture observed Git revision and scoped worktree state with library graphs, preserving
+      legacy snapshot compatibility and reporting unavailable or unstable evidence.
+    specification_section: 25
+    status: verified
   acceptance_criteria:
   - Incrementally index resolved project entities with staleness, provenance and query support.
   implementation_paths:
@@ -848,18 +853,20 @@ capabilities:
   tests:
   - packages/flutter_devkit/test/core_snapshots_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
+  - packages/flutter_devkit/test/dependency_committed_impact_cli_test.dart
   verification:
     status: partial
     evidence:
     - T-005k/Versioned graph snapshots
-    source_revision: T-005k
+    - T-005l/Graph snapshot Git provenance
+    source_revision: T-005l
   limitations:
-  - Graph snapshots cover configured resolved units. Git revision association, incremental invalidation
-    and application-wide project entity queries remain open.
+  - Graph snapshots cover configured resolved units and observed local Git state. Incremental invalidation,
+    historical matching and application-wide project entity queries remain open.
   blockers: []
   remaining_tasks:
   - Incrementally index resolved project entities with staleness, provenance and query support.
-  next_action: Attach observed Git revision and worktree provenance to captured graphs.
+  next_action: Use matching base snapshot evidence for scoped historical impact.
 - id: C14
   name: Smart Context
   specification_refs:
@@ -1130,7 +1137,7 @@ capabilities:
   remaining_tasks:
   - Add affected symbol, feature, contract, and broader test evidence. Historical graph evidence remains
     necessary for dependency impact of removed or renamed sources.
-  next_action: Establish snapshot Git provenance before using historical identities.
+  next_action: Match captured clean Git provenance to the exact base for removed path impact.
 - id: C18
   name: Figma Intelligence
   specification_refs:

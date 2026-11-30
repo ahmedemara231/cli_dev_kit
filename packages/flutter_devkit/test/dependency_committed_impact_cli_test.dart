@@ -72,7 +72,7 @@ void main() {
     return commit('Fixture baseline');
   }
 
-  Future<Map<String, dynamic>> impact(int expected, {String? base}) async {
+  Future<Map<String, dynamic>> cli(List<String> command, int expected) async {
     final process = await Process.run(
       Platform.resolvedExecutable,
       [
@@ -82,9 +82,7 @@ void main() {
         '--json',
         '--no-ai',
         '--offline',
-        'impact',
-        '--git-diff',
-        if (base != null) ...['--base', base],
+        ...command,
       ],
       environment: gitEnvironment,
       includeParentEnvironment: false,
@@ -95,6 +93,12 @@ void main() {
     expect(result['exit_code'], expected);
     return result['data'] as Map<String, dynamic>;
   }
+
+  Future<Map<String, dynamic>> impact(int expected, {String? base}) => cli([
+    'impact',
+    '--git-diff',
+    if (base != null) ...['--base', base],
+  ], expected);
 
   void createIndexedProject() {
     write('.gitignore', '$project/.dart_tool/\n');
@@ -159,6 +163,69 @@ infrastructure_roots: [lib]
     containsPair('status', 'available'),
     containsPair('path_count', paths),
     containsPair('worktree_dirty', worktreeDirty),
+  );
+
+  test(
+    'captures exact clean and dirty graph snapshot revision evidence',
+    () async {
+      createIndexedProject();
+      File(absolute('.gitignore')).writeAsStringSync(
+        '$project/.devkit/registry/core/\n',
+        mode: FileMode.append,
+      );
+      final head = commitBaseline();
+      final index = File(absolute('.git/index'));
+      final indexBefore = index.readAsBytesSync();
+      final preview = await cli([
+        'core',
+        'index',
+        'clean_graph',
+        '--include-graph',
+        '--dry-run',
+      ], 0);
+      final applied = await cli([
+        'core',
+        'index',
+        'clean_graph',
+        '--include-graph',
+      ], 0);
+      expect(applied['sha256'], preview['sha256']);
+      final clean = await cli([
+        'core',
+        'graph',
+        '--snapshot',
+        'clean_graph',
+      ], 0);
+      expect((clean['snapshot'] as Map)['git'], {
+        'head': head,
+        'status': 'clean',
+      });
+
+      write('$project/lib/model.dart', 'class Model { final value = 1; }\n');
+      await cli(['core', 'index', 'dirty_graph', '--include-graph'], 0);
+      final dirty = await cli([
+        'core',
+        'graph',
+        '--snapshot',
+        'dirty_graph',
+      ], 0);
+      expect((dirty['snapshot'] as Map)['git'], {
+        'head': head,
+        'status': 'dirty',
+      });
+      final historical = await cli([
+        'core',
+        'graph',
+        '--snapshot',
+        'clean_graph',
+      ], 0);
+      expect((historical['snapshot'] as Map)['git'], {
+        'head': head,
+        'status': 'clean',
+      });
+      expect(index.readAsBytesSync(), indexBefore);
+    },
+    skip: skipWithoutGit,
   );
 
   test('compares exact commits and scopes rename and deletion evidence to the project', () async {

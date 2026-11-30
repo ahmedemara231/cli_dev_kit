@@ -149,6 +149,31 @@ final class MaintenanceService {
     );
   }
 
+  /// Observes the local commit and scoped worktree state for graph provenance.
+  Future<({String status, String? head})> graphRevision() async {
+    try {
+      final head = await _resolveCommit('HEAD');
+      if (head == null) return (status: 'unavailable', head: null);
+      final inventory = await changes();
+      if (inventory['status'] != 'available') {
+        return (status: 'unavailable', head: head);
+      }
+      if (await _resolveCommit('HEAD') != head) {
+        return (status: 'changed', head: null);
+      }
+      return (
+        status: inventory['clean'] == true ? 'clean' : 'dirty',
+        head: head,
+      );
+    } on ProcessException {
+      return (status: 'unavailable', head: null);
+    } on TimeoutException {
+      return (status: 'unavailable', head: null);
+    } on FormatException {
+      return (status: 'unavailable', head: null);
+    }
+  }
+
   /// Compares an exact local commit to the observed HEAD commit, without
   /// reading file contents or combining uncommitted paths into the range.
   Future<GitChangeSet> committedChanges(String base) async {
