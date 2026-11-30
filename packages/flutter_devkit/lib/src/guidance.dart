@@ -303,6 +303,24 @@ class GuidanceService {
     return {...skill, 'resources': await _resourceInventory(root)};
   }
 
+  /// Selects a specific Dart example in one active or exact managed skill.
+  /// The caller applies the normal scoped file and content checks.
+  String selectSkillExample(String name, String example, {String? version}) {
+    final parts = example.split('/');
+    if (parts.length < 2 ||
+        parts.first != 'examples' ||
+        !example.endsWith('.dart') ||
+        example.length > 512 ||
+        parts.any((part) => part.startsWith('.')) ||
+        !_safeResourcePath(example)) {
+      throw const FormatException(
+        'Select a project-local Dart path under the skill examples directory.',
+      );
+    }
+    final skill = inspectSkill(name, version: version);
+    return "${p.posix.dirname(skill['path'] as String)}/$example";
+  }
+
   /// Captures an explicit local bundle for create-only project installation.
   Future<
     ({

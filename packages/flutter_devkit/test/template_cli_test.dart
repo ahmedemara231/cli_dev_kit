@@ -481,4 +481,160 @@ class Delivery {
         ? 'Creating symbolic links may require privileges.'
         : false,
   );
+
+  List<String> createFromSkill(
+    String output, {
+    String skill = 'catalog',
+    String example = 'examples/card.dart',
+    String? version,
+  }) => [
+    'template',
+    'create',
+    output,
+    '--from-skills',
+    skill,
+    '--example',
+    example,
+    if (version != null) ...['--skill-version', version],
+    '--replace',
+    'class_name=CardTemplate',
+  ];
+
+  const manifest = '''
+---
+name: catalog
+description: Example templates for a catalog fixture.
+---
+Unselected skill instructions.
+''';
+  const activeExample = '''
+class CardTemplate {
+  static const origin = 'active_fixture';
+}
+''';
+
+  test(
+    'creates from the active example or the exact managed version',
+    () async {
+      await run(['init'], 0);
+      const version = '1.2.3-rc.1';
+      write('skills/catalog/SKILL.md', manifest);
+      write('skills/catalog/examples/card.dart', activeExample);
+      write(
+        'incoming/catalog/SKILL.md',
+        manifest.replaceFirst(
+          '\n---\nUnselected',
+          '\nmetadata: {version: $version}\n---\nUnselected',
+        ),
+      );
+      write(
+        'incoming/catalog/examples/card.dart',
+        activeExample.replaceFirst('active_fixture', 'managed_fixture'),
+      );
+      await run(['skill', 'add', 'incoming/catalog', '--versioned'], 0);
+      final before = snapshot();
+      await run(createFromSkill('alias.source', version: '1.2.3-RC.1'), 2);
+      expect(snapshot(), before);
+
+      const activeOutput = 'active.source';
+      await run(createFromSkill(activeOutput), 0);
+      final active = File(p.join(root.path, activeOutput));
+      expect(
+        active.readAsStringSync(),
+        activeExample.replaceFirst('CardTemplate', '{{class_name}}'),
+      );
+
+      const managedOutput = 'managed.source';
+      final command = createFromSkill(managedOutput, version: version);
+      final activeCreated = snapshot();
+      final preview = (await run([...command, '--dry-run'], 0))['data'] as Map;
+      expect(preview['dry_run'], isTrue);
+      expect(preview['files'], [managedOutput]);
+      expect(snapshot(), activeCreated);
+
+      final receipt = (await run(command, 0))['data'] as Map;
+      final managed = File(p.join(root.path, managedOutput));
+      expect(receipt['sha256'], preview['sha256']);
+      expect(receipt['sha256'], {
+        managedOutput: sha256.convert(managed.readAsBytesSync()).toString(),
+      });
+      expect(
+        managed.readAsStringSync(),
+        activeExample
+            .replaceFirst('CardTemplate', '{{class_name}}')
+            .replaceFirst('active_fixture', 'managed_fixture'),
+      );
+      expect(jsonEncode(receipt), isNot(contains('managed_fixture')));
+      expect(
+        snapshot()
+          ..remove(activeOutput)
+          ..remove(managedOutput),
+        before,
+      );
+
+      write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+generators:
+  from_skill: {template: $managedOutput, output: lib, naming: '{{name}}.dart'}
+''');
+      await run(['make', 'from_skill', 'card'], 0);
+      expect(
+        File(p.join(root.path, 'lib', 'card.dart')).readAsStringSync(),
+        activeExample
+            .replaceFirst('CardTemplate', 'Card')
+            .replaceFirst('active_fixture', 'managed_fixture'),
+      );
+    },
+  );
+
+  test(
+    'requires scoped skill examples and ordinary create protections',
+    () async {
+      await run(['init', '--protect', 'protected'], 0);
+      write('skills/catalog/SKILL.md', manifest);
+      write('skills/catalog/examples/card.dart', activeExample);
+      write('skills/catalog/scripts/card.dart', activeExample);
+      write('existing.source', 'Preserve this file.');
+      final before = snapshot();
+
+      for (final args in [
+        createFromSkill('output.source', skill: 'missing'),
+        createFromSkill('output.source', version: '1.2.3'),
+        createFromSkill('output.source', version: '^1.2.3'),
+        createFromSkill('output.source', example: 'examples/missing.dart'),
+        createFromSkill('output.source', example: 'examples/Card.dart'),
+        createFromSkill('output.source', example: 'scripts/card.dart'),
+        createFromSkill(
+          'output.source',
+          example: 'examples/../scripts/card.dart',
+        ),
+        createFromSkill('protected/output.source'),
+        createFromSkill('existing.source'),
+      ]) {
+        await run(args, 2);
+      }
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
+    'rejects a linked skill example',
+    () async {
+      await run(['init'], 0);
+      write('skills/catalog/SKILL.md', manifest);
+      final source = write('skills/catalog/scripts/card.dart', activeExample);
+      final examples = Directory(
+        p.join(root.path, 'skills', 'catalog', 'examples'),
+      )..createSync();
+      Link(p.join(examples.path, 'card.dart')).createSync(source.path);
+      final before = snapshot();
+
+      await run(createFromSkill('output.source'), 2);
+      expect(snapshot(), before);
+    },
+    skip: Platform.isWindows
+        ? 'Creating symbolic links may require privileges.'
+        : false,
+  );
 }

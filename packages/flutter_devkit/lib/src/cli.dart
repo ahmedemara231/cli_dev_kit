@@ -58,6 +58,9 @@ Commands
   template validate GENERATOR               Check bounded source and declared placeholders
   template extract SOURCE OUTPUT --replace NAME=LITERAL
                                             Extract a template from selected Dart source
+  template create OUTPUT --from-skills NAME --example PATH
+      [--skill-version VERSION] --replace NAME=LITERAL
+                                            Create a template from a selected skill example
   skill list [--versions]                   Discover active skills or list managed versions
   skill add SOURCE [--versioned]            Install an exact local skill bundle
   skill sync SOURCE                         Reconcile an exact local managed version
@@ -288,7 +291,11 @@ final class DevKitCli {
     if (options.flag('dry-run') &&
         !(verb == 'init' ||
             verb == 'make' && command.length > 2 ||
-            verb == 'template' && command.elementAtOrNull(1) == 'extract' ||
+            verb == 'template' &&
+                const {
+                  'extract',
+                  'create',
+                }.contains(command.elementAtOrNull(1)) ||
             verb == 'skill' &&
                 const {'add', 'sync'}.contains(command.elementAtOrNull(1)) ||
             verb == 'api' &&
@@ -628,7 +635,7 @@ final class DevKitCli {
     bool dryRun,
   ) async {
     const syntax =
-        'template list | inspect GENERATOR | validate GENERATOR | extract SOURCE OUTPUT --replace NAME=LITERAL';
+        'template list | inspect GENERATOR | validate GENERATOR | extract SOURCE OUTPUT | create OUTPUT';
     const scope = 'effective_custom_generators';
     const available = {'configured', 'resolved'};
     late final config = _effectiveConfig(project);
@@ -674,14 +681,23 @@ final class DevKitCli {
         }
         return _Result.ok(data);
       case 'extract':
-        final local =
-            (ArgParser()..addMultiOption('replace', splitCommas: false)).parse(
-              command.skip(1).toList(),
-            );
+      case 'create':
+        final fromSkill = command.first == 'create';
+        final parser = ArgParser()
+          ..addMultiOption('replace', splitCommas: false);
+        if (fromSkill) {
+          parser
+            ..addOption('from-skills', mandatory: true)
+            ..addOption('example', mandatory: true)
+            ..addOption('skill-version');
+        }
+        final local = parser.parse(command.skip(1).toList());
         _requireCount(
           local.rest,
-          2,
-          'template extract SOURCE OUTPUT --replace NAME=LITERAL',
+          fromSkill ? 1 : 2,
+          fromSkill
+              ? 'template create OUTPUT --from-skills NAME --example PATH [--skill-version VERSION] --replace NAME=LITERAL'
+              : 'template extract SOURCE OUTPUT --replace NAME=LITERAL',
         );
         final replacements = <String, String>{};
         for (final assignment in local.multiOption('replace')) {
@@ -695,14 +711,17 @@ final class DevKitCli {
           }
           replacements[name] = assignment.substring(separator + 1);
         }
+        final source = fromSkill
+            ? GuidanceService(project.root, config).selectSkillExample(
+                local.option('from-skills')!,
+                local.option('example')!,
+                version: local.option('skill-version'),
+              )
+            : local.rest[0];
         return _apply(
           project,
           config,
-          generation.extractTemplate(
-            local.rest[0],
-            local.rest[1],
-            replacements,
-          ),
+          generation.extractTemplate(source, local.rest.last, replacements),
           dryRun,
         );
       default:

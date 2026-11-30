@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-003t, C12 and C03 (phase 2).** Add `template create OUTPUT --from-skills NAME --example PATH --replace NAME=LITERAL`. Select one exact Dart example in the skill's `examples/` directory through the active catalog or an explicit managed version. Reuse guarded extraction. Verify version selection, missing and unsafe paths, no input changes and golden generation.
+1. **T-003u, C04 and C28 (phase 1).** Add `rule explain ID` using the exact effective rule catalog and existing scoped evaluator. Return the selected definition, applicable findings and pending evidence without evaluating unrelated rules. Verify exact case, pinned overrides, manual evidence and no writes.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

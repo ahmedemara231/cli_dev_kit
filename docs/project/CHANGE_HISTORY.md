@@ -58,3 +58,4 @@
 - T-003q compares recorded feature profile provenance with effective settings and flags unresolved evidence.
 - T-003r bounds expanded feature document text and normalized output before writing.
 - T-003s adds guarded developer-guided extraction of single-file Dart templates.
+- T-003t adds deterministic template creation from an exact selected local skill example.

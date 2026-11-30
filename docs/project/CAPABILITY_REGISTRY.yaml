@@ -699,6 +699,11 @@ capabilities:
       guarded create-only writes and reproducible generation from the extracted source.
     specification_section: 20
     status: verified
+  - id: C12.6
+    requirement: Create a deterministic template from an explicitly selected active or exact-version local
+      skill example using bounded reads and guarded creation.
+    specification_section: 20
+    status: verified
   acceptance_criteria:
   - Extract safe parameterized templates with guided variables and reproducible golden outputs.
   implementation_paths:
@@ -709,6 +714,7 @@ capabilities:
   - template inspect GENERATOR
   - template validate GENERATOR
   - template extract SOURCE OUTPUT --replace NAME=LITERAL
+  - template create OUTPUT --from-skills NAME --example PATH --replace NAME=LITERAL
   tests:
   - packages/flutter_devkit/test/template_cli_test.dart
   verification:
@@ -717,16 +723,17 @@ capabilities:
     - T-003l/Template inventory
     - T-003m/Template inspection and validation
     - T-003s/Guided template extraction
-    source_revision: T-003s
+    - T-003t/Template creation from skill examples
+    source_revision: T-003t
   limitations:
   - Checks cover effective custom generator definitions, exact local file presence, bounded UTF-8 and recognized
-    placeholder declarations. Guided extraction covers one explicitly selected Dart file and one golden
-    round trip. Feature-wide extraction, other catalog sources and distribution remain open.
+    placeholder declarations. Guided extraction covers one explicitly selected Dart file or skill example.
+    Feature-wide extraction, other catalog sources and distribution remain open.
   blockers: []
   remaining_tasks:
   - Extend template registration and validate rendered output with approved variables and golden fixtures.
-  - Extend guided extraction to reviewed skill examples and whole selected features.
-  next_action: Add guided creation from an explicitly selected local skill example.
+  - Extend guided extraction to whole selected features and reviewed multidocument inputs.
+  next_action: Decompose exact feature source selection and golden fixture requirements for multi-file extraction.
 - id: C13
   name: Project Intelligence
   specification_refs:

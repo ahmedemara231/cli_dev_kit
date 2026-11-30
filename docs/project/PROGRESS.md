@@ -8,13 +8,13 @@ Phase 0 is captured by T-000. The existing package contains CLI and configuratio
 | Not started | 39 |
 | Verified complete | 0 |
 
-Capability completion is **0/88**. T-003s completed guided single-file template extraction in phase 2. Next is T-003t in phase 2, creation from an explicitly selected skill example. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified slices in later phases.
+Capability completion is **0/88**. T-003t completed guided template creation from skill examples in phase 2. Next is T-003u in phase 1, exact rule explanation. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified slices in later phases.
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 275 |
-| Implemented | 53 |
-| Verified | 53 |
+| Identified | 276 |
+| Implemented | 54 |
+| Verified | 54 |
 | Implemented, verification outstanding | 0 |
 | Partially implemented | 4 |
 | Remaining | 222 |
@@ -23,7 +23,7 @@ Capability completion is **0/88**. T-003s completed guided single-file template 
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 54 actionable slices, with 53 completed within their documented scope and one queued. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 55 actionable slices, with 54 completed within their documented scope and one queued. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -128,3 +128,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-003r.** Feature reads bound cumulative decoded text, including aliases. Import and migration use the reader's structure limits and check encoded size before publishing outputs. A refusal preserves the input and catalog.
 
 **T-003s.** Guided extraction replaces explicitly selected exact literals in one local Dart file. The generated template passes normal template validation and produced the expected golden Dart output through `make`.
+
+**T-003t.** `template create --from-skills` selects one explicit Dart example from an active skill or exact managed version and reuses guarded local extraction. The operation reads the selected manifest’s front matter and the explicit example.

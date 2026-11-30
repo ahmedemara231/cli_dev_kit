@@ -18,6 +18,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C12.3 | `template list` | `test/template_cli_test.dart`. Lists effective custom generator templates and reports missing or invalid files with exit 4. |
 | C12.4 | `template inspect GENERATOR`, `template validate GENERATOR` | `test/template_cli_test.dart`. Exact effective generator lookup, source checks and redacted diagnostics. |
 | C12.5 | `template extract SOURCE OUTPUT --replace NAME=LITERAL` | `test/template_cli_test.dart`. Developer-guided extraction with dry-run parity and a golden `make` round trip. |
+| C12.6 | `template create OUTPUT --from-skills NAME --example PATH --replace NAME=LITERAL` | `test/template_cli_test.dart`. Creates a template from one explicit active or exact-version skill example. |
 | C10.3 | `feature spec validate FILE`, `feature spec validate SCOPE NAME` | `test/feature_spec_cli_test.dart`. Checks draft or exact recorded schema and reports identity and counts. |
 | C10.4 | `feature import`, `feature inspect`, `feature spec validate`, `feature plan`, `feature export` | `test/feature_spec_cli_test.dart`, `test/handoff_test.dart` and `test/mcp_cli_test.dart`. Preserve v1 and carry recorded v2 profile provenance. |
 | C10.5 | `feature spec migrate FILE OUTPUT` | `test/feature_spec_cli_test.dart`. Creates an explicit schema v2 candidate with unknown profile fields and preserves the input. |
