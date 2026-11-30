@@ -152,3 +152,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C04.12 | §§13, 55, 62 | `dart_directive_checks.dart`, `import_rule_cli_test.dart` and `changed_validation_cli_test.dart` verify lexical export boundaries and independent import behavior. |
 | C04.13 | §§13, 55, 62 | `dart_inheritance_checks.dart`, `dart_source_checks.dart`, `inheritance_rule_cli_test.dart` and `changed_validation_cli_test.dart` verify scoped direct type names and lexical clause evidence. |
 | C28.4 | §§55, 66 | `cli.dart` and `changed_validation_cli_test.dart` verify opt-in fast changed-only scope, independent required paths and unavailable or partial Git coverage. |
+| C17.4 | §§25, 29, 66 | `dependency_impact.dart`, `maintenance.dart` and `dependency_git_impact_cli_test.dart` verify worktree path mapping, reverse imports, project scoping and coverage gaps. |

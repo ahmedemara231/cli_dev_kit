@@ -91,7 +91,7 @@ Commands
   core find SYMBOL                          Find contracts by exact symbol name
   core index ID | snapshots | diff OLD NEW  Save and compare immutable core snapshots
   core graph | graph --all | graph --cycles Inspect scoped resolved library dependencies
-  impact SYMBOL                             Report potential direct and indirect importers
+  impact SYMBOL | --git-diff                Report potential direct and indirect importers
   changes                                   Inspect staged, unstaged and untracked files
   transaction list | inspect ID             Inspect recorded create evidence
   transaction plan-recovery ID              Review interrupted create evidence
@@ -609,9 +609,11 @@ final class DevKitCli {
         }
         return _dependencyGraph(project, cyclesOnly: command[1] == '--cycles');
       case 'impact':
-        _requireCount(command, 2, 'impact SYMBOL');
+        const syntax = 'impact SYMBOL | --git-diff';
+        _requireCount(command, 2, syntax);
+        if (command[1] == '--git-diff') return _impactGitDiff(project);
         if (command[1].startsWith('-')) {
-          throw const FormatException('Usage: devkit impact SYMBOL');
+          throw const FormatException('Usage: devkit $syntax');
         }
         return _impact(project, command[1]);
       case 'changes':
@@ -1504,6 +1506,49 @@ final class DevKitCli {
       );
     }
     return _Result.ok(report);
+  }
+
+  Future<_Result> _impactGitDiff(Project project) async {
+    final changes = await MaintenanceService(project).validationChanges();
+    const scope =
+        'Git evidence is limited to local staged, unstaged and untracked paths within this project.';
+    final Map<String, Object?> impact;
+    if (changes.paths.isEmpty) {
+      impact = {
+        'status': switch (changes.status) {
+          'available' => 'clean',
+          'unavailable' => 'unavailable',
+          _ => 'partial',
+        },
+        'changed_paths': [],
+        'changed_libraries': [],
+        'direct': [],
+        'transitive': [],
+        'outside_scope': [],
+        'roots': [],
+        'findings': [],
+        'limitations': [scope],
+      };
+    } else {
+      final config = _effectiveConfig(project);
+      final evidence = await InfrastructureService(project, config).discover();
+      impact = DependencyImpact.fromChangedPaths(
+        evidence,
+        changes.paths,
+        changes.currentPaths,
+      );
+      if (changes.status == 'partial') impact['status'] = 'partial';
+      impact['limitations'] = [...impact['limitations'] as List<String>, scope];
+    }
+    final report = {...impact, 'change_set': changes.summary};
+    return const {'resolved', 'clean'}.contains(report['status'])
+        ? _Result.ok(report)
+        : _Result.error(
+            4,
+            'partial',
+            'Some change impact evidence is unavailable.',
+            report,
+          );
   }
 
   Future<_Result> _upgrade(Project project, List<String> arguments) async {

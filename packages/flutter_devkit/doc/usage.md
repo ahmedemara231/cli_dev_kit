@@ -127,6 +127,8 @@ With the project's package configuration resolved, `core discover` reports decla
 
 `impact AppClient` lists imports toward the symbol’s declaring library from within the configured index. Direct importers and indirect-only importers are reported separately. If more than one symbol matches, supply the qualified ID from the reported candidates, for example `impact 'package:my_app/core/client.dart#AppClient'`. Use source references, affected test selection, and runtime evidence to confirm behavior outside the library graph.
 
+`impact --git-diff` uses local staged, unstaged, and untracked paths with the scoped infrastructure graph. Direct and indirect-only importers exclude all changed libraries. Removed and unindexed paths appear as explicit gaps and cause exit 4. An empty Git change set returns a clean result.
+
 A custom generator can fill declared template variables using a public core contract. Configure an infrastructure role and add bindings for the generator:
 
 ```yaml

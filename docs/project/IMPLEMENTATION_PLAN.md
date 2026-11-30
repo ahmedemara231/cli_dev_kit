@@ -125,7 +125,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-006d | C04.13, C28, T-006b, T-006c | Add scoped deterministic checks for forbidden direct inheritance type names. Verify Dart class and mixin clauses, qualified spelling, exclusions, malformed or unsafe source evidence, changed-only behavior and normal rule declaration entry points. Complete when scoped CLI tests and Dart gates pass. | Local verified |
 
-| T-005d | C17, T-005c, T-006b | Report indexed library impact from local Git paths. Verify direct and indirect graph evidence, removed and unindexed changed paths, clean and unavailable Git evidence, nested worktree scoping and existing symbol lookup. Complete when CLI regressions and standard Dart gates pass. | Queued |
+| T-005d | C17.4, T-005c, T-006b | Report indexed library impact from local Git paths. Verify direct and indirect graph evidence, removed and unindexed changed paths, clean and unavailable Git evidence, nested worktree scoping and existing symbol lookup. Complete when CLI regressions and standard Dart gates pass. | Local verified |
+
+| T-005e | C17, T-005c, T-005d | Surface indexed test file candidates separately from the existing import groups. Verify explicit scope, conventional test paths, deterministic order, duplicate handling, coverage gaps and no execution. Complete when graph and CLI regressions pass. | Queued |
 
 | T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
 | T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |

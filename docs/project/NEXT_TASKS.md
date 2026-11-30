@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005d, C17 (phase 4).** Add `impact --git-diff` using scoped local Git paths and the existing indexed reverse library graph. Report affected indexed libraries, direct and indirect importers, and uncovered or removed paths. Verify a nested project, unavailable inventory, a clean tree and the existing symbol lookup.
+1. **T-005e, C17 (phase 4).** Report indexed affected test candidates for symbol and Git impact. Distinguish changed tests, direct and indirect test imports, and coverage gaps when tests fall outside configured roots. Verify declared paths, existing import groups and the distinction between candidates and executed tests.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

@@ -1034,27 +1034,37 @@ capabilities:
       outside-scope targets and limitations.
     specification_section: 29
     status: verified
+  - id: C17.4
+    requirement: Trace local Git changed paths to current indexed libraries, separate direct from indirect
+      importers, and expose removed and unindexed paths without inferring identities.
+    specification_section: 29
+    status: verified
   acceptance_criteria:
   - Compute resolved dependency and impact graphs with cycles, affected tests and uncertainty disclosure.
   implementation_paths:
   - packages/flutter_devkit/lib/src/dependency_graph.dart
   - packages/flutter_devkit/lib/src/cli.dart
   - packages/flutter_devkit/lib/src/dependency_impact.dart
+  - packages/flutter_devkit/lib/src/maintenance.dart
   commands:
   - core graph
   - graph --all
   - graph --cycles
   - impact SYMBOL
+  - impact --git-diff
   tests:
   - packages/flutter_devkit/test/dependency_graph_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
   - packages/flutter_devkit/test/dependency_impact_test.dart
   - packages/flutter_devkit/test/dependency_impact_cli_test.dart
+  - packages/flutter_devkit/test/dependency_git_impact_cli_test.dart
   verification:
     status: partial
-    source_revision: T-005c
+    source_revision: T-005d
     evidence:
-    - docs/project/VERIFICATION_REPORT.md#verification-report
+    - T-005b/Dependency-graph
+    - T-005c/Reverse impact
+    - T-005d/Git change impact
   limitations:
   - Nodes require resolved public declaration evidence in configured roots. Runtime dependencies, some
     export and conditional edges, and equal URIs in distinct package contexts remain unresolved.
@@ -1062,8 +1072,9 @@ capabilities:
     and runtime dependencies require separate evidence.
   blockers: []
   remaining_tasks:
-  - Add affected symbol, feature, contract, and test evidence and changed-file inputs.
-  next_action: Connect the scoped graph to evidence for callers and changed files.
+  - Add affected symbol, feature, contract, and test evidence. Committed changes and removed paths
+    require historical graph evidence.
+  next_action: Identify impacted tests from indexed paths with explicit test-scope coverage.
 - id: C18
   name: Figma Intelligence
   specification_refs:
