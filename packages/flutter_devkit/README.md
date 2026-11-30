@@ -48,7 +48,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `feature export SCOPE NAME [--max-bytes N] [--include-decisions]` | Write a portable, scoped handoff to stdout. |
 | `core discover\|validate`, `core find SYMBOL` | Resolve local declarations and configured infrastructure roles. |
 | `architecture discover` | Report local architecture observations and unresolved evidence. |
-| `index --changed-only` | Fingerprint changed Dart files in configured roots and report removed paths. |
+| `index [--changed-only]` | Fingerprint Dart sources in configured roots, optionally limited to local Git changes. |
 | `core index ID`, `core snapshots`, `core diff OLD NEW` | Save and compare immutable local core snapshots. |
 | `core graph`, `graph --all`, `graph --cycles` | Inspect dependencies and cycles within configured resolved libraries. |
 | `impact SYMBOL` | Report potential direct and indirect library importers of a resolved declaration. |
@@ -93,6 +93,9 @@ updating a stored index. It also lists changes to Git-visible project inputs
 that can invalidate an index, including dependency manifests, the lockfile,
 DevKit and analyzer configuration, and tracked package configuration. The
 report retains those changes if the current DevKit configuration is unreadable.
+The initial `index` inventory scans configured roots without Git and reports
+incomplete traversal when traversal would exceed the 4,096-entry limit. Both modes return
+observed fingerprints and leave project files unchanged.
 
 ## No-AI Flutter workflow
 

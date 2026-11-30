@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_devkit/src/cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
@@ -34,6 +35,167 @@ void main() {
     expect(document['exit_code'], expected);
     return document['data'] as Map<String, dynamic>;
   }
+
+  void configureIndex(List<String> roots) {
+    write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+infrastructure_roots: [${roots.join(', ')}]
+''');
+  }
+
+  Map<String, Object?> fingerprint(String path, String contents) {
+    final bytes = utf8.encode(contents);
+    return {
+      'path': path,
+      'status': 'fingerprinted',
+      'sha256': sha256.convert(bytes).toString(),
+      'bytes': bytes.length,
+    };
+  }
+
+  test('inventories overlapping configured source roots outside Git', () async {
+    configureIndex(['test/support', 'lib/core/nested', 'lib/core', 'lib/core']);
+    const nested = 'lib/core/nested/a.dart';
+    const core = 'lib/core/z.dart';
+    const support = 'test/support/helper.dart';
+    const files = {
+      core: 'class Base {}\r\n// café private_source_marker\r\n',
+      nested: 'int nestedValue() => 1;\n',
+      support: 'class TestSupport {}\n',
+      'lib/core/notes.txt': 'Not a Dart source\n',
+      'lib/core_extra/outside.dart': 'class Outside {}\n',
+      'lib/secondary.dart': 'class Secondary {}\n',
+      'test/excluded_test.dart': 'void main() {}\n',
+    };
+    final written = {
+      for (final entry in files.entries)
+        entry.key: write(entry.key, entry.value),
+    };
+    Set<String> paths() => directory
+        .listSync(recursive: true, followLinks: false)
+        .map((entry) => entry.path)
+        .toSet();
+    final before = paths();
+    final config = File(p.join(directory.path, 'devkit.yaml'));
+    final configBytes = config.readAsBytesSync();
+
+    final report = await cli(['index'], 0);
+    expect(report['status'], 'available');
+    expect(report['source_scope'], 'available');
+    expect(report['roots'], ['lib/core', 'lib/core/nested', 'test/support']);
+    expect(report['scope_findings'], isEmpty);
+    expect(report['limits'], {
+      'max_files': 128,
+      'max_bytes_per_file': 1024 * 1024,
+      'max_traversal_entries': 4096,
+    });
+    expect(report['limitations'], isNotEmpty);
+    expect(report, isNot(contains('change_set')));
+    expect(report['paths'], [
+      for (final path in [nested, core, support])
+        fingerprint(path, files[path]!),
+    ]);
+    expect(report.toString(), isNot(contains('private_source_marker')));
+    expect(report.toString(), isNot(contains(directory.path)));
+    expect(await cli(['index'], 0), report);
+    expect({
+      for (final entry in written.entries)
+        entry.key: entry.value.readAsStringSync(),
+    }, files);
+    expect(config.readAsBytesSync(), configBytes);
+    expect(paths(), before);
+  });
+
+  test(
+    'keeps known inventory evidence alongside missing roots and links',
+    () async {
+      configureIndex(['lib/missing', 'lib/core']);
+      const sourcePath = 'lib/core/known.dart';
+      const source = 'class Known {}\n';
+      write(sourcePath, source);
+      final missing = {'path': 'lib/missing', 'status': 'missing'};
+      final baseline = await cli(['index'], 4);
+      expect(baseline['status'], 'partial');
+      expect(baseline['paths'], [fingerprint(sourcePath, source)]);
+      expect(baseline['scope_findings'], [missing]);
+
+      const targetContents = 'class ExternalLinkTarget {}\n';
+      final target = write('external/target.dart', targetContents);
+      const dartLink = 'lib/core/linked.dart';
+      const nonDartLink = 'lib/core/linked.txt';
+      final links = [
+        for (final path in [dartLink, nonDartLink])
+          Link(p.joinAll([directory.path, ...path.split('/')])),
+      ];
+      try {
+        for (final link in links) {
+          link.createSync(target.path);
+        }
+      } on FileSystemException {
+        // Missing-root coverage still runs where the host disallows links.
+        return;
+      }
+
+      final report = await cli(['index'], 4);
+      expect(report['status'], 'partial');
+      expect(report['paths'], [
+        fingerprint(sourcePath, source),
+        {'path': dartLink, 'status': 'unsafe'},
+      ]);
+      expect(report['scope_findings'], [
+        {'path': nonDartLink, 'status': 'unsafe'},
+        missing,
+      ]);
+      expect(report.toString(), isNot(contains(target.path)));
+      expect(report.toString(), isNot(contains('ExternalLinkTarget')));
+      expect(target.readAsStringSync(), targetContents);
+      for (final link in links) {
+        expect(link.targetSync(), target.path);
+      }
+    },
+  );
+
+  test('limits initial source reads in sorted paths', () async {
+    configureIndex(['lib/core']);
+    const contents = '// Inventory candidate\n';
+    String path(int row) =>
+        'lib/core/file_${row.toString().padLeft(3, '0')}.dart';
+    for (var row = 129; row >= 0; row--) {
+      write(path(row), contents);
+    }
+
+    final report = await cli(['index'], 4);
+    expect(report['status'], 'partial');
+    expect(report['scope_findings'], isEmpty);
+    expect(report['paths'], [
+      for (var row = 0; row < 128; row++) fingerprint(path(row), contents),
+      for (var row = 128; row < 130; row++)
+        {'path': path(row), 'status': 'budget_exceeded'},
+    ]);
+  });
+
+  test('reports bounded traversal even for non-Dart entries', () async {
+    configureIndex(['lib/core']);
+    final root = Directory(p.join(directory.path, 'lib', 'core'))
+      ..createSync(recursive: true);
+    for (var row = 0; row < 4096; row++) {
+      File(p.join(root.path, 'entry_$row.txt')).createSync();
+    }
+
+    final clean = await cli(['index'], 0);
+    expect(clean['status'], 'clean');
+    expect(clean['paths'], isEmpty);
+    expect(clean['scope_findings'], isEmpty);
+
+    File(p.join(root.path, 'overflow.txt')).createSync();
+    final capped = await cli(['index'], 4);
+    expect(capped['status'], 'partial');
+    expect(capped['paths'], isEmpty);
+    expect(capped['scope_findings'], [
+      {'path': 'lib/core', 'status': 'budget_exceeded'},
+    ]);
+  });
 
   test(
     'custom profile generates only allowed files and respects dry-run',

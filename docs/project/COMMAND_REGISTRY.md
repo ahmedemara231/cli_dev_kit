@@ -80,3 +80,5 @@ Requested commands and flags absent from the current supported grammar remain tr
 - `index --changed-only` reports bounded SHA-256 for scoped Git-visible Dart files and removed paths. It has no write path. Partial or unavailable scope yields exit 4.
 
 - `index --changed-only` also reports exact Git-visible project input changes independently of Dart fingerprints. Missing active configuration yields a partial source scope and retains input evidence.
+
+- `index` enumerates and fingerprints configured Dart source paths outside Git, with separate scope findings and bounded traversal.

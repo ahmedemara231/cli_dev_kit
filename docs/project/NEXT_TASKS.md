@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005s, C13.9 (phase 4).** Implement the initial read-only `index` inventory. Reuse the bounded fingerprint service across configured Dart roots without requiring Git changes. Verify deterministic scope, overlapping roots, traversal and file limits, protected paths and operation outside Git.
+1. **T-005t, C13.10 (phase 4).** Persist an optional immutable source fingerprint baseline. Use the guarded create pipeline, exact IDs, bounded schema validation and explicit partial capture status. Verify dry-run and digest parity, protected paths, and read-only inspection independent of active configuration.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

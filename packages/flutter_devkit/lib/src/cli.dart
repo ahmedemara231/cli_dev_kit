@@ -89,7 +89,7 @@ Commands
                  [--include-decisions]      Include accepted ADRs linked to the feature
   core discover | validate                  Resolve contracts in configured local roots
   architecture discover                     Report observed architecture evidence
-  index --changed-only                      Fingerprint changed Dart sources in configured roots
+  index [--changed-only]                    Fingerprint Dart sources in configured roots
   core find SYMBOL                          Find contracts by exact symbol name
   core index ID [--include-graph]            Save a core snapshot with optional graph evidence
   core snapshots | diff OLD NEW [--include-graph]
@@ -611,20 +611,24 @@ final class DevKitCli {
         }
         return _Result.ok(report);
       case 'index':
-        const syntax = 'index --changed-only';
-        _requireCount(command, 2, syntax);
-        if (command[1] != '--changed-only') {
-          throw const FormatException('Usage: devkit $syntax');
-        }
-        final changes = await MaintenanceService(project).validationChanges();
-        final report = SourceFingerprints(project)
-            .changed(changes, _indexRoots(project));
+        final fingerprints = SourceFingerprints(project);
+        final roots = _indexRoots(project);
+        final report = switch (command.skip(1).toList()) {
+          [] => await fingerprints.initial(roots),
+          ['--changed-only'] => fingerprints.changed(
+            await MaintenanceService(project).validationChanges(),
+            roots,
+          ),
+          _ => throw const FormatException(
+            'Usage: devkit index [--changed-only]',
+          ),
+        };
         return const {'available', 'clean'}.contains(report['status'])
             ? _Result.ok(report)
             : _Result.error(
                 4,
                 'partial',
-                'Some changed source fingerprints are unavailable.',
+                'Some source fingerprints are unavailable.',
                 report,
               );
       case 'graph':
