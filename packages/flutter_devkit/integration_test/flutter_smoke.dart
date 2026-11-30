@@ -75,6 +75,14 @@ Future<void> main(List<String> arguments) async {
       '--reporter',
       'expanded',
     ], project);
+    if (buildWeb) {
+      await _run(flutter, ['build', 'web', '--no-pub'], project);
+      final webRoot = Directory(p.join(project.path, 'build', 'web'));
+      if (!File(p.join(webRoot.path, 'index.html')).existsSync() ||
+          !File(p.join(webRoot.path, 'main.dart.js')).existsSync()) {
+        throw StateError('Flutter did not produce the expected Web output.');
+      }
+    }
   } finally {
     project.deleteSync(recursive: true);
   }

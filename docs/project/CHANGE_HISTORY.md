@@ -8,6 +8,7 @@
 | T-001b | `87adcf6` | Generate analyzer-clean nullable JSON map entries while preserving optional omission and false values. |
 | T-002a | `ca392d5` | Add active and exact installed profile validation through the CLI and Dart service. |
 | T-004a | `5ecbcdf` | Compare inherited OpenAPI parameters only where operations actually use them. |
-| T-001c | `d746879` | Record successful Windows, macOS and Linux Dart checks plus Flutter analysis, widget tests and Web build. |
+| T-001c | `d746879` | Record successful Windows, macOS and Linux Dart checks plus Flutter analysis and widget tests in the generated Web fixture. |
 | T-003b | `8b9a89b` | Fail create-only plans before writing when parent directories differ only in letter case. |
 | T-002b | `3ef382b` | Inspect exact local skill and rule definitions and validate skill manifest metadata offline. |
+| T-001d | `f0127a7` | Compile the actual Flutter Web fixture and require generated Web output when requested. |

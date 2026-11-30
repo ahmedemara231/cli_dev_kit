@@ -3134,7 +3134,7 @@ capabilities:
     status: verified
   - id: E25.5
     requirement: Verify generated primitive schema form submission and optional value omission in Flutter widget
-      tests and a Web build.
+      tests.
     specification_section: 35
     status: verified
   acceptance_criteria:
@@ -3158,7 +3158,7 @@ capabilities:
     source_revision: T-001c checkpoint
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
-  - Targeted Dart checks passed at T-001b. Flutter widget tests and Web build passed at T-001c for the synthetic fixture.
+  - Targeted Dart checks passed at T-001b. Flutter widget tests passed at T-001c for the synthetic fixture.
   blockers: []
   remaining_tasks:
   - Generate and verify forms from authoritative schema with validation, safe submission and state feedback.
