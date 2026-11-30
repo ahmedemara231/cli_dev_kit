@@ -96,3 +96,5 @@ Requested commands and flags absent from the current supported grammar remain tr
 - `index refresh ID` previews a clean committed refresh with separate observed and carried hashes. Configuration invalidation, partial comparison and the file-count bound remain explicit.
 
 - `index refresh BASE --snapshot ID` persists an eligible refresh outcome through guarded creation. `index inspect-refresh ID` validates and reports the immutable record.
+
+- `inspect project` reports compact configured resolved scope, counts and grouped coverage findings.

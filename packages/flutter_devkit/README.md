@@ -48,6 +48,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `feature export SCOPE NAME [--max-bytes N] [--include-decisions]` | Write a portable, scoped handoff to stdout. |
 | `core discover\|validate`, `core find SYMBOL` | Resolve local declarations and configured infrastructure roles. |
 | `architecture discover` | Report local architecture observations and unresolved evidence. |
+| `inspect project` | Summarize scoped resolved libraries, source files, public declarations, roles, and coverage. |
 | `index [--changed-only]` | Fingerprint Dart sources in configured roots, optionally limited to local Git changes. |
 | `core index ID`, `core snapshots`, `core diff OLD NEW` | Save and compare immutable local core snapshots. |
 | `core graph`, `graph --all`, `graph --cycles` | Inspect dependencies and cycles within configured resolved libraries. |

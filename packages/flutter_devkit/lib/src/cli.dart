@@ -32,6 +32,7 @@ import 'mcp.dart';
 import 'mock_data.dart';
 import 'profiles.dart';
 import 'project.dart';
+import 'project_inspection.dart';
 import 'rule_catalog.dart';
 import 'security.dart';
 import 'source_fingerprints.dart';
@@ -91,6 +92,7 @@ Commands
                  [--include-decisions]      Include accepted ADRs linked to the feature
   core discover | validate                  Resolve contracts in configured local roots
   architecture discover                     Report observed architecture evidence
+  inspect project                           Summarize configured resolved project evidence
   index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed]
   index refresh BASE [--snapshot ID] | inspect-refresh ID
                                            Fingerprint Dart sources and compare saved baselines
@@ -628,6 +630,13 @@ final class DevKitCli {
           command.skip(1).toList(),
           options.flag('dry-run'),
         );
+      case 'inspect':
+        const syntax = 'inspect project';
+        _requireCount(command, 2, syntax);
+        if (command[1] != 'project') {
+          throw const FormatException('Usage: devkit $syntax');
+        }
+        return _inspectProject(project);
       case 'graph':
         _requireCount(command, 2, 'graph --all | --cycles');
         if (!const {'--all', '--cycles'}.contains(command[1])) {
@@ -735,6 +744,27 @@ final class DevKitCli {
 
   Map<String, dynamic> _effectiveConfig(Project project) =>
       ProfileCatalog(project).effectiveConfig(project.config());
+
+  Future<_Result> _inspectProject(Project project) async {
+    Map<String, Object?>? discovery;
+    try {
+      final config = _effectiveConfig(project);
+      discovery = await InfrastructureService(project, config).discover();
+    } on FormatException {
+      // Preserve a scoped summary when configuration cannot be interpreted.
+    } on FileSystemException {
+      // Paths and file contents stay outside unavailable evidence.
+    }
+    final report = ProjectInspection.summarize(discovery);
+    return report['status'] == 'available'
+        ? _Result.ok(report)
+        : _Result.error(
+            4,
+            'partial',
+            'Some project evidence is unavailable.',
+            report,
+          );
+  }
 
   Future<_Result> _index(
     Project project,

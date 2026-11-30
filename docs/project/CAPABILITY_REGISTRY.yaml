@@ -904,11 +904,17 @@ capabilities:
     requirement: Query a compact resolved project summary with explicit configured scope and analysis
       coverage through the normal CLI.
     specification_section: 25
+    status: verified
+  - id: C13.18
+    requirement: Query exact compact resolved public symbol or class evidence with qualified identities
+      and explicit missing, ambiguous or partial scope.
+    specification_section: 25
     status: not_started
   acceptance_criteria:
   - Incrementally index resolved project entities with staleness, provenance and query support.
   implementation_paths:
   - packages/flutter_devkit/lib/src/source_fingerprints.dart
+  - packages/flutter_devkit/lib/src/project_inspection.dart
   - packages/flutter_devkit/lib/src/source_snapshots.dart
   - packages/flutter_devkit/lib/src/git_provenance.dart
   - packages/flutter_devkit/lib/src/core_snapshots.dart
@@ -931,6 +937,7 @@ capabilities:
   - index refresh ID
   - index refresh BASE --snapshot ID
   - index inspect-refresh ID
+  - inspect project
   tests:
   - packages/flutter_devkit/test/core_snapshots_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
@@ -953,7 +960,8 @@ capabilities:
     - T-005x/Committed source baseline comparison
     - T-005y/Incremental refresh preview
     - T-005z/Guarded source refresh records
-    source_revision: T-005z
+    - T-005aa/Compact resolved project inspection
+    source_revision: T-005aa
   limitations:
   - Graph snapshots cover configured resolved units and observed local Git state. Incremental invalidation,
     tooling-input freshness and application-wide project entity queries remain open.
@@ -965,7 +973,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Incrementally index resolved project entities with staleness, provenance and query support.
-  next_action: Query a compact resolved project summary from the existing configured analysis scope.
+  next_action: Query compact public symbols and classes by exact name or qualified identity.
 - id: C14
   name: Smart Context
   specification_refs:

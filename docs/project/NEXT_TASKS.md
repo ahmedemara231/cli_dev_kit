@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005aa, C13.17 (phase 4).** Implement compact `inspect project` from existing scoped Dart discovery. Verify normalized scope, distinct resolved library/source/declaration counts, partial or unavailable coverage and no raw source bodies.
+1. **T-005ab, C13.18 (phase 4).** Implement compact exact public symbol and class lookup. Reuse scoped resolved discovery and qualified identities. Verify duplicate name disambiguation, missing and partial evidence, and private and out-of-scope exclusions.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

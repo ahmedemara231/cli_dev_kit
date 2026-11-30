@@ -171,7 +171,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-005z | C13.16, T-005t, T-005y | Persist an eligible incremental refresh outcome on explicit request. Verify guarded create, deterministic dry-run and digest, original baseline preservation, exact provenance for carried and observed records, read-only inspection and refusal to persist blocked previews. Complete when Git CLI and Dart gates pass. | Local verified |
 
-| T-005aa | C13.17, T-005b, T-005f, T-005z | Expose `inspect project` as a compact configured resolved inventory query. Verify exact scope, stable source, library and declaration counts, available and partial coverage, and absence of raw source bodies. Complete when CLI and analyzer regressions pass. | Queued |
+| T-005aa | C13.17, T-005b, T-005f, T-005z | Expose `inspect project` as a compact configured resolved inventory query. Verify exact scope, stable source, library and declaration counts, available and partial coverage, and absence of raw source bodies. Complete when CLI and analyzer regressions pass. | Local verified |
+
+| T-005ab | C13.18, T-005c, T-005aa | Expose `inspect symbol NAME_OR_ID` and `inspect class NAME_OR_ID` through scoped resolved discovery. Verify exact and qualified identity, deterministic disambiguation, private and out-of-scope exclusion, compact evidence, missing results and partial coverage. Complete when CLI and analyzer regressions pass. | Queued |
 
 | T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
 | T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |

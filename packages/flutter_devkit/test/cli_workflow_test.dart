@@ -52,6 +52,24 @@ infrastructure_roots: [${roots.join(', ')}]
 ''');
   }
 
+  void configurePackage(String name) {
+    write('pubspec.yaml', 'name: $name\nenvironment:\n  sdk: ^3.13.0\n');
+    write(
+      '.dart_tool/package_config.json',
+      jsonEncode({
+        'configVersion': 2,
+        'packages': [
+          {
+            'name': name,
+            'rootUri': '../',
+            'packageUri': 'lib/',
+            'languageVersion': '3.13',
+          },
+        ],
+      }),
+    );
+  }
+
   Map<String, Object?> fingerprint(String path, String contents) {
     final bytes = utf8.encode(contents);
     return {
@@ -89,6 +107,139 @@ infrastructure_roots: [${roots.join(', ')}]
       'schema_version': 1,
     });
   }
+
+  test('inspects resolved project counts inside normalized roots', () async {
+    configurePackage('inspection_fixture');
+    final config = write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+infrastructure_roots: [test/support, lib/core/nested, lib/core, lib/core]
+infrastructure_roles:
+  service_contract:
+    symbol: ServiceContract
+    library_uri: 'package:inspection_fixture/core/service.dart'
+''');
+    const marker = 'unshared_project_source';
+    const service =
+        '''
+part 'nested/service_part.dart';
+class ServiceContract {
+  String detail() => '$marker';
+}
+class _PrivateContract {}
+''';
+    final source = write('lib/core/service.dart', service);
+    write('lib/core/nested/service_part.dart', '''
+part of '../service.dart';
+class PartContract {}
+''');
+    write('lib/core/nested/empty.dart', '// No declarations.\n');
+    write('test/support/helper.dart', 'bool support() => true;\n');
+    write('lib/core_extra/outside.dart', 'class Outside {}\n');
+    write('lib/other.dart', 'class OutsidePackageRoot {}\n');
+    write('test/unconfigured.dart', 'class OutsideTestRoot {}\n');
+
+    final configBytes = config.readAsBytesSync();
+    final report = await cli(
+      ['inspect', 'project'],
+      0,
+      hiddenMarker: directory.path,
+    );
+    expect(report['status'], 'available');
+    expect(report['scope'], 'configured_infrastructure_roots');
+    expect(report['roots'], ['lib/core', 'lib/core/nested', 'test/support']);
+    expect(report['counts'], {
+      'libraries': 3,
+      'source_files': 4,
+      'public_declarations': 3,
+      'roles': 1,
+    });
+    expect(report['finding_counts'], isEmpty);
+    expect(report['limitations'], isNotEmpty);
+    final rendered = jsonEncode(report);
+    for (final hidden in [
+      marker,
+      'ServiceContract',
+      'service.dart',
+      'Outside',
+    ]) {
+      expect(rendered, isNot(contains(hidden)));
+    }
+    expect(source.readAsStringSync(), service);
+    expect(config.readAsBytesSync(), configBytes);
+  });
+
+  test(
+    'keeps resolved project counts alongside grouped coverage gaps',
+    () async {
+      configurePackage('partial_inspection_fixture');
+      configureIndex(['lib/missing', 'lib/core']);
+      write('lib/core/known.dart', 'class Known {}\n');
+      const marker = 'unshared_invalid_source';
+      write(
+        'lib/core/broken.dart',
+        "import 'absent.dart';\nclass Broken {}\n// $marker\n",
+      );
+      write('lib/core/other_broken.dart', 'int broken() => false;\n');
+      write('lib/core_extra/outside.dart', 'int outside() => false;\n');
+
+      final report = await cli(
+        ['inspect', 'project'],
+        4,
+        hiddenMarker: directory.path,
+      );
+      expect(report['status'], 'partial');
+      expect(report['scope'], 'configured_infrastructure_roots');
+      expect(report['roots'], ['lib/core', 'lib/missing']);
+      expect(report['counts'], {
+        'libraries': 1,
+        'source_files': 1,
+        'public_declarations': 1,
+        'roles': 0,
+      });
+      expect(report['finding_counts'], {
+        'analysis_errors': 2,
+        'missing_root': 1,
+      });
+      expect(report['limitations'], isNotEmpty);
+      final rendered = jsonEncode(report);
+      for (final hidden in [marker, 'broken.dart', 'uri_does_not_exist']) {
+        expect(rendered, isNot(contains(hidden)));
+      }
+    },
+  );
+
+  test('reports project inspection unavailable for missing or invalid configuration', () async {
+    const command = ['inspect', 'project'];
+    final missing = await cli(command, 4, hiddenMarker: directory.path);
+    expect(missing['status'], 'unavailable');
+    expect(missing['scope'], 'configured_infrastructure_roots');
+    expect(missing['roots'], isEmpty);
+    expect(missing['counts'], {
+      'libraries': 0,
+      'source_files': 0,
+      'public_declarations': 0,
+      'roles': 0,
+    });
+    expect(missing['limitations'], isNotEmpty);
+
+    const marker = 'unshared_malformed_config';
+    write('devkit.yaml', 'profile: [$marker\n');
+    final malformed = await cli(command, 4, hiddenMarker: marker);
+    expect(malformed['status'], 'unavailable');
+    expect(malformed['counts'], missing['counts']);
+
+    final unsafe = p.join(directory.path, 'unsafe_absolute_scope');
+    write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+infrastructure_roots: [${jsonEncode(unsafe)}]
+''');
+    final invalid = await cli(command, 4, hiddenMarker: directory.path);
+    expect(invalid['status'], 'unavailable');
+    expect(invalid['roots'], isEmpty);
+    expect(invalid['counts'], missing['counts']);
+  });
 
   test('inventories overlapping configured source roots outside Git', () async {
     configureIndex(['test/support', 'lib/core/nested', 'lib/core', 'lib/core']);
