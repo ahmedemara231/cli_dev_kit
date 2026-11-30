@@ -112,6 +112,10 @@ Use `index diff ID --committed` to compare paths between the baseline's
 recorded clean Git revision and current HEAD. Digests describe observed
 worktree bytes. A dirty or unstable current observation keeps membership
 evidence partial.
+`index refresh ID` previews an incremental refresh from a clean recorded
+revision. It labels newly read and carried hashes. Configuration changes,
+incomplete comparison evidence, or a file count above the baseline limit
+produce a partial preview.
 
 ## No-AI Flutter workflow
 

@@ -894,6 +894,11 @@ capabilities:
     requirement: Produce a read-only incremental refresh preview that distinguishes newly observed
       digests from carried baseline evidence and reports work that requires broader refresh.
     specification_section: 25
+    status: verified
+  - id: C13.16
+    requirement: Persist an eligible incremental refresh outcome through a guarded immutable write
+      with stable references and separate provenance for observed and carried entries.
+    specification_section: 25
     status: not_started
   acceptance_criteria:
   - Incrementally index resolved project entities with staleness, provenance and query support.
@@ -918,6 +923,7 @@ capabilities:
   - index diff ID
   - index diff ID --changed-only
   - index diff ID --committed
+  - index refresh ID
   tests:
   - packages/flutter_devkit/test/core_snapshots_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
@@ -938,7 +944,8 @@ capabilities:
     - T-005v/Git changed-only baseline comparison
     - T-005w/Source baseline Git provenance
     - T-005x/Committed source baseline comparison
-    source_revision: T-005x
+    - T-005y/Incremental refresh preview
+    source_revision: T-005y
   limitations:
   - Graph snapshots cover configured resolved units and observed local Git state. Incremental invalidation,
     tooling-input freshness and application-wide project entity queries remain open.
@@ -950,7 +957,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Incrementally index resolved project entities with staleness, provenance and query support.
-  next_action: Preview incremental refresh with explicit carried and newly observed source evidence.
+  next_action: Persist eligible refresh outcomes with precise carried and observed provenance.
 - id: C14
   name: Smart Context
   specification_refs:

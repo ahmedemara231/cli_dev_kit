@@ -90,3 +90,4 @@
 - T-005v adds Git changed-only source baseline comparison.
 - T-005w adds opt-in observed Git provenance to immutable source baselines.
 - T-005x compares committed Git candidates against an explicitly selected clean source baseline.
+- T-005y previews scoped incremental refresh while retaining carried-source provenance.

@@ -202,6 +202,61 @@ final class SourceSnapshots {
     };
   }
 
+  /// Previews a bounded refresh using committed candidates and carried hashes.
+  static Map<String, Object?> previewRefresh(
+    Map<String, Object?> baseline,
+    Map<String, Object?> current,
+  ) {
+    final comparison = compare(baseline, current, gitCandidates: true);
+    final complete =
+        comparison['status'] == 'available' &&
+        comparison['comparison_mode'] == 'git_committed';
+    final saved = _rows(baseline['paths']);
+    final removed = (comparison['removed'] as List<String>).toSet();
+    final plannedCount =
+        saved.length + (comparison['added'] as List).length - removed.length;
+    final blocked = [
+      if (!complete) 'incomplete_comparison',
+      if ((comparison['invalidation_inputs'] as List?)?.isNotEmpty == true)
+        'invalidation_inputs_changed',
+      if (complete &&
+          plannedCount > SourceFingerprints.inventoryLimits['max_files']!)
+        'fingerprint_budget_exceeded',
+    ];
+    final proposed = <Map<String, Object?>>[];
+    if (blocked.isEmpty) {
+      final candidates = {
+        for (final file in _rows(current['paths']))
+          if (file['status'] == 'fingerprinted') file['path'] as String: file,
+      };
+      final files = {
+        for (final file in saved)
+          if (!removed.contains(file['path'])) file['path'] as String: file,
+        ...candidates,
+      };
+      for (final path in files.keys.toList()..sort()) {
+        final file = files[path]!;
+        proposed.add({
+          'path': path,
+          'sha256': file['sha256'],
+          'bytes': file['bytes'],
+          'evidence': candidates.containsKey(path) ? 'observed' : 'carried',
+        });
+      }
+    }
+    return {
+      'status': blocked.isEmpty ? 'available' : 'partial',
+      'comparison': comparison,
+      'blocked_reasons': blocked,
+      'proposed_paths': proposed,
+      'limitations': [
+        'Carried digests were read from the saved baseline and were not checked in the current worktree.',
+        'The preview covers Git-visible committed paths. Ignored inputs and semantic changes require separate evidence.',
+        'The preview leaves source files and saved baselines unchanged.',
+      ],
+    };
+  }
+
   static String _path(String id) {
     if (!_identifier.hasMatch(id)) {
       throw const FormatException(

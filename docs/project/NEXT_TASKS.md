@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005y, C13.15 (phase 4).** Preview scoped incremental refresh from a clean captured Git baseline. Distinguish newly observed and carried evidence. Report dependent configuration changes, unavailable or partial provenance and incompatible scope before any persisted refresh.
+1. **T-005z, C13.16 (phase 4).** Persist eligible incremental refresh outcomes on explicit request. Preserve the original baseline and exact observed versus carried provenance. Verify protected paths, dry-run parity, bounded inspection, and refusal to persist blocked plans.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

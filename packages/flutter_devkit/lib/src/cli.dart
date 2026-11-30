@@ -91,7 +91,7 @@ Commands
                  [--include-decisions]      Include accepted ADRs linked to the feature
   core discover | validate                  Resolve contracts in configured local roots
   architecture discover                     Report observed architecture evidence
-  index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed]
+  index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed] | refresh ID
                                            Fingerprint Dart sources and compare saved baselines
   core find SYMBOL                          Find contracts by exact symbol name
   core index ID [--include-graph]            Save a core snapshot with optional graph evidence
@@ -776,33 +776,31 @@ final class DevKitCli {
         }, status: inventory['status']);
       case ['inspect', final id]:
         return _indexResult(snapshots.inspect(id));
-      case ['diff', final id] ||
-          ['diff', final id, '--changed-only'] ||
-          ['diff', final id, '--committed']:
+      case ['diff', final id]:
+        final baseline = snapshots.inspect(id);
+        final inventory = await fingerprints.initial(_indexRoots(project));
+        return _indexResult(SourceSnapshots.compare(baseline, inventory));
+      case ['diff', final id, '--changed-only']:
+        final baseline = snapshots.inspect(id);
+        final changes = await MaintenanceService(project).validationChanges();
+        final current = fingerprints.changed(changes, _indexRoots(project));
+        return _indexResult(
+          SourceSnapshots.compare(baseline, current, gitCandidates: true),
+        );
+      case ['diff', final id, '--committed'] || ['refresh', final id]:
         final baseline = snapshots.inspect(id);
         final roots = _indexRoots(project);
-        if (arguments.length == 2) {
-          final inventory = await fingerprints.initial(roots);
-          return _indexResult(SourceSnapshots.compare(baseline, inventory));
-        }
-
         final maintenance = MaintenanceService(project);
-        final GitChangeSet changes;
-        if (arguments[2] == '--committed') {
-          final snapshot = baseline['snapshot'] as Map<String, Object?>;
-          final git = snapshot['git'] as Map<String, Object?>?;
-          changes = git?['status'] == 'clean'
-              ? await maintenance.committedChanges(git!['head'] as String)
-              : GitChangeSet.unavailable(
-                  source: 'git_commit_range',
-                  reason: 'The source baseline needs clean Git provenance.',
-                );
-        } else {
-          changes = await maintenance.validationChanges();
-        }
+        final snapshot = baseline['snapshot'] as Map<String, Object?>;
+        final git = snapshot['git'] as Map<String, Object?>?;
+        final changes = git?['status'] == 'clean'
+            ? await maintenance.committedChanges(git!['head'] as String)
+            : GitChangeSet.unavailable(
+                source: 'git_commit_range',
+                reason: 'The source baseline needs clean Git provenance.',
+              );
         final current = fingerprints.changed(changes, roots);
-        if (changes.source == 'git_commit_range' &&
-            changes.status != 'unavailable') {
+        if (changes.status != 'unavailable') {
           final currentGit = await maintenance.graphRevision();
           current['current_git'] = {
             'status': currentGit.status,
@@ -812,25 +810,29 @@ final class DevKitCli {
             current['status'] = 'partial';
           }
         }
+        if (arguments.first == 'refresh') {
+          return _indexResult(
+            SourceSnapshots.previewRefresh(baseline, current),
+            partialMessage: 'The incremental refresh needs broader evidence.',
+          );
+        }
         return _indexResult(
           SourceSnapshots.compare(baseline, current, gitCandidates: true),
         );
       default:
         throw const FormatException(
-          'Usage: devkit index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed]',
+          'Usage: devkit index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed] | refresh ID',
         );
     }
   }
 
-  _Result _indexResult(Map<String, Object?> report, {Object? status}) =>
-      const {'available', 'clean'}.contains(status ?? report['status'])
+  _Result _indexResult(
+    Map<String, Object?> report, {
+    Object? status,
+    String partialMessage = 'Some source fingerprints are unavailable.',
+  }) => const {'available', 'clean'}.contains(status ?? report['status'])
       ? _Result.ok(report)
-      : _Result.error(
-          4,
-          'partial',
-          'Some source fingerprints are unavailable.',
-          report,
-        );
+      : _Result.error(4, 'partial', partialMessage, report);
 
   List<String>? _indexRoots(Project project) {
     try {

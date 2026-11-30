@@ -639,6 +639,191 @@ Future<Working> create() async => Working();
   );
 
   test(
+    'previews a complete source refresh with observed and carried fingerprints',
+    () async {
+      createIndexedProject();
+      const ignored = 'lib/core/ignored.dart';
+      File(absolute('.gitignore')).writeAsStringSync(
+        '$project/$indexRegistry/\n$project/$ignored\n',
+        mode: FileMode.append,
+      );
+      const id = 'refresh_base';
+      const modified = 'lib/core/base.dart';
+      const removed = 'lib/core/deleted.dart';
+      const added = 'lib/core/extra.dart';
+      final deleted = write('$project/$removed', 'class Deleted {}\n');
+      commitBaseline();
+      await cli(0, ['index', '--snapshot', id, '--include-git']);
+      final snapshot = File(absolute('$project/$indexRegistry/$id.json'));
+      final snapshotBytes = snapshot.readAsBytesSync();
+      const carried = [
+        'lib/core/direct.dart',
+        'lib/core/screen.dart',
+        'lib/core/working.dart',
+      ];
+      final carriedBytes = {
+        for (final path in carried)
+          path: File(absolute('$project/$path')).readAsBytesSync(),
+      };
+
+      final modifiedBytes = utf8.encode('class Base { final value = 1; }\r\n');
+      final newBytes = utf8.encode('class Added {}\r\n');
+      final source = File(absolute('$project/$modified'))
+        ..writeAsBytesSync(modifiedBytes);
+      final addition = write('$project/$added', '')..writeAsBytesSync(newBytes);
+      deleted.deleteSync();
+      git(['add', '.']);
+      git(['commit', '-qm', 'Change the source refresh candidates']);
+      write(
+        '$project/$ignored',
+        '',
+      ).writeAsBytesSync(Uint8List(1024 * 1024 + 1));
+
+      final entries = projectEntries();
+      final index = File(absolute('.git/index'));
+      final indexBytes = index.readAsBytesSync();
+      final head = git(['rev-parse', 'HEAD']);
+      final comparison = await cli(0, ['index', 'diff', id, '--committed']);
+      const command = ['index', 'refresh', id];
+      final preview = await cli(0, command);
+      expect(preview['status'], 'available');
+      expect(preview['comparison'], comparison);
+      expect(preview['blocked_reasons'], isEmpty);
+      expect(preview['limitations'], isNotEmpty);
+      Map<String, Object?> proposed(
+        String path,
+        List<int> bytes,
+        String evidence,
+      ) => {
+        'path': path,
+        'sha256': sha256.convert(bytes).toString(),
+        'bytes': bytes.length,
+        'evidence': evidence,
+      };
+      expect(preview['proposed_paths'], [
+        proposed(modified, modifiedBytes, 'observed'),
+        proposed(carried[0], carriedBytes[carried[0]]!, 'carried'),
+        proposed(added, newBytes, 'observed'),
+        proposed(carried[1], carriedBytes[carried[1]]!, 'carried'),
+        proposed(carried[2], carriedBytes[carried[2]]!, 'carried'),
+      ]);
+      expect(await cli(0, command), preview);
+      expect(projectEntries(), entries);
+      expect(snapshot.readAsBytesSync(), snapshotBytes);
+      expect(index.readAsBytesSync(), indexBytes);
+      expect(git(['rev-parse', 'HEAD']), head);
+      expect(source.readAsBytesSync(), modifiedBytes);
+      expect(addition.readAsBytesSync(), newBytes);
+      expect(deleted.existsSync(), isFalse);
+    },
+    skip: gitAvailable ? false : 'Git is unavailable.',
+  );
+
+  test(
+    'blocks source refresh on dirty evidence and configuration invalidation',
+    () async {
+      createIndexedProject();
+      File(
+        absolute('.gitignore'),
+      ).writeAsStringSync('$project/$indexRegistry/\n', mode: FileMode.append);
+      commitBaseline();
+      const id = 'blocked_refresh_base';
+      await cli(0, ['index', '--snapshot', id, '--include-git']);
+      final snapshot = File(absolute('$project/$indexRegistry/$id.json'));
+      final snapshotBytes = snapshot.readAsBytesSync();
+      const commitContents = 'class Base { final value = 1; }\n';
+      final source = write('$project/lib/core/base.dart', commitContents);
+      git(['add', '.']);
+      git(['commit', '-qm', 'Change a tracked source']);
+
+      const command = ['index', 'refresh', id];
+      const compare = ['index', 'diff', id, '--committed'];
+      const dirtyContents = 'class Base { final value = 2; }\n';
+      source.writeAsStringSync(dirtyContents);
+      final index = File(absolute('.git/index'));
+      final dirtyIndex = index.readAsBytesSync();
+      final dirtyEntries = projectEntries();
+      final dirty = await cli(4, command);
+      expect(dirty['status'], 'partial');
+      expect(dirty['blocked_reasons'], ['incomplete_comparison']);
+      expect(dirty['proposed_paths'], isEmpty);
+      expect(dirty['comparison'], await cli(4, compare));
+      expect(
+        dirty['comparison'],
+        containsPair('current_git', {
+          'status': 'dirty',
+          'head': git(['rev-parse', 'HEAD']),
+        }),
+      );
+      expect(source.readAsStringSync(), dirtyContents);
+      expect(projectEntries(), dirtyEntries);
+      expect(index.readAsBytesSync(), dirtyIndex);
+
+      source.writeAsStringSync(commitContents);
+      final lock = write('$project/pubspec.lock', 'packages: {}\n');
+      git(['add', '$project/pubspec.lock']);
+      git(['commit', '-qm', 'Change dependency invalidation input']);
+      final configIndex = index.readAsBytesSync();
+      final configEntries = projectEntries();
+      final invalidated = await cli(4, command);
+      expect(invalidated['status'], 'partial');
+      expect(invalidated['blocked_reasons'], ['invalidation_inputs_changed']);
+      expect(invalidated['proposed_paths'], isEmpty);
+      final committed = await cli(0, compare);
+      expect(invalidated['comparison'], committed);
+      expect(committed['invalidation_inputs'], [
+        invalidationInput('pubspec.lock', 'dependency_lock'),
+      ]);
+      expect(source.readAsStringSync(), commitContents);
+      expect(lock.readAsStringSync(), 'packages: {}\n');
+      expect(projectEntries(), configEntries);
+      expect(index.readAsBytesSync(), configIndex);
+      expect(snapshot.readAsBytesSync(), snapshotBytes);
+    },
+    skip: gitAvailable ? false : 'Git is unavailable.',
+  );
+
+  test(
+    'blocks a source refresh proposal that exceeds the fingerprint budget',
+    () async {
+      createIndexedProject();
+      write('$project/devkit.yaml', '''
+schema_version: 1
+profile: minimal
+infrastructure_roots: [lib/limited]
+''');
+      File(
+        absolute('.gitignore'),
+      ).writeAsStringSync('$project/$indexRegistry/\n', mode: FileMode.append);
+      const maxFiles = 128;
+      for (var index = 0; index < maxFiles; index++) {
+        write('$project/lib/limited/file_$index.dart', '// Before\n');
+      }
+      commitBaseline();
+      const id = 'full_refresh_base';
+      final saved = await cli(0, ['index', '--snapshot', id, '--include-git']);
+      expect((saved['inventory'] as Map)['paths'], hasLength(maxFiles));
+      const added = 'lib/limited/extra.dart';
+      write('$project/$added', '// Added\n');
+      git(['add', '$project/$added']);
+      git(['commit', '-qm', 'Add one source beyond the baseline budget']);
+
+      final overflow = await cli(4, ['index', 'refresh', id]);
+      expect(overflow['status'], 'partial');
+      expect(overflow['blocked_reasons'], ['fingerprint_budget_exceeded']);
+      expect(overflow['proposed_paths'], isEmpty);
+      final comparison = overflow['comparison'] as Map;
+      expect(comparison['status'], 'available');
+      expect(comparison['added'], [added]);
+      expect(
+        comparison['coverage'],
+        containsPair('membership', 'committed_candidates'),
+      );
+    },
+    skip: gitAvailable ? false : 'Git is unavailable.',
+  );
+
+  test(
     'compares only Git-visible source candidates against an explicit baseline',
     () async {
       createIndexedProject();

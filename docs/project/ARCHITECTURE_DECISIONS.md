@@ -63,3 +63,7 @@ complete inventories on both sides.
 Opt-in Git observation uses source baseline version 2. An
 exact clean recorded revision describes observed scoped Git state. Ignored
 inputs and changes between observations remain outside that evidence.
+
+Incremental refresh previews label carried hashes separately from current
+observations. Changed dependency or configuration inputs require broader
+refresh evidence before a proposal can be persisted.
