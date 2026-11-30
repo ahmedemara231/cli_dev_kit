@@ -48,6 +48,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `feature export SCOPE NAME [--max-bytes N] [--include-decisions]` | Write a portable, scoped handoff to stdout. |
 | `core discover\|validate`, `core find SYMBOL` | Resolve local declarations and configured infrastructure roles. |
 | `architecture discover` | Report local architecture observations and unresolved evidence. |
+| `index --changed-only` | Fingerprint changed Dart files in configured roots and report removed paths. |
 | `core index ID`, `core snapshots`, `core diff OLD NEW` | Save and compare immutable local core snapshots. |
 | `core graph`, `graph --all`, `graph --cycles` | Inspect dependencies and cycles within configured resolved libraries. |
 | `impact SYMBOL` | Report potential direct and indirect library importers of a resolved declaration. |
@@ -84,6 +85,11 @@ Add `--include-graph` to `core diff OLD NEW` to compare captured library nodes,
 source membership, imports, and exports alongside the contract diff. Indexed
 and outside-scope edges have separate deltas. Differences in capture scope or
 analysis findings yield partial graph evidence.
+
+The changed-only index inventory uses staged, unstaged, and untracked Git
+paths. It reads current worktree bytes, up to 128 candidates and 1 MiB per
+file. It reports unsafe paths and candidates above either bound without
+updating a stored index.
 
 ## No-AI Flutter workflow
 

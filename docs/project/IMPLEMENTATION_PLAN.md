@@ -151,7 +151,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-005p | C13.6, T-005k, T-005o | Compare exact captured library graphs on request within the snapshot diff command. Verify deterministic node, source membership and import and export deltas, captured scope and findings gaps, legacy compatibility, and unchanged contract diff output. Complete when snapshot and CLI regressions and Dart gates pass. | Local verified |
 
-| T-005q | C13.7, T-005d, T-005p | Implement the read-only changed-only index inventory through the normal CLI. Verify bounded exact content fingerprints for existing scoped Dart files, removed paths, ignored and out-of-scope paths, unsafe or unreadable inputs, and stable deterministic output. Complete when Git CLI and Dart gates pass. | Queued |
+| T-005q | C13.7, T-005d, T-005p | Implement the read-only changed-only index inventory through the normal CLI. Verify bounded exact content fingerprints for existing scoped Dart files, removed paths, ignored and out-of-scope paths, unsafe or unreadable inputs, and stable deterministic output. Complete when Git CLI and Dart gates pass. | Local verified |
+
+| T-005r | C13.8, T-005q, T-005l | Include Git-visible project dependency and analysis configuration inputs in changed-only inventory. Verify config-only changes, deletions, independence from Dart coverage, exact scoped paths, and ignored tooling-input limits. Complete when Git CLI and Dart gates pass. | Queued |
 
 | T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
 | T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |

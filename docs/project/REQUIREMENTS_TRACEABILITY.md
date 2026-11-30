@@ -165,4 +165,5 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C17.12 | §§25, 29 | `dependency_impact.dart`, `cli.dart` and `dependency_git_impact_cli_test.dart` verify exact current source membership, qualified identity, empty indexed coverage, and compatibility with the historical report. |
 | C13.5 | §§25, 66 | `core_snapshots.dart`, `cli.dart`, `core_snapshots_test.dart` and `dependency_committed_impact_cli_test.dart` verify read-only current Git observations against captured provenance. |
 | C13.6 | §§25, 29 | `core_snapshots.dart`, `core_snapshots_test.dart` and `cli_workflow_test.dart` verify stable graph deltas, coverage and compatibility with contract-only comparisons. |
-| C13.7 | §§25, 62, 66 | T-005q is queued for bounded changed-only indexing evidence. |
+| C13.7 | §§25, 62, 66 | `source_fingerprints.dart`, `cli.dart` and `dependency_git_impact_cli_test.dart` verify bounded current-byte fingerprints and removed Git paths. |
+| C13.8 | §§25, 66 | T-005r is queued for dependency and configuration invalidation from exact Git-visible paths. |

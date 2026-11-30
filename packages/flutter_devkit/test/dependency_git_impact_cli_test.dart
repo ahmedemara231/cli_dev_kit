@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -86,7 +88,8 @@ void main() {
     final report = jsonDecode(result.stdout as String) as Map<String, dynamic>;
     expect(result.exitCode, expected, reason: report.toString());
     expect(report['exit_code'], expected);
-    if (command.contains('--include-declarations')) {
+    if (command.contains('--include-declarations') ||
+        command.first == 'index') {
       expect(report.toString(), isNot(contains(root.path)));
     }
     return report['data'] as Map<String, dynamic>;
@@ -104,6 +107,16 @@ void main() {
     if (baseSnapshot != null) ...['--base-snapshot', baseSnapshot],
     if (includeDeclarations) '--include-declarations',
   ]);
+
+  Future<Map<String, dynamic>> changedIndex(int expected) =>
+      cli(expected, ['index', '--changed-only']);
+
+  Map<String, Object?> fingerprinted(String path, List<int> bytes) => {
+    'path': path,
+    'status': 'fingerprinted',
+    'sha256': sha256.convert(bytes).toString(),
+    'bytes': bytes.length,
+  };
 
   Map<String, dynamic> declarationEvidence(
     Map<String, dynamic> report,
@@ -182,6 +195,165 @@ Future<Working> create() async => Working();
       "import 'direct.dart';\nObject show() => create();\n",
     );
   }
+
+  test(
+    'fingerprints exact current Git bytes only within scoped Dart paths',
+    () async {
+      createIndexedProject();
+      File(absolute('.gitignore')).writeAsStringSync(
+        '$project/lib/core/ignored.dart\n',
+        mode: FileMode.append,
+      );
+      const sibling = 'packages/other/lib/core/base.dart';
+      write(sibling, 'class Outside {}\n');
+      write('$project/lib/core/old.dart', 'class Moved {}\n');
+      write('$project/lib/core/deleted.dart', 'class Removed {}\n');
+      commitBaseline();
+      final clean = await changedIndex(0);
+      expect(clean['status'], 'clean');
+      expect(clean['paths'], isEmpty);
+
+      const sourceMarker = 'unshared_source_content';
+      final modelBytes = utf8.encode(
+        "class Base {}\r\n// café $sourceMarker\r\n",
+      );
+      final renameBytes = utf8.encode('class Moved {}\n// current rename\n');
+      const newBytes = [0xff, 0x00, 0x0d, 0x0a];
+      final model = write('$project/lib/core/base.dart', 'class Staged {}\n');
+      git(['add', '$project/lib/core/base.dart']);
+      model.writeAsBytesSync(modelBytes);
+      git([
+        'mv',
+        '$project/lib/core/old.dart',
+        '$project/lib/core/renamed.dart',
+      ]);
+      final renamed = File(absolute('$project/lib/core/renamed.dart'))
+        ..writeAsBytesSync(renameBytes);
+      final untracked = write('$project/lib/core/untracked.dart', '')
+        ..writeAsBytesSync(newBytes);
+      File(absolute('$project/lib/core/deleted.dart')).deleteSync();
+      write(sibling, 'class OutsideChanged {}\n');
+      write('$project/lib/core/ignored.dart', 'class Ignored {}\n');
+      write('$project/lib/core/notes.txt', 'Non-Dart file\n');
+      write('$project/lib/core_extra/other.dart', 'class Adjacent {}\n');
+      write('$project/test/support.dart', 'class Support {}\n');
+      File(absolute('$project/devkit.yaml')).writeAsStringSync(
+        '# Configuration-only change\n',
+        mode: FileMode.append,
+      );
+
+      Set<String> projectEntries() =>
+          Directory(absolute(project))
+              .listSync(recursive: true, followLinks: false)
+              .map((entry) => entry.path)
+              .toSet();
+      final entriesBefore = projectEntries();
+      final head = git(['rev-parse', 'HEAD']);
+      final index = File(absolute('.git/index'));
+      final indexBefore = index.readAsBytesSync();
+      final report = await changedIndex(0);
+      expect(report['status'], 'available');
+      expect(report['roots'], ['lib/core']);
+      expect(
+        report['change_set'],
+        allOf(
+          containsPair('source', 'git_worktree'),
+          containsPair('status', 'available'),
+        ),
+      );
+      expect(report['limits'], {
+        'max_files': 128,
+        'max_bytes_per_file': 1024 * 1024,
+      });
+      expect(report['limitations'], isNotEmpty);
+      expect(report['paths'], [
+        fingerprinted('lib/core/base.dart', modelBytes),
+        {'path': 'lib/core/deleted.dart', 'status': 'removed'},
+        {'path': 'lib/core/old.dart', 'status': 'removed'},
+        fingerprinted('lib/core/renamed.dart', renameBytes),
+        fingerprinted('lib/core/untracked.dart', newBytes),
+      ]);
+      expect(report.toString(), isNot(contains(sourceMarker)));
+      expect(await changedIndex(0), report);
+      expect(model.readAsBytesSync(), modelBytes);
+      expect(renamed.readAsBytesSync(), renameBytes);
+      expect(untracked.readAsBytesSync(), newBytes);
+      expect(projectEntries(), entriesBefore);
+      expect(index.readAsBytesSync(), indexBefore);
+      expect(git(['rev-parse', 'HEAD']), head);
+      await cli(2, ['index', '--changed-only', 'unexpected']);
+    },
+    skip: gitAvailable ? false : 'Git is unavailable.',
+  );
+
+  test(
+    'allows an exact 1 MiB source and reports an oversized neighbor',
+    () async {
+      createIndexedProject();
+      commitBaseline();
+      const limit = 1024 * 1024;
+      final atLimit = Uint8List(limit)..last = 255;
+      write('$project/lib/core/at_limit.dart', '').writeAsBytesSync(atLimit);
+      write(
+        '$project/lib/core/oversized.dart',
+        '',
+      ).writeAsBytesSync(Uint8List(limit + 1));
+
+      final report = await changedIndex(4);
+      expect(report['status'], 'partial');
+      expect(report['paths'], [
+        fingerprinted('lib/core/at_limit.dart', atLimit),
+        {'path': 'lib/core/oversized.dart', 'status': 'oversized'},
+      ]);
+    },
+    skip: gitAvailable ? false : 'Git is unavailable.',
+  );
+
+  test('limits current candidate reads in deterministic path order', () async {
+    createIndexedProject();
+    const removed = 'lib/core/a_removed.dart';
+    write('$project/$removed', 'class Removed {}\n');
+    commitBaseline();
+    File(absolute('$project/$removed')).deleteSync();
+    const contents = '// Indexed bytes\n';
+    final bytes = utf8.encode(contents);
+    String path(int row) =>
+        'lib/core/file_${row.toString().padLeft(3, '0')}.dart';
+    for (var row = 129; row >= 0; row--) {
+      write('$project/${path(row)}', contents);
+    }
+
+    final report = await changedIndex(4);
+    expect(report['status'], 'partial');
+    expect(report['paths'], [
+      {'path': removed, 'status': 'removed'},
+      for (var row = 0; row < 128; row++) fingerprinted(path(row), bytes),
+      for (var row = 128; row < 130; row++)
+        {'path': path(row), 'status': 'budget_exceeded'},
+    ]);
+  }, skip: gitAvailable ? false : 'Git is unavailable.');
+
+  test('reports a scoped Dart symlink without reading its target', () async {
+    createIndexedProject();
+    commitBaseline();
+    final target = write('packages/other/target.dart', 'class Outside {}\n');
+    const linkPath = 'lib/core/link.dart';
+    final link = Link(absolute('$project/$linkPath'));
+    try {
+      link.createSync(target.path);
+    } on FileSystemException {
+      markTestSkipped('Creating symlinks is unavailable on this host.');
+      return;
+    }
+
+    final report = await changedIndex(4);
+    expect(report['status'], 'partial');
+    expect(report['paths'], [
+      {'path': linkPath, 'status': 'unsafe'},
+    ]);
+    expect(link.targetSync(), target.path);
+    expect(target.readAsStringSync(), 'class Outside {}\n');
+  }, skip: gitAvailable ? false : 'Git is unavailable.');
 
   test('reports indexed staged, unstaged and untracked library impact in a nested project', () async {
     createIndexedProject();
@@ -570,6 +742,11 @@ TestSupport createSupport() => TestSupport();
     );
     expect(evidence['status'], 'unavailable');
     expect(evidence['sources'], isEmpty);
+
+    createIndexedProject();
+    final index = await changedIndex(4);
+    expect(index['status'], 'unavailable');
+    expect(index['paths'], isEmpty);
   });
 }
 

@@ -854,10 +854,16 @@ capabilities:
     requirement: Report bounded content fingerprints and removal evidence for configured Dart sources
       on exact local Git changed paths for incremental refresh.
     specification_section: 25
+    status: verified
+  - id: C13.8
+    requirement: Report exact observed dependency and configuration inputs that can invalidate scoped
+      Dart indexing, including changes with no Dart source candidates.
+    specification_section: 25
     status: not_started
   acceptance_criteria:
   - Incrementally index resolved project entities with staleness, provenance and query support.
   implementation_paths:
+  - packages/flutter_devkit/lib/src/source_fingerprints.dart
   - packages/flutter_devkit/lib/src/core_snapshots.dart
   - packages/flutter_devkit/lib/src/infrastructure.dart
   - packages/flutter_devkit/lib/src/dependency_graph.dart
@@ -867,10 +873,12 @@ capabilities:
   - core graph --snapshot ID
   - core graph --snapshot ID --check-current
   - core diff OLD NEW --include-graph
+  - index --changed-only
   tests:
   - packages/flutter_devkit/test/core_snapshots_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
   - packages/flutter_devkit/test/dependency_committed_impact_cli_test.dart
+  - packages/flutter_devkit/test/dependency_git_impact_cli_test.dart
   verification:
     status: partial
     evidence:
@@ -878,16 +886,19 @@ capabilities:
     - T-005l/Graph snapshot Git provenance
     - T-005o/Snapshot current Git check
     - T-005p/Captured graph comparison
-    source_revision: T-005p
+    - T-005q/Changed-source fingerprints
+    source_revision: T-005q
   limitations:
   - Graph snapshots cover configured resolved units and observed local Git state. Incremental invalidation,
     tooling-input freshness and application-wide project entity queries remain open.
   - A matching observed Git revision and clean scope leave ignored files, analyzer inputs and graph
     freshness unverified.
+  - Changed-only fingerprints cover Git-visible Dart candidates in configured roots and bounded worktree
+    bytes. Persisted incremental indexes, dependency invalidation and non-Git or ignored sources remain open.
   blockers: []
   remaining_tasks:
   - Incrementally index resolved project entities with staleness, provenance and query support.
-  next_action: Report bounded source fingerprints for changed-only index refresh candidates.
+  next_action: Report Git-visible dependency and configuration changes as explicit invalidation signals.
 - id: C14
   name: Smart Context
   specification_refs:

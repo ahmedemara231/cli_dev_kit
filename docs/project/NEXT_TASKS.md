@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005q, C13.7 (phase 4).** Add read-only `index --changed-only` evidence for incremental refresh. Use exact local Git paths in configured Dart scope, bounded fingerprints for current files and explicit removal, unsafe and unavailable evidence. Preserve source files and Git state.
+1. **T-005r, C13.8 (phase 4).** Add explicit changed-only dependency and analysis configuration invalidation. Use exact Git-visible project-level configuration paths. Verify changes with no Dart sources, removed inputs, ignored tooling-input limits, and stable existing source fingerprint evidence.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 
