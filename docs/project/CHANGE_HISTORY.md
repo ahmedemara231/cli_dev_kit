@@ -8,3 +8,4 @@
 | T-001b | `87adcf6` | Generate analyzer-clean nullable JSON map entries while preserving optional omission and false values. |
 | T-002a | `ca392d5` | Add active and exact installed profile validation through the CLI and Dart service. |
 | T-004a | `5ecbcdf` | Compare inherited OpenAPI parameters only where operations actually use them. |
+| T-001c | `d746879` | Record successful Windows, macOS and Linux Dart checks plus Flutter analysis, widget tests and Web build. |

@@ -1445,6 +1445,10 @@ capabilities:
     requirement: Report upstream and local divergence beside scoped worktree changes.
     specification_section: 66
     status: verified
+  - id: C36.5
+    requirement: Verify change inventory and upstream reporting on Linux, macOS and Windows with actual Git fixtures.
+    specification_section: 89
+    status: verified
   acceptance_criteria:
   - Track staged, unstaged and untracked work and recover only operation-owned changes.
   implementation_paths:
@@ -1462,8 +1466,10 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    evidence: [T-001/Git-inventory]
-    source_revision: T-001 checkpoint
+    evidence:
+    - T-001/Git-inventory
+    - T-001c/CI-matrix
+    source_revision: T-001c checkpoint
   limitations:
   - Git inventory is read-only and uses local upstream refs. Executable Git filters defer inventory.
   - Owned change checkpoints, journals and conflict-aware recovery remain pending.
@@ -3105,6 +3111,11 @@ capabilities:
       Dart.
     specification_section: 35
     status: implemented_unverified
+  - id: E25.5
+    requirement: Verify generated primitive schema form submission and optional value omission in Flutter widget
+      tests and a Web build.
+    specification_section: 35
+    status: verified
   acceptance_criteria:
   - Generate and verify forms from authoritative schema with validation, safe submission and state feedback.
   implementation_paths:
@@ -3122,14 +3133,15 @@ capabilities:
     status: partial
     evidence:
     - T-001b/Form-generator
-    source_revision: T-001b checkpoint
+    - T-001c/CI-matrix
+    source_revision: T-001c checkpoint
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Targeted Dart checks passed at T-001b. Full Flutter widget and Web integration checks require T-001c.
   blockers: []
   remaining_tasks:
   - Generate and verify forms from authoritative schema with validation, safe submission and state feedback.
-  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+  next_action: Expand the supported request schema and profile-specific form bindings with actual behavior tests.
 - id: E26
   name: Declarative Business Behaviors
   specification_refs:
