@@ -106,7 +106,8 @@ Commands
                                            Fingerprint Dart sources and compare saved baselines
   index plan-resolved-refresh REFRESH_ID GRAPH_ID
                                            Plan scoped reanalysis from saved evidence
-  index reanalyze REFRESH_ID GRAPH_ID       Analyze eligible affected sources
+  index reanalyze REFRESH_ID GRAPH_ID [--preview-graph]
+                                           Analyze affected sources and preview their graph
   core find SYMBOL                          Find contracts by exact symbol name
   core index ID [--include-graph]            Save a core snapshot with optional graph evidence
   core snapshots | diff OLD NEW [--include-graph]
@@ -908,13 +909,15 @@ final class DevKitCli {
           ResolvedRefreshPlan.build(project, refresh, graph),
           partialMessage: 'The resolved refresh plan needs broader evidence.',
         );
-      case ['reanalyze', final refresh, final graph]:
+      case ['reanalyze', final refresh, final graph] ||
+          ['reanalyze', final refresh, final graph, '--preview-graph']:
         return _indexResult(
           await ResolvedRefreshPlan.reanalyze(
             project,
             refresh,
             graph,
             () => _effectiveConfig(project),
+            previewGraph: arguments.length == 4,
           ),
           partialMessage: 'Some scoped reanalysis evidence is unavailable.',
         );
@@ -995,7 +998,7 @@ final class DevKitCli {
         );
       default:
         throw const FormatException(
-          'Usage: devkit index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed] | --rebuild [--snapshot ID] | refresh BASE [--snapshot ID] | inspect-refresh ID | plan-resolved-refresh REFRESH_ID GRAPH_ID | reanalyze REFRESH_ID GRAPH_ID',
+          'Usage: devkit index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed] | --rebuild [--snapshot ID] | refresh BASE [--snapshot ID] | inspect-refresh ID | plan-resolved-refresh REFRESH_ID GRAPH_ID | reanalyze REFRESH_ID GRAPH_ID [--preview-graph]',
         );
     }
   }

@@ -90,3 +90,10 @@ recorded file bytes and the absence of removed paths around analysis. It
 collects selected unit evidence and can load dependencies to resolve those
 units. Complete project-role resolution and ignored analyzer inputs require
 other evidence.
+
+An optional graph preview recombines unchanged captured units and selected
+resolved units, keyed by exact source and canonical library identity. Check
+the bounded refresh inventory bytes and retired paths around analysis. Carry
+the original dependency and conditional directive evidence for unselected files.
+A graph matched to a source baseline by scope and revision leaves ignored
+analyzer inputs and historical input-byte binding outside the observation.

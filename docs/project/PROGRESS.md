@@ -8,13 +8,13 @@ Phase 0 is captured by T-000. The existing package contains CLI and configuratio
 | Not started | 38 |
 | Verified complete | 0 |
 
-Capability completion is **0/88 (0%)**. T-005aj completed guarded scoped reanalysis in phase 4. Next is T-005ak, an incremental dependency graph preview. Unfinished earlier phases remain open. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified later slices.
+Capability completion is **0/88 (0%)**. T-005ak completed the incremental dependency graph preview in phase 4. Next is T-005al, guarded graph refresh records. Unfinished earlier phases remain open. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified later slices.
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 321 |
-| Implemented | 98 |
-| Verified | 98 |
+| Identified | 322 |
+| Implemented | 99 |
+| Verified | 99 |
 | Implemented, verification outstanding | 0 |
 | Partially implemented | 4 |
 | Remaining | 223 |
@@ -23,7 +23,7 @@ Capability completion is **0/88 (0%)**. T-005aj completed guarded scoped reanaly
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 98 actionable slices. Of these, 97 are completed within their documented scope and one is queued. There are no recorded active or blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 99 actionable slices. Of these, 98 are completed within their documented scope and one is queued. There are no recorded active or blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -216,3 +216,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-005ai.** A read-only resolved refresh plan validates the persisted refresh, exact source baseline and compatible clean graph. It maps changed and removed paths to known libraries and transitive import and export candidates. Incompatible evidence blocks the plan. New paths, unindexed files and partial graph scope leave broader analysis pending.
 
 **T-005aj.** Eligible resolved refresh plans can reanalyze affected Dart files, including dependent libraries and parts. The command checks matching configured roots, the current clean revision, expected removals and exact selected fingerprints around analysis. Partial or drifting inputs leave the graph merge pending.
+
+**T-005ak.** An opt-in graph preview combines guarded selected analysis with exact captured per-source units. It checks all recorded source fingerprints, removes retired units and their declarations, and distinguishes current and carried evidence. Full role inventory and ignored analyzer inputs remain open.

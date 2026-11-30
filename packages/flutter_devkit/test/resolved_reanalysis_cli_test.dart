@@ -11,15 +11,17 @@ void main() {
   const screen = 'lib/core/screen.dart';
   const state = 'lib/core/state.dart';
   const selected = [barrel, screen, state];
+  const graphRecord = '.devkit/registry/core/graph.json';
   const baseConfig = '''
 schema_version: 1
 profile: minimal
 infrastructure_roots: [lib/core]
 ''';
   const command = ['index', 'reanalyze', 'refresh', 'graph'];
+  const previewCommand = [...command, '--preview-graph'];
 
   test(
-    'reanalyzes only affected files at the observed clean revision',
+    'reanalyzes affected files and previews the merged graph at the clean revision',
     () async {
       final scratch = Directory.systemTemp.createTempSync('devkit-reanalysis-');
       addTearDown(() => scratch.deleteSync(recursive: true));
@@ -115,12 +117,25 @@ infrastructure_roots: [lib/core]
           ],
         }),
       );
-      const barrelText = "export 'state.dart';\n";
+      const barrelText = '''
+export 'state.dart'
+    if (devkit.fixture.export_alt) 'package:reanalysis_fixture/core/state.dart';
+''';
+      const originalCold = '''
+import 'dart:async' if (devkit.fixture.cold_alt) 'dart:collection';
+class Cold {}
+''';
       final barrelFile = write(barrel, barrelText);
-      final coldFile = write(cold, 'class Cold {}\n');
-      final retiredFile = write(retired, 'class Retired {}\n');
+      final coldFile = write(cold, originalCold);
+      final retiredFile = write(retired, '''
+import 'dart:math' if (devkit.fixture.retired_alt) 'dart:convert';
+class Retired {}
+''');
       write(screen, "import 'barrel.dart';\nclass Screen extends State {}\n");
-      final stateFile = write(state, 'class State {}\n');
+      final stateFile = write(state, '''
+import 'dart:convert' if (devkit.fixture.old_state_alt) 'dart:async';
+class State {}
+''');
       git(['init', '-q']);
       git(['config', 'user.email', 'fixture@example.invalid']);
       git(['config', 'user.name', 'Fixture']);
@@ -133,7 +148,10 @@ infrastructure_roots: [lib/core]
 
       await cli(['index', '--snapshot', 'base', '--include-git']);
       await cli(['index', '--rebuild', '--snapshot', 'graph']);
-      const revised = 'class State { int count = 0; }\n';
+      const revised = '''
+import 'dart:typed_data' if (devkit.fixture.new_state_alt) 'dart:collection';
+class State { int count = 0; }
+''';
       stateFile.writeAsStringSync(revised);
       retiredFile.deleteSync();
       git(['add', '-A']);
@@ -143,11 +161,85 @@ infrastructure_roots: [lib/core]
       final records = {
         for (final path in [
           '.devkit/registry/index/base.json',
-          '.devkit/registry/core/graph.json',
+          graphRecord,
           '.devkit/registry/index-refresh/refresh.json',
         ])
           path: file(path).readAsBytesSync(),
       };
+
+      final rebuilt = await cli(['core', 'graph']);
+      final preview = await cli(previewCommand);
+      expect(preview['mode'], 'resolved_graph_preview');
+      expect(preview['status'], 'available');
+      expect(preview['selected_paths'], selected);
+      expect(preview['blocked_reasons'], isEmpty);
+      final proposal = preview['proposal'] as Map;
+      expect(proposal['graph'], rebuilt);
+      expect(proposal['unit_evidence'], [
+        for (final source in [barrel, cold, screen, state])
+          {
+            'source': source,
+            'library_uri':
+                'package:reanalysis_fixture/${p.posix.relative(source, from: 'lib')}',
+            'evidence': source == cold ? 'carried' : 'resolved',
+          },
+      ]);
+      final directives = (rebuilt['conditional_directives'] as List)
+          .cast<Map>();
+      expect(directives.map((entry) => entry['source']), [barrel, cold, state]);
+      expect(directives.last['default_target'], 'dart:typed_data');
+      expect(directives.last['alternatives'], [
+        {
+          'condition': 'devkit.fixture.new_state_alt',
+          'target': 'dart:collection',
+          'has_comparison': false,
+        },
+      ]);
+
+      final legacyRecord =
+          jsonDecode(utf8.decode(records[graphRecord]!)) as Map;
+      expect(legacyRecord['schema_version'], 2);
+      final legacyReport = legacyRecord['report'] as Map;
+      expect(legacyReport.remove('conditional_directives'), hasLength(4));
+      write('.devkit/registry/core/legacy.json', jsonEncode(legacyRecord));
+      final unavailable = await cli([
+        'index',
+        'reanalyze',
+        'refresh',
+        'legacy',
+        '--preview-graph',
+      ], exitCode: 4);
+      expect(unavailable['status'], 'partial');
+      expect(
+        unavailable['blocked_reasons'],
+        contains('base_conditional_evidence_unavailable'),
+      );
+      expect(unavailable, isNot(contains('proposal')));
+
+      final duplicateRecord =
+          jsonDecode(utf8.decode(records[graphRecord]!)) as Map;
+      final savedGraph = duplicateRecord['graph'] as Map;
+      final units = (savedGraph['library_units'] as List).cast<Map>();
+      final coldUnit = units.singleWhere((row) => row['source'] == cold);
+      units.add({
+        ...coldUnit,
+        'library_uri': 'package:reanalysis_fixture/core/%63old.dart',
+      });
+      write(
+        '.devkit/registry/core/duplicate.json',
+        jsonEncode(duplicateRecord),
+      );
+      final duplicate = await cli([
+        'index',
+        'reanalyze',
+        'refresh',
+        'duplicate',
+        '--preview-graph',
+      ], exitCode: 4);
+      expect(duplicate['blocked_reasons'], [
+        'proposed_duplicate_unit_identity',
+      ]);
+      expect(duplicate, isNot(contains('proposal')));
 
       // This ignored source now fails analysis, and its old fingerprint no longer matches.
       const coldContent = 'class Cold {\n';
@@ -172,13 +264,26 @@ infrastructure_roots: [lib/core]
       });
       expect(analysis['finding_counts'], isEmpty);
 
-      Future<Map<String, dynamic>> expectBlocked(String reason) async {
-        final blocked = await cli(command, exitCode: 4);
+      Future<Map<String, dynamic>> expectBlocked(
+        String reason, {
+        List<String> arguments = command,
+      }) async {
+        final blocked = await cli(arguments, exitCode: 4);
         expect(blocked['status'], 'partial');
         expect(blocked['blocked_reasons'], contains(reason));
         expect(blocked, isNot(contains('analysis')));
         return blocked;
       }
+
+      final staleCarry = await expectBlocked(
+        'source_fingerprint_mismatch',
+        arguments: previewCommand,
+      );
+      expect(staleCarry['mode'], 'resolved_graph_preview');
+      expect(staleCarry['fingerprint_mismatches'], [
+        {'path': cold, 'status': 'changed'},
+      ]);
+      expect(staleCarry, isNot(contains('proposal')));
 
       config.writeAsStringSync(baseConfig.replaceFirst('[lib/core]', '[lib]'));
       expect(git(['status', '--porcelain']), isEmpty);
@@ -200,9 +305,21 @@ infrastructure_roots: [lib/core]
         {'path': barrel, 'status': 'changed'},
         {'path': retired, 'status': 'expected_removed'},
       ]);
+      expect(coldFile.readAsStringSync(), coldContent);
+      coldFile.writeAsStringSync(originalCold);
+      final stalePreview = await expectBlocked(
+        'source_fingerprint_mismatch',
+        arguments: previewCommand,
+      );
+      expect(stalePreview['mode'], 'resolved_graph_preview');
+      expect(
+        stalePreview['fingerprint_mismatches'],
+        stale['fingerprint_mismatches'],
+      );
+      expect(stalePreview, isNot(contains('proposal')));
       expect(git(['rev-parse', 'HEAD']), head);
       expect(stateFile.readAsStringSync(), revised);
-      expect(coldFile.readAsStringSync(), coldContent);
+      expect(coldFile.readAsStringSync(), originalCold);
       expect(barrelFile.readAsStringSync(), modifiedBarrel);
       expect(retiredFile.readAsStringSync(), restoredRetired);
       for (final entry in records.entries) {

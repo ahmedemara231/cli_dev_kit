@@ -62,6 +62,7 @@ final class CoreSnapshots {
   Map<String, Object?> graph(
     String id, {
     ({String status, String? head})? currentGit,
+    bool includeLibraryUnits = false,
   }) {
     final snapshot = _read(id);
     final graph = snapshot.graph;
@@ -75,6 +76,8 @@ final class CoreSnapshots {
           ? 'available'
           : 'partial',
       if (graph != null) ...graph,
+      if (includeLibraryUnits && snapshot.libraryUnits != null)
+        'library_units': snapshot.libraryUnits,
       if (graph == null) 'conditional_evidence': 'unavailable',
       if (currentGit != null)
         'git_comparison': _compareGraphGit(snapshot.git, currentGit),
@@ -371,6 +374,7 @@ final class _Snapshot {
     required this.sha256,
     required this.schemaVersion,
     required this.graph,
+    required this.libraryUnits,
     required this.git,
     required this.roots,
     required this.symbols,
@@ -382,6 +386,7 @@ final class _Snapshot {
   final String sha256;
   final int schemaVersion;
   final Map<String, Object?>? graph;
+  final List<_Row>? libraryUnits;
   final Map<String, Object?>? git;
   final List<String> roots;
   final Map<String, _Row> symbols;
@@ -523,6 +528,7 @@ _Snapshot _decode(List<int> bytes, String id) {
   final findings = _rows(report['findings'], 'findings');
   Map<String, Object?>? graph;
   Map<String, Object?>? git;
+  List<_Row>? libraryUnits;
   if (version == 2) {
     final graphData = decoded['graph'];
     if (graphData is! Map<String, Object?> ||
@@ -530,12 +536,13 @@ _Snapshot _decode(List<int> bytes, String id) {
       throw const FormatException('Invalid core snapshot dependency graph.');
     }
     if (graphData.containsKey('git')) git = _graphGit(graphData['git']);
+    libraryUnits = _graphUnits(graphData['library_units']);
     final hasDirectives = report.containsKey('conditional_directives');
     graph = {
       ...DependencyGraph.fromInfrastructure({
         'roots': roots,
         'findings': findings,
-        'library_units': _graphUnits(graphData['library_units']),
+        'library_units': libraryUnits,
         if (hasDirectives)
           'conditional_directives': report['conditional_directives'],
       }),
@@ -548,6 +555,7 @@ _Snapshot _decode(List<int> bytes, String id) {
     sha256: sha256.convert(bytes).toString(),
     schemaVersion: version,
     graph: graph,
+    libraryUnits: libraryUnits,
     git: git,
     roots: roots,
     symbols: symbols,

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'core_snapshots.dart';
+import 'dependency_graph.dart';
 import 'dependency_impact.dart';
 import 'infrastructure.dart';
 import 'maintenance.dart';
@@ -10,7 +11,7 @@ import 'source_fingerprints.dart';
 import 'source_snapshots.dart';
 
 typedef _Row = Map<String, Object?>;
-typedef _PlanEvidence = ({_Row report, Map<String, _Row> paths});
+typedef _PlanEvidence = ({_Row report, Map<String, _Row> paths, _Row graph});
 
 /// Plans scoped reanalysis from immutable historical index evidence.
 final class ResolvedRefreshPlan {
@@ -24,19 +25,29 @@ final class ResolvedRefreshPlan {
     Project project,
     String refreshId,
     String graphId,
-    Map<String, dynamic> Function() loadConfig,
-  ) async {
-    final evidence = _build(project, refreshId, graphId);
+    Map<String, dynamic> Function() loadConfig, {
+    bool previewGraph = false,
+  }) async {
+    final evidence = _build(
+      project,
+      refreshId,
+      graphId,
+      includeLibraryUnits: previewGraph,
+    );
     final plan = evidence.report;
     final result = <String, Object?>{
       'status': 'partial',
-      'mode': 'resolved_reanalysis',
+      'mode': previewGraph ? 'resolved_graph_preview' : 'resolved_reanalysis',
       'plan': plan,
       'selected_paths': const <String>[],
       'limitations': [
         'Analysis describes selected current source paths. Dependencies needed by the resolver may also be read.',
-        'Unselected files and ignored analyzer inputs have separate coverage requirements.',
-        'Producing a merged resolved graph requires a separate step.',
+        if (previewGraph)
+          'The preview checks scoped source bytes and carries unselected units from the exact base snapshot. Ignored analyzer inputs require separate evidence.'
+        else ...[
+          'Unselected files and ignored analyzer inputs have separate coverage requirements.',
+          'Producing a merged resolved graph requires a separate step.',
+        ],
       ],
     };
     if (plan['status'] != 'available') {
@@ -48,6 +59,7 @@ final class ResolvedRefreshPlan {
 
     final roots = (plan['roots'] as List).cast<String>();
     final selected = _analysisPaths(plan);
+    final checked = previewGraph ? evidence.paths.keys.toSet() : selected;
     final removed = (plan['removed_paths'] as List).cast<String>();
     final maintenance = MaintenanceService(project);
     final fingerprints = SourceFingerprints(project);
@@ -69,7 +81,7 @@ final class ResolvedRefreshPlan {
     }
     final initialMismatches = _fingerprintMismatches(
       fingerprints,
-      selected,
+      checked,
       removed,
       evidence.paths,
     );
@@ -100,7 +112,7 @@ final class ResolvedRefreshPlan {
     }
     final finalMismatches = _fingerprintMismatches(
       fingerprints,
-      selected,
+      checked,
       removed,
       evidence.paths,
     );
@@ -126,7 +138,7 @@ final class ResolvedRefreshPlan {
     final counts = {...summary['counts'] as Map<String, int>}..remove('roles');
     final complete =
         summary['status'] == 'available' && resolved.containsAll(selected);
-    return {
+    final analyzed = <String, Object?>{
       ...result,
       'status': complete ? 'available' : 'partial',
       'blocked_reasons': [if (!complete) 'scoped_analysis_partial'],
@@ -136,19 +148,108 @@ final class ResolvedRefreshPlan {
         'finding_counts': summary['finding_counts'],
       },
     };
+    if (!previewGraph || !complete) return analyzed;
+    return {
+      ...analyzed,
+      ..._graphPreview(evidence, discovery, {...selected, ...removed}),
+    };
+  }
+
+  static _Row _graphPreview(
+    _PlanEvidence evidence,
+    _Row discovery,
+    Set<String> replaced,
+  ) {
+    final baseGraph = evidence.graph;
+    ({_Row row, String source, String library, String evidence}) unit(
+      _Row row,
+      String origin,
+    ) => (
+      row: row,
+      source: row['source'] as String,
+      library: scopedLibraryIdentity(row['library_uri']),
+      evidence: origin,
+    );
+    final units = [
+      for (final row in (baseGraph['library_units'] as List).cast<_Row>())
+        if (!replaced.contains(row['source'])) unit(row, 'carried'),
+      for (final row in (discovery['library_units'] as List).cast<_Row>())
+        unit(row, 'resolved'),
+    ];
+    if (baseGraph['conditional_evidence'] != 'captured' &&
+        units.any((entry) => entry.evidence == 'carried')) {
+      return {
+        'status': 'partial',
+        'blocked_reasons': ['base_conditional_evidence_unavailable'],
+      };
+    }
+    final identities = {
+      for (final entry in units) (entry.source, entry.library),
+    };
+    if (identities.length != units.length) {
+      return {
+        'status': 'partial',
+        'blocked_reasons': ['proposed_duplicate_unit_identity'],
+      };
+    }
+    final sources = {for (final entry in units) entry.source};
+    if (sources.length != evidence.paths.length ||
+        !sources.containsAll(evidence.paths.keys)) {
+      return {
+        'status': 'partial',
+        'blocked_reasons': ['proposed_membership_mismatch'],
+      };
+    }
+    final directives = [
+      for (final row
+          in (baseGraph['conditional_directives'] as List).cast<_Row>())
+        if (!replaced.contains(row['source'])) row,
+      ...(discovery['conditional_directives'] as List).cast<_Row>(),
+    ];
+    if (directives.any((row) => !sources.contains(row['source']))) {
+      return {
+        'status': 'partial',
+        'blocked_reasons': ['proposed_directive_membership_mismatch'],
+      };
+    }
+
+    units.sort((a, b) {
+      final source = a.source.compareTo(b.source);
+      return source == 0 ? a.library.compareTo(b.library) : source;
+    });
+    final graph = DependencyGraph.fromInfrastructure({
+      'roots': discovery['roots'],
+      'findings': discovery['findings'],
+      'library_units': [for (final entry in units) entry.row],
+      'conditional_directives': directives,
+    });
+    return {
+      'proposal': {
+        'graph': graph,
+        'unit_evidence': [
+          for (final entry in units)
+            {
+              'source': entry.source,
+              'library_uri': entry.library,
+              'evidence': entry.evidence,
+            },
+        ],
+      },
+    };
   }
 
   static _PlanEvidence _build(
     Project project,
     String refreshId,
-    String graphId,
-  ) {
+    String graphId, {
+    bool includeLibraryUnits = false,
+  }) {
     final sources = SourceSnapshots(project);
     final refresh = sources.inspectRefresh(refreshId);
     final recordedBase = refresh['base_snapshot'] as _Row;
     final base = sources.inspect(recordedBase['id'] as String);
     final baseSnapshot = base['snapshot'] as _Row;
-    final graph = _readGraph(project, graphId);
+    final graph = _readGraph(project, graphId, includeLibraryUnits);
     final graphSnapshot = graph['snapshot'] as _Row;
     final baseHead = recordedBase['head'];
     final roots = (refresh['roots'] as List).cast<String>();
@@ -182,8 +283,11 @@ final class ResolvedRefreshPlan {
         'This read-only plan leaves the refreshed graph pending.',
       ],
     };
-    _PlanEvidence unavailable() =>
-        (report: {...report, 'status': 'unavailable'}, paths: const {});
+    _PlanEvidence unavailable() => (
+      report: {...report, 'status': 'unavailable'},
+      paths: const {},
+      graph: graph,
+    );
     if (blocked.isNotEmpty) return unavailable();
 
     final before = _paths(base);
@@ -257,6 +361,7 @@ final class ResolvedRefreshPlan {
         'transitive_dependents': impact['transitive'],
       },
       paths: after,
+      graph: graph,
     );
   }
 
@@ -323,9 +428,10 @@ final class ResolvedRefreshPlan {
     }
   }
 
-  static _Row _readGraph(Project project, String id) {
+  static _Row _readGraph(Project project, String id, bool includeLibraryUnits) {
     try {
-      return CoreSnapshots(project).graph(id);
+      return CoreSnapshots(project)
+          .graph(id, includeLibraryUnits: includeLibraryUnits);
     } on FormatException {
       throw const FormatException(
         'Expected an existing, valid base graph snapshot.',

@@ -15,7 +15,7 @@ final class DependencyGraph {
       'roots',
     ).map(_relativePath).toSet().toList()..sort();
     for (final unit in _rows(report, hasUnits ? 'library_units' : 'symbols')) {
-      final id = _libraryId(unit['library_uri']);
+      final id = scopedLibraryIdentity(unit['library_uri']);
       final library = libraries.putIfAbsent(
         id,
         () => (sources: <String>{}, imports: <String>{}, exports: <String>{}),
@@ -25,10 +25,13 @@ final class DependencyGraph {
         stringList(
           unit['library_dependencies'],
           'library_dependencies',
-        ).map(_libraryId),
+        ).map(scopedLibraryIdentity),
       );
       library.exports.addAll(
-        stringList(unit['library_exports'], 'library_exports').map(_libraryId),
+        stringList(
+          unit['library_exports'],
+          'library_exports',
+        ).map(scopedLibraryIdentity),
       );
     }
 
@@ -172,7 +175,7 @@ Map<String, Object?> _conditionalAlternative(Map<String, Object?> alternative) {
 
 String? _declaredTarget(Object? value) {
   if (value == null) return null;
-  final id = _libraryId(value);
+  final id = scopedLibraryIdentity(value);
   if (!id.startsWith('project:') &&
       Uri.parse(id).pathSegments
           .any((segment) => segment == '.' || segment == '..')) {
@@ -195,7 +198,7 @@ String _relativePath(Object? value) {
   throw const FormatException('Expected project-relative core evidence.');
 }
 
-String _libraryId(Object? value) {
+String scopedLibraryIdentity(Object? value) {
   if (value is String) {
     if (value.startsWith('project:')) {
       _relativePath(value.substring('project:'.length));

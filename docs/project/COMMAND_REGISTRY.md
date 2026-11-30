@@ -109,4 +109,4 @@ Requested commands and flags absent from the current supported grammar remain tr
 
 - `index plan-resolved-refresh REFRESH_ID GRAPH_ID` reports known affected libraries and import or export dependents from a persisted source refresh and compatible base graph. Partial or incompatible evidence produces exit 4.
 
-- `index reanalyze REFRESH_ID GRAPH_ID` resolves selected affected Dart files from an eligible plan. It checks exact current Git and fingerprint evidence around analysis and returns compact file and declaration counts.
+- `index reanalyze REFRESH_ID GRAPH_ID [--preview-graph]` resolves selected affected Dart files from an eligible plan. The optional graph preview checks all recorded source fingerprints, retains per-unit provenance and removes retired evidence.

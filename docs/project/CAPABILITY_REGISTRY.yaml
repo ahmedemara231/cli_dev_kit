@@ -954,6 +954,11 @@ capabilities:
     requirement: Preview an incremental dependency graph from guarded reanalysis and exact carried
       base units with separate provenance and explicit coverage limits.
     specification_section: 25
+    status: verified
+  - id: C13.28
+    requirement: Persist eligible incremental dependency graph results through guarded creation
+      and inspect bounded exact records independently of current source and configuration.
+    specification_section: 25
     status: not_started
   acceptance_criteria:
   - Incrementally index resolved project entities with staleness, provenance and query support.
@@ -988,7 +993,7 @@ capabilities:
   - index refresh BASE --snapshot ID
   - index inspect-refresh ID
   - index plan-resolved-refresh REFRESH_ID GRAPH_ID
-  - index reanalyze REFRESH_ID GRAPH_ID
+  - index reanalyze REFRESH_ID GRAPH_ID [--preview-graph]
   - inspect project
   - inspect feature NAME_OR_SCOPE/NAME
   - inspect symbol NAME_OR_ID
@@ -1034,7 +1039,8 @@ capabilities:
     - T-005ah/Exact resolved file evidence
     - T-005ai/Resolved refresh planning
     - T-005aj/Guarded scoped reanalysis
-    source_revision: T-005aj
+    - T-005ak/Incremental dependency graph preview
+    source_revision: T-005ak
   limitations:
   - Graph snapshots cover configured resolved units and observed local Git state. Incremental invalidation,
     tooling-input freshness and application-wide project entity queries remain open.
@@ -1046,7 +1052,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Incrementally index resolved project entities with staleness, provenance and query support.
-  next_action: Preview an incremental dependency graph using guarded selected analysis and carried base units.
+  next_action: Persist and inspect eligible incremental dependency graph evidence.
 - id: C14
   name: Smart Context
   specification_refs:

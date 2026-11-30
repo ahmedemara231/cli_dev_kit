@@ -185,4 +185,5 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C13.24 | §§25, 62 | T-005ah adds exact compact file inspection in `project_inspection.dart`, `core_snapshots.dart` and the CLI. File inspection tests cover part and declaration-free membership, scoped missing and partial cases, safe path rejection and read-only historical lookup. |
 | C13.25 | §§25, 29, 62 | T-005ai adds a persisted-evidence refresh plan in `resolved_refresh_plan.dart`, reused graph traversal and the normal CLI. Tests verify exact input compatibility, known dependency candidates, incomplete coverage and read-only historical operation. |
 | C13.26 | §§25, 29, 62 | T-005aj adds scoped analyzer discovery and guarded reanalysis through `infrastructure.dart`, `resolved_refresh_plan.dart` and the CLI. Service and CLI tests verify selected paths, findings and worktree and fingerprint guards. |
-| C13.27 | §§25, 29, 62 | T-005ak is queued for a guarded incremental dependency graph preview. |
+| C13.27 | §§25, 29, 62 | T-005ak adds an incremental graph preview to the resolved refresh service. The real Git CLI fixture verifies parity with a full rebuild, conditional and removed evidence, legacy gaps, carried drift and identity conflicts. |
+| C13.28 | §§25, 29, 62 | T-005al is queued for guarded graph refresh records. |
