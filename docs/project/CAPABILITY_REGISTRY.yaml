@@ -914,12 +914,18 @@ capabilities:
     requirement: Query compact recorded feature evidence by exact name or scoped identity and report
       ambiguous or incomplete catalog coverage.
     specification_section: 25
+    status: verified
+  - id: C13.20
+    requirement: Rebuild configured resolved index evidence explicitly, with scoped coverage and guarded
+      persistence using the existing resolved snapshot format.
+    specification_section: 25
     status: not_started
   acceptance_criteria:
   - Incrementally index resolved project entities with staleness, provenance and query support.
   implementation_paths:
   - packages/flutter_devkit/lib/src/source_fingerprints.dart
   - packages/flutter_devkit/lib/src/project_inspection.dart
+  - packages/flutter_devkit/lib/src/features.dart
   - packages/flutter_devkit/lib/src/resolved_symbols.dart
   - packages/flutter_devkit/lib/src/source_snapshots.dart
   - packages/flutter_devkit/lib/src/git_provenance.dart
@@ -944,6 +950,7 @@ capabilities:
   - index refresh BASE --snapshot ID
   - index inspect-refresh ID
   - inspect project
+  - inspect feature NAME_OR_SCOPE/NAME
   - inspect symbol NAME_OR_ID
   - inspect class NAME_OR_ID
   tests:
@@ -970,7 +977,8 @@ capabilities:
     - T-005z/Guarded source refresh records
     - T-005aa/Compact resolved project inspection
     - T-005ab/Compact symbol and class queries
-    source_revision: T-005ab
+    - T-005ac/Compact feature catalog inspection
+    source_revision: T-005ac
   limitations:
   - Graph snapshots cover configured resolved units and observed local Git state. Incremental invalidation,
     tooling-input freshness and application-wide project entity queries remain open.
@@ -982,7 +990,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Incrementally index resolved project entities with staleness, provenance and query support.
-  next_action: Query compact exact feature evidence from the existing feature specification catalog.
+  next_action: Route explicit resolved rebuilds through the existing guarded core graph snapshot format.
 - id: C14
   name: Smart Context
   specification_refs:

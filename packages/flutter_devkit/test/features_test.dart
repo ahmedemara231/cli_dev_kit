@@ -26,6 +26,23 @@ void main() {
 
   tearDown(() => root.deleteSync(recursive: true));
 
+  test(
+    'reports partial lookup when the feature catalog scan is bounded',
+    () async {
+      final source = write('.devkit/features/catalog/properties.yaml', _spec);
+      for (var i = 0; i < 4095; i++) {
+        File(p.join(source.parent.path, 'unrelated_$i.txt')).createSync();
+      }
+      final report = await features.lookup('catalog/properties');
+      expect(report['status'], 'partial');
+      expect((report['coverage'] as Map)['finding_counts'], {
+        'entry_budget_exceeded': 1,
+      });
+      expect(report['candidates'], isEmpty);
+      expect(source.readAsStringSync(), _spec);
+    },
+  );
+
   test('imports validated requirements without treating them as evidence', () {
     write('incoming/properties.yaml', _spec);
     final plan = features.importSpec('incoming/properties.yaml');

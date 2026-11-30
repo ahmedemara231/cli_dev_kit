@@ -86,6 +86,144 @@ final class FeatureService {
     return {...spec.data, ...spec.summary};
   }
 
+  /// Finds compact recorded evidence for an exact name or scoped identity.
+  Future<Map<String, Object?>> lookup(String query) async {
+    final parts = query.split('/');
+    if (parts.length > 2 ||
+        !parts.every((part) => _name.matchAsPrefix(part)?.end == part.length)) {
+      throw const FormatException(
+        'Provide an exact feature name or SCOPE/NAME.',
+      );
+    }
+    final entryName = '${parts.last}.yaml';
+    final candidates = <Map<String, Object?>>[];
+    final findings = <String, int>{};
+    var remainingEntries = 4096;
+    var remainingBytes = 64 * 1024 * 1024;
+    void note(String status) =>
+        findings.update(status, (count) => count + 1, ifAbsent: () => 1);
+
+    Map<String, Object?> result({bool unavailable = false}) {
+      final coverage = unavailable
+          ? 'unavailable'
+          : findings.isEmpty
+          ? 'available'
+          : 'partial';
+      final match = unavailable
+          ? 'not_evaluated'
+          : switch (candidates.length) {
+              0 => 'missing',
+              1 => 'resolved',
+              _ => 'ambiguous',
+            };
+      return {
+        'status': coverage == 'available' ? match : coverage,
+        'match': match,
+        'query': query,
+        'coverage': {
+          'status': coverage,
+          'scope': 'recorded_feature_catalog',
+          'finding_counts': {
+            for (final key in findings.keys.toList()..sort())
+              key: findings[key],
+          },
+        },
+        'candidates': candidates,
+        'limitations': [
+          'The query reads matching records in the scoped feature catalog.',
+          'Recorded specifications describe intent and leave implementation and verification pending.',
+          'The query is bounded to 4,096 directory entries and 64 MiB of observed record sizes.',
+        ],
+      };
+    }
+
+    Future<List<String>?> entries(String path) async {
+      final children = await Directory(path)
+          .list(followLinks: false)
+          .take(remainingEntries + 1)
+          .map((entry) => p.basename(entry.path))
+          .toList();
+      if (children.length > remainingEntries) {
+        note('entry_budget_exceeded');
+        return null;
+      }
+      remainingEntries -= children.length;
+      return children..sort();
+    }
+
+    final List<String>? scopes;
+    try {
+      final root = project.resolve(_directory);
+      final type = FileSystemEntity.typeSync(root, followLinks: false);
+      if (type == FileSystemEntityType.notFound) return result();
+      if (type != FileSystemEntityType.directory) {
+        note('catalog_unavailable');
+        return result(unavailable: true);
+      }
+      scopes = await entries(root);
+    } on FormatException {
+      note('catalog_unavailable');
+      return result(unavailable: true);
+    } on FileSystemException {
+      note('catalog_unavailable');
+      return result(unavailable: true);
+    }
+    if (scopes == null) return result();
+
+    for (final scope in scopes) {
+      if (!_name.hasMatch(scope) || parts.length == 2 && scope != parts.first) {
+        continue;
+      }
+      final List<String>? names;
+      try {
+        names = await entries(project.resolve('$_directory/$scope'));
+      } on FormatException {
+        note('unavailable_scope');
+        continue;
+      } on FileSystemException {
+        note('unavailable_scope');
+        continue;
+      }
+      if (names == null) break;
+      if (!names.contains(entryName)) continue;
+      try {
+        final path = project.resolve('$_directory/$scope/$entryName');
+        final stat = FileStat.statSync(path);
+        if (stat.type != FileSystemEntityType.file ||
+            stat.size > maxProjectDocumentBytes) {
+          note('invalid_record');
+          continue;
+        }
+        if (stat.size > remainingBytes) {
+          note('record_budget_exceeded');
+          break;
+        }
+        remainingBytes -= stat.size;
+        final spec = _readStored(scope, parts.last);
+        final validation = spec.validation('stored');
+        candidates.add({
+          'id': '$scope/${parts.last}',
+          ...spec.summary,
+          'schema_version': validation['schema_version'],
+          'counts': {
+            for (final key in [
+              'requirements',
+              'acceptance',
+              'unknowns',
+              'pending_enhancements',
+            ])
+              key: validation[key],
+          },
+        });
+      } on FormatException {
+        note('invalid_record');
+      } on FileSystemException {
+        note('invalid_record');
+      }
+    }
+    return result();
+  }
+
   /// Checks a draft with the same schema validation used by import.
   Map<String, Object?> validateDraft(String relativeSource) =>
       _read(relativeSource).validation('draft');

@@ -94,3 +94,4 @@
 - T-005z saves and inspects eligible immutable source refresh records.
 - T-005aa adds compact resolved project inspection.
 - T-005ab adds compact exact symbol and class queries.
+- T-005ac adds compact exact feature catalog inspection.

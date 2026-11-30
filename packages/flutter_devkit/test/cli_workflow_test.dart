@@ -9,6 +9,7 @@ import 'package:test/test.dart';
 void main() {
   late Directory directory;
   const indexRegistry = '.devkit/registry/index';
+  const featureCatalog = '.devkit/features';
 
   setUp(() => directory = Directory.systemTemp.createTempSync('devkit-flow-'));
   tearDown(() => directory.deleteSync(recursive: true));
@@ -1397,6 +1398,225 @@ pending_enhancements:
       '1',
     ], 2);
   });
+
+  test(
+    'inspects exact recorded feature identities without active configuration',
+    () async {
+      await cli(['init'], 0);
+      const marker = 'private_feature_lookup';
+      final draft = write('feature.yaml', '''
+schema_version: 1
+scope: zeta
+name: inventory
+type: write
+requirements: [${marker}_write_requirement]
+acceptance: [${marker}_write_acceptance]
+''');
+      await cli(['feature', 'import', 'feature.yaml'], 0);
+      draft.writeAsStringSync('''
+schema_version: 2
+scope: alpha
+name: inventory
+type: read
+profile: private_fixture_profile
+profile_version: 1.2.3
+requirements: [${marker}_requirement, ${marker}_secondary]
+acceptance: [${marker}_acceptance]
+unknowns: [${marker}_unknown]
+pending_enhancements:
+  - id: later
+    area: detail
+    reason: ${marker}_reason
+    required_inputs: [${marker}_context]
+design_refs:
+  - url: https://www.figma.com/design/a1b2c3/$marker?node-id=1-2
+    role: detail
+''');
+      await cli(['feature', 'import', 'feature.yaml'], 0);
+      const brokenConfig = 'profile: [invalid\n';
+      write('devkit.yaml', brokenConfig);
+      Map<String, List<int>> projectFiles() => {
+        for (final entry
+            in directory
+                .listSync(recursive: true, followLinks: false)
+                .whereType<File>())
+          entry.path: entry.readAsBytesSync(),
+      };
+      final files = projectFiles();
+
+      final ambiguous = await cli(
+        ['inspect', 'feature', 'inventory'],
+        4,
+        hiddenMarker: marker,
+      );
+      expect(ambiguous['status'], 'ambiguous');
+      expect(ambiguous['match'], 'ambiguous');
+      expect(ambiguous['query'], 'inventory');
+      expect(ambiguous['coverage'], {
+        'status': 'available',
+        'scope': 'recorded_feature_catalog',
+        'finding_counts': <String, int>{},
+      });
+      expect(ambiguous['limitations'], isNotEmpty);
+      final alpha = {
+        'id': 'alpha/inventory',
+        'scope': 'alpha',
+        'name': 'inventory',
+        'type': 'read',
+        'path': '$featureCatalog/alpha/inventory.yaml',
+        'status': 'verification_pending',
+        'schema_version': 2,
+        'counts': {
+          'requirements': 2,
+          'acceptance': 1,
+          'unknowns': 1,
+          'pending_enhancements': 1,
+        },
+      };
+      expect(ambiguous['candidates'], [
+        alpha,
+        {
+          'id': 'zeta/inventory',
+          'scope': 'zeta',
+          'name': 'inventory',
+          'type': 'write',
+          'path': '$featureCatalog/zeta/inventory.yaml',
+          'status': 'verification_pending',
+          'schema_version': 1,
+          'counts': {
+            'requirements': 1,
+            'acceptance': 1,
+            'unknowns': 0,
+            'pending_enhancements': 0,
+          },
+        },
+      ]);
+      expect(jsonEncode(ambiguous), isNot(contains('private_fixture_profile')));
+      final scoped = await cli(
+        ['inspect', 'feature', 'alpha/inventory'],
+        0,
+        hiddenMarker: directory.path,
+      );
+      expect(scoped['status'], 'resolved');
+      expect(scoped['match'], 'resolved');
+      expect(scoped['query'], 'alpha/inventory');
+      expect(scoped['coverage'], ambiguous['coverage']);
+      expect(scoped['candidates'], [alpha]);
+
+      final missing = await cli(['inspect', 'feature', 'invent'], 5);
+      expect(missing['status'], 'missing');
+      expect(missing['match'], 'missing');
+      expect(missing['coverage'], ambiguous['coverage']);
+      expect(missing['candidates'], isEmpty);
+      for (final invalid in [
+        '../inventory',
+        'alpha/inventory/extra',
+        'Alpha/inventory',
+      ]) {
+        await cli(['inspect', 'feature', invalid], 2);
+      }
+      expect(projectFiles(), files);
+    },
+  );
+
+  test(
+    'retains known feature matches alongside malformed matching records',
+    () async {
+      write('$featureCatalog/valid/inventory.yaml', '''
+schema_version: 1
+scope: valid
+name: inventory
+type: read
+requirements: [Summarize records.]
+acceptance: [Show the summary.]
+''');
+      const marker = 'private_corrupt_feature';
+      const invalidDocument = 'requirements: [$marker\n';
+      final unrelated = write(
+        '$featureCatalog/broken/unrelated.yaml',
+        invalidDocument,
+      );
+      const command = ['inspect', 'feature', 'inventory'];
+      final original = await cli(command, 0, hiddenMarker: marker);
+      expect(original['status'], 'resolved');
+      expect(original['coverage'], containsPair('finding_counts', isEmpty));
+
+      final malformed = write(
+        '$featureCatalog/broken/inventory.yaml',
+        invalidDocument,
+      );
+      final partial = await cli(command, 4, hiddenMarker: marker);
+      expect(partial['status'], 'partial');
+      expect(partial['match'], 'resolved');
+      expect(partial['coverage'], {
+        'status': 'partial',
+        'scope': 'recorded_feature_catalog',
+        'finding_counts': {'invalid_record': 1},
+      });
+      expect(partial['candidates'], original['candidates']);
+      final scoped = await cli(
+        ['inspect', 'feature', 'valid/inventory'],
+        0,
+        hiddenMarker: directory.path,
+      );
+      expect(scoped['status'], 'resolved');
+      expect(scoped['coverage'], original['coverage']);
+      expect(scoped['candidates'], original['candidates']);
+      final invalid = await cli(
+        ['inspect', 'feature', 'broken/inventory'],
+        4,
+        hiddenMarker: marker,
+      );
+      expect(invalid['status'], 'partial');
+      expect(invalid['match'], 'missing');
+      expect(invalid['candidates'], isEmpty);
+      expect(invalid['coverage'], partial['coverage']);
+      expect(malformed.readAsStringSync(), invalidDocument);
+      expect(unrelated.readAsStringSync(), invalidDocument);
+    },
+  );
+
+  test(
+    'reports feature inspection unavailable for an obstructed catalog',
+    () async {
+      const command = ['inspect', 'feature', 'inventory'];
+      final absent = await cli(command, 5);
+      expect(absent['status'], 'missing');
+      expect(absent['coverage'], containsPair('status', 'available'));
+
+      const marker = 'private_catalog_obstruction';
+      final catalog = write(featureCatalog, marker);
+      final blocked = await cli(command, 4, hiddenMarker: marker);
+      expect(blocked['status'], 'unavailable');
+      expect(blocked['match'], 'not_evaluated');
+      expect(blocked['coverage'], {
+        'status': 'unavailable',
+        'scope': 'recorded_feature_catalog',
+        'finding_counts': {'catalog_unavailable': 1},
+      });
+      expect(blocked['candidates'], isEmpty);
+      expect(catalog.readAsStringSync(), marker);
+      catalog.deleteSync();
+
+      final external = Directory.systemTemp.createTempSync(
+        'devkit-external-feature-',
+      );
+      addTearDown(() => external.deleteSync(recursive: true));
+      final link = Link(catalog.path);
+      try {
+        link.createSync(external.path);
+      } on FileSystemException {
+        // The regular file assertion still runs where the host disallows links.
+        return;
+      }
+      final linked = await cli(command, 4, hiddenMarker: external.path);
+      expect(linked['status'], 'unavailable');
+      expect(linked['match'], 'not_evaluated');
+      expect(linked['coverage'], blocked['coverage']);
+      expect(linked['candidates'], isEmpty);
+      expect(link.targetSync(), external.path);
+    },
+  );
 
   test('inspects safe OpenAPI parameter metadata offline', () async {
     await cli(['init'], 0);

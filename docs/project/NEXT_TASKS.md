@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005ac, C13.19 (phase 4).** Implement compact exact feature catalog lookup through `inspect feature`. Reuse existing feature records. Verify scoped disambiguation, incomplete and unavailable catalog evidence, and no full specification or private context export.
+1. **T-005ad, C13.20 (phase 4).** Route explicit configured resolved rebuild through `index --rebuild` with an optional guarded core graph snapshot. Reuse the existing format and Git observation. Verify coverage, dry-run parity, protected paths, and compatibility with initial and changed-only inventories.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

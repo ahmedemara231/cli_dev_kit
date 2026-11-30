@@ -94,6 +94,7 @@ Commands
   architecture discover                     Report observed architecture evidence
   inspect project | symbol NAME_OR_ID | class NAME_OR_ID
                                            Inspect configured resolved project evidence
+  inspect feature NAME_OR_SCOPE/NAME       Query compact recorded feature evidence
   index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed]
   index refresh BASE [--snapshot ID] | inspect-refresh ID
                                            Fingerprint Dart sources and compare saved baselines
@@ -742,11 +743,15 @@ final class DevKitCli {
       ProfileCatalog(project).effectiveConfig(project.config());
 
   Future<_Result> _inspect(Project project, List<String> arguments) async {
+    if (arguments case ['feature', final query]) {
+      final feature = await FeatureService(project).lookup(query);
+      return _inspectionResult(feature, feature: true);
+    }
     final query = switch (arguments) {
       ['project'] => null,
       ['symbol' || 'class', final query] when query.trim().isNotEmpty => query,
       _ => throw const FormatException(
-        'Usage: devkit inspect project | symbol NAME_OR_ID | class NAME_OR_ID',
+        'Usage: devkit inspect project | symbol NAME_OR_ID | class NAME_OR_ID | feature NAME_OR_SCOPE/NAME',
       ),
     };
     Map<String, Object?>? discovery;
@@ -765,28 +770,37 @@ final class DevKitCli {
             query,
             kind: arguments.first == 'class' ? 'class' : null,
           );
-    return switch (report['status']) {
-      'available' || 'resolved' => _Result.ok(report),
-      'missing' => _Result.error(
-        5,
-        'unavailable',
-        'Declaration was not found in the configured scope.',
-        report,
-      ),
-      'ambiguous' => _Result.error(
-        4,
-        'partial',
-        'Select a qualified declaration identity.',
-        report,
-      ),
-      _ => _Result.error(
-        4,
-        'partial',
-        'Some project evidence is unavailable.',
-        report,
-      ),
-    };
+    return _inspectionResult(report);
   }
+
+  _Result _inspectionResult(
+    Map<String, Object?> report, {
+    bool feature = false,
+  }) => switch (report['status']) {
+    'available' || 'resolved' => _Result.ok(report),
+    'missing' => _Result.error(
+      5,
+      'unavailable',
+      feature
+          ? 'Feature was not found in the recorded catalog.'
+          : 'Declaration was not found in the configured scope.',
+      report,
+    ),
+    'ambiguous' => _Result.error(
+      4,
+      'partial',
+      feature
+          ? 'Select a scoped feature identity.'
+          : 'Select a qualified declaration identity.',
+      report,
+    ),
+    _ => _Result.error(
+      4,
+      'partial',
+      'Some project evidence is unavailable.',
+      report,
+    ),
+  };
 
   Future<_Result> _index(
     Project project,
