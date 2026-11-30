@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005aj, C13.26 (phase 4).** Reanalyze only affected scoped Dart candidates from an eligible resolved refresh plan. Check current clean Git provenance, configured roots and recorded fingerprint evidence around analysis. Report affected scope and separate any pending graph merge or full rebuild.
+1. **T-005ak, C13.27 (phase 4).** Preview merged dependency graph evidence for an eligible refresh from exact captured units and guarded selected reanalysis. Distinguish carried, currently resolved, and removed source units. Verify complete source membership, graph shape parity with an independent rebuild in a compatible fixture, and refusal when scoped evidence drifts.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

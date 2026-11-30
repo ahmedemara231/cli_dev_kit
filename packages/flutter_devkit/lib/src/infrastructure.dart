@@ -16,31 +16,37 @@ final class InfrastructureService {
   final Project project;
   final Map<String, dynamic> config;
 
-  Future<Map<String, Object?>> discover() async {
-    final selectors = _roleSelectors(config['infrastructure_roles']);
+  Future<Map<String, Object?>> discover() => _discover();
+
+  /// Resolves the exact requested Dart paths in the configured roots.
+  Future<Map<String, Object?>> discoverFiles(Set<String> paths) =>
+      _discover(requestedPaths: paths);
+
+  Future<Map<String, Object?>> _discover({Set<String>? requestedPaths}) async {
+    final selectors = requestedPaths == null
+        ? _roleSelectors(config['infrastructure_roles'])
+        : const <_RoleSelector>[];
     final roots = stringList(
       config['infrastructure_roots'],
       'infrastructure_roots',
     ).toSet().toList()..sort();
     final findings = <Map<String, Object?>>[];
-    final files = <String>{};
-    for (final root in roots) {
-      final directory = Directory(project.resolve(root));
-      if (directory.existsSync()) {
-        files.addAll(_dartFiles(directory));
-      } else {
-        findings.add({'source': root, 'status': 'missing_root'});
-      }
-    }
+    final files = requestedPaths == null
+        ? _configuredFiles(roots, findings)
+        : _requestedFiles(roots, requestedPaths, findings);
 
     final symbols = <Map<String, Object?>>[];
     final libraryUnits = <Map<String, Object?>>[];
     final conditionalDirectives = <Map<String, Object?>>[];
     if (files.isNotEmpty) {
       final barrels = <String>{
-        for (final directory
-            in files.map(_packageLib).whereType<String>().toSet())
-          ..._dartFiles(Directory(directory), recursive: false),
+        if (requestedPaths == null)
+          for (final directory
+              in files.map(_packageLib).whereType<String>().toSet())
+            ..._dartFiles(Directory(directory), recursive: false)
+        else
+          for (final file in files)
+            if (p.dirname(file) == _packageLib(file)) file,
       };
       final collection = AnalysisContextCollection(
         includedPaths: [
@@ -53,7 +59,19 @@ final class InfrastructureService {
         for (final file in candidates) {
           final source = _relative(file);
           final session = collection.contextFor(file).currentSession;
-          final parsed = session.getParsedUnit(project.resolve(source));
+          late final String location;
+          try {
+            location = project.resolve(source);
+          } on FormatException {
+            if (requestedPaths == null) rethrow;
+            findings.add({'source': source, 'status': 'unsafe_source'});
+            continue;
+          } on FileSystemException {
+            if (requestedPaths == null) rethrow;
+            findings.add({'source': source, 'status': 'unresolved'});
+            continue;
+          }
+          final parsed = session.getParsedUnit(location);
           if (parsed is! ParsedUnitResult) {
             findings.add({'source': source, 'status': 'unresolved'});
             continue;
@@ -191,12 +209,73 @@ final class InfrastructureService {
       ],
       'findings': findings,
       'limitations': [
-        'Only declarations in configured local roots are indexed.',
+        if (requestedPaths == null)
+          'Only declarations in configured local roots are indexed.'
+        else ...[
+          'Indexed evidence comes from the requested Dart files. Resolution can load their dependencies.',
+          'Import URI evidence comes from selected files. Project-wide role resolution requires full discovery.',
+        ],
         'Analysis uses the active Dart SDK and the existing project package configuration.',
         'Internal libraries require a verified export through a top-level lib Dart file.',
         'Inventory covers declared members and import dependencies. Usage, inherited members, and contract compatibility are pending.',
       ],
     };
+  }
+
+  Set<String> _configuredFiles(
+    List<String> roots,
+    List<Map<String, Object?>> findings,
+  ) {
+    final files = <String>{};
+    for (final root in roots) {
+      final directory = Directory(project.resolve(root));
+      if (directory.existsSync()) {
+        files.addAll(_dartFiles(directory));
+      } else {
+        findings.add({'source': root, 'status': 'missing_root'});
+      }
+    }
+    return files;
+  }
+
+  Set<String> _requestedFiles(
+    List<String> roots,
+    Set<String> requestedPaths,
+    List<Map<String, Object?>> findings,
+  ) {
+    final files = <String>{};
+    for (final source in requestedPaths.toList()..sort()) {
+      try {
+        validateRelativePath(source);
+      } on FormatException {
+        findings.add({'status': 'invalid_source'});
+        continue;
+      }
+      if (!source.endsWith('.dart') ||
+          !roots.any((root) => source.startsWith('$root/'))) {
+        findings.add({'status': 'out_of_scope_source'});
+        continue;
+      }
+      try {
+        final file = project.resolve(source);
+        final type = FileSystemEntity.typeSync(file, followLinks: false);
+        if (type == FileSystemEntityType.file) {
+          files.add(file);
+        } else {
+          findings.add({
+            'source': source,
+            'status': type == FileSystemEntityType.notFound
+                ? 'missing_source'
+                : 'unsafe_source',
+          });
+        }
+      } on FormatException {
+        findings.add({'source': source, 'status': 'unsafe_source'});
+      } on FileSystemException {
+        findings.add({'source': source, 'status': 'unresolved'});
+      }
+    }
+    return files;
   }
 
   String? _dependencyLibraryId(LibraryElement library) {

@@ -186,6 +186,10 @@ final class SourceFingerprints {
     };
   }
 
+  /// Observes explicitly selected paths using the same guarded read budget.
+  List<Map<String, Object?>> exactPaths(Set<String> paths) =>
+      _pathEntries(paths.toList()..sort());
+
   List<Map<String, Object?>> _pathEntries(
     List<String> paths, {
     Set<String>? currentPaths,

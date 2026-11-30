@@ -949,6 +949,11 @@ capabilities:
     requirement: Reanalyze only affected scoped Dart paths from an eligible resolved refresh plan
       and verify current evidence against the recorded revision and path fingerprints.
     specification_section: 25
+    status: verified
+  - id: C13.27
+    requirement: Preview an incremental dependency graph from guarded reanalysis and exact carried
+      base units with separate provenance and explicit coverage limits.
+    specification_section: 25
     status: not_started
   acceptance_criteria:
   - Incrementally index resolved project entities with staleness, provenance and query support.
@@ -983,6 +988,7 @@ capabilities:
   - index refresh BASE --snapshot ID
   - index inspect-refresh ID
   - index plan-resolved-refresh REFRESH_ID GRAPH_ID
+  - index reanalyze REFRESH_ID GRAPH_ID
   - inspect project
   - inspect feature NAME_OR_SCOPE/NAME
   - inspect symbol NAME_OR_ID
@@ -994,6 +1000,8 @@ capabilities:
   - packages/flutter_devkit/test/captured_inspection_cli_test.dart
   - packages/flutter_devkit/test/resolved_file_inspection_cli_test.dart
   - packages/flutter_devkit/test/resolved_refresh_plan_cli_test.dart
+  - packages/flutter_devkit/test/resolved_reanalysis_cli_test.dart
+  - packages/flutter_devkit/test/infrastructure_scoped_discovery_test.dart
   - packages/flutter_devkit/test/captured_conditional_cli_test.dart
   - packages/flutter_devkit/test/core_snapshots_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
@@ -1025,7 +1033,8 @@ capabilities:
     - T-005ag/Conditional declaration shape deltas
     - T-005ah/Exact resolved file evidence
     - T-005ai/Resolved refresh planning
-    source_revision: T-005ai
+    - T-005aj/Guarded scoped reanalysis
+    source_revision: T-005aj
   limitations:
   - Graph snapshots cover configured resolved units and observed local Git state. Incremental invalidation,
     tooling-input freshness and application-wide project entity queries remain open.
@@ -1037,7 +1046,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Incrementally index resolved project entities with staleness, provenance and query support.
-  next_action: Reanalyze eligible affected source paths with current Git and fingerprint checks.
+  next_action: Preview an incremental dependency graph using guarded selected analysis and carried base units.
 - id: C14
   name: Smart Context
   specification_refs:

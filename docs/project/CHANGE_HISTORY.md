@@ -101,3 +101,4 @@
 - T-005ag compares conditional declaration shapes across graph snapshots.
 - T-005ah adds exact configured and captured resolved file inspection.
 - T-005ai plans resolved invalidation from a persisted source refresh and compatible base graph.
+- T-005aj adds guarded analyzer resolution of affected source paths.

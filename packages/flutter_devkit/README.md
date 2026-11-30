@@ -90,6 +90,9 @@ Use `index plan-resolved-refresh REFRESH_ID GRAPH_ID` to identify affected
 libraries from a saved source refresh. The command checks its source baseline
 digest, clean base revision and matching graph roots. The plan reports broader
 analysis requirements for new, unindexed or partially covered files.
+Use `index reanalyze REFRESH_ID GRAPH_ID` to resolve the eligible affected
+paths and report scoped coverage after verifying the current revision and
+source fingerprints.
 
 Saved graphs report conditional import and export declarations when captured.
 Older graph records report this evidence as unavailable.

@@ -81,3 +81,12 @@ Older records lack conditional evidence and remain readable. An explicit
 empty list records an observed empty scope. Preserve alternative precedence,
 resolved edge independence, and the presence of condition comparisons while
 keeping their literal values out of the record.
+
+## Guarded scoped reanalysis
+
+Use the existing analyzer resolver for a selected affected-path set.
+Reanalysis checks the exact clean target revision, matching configured roots,
+recorded file bytes and the absence of removed paths around analysis. It
+collects selected unit evidence and can load dependencies to resolve those
+units. Complete project-role resolution and ignored analyzer inputs require
+other evidence.
