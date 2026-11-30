@@ -131,6 +131,8 @@ Run `feature plan SCOPE NAME [--max-bytes N]` to review the exact recorded featu
 
 Features are stored at `.devkit/features/<scope>/<name>.yaml`. The V1 input requires lower_snake_case `scope`, `name`, and `type`, plus nonempty `requirements` and `acceptance` text lists. Optional `unknowns`, `design_refs`, and `pending_enhancements` preserve explicit gaps. A design reference has a Figma `url` and `role`. An enhancement has an `id`, `area`, `reason`, and optional `required_inputs`. Import records requirements and keeps verification pending.
 
+Schema v2 adds the required `profile` and `profile_version` keys. Use a lowercase profile ID and an exact semantic version, or `null` for each unknown value. A known version requires a known profile ID. These fields record provenance independently of active project configuration. Validation, inspection and the nested feature in portable context expose the recorded values.
+
 `feature export` selects this spec's requirements, pending items and review checklist. It omits design URLs, other project files, and external calls. The byte limit applies to the compact UTF-8 JSON payload, including its manifest. A payload that does not fit reports an error so requirements remain intact. Review owner-authored free text before sharing a handoff.
 
 Use `feature export SCOPE NAME --include-decisions` to include the effective accepted ADRs with an exact `links.features` entry for `scope/name`. Their selected fields pass through the same link redaction and byte budget as the feature specification. The manifest records the paths and fingerprints of the included decisions.

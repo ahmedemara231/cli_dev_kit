@@ -90,6 +90,10 @@ final class HandoffService {
       'scope': recorded['scope'],
       'name': recorded['name'],
       'type': recorded['type'],
+      if (recorded['schema_version'] == 2) ...{
+        'profile': recorded['profile'],
+        'profile_version': recorded['profile_version'],
+      },
       'status': recorded['status'],
       'requirements': portableList(recorded['requirements'] as List<String>),
       'acceptance': portableList(recorded['acceptance'] as List<String>),

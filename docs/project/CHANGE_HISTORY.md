@@ -53,3 +53,4 @@
 - T-003l adds a read-only inventory of effective custom generator template sources.
 - T-003m adds exact custom template inspection and bounded source and placeholder checks.
 - T-003n adds read-only schema validation for feature drafts and exact stored records.
+- T-003o accepts feature schema v2 with explicit recorded profile provenance and preserves v1 records.

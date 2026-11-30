@@ -268,8 +268,11 @@ final class ProfileCatalog {
     return value.cast<String, dynamic>();
   }
 
+  /// Checks profile identity syntax independently of installed definitions.
+  static bool isIdentifier(String value) => _id.stringMatch(value) == value;
+
   static String _profileId(Object? value) {
-    if (value is! String || !_id.hasMatch(value)) {
+    if (value is! String || !isIdentifier(value)) {
       throw const FormatException('Expected a lowercase profile identifier.');
     }
     return value;

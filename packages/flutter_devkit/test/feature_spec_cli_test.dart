@@ -29,26 +29,22 @@ void main() {
       },
   };
 
-  Future<Map<String, dynamic>> run(List<String> args, int expected) async {
+  Future<Map<String, dynamic>> cli(List<String> args, int expected) async {
     final output = StringBuffer();
     final errors = StringBuffer();
-    final code = await DevKitCli(stdout: output, stderr: errors).run([
-      '--project',
-      root.path,
-      '--json',
-      '--offline',
-      '--no-ai',
-      'feature',
-      'spec',
-      'validate',
-      ...args,
-    ]);
+    final code = await DevKitCli(
+      stdout: output,
+      stderr: errors,
+    ).run(['--project', root.path, '--json', '--offline', '--no-ai', ...args]);
     final result = jsonDecode(output.toString()) as Map<String, dynamic>;
     expect(errors.toString(), isEmpty);
     expect(code, expected, reason: result.toString());
     expect(result['exit_code'], expected);
     return result;
   }
+
+  Future<Map<String, dynamic>> run(List<String> args, int expected) =>
+      cli(['feature', 'spec', 'validate', ...args], expected);
 
   test(
     'validates an explicit draft without initializing or importing it',
@@ -94,7 +90,7 @@ void main() {
     write('malformed.yaml', 'requirements: [unclosed_content_marker\n');
     write(
       'unsupported.yaml',
-      _spec.replaceFirst('schema_version: 1', 'schema_version: 2'),
+      _spec.replaceFirst('schema_version: 1', 'schema_version: 3'),
     );
     write(
       'empty_acceptance.yaml',
@@ -151,6 +147,106 @@ void main() {
         ? 'Creating symbolic links may require privileges.'
         : false,
   );
+
+  test(
+    'keeps exact recorded profile provenance in a mixed spec catalog',
+    () async {
+      write('profile.yaml', 'schema_version: 1\nid: active\nversion: 9.8.7\n');
+      await cli(['profile', 'import', 'profile.yaml'], 0);
+      write(
+        'devkit.yaml',
+        'schema_version: 1\nprofile: active\nprofile_version: 9.8.7\n',
+      );
+      write('v1.yaml', _spec);
+      await cli(['feature', 'import', 'v1.yaml'], 0);
+      final legacy = File(
+        p.join(root.path, '.devkit', 'features', 'catalog', 'inventory.yaml'),
+      );
+      final originalV1 = legacy.readAsBytesSync();
+      const version = '1.2.3-rc.1+Build.4';
+      final sources = <String, (String?, String?)>{
+        'recorded': ('team_reference', version),
+        'unversioned': ('team_reference', null),
+        'unknown': (null, null),
+      };
+      for (final MapEntry(key: name, value: (profile, profileVersion))
+          in sources.entries) {
+        write(
+          '$name.yaml',
+          _v2Spec(name, 'profile: $profile\nprofile_version: $profileVersion'),
+        );
+        final before = snapshot();
+        final draft = await run(['$name.yaml'], 0);
+        expect(draft['data'], {
+          ..._summary,
+          'schema_version': 2,
+          'name': name,
+          'profile': profile,
+          'profile_version': profileVersion,
+          'source': 'draft',
+        });
+        expect(snapshot(), before);
+        await cli(['feature', 'import', '$name.yaml'], 0);
+      }
+
+      final before = snapshot();
+      final listed = await cli(['feature', 'list'], 0);
+      final entries = ((listed['data'] as Map)['features'] as List).cast<Map>();
+      expect(entries.map((entry) => entry['name']), [
+        'inventory',
+        'recorded',
+        'unknown',
+        'unversioned',
+      ]);
+      final v1 = await run(['catalog', 'inventory'], 0);
+      expect(v1['data'], {..._summary, 'source': 'stored'});
+      for (final MapEntry(key: name, value: (profile, profileVersion))
+          in sources.entries) {
+        final stored = await run(['catalog', name], 0);
+        expect(stored['data'], {
+          ..._summary,
+          'schema_version': 2,
+          'name': name,
+          'profile': profile,
+          'profile_version': profileVersion,
+          'source': 'stored',
+        });
+        expect(jsonEncode(stored), isNot(contains('_marker')));
+      }
+      expect(legacy.readAsBytesSync(), originalV1);
+      expect(snapshot(), before);
+    },
+  );
+
+  test('rejects invalid v2 provenance and v2-only fields on v1', () async {
+    const credential = 'sk-abcdefghijklmnopqrstuvwxyz';
+    final rejected = <String, String>{
+      'missing_profile': 'profile_version: null',
+      'missing_version': 'profile: minimal',
+      'invalid_profile': 'profile: Invalid\nprofile_version: null',
+      'invalid_profile_type': 'profile: 2\nprofile_version: null',
+      'partial_version': 'profile: minimal\nprofile_version: 1.2',
+      'version_range': 'profile: minimal\nprofile_version: ^1.2.3',
+      'version_without_profile': 'profile: null\nprofile_version: 1.2.3',
+      'credential_profile': 'profile: $credential\nprofile_version: null',
+      'credential_version':
+          'profile: minimal\nprofile_version: 1.2.3+$credential',
+    };
+    for (final entry in rejected.entries) {
+      write('${entry.key}.yaml', _v2Spec('inventory', entry.value));
+    }
+    write(
+      'v1_with_provenance.yaml',
+      '$_spec\nprofile: minimal\nprofile_version: null\n',
+    );
+    final before = snapshot();
+
+    for (final name in [...rejected.keys, 'v1_with_provenance']) {
+      final result = await run(['$name.yaml'], 2);
+      expect(jsonEncode(result), isNot(contains(credential)));
+    }
+    expect(snapshot(), before);
+  });
 }
 
 const _summary = {
@@ -182,3 +278,7 @@ design_refs:
   - url: https://www.figma.com/design/a1b2c3/Fixture?node-id=1-2
     role: empty_state
 ''';
+
+String _v2Spec(String name, String provenance) => _spec
+    .replaceFirst('schema_version: 1', 'schema_version: 2\n$provenance')
+    .replaceFirst('name: inventory', 'name: $name');

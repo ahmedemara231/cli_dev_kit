@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-003o, C10, C02 and C14 (phase 2).** Accept feature specification schema v2 with explicit profile ID and exact profile version or unknown values. Preserve v1 validation and records. Verify mixed catalogs, malformed and future versions, and portable context disclosure and budgets. Use recorded profile values without inferring the active profile.
+1. **T-003p, C10 and C36 (phase 2).** Implement explicit `feature spec migrate FILE OUTPUT` for v1 to v2. Create a candidate outside the active feature catalog, preserving requirements, related data and unknowns. Initialize both new fields to unknown. Verify preview parity, configured protections, existing output rejection and preservation of the original.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

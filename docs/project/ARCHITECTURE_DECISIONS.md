@@ -27,3 +27,7 @@ At T-003f, DevKit keeps automatic journal recovery read-only. Digests, stable sa
 ## ADR-006 — Separate managed skill versions from active selection
 
 An explicit versioned install derives its identity from the validated skill name and exact Semantic Versioning label in `metadata.version`. Store records under `.devkit/skill-versions/VERSION/NAME/`. Lowercase the version directory for portable collision handling and retain the exact label in the manifest. Create resource files before publishing the manifest, retain create-only conflict checks, and validate identity on load. The existing `skills` paths remain the source of active selection. An install does not change project configuration.
+
+## ADR-007 — Recorded profile provenance in feature specifications
+
+Accept schema v1 feature records in their existing shape. Schema v2 requires `profile` and `profile_version` keys. A null value records unknown provenance, and a version requires a profile ID and an exact Semantic Versioning label. Recorded values describe the specification and do not choose the active project profile. Portable context carries both v2 values in the nested feature. The portable envelope retains its own version and byte budget.

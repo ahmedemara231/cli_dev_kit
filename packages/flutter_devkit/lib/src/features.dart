@@ -4,7 +4,9 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
+import 'profiles.dart';
 import 'project.dart';
+import 'semantic_version.dart';
 
 /// Validates project-local feature specifications and reads recorded work.
 ///
@@ -195,11 +197,15 @@ final class _FeatureSpec {
       'pending_enhancements',
       'design_refs',
     };
-    _checkFields(input, fields, 'feature specification');
     final schema = input['schema_version'];
-    if (schema is! int || schema != 1) {
-      throw const FormatException('Expected feature schema_version: 1.');
+    if (schema is! int || (schema != 1 && schema != 2)) {
+      throw const FormatException('Expected feature schema_version: 1 or 2.');
     }
+    _checkFields(
+      input,
+      schema == 1 ? fields : {...fields, 'profile', 'profile_version'},
+      'feature specification',
+    );
     final name = FeatureService._identifier(input['name'], 'name');
     final scope = FeatureService._identifier(input['scope'], 'scope');
     // Check platform-specific reserved names before returning any plan.
@@ -210,6 +216,7 @@ final class _FeatureSpec {
       'name': name,
       'scope': scope,
       'type': FeatureService._identifier(input['type'], 'type'),
+      if (schema == 2) ..._profileProvenance(input),
       'requirements': _texts(
         input['requirements'],
         'requirements',
@@ -241,6 +248,10 @@ final class _FeatureSpec {
     'source': source,
     for (final field in ['schema_version', 'scope', 'name', 'type'])
       field: data[field],
+    if (data['schema_version'] == 2) ...{
+      'profile': data['profile'],
+      'profile_version': data['profile_version'],
+    },
     for (final field in [
       'requirements',
       'acceptance',
@@ -249,6 +260,36 @@ final class _FeatureSpec {
     ])
       field: (data[field] as List).length,
   };
+
+  static Map<String, String?> _profileProvenance(Map<String, dynamic> input) {
+    if (!input.containsKey('profile') ||
+        !input.containsKey('profile_version')) {
+      throw const FormatException(
+        'Feature schema version 2 requires profile and profile_version. '
+        'Use null for unknown values.',
+      );
+    }
+    final profile = input['profile'];
+    final version = input['profile_version'];
+    if (profile != null &&
+        (profile is! String || !ProfileCatalog.isIdentifier(profile))) {
+      throw const FormatException('Expected a lowercase profile identifier.');
+    }
+    if (version != null &&
+        (profile == null ||
+            version is! String ||
+            !isExactSemanticVersion(version))) {
+      throw const FormatException(
+        'A profile version requires a profile ID and an exact semantic version.',
+      );
+    }
+    return {
+      'profile': profile == null ? null : _text(profile, 'profile'),
+      'profile_version': version == null
+          ? null
+          : _text(version, 'profile_version'),
+    };
+  }
 
   static List<Map<String, Object?>> _enhancements(Object? input) {
     const fields = {'id', 'area', 'reason', 'required_inputs'};

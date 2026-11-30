@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_devkit/src/handoff.dart';
 import 'package:flutter_devkit/src/project.dart';
 import 'package:path/path.dart' as p;
@@ -42,6 +43,9 @@ void main() {
 
       expect(document['schema_version'], 1);
       expect(document['kind'], 'feature_handoff');
+      expect(feature['schema_version'], 1);
+      expect(feature, isNot(contains('profile')));
+      expect(feature, isNot(contains('profile_version')));
       expect(feature['status'], 'verification_pending');
       expect(feature['requirements'], ['List properties in München.']);
       expect(feature['acceptance'], ['Display an empty state.']);
@@ -70,6 +74,59 @@ void main() {
       expect(manifest['files_read'], 1);
       expect(manifest['provider_tokens'], isNull);
       expect(jsonEncode(document), isNot(contains(root.path)));
+    },
+  );
+
+  test(
+    'projects recorded v2 profile provenance with the existing envelope',
+    () {
+      write('devkit.yaml', 'unrelated config must not be read');
+      final fingerprints = <String>{};
+      final v2 = _spec.replaceFirst('schema_version: 1', 'schema_version: 2');
+      for (final (profile, version) in [
+        ('recorded_profile', '1.2.3-rc.1+build'),
+        (null, null),
+      ]) {
+        write(
+          _specPath,
+          '${v2}profile: ${jsonEncode(profile)}\n'
+          'profile_version: ${jsonEncode(version)}\n',
+        );
+        final before = files();
+        final document = handoff.build('catalog', 'properties', maxBytes: 9999);
+        final feature = document['feature']! as Map<String, Object?>;
+        expect(document['schema_version'], 1);
+        expect(feature['schema_version'], 2);
+        expect(feature, containsPair('profile', profile));
+        expect(feature, containsPair('profile_version', version));
+        expect(feature['unknowns'], ['Which sorting order is approved?']);
+        expect(handoff.plan('catalog', 'properties')['feature'], feature);
+
+        final manifest = document['context_manifest']! as Map<String, Object?>;
+        expect(manifest['files_read'], 1);
+        final resources = manifest['resources']! as List<Map<String, Object?>>;
+        final resource = resources.single;
+        expect(resource['path'], _specPath);
+        expect(resource['included_fields'], feature.keys.toList());
+        final fingerprint = (resource['fingerprint']! as Map)['value'];
+        expect(
+          fingerprint,
+          sha256.convert(utf8.encode(jsonEncode(feature))).toString(),
+        );
+        fingerprints.add(fingerprint as String);
+
+        final budget = manifest['budget']! as Map<String, Object?>;
+        final size = utf8.encode(jsonEncode(document)).length;
+        expect(budget['payload_bytes'], size);
+        final exact = handoff.build('catalog', 'properties', maxBytes: size);
+        expect(utf8.encode(jsonEncode(exact)).length, size);
+        expect(
+          () => handoff.build('catalog', 'properties', maxBytes: size - 1),
+          throwsFormatException,
+        );
+        expect(files(), before);
+      }
+      expect(fingerprints, hasLength(2));
     },
   );
 
