@@ -85,3 +85,4 @@
 - T-005q adds a read-only changed-only Dart source fingerprint inventory.
 - T-005r reports Git-visible indexing invalidation inputs independently of changed Dart paths.
 - T-005s adds bounded initial Dart source inventory outside Git.
+- T-005t saves and inspects immutable source fingerprint baselines through guarded creates.

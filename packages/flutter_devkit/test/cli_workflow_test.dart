@@ -8,6 +8,7 @@ import 'package:test/test.dart';
 
 void main() {
   late Directory directory;
+  const indexRegistry = '.devkit/registry/index';
 
   setUp(() => directory = Directory.systemTemp.createTempSync('devkit-flow-'));
   tearDown(() => directory.deleteSync(recursive: true));
@@ -18,7 +19,11 @@ void main() {
     return file..writeAsStringSync(contents);
   }
 
-  Future<Map<String, dynamic>> cli(List<String> command, int expected) async {
+  Future<Map<String, dynamic>> cli(
+    List<String> command,
+    int expected, {
+    String? hiddenMarker,
+  }) async {
     final output = StringBuffer();
     final errors = StringBuffer();
     final code = await DevKitCli(stdout: output, stderr: errors).run([
@@ -33,6 +38,9 @@ void main() {
     final document = jsonDecode(output.toString()) as Map<String, dynamic>;
     expect(code, expected, reason: document.toString());
     expect(document['exit_code'], expected);
+    if (hiddenMarker != null) {
+      expect(document.toString(), isNot(contains(hiddenMarker)));
+    }
     return document['data'] as Map<String, dynamic>;
   }
 
@@ -52,6 +60,34 @@ infrastructure_roots: [${roots.join(', ')}]
       'sha256': sha256.convert(bytes).toString(),
       'bytes': bytes.length,
     };
+  }
+
+  File indexSnapshot(String id) => File(
+    p.joinAll([directory.path, ...indexRegistry.split('/'), '$id.json']),
+  );
+
+  Future<void> expectIndexSnapshot(
+    String id,
+    Map<String, dynamic> inventory,
+    String digest, {
+    int expected = 0,
+  }) async {
+    final inspected = await cli(['index', 'inspect', id], expected);
+    for (final field in [
+      'status',
+      'paths',
+      'roots',
+      'scope_findings',
+      'source_scope',
+      'limits',
+    ]) {
+      expect(inspected[field], inventory[field], reason: field);
+    }
+    expect(inspected['snapshot'], {
+      'id': id,
+      'sha256': digest,
+      'schema_version': 1,
+    });
   }
 
   test('inventories overlapping configured source roots outside Git', () async {
@@ -196,6 +232,139 @@ infrastructure_roots: [${roots.join(', ')}]
       {'path': 'lib/core', 'status': 'budget_exceeded'},
     ]);
   });
+
+  test(
+    'previews and inspects an immutable source inventory snapshot',
+    () async {
+      configureIndex(['lib/core']);
+      const sourcePath = 'lib/core/model.dart';
+      const sourceMarker = 'unshared_source_baseline';
+      const contents = 'class Model {}\r\n// $sourceMarker\r\n';
+      final source = write(sourcePath, contents);
+      final inventory = await cli(['index'], 0);
+      expect(inventory['paths'], [fingerprint(sourcePath, contents)]);
+
+      const id = 'initial_baseline';
+      const relative = '$indexRegistry/$id.json';
+      const capture = ['index', '--snapshot', id];
+      final snapshot = indexSnapshot(id);
+      final preview = await cli([...capture, '--dry-run'], 0);
+      expect(preview['snapshot'], id);
+      expect(preview['dry_run'], isTrue);
+      expect(preview['files'], [relative]);
+      expect(preview['inventory'], inventory);
+      expect(snapshot.existsSync(), isFalse);
+      expect(
+        Directory(p.join(directory.path, '.devkit')).existsSync(),
+        isFalse,
+      );
+
+      final applied = await cli(capture, 0);
+      expect(applied['snapshot'], id);
+      expect(applied['dry_run'], isFalse);
+      expect(applied['files'], [relative]);
+      expect(applied['inventory'], inventory);
+      final bytes = snapshot.readAsBytesSync();
+      final digest = sha256.convert(bytes).toString();
+      expect(applied['sha256'], {relative: digest});
+      expect(applied['sha256'], preview['sha256']);
+      expect(utf8.decode(bytes), isNot(contains(sourceMarker)));
+      expect(source.readAsStringSync(), contents);
+
+      source.writeAsStringSync('class UpdatedModel {}\n');
+      await cli(capture, 2);
+      configureIndex(['lib/replacement']);
+      write('lib/replacement/other.dart', 'class Other {}\n');
+      await expectIndexSnapshot(id, inventory, digest);
+      final broken = write('devkit.yaml', 'profile: [broken\n');
+      await expectIndexSnapshot(id, inventory, digest);
+      expect(broken.readAsStringSync(), 'profile: [broken\n');
+      expect(source.readAsStringSync(), 'class UpdatedModel {}\n');
+      expect(snapshot.readAsBytesSync(), bytes);
+    },
+  );
+
+  test(
+    'captures partial inventory while respecting protected destinations',
+    () async {
+      write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+infrastructure_roots: [lib/core, lib/missing]
+protected_paths: [$indexRegistry/blocked.json]
+''');
+      const path = 'lib/core/known.dart';
+      const contents = 'class Known {}\n';
+      final source = write(path, contents);
+      await cli(['index', '--snapshot', 'blocked'], 2);
+      expect(indexSnapshot('blocked').existsSync(), isFalse);
+      expect(
+        Directory(p.join(directory.path, '.devkit')).existsSync(),
+        isFalse,
+      );
+
+      const id = 'partial_inventory';
+      final captured = await cli(['index', '--snapshot', id], 4);
+      expect(captured['snapshot'], id);
+      expect(captured['files'], ['$indexRegistry/$id.json']);
+      final inventory = captured['inventory'] as Map<String, dynamic>;
+      expect(inventory['status'], 'partial');
+      expect(inventory['paths'], [fingerprint(path, contents)]);
+      expect(inventory['scope_findings'], [
+        {'path': 'lib/missing', 'status': 'missing'},
+      ]);
+      final snapshot = indexSnapshot(id);
+      final bytes = snapshot.readAsBytesSync();
+      final digest = sha256.convert(bytes).toString();
+      expect(captured['sha256'], {'$indexRegistry/$id.json': digest});
+      await expectIndexSnapshot(id, inventory, digest, expected: 4);
+      expect(snapshot.readAsBytesSync(), bytes);
+      expect(source.readAsStringSync(), contents);
+    },
+  );
+
+  test(
+    'rejects malformed and unsafe index snapshots without disclosure',
+    () async {
+      configureIndex(['lib/core']);
+      const source = 'lib/core/model.dart';
+      write(source, 'class Model {}\n');
+      const marker = 'unshared_snapshot_value';
+      await cli(['index', '--snapshot', 'Invalid-ID'], 2);
+      await cli(['index', 'inspect', '../$marker'], 2, hiddenMarker: marker);
+      expect(
+        Directory(p.join(directory.path, '.devkit')).existsSync(),
+        isFalse,
+      );
+
+      write('$indexRegistry/corrupt.json', '{$marker');
+      await cli(['index', 'inspect', 'corrupt'], 2, hiddenMarker: marker);
+      await cli(['index', '--snapshot', 'reference'], 0);
+      final reference = indexSnapshot('reference');
+      final contents = reference.readAsStringSync();
+      final unsafe = contents.replaceFirst(
+        jsonEncode(source),
+        '"../$marker.dart"',
+      );
+      expect(unsafe, isNot(contents));
+      write('$indexRegistry/unsafe_path.json', unsafe);
+      await cli(['index', 'inspect', 'unsafe_path'], 2, hiddenMarker: marker);
+
+      final target = write('$marker.json', contents);
+      final link = Link(indexSnapshot('linked').path);
+      try {
+        link.createSync(target.path);
+      } on FileSystemException {
+        // Record validation still runs where the host disallows links.
+        return;
+      }
+      await cli(['index', 'inspect', 'linked'], 2, hiddenMarker: marker);
+      await cli(['index', '--snapshot', 'linked'], 2, hiddenMarker: marker);
+      expect(reference.readAsStringSync(), contents);
+      expect(target.readAsStringSync(), contents);
+      expect(link.targetSync(), target.path);
+    },
+  );
 
   test(
     'custom profile generates only allowed files and respects dry-run',

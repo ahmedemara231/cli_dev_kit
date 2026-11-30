@@ -15,6 +15,11 @@ final class SourceFingerprints {
   static const _maxFiles = 128;
   static const _maxBytes = 1024 * 1024;
   static const _maxTraversalEntries = 4096;
+  static const inventoryLimits = {
+    'max_files': _maxFiles,
+    'max_bytes_per_file': _maxBytes,
+    'max_traversal_entries': _maxTraversalEntries,
+  };
   static const _invalidationInputs = {
     '.dart_tool/package_config.json': 'package_configuration',
     'analysis_options.yaml': 'analysis_options',
@@ -162,11 +167,7 @@ final class SourceFingerprints {
         for (final (path, status) in orderedFindings)
           {'path': path, 'status': status},
       ],
-      'limits': {
-        'max_files': _maxFiles,
-        'max_bytes_per_file': _maxBytes,
-        'max_traversal_entries': _maxTraversalEntries,
-      },
+      'limits': inventoryLimits,
       'limitations': [
         'Candidates come from configured roots without Git state or ignore rules.',
         'Fingerprints describe observed worktree bytes. This command does not resolve Dart or update an index.',

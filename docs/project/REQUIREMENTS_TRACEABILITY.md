@@ -168,4 +168,5 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C13.7 | §§25, 62, 66 | `source_fingerprints.dart`, `cli.dart` and `dependency_git_impact_cli_test.dart` verify bounded current-byte fingerprints and removed Git paths. |
 | C13.8 | §§25, 66 | `source_fingerprints.dart`, `cli.dart` and `dependency_git_impact_cli_test.dart` verify exact Git-visible dependency and configuration invalidation evidence independently of scoped Dart fingerprints. |
 | C13.9 | §§25, 62 | `source_fingerprints.dart`, `cli.dart` and `cli_workflow_test.dart` verify initial bounded source inventory independent of Git, exact roots and path safety. |
-| C13.10 | §§25, 62 | T-005t is queued for immutable guarded source fingerprint baselines. |
+| C13.10 | §§25, 62 | `source_snapshots.dart`, `cli.dart` and `cli_workflow_test.dart` verify bounded immutable source fingerprint records and guarded writes. |
+| C13.11 | §§25, 29 | T-005u is queued for read-only current source comparison against an exact stored baseline. |

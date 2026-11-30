@@ -869,11 +869,17 @@ capabilities:
     requirement: Save and inspect an explicitly selected immutable source fingerprint baseline within
       the project using guarded creates, stable digests and bounded validated reads.
     specification_section: 25
+    status: verified
+  - id: C13.11
+    requirement: Compare exact captured source fingerprints with current configured evidence and expose
+      coverage gaps without inferring additions or removals from partial scope.
+    specification_section: 25
     status: not_started
   acceptance_criteria:
   - Incrementally index resolved project entities with staleness, provenance and query support.
   implementation_paths:
   - packages/flutter_devkit/lib/src/source_fingerprints.dart
+  - packages/flutter_devkit/lib/src/source_snapshots.dart
   - packages/flutter_devkit/lib/src/core_snapshots.dart
   - packages/flutter_devkit/lib/src/infrastructure.dart
   - packages/flutter_devkit/lib/src/dependency_graph.dart
@@ -885,6 +891,8 @@ capabilities:
   - core diff OLD NEW --include-graph
   - index
   - index --changed-only
+  - index --snapshot ID
+  - index inspect ID
   tests:
   - packages/flutter_devkit/test/core_snapshots_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
@@ -900,7 +908,8 @@ capabilities:
     - T-005q/Changed-source fingerprints
     - T-005r/Index invalidation inputs
     - T-005s/Initial source inventory
-    source_revision: T-005s
+    - T-005t/Source fingerprint baselines
+    source_revision: T-005t
   limitations:
   - Graph snapshots cover configured resolved units and observed local Git state. Incremental invalidation,
     tooling-input freshness and application-wide project entity queries remain open.
@@ -912,7 +921,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Incrementally index resolved project entities with staleness, provenance and query support.
-  next_action: Persist and inspect explicit immutable source fingerprint baselines.
+  next_action: Compare an explicit baseline with current scoped source fingerprints.
 - id: C14
   name: Smart Context
   specification_refs:

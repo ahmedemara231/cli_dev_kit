@@ -34,6 +34,7 @@ import 'project.dart';
 import 'rule_catalog.dart';
 import 'security.dart';
 import 'source_fingerprints.dart';
+import 'source_snapshots.dart';
 import 'workflows.dart';
 
 const _usage =
@@ -89,7 +90,8 @@ Commands
                  [--include-decisions]      Include accepted ADRs linked to the feature
   core discover | validate                  Resolve contracts in configured local roots
   architecture discover                     Report observed architecture evidence
-  index [--changed-only]                    Fingerprint Dart sources in configured roots
+  index [--changed-only | --snapshot ID] | inspect ID
+                                           Fingerprint Dart sources or inspect a saved baseline
   core find SYMBOL                          Find contracts by exact symbol name
   core index ID [--include-graph]            Save a core snapshot with optional graph evidence
   core snapshots | diff OLD NEW [--include-graph]
@@ -320,6 +322,9 @@ final class DevKitCli {
                         command.elementAtOrNull(2) == 'migrate')) ||
             verb == 'decision' && command.length > 1 && command[1] == 'add' ||
             verb == 'core' && command.length > 1 && command[1] == 'index' ||
+            verb == 'index' &&
+                command.length == 3 &&
+                command[1] == '--snapshot' ||
             verb == 'profile' &&
                 command.length > 1 &&
                 command[1] == 'import')) {
@@ -611,26 +616,11 @@ final class DevKitCli {
         }
         return _Result.ok(report);
       case 'index':
-        final fingerprints = SourceFingerprints(project);
-        final roots = _indexRoots(project);
-        final report = switch (command.skip(1).toList()) {
-          [] => await fingerprints.initial(roots),
-          ['--changed-only'] => fingerprints.changed(
-            await MaintenanceService(project).validationChanges(),
-            roots,
-          ),
-          _ => throw const FormatException(
-            'Usage: devkit index [--changed-only]',
-          ),
-        };
-        return const {'available', 'clean'}.contains(report['status'])
-            ? _Result.ok(report)
-            : _Result.error(
-                4,
-                'partial',
-                'Some source fingerprints are unavailable.',
-                report,
-              );
+        return _index(
+          project,
+          command.skip(1).toList(),
+          options.flag('dry-run'),
+        );
       case 'graph':
         _requireCount(command, 2, 'graph --all | --cycles');
         if (!const {'--all', '--cycles'}.contains(command[1])) {
@@ -738,6 +728,58 @@ final class DevKitCli {
 
   Map<String, dynamic> _effectiveConfig(Project project) =>
       ProfileCatalog(project).effectiveConfig(project.config());
+
+  Future<_Result> _index(
+    Project project,
+    List<String> arguments,
+    bool dryRun,
+  ) async {
+    late final fingerprints = SourceFingerprints(project);
+    late final snapshots = SourceSnapshots(project);
+    switch (arguments) {
+      case []:
+        return _indexResult(await fingerprints.initial(_indexRoots(project)));
+      case ['--changed-only']:
+        final changes = await MaintenanceService(project).validationChanges();
+        return _indexResult(
+          fingerprints.changed(changes, _indexRoots(project)),
+        );
+      case ['--snapshot', final id]:
+        final config = _effectiveConfig(project);
+        final roots = stringList(
+          config['infrastructure_roots'],
+          'infrastructure_roots',
+        );
+        final inventory = await fingerprints.initial(roots);
+        final result = await _apply(
+          project,
+          config,
+          snapshots.create(id, inventory),
+          dryRun,
+        );
+        return _indexResult({
+          ...result.data,
+          'snapshot': id,
+          'inventory': inventory,
+        }, status: inventory['status']);
+      case ['inspect', final id]:
+        return _indexResult(snapshots.inspect(id));
+      default:
+        throw const FormatException(
+          'Usage: devkit index [--changed-only | --snapshot ID] | inspect ID',
+        );
+    }
+  }
+
+  _Result _indexResult(Map<String, Object?> report, {Object? status}) =>
+      const {'available', 'clean'}.contains(status ?? report['status'])
+      ? _Result.ok(report)
+      : _Result.error(
+          4,
+          'partial',
+          'Some source fingerprints are unavailable.',
+          report,
+        );
 
   List<String>? _indexRoots(Project project) {
     try {

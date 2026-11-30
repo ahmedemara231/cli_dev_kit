@@ -45,3 +45,13 @@ The project `rule_versions` map selects exact managed definitions in the effecti
 ## Changed-only validation evidence
 
 Fast changed-only validation reuses the read-only Git inventory. Project-relative paths drive rule scope, including old rename paths for protection checks. The worktree provides current source contents. Required paths stay project-wide. The change set states whether the inventory is available, partial or unavailable. The local inventory excludes committed ranges, ignored files and dirty submodule worktrees.
+
+## ADR-009 — Scoped source fingerprint baselines
+
+Store explicit source baselines under `.devkit/registry/index/ID.json` using
+the same guarded create pipeline as other project records. The version 1
+record preserves sorted configured roots, source fingerprints, coverage
+findings and the capture limits. A partial capture remains partial on
+inspection. The content digest identifies the stored bytes. Inspection
+validates the bounded record and reads it without current configuration or
+source discovery.

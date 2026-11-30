@@ -82,3 +82,5 @@ Requested commands and flags absent from the current supported grammar remain tr
 - `index --changed-only` also reports exact Git-visible project input changes independently of Dart fingerprints. Missing active configuration yields a partial source scope and retains input evidence.
 
 - `index` enumerates and fingerprints configured Dart source paths outside Git, with separate scope findings and bounded traversal.
+
+- `index --snapshot ID` saves immutable initial source fingerprints and scope coverage using the guarded create pipeline. `index inspect ID` validates and displays the saved baseline.

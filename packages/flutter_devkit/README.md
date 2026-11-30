@@ -97,6 +97,11 @@ The initial `index` inventory scans configured roots without Git and reports
 incomplete traversal when traversal would exceed the 4,096-entry limit. Both modes return
 observed fingerprints and leave project files unchanged.
 
+Use `index --snapshot ID --dry-run` to preview an immutable source baseline
+and `index --snapshot ID` to save it. Then `index inspect ID` reads the saved
+fingerprints, coverage, and digest independently of the current source files
+and configuration. A partial capture keeps its findings and returns exit 4.
+
 ## No-AI Flutter workflow
 
 The synthetic OpenAPI fixture contains a reviewed projection for a GET list and a separate JSON request schema for a form. Copy [contract.yaml](integration_test/fixtures/openapi/contract.yaml) to the root of an existing Flutter project, then run:

@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005t, C13.10 (phase 4).** Persist an optional immutable source fingerprint baseline. Use the guarded create pipeline, exact IDs, bounded schema validation and explicit partial capture status. Verify dry-run and digest parity, protected paths, and read-only inspection independent of active configuration.
+1. **T-005u, C13.11 (phase 4).** Compare an exact saved baseline with current scoped fingerprints. Report exact-byte changes and unchanged matches. Require comparable complete scope for additions and removals, with explicit partial or different-scope evidence.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 
