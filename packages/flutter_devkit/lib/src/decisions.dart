@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
+import 'features.dart';
 import 'project.dart';
 import 'security.dart';
 
@@ -64,13 +65,52 @@ final class DecisionService {
   }
 
   /// Reads a decision and its effective lifecycle status.
-  Map<String, Object?> inspect(String id) {
+  Map<String, Object?> inspect(String id, {bool verifyLinks = false}) {
     _Decision.checkId(id, 'Decision ID');
     final decisions = _stored();
     final decision = decisions[id];
     if (decision == null) throw FormatException('Decision $id was not found.');
     final successors = _supersession(decisions);
-    return {...decision.document, ...decision.summary(successors[id])};
+    return {
+      ...decision.document,
+      ...decision.summary(successors[id]),
+      if (verifyLinks) 'link_verification': _verifyLinks(decision, decisions),
+    };
+  }
+
+  Map<String, Object?> _verifyLinks(
+    _Decision decision,
+    Map<String, _Decision> records,
+  ) {
+    final features = FeatureService(project);
+    final references = <Map<String, String>>[
+      for (final id in decision.document['related'] as List<String>)
+        {
+          'kind': 'related',
+          'reference': id,
+          if (records[id] case final record?) ...{
+            'status': 'resolved',
+            'path': record.path,
+          } else
+            'status': 'missing',
+        },
+      for (final entry in decision.links.entries)
+        for (final reference in entry.value)
+          {
+            'kind': entry.key,
+            'reference': reference,
+            if (entry.key == 'features')
+              ...features.referenceEvidence(reference)
+            else
+              'status': 'unsupported',
+          },
+    ];
+    return {
+      'status': references.every((item) => item['status'] == 'resolved')
+          ? 'complete'
+          : 'partial',
+      'references': references,
+    };
   }
 
   /// Selects effective accepted decisions with an exact feature reference.
@@ -301,12 +341,11 @@ final class _Decision {
   String get status => document['status'] as String;
   String get date => document['date'] as String;
   List<String> get supersedes => document['supersedes'] as List<String>;
+  Map<String, List<String>> get links =>
+      document['links'] as Map<String, List<String>>;
   String get path => '${DecisionService._directory}/$id.yaml';
   bool linksFeature(String feature) =>
-      (document['links'] as Map<String, List<String>>)['features']?.contains(
-        feature,
-      ) ??
-      false;
+      links['features']?.contains(feature) ?? false;
 
   Map<String, Object?> summary(String? successor) => {
     'id': id,

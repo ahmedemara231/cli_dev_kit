@@ -20,7 +20,7 @@ My Codex usage limit may be exhausted unexpectedly, and implementation may conti
 Before starting any new implementation, planning, or substantial research:
 
 1. Inspect the current Git status.
-2. Identify the active branch and remote tracking branch.
+2. Identify the active branch and remote tracking branch. Check the relevant GitHub refs, recent commits and outstanding pull requests.
 3. Identify existing uncommitted changes and unpushed commits.
 4. Review and preserve existing implementation work.
 5. Update the relevant progress and handoff documents.
@@ -77,7 +77,7 @@ After preserving local work and reconciling the GitHub checkpoint, report the ac
 
 Prioritize closure of dependency-ready partial capabilities. For each, identify existing evidence, missing requirements, acceptance checks and blockers. Group related work into scoped actionable tasks. Record stable IDs, dependencies, outputs, acceptance, verification and completion conditions in the existing implementation plan and queue. Continue independent work when a capability depends on future work or unavailable evidence.
 
-In PROGRESS.md report fully verified capabilities out of 88 from the registry, requirement implementation and verification separately, and actionable task completion. Keep parent workstreams outside task counts. Record identifiable implemented, verified, partial, remaining, blocked and live-pending requirements using stable registry IDs. Disclose gaps in decomposition. A passing test or completed slice is evidence only for the requirements it exercises.
+In PROGRESS.md report fully verified capabilities out of 88 from the registry, requirement implementation and verification separately, and actionable task completion. Keep parent workstreams outside task counts. Record identifiable implemented, verified, partial, remaining, blocked and live-pending requirements using stable registry IDs. Disclose gaps in decomposition. Record pending CI, platform, provider and manual evidence by type. Refresh evidence when relevant implementations, dependencies or acceptance criteria change. A passing test or completed slice is evidence only for the requirements it exercises.
 
 4. Mandatory Sub-Agent Orchestration
 
@@ -208,6 +208,8 @@ For every meaningful implementation unit:
 21. Continue with the next actionable task.
 
 Do not wait until the end of the entire implementation phase or session to push progress.
+
+Make a bounded work-in-progress checkpoint during long tasks when interruption is possible. Identify unfinished requirements and verification in the handoff. Verify the previous checkpoint against the remote branch or pull request head before beginning the next meaningful task.
 
 For long-running tasks, create smaller intermediate checkpoints.
 

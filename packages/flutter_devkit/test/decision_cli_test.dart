@@ -28,7 +28,10 @@ void main() {
   void writeManifest(
     String name,
     String id, {
+    String status = 'accepted',
     List<String> supersedes = const [],
+    List<String> related = const [],
+    Map<String, List<String>> links = const {},
   }) {
     File(p.join(root.path, name)).writeAsStringSync(
       jsonEncode({
@@ -36,15 +39,41 @@ void main() {
         'id': id,
         'title': 'Typed transport callbacks',
         'date': '2026-11-30',
-        'status': 'accepted',
+        'status': status,
         'context': 'A generated list needs a data source.',
         'decision': 'Accept an application callback.',
         'rationale': 'The application already owns network access.',
         'alternatives': ['Add a network client to the generated UI.'],
         'supersedes': supersedes,
+        'related': related,
+        'links': links,
       }),
     );
   }
+
+  Future<void> importFeature(String scope, String name) async {
+    File(p.join(root.path, '$scope-$name.json')).writeAsStringSync(
+      jsonEncode({
+        'schema_version': 1,
+        'scope': scope,
+        'name': name,
+        'type': 'read',
+        'requirements': ['Read the list from the application.'],
+        'acceptance': ['Show an empty state.'],
+      }),
+    );
+    await run(['feature', 'import', '$scope-$name.json'], 0);
+  }
+
+  Map<String, String> projectContents() => {
+    for (final entry in root.listSync(recursive: true, followLinks: false))
+      p.relative(entry.path, from: root.path): switch (entry) {
+        File() => base64Encode(entry.readAsBytesSync()),
+        Directory() => 'directory',
+        Link() => entry.targetSync(),
+        _ => throw StateError('Unexpected fixture entry type.'),
+      },
+  };
 
   test('previews, records, searches and supersedes decisions', () async {
     await run(['init'], 0);
@@ -86,4 +115,164 @@ void main() {
     await run(['decision', 'add', 'initial.json'], 2);
     expect((await run(['decision', 'list'], 0))['decisions'], isEmpty);
   });
+
+  test(
+    'optionally verifies exact local links without changing records',
+    () async {
+      await run(['init'], 0);
+      await importFeature('catalog', 'inventory');
+      writeManifest('proposed.json', 'ADR-001', status: 'proposed');
+      await run(['decision', 'add', 'proposed.json'], 0);
+      writeManifest(
+        'accepted.json',
+        'ADR-002',
+        related: ['ADR-001'],
+        links: {
+          'features': ['catalog/inventory'],
+        },
+      );
+      await run(['decision', 'add', 'accepted.json'], 0);
+
+      final before = projectContents();
+      const command = ['decision', 'inspect', 'ADR-002'];
+      final recorded = (await run(command, 0))['decision'] as Map;
+      expect(recorded, isNot(contains('link_verification')));
+      final inspected =
+          (await run([...command, '--verify-links'], 0))['decision'] as Map;
+      final verification = inspected.remove('link_verification') as Map;
+      expect(inspected, recorded);
+      expect(verification['status'], 'complete');
+      expect(
+        verification['references'],
+        unorderedEquals([
+          {
+            'kind': 'related',
+            'reference': 'ADR-001',
+            'status': 'resolved',
+            'path': '.devkit/decisions/ADR-001.yaml',
+          },
+          {
+            'kind': 'features',
+            'reference': 'catalog/inventory',
+            'status': 'resolved',
+            'path': '.devkit/features/catalog/inventory.yaml',
+          },
+        ]),
+      );
+      await run(['decision', 'list', '--verify-links'], 2);
+      expect(projectContents(), before);
+    },
+  );
+
+  test(
+    'reports unresolved link evidence without substituting other records',
+    () async {
+      await run(['init'], 0);
+      await importFeature('warehouse', 'inventory');
+      await importFeature('catalog', 'other');
+      await importFeature('catalog', 'uppercase');
+      final catalog = p.join(root.path, '.devkit', 'features', 'catalog');
+      File(p.join(catalog, 'uppercase.yaml'))
+          .renameSync(p.join(catalog, 'uppercase.tmp'))
+          .renameSync(p.join(catalog, 'UPPERCASE.yaml'));
+      File(p.join(root.path, '.devkit', 'features', 'catalog', 'broken.yaml'))
+          .writeAsStringSync('scope: [unterminated\n');
+      writeManifest(
+        'partial.json',
+        'ADR-001',
+        related: ['ADR-999'],
+        links: {
+          'features': [
+            'catalog/inventory',
+            'inventory',
+            'catalog/broken',
+            'catalog/uppercase',
+          ],
+          'rules': ['inventory_rules'],
+          'skills': ['inventory_skill'],
+          'templates': ['inventory_template'],
+        },
+      );
+      await run(['decision', 'add', 'partial.json'], 0);
+
+      final before = projectContents();
+      const command = ['decision', 'inspect', 'ADR-001'];
+      await run(command, 0);
+      final inspected =
+          (await run([...command, '--verify-links'], 4))['decision'] as Map;
+      final verification = inspected['link_verification'] as Map;
+      expect(verification['status'], 'partial');
+      final references = (verification['references'] as List).cast<Map>();
+      expect(references, hasLength(8));
+      expect(
+        {
+          for (final entry in references)
+            (entry['kind'], entry['reference']): entry['status'],
+        },
+        {
+          ('related', 'ADR-999'): 'missing',
+          ('features', 'catalog/inventory'): 'missing',
+          ('features', 'inventory'): 'invalid_scope',
+          ('features', 'catalog/broken'): 'invalid_record',
+          ('features', 'catalog/uppercase'): 'missing',
+          ('rules', 'inventory_rules'): 'unsupported',
+          ('skills', 'inventory_skill'): 'unsupported',
+          ('templates', 'inventory_template'): 'unsupported',
+        },
+      );
+      expect(references, everyElement(isNot(contains('path'))));
+      expect(jsonEncode(verification), isNot(contains('unterminated')));
+      expect(projectContents(), before);
+    },
+  );
+
+  test(
+    'reports a linked feature record without exposing its target',
+    () async {
+      await run(['init'], 0);
+      await importFeature('catalog', 'linked');
+      writeManifest(
+        'linked.json',
+        'ADR-001',
+        links: {
+          'features': ['catalog/linked'],
+        },
+      );
+      await run(['decision', 'add', 'linked.json'], 0);
+
+      final catalogPath = p.join(
+        root.path,
+        '.devkit',
+        'features',
+        'catalog',
+        'linked.yaml',
+      );
+      final target = File(catalogPath)
+          .renameSync(p.join(root.path, 'feature-target.yaml'));
+      Link(catalogPath).createSync(target.path);
+      final before = projectContents();
+
+      final data = await run([
+        'decision',
+        'inspect',
+        'ADR-001',
+        '--verify-links',
+      ], 4);
+      final verification =
+          (data['decision'] as Map)['link_verification'] as Map;
+      expect(verification['references'], [
+        {
+          'kind': 'features',
+          'reference': 'catalog/linked',
+          'status': 'invalid_record',
+        },
+      ]);
+      expect(jsonEncode(data), isNot(contains('feature-target.yaml')));
+      expect(jsonEncode(data), isNot(contains('Show an empty state.')));
+      expect(projectContents(), before);
+    },
+    skip: Platform.isWindows
+        ? 'Creating symbolic links may require privileges.'
+        : false,
+  );
 }

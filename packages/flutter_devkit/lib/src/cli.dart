@@ -62,7 +62,8 @@ Commands
   skill diff BEFORE AFTER                   Compare exact local skill copies
   rule list | inspect ID | validate         List, inspect, or evaluate project rules
   decision add FILE | list                  Record or list architecture decisions
-  decision inspect ID | search QUERY       Find recorded decisions and their status
+  decision inspect ID [--verify-links]     Read a decision and optional local link evidence
+  decision search QUERY                    Find recorded decisions and their status
   validate [--fast | --deep]                Evaluate rules and report evidence gaps
   security secrets [--path PATH]            Scan local project files for known secret shapes
   workflow validate | run FILE              Check or run allowlisted read-only steps
@@ -626,8 +627,24 @@ final class DevKitCli {
         _requireCount(command, 3, 'decision search QUERY');
         return _Result.ok({'decisions': decisions.search(command[2])});
       case 'inspect':
-        _requireCount(command, 3, 'decision inspect ID');
-        return _Result.ok({'decision': decisions.inspect(command[2])});
+        final options = (ArgParser()..addFlag('verify-links', negatable: false))
+            .parse(command.skip(2).toList());
+        _requireCount(options.rest, 1, 'decision inspect ID [--verify-links]');
+        final decision = decisions.inspect(
+          options.rest.single,
+          verifyLinks: options.flag('verify-links'),
+        );
+        final data = {'decision': decision};
+        final verification = decision['link_verification'];
+        if (verification is Map && verification['status'] == 'partial') {
+          return _Result.error(
+            4,
+            'partial',
+            'Some decision links are unresolved.',
+            data,
+          );
+        }
+        return _Result.ok(data);
       default:
         throw const FormatException(
           'Usage: devkit decision add FILE | list | search QUERY | inspect ID',

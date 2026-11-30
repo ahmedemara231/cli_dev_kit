@@ -128,3 +128,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C03.9 | §12 | `guidance.dart`, `guidance_test.dart` and `skill_versions_cli_test.dart` verify bounded managed inventory, selection evidence and exact validation. |
 | C03.10 | §12 | `guidance.dart`, `cli.dart` and `skill_sync_cli_test.dart` verify exact local sync, byte conflicts and unchanged active selection. |
 | C06.5 | §61 | `handoff.dart`, `cli.dart` and `feature_plan_cli_test.dart` verify effective feature decisions in read-only plans, with pending steps and provenance. |
+| C06.6 | §§61, 87 | `decisions.dart`, `features.dart` and `decision_cli_test.dart` verify exact local feature and related ADR link resolution, partial diagnostics and read-only behavior. |

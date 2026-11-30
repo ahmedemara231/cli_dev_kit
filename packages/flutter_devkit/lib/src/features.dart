@@ -46,6 +46,39 @@ final class FeatureService {
     return {...spec.data, ...spec.summary};
   }
 
+  /// Checks an exact recorded identity without returning the feature contents.
+  Map<String, String> referenceEvidence(String reference) {
+    final parts = reference.split('/');
+    if (parts.length != 2 || !parts.every(_name.hasMatch)) {
+      return {'status': 'invalid_scope'};
+    }
+    final [scope, name] = parts;
+    final expected = '$_directory/$scope/$name.yaml';
+    try {
+      validateRelativePath(expected);
+    } on FormatException {
+      return {'status': 'invalid_scope'};
+    }
+    try {
+      final path = project.resolve(expected);
+      if (FileSystemEntity.typeSync(path, followLinks: false) ==
+          FileSystemEntityType.notFound) {
+        return {'status': 'missing'};
+      }
+      // Compare directory entries so case-insensitive hosts also require the
+      // exact scope and filename that the feature catalog would recognize.
+      if (!_entries(project.resolve(_directory)).contains(scope) ||
+          !_entries(p.dirname(path)).contains('$name.yaml')) {
+        return {'status': 'missing'};
+      }
+      return {'status': 'resolved', 'path': _readStored(scope, name).path};
+    } on FormatException {
+      return {'status': 'invalid_record'};
+    } on FileSystemException {
+      return {'status': 'invalid_record'};
+    }
+  }
+
   /// Returns all recorded enhancement items with their feature identity.
   List<Map<String, Object?>> pending() => [
     for (final spec in _stored())

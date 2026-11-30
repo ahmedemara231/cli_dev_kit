@@ -79,7 +79,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-003g | C06.5, C31, T-003d | Add a read-only feature plan with effective linked decisions and rejected alternatives, provenance, pending work and scoped checks. Preserve handoff and MCP behavior. | Local verified |
 
-| T-003h | C06, T-003g | Verify exact feature and related ADR reference targets from a selected decision. Report unresolved evidence and unsupported namespaces without inferring authority. Verify missing, scoped and malformed links. | Queued |
+| T-003h | C06.6, T-003g | Verify exact feature and related ADR reference targets from a selected decision. Report unresolved evidence and unsupported namespaces without inferring authority. Verify missing, scoped and malformed links. | Local verified |
+
+| T-003i | C06, C04, T-003h | Resolve opt-in ADR rule links by exact ID using the effective rule catalog. Verify profile defaults, project overrides, missing and malformed records, and unchanged default inspection and rule evaluation. | Queued |
 
 Cross-cutting gates are deterministic operation, authorization and recovery, protected infrastructure, evidence, compatibility and public/private boundaries. Existing code and tests determine which planned slices need further implementation.
 - T-R01 recovered core variables for custom generation under E06/E07. Schema-specific component matching remains pending.

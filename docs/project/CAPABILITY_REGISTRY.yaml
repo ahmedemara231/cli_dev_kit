@@ -355,17 +355,25 @@ capabilities:
       feature plan with redacted provenance and explicit review status.
     specification_section: 61
     status: verified
+  - id: C06.6
+    requirement: Inspect recorded feature and related ADR references against exact local catalog identities
+      and distinguish missing, invalid and unsupported references without changing decision status.
+    specification_section: 61
+    status: verified
   acceptance_criteria:
   - Persist and query decisions with lifecycle, provenance, supersession and reference links.
   implementation_paths:
   - packages/flutter_devkit/lib/src/decisions.dart
+  - packages/flutter_devkit/lib/src/features.dart
   - packages/flutter_devkit/lib/src/handoff.dart
   - packages/flutter_devkit/lib/src/cli.dart
   commands:
   - decision add | list | search | inspect
+  - decision inspect ID --verify-links
   - feature plan SCOPE NAME
   tests:
   - packages/flutter_devkit/test/decisions_test.dart
+  - packages/flutter_devkit/test/decision_cli_test.dart
   - packages/flutter_devkit/test/handoff_test.dart
   - packages/flutter_devkit/test/feature_plan_cli_test.dart
   verification:
@@ -374,14 +382,17 @@ capabilities:
     - T-003a/Decision-records
     - T-003d/Decision-context
     - T-003g/Feature planning
-    source_revision: T-003g
+    - T-003h/Decision links
+    source_revision: T-003h
   limitations:
-  - Plans use exact recorded links and recorded acceptance status. External authority, link validation and
-    competing successor serialization remain open.
+  - Plans use exact recorded links and recorded acceptance status. Local link evidence covers feature and
+    related ADR records. Rule, skill and template evidence, authority conflicts and competing successor
+    serialization remain open.
   blockers: []
   remaining_tasks:
-  - Persist and query decisions with lifecycle, provenance, supersession and reference links.
-  next_action: Verify whether linked feature records and related ADRs exist in the scoped local catalogs.
+  - Verify rule, skill and template links against the correct effective catalogs.
+  - Report discrepancies across authoritative sources and address competing successor serialization.
+  next_action: Verify exact rule links using the effective rule catalog.
 - id: C07
   name: Architecture Versioning and Migration
   specification_refs:
