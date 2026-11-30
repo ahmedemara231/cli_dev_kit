@@ -30,7 +30,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `make TYPE NAME [--var KEY=VALUE]` | Generate from a built-in or configured Dart template. |
 | `api import FILE`, `api list`, `api operations ID`, `api diff OLD NEW` | Import and compare local OpenAPI operations. |
 | `api generate list\|form NAME --contract ID --operation OP` | Generate Flutter UI from a supported local schema. |
-| `skill list`, `rule list\|validate`, `validate [--fast\|--deep]` | Inventory local guidance and check deterministic rules and evidence gaps. |
+| `skill list\|inspect NAME\|validate [NAME]`, `rule list\|inspect ID\|validate`, `validate [--fast\|--deep]` | Inspect local guidance and check manifests, deterministic rules and evidence gaps. |
 | `feature import FILE`, `feature list\|pending`, `feature inspect SCOPE NAME` | Record feature requirements and pending enhancements. |
 | `feature export SCOPE NAME [--max-bytes N]` | Write a portable, scoped handoff to stdout. |
 | `core discover\|validate`, `core find SYMBOL` | Resolve local declarations and configured infrastructure roles. |

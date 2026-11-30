@@ -1,7 +1,7 @@
 # Next tasks
 
-1. **T-002b, C03/C04.** Verify and checkpoint offline `skill inspect`, `skill validate` and `rule inspect`. Run `dart test test/guidance_test.dart test/cli_workflow_test.dart`.
-2. **T-003a, C06.** Implement versioned, create-only local ADR storage and query with CLI tests. See §61.
-3. **T-003c, C36/C32.** Design a scoped journal providing durable evidence of owned creates and later conflict-aware recovery under §88.
+1. **T-003a, C06.** Wire and verify versioned ADR CLI storage and queries. Run `dart test test/decisions_test.dart test/decision_cli_test.dart`.
+2. **T-002c, C03/C14.** Bound skill front matter reads and preserve exact scoping without reading arbitrary skill bodies.
+3. **T-003c, C36/C32.** Add durable owned-file change journaling and conflict-aware evidence under §88.
 
 Run `dart analyze --fatal-infos` and review the scoped diff for every checkpoint. Work from `packages/flutter_devkit/`. See [the plan](IMPLEMENTATION_PLAN.md) and [blockers](BLOCKERS.md).

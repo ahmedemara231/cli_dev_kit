@@ -134,6 +134,11 @@ capabilities:
     requirement: Apply section 26 (Smart context engine) to Skill Management.
     specification_section: 26
     status: not_started
+  - id: C03.3
+    requirement: Validate local manifests and inspect one exact scoped skill without evaluating scripts or returning
+      skill bodies.
+    specification_section: 12
+    status: verified
   acceptance_criteria:
   - Import, validate and synchronize versioned skills with progressive loading and trusted scripts.
   implementation_paths:
@@ -143,18 +148,21 @@ capabilities:
   - rule list
   - rule validate
   - validate
+  - skill inspect NAME / skill validate [NAME]
   tests:
   - packages/flutter_devkit/test/guidance_test.dart
+  - packages/flutter_devkit/test/cli_workflow_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
+    status: partial
+    evidence:
+    - T-002b/Guidance-commands
+    source_revision: T-002b checkpoint
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   blockers: []
   remaining_tasks:
   - Import, validate and synchronize versioned skills with progressive loading and trusted scripts.
-  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+  next_action: Bound front matter reads and add versioned installation and synchronization with explicit trust.
 - id: C04
   name: Custom Rules
   specification_refs:
@@ -174,6 +182,10 @@ capabilities:
     requirement: Apply section 55 (Architecture validation) to Custom Rules.
     specification_section: 55
     status: not_started
+  - id: C04.3
+    requirement: Inspect an exact validated rule definition without running it.
+    specification_section: 13
+    status: verified
   acceptance_criteria:
   - Enforce versioned scoped deterministic, semantic, behavioral and manual rules with evidence.
   implementation_paths:
@@ -183,12 +195,15 @@ capabilities:
   - rule list
   - rule validate
   - validate
+  - rule inspect ID
   tests:
   - packages/flutter_devkit/test/guidance_test.dart
+  - packages/flutter_devkit/test/cli_workflow_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
+    status: partial
+    evidence:
+    - T-002b/Guidance-commands
+    source_revision: T-002b checkpoint
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   blockers: []

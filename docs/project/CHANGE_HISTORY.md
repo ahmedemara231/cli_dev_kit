@@ -10,3 +10,4 @@
 | T-004a | `5ecbcdf` | Compare inherited OpenAPI parameters only where operations actually use them. |
 | T-001c | `d746879` | Record successful Windows, macOS and Linux Dart checks plus Flutter analysis, widget tests and Web build. |
 | T-003b | `8b9a89b` | Fail create-only plans before writing when parent directories differ only in letter case. |
+| T-002b | `3ef382b` | Inspect exact local skill and rule definitions and validate skill manifest metadata offline. |

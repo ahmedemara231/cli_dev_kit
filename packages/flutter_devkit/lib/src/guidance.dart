@@ -17,29 +17,59 @@ class GuidanceService {
   /// Discovers SKILL.md files directly inside skills/ and .devkit/skills/ or
   /// one child directory below them. The project can supply exact project-
   /// relative manifest or skill directory paths in its top-level skills list.
-  List<Map<String, Object?>> listSkills() {
+  List<Map<String, Object?>> listSkills() => _listSkills();
+
+  /// Returns the manifest metadata for the exact project-local skill name.
+  Map<String, Object?> inspectSkill(String name) {
+    if (!_isSkillName(name)) {
+      throw const FormatException(
+        'Supply a skill name with up to 64 lowercase letters, digits, '
+        'or single hyphens. Run devkit skill list to see available names.',
+      );
+    }
+    final skills = _listSkills(name: name);
+    if (skills.isEmpty) {
+      throw FormatException(
+        'Unknown skill "$name". Run devkit skill list to see available names.',
+      );
+    }
+    return skills.single;
+  }
+
+  /// Validates all local manifests or the manifest for an exact skill name.
+  List<Map<String, Object?>> validateSkills([String? name]) =>
+      name == null ? listSkills() : [inspectSkill(name)];
+
+  List<Map<String, Object?>> _listSkills({String? name}) {
     final paths = <String>{};
+
+    void addManifest(String path, {bool required = false}) {
+      // The manifest name must match its parent directory. Only directories
+      // with the requested name can hold a valid definition of that skill.
+      if (name != null && _skillDirectoryName(path) != name) return;
+      if (_type(path) == FileSystemEntityType.file) {
+        paths.add(path);
+      } else if (required) {
+        throw FormatException('Missing regular skill manifest at $path.');
+      }
+    }
+
     if (config.containsKey('skills')) {
       for (final path in _strings(config['skills'], 'skills')) {
         _checkRelative(path);
         final manifest = p.posix.basename(path) == 'SKILL.md'
             ? path
             : '$path/SKILL.md';
-        if (_type(manifest) != FileSystemEntityType.file) {
-          throw FormatException('Missing regular skill manifest at $manifest.');
-        }
-        paths.add(manifest);
+        addManifest(manifest, required: true);
       }
     } else {
       for (final directory in ['skills', '.devkit/skills']) {
         if (_type(directory) != FileSystemEntityType.directory) continue;
-        final manifest = '$directory/SKILL.md';
-        if (_type(manifest) == FileSystemEntityType.file) paths.add(manifest);
+        addManifest('$directory/SKILL.md');
         for (final child in Directory(
           _resolve(directory),
         ).listSync(followLinks: false).whereType<Directory>()) {
-          final manifest = '$directory/${p.basename(child.path)}/SKILL.md';
-          if (_type(manifest) == FileSystemEntityType.file) paths.add(manifest);
+          addManifest('$directory/${p.basename(child.path)}/SKILL.md');
         }
       }
     }
@@ -47,26 +77,43 @@ class GuidanceService {
     final seen = <String, String>{};
     for (final path in paths.toList()..sort()) {
       final skill = _readSkill(path);
-      final name = skill['name'] as String;
-      final existing = seen[name];
+      final skillName = skill['name'] as String;
+      final existing = seen[skillName];
       if (existing != null) {
         throw FormatException(
-          'Duplicate skill "$name" at $existing and $path.',
+          'Duplicate skill "$skillName" at $existing and $path.',
         );
       }
-      seen[name] = path;
+      seen[skillName] = path;
       listed.add(skill);
     }
     return listed;
   }
 
+  static final _skillNamePattern = RegExp(
+    r'^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$',
+    unicode: true,
+  );
+
+  static bool _isSkillName(String name) =>
+      name.runes.length <= 64 &&
+      name == name.toLowerCase() &&
+      _skillNamePattern.hasMatch(name);
+
+  static String _skillDirectoryName(String path) =>
+      p.posix.basename(p.posix.dirname(path));
+
   Map<String, Object?> _readSkill(String path) {
     if (_type(path) != FileSystemEntityType.file) {
       throw FormatException('Missing regular skill manifest at $path.');
     }
-    final lines = const LineSplitter().convert(
-      File(_resolve(path)).readAsStringSync(),
-    );
+    final String contents;
+    try {
+      contents = utf8.decode(File(_resolve(path)).readAsBytesSync());
+    } on FormatException {
+      throw FormatException('Skill manifest at $path must use UTF-8.');
+    }
+    final lines = const LineSplitter().convert(contents);
     final end = lines.indexOf('---', 1);
     if (lines.isEmpty ||
         lines.first.replaceFirst('\uFEFF', '') != '---' ||
@@ -82,18 +129,16 @@ class GuidanceService {
       }
       fields = value;
     } on YamlException catch (error) {
-      throw FormatException('Invalid YAML in $path: ${error.message}');
+      final location = error.span?.start;
+      final position = location == null
+          ? ''
+          : ' at line ${location.line + 2}, column ${location.column + 1}';
+      throw FormatException('Invalid YAML in $path$position: ${error.message}');
     }
 
     final name = _text(fields['name'], 'name in $path');
     final description = _text(fields['description'], 'description in $path');
-    if (name.runes.length > 64 ||
-        name != name.toLowerCase() ||
-        !RegExp(
-          r'^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$',
-          unicode: true,
-        ).hasMatch(name) ||
-        name != p.posix.basename(p.posix.dirname(path))) {
+    if (!_isSkillName(name) || name != _skillDirectoryName(path)) {
       throw FormatException(
         'Skill name in $path must match its directory and use up to 64 '
         'lowercase letters, digits, or single hyphens.',
@@ -141,13 +186,34 @@ class GuidanceService {
     for (final rule in _rules()) rule.details,
   ];
 
+  /// Returns the validated definition of a rule with the exact, case-sensitive
+  /// [id]. Inspection does not evaluate the rule.
+  Map<String, Object?> inspectRule(String id) {
+    _checkRuleId(id);
+    final rules = _rules(onlyId: id);
+    if (rules.isEmpty) {
+      throw FormatException(
+        'Unknown rule "$id". Run devkit rule list to see available IDs.',
+      );
+    }
+    return rules.single.details;
+  }
+
   /// Evaluates deterministic rules and reports unresolved review requirements.
   /// A naming rule with no matching source files stays pending.
   List<Map<String, Object?>> validate() => [
     for (final rule in _rules()) ..._evaluate(rule),
   ];
 
-  List<_Rule> _rules() {
+  static final _ruleIdPattern = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]*$');
+
+  static void _checkRuleId(String id) {
+    if (!_ruleIdPattern.hasMatch(id)) {
+      throw FormatException('Invalid rule identifier "$id".');
+    }
+  }
+
+  List<_Rule> _rules({String? onlyId}) {
     final entries = config.containsKey('rules')
         ? config['rules']
         : const <Object?>[];
@@ -158,10 +224,9 @@ class GuidanceService {
       if (entry is! Map) {
         throw const FormatException('Each rule must be a mapping.');
       }
+      if (onlyId != null && entry['id'] != onlyId) continue;
       final id = _text(entry['id'], 'rule id');
-      if (!RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]*$').hasMatch(id)) {
-        throw FormatException('Invalid rule identifier "$id".');
-      }
+      _checkRuleId(id);
       if (!seen.add(id)) {
         throw FormatException('Duplicate rule identifier $id.');
       }

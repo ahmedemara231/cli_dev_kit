@@ -42,7 +42,8 @@ Commands
   make list | TYPE NAME [--var KEY=VALUE]   List or run local generators
   generator list                            List available generator types
   skill list                                Discover locally configured skills
-  rule list | validate                      List or evaluate project rules
+  skill inspect NAME | validate [NAME]      Inspect or validate local skill manifests
+  rule list | inspect ID | validate         List, inspect, or evaluate project rules
   validate [--fast | --deep]                Evaluate rules and report evidence gaps
   security secrets [--path PATH]            Scan local project files for known secret shapes
   workflow validate | run FILE              Check or run allowlisted read-only steps
@@ -285,30 +286,56 @@ final class DevKitCli {
         }
         return _generatorList(project);
       case 'skill':
-        _requireCount(command, 2, 'skill list');
-        if (command[1] != 'list') {
-          throw const FormatException('Usage: devkit skill list');
-        }
-        return _Result.ok({
-          'skills': GuidanceService(
-            project.root,
-            _effectiveConfig(project),
-          ).listSkills(),
-        });
-      case 'rule':
-        _requireCount(command, 2, 'rule list | validate');
-        switch (command[1]) {
+        const syntax = 'skill list | inspect NAME | validate [NAME]';
+        late final guidance = GuidanceService(
+          project.root,
+          _effectiveConfig(project),
+        );
+        switch (command.elementAtOrNull(1)) {
           case 'list':
+            _requireCount(command, 2, 'skill list');
+            return _Result.ok({'skills': guidance.listSkills()});
+          case 'inspect':
+            _requireCount(command, 3, 'skill inspect NAME');
+            return _Result.ok({'skill': guidance.inspectSkill(command[2])});
+          case 'validate':
+            if (command.length > 3) {
+              throw const FormatException(
+                'Usage: devkit skill validate [NAME]',
+              );
+            }
+            return _Result.ok({
+              'valid': true,
+              'skills': guidance.validateSkills(command.elementAtOrNull(2)),
+            });
+          default:
+            throw const FormatException('Usage: devkit $syntax');
+        }
+      case 'rule':
+        switch (command.elementAtOrNull(1)) {
+          case 'list':
+            _requireCount(command, 2, 'rule list');
             return _Result.ok({
               'rules': GuidanceService(
                 project.root,
                 _effectiveConfig(project),
               ).listRules(),
             });
+          case 'inspect':
+            _requireCount(command, 3, 'rule inspect ID');
+            return _Result.ok({
+              'rule': GuidanceService(
+                project.root,
+                _effectiveConfig(project),
+              ).inspectRule(command[2]),
+            });
           case 'validate':
+            _requireCount(command, 2, 'rule validate');
             return _validate(project, ['--fast']);
           default:
-            throw const FormatException('Usage: devkit rule list | validate');
+            throw const FormatException(
+              'Usage: devkit rule list | inspect ID | validate',
+            );
         }
       case 'validate':
         return _validate(project, command.skip(1).toList());

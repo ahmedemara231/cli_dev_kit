@@ -109,6 +109,42 @@ generators:
   );
 
   test(
+    'inspects rules and validates skill manifest metadata offline',
+    () async {
+      write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+rules:
+  - id: WRK-001
+    severity: error
+    enforcement: deterministic
+    validator: required_paths
+    config:
+      paths: ['lib/**/*.dart']
+''');
+      write('skills/verify/SKILL.md', '''
+---
+name: verify
+description: Review a local change.
+---
+Read-only inspection must not return the skill body.
+''');
+      final skill = await cli(['skill', 'inspect', 'verify'], 0);
+      expect((skill['skill'] as Map)['name'], 'verify');
+      expect(jsonEncode(skill), isNot(contains('skill body')));
+      final skills = await cli(['skill', 'validate', 'verify'], 0);
+      expect(skills['valid'], isTrue);
+      expect(skills['skills'], [skill['skill']]);
+      final rule = await cli(['rule', 'inspect', 'WRK-001'], 0);
+      expect((rule['rule'] as Map)['id'], 'WRK-001');
+      await cli(['skill', 'inspect', 'unknown'], 2);
+      await cli(['rule', 'inspect', 'unknown'], 2);
+      write('skills/broken/SKILL.md', 'No front matter.');
+      await cli(['skill', 'validate'], 2);
+    },
+  );
+
+  test(
     'uses a pinned local profile without dropping its path protections',
     () async {
       write('profile.yaml', '''
