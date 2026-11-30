@@ -38,6 +38,8 @@ Skill manifests can be in `skills/`, `.devkit/skills/`, or explicitly selected w
 
 Use `skill inspect NAME` to read one skill's metadata and `skill validate [NAME]` to check one manifest or the full inventory. Names match the manifest's parent directory. Add `--resources` to inspect paths under `assets/`, `examples/`, `references/`, and `scripts/`. The inventory lists paths only and skips symlinks, hidden names and paths outside its depth or length bounds. It omits the file list when more than 512 entries are encountered, and reports partial coverage with exit 4. `rule inspect ID` returns one rule definition by exact ID. `rule explain ID` also reports that rule's scoped findings. Use `rule validate` or `validate` to evaluate the active catalog.
 
+`forbidden_imports` checks direct and conditional Dart import directives against exact `config.uris` strings. Use `scope` and `exceptions` to select files. The default scope is `lib/**/*.dart`. Syntax gaps, unsafe sources, and files above 1 MiB yield pending evidence. Each rule inspects up to 512 paths and reports partial coverage for larger scopes.
+
 `rule add FILE` installs one exact version to the managed local catalog. Append `--dry-run` to preview the new record. Active rule selection still comes from effective profile and project settings.
 
 Use `rule inspect ID VERSION` to read one exact managed record. `rule list --versions` lists metadata for up to 1,024 catalog entries and 64 MiB of candidate manifest bytes. Invalid or unsafe entries yield partial results. If a catalog exceeds either bound, the command reports the limit and omits the list.

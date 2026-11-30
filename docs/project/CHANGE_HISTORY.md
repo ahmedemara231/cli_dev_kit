@@ -64,3 +64,4 @@
 - T-003w adds exact managed rule inspection and bounded metadata inventory.
 - T-003x activates exact managed rules through explicit project configuration pins.
 - T-003y adds selected managed rule version and manifest provenance to rule and ADR evidence.
+- T-003z adds deterministic forbidden Dart import checks with bounded, scoped evidence.

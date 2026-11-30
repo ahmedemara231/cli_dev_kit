@@ -305,9 +305,9 @@ final class RuleCatalog {
           if (rule.containsKey(field)) field: rule[field],
       };
     }
-    final options = rule['validator'] == 'file_name_pattern'
-        ? const ['pattern', 'regex', 'target']
-        : const ['paths'];
+    final options = GuidanceService.validatorOptions(
+      rule['validator'] as String,
+    );
     if (config.keys.any((key) => !options.contains(key))) {
       throw const FormatException('Unsupported rule validator option.');
     }

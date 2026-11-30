@@ -146,3 +146,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C04.6 | §§13, 62, 86, 89 | `rule_catalog.dart`, `cli.dart` and `rule_catalog_cli_test.dart` verify exact inspection, bounded inventory, hashed identity and redacted partial output. |
 | C04.7 | §§13, 86, 87 | `profiles.dart`, `cli.dart` and `rule_catalog_cli_test.dart` verify exact selection, precedence, conflicts, repair and ADR link evidence. |
 | C04.8 | §§13, 61, 87 | `rule_catalog.dart`, `cli.dart`, `decisions.dart` and `rule_catalog_cli_test.dart` verify exact active version and manifest path in rule and ADR reports. |
+| C04.9 | §§13, 55, 62 | `guidance.dart`, `dart_import_checks.dart` and `import_rule_cli_test.dart` verify direct and conditional import checks, scope and exceptions, incomplete evidence and local manifest integrations. |

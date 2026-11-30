@@ -264,9 +264,9 @@ final class ProfileCatalog {
 
     _checkFields(rule, {...common, 'validator', 'config'}, 'profile rule');
     final config = rule['config'] as Map;
-    final fields = rule['validator'] == 'file_name_pattern'
-        ? const {'pattern', 'regex', 'target'}
-        : const {'paths'};
+    final fields = GuidanceService.validatorOptions(
+      rule['validator'] as String,
+    );
     _checkFields(config, fields, 'profile rule configuration');
   }
 

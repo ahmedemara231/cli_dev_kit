@@ -272,12 +272,18 @@ capabilities:
       and opt-in ADR link evidence.
     specification_section: 13
     status: verified
+  - id: C04.9
+    requirement: Enforce configured exact forbidden Dart import URIs across scoped direct and conditional
+      directives with file, line and pending-source evidence.
+    specification_section: 13
+    status: verified
   acceptance_criteria:
   - Enforce versioned scoped deterministic, semantic, behavioral and manual rules with evidence.
   implementation_paths:
   - packages/flutter_devkit/lib/src/guidance.dart
   - packages/flutter_devkit/lib/src/cli.dart
   - packages/flutter_devkit/lib/src/rule_catalog.dart
+  - packages/flutter_devkit/lib/src/dart_import_checks.dart
   commands:
   - skill list
   - rule list
@@ -293,6 +299,7 @@ capabilities:
   - packages/flutter_devkit/test/cli_workflow_test.dart
   - packages/flutter_devkit/test/rule_explain_cli_test.dart
   - packages/flutter_devkit/test/rule_catalog_cli_test.dart
+  - packages/flutter_devkit/test/import_rule_cli_test.dart
   verification:
     status: partial
     evidence:
@@ -302,14 +309,16 @@ capabilities:
     - T-003w/Managed rule inspection and inventory
     - T-003x/Managed rule activation
     - T-003y/Active rule provenance
-    source_revision: T-003y
+    - T-003z/Forbidden Dart import rules
+    source_revision: T-003z
   limitations:
   - Exact managed versions can be selected through project settings with inspection and decision link
-    provenance. Broader validators and review evidence ingestion remain open.
+    provenance. Import validation checks exact configured literals. URI namespaces, resolved dependencies,
+    other validators and review evidence ingestion remain open.
   blockers: []
   remaining_tasks:
   - Enforce versioned scoped deterministic, semantic, behavioral and manual rules with evidence.
-  next_action: Add deterministic import validation through the shared evaluator.
+  next_action: Add explicit URI-prefix selectors to support import boundaries across package namespaces.
 - id: C05
   name: Architecture Discovery
   specification_refs:

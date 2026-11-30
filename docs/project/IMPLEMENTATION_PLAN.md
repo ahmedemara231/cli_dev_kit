@@ -115,7 +115,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-003y | C04.8, C06, T-003x | Report exact active managed rule version and manifest provenance in rule reports and ADR link evidence. Verify selected identity and unchanged inline behavior. | Local verified |
 
-| T-003z | C04, C28, T-003y | Add deterministic forbidden import URI checks for selected Dart source. Detect direct and conditional imports by syntax, report incomplete source evidence and verify unpinned, profile and managed rule entry points. | Queued |
+| T-003z | C04.9, C28, T-003y | Check exact forbidden URI literals in direct and conditional Dart imports. Verify scoped syntax evidence, incomplete sources and inline, profile and managed rule entry points. | Local verified |
+
+| T-006a | C04, C28, T-003z | Extend forbidden Dart import checks with explicit lexical URI prefixes for namespace boundaries. Verify exact selectors, prefix scope, deduplicated evidence and managed declarations. | Queued |
 
 | T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
 | T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |

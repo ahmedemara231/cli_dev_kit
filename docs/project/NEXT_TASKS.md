@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-003z, C04 and C28 (phase 1).** Add a deterministic `forbidden_imports` validator for configured exact URI strings in scoped Dart source. Parse imports and conditional alternatives, report unavailable evidence, preserve existing rule severity and check normal inline, profile and managed declarations.
+1. **T-006a, C04 and C28 (phase 1).** Add explicit lexical URI prefix selectors to `forbidden_imports` for package namespace boundaries. Preserve exact matching and bounded source evidence. Verify mixed exact and prefix selectors, conditional imports, deduplicated findings and shared profile and managed validators.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

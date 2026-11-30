@@ -8,6 +8,7 @@ import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
+import 'dart_import_checks.dart';
 import 'project.dart' show validateRelativePath;
 import 'semantic_version.dart';
 
@@ -1071,6 +1072,17 @@ class GuidanceService {
   ];
 
   static final _ruleIdPattern = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]*$');
+  static final _importControlCharacters = RegExp(r'[\x00-\x1f]');
+
+  /// Names the supported options of a validated deterministic rule.
+  static Set<String> validatorOptions(String validator) => switch (validator) {
+    'file_name_pattern' => const {'pattern', 'regex', 'target'},
+    'required_paths' ||
+    'forbidden_paths' ||
+    'protected_paths' => const {'paths'},
+    'forbidden_imports' => const {'uris'},
+    _ => const {},
+  };
 
   static void _checkRuleId(String id) {
     if (!_ruleIdPattern.hasMatch(id)) {
@@ -1190,6 +1202,23 @@ class GuidanceService {
             'paths': [for (final glob in paths) glob.pattern],
           };
           rules.add(_Rule(details, scope, exceptions, paths: paths));
+        case 'forbidden_imports':
+          final uris = _strings(options['uris'], '$id uris');
+          if (uris.isEmpty ||
+              uris.toSet().length != uris.length ||
+              options.keys.any((key) => key != 'uris') ||
+              uris.any(
+                (uri) =>
+                    uri != uri.trim() || _importControlCharacters.hasMatch(uri),
+              )) {
+            throw FormatException(
+              '$id requires distinct, nonempty import URIs.',
+            );
+          }
+          details['config'] = {'uris': uris};
+          rules.add(
+            _Rule(details, scope, exceptions, forbiddenUris: uris.toSet()),
+          );
         default:
           throw FormatException(
             'Unsupported deterministic validator "$validator" in $id.',
@@ -1208,6 +1237,8 @@ class GuidanceService {
     switch (rule.details['validator']) {
       case 'protected_paths':
         return [rule.finding('pending', 'Requires a change set or baseline.')];
+      case 'forbidden_imports':
+        return _evaluateForbiddenImports(rule);
       case 'file_name_pattern':
         if (rule.scope.isEmpty && rule.target != null) {
           return [
@@ -1304,6 +1335,66 @@ class GuidanceService {
       default:
         throw StateError('A rule was evaluated before validator parsing.');
     }
+  }
+
+  List<Map<String, Object?>> _evaluateForbiddenImports(_Rule rule) {
+    const maxSources = 512;
+    final scopes = rule.scope.isEmpty ? [_glob('lib/**/*.dart')] : rule.scope;
+    final List<String> sources;
+    try {
+      final candidates = <String>{};
+      for (final scope in scopes) {
+        final paths = _wildcard.hasMatch(scope.pattern)
+            ? _matchingPaths(scope).keys
+            : [scope.pattern];
+        candidates.addAll(
+          paths.where((path) => path.endsWith('.dart') && rule.includes(path)),
+        );
+      }
+      sources = candidates.toList()..sort();
+    } on FileSystemException {
+      return [
+        rule.finding('pending', 'Could not inventory the Dart source scope.'),
+      ];
+    }
+    if (sources.isEmpty) {
+      return [
+        rule.finding('pending', 'No Dart source files matched the rule scope.'),
+      ];
+    }
+    final findings = <Map<String, Object?>>[
+      if (sources.length > maxSources)
+        rule.finding(
+          'pending',
+          'The Dart source scope exceeds $maxSources files.',
+        ),
+      for (final path in sources.take(maxSources))
+        if (_type(path) != FileSystemEntityType.file)
+          rule.finding(
+            'pending',
+            'Dart source is unavailable or unsafe.',
+            path: path,
+          )
+        else
+          for (final result in checkForbiddenImports(
+            File(_resolve(path)),
+            rule.forbiddenUris,
+          ))
+            rule.finding(
+              result.status,
+              result.message,
+              path: path,
+              line: result.line,
+            ),
+    ];
+    return findings.isEmpty
+        ? [
+            rule.finding(
+              'passed',
+              'Checked imports in ${sources.length} Dart file(s).',
+            ),
+          ]
+        : findings;
   }
 
   static final _wildcard = RegExp(r'[*?\[{]');
@@ -1434,6 +1525,7 @@ class _Rule {
     this.scope,
     this.exceptions, {
     this.paths = const [],
+    this.forbiddenUris = const {},
     this.namePattern,
     this.target,
   });
@@ -1442,6 +1534,7 @@ class _Rule {
   final List<Glob> scope;
   final List<Glob> exceptions;
   final List<Glob> paths;
+  final Set<String> forbiddenUris;
   final RegExp? namePattern;
   final String? target;
 
@@ -1453,11 +1546,13 @@ class _Rule {
     String status,
     String evidence, {
     String? path,
+    int? line,
   }) => {
     'id': details['id'],
     'severity': details['severity'],
     'status': status,
     'evidence': evidence,
     if (path != null) 'path': path,
+    if (line != null) 'line': line,
   };
 }
