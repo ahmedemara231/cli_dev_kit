@@ -246,6 +246,111 @@ skills: [team/verify]
   );
 
   test(
+    'diffs exact local skill bundles outside the configured inventory',
+    () async {
+      const before = 'history/before/verify';
+      const after = 'history/after/verify';
+      const fixtures = {
+        'devkit.yaml':
+            'schema_version: 1\nprofile: minimal\nskills: [team/selected]\n',
+        '$before/SKILL.md': '''
+---
+name: verify
+description: old_description_marker
+metadata: {version: '1'}
+---
+old_instructions_marker
+''',
+        '$after/SKILL.md': '''
+---
+name: verify
+description: new_description_marker
+compatibility: compatibility_value_marker
+metadata: {version: '2'}
+---
+new_instructions_marker
+''',
+        '$before/examples/old.json': 'removed_body_marker',
+        '$after/examples/z.json': 'added_z_body_marker',
+        '$after/examples/a.json': 'added_a_body_marker',
+        '$before/references/guide.md': 'old_resource_marker',
+        '$after/references/guide.md': 'new_resource_marker',
+        '$before/scripts/check.dart': 'same_script_marker',
+        '$after/scripts/check.dart': 'same_script_marker',
+      };
+      for (final entry in fixtures.entries) {
+        write(entry.key, entry.value);
+      }
+
+      final result = await cli(['skill', 'diff', before, '$after/SKILL.md'], 0);
+      expect(result['status'], 'complete');
+      expect(result['before'], '$before/SKILL.md');
+      expect(result['after'], '$after/SKILL.md');
+      expect(result['metadata_changed_fields'], [
+        'compatibility',
+        'description',
+        'metadata',
+      ]);
+      expect(result['instructions'], 'changed');
+      expect(result['resources'], {
+        'added': ['examples/a.json', 'examples/z.json'],
+        'removed': ['examples/old.json'],
+        'changed': ['references/guide.md'],
+        'unverified': <String>[],
+        'before_inventory': 'complete',
+        'after_inventory': 'complete',
+      });
+      final rendered = jsonEncode(result);
+      expect(rendered, isNot(contains('_marker')));
+      expect(rendered, isNot(matches(RegExp(r'[a-fA-F0-9]{64}'))));
+
+      for (final invalid in [
+        '../outside/verify',
+        p.join(directory.path, 'history', 'before', 'verify'),
+        '$before/references/guide.md',
+      ]) {
+        await cli(['skill', 'diff', invalid, after], 2);
+      }
+      expect({
+        for (final file
+            in directory.listSync(recursive: true).whereType<File>())
+          p.split(p.relative(file.path, from: directory.path)).join('/'): file
+              .readAsStringSync(),
+      }, fixtures);
+    },
+  );
+
+  test(
+    'skill diff returns partial evidence when a resource is linked',
+    () async {
+      const before = 'versions/old/verify';
+      const after = 'versions/new/verify';
+      const manifest =
+          '---\nname: verify\ndescription: Compare versions.\n---\n';
+      write('$before/SKILL.md', manifest);
+      write('$after/SKILL.md', manifest);
+      final normal = write('$before/references/local.md', 'same content');
+      write('$after/references/local.md', 'same content');
+      final sibling = write('outside/other.md', 'private_link_body_marker');
+      Link(p.join(normal.parent.path, 'linked.md')).createSync(sibling.path);
+
+      final report = await cli(['skill', 'diff', before, after], 4);
+      expect(report['status'], 'partial');
+      expect(report['instructions'], 'unchanged');
+      expect(report['metadata_changed_fields'], isEmpty);
+      final resources = report['resources'] as Map;
+      expect(resources['before_inventory'], 'partial');
+      expect(resources['after_inventory'], 'complete');
+      final rendered = jsonEncode(report);
+      expect(rendered, isNot(contains(sibling.path)));
+      expect(rendered, isNot(contains('private_link_body_marker')));
+    },
+    skip: Platform.isWindows
+        ? 'Symlink creation can require elevation.'
+        : false,
+  );
+
+  test(
     'uses a pinned local profile without dropping its path protections',
     () async {
       write('profile.yaml', '''

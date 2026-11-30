@@ -47,6 +47,8 @@ rules:
 
 Fast validation evaluates rules. Required pending rules return partial. Deep validation adds Dart parser checks and a bounded secret scan, and reports partial until resolved application analysis, behavior, and acceptance evidence are available. Run the app's analyzer, tests and applicable builds independently.
 
+Run `skill diff BEFORE AFTER` to compare two exact project-relative skill directories or manifest paths. The output reports changed metadata fields, whether instructions changed, and added, removed or changed support paths. It keeps contents and digests internal. If either inventory is partial, added and removed paths are withheld. Individual content reads are limited to 1 MiB, with a combined 16 MiB budget for resource comparisons. Partial evidence returns exit 4.
+
 ## Architecture decisions
 
 Import a project-local YAML manifest with `decision add FILE`. Use `--dry-run` to preview the output path and content hash. Records are stored under `.devkit/decisions/`. List them with `decision list`, find a literal case-insensitive match with `decision search QUERY`, or load one with `decision inspect ID`.

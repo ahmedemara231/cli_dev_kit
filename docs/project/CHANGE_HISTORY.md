@@ -40,3 +40,4 @@
 - T-008e added target constraint checks and verified actual Flutter dependency and platform limitations in an isolated starter checkout.
 - T-008f surfaced reviewed Android Gradle and AGP version policy in read-only Flutter 3.50.1 plans.
 - T-002e added bounded opt-in path inventory for local skill references, examples, assets and scripts.
+- T-002f added bounded read-only comparison of two exact project-local skill bundles.

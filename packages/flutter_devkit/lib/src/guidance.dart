@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
@@ -48,6 +49,126 @@ class GuidanceService {
     return {...skill, 'resources': await _resourceInventory(root)};
   }
 
+  /// Compares two exact local skill copies without emitting their contents.
+  Future<Map<String, Object?>> diffSkills(String before, String after) async {
+    final beforePath = _manifestPath(before);
+    final afterPath = _manifestPath(after);
+    final beforeHeader = _readSkillFrontMatter(beforePath, digestBody: true);
+    final afterHeader = _readSkillFrontMatter(afterPath, digestBody: true);
+    final old = _skillMetadata(beforePath, beforeHeader.text)..remove('path');
+    final next = _skillMetadata(afterPath, afterHeader.text)..remove('path');
+    final metadata = {
+      ...old.keys,
+      ...next.keys,
+    }.where((key) => !_equalMetadata(old[key], next[key])).toList()..sort();
+    final instructions =
+        beforeHeader.bodyDigest == null || afterHeader.bodyDigest == null
+        ? 'unverified'
+        : beforeHeader.bodyDigest == afterHeader.bodyDigest
+        ? 'unchanged'
+        : 'changed';
+    final resources = await _diffResources(
+      p.posix.dirname(beforePath),
+      p.posix.dirname(afterPath),
+    );
+    final complete =
+        instructions != 'unverified' &&
+        resources['before_inventory'] == 'complete' &&
+        resources['after_inventory'] == 'complete' &&
+        (resources['unverified'] as List).isEmpty;
+    return {
+      'status': complete ? 'complete' : 'partial',
+      'before': beforePath,
+      'after': afterPath,
+      'metadata_changed_fields': metadata,
+      'instructions': instructions,
+      'resources': resources,
+    };
+  }
+
+  static String _manifestPath(String relative) {
+    validateRelativePath(relative);
+    return p.posix.basename(relative) == 'SKILL.md'
+        ? relative
+        : '$relative/SKILL.md';
+  }
+
+  static bool _equalMetadata(Object? a, Object? b) =>
+      a == b ||
+      a is Map<String, String> &&
+          b is Map<String, String> &&
+          a.length == b.length &&
+          a.entries.every((entry) => b[entry.key] == entry.value);
+
+  Future<Map<String, Object?>> _diffResources(
+    String before,
+    String after,
+  ) async {
+    final old = await _resourceInventory(before);
+    final next = await _resourceInventory(after);
+    Set<String> paths(Map<String, Object?> inventory) => {
+      for (final file in inventory['files'] as List<Map<String, String>>)
+        file['path']!,
+    };
+
+    final oldPaths = paths(old);
+    final nextPaths = paths(next);
+    final complete =
+        old['status'] == 'complete' && next['status'] == 'complete';
+    final changed = <String>[];
+    final unverified = <String>[];
+    var remaining = 16 * 1024 * 1024;
+    Digest? digest(String root, String resource) {
+      final relative = '$root/$resource';
+      try {
+        if (_type(relative) != FileSystemEntityType.file) return null;
+        final file = File(_resolve(relative)).openSync();
+        try {
+          final length = file.lengthSync();
+          if (length > _maxComparedFileBytes || length > remaining) return null;
+          final bytes = file.readSync(length);
+          remaining -= bytes.length;
+          if (bytes.length != length ||
+              file.lengthSync() != length ||
+              file.readByteSync() != -1) {
+            return null;
+          }
+          return sha256.convert(bytes);
+        } finally {
+          file.closeSync();
+        }
+      } on FileSystemException {
+        return null;
+      }
+    }
+
+    for (final path in oldPaths.intersection(nextPaths).toList()..sort()) {
+      final previous = digest(before, path);
+      final current = previous == null ? null : digest(after, path);
+      if (previous == null || current == null) {
+        unverified.add(path);
+      } else if (previous != current) {
+        changed.add(path);
+      }
+    }
+    return {
+      'added': complete
+          ? (nextPaths.difference(oldPaths).toList()..sort())
+          : <String>[],
+      'removed': complete
+          ? (oldPaths.difference(nextPaths).toList()..sort())
+          : <String>[],
+      'changed': changed,
+      'unverified': unverified,
+      'before_inventory': old['status'],
+      'after_inventory': next['status'],
+      if (old['status'] == 'partial') 'before_skipped': old['skipped'],
+      if (next['status'] == 'partial') 'after_skipped': next['skipped'],
+    };
+  }
+
+  static const _maxComparedFileBytes = 1024 * 1024;
+
   Future<Map<String, Object?>> _resourceInventory(String root) async {
     const kinds = {
       'assets': 'asset',
@@ -89,7 +210,7 @@ class GuidanceService {
             // partial list on overflow so the result stays deterministic.
             return {
               'status': 'partial',
-              'files': const [],
+              'files': const <Map<String, String>>[],
               'skipped': {'entry_limit': 1},
             };
           }
@@ -213,7 +334,13 @@ class GuidanceService {
   static String _skillDirectoryName(String path) =>
       p.posix.basename(p.posix.dirname(path));
 
-  String _readSkillFrontMatter(String path) {
+  ({String text, Digest? bodyDigest}) _readSkillFrontMatter(
+    String path, {
+    bool digestBody = false,
+  }) {
+    if (_type(path) != FileSystemEntityType.file) {
+      throw FormatException('Missing regular skill manifest at $path.');
+    }
     const limit = 256 * 1024;
     const chunkSize = 4096;
     const carriageReturn = 0x0d;
@@ -267,7 +394,10 @@ class GuidanceService {
             final prefix = _decodeSkillPrefix(bytes, offset, path);
             final lines = const LineSplitter().convert(prefix);
             if (lines.length < 3) throw missing;
-            return lines.sublist(1, lines.length - 1).join('\n');
+            return (
+              text: lines.sublist(1, lines.length - 1).join('\n'),
+              bodyDigest: digestBody ? _digestSkillBody(file, offset) : null,
+            );
           }
           lineStart = offset + 1;
         }
@@ -282,6 +412,29 @@ class GuidanceService {
     }
   }
 
+  static Digest? _digestSkillBody(RandomAccessFile file, int offset) {
+    try {
+      final length = file.lengthSync();
+      final remaining = length - offset;
+      if (remaining < 0 || remaining > _maxComparedFileBytes + 2) return null;
+      file.setPositionSync(offset);
+      final bytes = file.readSync(remaining);
+      if (bytes.length != remaining ||
+          file.lengthSync() != length ||
+          file.readByteSync() != -1) {
+        return null;
+      }
+      var start = 0;
+      if (bytes.firstOrNull == 0x0d) start++;
+      if (start < bytes.length && bytes[start] == 0x0a) start++;
+      return bytes.length - start > _maxComparedFileBytes
+          ? null
+          : sha256.convert(Uint8List.sublistView(bytes, start));
+    } on FileSystemException {
+      return null;
+    }
+  }
+
   static String _decodeSkillPrefix(Uint8List bytes, int end, String path) {
     try {
       return utf8.decode(Uint8List.sublistView(bytes, 0, end));
@@ -290,12 +443,10 @@ class GuidanceService {
     }
   }
 
-  Map<String, Object?> _readSkill(String path) {
-    if (_type(path) != FileSystemEntityType.file) {
-      throw FormatException('Missing regular skill manifest at $path.');
-    }
-    final frontMatter = _readSkillFrontMatter(path);
+  Map<String, Object?> _readSkill(String path) =>
+      _skillMetadata(path, _readSkillFrontMatter(path).text);
 
+  Map<String, Object?> _skillMetadata(String path, String frontMatter) {
     final Map<dynamic, dynamic> fields;
     try {
       final value = loadYaml(frontMatter);

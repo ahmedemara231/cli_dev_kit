@@ -56,6 +56,7 @@ Commands
   skill list                                Discover locally configured skills
   skill inspect NAME [--resources]          Inspect a local skill and optional support files
   skill validate [NAME]                     Validate local skill manifests
+  skill diff BEFORE AFTER                   Compare exact local skill copies
   rule list | inspect ID | validate         List, inspect, or evaluate project rules
   decision add FILE | list                  Record or list architecture decisions
   decision inspect ID | search QUERY       Find recorded decisions and their status
@@ -334,7 +335,7 @@ final class DevKitCli {
         return _generatorList(project);
       case 'skill':
         const syntax =
-            'skill list | inspect NAME [--resources] | validate [NAME]';
+            'skill list | inspect NAME [--resources] | validate [NAME] | diff BEFORE AFTER';
         late final guidance = GuidanceService(
           project.root,
           _effectiveConfig(project),
@@ -363,6 +364,18 @@ final class DevKitCli {
               );
             }
             return _Result.ok(data);
+          case 'diff':
+            _requireCount(command, 4, 'skill diff BEFORE AFTER');
+            final scoped = GuidanceService(project.root, const {});
+            final diff = await scoped.diffSkills(command[2], command[3]);
+            return diff['status'] == 'partial'
+                ? _Result.error(
+                    4,
+                    'partial',
+                    'Some skill changes could not be compared.',
+                    diff,
+                  )
+                : _Result.ok(diff);
           case 'validate':
             if (command.length > 3) {
               throw const FormatException(

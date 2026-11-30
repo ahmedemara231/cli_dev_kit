@@ -181,6 +181,57 @@ Run the local example script.
         : false,
   );
 
+  test(
+    'compares instruction bytes separately from manifest formatting',
+    () async {
+      const old = 'archive/old/write-feature';
+      const next = 'archive/new/write-feature';
+      write('$old/SKILL.md', manifest);
+      write(
+        '$next/SKILL.md',
+        manifest.replaceFirst('metadata:', '# YAML comment\nmetadata:'),
+      );
+      final oldResource = write('$old/assets/binary.dat')
+        ..writeAsBytesSync([0, 255, 254]);
+      final nextResource = write('$next/assets/binary.dat')
+        ..writeAsBytesSync([0, 255, 254]);
+      final guidance = GuidanceService(root, {});
+      final equivalent = await guidance.diffSkills(old, next);
+      expect(equivalent['status'], 'complete');
+      expect(equivalent['metadata_changed_fields'], isEmpty);
+      expect(equivalent['instructions'], 'unchanged');
+      expect((equivalent['resources'] as Map)['changed'], isEmpty);
+
+      nextResource.writeAsBytesSync([1, 255, 254]);
+      final revised = await guidance.diffSkills('$old/SKILL.md', next);
+      expect((revised['resources'] as Map)['changed'], ['assets/binary.dat']);
+      expect(oldResource.readAsBytesSync(), [0, 255, 254]);
+    },
+  );
+
+  test(
+    'reports oversized instruction and resource contents as unverified',
+    () async {
+      const old = 'archive/old/write-feature';
+      const next = 'archive/new/write-feature';
+      write('$old/SKILL.md', manifest);
+      write('$next/SKILL.md', manifest + ('x' * (1024 * 1024)));
+      write('$old/assets/large.bin');
+      write('$next/assets/large.bin')
+          .writeAsBytesSync(List.filled(1024 * 1024 + 1, 255));
+      final guidance = GuidanceService(root, {});
+      final diff = await guidance.diffSkills(old, next);
+      expect(diff['status'], 'partial');
+      expect(diff['instructions'], 'unverified');
+      expect((diff['resources'] as Map)['unverified'], ['assets/large.bin']);
+      expect((diff['resources'] as Map)['changed'], isEmpty);
+      await expectLater(
+        guidance.diffSkills('../old', next),
+        throwsFormatException,
+      );
+    },
+  );
+
   test('reads Unicode skill names and checks compatibility length', () {
     final skill = write(
       'skills/ترجمة/SKILL.md',

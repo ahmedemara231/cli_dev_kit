@@ -156,6 +156,11 @@ capabilities:
       symbolic links or running scripts.
     specification_section: 12
     status: verified
+  - id: C03.6
+    requirement: Compare two explicitly selected local skill copies and report observed metadata, instruction
+      and support file differences with bounds and without exposing content.
+    specification_section: 12
+    status: verified
   acceptance_criteria:
   - Import, validate and synchronize versioned skills with progressive loading and trusted scripts.
   implementation_paths:
@@ -167,6 +172,7 @@ capabilities:
   - validate
   - skill inspect NAME / skill validate [NAME]
   - skill inspect NAME --resources
+  - skill diff BEFORE AFTER
   tests:
   - packages/flutter_devkit/test/guidance_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
@@ -176,15 +182,16 @@ capabilities:
     - T-002b/Guidance-commands
     - T-002c/Bounded-skill-scan
     - T-002e/Skill resource inventory
-    source_revision: T-002e
+    - T-002f/Skill comparison
+    source_revision: T-002f
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
-  - Resource inspection inventories conventional local directories. Loading exact content, trusted execution,
-    installation and synchronization remain open.
+  - Resource inspection and comparison cover conventional local directories. Loading selected content for
+    context, trusted execution, installation and synchronization remain open.
   blockers: []
   remaining_tasks:
   - Import, validate and synchronize versioned skills with progressive loading and trusted scripts.
-  next_action: Compare explicitly selected local skill versions before designing installation and synchronization.
+  next_action: Install exact local bundles through scoped create-only writes in T-002g.
 - id: C04
   name: Custom Rules
   specification_refs:

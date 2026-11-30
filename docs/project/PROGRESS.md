@@ -8,13 +8,13 @@ Phase 0 is captured by T-000. The existing package contains CLI and configuratio
 | Not started | 40 |
 | Verified complete | 0 |
 
-Capability completion is **0/88**. T-002e completed the scoped skill resource inventory in phase 1. Next is T-002f in phase 1. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified slices in later phases.
+Capability completion is **0/88**. T-002f completed scoped skill comparison in phase 1. Next is T-002g in phase 1. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified slices in later phases.
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 257 |
-| Implemented | 35 |
-| Verified | 35 |
+| Identified | 258 |
+| Implemented | 36 |
+| Verified | 36 |
 | Implemented, verification outstanding | 0 |
 | Partially implemented | 4 |
 | Remaining | 222 |
@@ -23,7 +23,7 @@ Capability completion is **0/88**. T-002e completed the scoped skill resource in
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 36 actionable slices, with 35 completed within their documented scope and one queued. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 37 actionable slices, with 36 completed within their documented scope and one queued. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -92,3 +92,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-008f.** Flutter 3.50.1 plans now review bounded Android Gradle and AGP declarations against pinned target policy. Dynamic and unresolved inputs and pending build evidence remain explicit.
 
 **T-002e.** `skill inspect NAME --resources` reports scoped and sorted support file paths. Skipped paths and bounds produce explicit partial results. Resources remain unopened and scripts are never invoked.
+
+**T-002f.** `skill diff BEFORE AFTER` compares two validated local snapshots. It reports changed metadata fields, observed instruction and support file changes, and bounded incomplete evidence without exposing bodies or hashes.

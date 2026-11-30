@@ -67,7 +67,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-002e | C03.5, C14, T-002c | Add opt-in inventory of scoped local skill references, assets and scripts with deterministic ordering and explicit bounds. Verify output, path handling and default metadata-only behavior in service and CLI tests. | Local verified |
 
-| T-002f | C03, T-002e | Compare two exact project-local skill copies. Report changed metadata fields, instructions and reviewed resource files without exposing contents. Verify binary resources, malformed manifests, bounded reads and protected paths. | Queued |
+| T-002f | C03.6, T-002e | Compare two exact project-local skill copies. Report changed metadata fields, instructions and reviewed resource files without exposing contents. Verify binary resources, malformed manifests, bounded reads and protected paths. | Local verified |
+
+| T-002g | C03, C32, T-002f | Install an explicit project-local skill bundle with bounded binary copies, protected-path and conflict preflight. Verify dry-run, binary preservation, registry discovery and manifest publication ordering. | Queued |
 
 Cross-cutting gates are deterministic operation, authorization and recovery, protected infrastructure, evidence, compatibility and public/private boundaries. Existing code and tests determine which planned slices need further implementation.
 - T-R01 recovered core variables for custom generation under E06/E07. Schema-specific component matching remains pending.
