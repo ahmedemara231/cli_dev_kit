@@ -125,6 +125,13 @@ rules:
     scope: [lib/**]
     config:
       uris: ['dart:io']
+  - id: EXPORTS
+    severity: error
+    enforcement: deterministic
+    validator: forbidden_exports
+    scope: [lib/**]
+    config:
+      uri_prefixes: ['dart:async']
   - id: FORBIDDEN
     severity: error
     enforcement: deterministic
@@ -142,13 +149,17 @@ rules:
   const project = 'packages/app';
   const changed = ['--changed-only'];
   const forbiddenImport = "import 'dart:io';\n";
+  const forbiddenExport = "export 'dart:async';\n";
 
   test(
     'uses Git changes within a nested project and preserves the index',
     () async {
       configure(project);
       write('$project/docs/policy.txt', 'Policy\n');
-      write('$project/lib/legacy/BadName.dart', forbiddenImport);
+      write(
+        '$project/lib/legacy/BadName.dart',
+        forbiddenImport + forbiddenExport,
+      );
       write(
         '$project/lib/protected/RenameMe.dart',
         '${forbiddenImport}int renamed = 1;\n',
@@ -175,7 +186,10 @@ rules:
       git(['add', '$project/lib/protected/modified.dart']);
       write('$project/lib/protected/exception.dart', 'int excepted = 1;\n');
       write('$project/lib/outside_scope.dart', 'int outside = 1;\n');
-      write('$project/lib/added/BadName.dart', forbiddenImport);
+      write(
+        '$project/lib/added/BadName.dart',
+        forbiddenImport + forbiddenExport,
+      );
       write('packages/other/lib/protected/BadName.dart', forbiddenImport);
 
       final index = File(absolute('.git/index'));
@@ -198,6 +212,7 @@ rules:
           ('PROTECTED', 'lib/protected/modified.dart'),
           ('NAMING', 'lib/added/BadName.dart'),
           ('IMPORTS', 'lib/added/BadName.dart'),
+          ('EXPORTS', 'lib/added/BadName.dart'),
           ('FORBIDDEN', 'lib/added/BadName.dart'),
         ]),
       );
@@ -215,7 +230,10 @@ rules:
     'reports clean scoped checks as not applicable and checks required paths',
     () async {
       configure(project);
-      write('$project/lib/legacy/BadName.dart', forbiddenImport);
+      write(
+        '$project/lib/legacy/BadName.dart',
+        forbiddenImport + forbiddenExport,
+      );
       commitBaseline();
 
       final report = await validate(project, changed, 3);
@@ -231,7 +249,7 @@ rules:
         for (final finding in findings(report))
           finding['id']: finding['status'],
       };
-      for (final rule in ['NAMING', 'IMPORTS', 'FORBIDDEN']) {
+      for (final rule in ['NAMING', 'IMPORTS', 'EXPORTS', 'FORBIDDEN']) {
         expect(byRule[rule], 'not_applicable', reason: rule);
       }
       expect(byRule['PROTECTED'], 'passed');
@@ -244,7 +262,10 @@ rules:
     () async {
       configure(project);
       write('$project/docs/policy.txt', 'Policy\n');
-      write('$project/lib/legacy/BadName.dart', forbiddenImport);
+      write(
+        '$project/lib/legacy/BadName.dart',
+        forbiddenImport + forbiddenExport,
+      );
 
       final changedReport = await validate(project, changed, 4);
       expect(

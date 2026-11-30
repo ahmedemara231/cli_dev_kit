@@ -146,7 +146,8 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C04.6 | §§13, 62, 86, 89 | `rule_catalog.dart`, `cli.dart` and `rule_catalog_cli_test.dart` verify exact inspection, bounded inventory, hashed identity and redacted partial output. |
 | C04.7 | §§13, 86, 87 | `profiles.dart`, `cli.dart` and `rule_catalog_cli_test.dart` verify exact selection, precedence, conflicts, repair and ADR link evidence. |
 | C04.8 | §§13, 61, 87 | `rule_catalog.dart`, `cli.dart`, `decisions.dart` and `rule_catalog_cli_test.dart` verify exact active version and manifest path in rule and ADR reports. |
-| C04.9 | §§13, 55, 62 | `guidance.dart`, `dart_import_checks.dart` and `import_rule_cli_test.dart` verify direct and conditional import checks, scope and exceptions, incomplete evidence and local manifest integrations. |
-| C04.10 | §§13, 55, 62 | `guidance.dart`, `dart_import_checks.dart` and `import_rule_cli_test.dart` verify lexical URI prefix boundaries, combined selectors, conditional directives and shared declaration validation. |
+| C04.9 | §§13, 55, 62 | `guidance.dart`, `dart_directive_checks.dart` and `import_rule_cli_test.dart` verify direct and conditional import checks, scope and exceptions, incomplete evidence and local manifest integrations. |
+| C04.10 | §§13, 55, 62 | `guidance.dart`, `dart_directive_checks.dart` and `import_rule_cli_test.dart` verify lexical URI prefix boundaries, combined selectors, conditional directives and shared declaration validation. |
 | C04.11 | §§13, 55, 57, 66 | `maintenance.dart`, `guidance.dart` and `changed_validation_cli_test.dart` verify protected change evidence for nested project paths, rename sources, deletions and exceptions. |
+| C04.12 | §§13, 55, 62 | `dart_directive_checks.dart`, `import_rule_cli_test.dart` and `changed_validation_cli_test.dart` verify lexical export boundaries and independent import behavior. |
 | C28.4 | §§55, 66 | `cli.dart` and `changed_validation_cli_test.dart` verify opt-in fast changed-only scope, independent required paths and unavailable or partial Git coverage. |

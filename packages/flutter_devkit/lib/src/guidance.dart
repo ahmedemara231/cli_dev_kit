@@ -8,7 +8,7 @@ import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
-import 'dart_import_checks.dart';
+import 'dart_directive_checks.dart';
 import 'maintenance.dart' show GitWorktreeChanges;
 import 'project.dart' show validateRelativePath;
 import 'semantic_version.dart';
@@ -1081,7 +1081,8 @@ class GuidanceService {
     'required_paths' ||
     'forbidden_paths' ||
     'protected_paths' => const {'paths'},
-    'forbidden_imports' => const {'uris', 'uri_prefixes'},
+    'forbidden_imports' ||
+    'forbidden_exports' => const {'uris', 'uri_prefixes'},
     _ => const {},
   };
 
@@ -1204,12 +1205,13 @@ class GuidanceService {
           };
           rules.add(_Rule(details, scope, exceptions, paths: paths));
         case 'forbidden_imports':
+        case 'forbidden_exports':
           if (options.isEmpty ||
               options.keys.any(
                 (key) => !validatorOptions(validator).contains(key),
               )) {
             throw FormatException(
-              '$id requires import selectors in uris or uri_prefixes.',
+              '$id requires URI selectors in uris or uri_prefixes.',
             );
           }
           final selectors = {
@@ -1265,7 +1267,9 @@ class GuidanceService {
                   rule.finding('failed', 'Protected path changed.', path: path),
               ];
       case 'forbidden_imports':
-        return _evaluateForbiddenImports(rule, changes);
+        return _evaluateForbiddenUris(rule, DartDirectiveKind.imports, changes);
+      case 'forbidden_exports':
+        return _evaluateForbiddenUris(rule, DartDirectiveKind.exports, changes);
       case 'file_name_pattern':
         if (rule.scope.isEmpty && rule.target != null) {
           return [
@@ -1418,8 +1422,9 @@ class GuidanceService {
         : rule.finding('pending', 'The Git change inventory is incomplete.'),
   ];
 
-  List<Map<String, Object?>> _evaluateForbiddenImports(
+  List<Map<String, Object?>> _evaluateForbiddenUris(
     _Rule rule,
+    DartDirectiveKind kind,
     GitWorktreeChanges? changes,
   ) {
     const maxSources = 512;
@@ -1470,8 +1475,9 @@ class GuidanceService {
             path: path,
           )
         else
-          for (final result in checkForbiddenImports(
+          for (final result in checkForbiddenUris(
             File(_resolve(path)),
+            kind,
             rule.forbiddenUris,
             rule.forbiddenUriPrefixes,
           ))
@@ -1486,7 +1492,7 @@ class GuidanceService {
         ? [
             rule.finding(
               'passed',
-              'Checked imports in ${sources.length} Dart file(s).',
+              'Checked ${kind.label}s in ${sources.length} Dart file(s).',
             ),
           ]
         : findings;

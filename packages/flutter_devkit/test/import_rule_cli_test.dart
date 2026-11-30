@@ -45,19 +45,29 @@ void main() {
     return result['data'] as Map<String, dynamic>;
   }
 
-  const id = 'IMPORT-001';
-  const definition = <String, Object?>{
-    'id': id,
+  const ruleFields = <String, Object?>{
     'severity': 'error',
     'enforcement': 'deterministic',
     'scope': ['lib/**'],
     'exceptions': ['lib/exceptions/**'],
-    'validator': 'forbidden_imports',
     'config': {
       'uris': ['dart:io', 'package:demo/private.dart'],
     },
   };
+  const id = 'IMPORT-001';
+  const definition = {
+    ...ruleFields,
+    'id': id,
+    'validator': 'forbidden_imports',
+  };
+  const exportId = 'EXPORT-001';
+  const exportDefinition = {
+    ...ruleFields,
+    'id': exportId,
+    'validator': 'forbidden_exports',
+  };
   const explain = ['rule', 'explain', id];
+  const explainExport = ['rule', 'explain', exportId];
   const validate = ['rule', 'validate'];
 
   void configure([Map<String, Object?> rule = definition]) => write(
@@ -169,6 +179,61 @@ export 'package:demo/public.dart';
     },
   );
 
+  test('reports export URI matches independently of imports', () async {
+    final exportRule = {
+      ...exportDefinition,
+      'config': {
+        'uris': ['dart:io', 'package:demo/private/codec.dart'],
+        'uri_prefixes': ['package:demo/', 'package:demo/private/'],
+      },
+    };
+    configure(exportRule);
+    const allowed = '''
+import 'dart:io';
+import 'package:demo/private/codec.dart';
+// export 'package:demo/public.dart';
+export 'package:demo_other/public.dart';
+export 'package:Demo/public.dart';
+export 'package:demo%2Fprivate/codec.dart';
+''';
+    write('lib/allowed.dart', allowed);
+    write('lib/exports.dart', r'''
+export 'dart:io';
+export 'package:demo_other/portable.dart'
+  if (dart.library.io) 'package:demo/\u0070rivate/codec.dart'
+  if (dart.library.js_interop) 'dart:io';
+export 'package:demo/public.dart'
+  if (dart.library.io) 'package:demo_other/platform.dart';
+''');
+    write('lib/exceptions/ignored.dart', "export 'dart:io';\n");
+    write('test/outside.dart', "export 'dart:io';\n");
+
+    final before = snapshot();
+    final report = await run(explainExport, 3);
+    expect(report['rule'], exportRule);
+    expect(report['evaluation'], 'failed');
+    final violations = findings(report);
+    expect(
+      violations.map(
+        (finding) => (finding['status'], finding['path'], finding['line']),
+      ),
+      unorderedEquals([
+        ('failed', 'lib/exports.dart', 1),
+        ('failed', 'lib/exports.dart', 3),
+        ('failed', 'lib/exports.dart', 4),
+        ('failed', 'lib/exports.dart', 5),
+      ]),
+    );
+    expect(violations.map((finding) => finding['evidence']).toSet(), {
+      'Forbidden Dart export.',
+    });
+    expect(findings(await run(validate, 3)), violations);
+    expect(snapshot(), before);
+
+    write('lib/exports.dart', allowed);
+    expect((await run(explainExport, 0))['evaluation'], 'passed');
+  });
+
   test(
     'rejects malformed URI selectors and unsupported validator options',
     () async {
@@ -205,158 +270,176 @@ export 'package:demo/public.dart';
           'unknown': true,
         },
       ]) {
-        configure({...definition, 'config': config});
+        for (final (rule, command) in [
+          (definition, explain),
+          (exportDefinition, explainExport),
+        ]) {
+          configure({...rule, 'config': config});
+          final before = snapshot();
+          await run(command, 2);
+          expect(snapshot(), before);
+        }
+      }
+    },
+  );
+
+  for (final (directive, rule, command) in const [
+    ('import', definition, explain),
+    ('export', exportDefinition, explainExport),
+  ]) {
+    test(
+      'keeps empty, malformed, and oversized $directive source evidence pending',
+      () async {
+        configure(rule);
+        expect((await run(command, 4))['evaluation'], 'pending');
+        write(
+          'lib/invalid.dart',
+          'void broken( { /* unshared_body_marker */\n',
+        );
+        write('lib/invalid_utf8.dart', '').writeAsBytesSync([0xff, 0xfe, 0x41]);
+        final large = write('lib/oversized.dart', "$directive 'dart:io';\n");
+        final handle = large.openSync(mode: FileMode.append);
+        const oversized = 1024 * 1024 + 1;
+        try {
+          handle.truncateSync(oversized);
+        } finally {
+          handle.closeSync();
+        }
+        final report = await run(command, 4);
+        expect(report['evaluation'], 'pending');
+        expect(
+          findings(report).map((item) => (item['status'], item['path'])),
+          unorderedEquals([
+            ('pending', 'lib/invalid.dart'),
+            ('pending', 'lib/invalid_utf8.dart'),
+            ('pending', 'lib/oversized.dart'),
+          ]),
+        );
+        expect(jsonEncode(report), isNot(contains('unshared_body_marker')));
+        expect(large.lengthSync(), oversized);
+
+        write('lib/blocked.dart', "$directive 'dart:io';\n");
+        final mixed = await run(command, 3);
+        expect(mixed['evaluation'], 'failed');
+        expect(
+          findings(mixed).map((item) => item['status']),
+          unorderedEquals(['failed', 'pending', 'pending', 'pending']),
+        );
+      },
+    );
+
+    test(
+      'reports a linked Dart $directive input as pending',
+      () async {
+        configure(rule);
+        final target = write('outside/blocked.dart', "$directive 'dart:io';\n");
+        file('lib/linked.dart').parent.createSync();
+        Link(file('lib/linked.dart').path).createSync(target.path);
         final before = snapshot();
-        await run(explain, 2);
+        final report = await run(command, 4);
+        expect(report['evaluation'], 'pending');
+        expect(
+          findings(report).single,
+          allOf(
+            containsPair('status', 'pending'),
+            containsPair('path', 'lib/linked.dart'),
+          ),
+        );
         expect(snapshot(), before);
-      }
-    },
-  );
+      },
+      skip: Platform.isWindows
+          ? 'Creating symbolic links may require privileges.'
+          : false,
+    );
 
-  test(
-    'keeps empty, malformed, and oversized source evidence pending',
-    () async {
-      configure();
-      expect((await run(explain, 4))['evaluation'], 'pending');
-      write('lib/invalid.dart', 'void broken( { /* unshared_body_marker */\n');
-      write('lib/invalid_utf8.dart', '').writeAsBytesSync([0xff, 0xfe, 0x41]);
-      final large = write('lib/oversized.dart', "import 'dart:io';\n");
-      final handle = large.openSync(mode: FileMode.append);
-      const oversized = 1024 * 1024 + 1;
-      try {
-        handle.truncateSync(oversized);
-      } finally {
-        handle.closeSync();
-      }
-      final report = await run(explain, 4);
-      expect(report['evaluation'], 'pending');
-      expect(
-        findings(report).map((item) => (item['status'], item['path'])),
-        unorderedEquals([
-          ('pending', 'lib/invalid.dart'),
-          ('pending', 'lib/invalid_utf8.dart'),
-          ('pending', 'lib/oversized.dart'),
-        ]),
-      );
-      expect(jsonEncode(report), isNot(contains('unshared_body_marker')));
-      expect(large.lengthSync(), oversized);
-
-      write('lib/blocked.dart', "import 'dart:io';\n");
-      final mixed = await run(explain, 3);
-      expect(mixed['evaluation'], 'failed');
-      expect(
-        findings(mixed).map((item) => item['status']),
-        unorderedEquals(['failed', 'pending', 'pending', 'pending']),
-      );
-    },
-  );
-
-  test(
-    'reports a linked Dart input as pending',
-    () async {
-      configure();
-      final target = write('outside/blocked.dart', "import 'dart:io';\n");
-      file('lib/linked.dart').parent.createSync();
-      Link(file('lib/linked.dart').path).createSync(target.path);
-      final before = snapshot();
-      final report = await run(explain, 4);
-      expect(report['evaluation'], 'pending');
-      expect(
-        findings(report).single,
-        allOf(
-          containsPair('status', 'pending'),
-          containsPair('path', 'lib/linked.dart'),
-        ),
-      );
-      expect(snapshot(), before);
-    },
-    skip: Platform.isWindows
-        ? 'Creating symbolic links may require privileges.'
-        : false,
-  );
-
-  test(
-    'validates URI prefixes in installed profiles and managed rule versions',
-    () async {
-      await run(['init'], 0);
-      const managedId = 'MANAGED-IMPORT';
-      const version = '1.2.3';
-      final profileRule = {
-        ...definition,
-        'config': {
-          'uri_prefixes': ['package:demo/'],
-        },
-      };
-      final managed = {
-        ...definition,
-        'id': managedId,
-        'config': {
-          'uris': ['dart:io'],
-          'uri_prefixes': ['package:demo/private/'],
-        },
-      };
-      final invalid = {
-        ...definition,
-        'config': {
-          'uri_prefixes': ['package:demo/', 'package:demo/'],
-        },
-      };
-      final profile = {'schema_version': 1, 'id': 'review', 'version': version};
-      final manifest = {'schema_version': 1, 'version': version};
-      const importProfile = ['profile', 'import', 'profile.yaml'];
-      const addRule = ['rule', 'add', 'rule.yaml'];
-      write(
-        'profile.yaml',
-        jsonEncode({
-          ...profile,
-          'rules': [invalid],
-        }),
-      );
-      write('rule.yaml', jsonEncode({...manifest, 'rule': invalid}));
-      final invalidBefore = snapshot();
-      await run(importProfile, 2);
-      await run(addRule, 2);
-      expect(snapshot(), invalidBefore);
-      write(
-        'profile.yaml',
-        jsonEncode({
-          ...profile,
-          'rules': [profileRule],
-        }),
-      );
-      await run(importProfile, 0);
-      write('rule.yaml', jsonEncode({...manifest, 'rule': managed}));
-      await run(addRule, 0);
-      write(
-        'devkit.yaml',
-        jsonEncode({
+    test(
+      'validates $directive URI prefixes in profiles and managed rule versions',
+      () async {
+        await run(['init'], 0);
+        final ruleId = rule['id'];
+        final managedId = 'MANAGED-$ruleId';
+        const version = '1.2.3';
+        final profileRule = {
+          ...rule,
+          'config': {
+            'uri_prefixes': ['package:demo/'],
+          },
+        };
+        final managed = {
+          ...rule,
+          'id': managedId,
+          'config': {
+            'uris': ['dart:io'],
+            'uri_prefixes': ['package:demo/private/'],
+          },
+        };
+        final invalid = {
+          ...rule,
+          'config': {
+            'uri_prefixes': ['package:demo/', 'package:demo/'],
+          },
+        };
+        final profile = {
           'schema_version': 1,
-          'profile': 'review',
-          'profile_version': version,
-          'rule_versions': {managedId: version},
-        }),
-      );
-      write('lib/source.dart', '''
-import 'package:demo/public.dart';
-import 'package:demo/private/codec.dart';
-import 'dart:io';
+          'id': 'review',
+          'version': version,
+        };
+        final manifest = {'schema_version': 1, 'version': version};
+        const importProfile = ['profile', 'import', 'profile.yaml'];
+        const addRule = ['rule', 'add', 'rule.yaml'];
+        write(
+          'profile.yaml',
+          jsonEncode({
+            ...profile,
+            'rules': [invalid],
+          }),
+        );
+        write('rule.yaml', jsonEncode({...manifest, 'rule': invalid}));
+        final invalidBefore = snapshot();
+        await run(importProfile, 2);
+        await run(addRule, 2);
+        expect(snapshot(), invalidBefore);
+        write(
+          'profile.yaml',
+          jsonEncode({
+            ...profile,
+            'rules': [profileRule],
+          }),
+        );
+        await run(importProfile, 0);
+        write('rule.yaml', jsonEncode({...manifest, 'rule': managed}));
+        await run(addRule, 0);
+        write(
+          'devkit.yaml',
+          jsonEncode({
+            'schema_version': 1,
+            'profile': 'review',
+            'profile_version': version,
+            'rule_versions': {managedId: version},
+          }),
+        );
+        write('lib/source.dart', '''
+$directive 'package:demo/public.dart';
+$directive 'package:demo/private/codec.dart';
+$directive 'dart:io';
 ''');
-      final before = snapshot();
-      expect(
-        (await run(['rule', 'inspect', managedId, version], 0))['rule'],
-        managed,
-      );
-      expect(
-        findings(await run(validate, 3))
-            .map((item) => (item['id'], item['path'], item['line'])),
-        unorderedEquals([
-          (id, 'lib/source.dart', 1),
-          (id, 'lib/source.dart', 2),
-          (managedId, 'lib/source.dart', 2),
-          (managedId, 'lib/source.dart', 3),
-        ]),
-      );
-      expect(snapshot(), before);
-    },
-  );
+        final before = snapshot();
+        expect(
+          (await run(['rule', 'inspect', managedId, version], 0))['rule'],
+          managed,
+        );
+        expect(
+          findings(await run(validate, 3))
+              .map((item) => (item['id'], item['path'], item['line'])),
+          unorderedEquals([
+            (ruleId, 'lib/source.dart', 1),
+            (ruleId, 'lib/source.dart', 2),
+            (managedId, 'lib/source.dart', 2),
+            (managedId, 'lib/source.dart', 3),
+          ]),
+        );
+        expect(snapshot(), before);
+      },
+    );
+  }
 }

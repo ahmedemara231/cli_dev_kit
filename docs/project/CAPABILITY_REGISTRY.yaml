@@ -287,13 +287,18 @@ capabilities:
       both rename locations and configured exceptions.
     specification_section: 13
     status: verified
+  - id: C04.12
+    requirement: Enforce scoped Dart export URI boundaries with exact and prefix selectors, conditional
+      clauses, independent import behavior and changed-only coverage.
+    specification_section: 55
+    status: verified
   acceptance_criteria:
   - Enforce versioned scoped deterministic, semantic, behavioral and manual rules with evidence.
   implementation_paths:
   - packages/flutter_devkit/lib/src/guidance.dart
   - packages/flutter_devkit/lib/src/cli.dart
   - packages/flutter_devkit/lib/src/rule_catalog.dart
-  - packages/flutter_devkit/lib/src/dart_import_checks.dart
+  - packages/flutter_devkit/lib/src/dart_directive_checks.dart
   commands:
   - skill list
   - rule list
@@ -323,15 +328,17 @@ capabilities:
     - T-003z/Forbidden Dart import rules
     - T-006a/Import namespace rules
     - T-006b/Changed-only validation
-    source_revision: T-006b
+    - T-006c/Dart export boundaries
+    source_revision: T-006c
   limitations:
   - Exact managed versions can be selected through project settings with inspection and decision link
     provenance. Import validation checks exact literals and lexical prefixes. Protected path rules support
-    fast local Git change evidence. Export boundaries, resolved dependencies and review evidence ingestion remain open.
+    fast local Git change evidence. Export validation is lexical. Inheritance, resolved dependencies and
+    review evidence ingestion remain open.
   blockers: []
   remaining_tasks:
   - Enforce versioned scoped deterministic, semantic, behavioral and manual rules with evidence.
-  next_action: Add deterministic export URI selectors for architecture boundary rules.
+  next_action: Add scoped deterministic direct inheritance checks.
 - id: C05
   name: Architecture Discovery
   specification_refs:
@@ -1540,7 +1547,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Report tiered rule evidence without treating missing mandatory semantic, behavioral or manual checks as passes.
-  next_action: Extend deterministic architecture checks with scoped export boundaries.
+  next_action: Extend deterministic architecture checks with direct inheritance evidence.
 - id: C29
   name: Testing Intelligence
   specification_refs:

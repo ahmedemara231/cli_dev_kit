@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-006c, C04 and C28 (phase 1).** Add explicit forbidden Dart export URI rules for architecture boundaries. Reuse the bounded directive parser and exact or lexical URI selectors. Verify direct and conditional exports, independent import behavior, source evidence, and inline, profile and managed declarations.
+1. **T-006d, C04 and C28 (phase 1).** Add deterministic inheritance checks for explicitly forbidden direct Dart superclass, interface and mixin names. Keep syntax evidence distinct from resolved identity or transitive ancestry. Reuse the bounded source scan and prove project, changed-only, profile and managed paths.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 
