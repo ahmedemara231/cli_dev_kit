@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:contract_smoke_fixture/devkit_generated/edit_item_form.dart';
+import 'package:contract_smoke_fixture/devkit_generated/inventory_item_model.dart';
 import 'package:contract_smoke_fixture/devkit_generated/item_list.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +9,24 @@ import 'package:flutter_test/flutter_test.dart';
 Widget host(Widget child) => MaterialApp(home: Scaffold(body: child));
 
 void main() {
+  test('nested API model validates and round-trips documented JSON', () {
+    final payload = {
+      'item': {'label': 'Inventory'},
+      'scores': [0.5, null],
+    };
+    final dto = InventoryItem.fromJson(payload);
+    final String label = dto.item.label;
+    final List<num?> scores = dto.scores;
+    expect(label, 'Inventory');
+    expect(scores, [0.5, null]);
+    expect(dto.toJson(), payload);
+    expect(
+      () => InventoryItem.fromJson({...payload, 'scores': ['0.5']}),
+      throwsFormatException,
+    );
+  });
+
+
   testWidgets('list shows loading, sanitized failure, retry and converted data', (tester) async {
     final firstLoad = Completer<List<ItemListRow>>();
     final secondLoad = Completer<List<ItemListRow>>();

@@ -38,6 +38,16 @@ components:
           type: integer
         access_token:
           type: string
+    ModelItem:
+      type: object
+      required: [item, scores]
+      properties:
+        item:
+          $ref: '#/components/schemas/Item'
+        scores:
+          type: array
+          items:
+            type: [number, 'null']
     Request:
       type: object
       required: ['item$label', count]

@@ -500,6 +500,10 @@ capabilities:
     requirement: Apply section 20 (Template engine and extraction) to Code Generation.
     specification_section: 20
     status: not_started
+  - id: C11.5
+    requirement: Generate nested typed Dart DTOs that enforce field presence, nullability and value types.
+    specification_section: 18
+    status: verified
   acceptance_criteria:
   - Generate profile-compatible code with resolved roles, imports, conflict checks and verification.
   implementation_paths:
@@ -522,17 +526,17 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004d
+    source_revision: T-004e
     evidence:
-    - docs/project/VERIFICATION_REPORT.md#verification-report
+    - T-004e/Nested DTOs
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
-  - DTOs support selected flat scalar OpenAPI components and strict JSON value types. Nested, composed,
-    reference, and additional schema constraints remain open.
+  - DTOs support selected finite local component graphs with nested objects and arrays. Composition,
+    recursion, external references and additional schema constraints remain open.
   blockers: []
   remaining_tasks:
   - Generate profile-compatible code with resolved roles, imports, conflict checks and verification.
-  next_action: Extend supported schemas with explicitly verified containment and compatibility tests.
+  next_action: Verify additional supported generation paths against this capability’s acceptance.
 - id: C12
   name: Template Extraction and Builder
   specification_refs:
@@ -713,6 +717,15 @@ capabilities:
       explicit redacted diagnostics.
     specification_section: 28
     status: verified
+  - id: C16.5
+    requirement: Generate typed JSON codecs for selected declared OpenAPI object properties.
+    specification_section: 28
+    status: verified
+  - id: C16.6
+    requirement: Resolve reviewed local OpenAPI schema component references for DTO generation and
+      reject unsafe, unsupported or recursive graphs before writing.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
@@ -739,22 +752,22 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004d
+    source_revision: T-004e
     evidence:
-    - docs/project/VERIFICATION_REPORT.md#verification-report
+    - T-004e/Nested DTOs
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
     and generated model compatibility remain incomplete.
   - Parameter inspection includes names, locations and required flags. It does not validate schema serialization
     or path-template binding.
-  - DTOs support selected flat scalar OpenAPI components and strict JSON value types. Nested, composed,
-    reference, and additional schema constraints remain open.
+  - DTOs support selected finite local component graphs with nested objects and arrays. Composition,
+    recursion, external references and additional schema constraints remain open.
   blockers: []
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Extend supported schemas with explicitly verified containment and compatibility tests.
+  next_action: Decompose full schema constraint and compatible model evolution support.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:

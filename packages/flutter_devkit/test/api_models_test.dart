@@ -54,6 +54,21 @@ void main() {
               r'weird"$key': {'type': 'boolean'},
               'price': {'type': 'number'},
               'json': {'type': 'string'},
+              'optional': {
+                'type': ['object', 'null'],
+                'additionalProperties': false,
+                'properties': {
+                  'values': {
+                    'type': ['array', 'null'],
+                    'items': {
+                      'type': 'array',
+                      'items': {
+                        'type': ['number', 'null'],
+                      },
+                    },
+                  },
+                },
+              },
             },
             required: ['item-id', 'title', 'required_alias'],
             additional: false,
@@ -142,6 +157,26 @@ void main() {
     itemId: 1, title: 'invalid', requiredAlias: null, price: double.nan,
   ).toJson());
 
+  final nested = InventoryDto.fromJson({...payload, 'optional': {
+    'values': [[1.25, null], []],
+  }});
+  final InventoryDtoOptional2? optional = nested.optional.value;
+  final List<List<num?>>? values = optional?.values.value;
+  check(values?.first.last == null && values?.first.first == 1.25, 'typed nested dimensions');
+  check(
+    jsonEncode(nested.toJson()['optional']) == '{"values":[[1.25,null],[]]}',
+    'nested typed values round trip',
+  );
+  final nullObject = InventoryDto.fromJson({...payload, 'optional': null});
+  check(nullObject.optional.isPresent && nullObject.optional.value == null, 'explicit null object');
+  check(nullObject.toJson().containsKey('optional'), 'emit explicit null object');
+  final nullArray = InventoryDto.fromJson({...payload, 'optional': {'values': null}});
+  check(jsonEncode(nullArray.toJson()['optional']) == '{"values":null}', 'null array');
+  rejects(() => InventoryDto.fromJson({...payload, 'optional': {'unknown': true}}));
+  rejects(() => InventoryDto.fromJson({...payload, 'optional': {'values': [[false]]}}));
+  rejects(() => InventoryDto.fromJson({...payload, 'optional': {'values': [[double.infinity]]}}));
+  rejects(() => InventoryDto.fromJson({...payload, 'optional': {'values': [null]}}));
+
   final old = LegacyDto.fromJson({'legacy-value': null, 'extra': 42});
   check(old.legacyValue.isPresent && old.legacyValue.value == null, 'OpenAPI 3.0 nullable');
   check(jsonEncode(old.toJson()) == '{"legacy-value":null}', 'open schema projects known fields');
@@ -164,6 +199,7 @@ void main() {
       {
         'type': 'array',
         'items': {'type': 'string'},
+        'minItems': 1,
       },
       {'type': 'object'},
       {r'$ref': '#/components/schemas/Other'},
@@ -178,6 +214,59 @@ void main() {
         reason: '$property',
       );
     }
+  });
+
+  test('resolves encoded aliases and rejects unsafe reference graphs', () {
+    final schema = _object({
+      'enabled': {'type': 'boolean'},
+    });
+    Map<String, dynamic> contract(Map<String, Object?> schemas) => {
+      'openapi': '3.1.0',
+      'components': {'schemas': schemas},
+    };
+    final model = ApiModelService(
+      contract({
+        'Inventory': {r'$ref': '#/components/schemas/Enc%6fded'},
+        'Encoded': schema,
+      }),
+    ).render('Inventory', 'inventory');
+    expect(model.values.single, contains('final bool? enabled;'));
+
+    for (final invalid in [
+      {r'$ref': '#/components/schemas/Inventory'},
+      {r'$ref': '#/components/schemas/Inventory%', 'type': 'object'},
+      {r'$ref': '#/components/schemas/Inventory%'},
+      {r'$ref': '#/components/schemas/Inventory~2'},
+      {r'$ref': '#/components/schemas/Encoded/properties/enabled'},
+      {r'$ref': 'file:///tmp/model.yaml'},
+      {r'$ref': '#/components/schemas/Encoded', 'minProperties': 1},
+      {r'$ref': '#/components/schemas/Scoped'},
+    ]) {
+      final service = ApiModelService(
+        contract({
+          'Inventory': _object({'value': invalid}),
+          'Encoded': schema,
+          'Scoped': {...schema, r'$id': 'https://example.invalid/nested'},
+        }),
+      );
+      expect(
+        () => service.render('Inventory', 'inventory'),
+        throwsFormatException,
+      );
+    }
+    Object deep = {'type': 'string'};
+    for (var level = 0; level < 50; level++) {
+      deep = {'type': 'array', 'items': deep};
+    }
+    final deepModel = ApiModelService(
+      contract({
+        'Inventory': _object({'value': deep}),
+      }),
+    );
+    expect(
+      () => deepModel.render('Inventory', 'inventory'),
+      throwsA(_formatError('generation limits')),
+    );
   });
 
   test('rejects ambiguous fields, collisions, and reserved identifiers', () {

@@ -108,3 +108,11 @@ The full wording of every requirement is in [the master specification](MASTER_SP
 Appendices A–D govern repository continuity, coordination, recovery and cloud publication boundaries. Scenario acceptance is indexed under §90 with actual evidence in the verification report.
 
 See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual coverage and open acceptance requirements for scenarios A–L.
+
+## Scoped requirement evidence
+
+| ID | Specification | Source and verification |
+| --- | --- | --- |
+| C11.5 | §18 | `api_models.dart`, `api_models_test.dart` and `api_model_cli_test.dart` exercise strict nested DTO field codecs. |
+| C16.5 | §28 | `api_models.dart` and the T-004d and T-004e Dart codec tests verify typed selected component generation. |
+| C16.6 | §28 | `api_models.dart`, `json_pointer.dart` and the T-004e service and CLI tests verify scoped reference resolution and rejection before writing. |

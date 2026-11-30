@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import 'contracts.dart';
+import 'json_pointer.dart';
 import 'project.dart';
 import 'security.dart';
 
@@ -537,19 +538,10 @@ final class _FragmentResolver {
   }
 
   ({String pointer, Object? value})? _target(String reference) {
-    if (!reference.startsWith('#/')) return null;
-    final String pointer;
-    try {
-      pointer = Uri.decodeComponent(reference.substring(1));
-    } on ArgumentError {
-      return null;
-    } on FormatException {
-      return null;
-    }
+    final tokens = localJsonPointerTokens(reference);
+    if (tokens == null) return null;
     Object? target = document;
-    for (final segment in pointer.substring(1).split('/')) {
-      if (RegExp(r'~(?:[^01]|$)').hasMatch(segment)) return null;
-      final key = segment.replaceAll('~1', '/').replaceAll('~0', '~');
+    for (final key in tokens) {
       if (target is Map<String, dynamic> && target.containsKey(key)) {
         target = target[key];
       } else if (target is List &&
@@ -561,6 +553,9 @@ final class _FragmentResolver {
         return null;
       }
     }
-    return (pointer: pointer, value: target);
+    final pointer = tokens
+        .map((key) => key.replaceAll('~', '~0').replaceAll('/', '~1'))
+        .join('/');
+    return (pointer: '/$pointer', value: target);
   }
 }

@@ -8,8 +8,22 @@ Phase 0 is captured by T-000. The existing package contains CLI and configuratio
 | Not started | 43 |
 | Verified complete | 0 |
 
-Counts are from [the individual entries](CAPABILITY_REGISTRY.yaml). Existing tests are indexed without assigning verified status. Run the baseline and reconcile exact behavior before narrowing any remaining requirement. [Next tasks](NEXT_TASKS.md) and [verification](VERIFICATION_REPORT.md) record the executable queue and evidence.
+Capability completion is **0/88**. The current scoped task T-004e targets C16 in phase 3 and C11 in phase 2. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified slices in later phases.
 
+| Requirement status | Registry entries |
+| --- | ---: |
+| Identified | 251 |
+| Implemented | 29 |
+| Verified | 29 |
+| Implemented, verification outstanding | 0 |
+| Partially implemented | 4 |
+| Remaining | 222 |
+| Of remaining, recorded as not started | 218 |
+| Individually assigned blocked or live verification pending status | 0 |
+
+These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
+
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 33 actionable slices, with 30 completed, T-004e locally verified and awaiting CI, and two queued. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -68,3 +82,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-004d.** `api model` generates dependency-free Dart DTOs for selected flat OpenAPI objects. Codecs distinguish nullable values from absent fields, preserve JSON keys and reject incompatible types. More complex schemas remain pending.
 
 **T-008d.** Upgrade plans crossing Flutter 3.50 now report source evidence for legacy Material and Cupertino imports and exports. They classify this guidance as deprecation review, list the standalone dependency declarations and leave compatibility pending.
+
+**T-004e.** Typed OpenAPI DTOs now support finite local component references and nested objects and arrays while preserving strict JSON field validation. Local Dart verification passed. A new Flutter fixture check is pending CI.

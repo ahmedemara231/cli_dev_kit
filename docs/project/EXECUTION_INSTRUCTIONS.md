@@ -5,7 +5,7 @@
 GitHub Repository:
 https://github.com/ahmedemara231/cli_dev_kit
 
-Read the attached Flutter_DevKit_Master_Prompt_V3.md completely and treat it as the canonical product implementation specification.
+Use the persisted [Flutter DevKit Master Implementation Specification V3](MASTER_SPECIFICATION.md) and its approved appendices. On continuation, follow Appendix C and load the relevant sections and cross-cutting requirements for each task.
 
 Use the connected GitHub repository as the primary workspace and persistent source of truth.
 
@@ -70,6 +70,14 @@ Track all 88 capability identifiers individually, including their implementation
 The repository must contain enough information for another AI agent or Codex account to resume implementation without access to previous conversations.
 
 Persist and verify the initial continuity checkpoint remotely before substantial implementation.
+
+### Capability closure and progress accounting
+
+After preserving local work and reconciling the GitHub checkpoint, report the active branch and revision, roadmap phase, next dependency-ready task, three progress measurements, and outstanding blockers and approvals. Then start implementation.
+
+Prioritize closure of dependency-ready partial capabilities. For each, identify existing evidence, missing requirements, acceptance checks and blockers. Group related work into scoped actionable tasks. Record stable IDs, dependencies, outputs, acceptance, verification and completion conditions in the existing implementation plan and queue. Continue independent work when a capability depends on future work or unavailable evidence.
+
+In PROGRESS.md report fully verified capabilities out of 88 from the registry, requirement implementation and verification separately, and actionable task completion. Keep parent workstreams outside task counts. Record identifiable implemented, verified, partial, remaining, blocked and live-pending requirements using stable registry IDs. Disclose gaps in decomposition. A passing test or completed slice is evidence only for the requirements it exercises.
 
 4. Mandatory Sub-Agent Orchestration
 
@@ -296,7 +304,7 @@ Implement, test, verify, document, commit, push, verify remote persistence, and 
 
 Never leave substantial implementation progress exclusively inside the local or temporary cloud workspace.
 
-Follow every requirement in the attached Flutter_DevKit_Master_Prompt_V3.md.
+Follow every applicable requirement in the persisted master specification and its approved amendments.
 
 Do not stop after completing a single task or implementation phase while additional independent work remains possible.
 

@@ -6,7 +6,7 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 | --- | --- | --- | --- |
 | T-000 | Continuity, existing branch and owner publication approval | Exact source specification, owner execution instructions, 88 IDs, clean scoped commit and verified remote branch | Verified on branch |
 | T-001 | C01, C32, C36, E21, T-000 | Reproduce tests and static analysis. Report local Git upstream state and preserve filter policy with regression tests. | Local verified |
-| T-001b | C11, E25, T-001 | Fix generated form analysis with semantics preserved. Run local Flutter smoke and review CI at T-001c. | Dart verified, Flutter pending |
+| T-001b | C11, E25, T-001 | Fix generated form analysis with semantics preserved. Run local Flutter smoke and review CI at T-001c. | Scoped Dart fix verified. Later Flutter gate verified in T-001e. |
 | T-002 | C02, C03, C04, E03, T-001 | Fill narrow profile, guidance and infrastructure configuration gaps with independent tests. | Planned |
 | T-003 | C05, C08–C12, E01–E07, E09, T-002 | Resolve source roles and wire safe profile, spec, template and wizard behavior through normal CLI entry points. | Planned |
 | T-004 | C16, C21, E22–E27, E29, E35, T-003 | Extend contracts and deterministic UI/form/workflow behavior. Run generated Flutter behavior tests. | Planned |
@@ -56,6 +56,12 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 | T-012b | §90:A, T-012a | Run the whole activated offline no-AI Flutter scenario. | Linux verified |
 
 | T-005b | C17, E04, T-005a | Report scoped resolved graph and cycles from configured public declaration evidence. | Local verified, broader index and impact open |
+
+| T-004e | C11.5, C16.5–C16.6, T-004d | Generate nested typed codecs from supported finite local component graphs. Run full Dart gates and the generated Flutter CI fixture. | Dart verified, CI pending |
+
+| T-007b | C23/E22, T-001 | Add versioned adapter descriptions, observed readiness and deterministic read-only preflight. Verify schema, policy and MCP scope. | Queued |
+
+| T-008e | C37/C41, T-008d | Check a reviewed target against dependency and platform requirements in an isolated checkout. Record command, target and platform evidence or exact unavailable inputs. | Queued |
 
 Cross-cutting gates are deterministic operation, authorization and recovery, protected infrastructure, evidence, compatibility and public/private boundaries. Existing code and tests determine which planned slices need further implementation.
 - T-R01 recovered core variables for custom generation under E06/E07. Schema-specific component matching remains pending.
