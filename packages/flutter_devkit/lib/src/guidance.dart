@@ -20,6 +20,8 @@ class GuidanceService {
   final String _root;
   final Map<String, dynamic> config;
 
+  static const _defaultSkillRoots = ['skills', '.devkit/skills'];
+
   /// Discovers SKILL.md files directly inside skills/ and .devkit/skills/ or
   /// one child directory below them. The project can supply exact project-
   /// relative manifest or skill directory paths in its top-level skills list.
@@ -163,6 +165,131 @@ class GuidanceService {
       );
     }
     return skills.single;
+  }
+
+  /// Checks exact active manifest paths without exposing skill metadata.
+  Map<String, String> skillReferenceStatuses(List<String> paths) {
+    final results = <String, String>{};
+    final references = <String, String>{};
+    for (final path in paths) {
+      final name = _skillDirectoryName(path);
+      try {
+        validateRelativePath(path);
+        if (p.posix.basename(path) == 'SKILL.md' && _isSkillName(name)) {
+          references[path] = name;
+          continue;
+        }
+      } on FormatException {
+        // Invalid paths must not reach filesystem lookup.
+      }
+      results[path] = 'invalid_scope';
+    }
+
+    if (references.isEmpty) return results;
+    final Set<String>? selected;
+    try {
+      selected = _configuredSkillPaths();
+    } on FormatException {
+      return {
+        ...results,
+        for (final path in references.keys) path: 'invalid_record',
+      };
+    }
+    final byName = <String, Set<String>>{};
+    if (selected != null) {
+      for (final path in selected) {
+        byName.putIfAbsent(_skillDirectoryName(path), () => {}).add(path);
+      }
+    }
+
+    final entries = <String, Set<String>>{};
+    final observations = <String, String>{};
+    final invalidNames = <String, bool>{};
+    String observe(String path) => observations.putIfAbsent(
+      path,
+      () => _observeSkillReferencePath(path, entries),
+    );
+    for (final MapEntry(key: path, value: name) in references.entries) {
+      final candidates = byName.putIfAbsent(
+        name,
+        () => {
+          if (selected == null)
+            for (final root in _defaultSkillRoots) ...{
+              if (p.posix.basename(root) == name) '$root/SKILL.md',
+              '$root/$name/SKILL.md',
+            },
+        },
+      );
+      if (!candidates.contains(path)) {
+        results[path] = 'unselected';
+        continue;
+      }
+      final evidence = observe(path);
+      if (evidence != 'regular') {
+        results[path] = evidence;
+        continue;
+      }
+      final invalidName = invalidNames.putIfAbsent(
+        name,
+        // Exact name inspection requires every configured candidate to be
+        // regular and rejects duplicate names among regular candidates.
+        () => selected != null
+            ? candidates.length > 1
+            : candidates
+                      .where((path) => observe(path) == 'regular')
+                      .take(2)
+                      .length ==
+                  2,
+      );
+      if (invalidName) {
+        results[path] = 'invalid_record';
+        continue;
+      }
+      try {
+        _readSkill(path);
+        results[path] = 'resolved';
+      } on FormatException {
+        results[path] = 'invalid_record';
+      } on FileSystemException {
+        results[path] = 'invalid_record';
+      }
+    }
+    return results;
+  }
+
+  String _observeSkillReferencePath(
+    String path,
+    Map<String, Set<String>> entries,
+  ) {
+    try {
+      final parts = validateRelativePath(path);
+      var parent = _root;
+      for (var index = 0; index < parts.length; index++) {
+        final part = parts[index];
+        final absolute = p.join(parent, part);
+        final type = FileSystemEntity.typeSync(absolute, followLinks: false);
+        if (type == FileSystemEntityType.notFound) return 'missing';
+        final names = entries.putIfAbsent(
+          parent,
+          () =>
+              Directory(parent)
+                  .listSync(followLinks: false)
+                  .map((entry) => p.basename(entry.path))
+                  .toSet(),
+        );
+        if (!names.contains(part)) return 'missing';
+        final expected = index == parts.length - 1
+            ? FileSystemEntityType.file
+            : FileSystemEntityType.directory;
+        if (type != expected) return 'invalid_record';
+        parent = absolute;
+      }
+      return 'regular';
+    } on FormatException {
+      return 'invalid_record';
+    } on FileSystemException {
+      return 'invalid_record';
+    }
   }
 
   /// Reports support file paths for the exact local skill without opening
@@ -588,7 +715,7 @@ class GuidanceService {
         addManifest(manifest, required: true);
       }
     } else {
-      for (final directory in ['skills', '.devkit/skills']) {
+      for (final directory in _defaultSkillRoots) {
         if (_type(directory) != FileSystemEntityType.directory) continue;
         addManifest('$directory/SKILL.md');
         for (final child in Directory(

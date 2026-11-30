@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-003j, C06 and C03 (phase 5).** Resolve exact active local `SKILL.md` paths in `decision inspect ID --verify-links`, using the same configured or default selection and manifest validation as `skill inspect`. Check missing, malformed, unselected and linked paths. Verify that inspection discloses no body or resource content, changes no files and leaves decision applicability unchanged.
+1. **T-003k, C06, C11 and C12 (phase 5).** Resolve exact file-backed template paths declared by effective custom generators. Test pinned defaults and project overrides, file scope, missing and unsafe targets, and read-only behavior. Logical template IDs without exact registrations remain unresolved pending the canonical template registry.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

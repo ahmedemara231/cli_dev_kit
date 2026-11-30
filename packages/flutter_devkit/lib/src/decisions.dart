@@ -85,8 +85,12 @@ final class DecisionService {
     Map<String, _Decision> records,
   ) {
     final features = FeatureService(project);
-    late final ruleStatuses = _effectiveGuidance()?.ruleReferenceStatuses(
+    late final guidance = _effectiveGuidance();
+    late final ruleStatuses = guidance?.ruleReferenceStatuses(
       decision.links['rules']!,
+    );
+    late final skillStatuses = guidance?.skillReferenceStatuses(
+      decision.links['skills']!,
     );
     final references = <Map<String, String>>[
       for (final id in decision.document['related'] as List<String>)
@@ -109,6 +113,9 @@ final class DecisionService {
             else if (entry.key == 'rules') ...{
               'status': ruleStatuses?[reference] ?? 'unavailable_catalog',
               'source': 'effective_rule_catalog',
+            } else if (entry.key == 'skills') ...{
+              'status': skillStatuses?[reference] ?? 'unavailable_catalog',
+              'source': 'active_skill_catalog',
             } else
               'status': 'unsupported',
           },
@@ -194,20 +201,20 @@ final class DecisionService {
       );
     }
     final path = '$_directory/$name';
-    final decision = _read(path);
+    final decision = _read(path, stored: true);
     if (decision.path != path) {
       throw FormatException('Stored decision ID must match its path: $path.');
     }
     return decision;
   }
 
-  _Decision _read(String relativePath) {
+  _Decision _read(String relativePath, {bool stored = false}) {
     _Decision.text(relativePath, 'ADR source path');
     final source = project.resolve(relativePath);
     try {
       final document = readYamlObject(File(source));
       _checkExpandedText(document);
-      return _Decision.parse(project, document);
+      return _Decision.parse(project, document, stored: stored);
     } on YamlException {
       throw FormatException('Invalid ADR YAML in $relativePath.');
     } on FormatException catch (error) {
@@ -289,7 +296,11 @@ final class DecisionService {
 final class _Decision {
   _Decision(this.document);
 
-  factory _Decision.parse(Project project, Map<String, dynamic> input) {
+  factory _Decision.parse(
+    Project project,
+    Map<String, dynamic> input, {
+    required bool stored,
+  }) {
     const fields = {
       'schema_version',
       'id',
@@ -352,7 +363,7 @@ final class _Decision {
       ],
       'related': _ids(input['related'], 'related', id),
       'supersedes': supersedes,
-      'links': _links(project, input['links']),
+      'links': _links(project, input['links'], stored: stored),
     });
   }
 
@@ -436,7 +447,11 @@ final class _Decision {
     return seen.toList();
   }
 
-  static Map<String, List<String>> _links(Project project, Object? input) {
+  static Map<String, List<String>> _links(
+    Project project,
+    Object? input, {
+    required bool stored,
+  }) {
     const kinds = ['rules', 'skills', 'templates', 'features'];
     if (input == null) return {};
     if (input is! Map || input.keys.any((key) => !kinds.contains(key))) {
@@ -447,14 +462,20 @@ final class _Decision {
     return {
       for (final kind in kinds)
         if (input.containsKey(kind))
-          kind: _references(project, input[kind], 'links.$kind'),
+          kind: _references(
+            input[kind],
+            'links.$kind',
+            // A stored skill link identifies a catalog entry. The catalog is
+            // responsible for reporting a target that later becomes unsafe.
+            stored && kind == 'skills' ? validateRelativePath : project.resolve,
+          ),
     };
   }
 
   static List<String> _references(
-    Project project,
     Object? input,
     String field,
+    void Function(String) checkPath,
   ) {
     if (input is! List) {
       throw FormatException('$field must be a list of references.');
@@ -468,7 +489,7 @@ final class _Decision {
           '$field must contain distinct unpadded references.',
         );
       }
-      project.resolve(reference);
+      checkPath(reference);
       references.add(reference);
     }
     return references;

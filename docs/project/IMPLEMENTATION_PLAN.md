@@ -83,14 +83,18 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-003i | C06.7, C04, T-003h | Resolve opt-in ADR rule links by exact ID using the effective rule catalog. Verify profile defaults, project overrides, missing and malformed records, and unchanged default inspection and rule evaluation. | Local verified |
 
-| T-003j | C06, C03, T-003i and T-002j | Verify exact selected local `SKILL.md` paths through the active skill catalog. Verify default and configured selection, malformed and missing files, path scope, redaction and read-only output. | Queued |
+| T-003j | C06.8, C03, T-003i and T-002j | Verify exact selected local `SKILL.md` paths through the active skill catalog. Verify default and configured selection, malformed and missing files, path scope, redaction and read-only output. | Local verified |
+
+| T-003k | C06, C11, C12, T-003j | Verify exact local template paths declared by effective custom generators without reading or rendering them. Distinguish unregistered references, unavailable configuration, missing and unsafe targets. Test configured overrides and unchanged generation. Logical IDs without exact registrations stay unresolved. | Queued |
+
+| T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
+| T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |
+| T-005c | C17, T-005b | Report direct and indirect scoped importers by exact symbol identity. Verify qualified disambiguation, cycle traversal and unknown results. | Local verified |
+| T-008b | C37, T-008a | Attach the local archive range to a read-only upgrade plan. Verify cached and explicit baseline selection and provenance. | Local verified |
+| T-003f | C36, T-003e | Verify size and EOF on the same open digest handle and retain read-only recovery uncertainty. Test recovery conflict and replaced-file evidence. | Local verified |
+| T-008c | C37, T-008b | Include reviewed, dated series guidance and pinned patch changelog entries. Verify official references and exact-version coverage gaps. | Local verified |
+| T-004d | C11, C16, T-004b | Generate a typed Dart codec for a selected supported flat OpenAPI component. Verify strict JSON fields, nullability, and generated model analysis. | Local verified |
+| T-008d | C37, C41, T-008c | Assess Flutter 3.50 Material and Cupertino deprecations from parsed source imports and declared runtime dependencies. Verify independent pending compatibility state. | Local verified |
 
 Cross-cutting gates are deterministic operation, authorization and recovery, protected infrastructure, evidence, compatibility and public/private boundaries. Existing code and tests determine which planned slices need further implementation.
-- T-R01 recovered core variables for custom generation under E06/E07. Schema-specific component matching remains pending.
-- T-008a adds a local Linux release catalog with exact endpoint selection and archive provenance. T-008b connects the evidence to upgrade planning.
-- T-005c adds exact declaration lookup and direct/indirect reverse imports within T-005b's resolved graph. Source reference and changed-file evidence are later tasks.
-- T-008b feeds the local archive into the read-only plan when a target and baseline can be selected. T-008c verifies release-note references. Project compatibility remains a separate acceptance check.
-- T-003f completes same-handle byte observation within the read-only planner. Destructive recovery remains blocked by BLK-06.
-- T-008c verified official migration anchors and real exact-version changelog entries and surfaced them beside local archive observations. T-008d connects reviewed changes to project evidence.
-- T-004d produces a typed model for an explicitly selected flat schema component. T-004e will extend reviewed local references and nesting.
-- T-008d applies verified Flutter 3.50 guidance to parsed import and runtime dependency evidence. T-008e verifies target dependencies and platform requirements independently.
+Historical slice evidence and residual limits are recorded in the [verification report](VERIFICATION_REPORT.md) and [progress](PROGRESS.md).

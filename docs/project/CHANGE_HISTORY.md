@@ -48,3 +48,4 @@
 - T-003g adds read-only recorded feature planning with applicable accepted ADRs and pending evidence.
 - T-003h adds optional exact local feature and related ADR link checks to decision inspection.
 - T-003i resolves exact ADR rule links through the effective rule registry, including project overrides.
+- T-003j verifies selected local skill manifests and reports stale and unselected paths without disclosing manifest contents.

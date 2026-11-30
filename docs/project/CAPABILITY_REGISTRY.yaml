@@ -365,6 +365,11 @@ capabilities:
       invalid or unavailable evidence without exposing rule content or executing validators.
     specification_section: 61
     status: verified
+  - id: C06.8
+    requirement: Verify exact active ADR skill manifest paths through configured or default discovery,
+      distinguishing missing, invalid and unselected entries without exposing content.
+    specification_section: 61
+    status: verified
   acceptance_criteria:
   - Persist and query decisions with lifecycle, provenance, supersession and reference links.
   implementation_paths:
@@ -390,16 +395,17 @@ capabilities:
     - T-003g/Feature planning
     - T-003h/Decision links
     - T-003i/Decision rule links
-    source_revision: T-003i
+    - T-003j/Decision skill links
+    source_revision: T-003j
   limitations:
   - Plans use exact recorded links and recorded acceptance status. Local link evidence covers feature,
-    rule and related ADR records. Skill and template evidence, authority conflicts and competing successor
+    rule, active skill and related ADR records. Template evidence, authority conflicts and competing successor
     serialization remain open.
   blockers: []
   remaining_tasks:
-  - Verify skill and template links against the correct effective catalogs.
+  - Verify template links against the correct effective catalog.
   - Report discrepancies across authoritative sources and address competing successor serialization.
-  next_action: Verify exact selected skill manifest paths.
+  next_action: Verify exact local paths declared by effective custom generators.
 - id: C07
   name: Architecture Versioning and Migration
   specification_refs:

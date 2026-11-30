@@ -14,7 +14,7 @@ Owner approved publishing the full specification and owner execution instruction
 
 ## ADR-004 — Append-only project decision records
 
-Accepted for C06. Store normalized versioned local decisions by stable ID. Preserve the original record when a later accepted record explicitly supersedes it. Derive effective status from validated history. The history can report a conflict when concurrent or external writes introduce competing successors. Feature planning selects effective accepted decisions linked to the exact recorded feature. Opt-in link inspection checks local feature, effective rule and related ADR identities. This evidence reports record existence independently of authority, approval and implementation status. Skill and template catalog verification and cross-source authority checks remain open.
+Accepted for C06. Store normalized versioned local decisions by stable ID. Preserve the original record when a later accepted record explicitly supersedes it. Derive effective status from validated history. The history can report a conflict when concurrent or external writes introduce competing successors. Feature planning selects effective accepted decisions linked to the exact recorded feature. Opt-in link inspection checks local feature, effective rule, active skill and related ADR identities. Stored skill references stay readable if their target later becomes unsafe. New imports project-scope the supplied paths. This evidence reports record existence independently of authority, approval and implementation status. Template catalog verification and cross-source authority checks remain open.
 
 ## ADR-005 — Create plans and successful-write receipts
 

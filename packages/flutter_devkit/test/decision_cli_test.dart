@@ -75,26 +75,62 @@ void main() {
       },
   };
 
-  void expectRuleEvidence(
+  void expectCatalogEvidence(
     Map<String, dynamic> data,
-    Map<String, String> rules,
-  ) {
+    Map<String, String> references, {
+    required String kind,
+    required String source,
+  }) {
     final report = (data['decision'] as Map)['link_verification'] as Map;
     expect(
       report['status'],
-      rules.values.every((status) => status == 'resolved')
+      references.values.every((status) => status == 'resolved')
           ? 'complete'
           : 'partial',
     );
     expect(report['references'], [
-      for (final rule in rules.entries)
+      for (final reference in references.entries)
         {
-          'kind': 'rules',
-          'reference': rule.key,
-          'status': rule.value,
-          'source': 'effective_rule_catalog',
+          'kind': kind,
+          'reference': reference.key,
+          'status': reference.value,
+          'source': source,
         },
     ]);
+  }
+
+  void expectRuleEvidence(
+    Map<String, dynamic> data,
+    Map<String, String> rules,
+  ) => expectCatalogEvidence(
+    data,
+    rules,
+    kind: 'rules',
+    source: 'effective_rule_catalog',
+  );
+
+  void expectSkillEvidence(
+    Map<String, dynamic> data,
+    Map<String, String> skills,
+  ) => expectCatalogEvidence(
+    data,
+    skills,
+    kind: 'skills',
+    source: 'active_skill_catalog',
+  );
+
+  File writeSkill(String directory, String name) {
+    final file = File(
+      p.joinAll([root.path, ...directory.split('/'), 'SKILL.md']),
+    );
+    file.parent.createSync(recursive: true);
+    return file..writeAsStringSync('''
+---
+name: $name
+description: ${name}_description_marker
+---
+${name}_body_marker
+''');
   }
 
   test('previews, records, searches and supersedes decisions', () async {
@@ -238,7 +274,7 @@ void main() {
           ('features', 'catalog/broken'): 'invalid_record',
           ('features', 'catalog/uppercase'): 'missing',
           ('rules', 'inventory_rules'): 'missing',
-          ('skills', 'inventory_skill'): 'unsupported',
+          ('skills', 'inventory_skill'): 'invalid_scope',
           ('templates', 'inventory_template'): 'unsupported',
         },
       );
@@ -431,5 +467,144 @@ rules:
       expect(jsonEncode(data), isNot(contains('unclosed')));
       expect(projectContents(), before);
     },
+  );
+
+  test(
+    'verifies default skill paths without including skill contents',
+    () async {
+      await run(['init'], 0);
+      writeSkill('skills/review', 'review');
+      final notes = writeSkill('.devkit/skills/notes', 'notes');
+      File(p.join(notes.parent.path, 'references', 'private-notes.md'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync('resource_content_marker');
+      writeManifest(
+        'skills.json',
+        'ADR-001',
+        links: {
+          'skills': ['skills/review/SKILL.md', '.devkit/skills/notes/SKILL.md'],
+        },
+      );
+      await run(['decision', 'add', 'skills.json'], 0);
+      final before = projectContents();
+      final selected = await run(['skill', 'inspect', 'notes'], 0);
+      expect(
+        (selected['skill'] as Map)['path'],
+        '.devkit/skills/notes/SKILL.md',
+      );
+      const command = ['decision', 'inspect', 'ADR-001'];
+      final original = (await run(command, 0))['decision'] as Map;
+      expect(original, isNot(contains('link_verification')));
+      final data = await run([...command, '--verify-links'], 0);
+      expectSkillEvidence(data, {
+        'skills/review/SKILL.md': 'resolved',
+        '.devkit/skills/notes/SKILL.md': 'resolved',
+      });
+      final inspected = data['decision'] as Map;
+      inspected.remove('link_verification');
+      expect(inspected, original);
+      expect(jsonEncode(data), isNot(contains('_marker')));
+      expect(jsonEncode(data), isNot(contains('private-notes.md')));
+      expect(projectContents(), before);
+    },
+  );
+
+  test(
+    'reports exact configured skill matches and gaps independently',
+    () async {
+      await run(['init'], 0);
+      writeSkill('skills/default', 'default');
+      writeSkill('team/review', 'review');
+      writeSkill('team/check', 'check');
+      writeSkill('team/duplicate', 'duplicate');
+      writeSkill('other/duplicate', 'duplicate');
+      final aliased = writeSkill('team/aliased', 'aliased');
+      aliased
+          .renameSync(p.join(aliased.parent.path, 'skill.tmp'))
+          .renameSync(p.join(aliased.parent.path, 'skill.md'));
+      writeSkill(
+        'team/broken',
+        'broken',
+      ).writeAsStringSync('No front matter marker');
+      File(p.join(root.path, 'devkit.yaml')).writeAsStringSync('''
+schema_version: 1
+profile: minimal
+skills:
+  - team/review
+  - team/check/SKILL.md
+  - team/missing
+  - team/broken
+  - team/duplicate
+  - other/duplicate
+  - team/aliased
+''');
+      writeManifest(
+        'skills.json',
+        'ADR-001',
+        links: {
+          'skills': [
+            'team/review/SKILL.md',
+            'team/check/SKILL.md',
+            'skills/default/SKILL.md',
+            'team/missing/SKILL.md',
+            'team/broken/SKILL.md',
+            'team/duplicate/SKILL.md',
+            'other/duplicate/SKILL.md',
+            'team/aliased/SKILL.md',
+          ],
+        },
+      );
+      await run(['decision', 'add', 'skills.json'], 0);
+      final before = projectContents();
+      final data = await run([
+        'decision',
+        'inspect',
+        'ADR-001',
+        '--verify-links',
+      ], 4);
+      expectSkillEvidence(data, {
+        'team/review/SKILL.md': 'resolved',
+        'team/check/SKILL.md': 'resolved',
+        'skills/default/SKILL.md': 'unselected',
+        'team/missing/SKILL.md': 'missing',
+        'team/broken/SKILL.md': 'invalid_record',
+        'team/duplicate/SKILL.md': 'invalid_record',
+        'other/duplicate/SKILL.md': 'invalid_record',
+        'team/aliased/SKILL.md': 'missing',
+      });
+      expect(jsonEncode(data), isNot(contains('front matter marker')));
+      expect(projectContents(), before);
+    },
+  );
+
+  test(
+    'reports a replaced skill manifest link without reading its target',
+    () async {
+      await run(['init'], 0);
+      final manifest = writeSkill('skills/review', 'review');
+      const links = {
+        'skills': ['skills/review/SKILL.md'],
+      };
+      writeManifest('stored.json', 'ADR-001', links: links);
+      await run(['decision', 'add', 'stored.json'], 0);
+      const command = ['decision', 'inspect', 'ADR-001'];
+      final original = await run(command, 0);
+
+      final target = manifest.renameSync(p.join(root.path, 'skill-target.md'));
+      Link(manifest.path).createSync(target.path);
+      writeManifest('unrecorded.json', 'ADR-002', links: links);
+      final before = projectContents();
+
+      expect(await run(command, 0), original);
+      final data = await run([...command, '--verify-links'], 4);
+      expectSkillEvidence(data, {'skills/review/SKILL.md': 'invalid_record'});
+      expect(jsonEncode(data), isNot(contains('skill-target.md')));
+      expect(jsonEncode(data), isNot(contains('review_body_marker')));
+      await run(['decision', 'add', 'unrecorded.json'], 2);
+      expect(projectContents(), before);
+    },
+    skip: Platform.isWindows
+        ? 'Creating symbolic links may require privileges.'
+        : false,
   );
 }
