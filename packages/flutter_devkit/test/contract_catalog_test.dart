@@ -330,4 +330,111 @@ void main() {
     expect(change['path'], '/private');
     expect(change['changed_fields'], ['security_schemes']);
   });
+
+  test('compares inherited parameters only where they apply', () {
+    Map<String, Object?> parameter(String location, String type) => {
+      'name': 'limit',
+      'in': location,
+      'schema': {'type': type},
+    };
+    const shared = {r'$ref': '#/components/parameters/SharedLimit'};
+    const override = {r'$ref': '#/components/parameters/OverrideLimit'};
+    Map<String, Object?> spec(String type, {required bool includeShadowed}) =>
+        _openApi(
+          {
+            '/items': {
+              'parameters': [shared],
+              'get': _operation(),
+              'put': _operation(
+                extras: {
+                  'parameters': [parameter('query', 'integer')],
+                },
+              ),
+              'post': _operation(
+                extras: {
+                  'parameters': [override],
+                },
+              ),
+              'delete': _operation(
+                extras: {
+                  'parameters': [parameter('header', 'integer')],
+                },
+              ),
+            },
+            '/shadowed': {
+              if (includeShadowed) 'parameters': [parameter('query', type)],
+              'get': _operation(
+                extras: {
+                  'parameters': [override],
+                },
+              ),
+            },
+          },
+          extras: {
+            'components': {
+              'parameters': {
+                'SharedLimit': parameter('query', type),
+                'OverrideLimit': {r'$ref': '#/components/parameters/Limit'},
+                'Limit': parameter('query', 'integer'),
+              },
+            },
+          },
+        );
+
+    save('before', spec('integer', includeShadowed: false));
+    save('after', spec('string', includeShadowed: true));
+    final diff = catalog.diff('before', 'after');
+    expect(diff['unchanged'], 3);
+    expect(diff['unresolved_references'], isEmpty);
+    final changes = _operations(diff, 'changed');
+    expect(changes.map((change) => change['method']), ['DELETE', 'GET']);
+    for (final change in changes) {
+      expect(change['path'], '/items');
+      expect(change['changed_fields'], ['referenced_definitions']);
+      expect(change['potential_breaking'], isTrue);
+    }
+  });
+
+  test('keeps inherited parameters when overrides cannot be resolved', () {
+    Map<String, Object?> spec(String type) => _openApi(
+      {
+        '/items': {
+          'parameters': [
+            {
+              'name': 'limit',
+              'in': 'query',
+              'schema': {'type': type},
+            },
+          ],
+          'get': _operation(
+            extras: {
+              'parameters': [
+                {r'$ref': 'https://example.invalid/params?private=example'},
+                {r'$ref': '#/components/parameters/Cycle'},
+              ],
+            },
+          ),
+        },
+      },
+      extras: {
+        'components': {
+          'parameters': {
+            'Cycle': {r'$ref': '#/components/parameters/Cycle'},
+          },
+        },
+      },
+    );
+
+    save('before', spec('integer'));
+    save('after', spec('string'));
+    final diff = catalog.diff('before', 'after');
+    expect(_operations(diff, 'changed').single['changed_fields'], [
+      'path_item.parameters',
+    ]);
+    expect(diff['unresolved_references'], [
+      {'method': 'GET', 'path': '/items', 'before': 1, 'after': 1},
+    ]);
+    expect(diff['review_required'], isTrue);
+    expect(jsonEncode(diff), isNot(contains('private=example')));
+  });
 }

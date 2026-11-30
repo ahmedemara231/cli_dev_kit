@@ -7,3 +7,4 @@
 | T-001 | `c1cf06c` | Verify Linux Dart baseline, report local upstream divergence and isolate Git fixtures from ambient config while retaining the filter guard. |
 | T-001b | `87adcf6` | Generate analyzer-clean nullable JSON map entries while preserving optional omission and false values. |
 | T-002a | `ca392d5` | Add active and exact installed profile validation through the CLI and Dart service. |
+| T-004a | `5ecbcdf` | Compare inherited OpenAPI parameters only where operations actually use them. |

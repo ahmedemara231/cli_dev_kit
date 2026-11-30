@@ -16,3 +16,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-001b.** Fixed the generated nullable map entries that caused the CI analyzer failure. The targeted Dart gate passed. Full Flutter behavior and Web build verification remain pending.
 
 **T-002a.** `profile validate [ID VERSION]` now checks local definitions and gives actionable diagnostics for malformed or mismatched records. Profile migration and wider distribution remain open.
+
+**T-004a.** `api diff` handles effective parameter inheritance using exact operation override identity. Full import support for normalized parameters and additional API formats remains open. The integrated Dart suite across the first implementation wave passed 124 tests.

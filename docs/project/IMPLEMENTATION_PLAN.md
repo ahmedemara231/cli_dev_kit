@@ -21,4 +21,6 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-002a | C02, T-001 | Validate active and exact installed profiles using the existing catalog. | Local verified |
 
+| T-004a | C16, T-001 | Respect operation override and local-reference semantics in API contract diffing. | Local verified |
+
 Cross-cutting gates are deterministic operation, authorization and recovery, protected infrastructure, evidence, compatibility and public/private boundaries. Existing code and tests determine which planned slices need further implementation.

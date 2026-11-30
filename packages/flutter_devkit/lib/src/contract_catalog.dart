@@ -52,6 +52,8 @@ final class ContractCatalog {
 
   /// Compares exact method and path pairs and follows reachable local refs.
   ///
+  /// Operation parameters override inherited parameters with the same name
+  /// and location when their identities can be established locally.
   /// Map key ordering is ignored. Array ordering, references, and extension
   /// values are structural input. Only document-local JSON pointers are
   /// resolved. External, scoped, and dynamic references require human review.
@@ -174,6 +176,7 @@ final class ContractCatalog {
 }
 
 typedef _OperationKey = ({String method, String path});
+typedef _ParameterKey = ({String name, String location});
 
 final class _StoredContract {
   const _StoredContract(this.document, this.service, this.operations);
@@ -250,6 +253,18 @@ _OperationSnapshot _snapshotOperation(
     'effective_servers': servers,
     'security_schemes': schemes,
   };
+  final pathParameters = path['parameters'];
+  if (pathParameters is List<Object?>) {
+    final inherited = resolver.inheritedParameters(
+      pathParameters,
+      operation['parameters'],
+    );
+    if (inherited.isEmpty) {
+      values.remove('path_item.parameters');
+    } else {
+      values['path_item.parameters'] = inherited;
+    }
+  }
   final refs = resolver.collect(values);
   return _OperationSnapshot(summary, {
     for (final entry in values.entries) entry.key: _canonical(entry.value),
@@ -289,6 +304,53 @@ final class _FragmentResolver {
       route = _target(route[r'$ref'] as String)!.value as Map<String, dynamic>;
     }
     return route;
+  }
+
+  List<Object?> inheritedParameters(
+    List<Object?> pathParameters,
+    Object? operationParameters,
+  ) {
+    if (pathParameters.isEmpty ||
+        operationParameters is! List ||
+        operationParameters.isEmpty) {
+      return pathParameters;
+    }
+    final overriding = operationParameters
+        .map(_parameterKey)
+        .whereType<_ParameterKey>()
+        .toSet();
+    if (overriding.isEmpty) return pathParameters;
+    return [
+      for (final parameter in pathParameters)
+        if (!overriding.contains(_parameterKey(parameter))) parameter,
+    ];
+  }
+
+  _ParameterKey? _parameterKey(Object? parameter) {
+    var value = parameter;
+    final visited = <String>{};
+    while (value is Map<String, dynamic>) {
+      if (value[r'$id'] is String ||
+          value[r'$dynamicRef'] is String ||
+          value[r'$recursiveRef'] is String) {
+        return null;
+      }
+      if (!value.containsKey(r'$ref')) {
+        final name = value['name'];
+        final location = value['in'];
+        if (name is String &&
+            name.isNotEmpty &&
+            location is String &&
+            const {'path', 'query', 'header', 'cookie'}.contains(location)) {
+          return (name: name, location: location);
+        }
+        return null;
+      }
+      final reference = value[r'$ref'];
+      if (reference is! String || !visited.add(reference)) return null;
+      value = _target(reference)?.value;
+    }
+    return null;
   }
 
   Map<String, Object?> securitySchemes(Object? requirements) {

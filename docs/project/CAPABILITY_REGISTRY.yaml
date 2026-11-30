@@ -623,6 +623,11 @@ capabilities:
     requirement: Apply section 90 (Mandatory end-to-end experiences) to API Contract Intelligence.
     specification_section: 90
     status: not_started
+  - id: C16.3
+    requirement: Compare path-level parameter inheritance after accounting for operation overrides matched by name
+      and location.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility and generate
     supported models.
@@ -640,16 +645,19 @@ capabilities:
   - packages/flutter_devkit/test/contracts_test.dart
   - packages/flutter_devkit/test/contract_catalog_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
+    status: partial
+    evidence:
+    - T-004a/Effective-parameters
+    source_revision: T-004a checkpoint
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats and generated
+    model compatibility remain incomplete.
   blockers: []
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility and generate
     supported models.
-  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+  next_action: Expose normalized operation parameters on import and inspection with safe local reference handling.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:
