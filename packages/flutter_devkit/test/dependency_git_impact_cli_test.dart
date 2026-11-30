@@ -245,6 +245,23 @@ Base createHelper() => Base();
     skip: gitAvailable ? false : 'Git is unavailable.',
   );
 
+  test('maps a changed library without public declarations', () async {
+    createIndexedProject();
+    write('$project/lib/core/no_symbols.dart', '// Existing library.\n');
+    write(
+      '$project/lib/core/no_symbols_importer.dart',
+      "import 'no_symbols.dart';\n",
+    );
+    commitBaseline();
+    write('$project/lib/core/no_symbols.dart', '// Updated library.\n');
+
+    final report = await impact(0);
+    expect(report['status'], 'resolved');
+    expect(report['changed_paths'], [indexed('no_symbols')]);
+    expect(report['changed_libraries'], [node('no_symbols')]);
+    expect(report['direct'], [node('no_symbols_importer')]);
+  }, skip: gitAvailable ? false : 'Git is unavailable.');
+
   test('returns a clean result without a resolved package index', () async {
     write(
       '$project/devkit.yaml',

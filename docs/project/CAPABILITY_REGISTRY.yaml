@@ -1044,10 +1044,16 @@ capabilities:
       to changed, direct and indirect library groups.
     specification_section: 29
     status: verified
+  - id: C17.6
+    requirement: Include configured resolved library and part files in dependency and changed-file
+      evidence independently of public declaration coverage.
+    specification_section: 29
+    status: verified
   acceptance_criteria:
   - Compute resolved dependency and impact graphs with cycles, affected tests and uncertainty disclosure.
   implementation_paths:
   - packages/flutter_devkit/lib/src/dependency_graph.dart
+  - packages/flutter_devkit/lib/src/infrastructure.dart
   - packages/flutter_devkit/lib/src/cli.dart
   - packages/flutter_devkit/lib/src/dependency_impact.dart
   - packages/flutter_devkit/lib/src/maintenance.dart
@@ -1065,23 +1071,24 @@ capabilities:
   - packages/flutter_devkit/test/dependency_git_impact_cli_test.dart
   verification:
     status: partial
-    source_revision: T-005e
+    source_revision: T-005f
     evidence:
     - T-005b/Dependency-graph
     - T-005c/Reverse impact
     - T-005d/Git change impact
     - T-005e/Indexed test candidates
+    - T-005f/Resolved library units
   limitations:
-  - Nodes require resolved public declaration evidence in configured roots. Runtime dependencies, some
-    export and conditional edges, and equal URIs in distinct package contexts remain unresolved.
-  - Reverse import evidence is limited to indexed declaring libraries. Test candidates cover conventional
+  - Nodes require resolved source units in configured roots. Runtime dependencies, export and alternative
+    conditional edges, and equal URIs in distinct package contexts remain unresolved.
+  - Reverse import evidence is limited to indexed libraries. Test candidates cover conventional
     paths inside configured test roots. Symbol references, complete test coverage and runtime dependencies
     require separate evidence.
   blockers: []
   remaining_tasks:
   - Add affected symbol, feature, contract, and broader test evidence. Committed changes and removed paths
     require historical graph evidence.
-  next_action: Build graph nodes from resolved source files independent of public declaration presence.
+  next_action: Record resolved export edges and include them in reverse impact.
 - id: C18
   name: Figma Intelligence
   specification_refs:

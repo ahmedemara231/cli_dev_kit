@@ -71,3 +71,4 @@
 - T-006d evaluates direct Dart inheritance clauses through the bounded source validation pipeline.
 - T-005d adds scoped dependency impact from local Git worktree paths.
 - T-005e reports indexed test candidates separately from library impact and test execution.
+- T-005f includes resolved library and part files in dependency evidence without changing public symbol lookup.

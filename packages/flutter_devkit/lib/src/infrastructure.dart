@@ -34,6 +34,7 @@ final class InfrastructureService {
     }
 
     final symbols = <Map<String, Object?>>[];
+    final libraryUnits = <Map<String, Object?>>[];
     if (files.isNotEmpty) {
       final barrels = <String>{
         for (final directory
@@ -118,6 +119,12 @@ final class InfrastructureService {
           final libraryUri = ownLibrary.uri.scheme == 'package'
               ? ownLibrary.uri.toString()
               : 'project:${_relative(librarySource)}';
+          final unitEvidence = {
+            'library_uri': libraryUri,
+            'source': _relative(file),
+            'library_dependencies': imports,
+          };
+          libraryUnits.add(unitEvidence);
           for (final declaration in _declarations(unit.libraryFragment)) {
             if (!declaration.isPublic ||
                 declaration.lookupName == null ||
@@ -132,18 +139,16 @@ final class InfrastructureService {
             symbols.add({
               ..._signature(declaration),
               'id': '$libraryUri#${declaration.lookupName}',
-              'library_uri': libraryUri,
+              ...unitEvidence,
               'package': ownLibrary.uri.scheme == 'package'
                   ? ownLibrary.uri.pathSegments.first
                   : null,
-              'source': _relative(file),
               'line': unit.lineInfo
                   .getLocation(declaration.firstFragment.offset)
                   .lineNumber,
               'import_uris': uris,
               'visibility': 'public_declaration',
               'protected': true,
-              'library_dependencies': imports,
             });
           }
         }
@@ -156,6 +161,7 @@ final class InfrastructureService {
     return {
       'roots': roots,
       'symbols': symbols,
+      'library_units': libraryUnits,
       'roles': [
         for (final selector in selectors) _matchRole(selector, symbols),
       ],

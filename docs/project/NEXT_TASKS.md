@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005f, C17 (phase 4).** Include resolved configured library and part files without public declarations in graph evidence. Verify exact path mapping, normal edges, declaration-free libraries and parts, and unchanged symbol lookup and legacy report input.
+1. **T-005g, C17 (phase 4).** Record resolved Dart export edges in the scoped graph. Keep import and export edge evidence distinguishable. Include both in reverse impact, test candidates and cycle traversal. Verify barrel re-exports, external endpoints and legacy graph input.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

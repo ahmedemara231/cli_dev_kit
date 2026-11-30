@@ -67,7 +67,7 @@ final class DependencyImpact {
     };
   }
 
-  /// Maps current changed declaration paths to indexed libraries and reports
+  /// Maps current changed source paths to indexed libraries and reports
   /// coverage gaps for changes that cannot be mapped from the current graph.
   static Map<String, Object?> fromChangedPaths(
     Map<String, Object?> report,
@@ -118,7 +118,7 @@ final class DependencyImpact {
       'findings': findings,
       'limitations': [
         ...(graph['limitations'] as List<String>),
-        'Results use current indexed declaring files. Removed and unindexed paths do not establish library identities.',
+        'Results use current indexed source files. Removed and unindexed paths do not establish library identities.',
         'Direct and indirect-only importers exclude all selected libraries. Affected symbols and runtime callers require separate evidence.',
         _testLimit,
       ],

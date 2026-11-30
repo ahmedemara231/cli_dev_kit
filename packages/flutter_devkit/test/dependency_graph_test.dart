@@ -111,6 +111,43 @@ void main() {
     expect(graph['limitations'], isNotEmpty);
   });
 
+  test('prefers current library units over legacy declaration rows', () {
+    const stale = 'package:demo/stale.dart';
+    const actual = 'package:demo/current.dart';
+    final legacy = report([
+      declaration(stale, ['dart:core']),
+    ]);
+    final current = {
+      ...legacy,
+      'library_units': [
+        declaration(actual, ['dart:core']),
+      ],
+    };
+
+    final graph = DependencyGraph.fromInfrastructure(current);
+    expect(graph['nodes'], [
+      {
+        'id': actual,
+        'sources': ['lib/current.dart'],
+      },
+    ]);
+    expect(graph['outside_scope'], [edge(actual, 'dart:core')]);
+    expect(
+      DependencyGraph.fromInfrastructure({
+        ...current,
+        'library_units': [],
+      })['nodes'],
+      isEmpty,
+    );
+    expect(
+      () => DependencyGraph.fromInfrastructure({
+        ...current,
+        'library_units': [declaration(actual, [], source: '../outside.dart')],
+      }),
+      throwsFormatException,
+    );
+  });
+
   test('derives a graph from an actual resolved scoped project', () async {
     final root = Directory.systemTemp.createTempSync('devkit library graph ');
     addTearDown(() => root.deleteSync(recursive: true));
@@ -139,17 +176,25 @@ void main() {
     write('lib/core/a.dart', '''
 import 'b.dart';
 import '../auxiliary/helper.dart';
+part 'a_part.dart';
 class A { B? b; Helper? helper; }
 ''');
+    write('lib/core/a_part.dart', "part of 'a.dart';\n");
     write('lib/core/b.dart', '''
 import 'a.dart';
 class B { A? a; }
+''');
+    write('lib/core/empty.dart', '');
+    write('lib/core/private.dart', '''
+import 'b.dart';
+class _Private { final B b; _Private(this.b); }
 ''');
     write('lib/auxiliary/helper.dart', 'class Helper {}\n');
     write(
       'lib/core/unresolved.dart',
       "import 'missing.dart';\nclass Unresolved {}\n",
     );
+    write('lib/core/unsafe.dart', "import '../../../outside.dart';\n");
     final project = Project.find(path: root.path);
     final source = await InfrastructureService(project, {
       'infrastructure_roots': ['lib/missing_root', 'lib/core'],
@@ -157,24 +202,57 @@ class B { A? a; }
     final graph = DependencyGraph.fromInfrastructure(source);
     const a = 'package:demo/core/a.dart';
     const b = 'package:demo/core/b.dart';
+    const empty = 'package:demo/core/empty.dart';
+    const private = 'package:demo/core/private.dart';
     const helper = 'package:demo/auxiliary/helper.dart';
 
+    final units = (source['library_units'] as List).cast<Map>();
+    expect(
+      units.map((unit) => (unit['source'], unit['library_uri'])),
+      unorderedEquals([
+        ('lib/core/a.dart', a),
+        ('lib/core/a_part.dart', a),
+        ('lib/core/b.dart', b),
+        ('lib/core/empty.dart', empty),
+        ('lib/core/private.dart', private),
+      ]),
+    );
+    expect(
+      units.singleWhere(
+        (unit) => unit['library_uri'] == private,
+      )['library_dependencies'],
+      contains(b),
+    );
+    expect(
+      (source['symbols'] as List).cast<Map>().map((symbol) => symbol['id']),
+      ['$a#A', '$b#B'],
+    );
     expect(graph['roots'], ['lib/core', 'lib/missing_root']);
     expect(graph['nodes'], [
       {
         'id': a,
-        'sources': ['lib/core/a.dart'],
+        'sources': ['lib/core/a.dart', 'lib/core/a_part.dart'],
       },
       {
         'id': b,
         'sources': ['lib/core/b.dart'],
       },
+      {
+        'id': empty,
+        'sources': ['lib/core/empty.dart'],
+      },
+      {
+        'id': private,
+        'sources': ['lib/core/private.dart'],
+      },
     ]);
-    expect(graph['edges'], [edge(a, b), edge(b, a)]);
+    expect(graph['edges'], [edge(a, b), edge(b, a), edge(private, b)]);
     expect(graph['outside_scope'], [
       edge(a, 'dart:core'),
       edge(a, helper),
       edge(b, 'dart:core'),
+      edge(empty, 'dart:core'),
+      edge(private, 'dart:core'),
     ]);
     expect(graph['cycles'], [
       [a, b],
@@ -186,6 +264,7 @@ class B { A? a; }
         'status': 'analysis_errors',
         'codes': ['uri_does_not_exist'],
       },
+      {'source': 'lib/core/unsafe.dart', 'status': 'out_of_scope_directive'},
     ]);
   });
 }

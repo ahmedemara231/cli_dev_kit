@@ -2,19 +2,20 @@ import 'project.dart';
 
 /// Builds a directed graph from resolved core discovery evidence.
 final class DependencyGraph {
-  /// Uses library identities and imports already present in [report].
+  /// Uses resolved source units, with public symbol rows for legacy reports.
   static Map<String, Object?> fromInfrastructure(Map<String, Object?> report) {
     final libraries = <String, ({Set<String> sources, Set<String> imports})>{};
-    for (final symbol in _rows(report, 'symbols')) {
-      final id = _libraryId(symbol['library_uri']);
+    final hasUnits = report.containsKey('library_units');
+    for (final unit in _rows(report, hasUnits ? 'library_units' : 'symbols')) {
+      final id = _libraryId(unit['library_uri']);
       final library = libraries.putIfAbsent(
         id,
         () => (sources: <String>{}, imports: <String>{}),
       );
-      library.sources.add(_relativePath(symbol['source']));
+      library.sources.add(_relativePath(unit['source']));
       library.imports.addAll(
         stringList(
-          symbol['library_dependencies'],
+          unit['library_dependencies'],
           'library_dependencies',
         ).map(_libraryId),
       );
@@ -51,11 +52,13 @@ final class DependencyGraph {
       'cycles': _cycleGroups(adjacency),
       'findings': _rows(report, 'findings'),
       'limitations': [
-        'Nodes come from resolved public declaration rows in configured infrastructure roots. Sources are declaring files.',
+        hasUnits
+            ? 'Nodes and sources come from resolved units in configured infrastructure roots.'
+            : 'Legacy evidence includes only resolved public declaration rows and declaring files.',
         'Library identities use the URIs from core discovery. Separate package contexts can use the same URI.',
         'Edges represent package and Dart SDK imports recorded by core discovery. Export, conditional alternative, and runtime dependencies require separate evidence.',
         'Outside-scope targets have no indexed library node. Their outgoing dependencies are unknown.',
-        'Cycle groups are strongly connected components of the indexed graph. Files without indexed declarations and unresolved files may leave gaps.',
+        'Cycle groups are strongly connected components of the indexed graph. Unresolved and out-of-scope files may leave gaps.',
       ],
     };
   }
