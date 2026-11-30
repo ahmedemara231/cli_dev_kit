@@ -20,6 +20,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C10.3 | `feature spec validate FILE`, `feature spec validate SCOPE NAME` | `test/feature_spec_cli_test.dart`. Checks draft or exact recorded schema and reports identity and counts. |
 | C10.4 | `feature import`, `feature inspect`, `feature spec validate`, `feature plan`, `feature export` | `test/feature_spec_cli_test.dart`, `test/handoff_test.dart` and `test/mcp_cli_test.dart`. Preserve v1 and carry recorded v2 profile provenance. |
 | C10.5 | `feature spec migrate FILE OUTPUT` | `test/feature_spec_cli_test.dart`. Creates an explicit schema v2 candidate with unknown profile fields and preserves the input. |
+| C10.6 | `feature plan SCOPE NAME` | `test/feature_plan_cli_test.dart`. Compares recorded v2 profile provenance with effective configuration and flags pending review. |
 | C06, C14, E32 | `feature export SCOPE NAME --include-decisions` | `test/handoff_test.dart`, `test/cli_workflow_test.dart`, `test/mcp_cli_test.dart` |
 | C32, C36 | `make TYPE NAME --journal`, `transaction list`, `transaction inspect ID` | `test/create_journal_test.dart`, `test/journal_cli_test.dart` |
 | C01, E03 | Terminal `init`, `init --non-interactive`, `doctor` infrastructure candidates | `test/project_discovery_test.dart`, `test/init_cli_test.dart` |

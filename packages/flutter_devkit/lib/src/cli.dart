@@ -1167,7 +1167,15 @@ final class DevKitCli {
         final name = local.rest[1];
         return _Result.ok(
           planning
-              ? handoff.plan(scope, name, maxBytes: limit)
+              ? handoff.plan(
+                  scope,
+                  name,
+                  maxBytes: limit,
+                  effectiveProfile: (
+                    id: config['profile'] as String,
+                    version: config['profile_version'] as String?,
+                  ),
+                )
               : handoff.build(
                   scope,
                   name,

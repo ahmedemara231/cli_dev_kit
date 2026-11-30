@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-003q, C10, C02 and C06 (phase 2).** Compare a recorded v2 profile ID and exact version with effective project configuration in `feature plan`. Report known matches, mismatches and unknown values without changing active settings. Check exact SemVer labels, portable limits and unchanged v1 behavior.
+1. **T-003r, C10 and C32 (phase 2).** Bound expanded YAML text and normalized output for feature spec validation, import and migration. Reject alias amplification before repeated validation and ensure candidates satisfy the same reader limits. Verify quote escaping, repeated aliases, redaction and no writes on refusal.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

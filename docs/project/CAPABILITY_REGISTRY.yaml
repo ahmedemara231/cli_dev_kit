@@ -549,6 +549,11 @@ capabilities:
       unknowns and configured write protections.
     specification_section: 86
     status: verified
+  - id: C10.6
+    requirement: Identify recorded versus effective profile disagreements and unknown values in v2 feature plans
+      without disclosing project configuration or inferring new provenance.
+    specification_section: 23
+    status: verified
   acceptance_criteria:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
   implementation_paths:
@@ -561,11 +566,13 @@ capabilities:
   - feature inspect
   - feature pending
   - feature export
+  - feature plan
   - feature spec validate FILE | SCOPE NAME
   - feature spec migrate FILE OUTPUT
   tests:
   - packages/flutter_devkit/test/features_test.dart
   - packages/flutter_devkit/test/feature_spec_cli_test.dart
+  - packages/flutter_devkit/test/feature_plan_cli_test.dart
   - packages/flutter_devkit/test/handoff_test.dart
   - packages/flutter_devkit/test/mcp_cli_test.dart
   verification:
@@ -574,7 +581,8 @@ capabilities:
     - T-003n/Feature specification validation
     - T-003o/Feature schema profile provenance
     - T-003p/Feature schema migration
-    source_revision: T-003p
+    - T-003q/Feature plan profile comparison
+    source_revision: T-003q
   limitations:
   - Schemas 1 and 2 have validated storage identities. Schema 2 adds recorded profile provenance. Explicit
     v1-to-v2 migration creates a separate candidate. Active record replacement and remaining feature fields
@@ -582,7 +590,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
-  next_action: Compare recorded v2 profile provenance with effective project configuration in feature planning.
+  next_action: Enforce expanded text and normalized output limits before feature imports and candidate writes.
 - id: C11
   name: Code Generation
   specification_refs:

@@ -47,12 +47,14 @@ final class HandoffService {
     String scope,
     String name, {
     int maxBytes = 32768,
+    ({String id, String? version})? effectiveProfile,
   }) => _build(
     scope,
     name,
     maxBytes: maxBytes,
     includeDecisions: true,
     planning: true,
+    effectiveProfile: effectiveProfile,
   );
 
   Map<String, Object?> _build(
@@ -61,6 +63,7 @@ final class HandoffService {
     required int maxBytes,
     required bool includeDecisions,
     required bool planning,
+    ({String id, String? version})? effectiveProfile,
   }) {
     final label = planning ? 'Feature plan' : 'Handoff';
     if (maxBytes <= 0) {
@@ -68,6 +71,9 @@ final class HandoffService {
     }
 
     final recorded = _features.inspect(scope, name);
+    final profileComparison = planning && recorded['schema_version'] == 2
+        ? _compareProfile(recorded, effectiveProfile)
+        : null;
     var redactedFigmaLinks = 0;
     var redactedCredentialLinks = 0;
     String portableText(String text) => text
@@ -146,7 +152,16 @@ final class HandoffService {
         'planning': {
           'status': 'review_required',
           'decision_authority': 'recorded_status_only',
+          if (profileComparison != null)
+            'profile_comparison': profileComparison,
           'steps': [
+            if (profileComparison != null &&
+                profileComparison['status'] != 'match')
+              {
+                'action': 'review_profile_provenance',
+                'status': 'pending',
+                'source': 'planning.profile_comparison',
+              },
             if ((recorded['unknowns'] as List<String>).isNotEmpty)
               {
                 'action': 'resolve_unknowns',
@@ -236,6 +251,36 @@ final class HandoffService {
       );
     }
     return document;
+  }
+
+  static Map<String, String> _compareProfile(
+    Map<String, dynamic> recorded,
+    ({String id, String? version})? effectiveProfile,
+  ) {
+    final profile = recorded['profile'] as String?;
+    final version = recorded['profile_version'] as String?;
+    final effectiveVersion = effectiveProfile?.version;
+    final identity = profile == null || effectiveProfile == null
+        ? 'unknown'
+        : profile == effectiveProfile.id
+        ? 'match'
+        : 'mismatch';
+    final versionStatus = identity != 'match'
+        ? 'not_comparable'
+        : version == null || effectiveVersion == null
+        ? 'unknown'
+        : version == effectiveVersion
+        ? 'match'
+        : 'mismatch';
+    return {
+      'status': identity == 'mismatch'
+          ? 'mismatch'
+          : versionStatus == 'not_comparable'
+          ? 'unknown'
+          : versionStatus,
+      'identity': identity,
+      'version': versionStatus,
+    };
   }
 
   static const _checklist = [

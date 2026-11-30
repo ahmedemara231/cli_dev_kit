@@ -33,3 +33,5 @@ An explicit versioned install derives its identity from the validated skill name
 Accept schema v1 feature records in their existing shape. Schema v2 requires `profile` and `profile_version` keys. A null value records unknown provenance, and a version requires a profile ID and an exact Semantic Versioning label. Recorded values describe the specification and do not choose the active project profile. Portable context carries both v2 values in the nested feature. The portable envelope retains its own version and byte budget.
 
 An explicit v1 migration creates a separate v2 candidate through the existing protected create pipeline. The migration preserves the input and initializes provenance to unknown. An active record replacement requires its own safe edit workflow.
+
+Feature plans compare recorded v2 provenance with the effective project identity and exact version. A mismatch or unknown value adds a pending review step. Plans disclose the comparison result and keep active configuration out of portable output. An exact provenance match does not establish feature readiness.

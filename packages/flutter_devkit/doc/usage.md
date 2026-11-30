@@ -133,6 +133,8 @@ Features are stored at `.devkit/features/<scope>/<name>.yaml`. The V1 input requ
 
 Schema v2 adds the required `profile` and `profile_version` keys. Use a lowercase profile ID and an exact semantic version, or `null` for each unknown value. A known version requires a known profile ID. These fields record provenance independently of active project configuration. Validation, inspection and the nested feature in portable context expose the recorded values.
 
+For v2 records, `feature plan` compares the recorded profile identity and exact version with effective project settings. Differences and unknown values add a pending profile review step. The output includes the comparison status and the recorded values.
+
 Use `devkit feature spec migrate FILE OUTPUT --dry-run` in an initialized project to preview a v1-to-v2 migration. Choose a new project-relative output outside `.devkit/features`. Run the command without `--dry-run` to create the candidate. The candidate preserves the feature data and records both new profile fields as unknown.
 
 `feature export` selects this spec's requirements, pending items and review checklist. It omits design URLs, other project files, and external calls. The byte limit applies to the compact UTF-8 JSON payload, including its manifest. A payload that does not fit reports an error so requirements remain intact. Review owner-authored free text before sharing a handoff.
