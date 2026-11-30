@@ -132,6 +132,13 @@ rules:
     scope: [lib/**]
     config:
       uri_prefixes: ['dart:async']
+  - id: INHERITANCE
+    severity: error
+    enforcement: deterministic
+    validator: forbidden_inheritance
+    scope: [lib/**]
+    config:
+      types: [Blocked]
   - id: FORBIDDEN
     severity: error
     enforcement: deterministic
@@ -150,6 +157,7 @@ rules:
   const changed = ['--changed-only'];
   const forbiddenImport = "import 'dart:io';\n";
   const forbiddenExport = "export 'dart:async';\n";
+  const forbiddenInheritance = 'class Example extends Blocked {}\n';
 
   test(
     'uses Git changes within a nested project and preserves the index',
@@ -158,7 +166,7 @@ rules:
       write('$project/docs/policy.txt', 'Policy\n');
       write(
         '$project/lib/legacy/BadName.dart',
-        forbiddenImport + forbiddenExport,
+        forbiddenImport + forbiddenExport + forbiddenInheritance,
       );
       write(
         '$project/lib/protected/RenameMe.dart',
@@ -188,7 +196,7 @@ rules:
       write('$project/lib/outside_scope.dart', 'int outside = 1;\n');
       write(
         '$project/lib/added/BadName.dart',
-        forbiddenImport + forbiddenExport,
+        forbiddenImport + forbiddenExport + forbiddenInheritance,
       );
       write('packages/other/lib/protected/BadName.dart', forbiddenImport);
 
@@ -213,6 +221,7 @@ rules:
           ('NAMING', 'lib/added/BadName.dart'),
           ('IMPORTS', 'lib/added/BadName.dart'),
           ('EXPORTS', 'lib/added/BadName.dart'),
+          ('INHERITANCE', 'lib/added/BadName.dart'),
           ('FORBIDDEN', 'lib/added/BadName.dart'),
         ]),
       );
@@ -232,7 +241,7 @@ rules:
       configure(project);
       write(
         '$project/lib/legacy/BadName.dart',
-        forbiddenImport + forbiddenExport,
+        forbiddenImport + forbiddenExport + forbiddenInheritance,
       );
       commitBaseline();
 
@@ -249,7 +258,13 @@ rules:
         for (final finding in findings(report))
           finding['id']: finding['status'],
       };
-      for (final rule in ['NAMING', 'IMPORTS', 'EXPORTS', 'FORBIDDEN']) {
+      for (final rule in [
+        'NAMING',
+        'IMPORTS',
+        'EXPORTS',
+        'INHERITANCE',
+        'FORBIDDEN',
+      ]) {
         expect(byRule[rule], 'not_applicable', reason: rule);
       }
       expect(byRule['PROTECTED'], 'passed');
@@ -264,7 +279,7 @@ rules:
       write('$project/docs/policy.txt', 'Policy\n');
       write(
         '$project/lib/legacy/BadName.dart',
-        forbiddenImport + forbiddenExport,
+        forbiddenImport + forbiddenExport + forbiddenInheritance,
       );
 
       final changedReport = await validate(project, changed, 4);

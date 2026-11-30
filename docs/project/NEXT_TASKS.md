@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-006d, C04 and C28 (phase 1).** Add deterministic inheritance checks for explicitly forbidden direct Dart superclass, interface and mixin names. Keep syntax evidence distinct from resolved identity or transitive ancestry. Reuse the bounded source scan and prove project, changed-only, profile and managed paths.
+1. **T-005d, C17 (phase 4).** Add `impact --git-diff` using scoped local Git paths and the existing indexed reverse library graph. Report affected indexed libraries, direct and indirect importers, and uncovered or removed paths. Verify a nested project, unavailable inventory, a clean tree and the existing symbol lookup.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

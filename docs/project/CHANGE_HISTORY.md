@@ -68,3 +68,4 @@
 - T-006a adds lexical Dart import namespace rules with shared manifest validation.
 - T-006b evaluates fast rules from an opt-in local Git change set and adds protected-path change findings.
 - T-006c enforces lexical Dart export boundaries with separate export rule declarations.
+- T-006d evaluates direct Dart inheritance clauses through the bounded source validation pipeline.

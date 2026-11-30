@@ -292,6 +292,11 @@ capabilities:
       clauses, independent import behavior and changed-only coverage.
     specification_section: 55
     status: verified
+  - id: C04.13
+    requirement: Enforce explicit scoped direct Dart inheritance type name rules with clause and file-line
+      evidence, shared declarations and incomplete syntax protection.
+    specification_section: 13
+    status: verified
   acceptance_criteria:
   - Enforce versioned scoped deterministic, semantic, behavioral and manual rules with evidence.
   implementation_paths:
@@ -299,6 +304,8 @@ capabilities:
   - packages/flutter_devkit/lib/src/cli.dart
   - packages/flutter_devkit/lib/src/rule_catalog.dart
   - packages/flutter_devkit/lib/src/dart_directive_checks.dart
+  - packages/flutter_devkit/lib/src/dart_inheritance_checks.dart
+  - packages/flutter_devkit/lib/src/dart_source_checks.dart
   commands:
   - skill list
   - rule list
@@ -315,6 +322,7 @@ capabilities:
   - packages/flutter_devkit/test/rule_explain_cli_test.dart
   - packages/flutter_devkit/test/rule_catalog_cli_test.dart
   - packages/flutter_devkit/test/import_rule_cli_test.dart
+  - packages/flutter_devkit/test/inheritance_rule_cli_test.dart
   - packages/flutter_devkit/test/changed_validation_cli_test.dart
   verification:
     status: partial
@@ -329,16 +337,17 @@ capabilities:
     - T-006a/Import namespace rules
     - T-006b/Changed-only validation
     - T-006c/Dart export boundaries
-    source_revision: T-006c
+    - T-006d/Direct inheritance rules
+    source_revision: T-006d
   limitations:
   - Exact managed versions can be selected through project settings with inspection and decision link
     provenance. Import validation checks exact literals and lexical prefixes. Protected path rules support
-    fast local Git change evidence. Export validation is lexical. Inheritance, resolved dependencies and
-    review evidence ingestion remain open.
+    fast local Git change evidence. Export and direct inheritance validation are lexical. Resolved
+    dependency and inheritance checks and review evidence ingestion remain open.
   blockers: []
   remaining_tasks:
   - Enforce versioned scoped deterministic, semantic, behavioral and manual rules with evidence.
-  next_action: Add scoped deterministic direct inheritance checks.
+  next_action: Define evidence intake for applicable semantic, behavioral and manual rules.
 - id: C05
   name: Architecture Discovery
   specification_refs:
@@ -1547,7 +1556,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Report tiered rule evidence without treating missing mandatory semantic, behavioral or manual checks as passes.
-  next_action: Extend deterministic architecture checks with direct inheritance evidence.
+  next_action: Establish explicit feature ownership evidence before feature-scoped validation.
 - id: C29
   name: Testing Intelligence
   specification_refs:

@@ -9,6 +9,8 @@ import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
 import 'dart_directive_checks.dart';
+import 'dart_inheritance_checks.dart';
+import 'dart_source_checks.dart';
 import 'maintenance.dart' show GitWorktreeChanges;
 import 'project.dart' show validateRelativePath;
 import 'semantic_version.dart';
@@ -1073,6 +1075,9 @@ class GuidanceService {
   ];
 
   static final _ruleIdPattern = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]*$');
+  static final _inheritanceTypeName = RegExp(
+    r'^[A-Za-z_$][A-Za-z_0-9$]*(?:\.[A-Za-z_$][A-Za-z_0-9$]*)?(?![\s\S])',
+  );
   static final _importControlCharacters = RegExp(r'[\x00-\x1f]');
 
   /// Names the supported options of a validated deterministic rule.
@@ -1083,6 +1088,7 @@ class GuidanceService {
     'protected_paths' => const {'paths'},
     'forbidden_imports' ||
     'forbidden_exports' => const {'uris', 'uri_prefixes'},
+    'forbidden_inheritance' => const {'types'},
     _ => const {},
   };
 
@@ -1229,6 +1235,20 @@ class GuidanceService {
               forbiddenUriPrefixes: selectors['uri_prefixes'] ?? const [],
             ),
           );
+        case 'forbidden_inheritance':
+          final types = _strings(options['types'], '$id types');
+          if (options.length != 1 ||
+              types.isEmpty ||
+              types.toSet().length != types.length ||
+              !types.every(_inheritanceTypeName.hasMatch)) {
+            throw FormatException(
+              '$id requires distinct Dart type names with an optional prefix.',
+            );
+          }
+          details['config'] = {'types': types};
+          rules.add(
+            _Rule(details, scope, exceptions, forbiddenTypes: types.toSet()),
+          );
         default:
           throw FormatException(
             'Unsupported deterministic validator "$validator" in $id.',
@@ -1270,6 +1290,13 @@ class GuidanceService {
         return _evaluateForbiddenUris(rule, DartDirectiveKind.imports, changes);
       case 'forbidden_exports':
         return _evaluateForbiddenUris(rule, DartDirectiveKind.exports, changes);
+      case 'forbidden_inheritance':
+        return _evaluateDartSourceRule(
+          rule,
+          changes,
+          'inheritance declarations',
+          (source) => checkForbiddenInheritance(source, rule.forbiddenTypes),
+        );
       case 'file_name_pattern':
         if (rule.scope.isEmpty && rule.target != null) {
           return [
@@ -1426,6 +1453,23 @@ class GuidanceService {
     _Rule rule,
     DartDirectiveKind kind,
     GitWorktreeChanges? changes,
+  ) => _evaluateDartSourceRule(
+    rule,
+    changes,
+    '${kind.label}s',
+    (source) => checkForbiddenUris(
+      source,
+      kind,
+      rule.forbiddenUris,
+      rule.forbiddenUriPrefixes,
+    ),
+  );
+
+  List<Map<String, Object?>> _evaluateDartSourceRule(
+    _Rule rule,
+    GitWorktreeChanges? changes,
+    String checkedSubject,
+    List<DartSourceFinding> Function(File) check,
   ) {
     const maxSources = 512;
     final scopes = rule.scope.isEmpty ? [_glob('lib/**/*.dart')] : rule.scope;
@@ -1475,12 +1519,7 @@ class GuidanceService {
             path: path,
           )
         else
-          for (final result in checkForbiddenUris(
-            File(_resolve(path)),
-            kind,
-            rule.forbiddenUris,
-            rule.forbiddenUriPrefixes,
-          ))
+          for (final result in check(File(_resolve(path))))
             rule.finding(
               result.status,
               result.message,
@@ -1492,7 +1531,7 @@ class GuidanceService {
         ? [
             rule.finding(
               'passed',
-              'Checked ${kind.label}s in ${sources.length} Dart file(s).',
+              'Checked $checkedSubject in ${sources.length} Dart file(s).',
             ),
           ]
         : findings;
@@ -1641,6 +1680,7 @@ class _Rule {
     this.paths = const [],
     this.forbiddenUris = const {},
     this.forbiddenUriPrefixes = const [],
+    this.forbiddenTypes = const {},
     this.namePattern,
     this.target,
   });
@@ -1651,6 +1691,7 @@ class _Rule {
   final List<Glob> paths;
   final Set<String> forbiddenUris;
   final List<String> forbiddenUriPrefixes;
+  final Set<String> forbiddenTypes;
   final RegExp? namePattern;
   final String? target;
 
