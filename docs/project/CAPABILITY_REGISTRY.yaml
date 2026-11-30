@@ -252,11 +252,17 @@ capabilities:
       including pending evidence and severity-sensitive exit status.
     specification_section: 13
     status: verified
+  - id: C04.5
+    requirement: Install a validated exact local rule version to a portable create-only catalog while preserving
+      active rule selection and configured write protections.
+    specification_section: 13
+    status: verified
   acceptance_criteria:
   - Enforce versioned scoped deterministic, semantic, behavioral and manual rules with evidence.
   implementation_paths:
   - packages/flutter_devkit/lib/src/guidance.dart
   - packages/flutter_devkit/lib/src/cli.dart
+  - packages/flutter_devkit/lib/src/rule_catalog.dart
   commands:
   - skill list
   - rule list
@@ -264,23 +270,26 @@ capabilities:
   - validate
   - rule inspect ID
   - rule explain ID
+  - rule add FILE
   tests:
   - packages/flutter_devkit/test/guidance_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
   - packages/flutter_devkit/test/rule_explain_cli_test.dart
+  - packages/flutter_devkit/test/rule_catalog_cli_test.dart
   verification:
     status: partial
     evidence:
     - T-002b/Guidance-commands
     - T-003u/Rule explanation
-    source_revision: T-003u
+    - T-003v/Versioned rule installation
+    source_revision: T-003v
   limitations:
-  - Effective local rules can be inspected, evaluated and explained. Managed rule versions, broader validator
-    coverage and semantic, behavioral and manual evidence ingestion remain open.
+  - Effective local rules can be inspected, evaluated and explained. Managed rule installation is separate
+    from activation. Managed inventory and selection, broader validators and review evidence ingestion remain open.
   blockers: []
   remaining_tasks:
   - Enforce versioned scoped deterministic, semantic, behavioral and manual rules with evidence.
-  next_action: Add create-only installation of an exact local versioned rule manifest.
+  next_action: Verify exact installed rule versions and add bounded managed inventory.
 - id: C05
   name: Architecture Discovery
   specification_refs:

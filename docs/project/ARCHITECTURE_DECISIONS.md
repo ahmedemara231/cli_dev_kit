@@ -35,3 +35,7 @@ Accept schema v1 feature records in their existing shape. Schema v2 requires `pr
 An explicit v1 migration creates a separate v2 candidate through the existing protected create pipeline. The migration preserves the input and initializes provenance to unknown. An active record replacement requires its own safe edit workflow.
 
 Feature plans compare recorded v2 provenance with the effective project identity and exact version. A mismatch or unknown value adds a pending review step. Plans disclose the comparison result and keep active configuration out of portable output. An exact provenance match does not establish feature readiness.
+
+## ADR-008 — Create-only managed rule versions
+
+Store validated exact rule manifests under `.devkit/rule-versions/`. The filename is the lowercase SHA-256 digest of the compact UTF-8 JSON array containing the exact ID and version. Both labels remain in the record. Digest filenames provide one portable path per exact identity, including labels that differ by case. The effective profile and project rule list continues to supply active definitions. Managed installation uses configured protections without changing active selection.

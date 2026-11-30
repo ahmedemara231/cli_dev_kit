@@ -107,7 +107,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-003u | C04.4, C28, T-003i | Add `rule explain ID` for one exact effective rule. Report the validated definition, scoped findings and evidence status through the existing evaluator. Verify profile override, unrelated rules excluded, manual or semantic evidence pending and no writes. | Local verified |
 
-| T-003v | C04, C32, T-003u | Accept a versioned local rule manifest through `rule add FILE`, using the current rule parser and a separate create-only catalog. Verify exact version, preserved definition, preview parity, malformed records, conflicts and protected paths. Keep catalog installation independent of activation. | Queued |
+| T-003v | C04.5, C32, T-003u | Accept a versioned local rule manifest through `rule add FILE`, using the current rule parser and a separate create-only catalog. Verify exact version, preserved definition, preview parity, malformed records, conflicts and protected paths. Keep catalog installation independent of activation. | Local verified |
+
+| T-003w | C04, C32, T-003v | Add exact version inspection and bounded inventory of managed local rules. Verify record identity, deterministic order, incomplete evidence, redaction and unchanged active rule commands. | Queued |
 
 | T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
 | T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |

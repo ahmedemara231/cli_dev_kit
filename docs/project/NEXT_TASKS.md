@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-003v, C04 and C32 (phase 1).** Add create-only `rule add FILE` for a versioned local rule manifest. Reuse existing rule validation and exact semantic versions. Store records separately from active rules. Check preview parity, protected paths, path-safe storage identity, malformed manifests and existing version conflicts.
+1. **T-003w, C04 and C32 (phase 1).** Add `rule inspect ID VERSION` and `rule list --versions`. Verify exact label and hashed storage identity, report bounded partial catalog evidence, and preserve active rule listing, inspection and evaluation. Test malformed or linked records, deterministic order, no writes and redacted diagnostics.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

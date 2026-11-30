@@ -38,6 +38,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `mock generate FILE [--seed N] [--scenario success\|empty]` | Produce deterministic synthetic JSON from a supported local schema. |
 | `skill list\|inspect NAME\|validate [NAME]`, `rule list\|inspect ID\|validate`, `validate [--fast\|--deep]` | Inspect local guidance and check manifests, deterministic rules and evidence gaps. |
 | `rule explain ID` | Evaluate one exact effective rule and report its definition, findings and evidence status. |
+| `rule add FILE` | Install a validated exact local rule version. `--dry-run` previews create-only output. |
 | `decision add FILE\|list\|search QUERY\|inspect ID` | Record and query local architecture decisions and supersession. |
 | `decision inspect ID --verify-links` | Check exact local links to features, related decisions, effective rules, active skill manifests and configured template files. A partial report exits with code 4. |
 | `feature import FILE`, `feature list\|pending`, `feature inspect SCOPE NAME` | Record feature requirements and pending enhancements. |

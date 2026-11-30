@@ -31,6 +31,7 @@ import 'mcp.dart';
 import 'mock_data.dart';
 import 'profiles.dart';
 import 'project.dart';
+import 'rule_catalog.dart';
 import 'security.dart';
 import 'workflows.dart';
 
@@ -69,6 +70,7 @@ Commands
   skill validate [NAME [VERSION]]           Validate local skill manifests
   skill diff BEFORE AFTER                   Compare exact local skill copies
   rule list | inspect ID | validate         List, inspect, or evaluate project rules
+  rule add FILE                             Install an exact local rule version
   rule explain ID                            Evaluate and explain one exact rule
   decision add FILE | list                  Record or list architecture decisions
   decision inspect ID [--verify-links]     Read a decision and optional local link evidence
@@ -299,6 +301,7 @@ final class DevKitCli {
                 }.contains(command.elementAtOrNull(1)) ||
             verb == 'skill' &&
                 const {'add', 'sync'}.contains(command.elementAtOrNull(1)) ||
+            verb == 'rule' && command.elementAtOrNull(1) == 'add' ||
             verb == 'api' &&
                 command.length > 1 &&
                 ['import', 'generate', 'model'].contains(command[1]) ||
@@ -488,6 +491,14 @@ final class DevKitCli {
         }
       case 'rule':
         switch (command.elementAtOrNull(1)) {
+          case 'add':
+            _requireCount(command, 3, 'rule add FILE');
+            return _apply(
+              project,
+              _effectiveConfig(project),
+              RuleCatalog(project).add(command[2]),
+              options.flag('dry-run'),
+            );
           case 'list':
             _requireCount(command, 2, 'rule list');
             return _Result.ok({
@@ -532,7 +543,7 @@ final class DevKitCli {
             return _validate(project, ['--fast']);
           default:
             throw const FormatException(
-              'Usage: devkit rule list | inspect ID | explain ID | validate',
+              'Usage: devkit rule add FILE | list | inspect ID | explain ID | validate',
             );
         }
       case 'validate':
