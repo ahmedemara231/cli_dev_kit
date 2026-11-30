@@ -76,11 +76,26 @@ final class DependencyImpact {
     Set<String> currentPaths,
   ) {
     final graph = DependencyGraph.fromInfrastructure(report);
+    return _pathImpact(graph, paths, currentPaths, historical: false);
+  }
+
+  /// Maps old sides of Git changes using an already validated snapshot graph.
+  static Map<String, Object?> fromRemovedPaths(
+    Map<String, Object?> graph,
+    Set<String> paths,
+  ) => _pathImpact(graph, paths, paths, historical: true);
+
+  static Map<String, Object?> _pathImpact(
+    Map<String, Object?> graph,
+    Set<String> paths,
+    Set<String> indexedCandidates, {
+    required bool historical,
+  }) {
     final nodes = (graph['nodes'] as List).cast<Map<String, Object?>>();
     final librariesByPath = <String, List<String>>{};
     for (final node in nodes) {
       for (final source in node['sources'] as List<String>) {
-        if (currentPaths.contains(source)) {
+        if (indexedCandidates.contains(source)) {
           librariesByPath
               .putIfAbsent(source, () => [])
               .add(node['id'] as String);
@@ -94,7 +109,7 @@ final class DependencyImpact {
           'path': path,
           'status': librariesByPath.containsKey(path)
               ? 'indexed'
-              : currentPaths.contains(path)
+              : indexedCandidates.contains(path)
               ? 'unindexed'
               : 'removed',
           'libraries': librariesByPath[path] ?? const <String>[],
@@ -116,10 +131,16 @@ final class DependencyImpact {
           if (changedLibraries.contains(node['id'])) node,
       ],
       'roots': graph['roots'],
-      'findings': findings,
+      if (historical)
+        'findings_count': findings.length
+      else
+        'findings': findings,
       'limitations': [
         ...(graph['limitations'] as List<String>),
-        'Results use current indexed source files. Removed and unindexed paths do not establish library identities.',
+        if (historical)
+          'Results use the captured graph at the observed base. They cover indexed library identities for removed and old rename paths.'
+        else
+          'Results use current indexed source files. Removed and unindexed paths do not establish library identities.',
         'Direct and indirect-only dependents exclude all selected libraries. Affected symbols and runtime callers require separate evidence.',
         _testLimit,
       ],

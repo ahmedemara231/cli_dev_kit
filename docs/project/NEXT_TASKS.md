@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005m, C17 (phase 4).** Attach a clean, exact-base graph snapshot to committed Git impact. Report historical identities and dependents for removed and renamed sources as separate evidence. Verify matching and mismatched snapshot revisions, incomplete coverage and unchanged current impact.
+1. **T-005n, C17.12 (phase 4).** Report opt-in public declaration candidates for current Git changed paths using exact indexed source locations. Verify qualified identity, deterministic order, coverage for files with zero known declarations, and unchanged default and historical reports.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

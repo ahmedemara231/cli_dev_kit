@@ -11,6 +11,7 @@ void main() {
   late Map<String, String> gitEnvironment;
   const project = 'packages/app';
   const packageName = 'commit_impact_fixture';
+  const snapshotDirectory = '.devkit/registry/core';
   final skipWithoutGit = _gitAvailable() ? false : 'Git is unavailable.';
 
   setUpAll(() async {
@@ -91,21 +92,43 @@ void main() {
     final result = jsonDecode(process.stdout as String) as Map<String, dynamic>;
     expect(process.exitCode, expected, reason: result.toString());
     expect(result['exit_code'], expected);
+    if (command.contains('--base-snapshot')) {
+      expect(result.toString(), isNot(contains(root.path)));
+    }
     return result['data'] as Map<String, dynamic>;
   }
 
-  Future<Map<String, dynamic>> impact(int expected, {String? base}) => cli([
+  Future<Map<String, dynamic>> impact(
+    int expected, {
+    String? base,
+    String? baseSnapshot,
+  }) => cli([
     'impact',
     '--git-diff',
     if (base != null) ...['--base', base],
+    if (baseSnapshot != null) ...['--base-snapshot', baseSnapshot],
   ], expected);
 
-  void createIndexedProject() {
-    write('.gitignore', '$project/.dart_tool/\n');
+  Future<String> captureSnapshot(
+    String id, {
+    bool includeGraph = true,
+    int expected = 0,
+  }) async {
+    final result = await cli([
+      'core',
+      'index',
+      id,
+      if (includeGraph) '--include-graph',
+    ], expected);
+    return (result['sha256'] as Map)['$snapshotDirectory/$id.json'] as String;
+  }
+
+  void createIndexedProject({List<String> roots = const ['lib']}) {
+    write('.gitignore', '$project/.dart_tool/\n$project/$snapshotDirectory/\n');
     write('$project/devkit.yaml', '''
 schema_version: 1
 profile: minimal
-infrastructure_roots: [lib]
+infrastructure_roots: [${roots.join(', ')}]
 ''');
     write(
       '$project/pubspec.yaml',
@@ -169,10 +192,6 @@ infrastructure_roots: [lib]
     'captures exact clean and dirty graph snapshot revision evidence',
     () async {
       createIndexedProject();
-      File(absolute('.gitignore')).writeAsStringSync(
-        '$project/.devkit/registry/core/\n',
-        mode: FileMode.append,
-      );
       final head = commitBaseline();
       final index = File(absolute('.git/index'));
       final indexBefore = index.readAsBytesSync();
@@ -228,35 +247,204 @@ infrastructure_roots: [lib]
     skip: skipWithoutGit,
   );
 
-  test('compares exact commits and scopes rename and deletion evidence to the project', () async {
-    createIndexedProject();
-    write('$project/lib/old_name.dart', 'class Renamed {}\n');
-    write('$project/lib/deleted.dart', 'class Deleted {}\n');
-    write('packages/sibling/lib/elsewhere.dart', 'int changed = 0;\n');
-    final base = commitBaseline();
+  test(
+    'reports historical rename and deletion impact beside current evidence',
+    () async {
+      createIndexedProject(roots: ['lib', 'test']);
+      write('$project/lib/old_name.dart', 'class Renamed {}\n');
+      write('$project/lib/deleted.dart', 'class Deleted {}\n');
+      write('$project/lib/old_usage.dart', '''
+import 'old_name.dart';
+export 'deleted.dart';
+Object useOld() => Renamed();
+''');
+      const testPath = 'test/old_usage_test.dart';
+      const testLibrary = 'project:$testPath';
+      const testNode = {
+        'id': testLibrary,
+        'sources': [testPath],
+      };
+      write('$project/$testPath', '''
+import 'package:$packageName/old_usage.dart';
+void main() { useOld(); }
+''');
+      write('packages/sibling/lib/elsewhere.dart', 'int changed = 0;\n');
+      final base = commitBaseline();
+      final digest = await captureSnapshot('base_graph');
 
-    git(['mv', '$project/lib/old_name.dart', '$project/lib/current_name.dart']);
-    File(absolute('$project/lib/deleted.dart')).deleteSync();
-    write('$project/lib/model.dart', 'class Model { final value = 1; }\n');
-    write('packages/sibling/lib/elsewhere.dart', 'int changed = 1;\n');
-    final head = commit('Rename, delete, and modify in the fixture');
+      git([
+        'mv',
+        '$project/lib/old_name.dart',
+        '$project/lib/current_name.dart',
+      ]);
+      File(absolute('$project/lib/deleted.dart')).deleteSync();
+      write('$project/lib/model.dart', 'class Model { final value = 1; }\n');
+      write('$project/lib/old_usage.dart', 'Object useOld() => Object();\n');
+      write('packages/sibling/lib/elsewhere.dart', 'int changed = 1;\n');
+      final head = commit('Rename, delete, and modify in the fixture');
 
-    final index = File(absolute('.git/index'));
-    final before = index.readAsBytesSync();
-    final result = await impact(4, base: base);
-    expect(result['status'], 'partial');
-    expect(result['change_set'], range(base, head, 4));
-    expect(result['changed_paths'], [
-      indexed('current_name'),
-      removed('deleted'),
-      indexed('model'),
-      removed('old_name'),
-    ]);
-    expect(result['changed_libraries'], [node('current_name'), node('model')]);
-    expect(result['direct'], [node('consumer')]);
-    expect(result['transitive'], isEmpty);
-    expect(index.readAsBytesSync(), before);
-  }, skip: skipWithoutGit);
+      final index = File(absolute('.git/index'));
+      final indexBefore = index.readAsBytesSync();
+      final snapshot = File(
+        absolute('$project/$snapshotDirectory/base_graph.json'),
+      );
+      final snapshotBefore = snapshot.readAsBytesSync();
+      final current = await impact(4, base: base);
+      expect(current, isNot(contains('historical_impact')));
+      expect(current['status'], 'partial');
+      expect(current['change_set'], range(base, head, 5));
+      expect(current['changed_paths'], [
+        indexed('current_name'),
+        removed('deleted'),
+        indexed('model'),
+        removed('old_name'),
+        indexed('old_usage'),
+      ]);
+      expect(current['changed_libraries'], [
+        node('current_name'),
+        node('model'),
+        node('old_usage'),
+      ]);
+      expect(current['direct'], [node('consumer'), testNode]);
+      expect(current['transitive'], isEmpty);
+
+      final result = await impact(4, base: base, baseSnapshot: 'base_graph');
+      final historical = result.remove('historical_impact') as Map;
+      expect(result, current);
+      expect(historical['status'], 'resolved');
+      expect(historical['snapshot'], {
+        'id': 'base_graph',
+        'sha256': digest,
+        'schema_version': 2,
+        'git': {'head': base, 'status': 'clean'},
+      });
+      expect(historical['changed_paths'], [
+        indexed('deleted'),
+        indexed('old_name'),
+      ]);
+      expect(historical['changed_libraries'], [
+        node('deleted'),
+        node('old_name'),
+      ]);
+      expect(historical['direct'], [node('old_usage')]);
+      expect(historical['transitive'], [testNode]);
+      expect(historical['test_evidence'], {
+        'status': 'indexed_only',
+        'configured_roots': ['test'],
+        'candidates': [
+          {
+            'path': testPath,
+            'libraries': [testLibrary],
+            'relationships': ['transitive'],
+          },
+        ],
+      });
+      expect(historical['roots'], ['lib', 'test']);
+      expect(historical['findings_count'], 0);
+      expect(historical['limitations'], isNotEmpty);
+      expect(snapshot.readAsBytesSync(), snapshotBefore);
+      expect(index.readAsBytesSync(), indexBefore);
+      expect(git(['rev-parse', 'HEAD']), head);
+      expect(git(['status', '--porcelain=v1']), isEmpty);
+    },
+    skip: skipWithoutGit,
+  );
+
+  test(
+    'keeps positive historical evidence when snapshot coverage is partial',
+    () async {
+      createIndexedProject(roots: ['lib', 'lib/missing']);
+      write('$project/lib/deleted.dart', 'class Deleted {}\n');
+      write('$project/tool/unindexed.dart', 'void main() {}\n');
+      final base = commitBaseline();
+      final digest = await captureSnapshot('partial_graph', expected: 4);
+      git(['rm', '$project/lib/deleted.dart', '$project/tool/unindexed.dart']);
+      commit('Delete indexed and unindexed sources');
+
+      final current = await impact(4, base: base);
+      final result = await impact(4, base: base, baseSnapshot: 'partial_graph');
+      final historical = result.remove('historical_impact') as Map;
+      expect(result, current);
+      expect(historical['status'], 'partial');
+      expect(historical['snapshot'], {
+        'id': 'partial_graph',
+        'sha256': digest,
+        'schema_version': 2,
+        'git': {'head': base, 'status': 'clean'},
+      });
+      expect(historical['changed_paths'], [
+        indexed('deleted'),
+        {'path': 'tool/unindexed.dart', 'status': 'unindexed', 'libraries': []},
+      ]);
+      expect(historical['changed_libraries'], [node('deleted')]);
+      expect(historical['findings_count'], 1);
+      expect(historical, isNot(contains('findings')));
+    },
+    skip: skipWithoutGit,
+  );
+
+  test(
+    'requires clean matching provenance when no paths were removed',
+    () async {
+      createIndexedProject();
+      final base = commitBaseline();
+      final exactDigest = await captureSnapshot('exact_graph');
+      const modelPath = '$project/lib/model.dart';
+      const committedModel = 'class Model { final value = 1; }\n';
+      write(modelPath, committedModel);
+      final head = commit('Modify the model without removing a path');
+      final legacyDigest = await captureSnapshot(
+        'legacy_graph',
+        includeGraph: false,
+      );
+      write(modelPath, 'class Model { final value = 2; }\n');
+      final dirtyDigest = await captureSnapshot('dirty_graph');
+      write(modelPath, committedModel);
+      write('$project/$snapshotDirectory/invalid_graph.json', root.path);
+
+      await impact(2, baseSnapshot: 'exact_graph');
+      final current = await impact(0, base: base);
+      expect(current['status'], 'resolved');
+      final exact = await impact(0, base: base, baseSnapshot: 'exact_graph');
+      final historical = exact.remove('historical_impact') as Map;
+      expect(exact, current);
+      expect(historical['status'], 'not_applicable');
+      expect(historical['snapshot'], {
+        'id': 'exact_graph',
+        'sha256': exactDigest,
+        'schema_version': 2,
+        'git': {'head': base, 'status': 'clean'},
+      });
+
+      final empty = await impact(0, base: head);
+      expect(empty['status'], 'clean');
+      for (final (id, digest, version, git) in [
+        ('dirty_graph', dirtyDigest, 2, {'head': head, 'status': 'dirty'}),
+        ('exact_graph', exactDigest, 2, {'head': base, 'status': 'clean'}),
+        ('legacy_graph', legacyDigest, 1, null),
+        ('missing_graph', null, null, null),
+        ('invalid_graph', null, null, null),
+      ]) {
+        final result = await impact(4, base: head, baseSnapshot: id);
+        final historical = result.remove('historical_impact') as Map;
+        expect(result, empty, reason: id);
+        expect(historical['status'], 'unavailable', reason: id);
+        expect(
+          historical['snapshot'],
+          digest == null
+              ? null
+              : {
+                  'id': id,
+                  'sha256': digest,
+                  'schema_version': version,
+                  if (git != null) 'git': git,
+                },
+        );
+        expect(historical['changed_libraries'] ?? [], isEmpty);
+      }
+    },
+    skip: skipWithoutGit,
+  );
 
   test(
     'reports scoped worktree drift without treating it as a committed change',

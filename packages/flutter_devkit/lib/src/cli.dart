@@ -93,7 +93,8 @@ Commands
   core snapshots | diff OLD NEW             List and compare immutable core snapshots
   core graph [--snapshot ID]                Inspect live or captured scoped library dependencies
   graph --all | --cycles                    Inspect scoped dependency graph or cycles
-  impact SYMBOL | --git-diff [--base SHA]   Report potential direct and indirect dependents
+  impact SYMBOL | --git-diff [--base SHA [--base-snapshot ID]]
+                                           Report potential direct and indirect dependents
   changes                                   Inspect staged, unstaged and untracked files
   transaction list | inspect ID             Inspect recorded create evidence
   transaction plan-recovery ID              Review interrupted create evidence
@@ -611,13 +612,25 @@ final class DevKitCli {
         }
         return _dependencyGraph(project, cyclesOnly: command[1] == '--cycles');
       case 'impact':
-        const syntax = 'impact SYMBOL | --git-diff [--base SHA]';
+        const syntax =
+            'impact SYMBOL | --git-diff [--base SHA [--base-snapshot ID]]';
         if (command.elementAtOrNull(1) == '--git-diff') {
-          final local = (ArgParser()..addOption('base')).parse(
-            command.skip(2).toList(),
-          );
+          final local =
+              (ArgParser()
+                    ..addOption('base')
+                    ..addOption('base-snapshot'))
+                  .parse(command.skip(2).toList());
           _requireCount(local.rest, 0, syntax);
-          return _impactGitDiff(project, base: local.option('base'));
+          final base = local.option('base');
+          final baseSnapshot = local.option('base-snapshot');
+          if (base == null && baseSnapshot != null) {
+            throw const FormatException('--base-snapshot requires --base.');
+          }
+          return _impactGitDiff(
+            project,
+            base: base,
+            baseSnapshot: baseSnapshot,
+          );
         }
         _requireCount(command, 2, syntax);
         if (command[1].startsWith('-')) {
@@ -1546,7 +1559,11 @@ final class DevKitCli {
     return _Result.ok(report);
   }
 
-  Future<_Result> _impactGitDiff(Project project, {String? base}) async {
+  Future<_Result> _impactGitDiff(
+    Project project, {
+    String? base,
+    String? baseSnapshot,
+  }) async {
     final maintenance = MaintenanceService(project);
     final changes = base == null
         ? await maintenance.validationChanges()
@@ -1586,8 +1603,20 @@ final class DevKitCli {
       }
       impact['limitations'] = [...impact['limitations'] as List<String>, scope];
     }
-    final report = {...impact, 'change_set': changes.summary};
-    return const {'resolved', 'clean'}.contains(report['status'])
+    final historical = baseSnapshot == null
+        ? null
+        : _historicalImpact(project, baseSnapshot, changes);
+    final report = {
+      ...impact,
+      'change_set': changes.summary,
+      if (historical != null) 'historical_impact': historical,
+    };
+    return const {'resolved', 'clean'}.contains(impact['status']) &&
+            (historical == null ||
+                const {
+                  'resolved',
+                  'not_applicable',
+                }.contains(historical['status']))
         ? _Result.ok(report)
         : _Result.error(
             4,
@@ -1595,6 +1624,56 @@ final class DevKitCli {
             'Some change impact evidence is unavailable.',
             report,
           );
+  }
+
+  Map<String, Object?> _historicalImpact(
+    Project project,
+    String id,
+    GitChangeSet changes,
+  ) {
+    Map<String, Object?> unavailable(String reason, {Object? snapshot}) => {
+      'status': 'unavailable',
+      'reason': reason,
+      if (snapshot != null) 'snapshot': snapshot,
+    };
+
+    if (changes.status == 'unavailable') {
+      return unavailable('The exact Git comparison is unavailable.');
+    }
+    final Map<String, Object?> graph;
+    try {
+      graph = CoreSnapshots(project).graph(id);
+    } on FormatException {
+      return unavailable('The requested core snapshot is missing or invalid.');
+    } on FileSystemException {
+      return unavailable(
+        'The requested core snapshot could not be read safely.',
+      );
+    }
+    final snapshot = graph['snapshot'] as Map<String, Object?>;
+    final git = snapshot['git'] as Map<String, Object?>?;
+    if (git?['status'] != 'clean' || git?['head'] != changes.base) {
+      return unavailable(
+        'The snapshot needs clean Git provenance at the exact base commit.',
+        snapshot: snapshot,
+      );
+    }
+    final removed = changes.paths.difference(changes.currentPaths);
+    if (removed.isEmpty && changes.status == 'available') {
+      return {'status': 'not_applicable', 'snapshot': snapshot};
+    }
+    final impact = DependencyImpact.fromRemovedPaths(graph, removed);
+    return {
+      ...impact,
+      if (graph['status'] == 'partial' || changes.status == 'partial')
+        'status': 'partial',
+      'snapshot': snapshot,
+      'limitations': [
+        ...impact['limitations'] as List<String>,
+        'Git provenance is an observation of worktree cleanliness during capture.',
+        if (changes.status == 'partial') 'Git path coverage is incomplete.',
+      ],
+    };
   }
 
   Future<_Result> _upgrade(Project project, List<String> arguments) async {

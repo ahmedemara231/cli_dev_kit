@@ -78,3 +78,4 @@
 - T-005j adds explicit committed Git comparisons for scoped dependency impact.
 - T-005k adds bounded, immutable version 2 core snapshots with opt-in graph capture and legacy contract compatibility.
 - T-005l records scoped Git provenance with opt-in graph snapshots.
+- T-005m adds opt-in historical Git impact for removed and renamed sources.

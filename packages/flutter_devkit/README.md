@@ -51,6 +51,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `core index ID`, `core snapshots`, `core diff OLD NEW` | Save and compare immutable local core snapshots. |
 | `core graph`, `graph --all`, `graph --cycles` | Inspect dependencies and cycles within configured resolved libraries. |
 | `impact SYMBOL` | Report potential direct and indirect library importers of a resolved declaration. |
+| `impact --git-diff [--base SHA [--base-snapshot ID]]` | Report current Git change impact and optional historical impact for removed paths. |
 | `l10n audit SOURCE TARGET [TARGET...]` | Audit Flutter ARB translation coverage. |
 | `mcp serve` | Serve scoped read-only MCP tools over stdio. |
 | `workflow validate\|run FILE` | Validate or execute an allowlisted, read-only dependency graph. |
@@ -60,6 +61,13 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `transaction list\|inspect ID\|plan-recovery ID` | Inspect recorded creates and assess recovery evidence. |
 
 Write commands are create-only and refuse an existing target. For make, feature import, and API writes, the dry-run result records paths and SHA-256 of the formatted bytes. Use `--json` to receive one structured result, including on errors. Use `--offline --no-ai` to make these local modes explicit.
+
+For historical impact, capture a graph with `core index ID --include-graph` while
+the project's Git scope is clean at the intended base. Then run
+`impact --git-diff --base SHA --base-snapshot ID` after committing the changes to
+compare. The `historical_impact` result covers deletions and old rename paths in
+the captured roots. Its provenance records observed Git state. The current
+graph and its status are reported independently.
 
 ## No-AI Flutter workflow
 
