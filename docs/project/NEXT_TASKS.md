@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-003x, C04 and C02 (phase 1).** Resolve exact managed definitions selected by `rule_versions` in project settings. Explicit pins override profile defaults. Report disagreement with an inline definition of the same ID, missing or damaged records, and invalid labels. Verify normal rule commands and ADR links without changing settings.
+1. **T-003y, C04 and C06 (phase 1).** Add exact managed version and verified project-relative manifest provenance to active rule reports and opt-in ADR link evidence. Keep inline rule output and existing selection behavior. Verify selected and unselected versions, case identity, missing records, and read-only output.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

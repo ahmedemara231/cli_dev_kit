@@ -494,9 +494,11 @@ final class DevKitCli {
         switch (command.elementAtOrNull(1)) {
           case 'add':
             _requireCount(command, 3, 'rule add FILE');
+            // A catalog install can supply an already-selected missing version.
+            final config = project.config()..remove('rule_versions');
             return _apply(
               project,
-              _effectiveConfig(project),
+              ProfileCatalog(project).effectiveConfig(config),
               RuleCatalog(project).add(command[2]),
               options.flag('dry-run'),
             );

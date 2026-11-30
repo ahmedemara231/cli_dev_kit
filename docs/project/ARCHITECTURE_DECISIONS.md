@@ -39,3 +39,5 @@ Feature plans compare recorded v2 provenance with the effective project identity
 ## ADR-008 — Create-only managed rule versions
 
 Store validated exact rule manifests under `.devkit/rule-versions/`. The filename is the lowercase SHA-256 digest of the compact UTF-8 JSON array containing the exact ID and version. Both labels remain in the record. Digest filenames provide one portable path per exact identity, including labels that differ by case. The effective profile and project rule list continues to supply active definitions. Managed installation uses configured protections without changing active selection.
+
+The project `rule_versions` map selects exact managed definitions in the effective configuration. A selected version replaces the same profile rule. Competing explicit inline and managed definitions for the same ID produce a configuration error. Rule installation can supply a missing selected record while still applying profile and project write protections.

@@ -7,6 +7,7 @@ import 'package:yaml/yaml.dart';
 import 'generation.dart';
 import 'guidance.dart';
 import 'project.dart';
+import 'rule_catalog.dart';
 import 'semantic_version.dart';
 
 /// Catalogs declarative profiles installed in the selected project.
@@ -120,36 +121,63 @@ final class ProfileCatalog {
     }
   }
 
-  /// Applies an explicit local pin to a configuration in memory.
+  /// Applies explicit local profile and rule pins to configuration in memory.
   ///
   /// Project generator and rule definitions replace profile definitions of the
   /// same identifier. Protected paths from both scopes always apply.
   Map<String, dynamic> effectiveConfig(Map<String, dynamic> projectConfig) {
-    if (!projectConfig.containsKey('profile_version')) return projectConfig;
-    final manifest = load(
-      _profileId(projectConfig['profile']),
-      _version(projectConfig['profile_version']),
-    );
-
-    final generators = <String, dynamic>{
-      ..._generatorMap(manifest['generators']),
-      ..._generatorMap(projectConfig['generators']),
-    };
+    final profilePinned = projectConfig.containsKey('profile_version');
+    final pins = projectConfig.containsKey('rule_versions')
+        ? projectConfig['rule_versions']
+        : const <String, dynamic>{};
+    if (pins is! Map<String, dynamic>) {
+      throw const FormatException(
+        'rule_versions must map IDs to exact versions.',
+      );
+    }
+    if (!profilePinned && pins.isEmpty) return projectConfig;
+    final manifest = profilePinned
+        ? load(
+            _profileId(projectConfig['profile']),
+            _version(projectConfig['profile_version']),
+          )
+        : null;
+    final generators = manifest == null
+        ? null
+        : {
+            ..._generatorMap(manifest['generators']),
+            ..._generatorMap(projectConfig['generators']),
+          };
+    final inline = _ruleList(projectConfig['rules']);
+    final inlineIds = {for (final rule in inline) rule['id'] as String};
     final rules = <String, Map<String, dynamic>>{
-      for (final rule in _ruleList(manifest['rules']))
+      for (final rule in _ruleList(manifest?['rules']))
         rule['id'] as String: rule,
-      for (final rule in _ruleList(projectConfig['rules']))
-        rule['id'] as String: rule,
+      for (final rule in inline) rule['id'] as String: rule,
     };
+    final catalog = RuleCatalog(project);
+    for (final MapEntry(key: id, value: version) in pins.entries) {
+      if (inlineIds.contains(id)) {
+        throw const FormatException(
+          'A project rule has both an inline definition and a managed version pin.',
+        );
+      }
+      if (version is! String || !isExactSemanticVersion(version)) {
+        throw const FormatException('Expected an exact managed rule version.');
+      }
+      final record = catalog.inspect(id, version);
+      rules[id] = record['rule'] as Map<String, dynamic>;
+    }
 
     return {
       ...projectConfig,
-      'generators': generators,
+      if (generators != null) 'generators': generators,
       'rules': rules.values.toList(),
-      'protected_paths': [
-        ...stringList(manifest['protected_paths'], 'protected_paths'),
-        ..._protectedPaths(projectConfig['protected_paths']),
-      ],
+      if (manifest != null)
+        'protected_paths': [
+          ...stringList(manifest['protected_paths'], 'protected_paths'),
+          ..._protectedPaths(projectConfig['protected_paths']),
+        ],
     };
   }
 

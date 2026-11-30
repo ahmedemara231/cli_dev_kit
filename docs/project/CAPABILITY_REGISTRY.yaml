@@ -262,6 +262,11 @@ capabilities:
       hashed identity checks and redacted partial diagnostics.
     specification_section: 13
     status: verified
+  - id: C04.7
+    requirement: Activate installed rule definitions via explicit exact project version pins with grounded
+      override precedence, conflict evidence and missing-version recovery.
+    specification_section: 86
+    status: verified
   acceptance_criteria:
   - Enforce versioned scoped deterministic, semantic, behavioral and manual rules with evidence.
   implementation_paths:
@@ -290,14 +295,15 @@ capabilities:
     - T-003u/Rule explanation
     - T-003v/Versioned rule installation
     - T-003w/Managed rule inspection and inventory
-    source_revision: T-003w
+    - T-003x/Managed rule activation
+    source_revision: T-003x
   limitations:
-  - Managed rule installation, inspection and inventory are separate from activation. Managed selection,
+  - Exact managed versions can be selected through project settings. Active managed provenance reporting,
     broader validators and review evidence ingestion remain open.
   blockers: []
   remaining_tasks:
   - Enforce versioned scoped deterministic, semantic, behavioral and manual rules with evidence.
-  next_action: Resolve explicitly pinned managed versions into active effective rule selection.
+  next_action: Report resolved managed version provenance in active rule and ADR evidence.
 - id: C05
   name: Architecture Discovery
   specification_refs:

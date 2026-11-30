@@ -111,7 +111,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-003w | C04.6, C32, T-003v | Add exact version inspection and bounded inventory of managed local rules. Verify record identity, deterministic order, incomplete evidence, redaction and unchanged active rule commands. | Local verified |
 
-| T-003x | C04, C02, T-003w | Select exact managed rule versions with explicit project pins. Verify override precedence, duplicate explicit selections, missing versions, normal evaluator and ADR link behavior. | Queued |
+| T-003x | C04.7, C02, T-003w | Select exact managed rule versions with explicit `rule_versions` project pins. Verify overrides, conflicts, missing-version repair and normal evaluator and ADR link behavior. | Local verified |
+
+| T-003y | C04, C06, T-003x | Report exact active managed rule version and scoped manifest provenance in rule inspection, explanation and ADR link evidence. Verify portability, latest selected identity and unchanged inline behavior. | Queued |
 
 | T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
 | T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |

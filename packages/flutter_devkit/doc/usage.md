@@ -42,6 +42,13 @@ Use `skill inspect NAME` to read one skill's metadata and `skill validate [NAME]
 
 Use `rule inspect ID VERSION` to read one exact managed record. `rule list --versions` lists metadata for up to 1,024 catalog entries and 64 MiB of candidate manifest bytes. Invalid or unsafe entries yield partial results. If a catalog exceeds either bound, the command reports the limit and omits the list.
 
+Set `rule_versions` in `devkit.yaml` to activate an installed version by exact ID and version. A pin overrides a profile's matching rule. An inline project rule with the same ID produces a configuration conflict. An existing pin can be repaired by installing its selected version.
+
+```yaml
+rule_versions:
+  Require-Feature-Tests: 1.2.0
+```
+
 ```yaml
 schema_version: 1
 version: 1.2.0

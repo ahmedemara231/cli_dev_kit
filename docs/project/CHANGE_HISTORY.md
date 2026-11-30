@@ -62,3 +62,4 @@
 - T-003u adds read-only scoped explanation and evidence for one exact effective rule.
 - T-003v adds protected create-only installation of exact managed local rule versions.
 - T-003w adds exact managed rule inspection and bounded metadata inventory.
+- T-003x activates exact managed rules through explicit project configuration pins.
