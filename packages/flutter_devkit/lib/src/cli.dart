@@ -92,7 +92,8 @@ Commands
                  [--include-decisions]      Include accepted ADRs linked to the feature
   core discover | validate                  Resolve contracts in configured local roots
   architecture discover                     Report observed architecture evidence
-  inspect project                           Summarize configured resolved project evidence
+  inspect project | symbol NAME_OR_ID | class NAME_OR_ID
+                                           Inspect configured resolved project evidence
   index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed]
   index refresh BASE [--snapshot ID] | inspect-refresh ID
                                            Fingerprint Dart sources and compare saved baselines
@@ -631,12 +632,7 @@ final class DevKitCli {
           options.flag('dry-run'),
         );
       case 'inspect':
-        const syntax = 'inspect project';
-        _requireCount(command, 2, syntax);
-        if (command[1] != 'project') {
-          throw const FormatException('Usage: devkit $syntax');
-        }
-        return _inspectProject(project);
+        return _inspect(project, command.skip(1).toList());
       case 'graph':
         _requireCount(command, 2, 'graph --all | --cycles');
         if (!const {'--all', '--cycles'}.contains(command[1])) {
@@ -745,7 +741,14 @@ final class DevKitCli {
   Map<String, dynamic> _effectiveConfig(Project project) =>
       ProfileCatalog(project).effectiveConfig(project.config());
 
-  Future<_Result> _inspectProject(Project project) async {
+  Future<_Result> _inspect(Project project, List<String> arguments) async {
+    final query = switch (arguments) {
+      ['project'] => null,
+      ['symbol' || 'class', final query] when query.trim().isNotEmpty => query,
+      _ => throw const FormatException(
+        'Usage: devkit inspect project | symbol NAME_OR_ID | class NAME_OR_ID',
+      ),
+    };
     Map<String, Object?>? discovery;
     try {
       final config = _effectiveConfig(project);
@@ -755,15 +758,34 @@ final class DevKitCli {
     } on FileSystemException {
       // Paths and file contents stay outside unavailable evidence.
     }
-    final report = ProjectInspection.summarize(discovery);
-    return report['status'] == 'available'
-        ? _Result.ok(report)
-        : _Result.error(
-            4,
-            'partial',
-            'Some project evidence is unavailable.',
-            report,
+    final report = query == null
+        ? ProjectInspection.summarize(discovery)
+        : ProjectInspection.lookup(
+            discovery,
+            query,
+            kind: arguments.first == 'class' ? 'class' : null,
           );
+    return switch (report['status']) {
+      'available' || 'resolved' => _Result.ok(report),
+      'missing' => _Result.error(
+        5,
+        'unavailable',
+        'Declaration was not found in the configured scope.',
+        report,
+      ),
+      'ambiguous' => _Result.error(
+        4,
+        'partial',
+        'Select a qualified declaration identity.',
+        report,
+      ),
+      _ => _Result.error(
+        4,
+        'partial',
+        'Some project evidence is unavailable.',
+        report,
+      ),
+    };
   }
 
   Future<_Result> _index(

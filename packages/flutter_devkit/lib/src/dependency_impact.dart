@@ -1,4 +1,5 @@
 import 'dependency_graph.dart';
+import 'resolved_symbols.dart';
 
 /// Reports reverse library dependencies for indexed declarations and changed files.
 final class DependencyImpact {
@@ -16,15 +17,13 @@ final class DependencyImpact {
       throw const FormatException('Provide a symbol name or qualified ID.');
     }
     final graph = DependencyGraph.fromInfrastructure(report);
-    final symbols = (report['symbols'] as List).cast<Map<String, Object?>>();
     final candidates =
         [
-          for (final declaration in symbols)
-            if (declaration['name'] == symbol || declaration['id'] == symbol)
-              {
-                for (final field in ['id', 'name', 'library_uri', 'source'])
-                  field: _requiredString(declaration[field]),
-              },
+          for (final declaration in matchResolvedSymbols(report, symbol))
+            {
+              for (final field in ['id', 'name', 'library_uri', 'source'])
+                field: _requiredString(declaration[field]),
+            },
         ]..sort((a, b) {
           final identity = a['id']!.compareTo(b['id']!);
           return identity == 0

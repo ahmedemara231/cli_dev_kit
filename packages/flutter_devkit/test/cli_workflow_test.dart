@@ -80,6 +80,21 @@ infrastructure_roots: [${roots.join(', ')}]
     };
   }
 
+  Map<String, Object?> inspectionCandidate({
+    required String name,
+    required String library,
+    required String source,
+    required int line,
+    String kind = 'class',
+  }) => {
+    'id': '$library#$name',
+    'name': name,
+    'kind': kind,
+    'library_uri': library,
+    'source': source,
+    'line': line,
+  };
+
   File indexSnapshot(String id) => File(
     p.joinAll([directory.path, ...indexRegistry.split('/'), '$id.json']),
   );
@@ -239,6 +254,190 @@ infrastructure_roots: [${jsonEncode(unsafe)}]
     expect(invalid['status'], 'unavailable');
     expect(invalid['roots'], isEmpty);
     expect(invalid['counts'], missing['counts']);
+  });
+
+  test(
+    'inspects exact symbol identities and sorts duplicate candidates by ID',
+    () async {
+      configurePackage('symbol_fixture');
+      configureIndex(['lib/core', 'lib/core']);
+      const marker = 'unshared_symbol_source';
+      const part =
+          '''
+part of 'z.dart';
+
+class Shared {
+  String detail() => '$marker';
+}
+''';
+      final source = write('lib/core/a_part.dart', part);
+      write('lib/core/z.dart', "part 'a_part.dart';\n");
+      write('lib/core/b.dart', '// Another declaration.\nclass Shared {}\n');
+      write('lib/core_extra/c.dart', 'class Shared {}\n');
+      const bLibrary = 'package:symbol_fixture/core/b.dart';
+      const zLibrary = 'package:symbol_fixture/core/z.dart';
+      final first = inspectionCandidate(
+        name: 'Shared',
+        library: bLibrary,
+        source: 'lib/core/b.dart',
+        line: 2,
+      );
+      final second = inspectionCandidate(
+        name: 'Shared',
+        library: zLibrary,
+        source: 'lib/core/a_part.dart',
+        line: 3,
+      );
+      final ambiguous = await cli(
+        ['inspect', 'symbol', 'Shared'],
+        4,
+        hiddenMarker: directory.path,
+      );
+      expect(ambiguous['status'], 'ambiguous');
+      expect(ambiguous['match'], 'ambiguous');
+      expect(ambiguous['query'], 'Shared');
+      expect(ambiguous, isNot(contains('kind_filter')));
+      expect(ambiguous['coverage'], {
+        'status': 'available',
+        'scope': 'configured_infrastructure_roots',
+        'roots': ['lib/core'],
+        'finding_counts': <String, int>{},
+      });
+      expect(ambiguous['candidates'], [first, second]);
+      expect(ambiguous['limitations'], isNotEmpty);
+      expect(jsonEncode(ambiguous), isNot(contains(marker)));
+
+      final qualified = await cli(
+        ['inspect', 'symbol', '$zLibrary#Shared'],
+        0,
+        hiddenMarker: marker,
+      );
+      expect(qualified['status'], 'resolved');
+      expect(qualified['match'], 'resolved');
+      expect(qualified['query'], '$zLibrary#Shared');
+      expect(qualified['coverage'], ambiguous['coverage']);
+      expect(qualified['candidates'], [second]);
+      expect(source.readAsStringSync(), part);
+
+      final inexact = await cli(['inspect', 'symbol', 'shared'], 5);
+      expect(inexact['status'], 'missing');
+      expect(inexact['match'], 'missing');
+      expect(inexact['candidates'], isEmpty);
+    },
+  );
+
+  test('filters class inspection and excludes private or out-of-scope declarations', () async {
+    configurePackage('class_fixture');
+    configureIndex(['lib/core']);
+    write('lib/core/model.dart', 'class Build {}\nclass _Hidden {}\n');
+    write('lib/core/factory.dart', 'void Build() {}\n');
+    write('lib/adjacent/excluded.dart', 'class Excluded {}\n');
+    const modelLibrary = 'package:class_fixture/core/model.dart';
+    const factoryLibrary = 'package:class_fixture/core/factory.dart';
+    final classReport = await cli(['inspect', 'class', 'Build'], 0);
+    expect(classReport['status'], 'resolved');
+    expect(classReport['match'], 'resolved');
+    expect(classReport['kind_filter'], 'class');
+    expect(classReport['candidates'], [
+      inspectionCandidate(
+        name: 'Build',
+        library: modelLibrary,
+        source: 'lib/core/model.dart',
+        line: 1,
+      ),
+    ]);
+
+    final function = await cli([
+      'inspect',
+      'symbol',
+      '$factoryLibrary#Build',
+    ], 0);
+    expect(function['status'], 'resolved');
+    expect(function['candidates'], [
+      inspectionCandidate(
+        name: 'Build',
+        library: factoryLibrary,
+        source: 'lib/core/factory.dart',
+        line: 1,
+        kind: 'function',
+      ),
+    ]);
+    final filtered = await cli([
+      'inspect',
+      'class',
+      '$factoryLibrary#Build',
+    ], 5);
+    expect(filtered['status'], 'missing');
+    expect(filtered['match'], 'missing');
+    expect(filtered['kind_filter'], 'class');
+    expect(filtered['candidates'], isEmpty);
+
+    for (final name in ['_Hidden', 'Excluded']) {
+      final missing = await cli(['inspect', 'symbol', name], 5);
+      expect(missing['status'], 'missing');
+      expect(missing['match'], 'missing');
+      expect(missing['query'], name);
+      expect(missing['candidates'], isEmpty);
+    }
+  });
+
+  test('retains symbol candidates under partial coverage and reports unavailable discovery', () async {
+    configurePackage('partial_symbol_fixture');
+    configureIndex(['lib/missing', 'lib/core']);
+    write('lib/core/known.dart', 'class Known {}\n');
+    const marker = 'unshared_invalid_symbol_source';
+    write(
+      'lib/core/broken.dart',
+      "import 'absent.dart';\nclass Broken {}\n// $marker\n",
+    );
+    final partial = await cli(
+      ['inspect', 'class', 'Known'],
+      4,
+      hiddenMarker: directory.path,
+    );
+    expect(partial['status'], 'partial');
+    expect(partial['match'], 'resolved');
+    expect(partial['kind_filter'], 'class');
+    expect(partial['coverage'], {
+      'status': 'partial',
+      'scope': 'configured_infrastructure_roots',
+      'roots': ['lib/core', 'lib/missing'],
+      'finding_counts': {'analysis_errors': 1, 'missing_root': 1},
+    });
+    expect(partial['candidates'], [
+      inspectionCandidate(
+        name: 'Known',
+        library: 'package:partial_symbol_fixture/core/known.dart',
+        source: 'lib/core/known.dart',
+        line: 1,
+      ),
+    ]);
+    expect(jsonEncode(partial), isNot(contains(marker)));
+
+    final missing = await cli(['inspect', 'symbol', 'NeverObserved'], 4);
+    expect(missing['status'], 'partial');
+    expect(missing['match'], 'missing');
+    expect(missing['candidates'], isEmpty);
+    expect(missing['coverage'], partial['coverage']);
+
+    const privateConfig = 'unshared_symbol_config';
+    write('devkit.yaml', 'profile: [$privateConfig\n');
+    final unavailable = await cli(
+      ['inspect', 'class', 'Known'],
+      4,
+      hiddenMarker: privateConfig,
+    );
+    expect(unavailable['status'], 'unavailable');
+    expect(unavailable['match'], 'not_evaluated');
+    expect(unavailable['query'], 'Known');
+    expect(unavailable['kind_filter'], 'class');
+    expect(unavailable['coverage'], {
+      'status': 'unavailable',
+      'scope': 'configured_infrastructure_roots',
+      'roots': <String>[],
+      'finding_counts': <String, int>{},
+    });
+    expect(unavailable['candidates'], isEmpty);
   });
 
   test('inventories overlapping configured source roots outside Git', () async {

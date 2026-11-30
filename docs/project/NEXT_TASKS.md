@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005ab, C13.18 (phase 4).** Implement compact exact public symbol and class lookup. Reuse scoped resolved discovery and qualified identities. Verify duplicate name disambiguation, missing and partial evidence, and private and out-of-scope exclusions.
+1. **T-005ac, C13.19 (phase 4).** Implement compact exact feature catalog lookup through `inspect feature`. Reuse existing feature records. Verify scoped disambiguation, incomplete and unavailable catalog evidence, and no full specification or private context export.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

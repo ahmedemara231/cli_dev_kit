@@ -909,12 +909,18 @@ capabilities:
     requirement: Query exact compact resolved public symbol or class evidence with qualified identities
       and explicit missing, ambiguous or partial scope.
     specification_section: 25
+    status: verified
+  - id: C13.19
+    requirement: Query compact recorded feature evidence by exact name or scoped identity and report
+      ambiguous or incomplete catalog coverage.
+    specification_section: 25
     status: not_started
   acceptance_criteria:
   - Incrementally index resolved project entities with staleness, provenance and query support.
   implementation_paths:
   - packages/flutter_devkit/lib/src/source_fingerprints.dart
   - packages/flutter_devkit/lib/src/project_inspection.dart
+  - packages/flutter_devkit/lib/src/resolved_symbols.dart
   - packages/flutter_devkit/lib/src/source_snapshots.dart
   - packages/flutter_devkit/lib/src/git_provenance.dart
   - packages/flutter_devkit/lib/src/core_snapshots.dart
@@ -938,6 +944,8 @@ capabilities:
   - index refresh BASE --snapshot ID
   - index inspect-refresh ID
   - inspect project
+  - inspect symbol NAME_OR_ID
+  - inspect class NAME_OR_ID
   tests:
   - packages/flutter_devkit/test/core_snapshots_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
@@ -961,7 +969,8 @@ capabilities:
     - T-005y/Incremental refresh preview
     - T-005z/Guarded source refresh records
     - T-005aa/Compact resolved project inspection
-    source_revision: T-005aa
+    - T-005ab/Compact symbol and class queries
+    source_revision: T-005ab
   limitations:
   - Graph snapshots cover configured resolved units and observed local Git state. Incremental invalidation,
     tooling-input freshness and application-wide project entity queries remain open.
@@ -973,7 +982,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Incrementally index resolved project entities with staleness, provenance and query support.
-  next_action: Query compact public symbols and classes by exact name or qualified identity.
+  next_action: Query compact exact feature evidence from the existing feature specification catalog.
 - id: C14
   name: Smart Context
   specification_refs:
@@ -1258,8 +1267,7 @@ capabilities:
     digest identifies the stored bytes. Capture does not attest ignored inputs or analyzer environment.
   - Current declaration candidates identify public declarations on indexed changed files. Changed
     declarations, references, historical declarations and runtime dependencies require separate evidence.
-  blockers:
-  - BLK-09
+  blockers: []
   remaining_tasks:
   - Add affected symbol, feature, contract, and broader test evidence.
   next_action: Decompose exact semantic reference coverage and its index dependencies.

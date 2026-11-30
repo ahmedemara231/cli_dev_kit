@@ -98,3 +98,5 @@ Requested commands and flags absent from the current supported grammar remain tr
 - `index refresh BASE --snapshot ID` persists an eligible refresh outcome through guarded creation. `index inspect-refresh ID` validates and reports the immutable record.
 
 - `inspect project` reports compact configured resolved scope, counts and grouped coverage findings.
+
+- `inspect symbol NAME_OR_ID` and `inspect class NAME_OR_ID` report compact scoped matches, interpretation and coverage.

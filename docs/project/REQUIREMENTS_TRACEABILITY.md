@@ -176,4 +176,5 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C13.15 | §§25, 66 | `source_snapshots.dart`, `cli.dart` and the real Git CLI fixture verify carried evidence, new hashes and blocked proposals. |
 | C13.16 | §§25, 62, 66 | `source_snapshots.dart`, `cli.dart` and the real Git CLI fixture verify immutable eligible refresh storage, validation and exact evidence. |
 | C13.17 | §§25, 62 | `project_inspection.dart`, `cli.dart` and `cli_workflow_test.dart` verify compact resolved counts and scoped coverage. |
-| C13.18 | §§25, 62 | T-005ab is queued for compact exact public symbol and class queries. |
+| C13.18 | §§25, 62 | `project_inspection.dart`, `resolved_symbols.dart`, `cli.dart` and `cli_workflow_test.dart` verify exact compact public symbol and class evidence and independent analysis coverage. |
+| C13.19 | §§25, 62 | T-005ac is queued for compact exact feature catalog evidence. |
