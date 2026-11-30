@@ -919,6 +919,11 @@ capabilities:
     requirement: Rebuild configured resolved index evidence explicitly, with scoped coverage and guarded
       persistence using the existing resolved snapshot format.
     specification_section: 25
+    status: verified
+  - id: C13.21
+    requirement: Query captured resolved symbol and class metadata independently of current configuration
+      using validated compact snapshot evidence and explicit coverage.
+    specification_section: 25
     status: not_started
   acceptance_criteria:
   - Incrementally index resolved project entities with staleness, provenance and query support.
@@ -940,6 +945,8 @@ capabilities:
   - core diff OLD NEW --include-graph
   - index
   - index --changed-only
+  - index --rebuild
+  - index --rebuild --snapshot ID
   - index --snapshot ID
   - index --snapshot ID --include-git
   - index inspect ID
@@ -978,7 +985,8 @@ capabilities:
     - T-005aa/Compact resolved project inspection
     - T-005ab/Compact symbol and class queries
     - T-005ac/Compact feature catalog inspection
-    source_revision: T-005ac
+    - T-005ad/Configured resolved index rebuild
+    source_revision: T-005ad
   limitations:
   - Graph snapshots cover configured resolved units and observed local Git state. Incremental invalidation,
     tooling-input freshness and application-wide project entity queries remain open.
@@ -990,7 +998,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Incrementally index resolved project entities with staleness, provenance and query support.
-  next_action: Route explicit resolved rebuilds through the existing guarded core graph snapshot format.
+  next_action: Query exact compact captured symbol and class metadata without current analysis.
 - id: C14
   name: Smart Context
   specification_refs:

@@ -9,6 +9,7 @@ import 'package:test/test.dart';
 void main() {
   late Directory directory;
   const indexRegistry = '.devkit/registry/index';
+  const coreRegistry = '.devkit/registry/core';
   const featureCatalog = '.devkit/features';
 
   setUp(() => directory = Directory.systemTemp.createTempSync('devkit-flow-'));
@@ -439,6 +440,173 @@ class Shared {
       'finding_counts': <String, int>{},
     });
     expect(unavailable['candidates'], isEmpty);
+  });
+
+  test(
+    'rebuilds resolved inventory and stores compatible core graph evidence',
+    () async {
+      configurePackage('rebuild_fixture');
+      const protectedId = 'protected_graph';
+      final config = write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+infrastructure_roots: [lib/core/nested, lib/core, lib/core]
+protected_paths: [$coreRegistry/$protectedId.json]
+''');
+      const marker = 'private_rebuild_source';
+      const service =
+          '''
+part 'nested/service_part.dart';
+class Service {
+  String detail() => '$marker';
+}
+''';
+      final source = write('lib/core/service.dart', service);
+      write(
+        'lib/core/nested/service_part.dart',
+        "part of '../service.dart';\n",
+      );
+      write('lib/adjacent/excluded.dart', 'class Excluded {}\n');
+      Set<String> entries() => directory
+          .listSync(recursive: true, followLinks: false)
+          .map((entry) => entry.path)
+          .toSet();
+      final before = entries();
+      final configBytes = config.readAsBytesSync();
+
+      final summary = await cli(['inspect', 'project'], 0);
+      const rebuild = ['index', '--rebuild'];
+      final report = await cli(rebuild, 0, hiddenMarker: directory.path);
+      expect(report, {...summary, 'mode': 'resolved_rebuild'});
+      expect(report['roots'], ['lib/core', 'lib/core/nested']);
+      expect(report['counts'], {
+        'libraries': 1,
+        'source_files': 2,
+        'public_declarations': 1,
+        'roles': 0,
+      });
+      expect(jsonEncode(report), isNot(contains(marker)));
+      final fingerprintInventory = await cli(['index'], 0);
+      expect(fingerprintInventory, isNot(contains('mode')));
+      expect(fingerprintInventory['paths'], hasLength(2));
+      await cli([...rebuild, '--changed-only'], 2);
+      await cli([...rebuild, '--snapshot', protectedId], 2);
+      expect(entries(), before);
+
+      const id = 'rebuilt_graph';
+      const capture = [...rebuild, '--snapshot', id];
+      const relative = '$coreRegistry/$id.json';
+      final path = File(p.joinAll([directory.path, ...relative.split('/')]));
+      final corePreview = await cli([
+        'core',
+        'index',
+        id,
+        '--include-graph',
+        '--dry-run',
+      ], 0);
+      final preview = await cli(
+        [...capture, '--dry-run'],
+        0,
+        hiddenMarker: directory.path,
+      );
+      expect(preview['mode'], 'resolved_rebuild');
+      expect(preview['inventory'], summary);
+      expect(preview['snapshot'], id);
+      expect(preview['dry_run'], isTrue);
+      expect(preview['files'], [relative]);
+      expect(preview['sha256'], corePreview['sha256']);
+      expect(path.existsSync(), isFalse);
+      expect(entries(), before);
+
+      final saved = await cli(capture, 0, hiddenMarker: directory.path);
+      final bytes = path.readAsBytesSync();
+      final digest = sha256.convert(bytes).toString();
+      expect(saved, {...preview, 'dry_run': false});
+      expect(saved['sha256'], {relative: digest});
+      expect(utf8.decode(bytes), isNot(contains(marker)));
+      final graph = await cli(['core', 'graph', '--snapshot', id], 0);
+      expect(graph['snapshot'], {
+        'id': id,
+        'sha256': digest,
+        'schema_version': 2,
+        'git': {'status': 'unavailable'},
+      });
+      expect(graph['nodes'], [
+        {
+          'id': 'package:rebuild_fixture/core/service.dart',
+          'sources': [
+            'lib/core/nested/service_part.dart',
+            'lib/core/service.dart',
+          ],
+        },
+      ]);
+      await cli(capture, 2);
+
+      const legacyId = 'legacy_graph_rebuild';
+      await cli(['core', 'index', legacyId], 0);
+      final legacy = await cli(['core', 'graph', '--snapshot', legacyId], 4);
+      expect(legacy['status'], 'unavailable');
+      expect(legacy['snapshot'], containsPair('schema_version', 1));
+      final diff = await cli(['core', 'diff', legacyId, id], 0);
+      expect(diff['symbols'], {'added': [], 'removed': [], 'changed': []});
+      expect(path.readAsBytesSync(), bytes);
+      expect(source.readAsStringSync(), service);
+      expect(config.readAsBytesSync(), configBytes);
+    },
+  );
+
+  test('rebuilds known graph evidence under partial coverage', () async {
+    configurePackage('partial_rebuild_fixture');
+    configureIndex(['lib/missing', 'lib/core']);
+    write('lib/core/known.dart', 'class Known {}\n');
+    const marker = 'private_broken_rebuild_source';
+    write(
+      'lib/core/broken.dart',
+      "import 'missing.dart';\nclass Broken {}\n// $marker\n",
+    );
+    final summary = await cli(['inspect', 'project'], 4);
+    const rebuild = ['index', '--rebuild'];
+    final report = await cli(rebuild, 4, hiddenMarker: directory.path);
+    expect(report, {...summary, 'mode': 'resolved_rebuild'});
+    expect(report['status'], 'partial');
+    expect(report['finding_counts'], {'analysis_errors': 1, 'missing_root': 1});
+    expect(report['counts'], {
+      'libraries': 1,
+      'source_files': 1,
+      'public_declarations': 1,
+      'roles': 0,
+    });
+
+    const id = 'partial_rebuild_graph';
+    final captured = await cli(
+      [...rebuild, '--snapshot', id],
+      4,
+      hiddenMarker: marker,
+    );
+    expect(captured['mode'], 'resolved_rebuild');
+    expect(captured['inventory'], summary);
+    expect(captured['snapshot'], id);
+    expect(captured['files'], ['$coreRegistry/$id.json']);
+    final graph = await cli(
+      ['core', 'graph', '--snapshot', id],
+      4,
+      hiddenMarker: directory.path,
+    );
+    expect(graph['status'], 'partial');
+    expect(graph['snapshot'], containsPair('schema_version', 2));
+    expect(graph['findings'], hasLength(2));
+    expect(graph['nodes'], [
+      {
+        'id': 'package:partial_rebuild_fixture/core/known.dart',
+        'sources': ['lib/core/known.dart'],
+      },
+    ]);
+
+    write('devkit.yaml', 'profile: [$marker\n');
+    final unavailable = await cli(rebuild, 4, hiddenMarker: marker);
+    expect(unavailable['status'], 'unavailable');
+    expect(unavailable['mode'], 'resolved_rebuild');
+    expect(unavailable['roots'], isEmpty);
   });
 
   test('inventories overlapping configured source roots outside Git', () async {

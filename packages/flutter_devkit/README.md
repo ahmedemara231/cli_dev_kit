@@ -52,6 +52,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `inspect symbol NAME_OR_ID`, `inspect class NAME_OR_ID` | Query compact resolved declaration evidence and disambiguate by qualified identity. |
 | `inspect feature NAME_OR_SCOPE/NAME` | Query compact recorded feature evidence and disambiguate by scope. |
 | `index [--changed-only]` | Fingerprint Dart sources in configured roots, optionally limited to local Git changes. |
+| `index --rebuild [--snapshot ID]` | Rebuild configured resolved evidence and optionally save a core graph snapshot. |
 | `core index ID`, `core snapshots`, `core diff OLD NEW` | Save and compare immutable local core snapshots. |
 | `core graph`, `graph --all`, `graph --cycles` | Inspect dependencies and cycles within configured resolved libraries. |
 | `impact SYMBOL` | Report potential direct and indirect library importers of a resolved declaration. |

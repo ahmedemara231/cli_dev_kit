@@ -96,6 +96,7 @@ Commands
                                            Inspect configured resolved project evidence
   inspect feature NAME_OR_SCOPE/NAME       Query compact recorded feature evidence
   index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed]
+  index --rebuild [--snapshot ID]          Rebuild configured resolved index evidence
   index refresh BASE [--snapshot ID] | inspect-refresh ID
                                            Fingerprint Dart sources and compare saved baselines
   core find SYMBOL                          Find contracts by exact symbol name
@@ -332,6 +333,10 @@ final class DevKitCli {
                 command.elementAtOrNull(1) == '--snapshot' &&
                 (command.length == 3 ||
                     command.length == 4 && command[3] == '--include-git') ||
+            verb == 'index' &&
+                command.length == 4 &&
+                command[1] == '--rebuild' &&
+                command[2] == '--snapshot' ||
             verb == 'index' &&
                 command.length == 5 &&
                 command[1] == 'refresh' &&
@@ -754,15 +759,7 @@ final class DevKitCli {
         'Usage: devkit inspect project | symbol NAME_OR_ID | class NAME_OR_ID | feature NAME_OR_SCOPE/NAME',
       ),
     };
-    Map<String, Object?>? discovery;
-    try {
-      final config = _effectiveConfig(project);
-      discovery = await InfrastructureService(project, config).discover();
-    } on FormatException {
-      // Preserve a scoped summary when configuration cannot be interpreted.
-    } on FileSystemException {
-      // Paths and file contents stay outside unavailable evidence.
-    }
+    final discovery = await _readScopedDiscovery(project);
     final report = query == null
         ? ProjectInspection.summarize(discovery)
         : ProjectInspection.lookup(
@@ -771,6 +768,17 @@ final class DevKitCli {
             kind: arguments.first == 'class' ? 'class' : null,
           );
     return _inspectionResult(report);
+  }
+
+  Future<Map<String, Object?>?> _readScopedDiscovery(Project project) async {
+    try {
+      final config = _effectiveConfig(project);
+      return await InfrastructureService(project, config).discover();
+    } on FormatException {
+      return null;
+    } on FileSystemException {
+      return null;
+    }
   }
 
   _Result _inspectionResult(
@@ -812,6 +820,20 @@ final class DevKitCli {
     switch (arguments) {
       case []:
         return _indexResult(await fingerprints.initial(_indexRoots(project)));
+      case ['--rebuild']:
+        final discovery = await _readScopedDiscovery(project);
+        return _indexResult({
+          ...ProjectInspection.summarize(discovery),
+          'mode': 'resolved_rebuild',
+        }, partialMessage: 'Some resolved index evidence is unavailable.');
+      case ['--rebuild', '--snapshot', final id]:
+        return _captureResolvedSnapshot(
+          project,
+          id,
+          dryRun,
+          includeGraph: true,
+          rebuild: true,
+        );
       case ['--changed-only']:
         final changes = await MaintenanceService(project).validationChanges();
         return _indexResult(
@@ -926,7 +948,7 @@ final class DevKitCli {
         );
       default:
         throw const FormatException(
-          'Usage: devkit index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed] | refresh BASE [--snapshot ID] | inspect-refresh ID',
+          'Usage: devkit index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed] | --rebuild [--snapshot ID] | refresh BASE [--snapshot ID] | inspect-refresh ID',
         );
     }
   }
@@ -1701,36 +1723,18 @@ final class DevKitCli {
       default:
         throw const FormatException('Usage: devkit $syntax');
     }
-    final includeGraph = indexOptions?.flag('include-graph') ?? false;
-    final maintenance = includeGraph ? MaintenanceService(project) : null;
-    final before = await maintenance?.graphRevision();
+    if (indexOptions != null) {
+      return _captureResolvedSnapshot(
+        project,
+        indexOptions.rest.single,
+        dryRun,
+        includeGraph: indexOptions.flag('include-graph'),
+      );
+    }
     final config = _effectiveConfig(project);
     final report = await InfrastructureService(project, config).discover();
     final findings = (report['findings'] as List).cast<Map>();
     final roles = (report['roles'] as List).cast<Map>();
-    if (indexOptions != null) {
-      final id = indexOptions.rest.single;
-      final git = capturedGitProvenance(
-        before,
-        await maintenance?.graphRevision(),
-      );
-      final result = await _apply(
-        project,
-        config,
-        snapshots.create(id, report, includeGraph: includeGraph, git: git),
-        dryRun,
-      );
-      final data = {...result.data, 'snapshot': id, 'findings': findings};
-      if (findings.isNotEmpty) {
-        return _Result.error(
-          4,
-          'partial',
-          'The snapshot contains unresolved infrastructure.',
-          data,
-        );
-      }
-      return _Result.ok(data);
-    }
     if (verb == 'find') {
       final symbols = (report['symbols'] as List)
           .cast<Map>()
@@ -1769,6 +1773,54 @@ final class DevKitCli {
       );
     }
     return _Result.ok(report);
+  }
+
+  Future<_Result> _captureResolvedSnapshot(
+    Project project,
+    String id,
+    bool dryRun, {
+    required bool includeGraph,
+    bool rebuild = false,
+  }) async {
+    final maintenance = includeGraph ? MaintenanceService(project) : null;
+    final before = await maintenance?.graphRevision();
+    final config = _effectiveConfig(project);
+    final report = await InfrastructureService(project, config).discover();
+    final git = capturedGitProvenance(
+      before,
+      await maintenance?.graphRevision(),
+    );
+    final result = await _apply(
+      project,
+      config,
+      CoreSnapshots(project)
+          .create(id, report, includeGraph: includeGraph, git: git),
+      dryRun,
+    );
+    if (rebuild) {
+      final summary = ProjectInspection.summarize(report);
+      return _indexResult(
+        {
+          for (final field in ['dry_run', 'files', 'sha256'])
+            field: result.data[field],
+          'snapshot': id,
+          'mode': 'resolved_rebuild',
+          'inventory': summary,
+        },
+        status: summary['status'],
+        partialMessage: 'Some resolved index evidence is unavailable.',
+      );
+    }
+    final findings = (report['findings'] as List).cast<Map>();
+    final data = {...result.data, 'snapshot': id, 'findings': findings};
+    return findings.isEmpty
+        ? _Result.ok(data)
+        : _Result.error(
+            4,
+            'partial',
+            'The snapshot contains unresolved infrastructure.',
+            data,
+          );
   }
 
   Future<_Result> _dependencyGraph(
