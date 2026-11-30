@@ -175,6 +175,11 @@ capabilities:
       evidence and redacted incomplete-record diagnostics.
     specification_section: 12
     status: verified
+  - id: C03.10
+    requirement: Synchronize exact local managed skill versions with idempotent byte comparison and
+      conflicts that preserve the installed version and active selection.
+    specification_section: 12
+    status: verified
   acceptance_criteria:
   - Import, validate and synchronize versioned skills with progressive loading and trusted scripts.
   implementation_paths:
@@ -192,11 +197,13 @@ capabilities:
   - skill inspect NAME VERSION
   - skill list --versions
   - skill validate NAME VERSION
+  - skill sync SOURCE
   tests:
   - packages/flutter_devkit/test/guidance_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
   - packages/flutter_devkit/test/skill_add_cli_test.dart
   - packages/flutter_devkit/test/skill_versions_cli_test.dart
+  - packages/flutter_devkit/test/skill_sync_cli_test.dart
   verification:
     status: partial
     evidence:
@@ -207,15 +214,16 @@ capabilities:
     - T-002g/Skill installation
     - T-002h/Skill versions
     - T-002i/Managed skill inventory
-    source_revision: T-002i
+    - T-002j/Local skill synchronization
+    source_revision: T-002j
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - A scoped local install preserves manifest and conventional support bytes. Exact versioned records coexist.
-    Synchronization, task-specific loading and trusted execution remain open.
+    Remote synchronization, config updates and removal, task-specific loading and trusted execution remain open.
   blockers: []
   remaining_tasks:
   - Import, validate and synchronize versioned skills with progressive loading and trusted scripts.
-  next_action: Reconcile incoming local bundles with the exact managed version in T-002j.
+  next_action: Decompose safe updates and unselection separately from destructive bundle removal and trusted execution.
 - id: C04
   name: Custom Rules
   specification_refs:

@@ -38,3 +38,4 @@ Requested commands and flags absent from the current supported grammar remain tr
 - `skill add SOURCE [--dry-run]` installs a local manifest and conventional support files. The report includes destination paths and whether configured skill discovery includes the installation.
 - `skill add SOURCE --versioned` stores an exact managed version. `skill inspect NAME VERSION [--resources]` opens that record with identity validation.
 - `skill list --versions` lists managed catalog records and explicit configuration selection. `skill validate NAME VERSION` validates one managed record.
+- `skill sync SOURCE [--dry-run]` reconciles a managed version. Identical installed bytes return unchanged and version conflicts are rejected.

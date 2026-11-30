@@ -8,13 +8,13 @@ Phase 0 is captured by T-000. The existing package contains CLI and configuratio
 | Not started | 40 |
 | Verified complete | 0 |
 
-Capability completion is **0/88**. T-002i completed scoped managed skill inventory in phase 1. Next is T-002j in phase 1. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified slices in later phases.
+Capability completion is **0/88**. T-002j completed scoped local skill synchronization in phase 1. Next is T-003g in phase 5. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified slices in later phases.
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 261 |
-| Implemented | 39 |
-| Verified | 39 |
+| Identified | 262 |
+| Implemented | 40 |
+| Verified | 40 |
 | Implemented, verification outstanding | 0 |
 | Partially implemented | 4 |
 | Remaining | 222 |
@@ -23,7 +23,7 @@ Capability completion is **0/88**. T-002i completed scoped managed skill invento
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 40 actionable slices, with 39 completed within their documented scope and one queued. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 41 actionable slices, with 40 completed within their documented scope and one queued. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -100,3 +100,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-002h.** Managed skill versions can be installed and inspected exactly while existing selected skill paths continue to control active discovery. Managed record identity is checked from manifest metadata and its path.
 
 **T-002i.** `skill list --versions` reports managed versions and exact configured selections independently from the active catalog. `skill validate NAME VERSION` checks one exact record. Incomplete version inventory reports partial coverage.
+
+**T-002j.** `skill sync SOURCE` installs new exact managed versions and leaves identical installed bundles unchanged. Same-version byte or resource differences produce conflicts. The operation preserves active configuration.

@@ -55,6 +55,7 @@ Commands
   generator list                            List available generator types
   skill list [--versions]                   Discover active skills or list managed versions
   skill add SOURCE [--versioned]            Install an exact local skill bundle
+  skill sync SOURCE                         Reconcile an exact local managed version
   skill inspect NAME [VERSION] [--resources]
                                             Inspect local skill metadata and support paths
   skill validate [NAME [VERSION]]           Validate local skill manifests
@@ -278,7 +279,8 @@ final class DevKitCli {
     if (options.flag('dry-run') &&
         !(verb == 'init' ||
             verb == 'make' && command.length > 2 ||
-            verb == 'skill' && command.elementAtOrNull(1) == 'add' ||
+            verb == 'skill' &&
+                const {'add', 'sync'}.contains(command.elementAtOrNull(1)) ||
             verb == 'api' &&
                 command.length > 1 &&
                 ['import', 'generate', 'model'].contains(command[1]) ||
@@ -338,7 +340,7 @@ final class DevKitCli {
         return _generatorList(project);
       case 'skill':
         const syntax =
-            'skill list [--versions] | add SOURCE [--versioned] | inspect NAME [VERSION] [--resources] | validate [NAME [VERSION]] | diff BEFORE AFTER';
+            'skill list [--versions] | add SOURCE [--versioned] | sync SOURCE | inspect NAME [VERSION] [--resources] | validate [NAME [VERSION]] | diff BEFORE AFTER';
         late final config = _effectiveConfig(project);
         late final guidance = GuidanceService(project.root, config);
         switch (command.elementAtOrNull(1)) {
@@ -358,20 +360,31 @@ final class DevKitCli {
                     inventory,
                   )
                 : _Result.ok(inventory);
-          case 'add':
-            final local = (ArgParser()..addFlag('versioned', negatable: false))
-                .parse(command.skip(2).toList());
-            _requireCount(local.rest, 1, 'skill add SOURCE [--versioned]');
+          case 'add' || 'sync':
+            final synchronize = command[1] == 'sync';
+            final parser = ArgParser();
+            if (!synchronize) parser.addFlag('versioned', negatable: false);
+            final local = parser.parse(command.skip(2).toList());
+            _requireCount(
+              local.rest,
+              1,
+              synchronize
+                  ? 'skill sync SOURCE'
+                  : 'skill add SOURCE [--versioned]',
+            );
             final plan = await guidance.planSkillInstall(
               local.rest.single,
-              versioned: local.flag('versioned'),
+              versioned: !synchronize && local.flag('versioned'),
+              synchronize: synchronize,
             );
             final changes = CreateFiles(
               project,
               protectedPaths: _protectedPaths(config),
             );
             final dryRun = options.flag('dry-run');
-            final files = dryRun
+            final files = plan.unchanged
+                ? const <String>[]
+                : dryRun
                 ? changes.preflight(plan.files.keys, publishLast: plan.manifest)
                 : changes.applyBytes(plan.files, publishLast: plan.manifest);
             return _Result.ok({
@@ -381,6 +394,12 @@ final class DevKitCli {
               'discoverable': plan.discoverable,
               'dry_run': dryRun,
               'files': files,
+              if (synchronize)
+                'outcome': plan.unchanged
+                    ? 'unchanged'
+                    : dryRun
+                    ? 'planned'
+                    : 'installed',
             });
           case 'inspect':
             final local = (ArgParser()..addFlag('resources', negatable: false))

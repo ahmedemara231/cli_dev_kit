@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-002j, C03 (phase 1).** Implement `skill sync SOURCE` for exact project-local bundles. Reuse immutable managed-version installation and bounded byte comparison. Treat exact identical copies as unchanged and reject same-version byte conflicts before writes. Test new versions, no-op, dry-run, conflicts and unchanged active selection. T-002i passed the local gate.
+1. **T-003g, C06/C31 (phase 5).** Implement read-only `feature plan SCOPE NAME` from the exact recorded specification. Reuse T-003d’s applicable ADR selection, provenance and redaction. Include effective accepted decisions and rejected alternatives as planning evidence and show pending feature work. Preserve export and MCP contracts. Test supersession, authority limits, redaction and absence of writes.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

@@ -44,3 +44,4 @@
 - T-002g added protected create-only local skill installation with byte-preserving resource writes.
 - T-002h added exact versioned local skill storage and inspection without changing active selection.
 - T-002i added managed skill listings and exact validation with partial catalog diagnostics.
+- T-002j added exact, idempotent project-local skill synchronization.

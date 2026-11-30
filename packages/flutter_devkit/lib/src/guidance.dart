@@ -183,17 +183,24 @@ class GuidanceService {
       String manifest,
       String? version,
       bool discoverable,
+      bool unchanged,
       Map<String, List<int>> files,
     })
   >
-  planSkillInstall(String source, {bool versioned = false}) async {
+  planSkillInstall(
+    String source, {
+    bool versioned = false,
+    bool synchronize = false,
+  }) async {
     final sourcePath = _manifestPath(source);
     final sourceRoot = p.posix.dirname(sourcePath);
     final snapshot = _readSkillFrontMatter(sourcePath, captureFile: true);
     final metadata = _skillMetadata(sourcePath, snapshot.text);
     final name = metadata['name'] as String;
     final attributes = metadata['metadata'] as Map<String, String>?;
-    final version = versioned ? _managedVersion(attributes?['version']) : null;
+    final version = versioned || synchronize
+        ? _managedVersion(attributes?['version'])
+        : null;
     final destination = version == null
         ? '.devkit/skills/$name'
         : _managedDirectory(name, version);
@@ -201,7 +208,7 @@ class GuidanceService {
     final discoverable = _discoverableInstall(
       name,
       manifest,
-      activeByDefault: !versioned,
+      activeByDefault: version == null,
     );
     final inventory = await _resourceInventory(sourceRoot);
     if (inventory['status'] != 'complete') {
@@ -227,13 +234,36 @@ class GuidanceService {
       remaining -= bytes.length;
       files['$destination/$path'] = bytes;
     }
+    final unchanged =
+        synchronize && _type(manifest) != FileSystemEntityType.notFound;
+    if (unchanged) {
+      final installed = await planSkillInstall(manifest, versioned: true);
+      if (installed.version != version ||
+          files.length != installed.files.length ||
+          files.entries.any(
+            (entry) => !_equalBytes(entry.value, installed.files[entry.key]),
+          )) {
+        throw const FormatException(
+          'Managed skill version conflicts with installed content. Supply a distinct version.',
+        );
+      }
+    }
     return (
       name: name,
       manifest: manifest,
       version: version,
       discoverable: discoverable,
+      unchanged: unchanged,
       files: files,
     );
+  }
+
+  static bool _equalBytes(List<int> expected, List<int>? actual) {
+    if (actual == null || actual.length != expected.length) return false;
+    for (var i = 0; i < expected.length; i++) {
+      if (expected[i] != actual[i]) return false;
+    }
+    return true;
   }
 
   bool _discoverableInstall(
