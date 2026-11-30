@@ -89,8 +89,9 @@ final class SourceSnapshots {
   /// Compares a validated baseline with the current initial source inventory.
   static Map<String, Object?> compare(
     Map<String, Object?> baseline,
-    Map<String, Object?> current,
-  ) {
+    Map<String, Object?> current, {
+    bool changedOnly = false,
+  }) {
     final baselineRoots = (baseline['roots'] as List).cast<String>();
     final currentRoots = (current['roots'] as List).cast<String>();
     final scopeMatch =
@@ -102,20 +103,24 @@ final class SourceSnapshots {
         scopeMatch &&
         completeStatuses.contains(baseline['status']) &&
         completeStatuses.contains(current['status']);
-    final before = {
-      for (final row in _rows(baseline['paths'])) row['path'] as String: row,
-    };
     final after = {
       for (final row in _rows(current['paths'])) row['path'] as String: row,
     };
+    final before = {
+      for (final row in _rows(baseline['paths']))
+        if (!changedOnly || after.containsKey(row['path']))
+          row['path'] as String: row,
+    };
     final added = <String>[];
     final removed = <String>[];
+    final absentFromBoth = <String>[];
     final changed = <Map<String, Object?>>[];
     final unchanged = <String>[];
     final unresolved = <Map<String, Object?>>[];
     for (final path in {...before.keys, ...after.keys}.toList()..sort()) {
       final earlier = before[path];
       final later = after[path];
+      final absentNow = later == null || later['status'] == 'removed';
       if (earlier?['status'] == 'fingerprinted' &&
           later?['status'] == 'fingerprinted') {
         final oldDigest = earlier!['sha256'];
@@ -129,9 +134,11 @@ final class SourceSnapshots {
             'after_sha256': newDigest,
           });
         }
+      } else if (complete && earlier == null && absentNow) {
+        absentFromBoth.add(path);
       } else if (complete && earlier == null) {
         added.add(path);
-      } else if (complete && later == null) {
+      } else if (complete && absentNow) {
         removed.add(path);
       } else {
         unresolved.add({
@@ -143,16 +150,26 @@ final class SourceSnapshots {
     }
     return {
       'status': complete ? 'available' : 'partial',
+      if (changedOnly) 'comparison_mode': 'git_changed_only',
       'snapshot': baseline['snapshot'],
       'baseline_roots': baselineRoots,
       'current_roots': currentRoots,
       'baseline_scope_findings': baseline['scope_findings'],
-      'current_scope_findings': current['scope_findings'],
+      'current_scope_findings': current['scope_findings'] ?? const [],
       'coverage': {
         'baseline_status': baseline['status'],
         'current_status': current['status'],
         'scope_match': scopeMatch,
-        'membership': complete ? 'complete' : 'partial',
+        'membership': !complete
+            ? 'partial'
+            : changedOnly
+            ? 'changed_candidates'
+            : 'complete',
+      },
+      if (changedOnly) ...{
+        'change_set': current['change_set'],
+        'invalidation_inputs': current['invalidation_inputs'],
+        'absent_from_both': absentFromBoth,
       },
       'added': added,
       'removed': removed,
@@ -161,7 +178,10 @@ final class SourceSnapshots {
       'unresolved': unresolved,
       'limitations': [
         'Fingerprints compare observed file bytes. Source moves and semantic changes require separate evidence.',
-        'Membership changes require matching roots and complete inventories on both sides.',
+        if (changedOnly)
+          'Only Git-visible changed Dart candidates were compared. Paths outside the candidate set and ignored tooling inputs were not checked.'
+        else
+          'Membership changes require matching roots and complete inventories on both sides.',
       ],
     };
   }

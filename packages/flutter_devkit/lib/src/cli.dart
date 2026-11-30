@@ -90,7 +90,7 @@ Commands
                  [--include-decisions]      Include accepted ADRs linked to the feature
   core discover | validate                  Resolve contracts in configured local roots
   architecture discover                     Report observed architecture evidence
-  index [--changed-only | --snapshot ID] | inspect ID | diff ID
+  index [--changed-only | --snapshot ID] | inspect ID | diff ID [--changed-only]
                                            Fingerprint Dart sources and compare saved baselines
   core find SYMBOL                          Find contracts by exact symbol name
   core index ID [--include-graph]            Save a core snapshot with optional graph evidence
@@ -764,13 +764,22 @@ final class DevKitCli {
         }, status: inventory['status']);
       case ['inspect', final id]:
         return _indexResult(snapshots.inspect(id));
-      case ['diff', final id]:
+      case ['diff', final id] || ['diff', final id, '--changed-only']:
         final baseline = snapshots.inspect(id);
-        final current = await fingerprints.initial(_indexRoots(project));
-        return _indexResult(SourceSnapshots.compare(baseline, current));
+        final roots = _indexRoots(project);
+        final changedOnly = arguments.length == 3;
+        final current = changedOnly
+            ? fingerprints.changed(
+                await MaintenanceService(project).validationChanges(),
+                roots,
+              )
+            : await fingerprints.initial(roots);
+        return _indexResult(
+          SourceSnapshots.compare(baseline, current, changedOnly: changedOnly),
+        );
       default:
         throw const FormatException(
-          'Usage: devkit index [--changed-only | --snapshot ID] | inspect ID | diff ID',
+          'Usage: devkit index [--changed-only | --snapshot ID] | inspect ID | diff ID [--changed-only]',
         );
     }
   }

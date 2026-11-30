@@ -879,6 +879,11 @@ capabilities:
     requirement: Compare an exact source baseline to only safe Git-visible changed Dart candidates
       without rewalking unaffected sources, and retain configuration and scope coverage limits.
     specification_section: 25
+    status: verified
+  - id: C13.13
+    requirement: Optionally record observed scoped Git provenance in source fingerprint baselines
+      and preserve inspection of earlier records.
+    specification_section: 25
     status: not_started
   acceptance_criteria:
   - Incrementally index resolved project entities with staleness, provenance and query support.
@@ -899,6 +904,7 @@ capabilities:
   - index --snapshot ID
   - index inspect ID
   - index diff ID
+  - index diff ID --changed-only
   tests:
   - packages/flutter_devkit/test/core_snapshots_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
@@ -916,7 +922,8 @@ capabilities:
     - T-005s/Initial source inventory
     - T-005t/Source fingerprint baselines
     - T-005u/Source baseline comparison
-    source_revision: T-005u
+    - T-005v/Git changed-only baseline comparison
+    source_revision: T-005v
   limitations:
   - Graph snapshots cover configured resolved units and observed local Git state. Incremental invalidation,
     tooling-input freshness and application-wide project entity queries remain open.
@@ -928,7 +935,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Incrementally index resolved project entities with staleness, provenance and query support.
-  next_action: Limit baseline comparison to exact Git-visible changed source candidates on request.
+  next_action: Record opt-in observed Git provenance for source fingerprint baselines.
 - id: C14
   name: Smart Context
   specification_refs:

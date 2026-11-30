@@ -170,4 +170,5 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C13.9 | §§25, 62 | `source_fingerprints.dart`, `cli.dart` and `cli_workflow_test.dart` verify initial bounded source inventory independent of Git, exact roots and path safety. |
 | C13.10 | §§25, 62 | `source_snapshots.dart`, `cli.dart` and `cli_workflow_test.dart` verify bounded immutable source fingerprint records and guarded writes. |
 | C13.11 | §§25, 29 | `source_snapshots.dart`, `cli.dart` and `cli_workflow_test.dart` verify exact digest comparison, complete membership changes and explicit partial coverage. |
-| C13.12 | §§25, 66 | T-005v is queued for Git changed-only comparison against one exact stored baseline. |
+| C13.12 | §§25, 66 | `source_snapshots.dart`, `cli.dart` and `dependency_git_impact_cli_test.dart` verify Git candidate comparison and unexamined-path exclusion. |
+| C13.13 | §§25, 66 | T-005w is queued for observed scoped Git provenance in source baselines. |

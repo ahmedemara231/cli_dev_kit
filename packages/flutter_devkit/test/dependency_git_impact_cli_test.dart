@@ -96,7 +96,8 @@ void main() {
     expect(result.exitCode, expected, reason: report.toString());
     expect(report['exit_code'], expected);
     if (command.contains('--include-declarations') ||
-        command.first == 'index') {
+        (command.first == 'index' &&
+            command.elementAtOrNull(1) != '--snapshot')) {
       expect(report.toString(), isNot(contains(root.path)));
     }
     if (command.first == 'index') {
@@ -300,6 +301,210 @@ Future<Working> create() async => Working();
       expect(index.readAsBytesSync(), indexBefore);
       expect(git(['rev-parse', 'HEAD']), head);
       await cli(2, ['index', '--changed-only', 'unexpected']);
+    },
+    skip: gitAvailable ? false : 'Git is unavailable.',
+  );
+
+  test(
+    'compares only Git-visible source candidates against an explicit baseline',
+    () async {
+      createIndexedProject();
+      const id = 'before_changes';
+      const registry = '.devkit/registry/index';
+      const basePath = 'lib/core/base.dart';
+      const stagedPath = 'lib/core/working.dart';
+      const removedPath = 'lib/core/deleted.dart';
+      const absentPath = 'lib/core/introduced_after_baseline.dart';
+      const addedPath = 'lib/core/new.dart';
+      const ignoredPath = 'lib/core/oversized_ignored.dart';
+      const privateSource = 'unshared_changed_source';
+      File(absolute('.gitignore')).writeAsStringSync(
+        '$project/$registry/\n$project/$ignoredPath\n',
+        mode: FileMode.append,
+      );
+      write('$project/$removedPath', 'class Deleted {}\n');
+      commitBaseline();
+      final baselineBase = File(absolute('$project/$basePath'));
+      final originalBytes = baselineBase.readAsBytesSync();
+      await cli(0, ['index', '--snapshot', id]);
+      final snapshot = File(absolute('$project/$registry/$id.json'));
+      final snapshotBytes = snapshot.readAsBytesSync();
+
+      final absent = write('$project/$absentPath', 'class Temporary {}\n');
+      git(['add', '$project/$absentPath']);
+      git(['commit', '-qm', 'Add a source after the saved baseline']);
+      absent.deleteSync();
+      git(['rm', '$project/$removedPath']);
+
+      final staged = File(absolute('$project/$stagedPath'));
+      final stagedBaseline = staged.readAsBytesSync();
+      staged.writeAsStringSync('class Staged {}\n');
+      git(['add', '$project/$stagedPath']);
+      staged.writeAsBytesSync(stagedBaseline);
+      final changedBytes = utf8.encode(
+        'class Base {}\r\n// café $privateSource\r\n',
+      );
+      baselineBase.writeAsBytesSync(changedBytes);
+      const addedBytes = [0xff, 0x00, 0x0d, 0x0a];
+      final added = write('$project/$addedPath', '')
+        ..writeAsBytesSync(addedBytes);
+      final ignored = write('$project/$ignoredPath', '')
+        ..writeAsBytesSync(Uint8List(1024 * 1024 + 1));
+      File(
+        absolute('$project/devkit.yaml'),
+      ).writeAsStringSync('# $privateToolingContent\n', mode: FileMode.append);
+      write('$project/lib/core/notes.txt', 'Non-Dart candidate\n');
+      write('$project/lib/adjacent/other.dart', 'class Adjacent {}\n');
+      write('packages/other/lib/core/sibling.dart', 'class Sibling {}\n');
+
+      final entries = projectEntries();
+      final index = File(absolute('.git/index'));
+      final indexBytes = index.readAsBytesSync();
+      final head = git(['rev-parse', 'HEAD']);
+      const command = ['index', 'diff', id, '--changed-only'];
+      final report = await cli(0, command);
+      expect(report['status'], 'available');
+      expect(report['comparison_mode'], 'git_changed_only');
+      expect(report['snapshot'], {
+        'id': id,
+        'schema_version': 1,
+        'sha256': sha256.convert(snapshotBytes).toString(),
+      });
+      expect(report['coverage'], {
+        'baseline_status': 'available',
+        'current_status': 'available',
+        'scope_match': true,
+        'membership': 'changed_candidates',
+      });
+      expect(report['change_set'], {
+        'source': 'git_worktree',
+        'status': 'available',
+        'path_count': 8,
+      });
+      expect(report['invalidation_inputs'], [
+        invalidationInput('devkit.yaml', 'devkit_configuration'),
+      ]);
+      expect(report['added'], [addedPath]);
+      expect(report['removed'], [removedPath]);
+      expect(report['changed'], [
+        {
+          'path': basePath,
+          'before_sha256': sha256.convert(originalBytes).toString(),
+          'after_sha256': sha256.convert(changedBytes).toString(),
+        },
+      ]);
+      expect(report['unchanged'], [stagedPath]);
+      expect(report['absent_from_both'], [absentPath]);
+      expect(report['unresolved'], isEmpty);
+      expect(report.toString(), isNot(contains(privateSource)));
+      expect(await cli(0, command), report);
+
+      final full = await cli(4, ['index', 'diff', id]);
+      expect(full, isNot(contains('comparison_mode')));
+      expect(full, isNot(contains('absent_from_both')));
+      expect(full['unchanged'], contains('lib/core/direct.dart'));
+      expect(
+        full['unresolved'],
+        contains(
+          equals({
+            'path': ignoredPath,
+            'baseline_status': 'not_observed',
+            'current_status': 'oversized',
+          }),
+        ),
+      );
+      expect(projectEntries(), entries);
+      expect(index.readAsBytesSync(), indexBytes);
+      expect(git(['rev-parse', 'HEAD']), head);
+      expect(snapshot.readAsBytesSync(), snapshotBytes);
+      expect(baselineBase.readAsBytesSync(), changedBytes);
+      expect(staged.readAsBytesSync(), stagedBaseline);
+      expect(added.readAsBytesSync(), addedBytes);
+      expect(ignored.lengthSync(), 1024 * 1024 + 1);
+    },
+    skip: gitAvailable ? false : 'Git is unavailable.',
+  );
+
+  test(
+    'keeps observed fingerprints when Git candidate membership is partial',
+    () async {
+      createIndexedProject();
+      const id = 'before_scope_change';
+      const before = 'class Base {}\n';
+      const after = 'class Changed {}\n';
+      const removed = 'lib/core/removed.dart';
+      const oversized = 'lib/core/oversized.dart';
+      const newScope = 'lib/new_scope/added.dart';
+      write('$project/$removed', 'class Removed {}\n');
+      commitBaseline();
+      await cli(0, ['index', '--snapshot', id]);
+      write('$project/lib/core/base.dart', after);
+      File(absolute('$project/$removed')).deleteSync();
+      write(
+        '$project/$oversized',
+        '',
+      ).writeAsBytesSync(Uint8List(1024 * 1024 + 1));
+      write('$project/$newScope', 'class Added {}\n');
+      write('$project/devkit.yaml', '''
+schema_version: 1
+profile: minimal
+infrastructure_roots: [lib/core, lib/new_scope]
+''');
+
+      final report = await cli(4, ['index', 'diff', id, '--changed-only']);
+      expect(report['status'], 'partial');
+      expect(report['baseline_roots'], ['lib/core']);
+      expect(report['current_roots'], ['lib/core', 'lib/new_scope']);
+      expect(report['coverage'], {
+        'baseline_status': 'available',
+        'current_status': 'partial',
+        'scope_match': false,
+        'membership': 'partial',
+      });
+      expect(report['invalidation_inputs'], [
+        invalidationInput('devkit.yaml', 'devkit_configuration'),
+      ]);
+      expect(report['added'], isEmpty);
+      expect(report['removed'], isEmpty);
+      expect(report['absent_from_both'], isEmpty);
+      expect(report['changed'], [
+        {
+          'path': 'lib/core/base.dart',
+          'before_sha256': sha256.convert(utf8.encode(before)).toString(),
+          'after_sha256': sha256.convert(utf8.encode(after)).toString(),
+        },
+      ]);
+      expect(report['unchanged'], isEmpty);
+      expect(report['unresolved'], [
+        {
+          'path': oversized,
+          'baseline_status': 'not_observed',
+          'current_status': 'oversized',
+        },
+        {
+          'path': removed,
+          'baseline_status': 'fingerprinted',
+          'current_status': 'removed',
+        },
+        {
+          'path': newScope,
+          'baseline_status': 'not_observed',
+          'current_status': 'fingerprinted',
+        },
+      ]);
+
+      File(absolute('$project/$oversized')).deleteSync();
+      final mismatched = await cli(4, ['index', 'diff', id, '--changed-only']);
+      expect(mismatched['coverage'], {
+        'baseline_status': 'available',
+        'current_status': 'available',
+        'scope_match': false,
+        'membership': 'partial',
+      });
+      expect(mismatched['added'], isEmpty);
+      expect(mismatched['removed'], isEmpty);
+      expect(mismatched['changed'], report['changed']);
+      expect(mismatched['unresolved'], (report['unresolved'] as List).skip(1));
     },
     skip: gitAvailable ? false : 'Git is unavailable.',
   );

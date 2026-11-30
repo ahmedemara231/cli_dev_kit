@@ -86,3 +86,5 @@ Requested commands and flags absent from the current supported grammar remain tr
 - `index --snapshot ID` saves immutable initial source fingerprints and scope coverage using the guarded create pipeline. `index inspect ID` validates and displays the saved baseline.
 
 - `index diff ID` compares the exact baseline with current scoped source fingerprints and reports coverage separately from observed digest changes.
+
+- `index diff ID --changed-only` compares only Git-visible scoped candidates to the selected baseline. It carries the Git change set and invalidation inputs.

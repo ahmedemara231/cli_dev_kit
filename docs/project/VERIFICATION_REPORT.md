@@ -157,4 +157,6 @@
 | T-005t/Integration | Exact GitHub revision `8268ed3` in a detached Linux checkout with Dart 3.14.1 and the enforced lockfile. | All 367 Dart tests passed. |
 | T-005t/CI | [GitHub Actions at 8268ed3](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/46519605555). | Linux and Windows Dart checks and Flutter fallback passed. macOS was queued during T-005u verification. |
 | T-005u/Source baseline comparison | 2026-11-30, Linux x64, Dart 3.14.1. Format, fatal-info analysis, 25 CLI workflow tests and 15 snapshot regressions. | All 40 tests passed after correcting the test matcher to compare nested map values. Covers exact digest comparisons, complete scope membership, partial observations on both sides, different roots and read-only behavior. |
-| T-005u/CI | GitHub checks on the T-005u head. | Pending at checkpoint. |
+| T-005u/CI | [GitHub Actions at debbd2d](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/46520643367). | Linux and Windows Dart checks and Flutter fallback passed. macOS was queued during T-005v verification. |
+| T-005v/Git changed-only baseline comparison | 2026-11-30, Linux x64, Dart 3.14.1. Full format, fatal-info analysis, 17 Git CLI tests and 40 workflow and snapshot regressions. | All 57 scoped tests passed. Covers current digests, exact additions and removals, absent baseline membership, ignored oversized source exclusion, invalidation evidence, partial comparison and unchanged default scope. |
+| T-005v/CI | GitHub checks on the T-005v head. | Pending at checkpoint. |
