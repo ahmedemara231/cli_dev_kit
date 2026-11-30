@@ -45,4 +45,6 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-002d | E03, C01, T-001 | Prompt in terminal init and protect only explicitly selected scoped roots. | Local verified |
 
+| T-003e | C36, C25, T-003c | Plan interrupted-create recovery from verified metadata, current protections and conflict evidence. | Local verified, apply open |
+
 Cross-cutting gates are deterministic operation, authorization and recovery, protected infrastructure, evidence, compatibility and public/private boundaries. Existing code and tests determine which planned slices need further implementation.

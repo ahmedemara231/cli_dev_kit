@@ -1055,6 +1055,10 @@ capabilities:
     requirement: Apply section 88 (File safety and transactions) to Agent Guardrails.
     specification_section: 88
     status: not_started
+  - id: C25.5
+    requirement: Apply current protected paths and conflicting ownership evidence when planning any recovery changes.
+    specification_section: 57
+    status: verified
   acceptance_criteria:
   - Enforce scoped permissions and approval checks before edits with attributable post-diff evidence.
   implementation_paths:
@@ -1065,9 +1069,10 @@ capabilities:
   tests:
   - packages/flutter_devkit/test/security_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
+    status: partial
+    evidence:
+    - T-003e/Recovery-evidence
+    source_revision: T-003e checkpoint
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   blockers: []
@@ -1536,6 +1541,11 @@ capabilities:
       hashes after interruption.
     specification_section: 88
     status: verified
+  - id: C36.7
+    requirement: Plan recovery by comparing current protected paths, valid observed receipts, competing claims and
+      file fingerprints.
+    specification_section: 88
+    status: verified
   acceptance_criteria:
   - Track staged, unstaged and untracked work and recover only operation-owned changes.
   implementation_paths:
@@ -1552,25 +1562,29 @@ capabilities:
   - workflow validate
   - workflow run
   - make --journal / transaction list / transaction inspect ID
+  - transaction plan-recovery ID
   tests:
   - packages/flutter_devkit/test/maintenance_test.dart
   - packages/flutter_devkit/test/create_journal_test.dart
+  - packages/flutter_devkit/test/journal_cli_test.dart
   verification:
     status: partial
     evidence:
     - T-001/Git-inventory
     - T-001c/CI-matrix
     - T-003c/Create-journal
-    source_revision: T-003c checkpoint
+    - T-003e/Recovery-evidence
+    source_revision: T-003e checkpoint
   limitations:
   - Git inventory is read-only and uses local upstream refs. Executable Git filters defer inventory.
   - Owned change checkpoints, journals and conflict-aware recovery remain pending.
   - Journal is opt-in for make. It has no automatic rollback, disk power-loss guarantee, or prevention of arbitrary
     concurrent file replacement.
+  - A valid receipt and matching bytes are local review evidence and cannot establish present file identity.
   blockers: []
   remaining_tasks:
   - Track staged, unstaged and untracked work and recover only operation-owned changes.
-  next_action: Implement safe recovery planning and verify conflict detection for later user edits.
+  next_action: Define durable ownership and revalidation for a separately authorized recovery mutation.
 - id: C37
   name: Flutter SDK Upgrade
   specification_refs:

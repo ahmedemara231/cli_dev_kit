@@ -17,5 +17,6 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C06, C14, E32 | `feature export SCOPE NAME --include-decisions` | `test/handoff_test.dart`, `test/cli_workflow_test.dart`, `test/mcp_cli_test.dart` |
 | C32, C36 | `make TYPE NAME --journal`, `transaction list`, `transaction inspect ID` | `test/create_journal_test.dart`, `test/journal_cli_test.dart` |
 | C01, E03 | Terminal `init`, `init --non-interactive`, `doctor` infrastructure candidates | `test/project_discovery_test.dart`, `test/init_cli_test.dart` |
+| C25, C36 | `transaction plan-recovery ID` | `test/create_journal_test.dart`, `test/journal_cli_test.dart` |
 
 Requested commands and flags absent from the current supported grammar remain tracked in the corresponding capability and specification.

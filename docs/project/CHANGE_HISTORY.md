@@ -20,3 +20,4 @@
 | T-004b | `0fbc4b9` | Report effective OpenAPI parameter metadata without exposing raw references or examples. |
 | T-004b fixture | `cadc152` | Add schemas to positive OpenAPI parameter fixtures to reflect valid Parameter Objects. |
 | T-002d | `7a69887` | Discover possible infrastructure roots and protect only roots explicitly selected during init. |
+| T-003e | `dfac0ba` | Assess interrupted creates using current protection, receipt conflicts, and file fingerprints. |

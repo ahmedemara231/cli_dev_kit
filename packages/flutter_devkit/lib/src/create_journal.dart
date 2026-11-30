@@ -41,14 +41,18 @@ final class CreateJournal {
   }
 
   /// Lists validated receipt summaries without reading output contents.
-  List<Map<String, Object?>> list() {
+  List<Map<String, Object?>> list() => [
+    for (final id in _operationIds()) _readOperation(id).summary,
+  ];
+
+  List<String> _operationIds() {
     final location = project.resolve(storagePath);
     final type = _type(location);
     if (type == FileSystemEntityType.notFound) return [];
     if (type != FileSystemEntityType.directory) {
       throw const FormatException('Expected a transaction journal directory.');
     }
-    return [for (final id in _entries(location)) _readOperation(id).summary];
+    return _entries(location);
   }
 
   /// Reports persisted receipts and current file evidence without changing files.
@@ -67,6 +71,69 @@ final class CreateJournal {
       ],
     };
   }
+
+  /// Assesses recovery of an interrupted create from current local evidence.
+  /// A review candidate still requires independent ownership confirmation.
+  Map<String, Object?> planRecovery(
+    String id, {
+    Iterable<String> protectedPaths = const [],
+  }) {
+    final operation = _readOperation(id);
+    final protected = [
+      for (final path in protectedPaths)
+        validateRelativePath(path).join('/').toLowerCase(),
+    ];
+    final competing = [
+      for (final other in _operationIds())
+        if (other != id)
+          for (final path in _readOperation(other).created)
+            (id: other, path: path.toLowerCase()),
+    ];
+    final paths = <Map<String, Object?>>[];
+    for (final entry in operation.hashes.entries) {
+      final key = entry.key.toLowerCase();
+      final isProtected = protected.any((root) => _overlaps(root, key));
+      final claims = {
+        for (final claim in competing)
+          if (_overlaps(claim.path, key)) claim.id,
+      }.toList()..sort();
+      final recorded = operation.created.contains(entry.key);
+      final evidence = isProtected
+          ? {'status': 'protected'}
+          : _evidence(entry.key, entry.value);
+      final disposition = switch (evidence['status']) {
+        'protected' => 'preserve_protected',
+        'missing' => 'no_output',
+        'unsafe' => 'preserve_unsafe',
+        'changed' => 'preserve_changed',
+        'matches' when operation.complete => 'preserve_completed',
+        'matches' when claims.isNotEmpty => 'preserve_competing_receipts',
+        'matches' when !recorded => 'preserve_unconfirmed',
+        'matches' => 'review_candidate',
+        _ => 'preserve_unsafe',
+      };
+      paths.add({
+        'path': entry.key,
+        'expected_sha256': entry.value,
+        'recorded_created': recorded,
+        ...evidence,
+        'competing_receipts': claims,
+        'disposition': disposition,
+      });
+    }
+    final candidates = paths
+        .where((path) => path['disposition'] == 'review_candidate')
+        .length;
+    return {
+      ...operation.summary,
+      'review_candidates': candidates,
+      'ownership_confirmation_required': candidates > 0,
+      'paths': paths,
+    };
+  }
+
+  static bool _overlaps(String left, String right) =>
+      left == right || left.startsWith('$right/') || right.startsWith('$left/');
 
   Map<String, Object?> _evidence(String path, String expected) {
     try {

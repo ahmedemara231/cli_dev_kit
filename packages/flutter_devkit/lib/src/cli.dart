@@ -61,6 +61,7 @@ Commands
   core index ID | snapshots | diff OLD NEW  Save and compare immutable core snapshots
   changes                                   Inspect staged, unstaged and untracked files
   transaction list | inspect ID             Inspect recorded create evidence
+  transaction plan-recovery ID              Review interrupted create evidence
   mcp serve                                 Start a scoped read-only MCP stdio server
   upgrade flutter [--mode MODE] [--to VERSION]
                                             Produce a read-only upgrade plan
@@ -390,9 +391,25 @@ final class DevKitCli {
           case 'inspect':
             _requireCount(command, 3, 'transaction inspect ID');
             return _Result.ok(journal.inspect(command[2]));
+          case 'plan-recovery':
+            _requireCount(command, 3, 'transaction plan-recovery ID');
+            final config = ProfileCatalog(project)
+                .effectiveConfig(project.config(required: false));
+            return _Result.ok(
+              journal.planRecovery(
+                command[2],
+                protectedPaths: [
+                  ...stringList(
+                    config['infrastructure_roots'],
+                    'infrastructure_roots',
+                  ),
+                  ...stringList(config['protected_paths'], 'protected_paths'),
+                ],
+              ),
+            );
           default:
             throw const FormatException(
-              'Usage: devkit transaction list | inspect ID',
+              'Usage: devkit transaction list | inspect ID | plan-recovery ID',
             );
         }
       case 'upgrade':

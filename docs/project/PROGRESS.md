@@ -40,3 +40,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-004b.** `api operations` now reports effective path, query, header and cookie metadata. Full parameter schema and serialization validation, alternate contract formats and generated models remain open.
 
 **T-002d.** Interactive `init` now proposes possible local directories and accepts explicit project-relative selections. Candidate names are advisory. Monorepo and external shared-package discovery remain open.
+
+**T-003e.** `transaction plan-recovery` reports current recovery evidence and competing receipts. The review found that local receipts and byte matches cannot establish file identity or ownership after replacement. Destructive recovery remains open.

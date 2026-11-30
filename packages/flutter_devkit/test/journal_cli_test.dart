@@ -54,6 +54,10 @@ void main() {
     expect(record['path'], path);
     expect(record['recorded_created'], isTrue);
     expect(record['status'], 'matches');
+    final recovery = await run(['transaction', 'plan-recovery', id]);
+    expect(recovery['review_candidates'], 0);
+    final recoveryPath = (recovery['paths'] as List).single as Map;
+    expect(recoveryPath['disposition'], 'preserve_completed');
 
     file.writeAsStringSync('Owned by the developer now.');
     final changed = await run(['transaction', 'inspect', id]);

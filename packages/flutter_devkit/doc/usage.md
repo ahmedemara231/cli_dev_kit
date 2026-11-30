@@ -125,6 +125,8 @@ An MCP client can launch `devkit --project /path/to/project mcp serve` over stdi
 
 Use `devkit make TYPE NAME --journal` to record an opt-in create plan and successful file writes under `.devkit/transactions/`. A dry-run reports the planned outputs without recording a journal. Use `devkit transaction list` to find the returned transaction ID and `devkit transaction inspect ID` to compare the planned hashes with the current files. An interrupted operation can have outputs without a successful-write record. Inspection preserves all files and reports that uncertainty.
 
+`devkit transaction plan-recovery ID` also checks current project protections and competing receipts. It identifies matching recorded files from an interrupted transaction as review candidates. Confirm ownership independently before changing a candidate. The command only reads evidence and preserves completed, changed, protected, competing, unconfirmed, and unsafe files.
+
 `devkit upgrade flutter --mode modernize --to 3.50.1` records a read-only plan using installed Flutter cache metadata, project constraints, Git state and platform presence. Modes are `safe`, `modernize`, and `full`. The plan remains partial pending release guidance, compatibility checks, and migration verification. It performs no installation or upgrade.
 
 | Code | Meaning |

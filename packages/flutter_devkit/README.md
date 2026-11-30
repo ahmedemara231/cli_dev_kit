@@ -41,7 +41,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `workflow validate\|run FILE` | Validate or execute an allowlisted, read-only dependency graph. |
 | `security secrets [--path PATH]` | Check supported files for known credential shapes. |
 | `changes`, `upgrade flutter [--mode MODE] [--to VERSION]` | Report Git changes and prepare a read-only SDK migration plan. |
-| `transaction list\|inspect ID` | Inspect recorded create operations and compare files with their recorded hashes. |
+| `transaction list\|inspect ID\|plan-recovery ID` | Inspect recorded creates and assess recovery evidence. |
 
 Write commands are create-only and refuse an existing target. For make, feature import, and API writes, the dry-run result records paths and SHA-256 of the formatted bytes. Use `--json` to receive one structured result, including on errors. Use `--offline --no-ai` to make these local modes explicit.
 

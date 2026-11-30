@@ -120,6 +120,52 @@ void main() {
         'actual_sha256': hash,
       },
     ]);
+    final recovery = reopened.planRecovery(operation.id);
+    final dispositions = (recovery['paths'] as List)
+        .map((item) => item['disposition'])
+        .toList();
+    expect(dispositions, [
+      'preserve_unconfirmed',
+      'no_output',
+      'review_candidate',
+    ]);
+    expect(recovery['review_candidates'], 1);
+    expect(recovery['ownership_confirmation_required'], isTrue);
+    expect(File(location('lib/written')).readAsStringSync(), content);
+  });
+
+  test('preserves protected, changed and competing recovery evidence', () {
+    const content = 'original';
+    final hash = _sha(content);
+    final operation = journal.begin({
+      'lib/a': hash,
+      'lib/b': hash,
+      'lib/c': hash,
+    });
+    final competitor = journal.begin({'LIB/A': hash});
+    for (final path in ['lib/a', 'lib/b', 'lib/c']) {
+      write(path, content);
+      operation.markCreated(path);
+    }
+    competitor.markCreated('LIB/A');
+    write('lib/c', 'developer edits');
+    final result = journal.planRecovery(
+      operation.id,
+      protectedPaths: ['lib/b'],
+    );
+    final paths = (result['paths'] as List).cast<Map>();
+    expect(paths.map((entry) => entry['disposition']), [
+      'preserve_competing_receipts',
+      'preserve_protected',
+      'preserve_changed',
+    ]);
+    expect(paths.first['competing_receipts'], [competitor.id]);
+    expect(paths[1], isNot(contains('actual_sha256')));
+    expect(result['review_candidates'], 0);
+    expect(result['ownership_confirmation_required'], isFalse);
+    expect(File(location('lib/c')).readAsStringSync(), 'developer edits');
+    write('${operationPath(competitor)}/plan.json', '{');
+    expect(() => journal.planRecovery(operation.id), throwsFormatException);
   });
 
   test('reports later edits and removals after an operation completed', () {
