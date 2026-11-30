@@ -149,6 +149,9 @@ Use `devkit make TYPE NAME --journal` to record an opt-in create plan and succes
 
 `devkit upgrade flutter --mode modernize --to 3.50.1` records a read-only plan using installed Flutter cache metadata, project constraints, Git state and platform presence. Modes are `safe`, `modernize`, and `full`. The plan remains partial pending release guidance, compatibility checks, and migration verification. It performs no installation or upgrade.
 
+Use `devkit upgrade releases flutter-linux.json --from 3.44.0 --to 3.50.1 --offline --json` with a Linux archive snapshot saved inside the project. DevKit reports stable releases in the inclusive range and includes archive metadata, the bundled Dart version when available, and the local snapshot fingerprint. Use `--arch arm64` to inspect ARM64 metadata. Missing or ambiguous architecture evidence returns partial. Release notes and project compatibility require separate verification. [Flutter SDK archive](https://docs.flutter.dev/install/archive)
+
+
 | Code | Meaning |
 | --- | --- |
 | 0 | Requested operation completed. |

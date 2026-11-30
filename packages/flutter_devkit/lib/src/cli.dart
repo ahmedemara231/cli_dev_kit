@@ -17,6 +17,7 @@ import 'create_journal.dart';
 import 'decisions.dart';
 import 'dependency_graph.dart';
 import 'features.dart';
+import 'flutter_releases.dart';
 import 'generation.dart';
 import 'guidance.dart';
 import 'handoff.dart';
@@ -71,6 +72,8 @@ Commands
   mcp serve                                 Start a scoped read-only MCP stdio server
   upgrade flutter [--mode MODE] [--to VERSION]
                                             Produce a read-only upgrade plan
+  upgrade releases FILE --from VERSION --to VERSION [--arch ARCH]
+                                            Inspect a local Flutter release archive
   api import FILE [--name NAME]             Import a local OpenAPI contract
   api list | operations CONTRACT            List imported contracts or operations
   api diff OLD NEW                          Compare stored contract operations
@@ -1086,6 +1089,41 @@ final class DevKitCli {
   }
 
   Future<_Result> _upgrade(Project project, List<String> arguments) async {
+    if (arguments.firstOrNull == 'releases') {
+      const syntax =
+          'upgrade releases FILE --from VERSION --to VERSION [--arch ARCH]';
+      final local =
+          (ArgParser()
+                ..addOption('from')
+                ..addOption('to')
+                ..addOption(
+                  'arch',
+                  allowed: ['x64', 'arm64'],
+                  defaultsTo: 'x64',
+                ))
+              .parse(arguments.skip(1).toList());
+      _requireCount(local.rest, 1, syntax);
+      final from = local.option('from');
+      final to = local.option('to');
+      if (from == null || to == null) {
+        throw const FormatException('Provide --from and --to stable versions.');
+      }
+      final data = FlutterReleaseCatalog(project).inspect(
+        local.rest.single,
+        from: from,
+        to: to,
+        architecture: local.option('arch')!,
+      );
+      if (data['status'] == 'partial') {
+        return _Result.error(
+          4,
+          'partial',
+          'Some archive evidence needs review.',
+          data,
+        );
+      }
+      return _Result.ok(data);
+    }
     const syntax =
         'upgrade flutter [--mode safe|modernize|full] [--to VERSION]';
     if (arguments.isEmpty || arguments.first != 'flutter') {

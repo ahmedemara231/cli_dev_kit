@@ -1,0 +1,279 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter_devkit/src/flutter_releases.dart';
+import 'package:flutter_devkit/src/project.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+const _baseUrl =
+    'https://storage.googleapis.com/flutter_infra_release/releases';
+
+Map<String, Object?> _row(
+  String version,
+  String marker, {
+  String channel = 'stable',
+  String? architecture = 'x64',
+  String date = '2026-02-01T03:04:05.123456Z',
+  String? dart = '3.14.0',
+}) => {
+  'version': version,
+  'channel': channel,
+  if (architecture != null) 'dart_sdk_arch': architecture,
+  'hash': marker * 40,
+  'sha256': marker * 64,
+  'archive':
+      '$channel/linux/flutter_linux_${architecture == 'arm64' ? 'arm64_' : ''}$version-$channel.tar.xz',
+  'release_date': date,
+  if (dart != null) 'dart_sdk_version': dart,
+};
+
+Map<String, Object?> _snapshot(
+  List<Map<String, Object?>> rows, {
+  Map<String, Object?>? current,
+}) => {
+  'base_url': _baseUrl,
+  'current_release': current ?? {'stable': rows.first['hash']},
+  'releases': rows,
+};
+
+List<Map<String, Object?>> _releases(Map<String, Object?> result) =>
+    result['releases'] as List<Map<String, Object?>>;
+
+void main() {
+  late Directory root;
+  late File snapshot;
+  late FlutterReleaseCatalog catalog;
+
+  void save(Map<String, Object?> document) =>
+      snapshot.writeAsStringSync(jsonEncode(document));
+
+  Map<String, Object?> inspect(
+    String from,
+    String to, {
+    String architecture = 'x64',
+    String path = 'releases.json',
+  }) => catalog.inspect(path, from: from, to: to, architecture: architecture);
+
+  setUp(() {
+    root = Directory.systemTemp.createTempSync('devkit_releases_');
+    snapshot = File(p.join(root.path, 'releases.json'));
+    catalog = FlutterReleaseCatalog(Project.find(path: root.path));
+  });
+
+  tearDown(() => root.deleteSync(recursive: true));
+
+  test('sorts stable releases numerically and reports snapshot provenance', () {
+    save(
+      _snapshot(
+        [
+          _row('3.10.2', 'c'),
+          _row('3.9.9', 'a'),
+          _row('3.10.1', 'b'),
+          _row('3.10.3', 'd', channel: 'beta'),
+        ],
+        current: {'stable': 'c' * 40, 'beta': 'd' * 40},
+      ),
+    );
+    final originalBytes = snapshot.readAsBytesSync();
+    final result = inspect('3.9.9', '3.10.2');
+    expect(result['status'], 'available');
+    expect(_releases(result).map((row) => row['version']), [
+      '3.9.9',
+      '3.10.1',
+      '3.10.2',
+    ]);
+    expect(_releases(result).map((row) => row['role']), [
+      'baseline',
+      'intervening',
+      'target',
+    ]);
+    final target = _releases(result).last;
+    expect(target['revision'], 'c' * 40);
+    expect(target['sha256'], 'c' * 64);
+    expect(target['release_date'], '2026-02-01T03:04:05.123456Z');
+    expect(target['dart_sdk_version'], '3.14.0');
+    expect(target['snapshot_row'], 0);
+    expect(target['archive_verification'], 'not_performed');
+    expect(
+      target['archive_url'],
+      '$_baseUrl/stable/linux/flutter_linux_3.10.2-stable.tar.xz',
+    );
+
+    final source = result['source'] as Map;
+    expect(source['current_stable_revision'], 'c' * 40);
+    expect(source['official_url'], '$_baseUrl/releases_linux.json');
+    expect(source['snapshot_sha256'], sha256.convert(originalBytes).toString());
+    expect(source['authenticity'], 'unverified_local_snapshot');
+    expect(source['retrieved_at'], isNull);
+    expect((result['release_notes'] as Map)['status'], 'unknown');
+    expect((result['project_compatibility'] as Map)['status'], 'unknown');
+    expect(snapshot.readAsBytesSync(), originalBytes);
+  });
+
+  test('reports absence of architecture separately from mismatched rows', () {
+    save(
+      _snapshot([
+        _row('3.2.0', 'a', architecture: 'arm64'),
+        _row('3.2.0', 'b'),
+        _row('3.1.0', 'c'),
+        _row('3.0.0', 'd', architecture: null, dart: null),
+      ]),
+    );
+    final result = inspect('3.0.0', '3.2.0', architecture: 'arm64');
+    expect(result['status'], 'partial');
+    expect(result['architecture_gaps'], ['3.1.0']);
+    expect(result['architecture_unspecified'], ['3.0.0']);
+    expect(_releases(result).map((row) => row['architecture']), [
+      null,
+      'arm64',
+    ]);
+    expect(_releases(result).first['dart_sdk_version'], isNull);
+    expect(
+      _releases(result).first['architecture_evidence'],
+      'missing_historical_field',
+    );
+    expect(_releases(result).last['architecture_evidence'], 'declared');
+  });
+
+  test(
+    'keeps distinct conflicting rows and deduplicates identical records',
+    () {
+      final earlier = _row('3.13.3', 'b', date: '2023-09-07T17:19:53Z');
+      save(
+        _snapshot([
+          _row('3.13.3', 'a', date: '2023-09-13T19:53:41Z'),
+          earlier,
+          earlier,
+        ]),
+      );
+      final result = inspect('3.13.3', '3.13.3');
+      expect(result['status'], 'partial');
+      expect(result['ambiguous_versions'], ['3.13.3']);
+      expect(_releases(result).map((row) => row['revision']), [
+        'a' * 40,
+        'b' * 40,
+      ]);
+      expect(_releases(result).map((row) => row['role']).toSet(), [
+        'baseline_and_target',
+      ]);
+    },
+  );
+
+  test(
+    'includes stable historical hotfixes and sorts numeric build identifiers',
+    () {
+      save(
+        _snapshot([
+          _row('v1.12.13+hotfix.10', 'a', architecture: null, dart: null),
+          _row('v1.12.13+hotfix.2', 'b', architecture: null, dart: null),
+          _row('v1.12.13+hotfix.9', 'c', architecture: null, dart: null),
+          _row('v1.12.13+hotfix.1', 'd', architecture: null, dart: null),
+        ]),
+      );
+      final result = inspect('v1.12.13+hotfix.2', '1.12.13+hotfix.10');
+      expect(_releases(result).map((row) => row['version']), [
+        '1.12.13+hotfix.2',
+        '1.12.13+hotfix.9',
+        '1.12.13+hotfix.10',
+      ]);
+      expect(_releases(result).first['published_version'], 'v1.12.13+hotfix.2');
+    },
+  );
+
+  test('requires exact stable versions and a forward range', () {
+    save(
+      _snapshot([
+        _row('3.2.0', 'a'),
+        _row('3.1.0', 'b'),
+        _row('3.3.0-1.0.pre', 'c', channel: 'beta'),
+      ]),
+    );
+    expect(() => inspect('3.2.0', '3.1.0'), throwsFormatException);
+    expect(() => inspect('3.1', '3.2.0'), throwsFormatException);
+    expect(() => inspect('3.1.0', '3.3.0-1.0.pre'), throwsFormatException);
+    expect(
+      () => inspect('3.1.0', '3.2.0', architecture: 'mips'),
+      throwsFormatException,
+    );
+  });
+
+  test('rejects malformed or inconsistent archive snapshot data', () {
+    final row = _row('3.2.0', 'a');
+    final document = _snapshot([row]);
+    final fixtures = <Map<String, Object?>>[
+      {...document, 'base_url': 'https://unofficial.invalid/releases'},
+      {...document, 'current_release': []},
+      {
+        ...document,
+        'current_release': {'stable': '9' * 40},
+      },
+      {...document, 'releases': []},
+      _snapshot([
+        {...row, 'release_date': '2026-02-30T03:04:05Z'},
+      ]),
+      _snapshot([
+        {...row, 'sha256': 'bad'},
+      ]),
+      _snapshot([
+        {
+          ...row,
+          'archive': 'stable/linux/../flutter_linux_3.2.0-stable.tar.xz',
+        },
+      ]),
+      _snapshot([
+        {...row, 'archive': 'stable/macos/flutter_macos_3.2.0-stable.zip'},
+      ]),
+      _snapshot([
+        {...row, 'dart_sdk_arch': ''},
+      ]),
+    ];
+    for (final fixture in fixtures) {
+      save(fixture);
+      expect(() => inspect('3.2.0', '3.2.0'), throwsFormatException);
+    }
+    snapshot.writeAsStringSync('{ invalid }');
+    expect(() => inspect('3.2.0', '3.2.0'), throwsFormatException);
+  });
+
+  test('rejects missing and escaping snapshot paths', () {
+    expect(() => inspect('3.2.0', '3.2.0'), throwsFormatException);
+    expect(
+      () => inspect('3.2.0', '3.2.0', path: '../release.json'),
+      throwsFormatException,
+    );
+    expect(
+      () => inspect('3.2.0', '3.2.0', path: root.path),
+      throwsFormatException,
+    );
+  });
+
+  test('rejects oversized snapshots before decoding them', () {
+    final out = snapshot.openSync(mode: FileMode.write);
+    try {
+      out.truncateSync(16 * 1024 * 1024 + 1);
+    } finally {
+      out.closeSync();
+    }
+    expect(
+      () => inspect('3.2.0', '3.2.0'),
+      throwsA(
+        isA<FormatException>().having(
+          (error) => error.message,
+          'message',
+          contains('exceeds 16 MiB'),
+        ),
+      ),
+    );
+  });
+
+  test('rejects symlinks to an existing snapshot', () {
+    save(_snapshot([_row('3.2.0', 'a')]));
+    Link(p.join(root.path, 'linked.json')).createSync(snapshot.path);
+    expect(
+      () => inspect('3.2.0', '3.2.0', path: 'linked.json'),
+      throwsFormatException,
+    );
+  }, skip: Platform.isWindows);
+}

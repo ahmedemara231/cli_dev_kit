@@ -1643,7 +1643,7 @@ capabilities:
   - id: C37.1
     requirement: Apply section 67 (Flutter SDK upgrade) to Flutter SDK Upgrade.
     specification_section: 67
-    status: not_started
+    status: partially_implemented
   - id: C37.2
     requirement: Apply section 70 (Migration execution workflow) to Flutter SDK Upgrade.
     specification_section: 70
@@ -1652,6 +1652,8 @@ capabilities:
   - Plan and execute authorized project-pinned Flutter upgrades across supported targets with actual verification.
   implementation_paths:
   - packages/flutter_devkit/lib/src/maintenance.dart
+  - packages/flutter_devkit/lib/src/flutter_releases.dart
+  - packages/flutter_devkit/lib/src/cli.dart
   commands:
   - l10n audit
   - mcp serve
@@ -1660,18 +1662,25 @@ capabilities:
   - upgrade flutter
   - workflow validate
   - workflow run
+  - upgrade releases
   tests:
   - packages/flutter_devkit/test/maintenance_test.dart
+  - packages/flutter_devkit/test/flutter_releases_test.dart
+  - packages/flutter_devkit/test/flutter_releases_cli_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
+    status: partial
+    source_revision: T-008a
+    evidence:
+    - docs/project/VERIFICATION_REPORT.md#verification-report
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - The release catalog reads project-local Linux metadata. Downloaded archives, release notes, project
+    compatibility, and migration execution require separate verification.
   blockers: []
   remaining_tasks:
   - Plan and execute authorized project-pinned Flutter upgrades across supported targets with actual verification.
-  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+  - Feed verified release and compatibility evidence into isolated upgrade planning.
+  next_action: Connect archive evidence to an upgrade plan and collect official migration guidance.
 - id: C38
   name: Release Intelligence
   specification_refs:
@@ -1680,26 +1689,35 @@ capabilities:
   phase: 8
   dependencies:
   - C01
-  status: not_started
+  status: partially_implemented
   subrequirements:
   - id: C38.1
     requirement: Apply section 68 (Release intelligence) to Release Intelligence.
     specification_section: 68
-    status: not_started
+    status: partially_implemented
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
-  implementation_paths: []
-  commands: []
-  tests: []
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/flutter_releases.dart
+  - packages/flutter_devkit/lib/src/cli.dart
+  commands:
+  - upgrade releases
+  tests:
+  - packages/flutter_devkit/test/flutter_releases_test.dart
+  - packages/flutter_devkit/test/flutter_releases_cli_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
-  limitations: []
+    status: partial
+    source_revision: T-008a
+    evidence:
+    - docs/project/VERIFICATION_REPORT.md#verification-report
+  limitations:
+  - The release catalog reads project-local Linux metadata. Downloaded archives, release notes, project
+    compatibility, and migration execution require separate verification.
   blockers: []
   remaining_tasks:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
-  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+  - Feed verified release and compatibility evidence into isolated upgrade planning.
+  next_action: Connect archive evidence to an upgrade plan and collect official migration guidance.
 - id: C39
   name: Code Modernization
   specification_refs:

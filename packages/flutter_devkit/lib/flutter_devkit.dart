@@ -13,6 +13,7 @@ export 'src/create_journal.dart' show CreateJournal, CreateOperation;
 export 'src/decisions.dart' show DecisionService;
 export 'src/dependency_graph.dart' show DependencyGraph;
 export 'src/features.dart' show FeatureService;
+export 'src/flutter_releases.dart' show FlutterReleaseCatalog;
 export 'src/generation.dart' show GenerationService;
 export 'src/guidance.dart' show GuidanceService;
 export 'src/handoff.dart' show HandoffService;

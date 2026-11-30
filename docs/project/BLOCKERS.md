@@ -6,3 +6,4 @@
 | BLK-02 | C18, C23, E15–E17 live verification | No live provider credentials or approved design artifacts were supplied for the baseline. | Implement local behavior and controlled contracts with verification labeled accordingly. |
 | BLK-03 | C42, E11, E13 native builds and renders | The local host is Linux. Native Apple and Windows toolchains and actual rendering evidence have not been verified. | Use supported CI hosts and deterministic source and fallback tests. |
 | BLK-04 | §96 publication | License selection and pub.dev publication require owner approval. | Prepare and inspect package artifacts and dry-run locally when applicable. |
+| BLK-05 | §96 package identity | pub.dev already lists an independently published `flutter_devkit` package at version 0.3.0. | Keep path-based activation. The public package requires an approved available name and license. |

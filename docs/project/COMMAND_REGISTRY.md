@@ -24,3 +24,4 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 
 Requested commands and flags absent from the current supported grammar remain tracked in the corresponding capability and specification.
 - `make TYPE NAME` supports explicitly configured public core-role variables through `generator_role_bindings`. The command rejects ambiguous or unavailable public imports before creating files.
+- `upgrade releases FILE --from VERSION --to VERSION [--arch ARCH]` reads an inclusive stable range from a local Linux archive JSON snapshot. Incomplete or conflicting architecture evidence returns exit 4.
