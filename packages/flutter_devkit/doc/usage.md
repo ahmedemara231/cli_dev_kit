@@ -125,9 +125,9 @@ With the project's package configuration resolved, `core discover` reports decla
 
 `core graph` and `graph --all` use configured core declarations to report resolved library dependencies. The report retains observed imports outside the indexed scope. `graph --cycles` shows strongly connected groups among indexed libraries. Dynamic dependencies and libraries without indexed declarations may require separate review.
 
-`impact AppClient` lists imports toward the symbol’s declaring library from within the configured index. Direct importers and indirect-only importers are reported separately. If more than one symbol matches, supply the qualified ID from the reported candidates, for example `impact 'package:my_app/core/client.dart#AppClient'`. Use source references, affected test selection, and runtime evidence to confirm behavior outside the library graph.
+`impact AppClient` lists imports toward the symbol’s declaring library from within the configured index. Direct and indirect-only dependents are reported separately. Both import and re-export dependencies contribute to impact. If more than one symbol matches, supply the qualified ID from the reported candidates, for example `impact 'package:my_app/core/client.dart#AppClient'`. Use source references, affected test selection, and runtime evidence to confirm behavior outside the library graph.
 
-`impact --git-diff` uses local staged, unstaged, and untracked paths with the scoped infrastructure graph, including resolved files with no public declarations. Direct and indirect-only importers exclude all changed libraries. Removed and unindexed paths appear as explicit gaps and cause exit 4. An empty Git change set returns a clean result.
+`impact --git-diff` uses local staged, unstaged, and untracked paths with the scoped infrastructure graph, including resolved files with no public declarations. Direct and indirect-only dependents exclude all changed libraries. Removed and unindexed paths appear as explicit gaps and cause exit 4. An empty Git change set returns a clean result.
 
 Both impact modes list indexed `*_test.dart` candidates under project `test/` or `integration_test/`. Include the test roots in `infrastructure_roots` to collect that evidence. Relationships indicate a changed library, a direct import, or an indirect-only import. These are candidates for later verification.
 

@@ -17,10 +17,12 @@ Map<String, Object?> declaration(
   String library,
   List<String> imports, {
   String? source,
+  List<String>? exports,
 }) => {
   'library_uri': library,
   'source': source ?? 'lib/${library.split('/').last}',
   'library_dependencies': imports,
+  if (exports != null) 'library_exports': exports,
 };
 
 Map<String, String> edge(String from, String to) => {'from': from, 'to': to};
@@ -75,6 +77,8 @@ void main() {
       edge(c, sdk),
       edge(c, external),
     ]);
+    expect(graph['export_edges'], isEmpty);
+    expect(graph['outside_scope_exports'], isEmpty);
     expect(graph['cycles'], [
       [a, b, c],
       [d, e],
@@ -103,6 +107,8 @@ void main() {
       'nodes',
       'edges',
       'outside_scope',
+      'export_edges',
+      'outside_scope_exports',
       'cycles',
     ]) {
       expect(graph[section], isEmpty);
@@ -148,6 +154,40 @@ void main() {
     );
   });
 
+  test(
+    'separates export edges and finds cycles spanning imports and exports',
+    () {
+      const a = 'package:demo/a.dart';
+      const b = 'package:demo/b.dart';
+      const external = 'package:external/helper.dart';
+      final evidence = {
+        ...report([]),
+        'library_units': [
+          declaration(b, [], exports: [external, a, a]),
+          declaration(a, [b], exports: [b]),
+        ],
+      };
+
+      final graph = DependencyGraph.fromInfrastructure(evidence);
+      expect(graph['edges'], [edge(a, b)]);
+      expect(graph['outside_scope'], isEmpty);
+      expect(graph['export_edges'], [edge(a, b), edge(b, a)]);
+      expect(graph['outside_scope_exports'], [edge(b, external)]);
+      expect(graph['cycles'], [
+        [a, b],
+      ]);
+      expect(
+        () => DependencyGraph.fromInfrastructure({
+          ...evidence,
+          'library_units': [
+            declaration(a, [], exports: ['file:///outside.dart']),
+          ],
+        }),
+        throwsFormatException,
+      );
+    },
+  );
+
   test('derives a graph from an actual resolved scoped project', () async {
     final root = Directory.systemTemp.createTempSync('devkit library graph ');
     addTearDown(() => root.deleteSync(recursive: true));
@@ -184,6 +224,10 @@ class A { B? b; Helper? helper; }
 import 'a.dart';
 class B { A? a; }
 ''');
+    write('lib/core/barrel.dart', '''
+export 'b.dart' show B;
+export '../auxiliary/helper.dart';
+''');
     write('lib/core/empty.dart', '');
     write('lib/core/private.dart', '''
 import 'b.dart';
@@ -202,6 +246,7 @@ class _Private { final B b; _Private(this.b); }
     final graph = DependencyGraph.fromInfrastructure(source);
     const a = 'package:demo/core/a.dart';
     const b = 'package:demo/core/b.dart';
+    const barrel = 'package:demo/core/barrel.dart';
     const empty = 'package:demo/core/empty.dart';
     const private = 'package:demo/core/private.dart';
     const helper = 'package:demo/auxiliary/helper.dart';
@@ -213,6 +258,7 @@ class _Private { final B b; _Private(this.b); }
         ('lib/core/a.dart', a),
         ('lib/core/a_part.dart', a),
         ('lib/core/b.dart', b),
+        ('lib/core/barrel.dart', barrel),
         ('lib/core/empty.dart', empty),
         ('lib/core/private.dart', private),
       ]),
@@ -222,6 +268,12 @@ class _Private { final B b; _Private(this.b); }
         (unit) => unit['library_uri'] == private,
       )['library_dependencies'],
       contains(b),
+    );
+    expect(
+      units.singleWhere(
+        (unit) => unit['library_uri'] == barrel,
+      )['library_exports'],
+      [helper, b],
     );
     expect(
       (source['symbols'] as List).cast<Map>().map((symbol) => symbol['id']),
@@ -238,6 +290,10 @@ class _Private { final B b; _Private(this.b); }
         'sources': ['lib/core/b.dart'],
       },
       {
+        'id': barrel,
+        'sources': ['lib/core/barrel.dart'],
+      },
+      {
         'id': empty,
         'sources': ['lib/core/empty.dart'],
       },
@@ -251,9 +307,12 @@ class _Private { final B b; _Private(this.b); }
       edge(a, 'dart:core'),
       edge(a, helper),
       edge(b, 'dart:core'),
+      edge(barrel, 'dart:core'),
       edge(empty, 'dart:core'),
       edge(private, 'dart:core'),
     ]);
+    expect(graph['export_edges'], [edge(barrel, b)]);
+    expect(graph['outside_scope_exports'], [edge(barrel, helper)]);
     expect(graph['cycles'], [
       [a, b],
     ]);

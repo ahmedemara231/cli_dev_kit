@@ -262,6 +262,36 @@ Base createHelper() => Base();
     expect(report['direct'], [node('no_symbols_importer')]);
   }, skip: gitAvailable ? false : 'Git is unavailable.');
 
+  test('traces changes through a declaration-free re-export barrel', () async {
+    createIndexedProject();
+    write('$project/lib/core/reexported.dart', 'class Reexported {}\n');
+    write('$project/lib/auxiliary/helper.dart', 'class Helper {}\n');
+    write('$project/lib/core/barrel.dart', """
+export 'reexported.dart';
+export '../auxiliary/helper.dart';
+""");
+    write('$project/lib/core/barrel_consumer.dart', """
+import 'barrel.dart';
+Reexported createExported() => Reexported();
+""");
+    commitBaseline();
+    write(
+      '$project/lib/core/reexported.dart',
+      'class Reexported { final value = 1; }\n',
+    );
+
+    final report = await impact(0);
+    expect(report['changed_libraries'], [node('reexported')]);
+    expect(report['direct'], [node('barrel')]);
+    expect(report['transitive'], [node('barrel_consumer')]);
+    expect(report['outside_scope_exports'], [
+      {
+        'from': library('barrel'),
+        'to': 'package:$packageName/auxiliary/helper.dart',
+      },
+    ]);
+  }, skip: gitAvailable ? false : 'Git is unavailable.');
+
   test('returns a clean result without a resolved package index', () async {
     write(
       '$project/devkit.yaml',

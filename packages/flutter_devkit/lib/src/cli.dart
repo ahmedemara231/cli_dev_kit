@@ -91,7 +91,7 @@ Commands
   core find SYMBOL                          Find contracts by exact symbol name
   core index ID | snapshots | diff OLD NEW  Save and compare immutable core snapshots
   core graph | graph --all | graph --cycles Inspect scoped resolved library dependencies
-  impact SYMBOL | --git-diff                Report potential direct and indirect importers
+  impact SYMBOL | --git-diff                Report potential direct and indirect dependents
   changes                                   Inspect staged, unstaged and untracked files
   transaction list | inspect ID             Inspect recorded create evidence
   transaction plan-recovery ID              Review interrupted create evidence
@@ -1525,6 +1525,7 @@ final class DevKitCli {
         'direct': [],
         'transitive': [],
         'outside_scope': [],
+        'outside_scope_exports': [],
         'test_evidence': DependencyImpact.notEvaluatedTestEvidence,
         'roots': [],
         'findings': [],

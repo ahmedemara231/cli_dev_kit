@@ -155,3 +155,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C17.4 | §§25, 29, 66 | `dependency_impact.dart`, `maintenance.dart` and `dependency_git_impact_cli_test.dart` verify worktree path mapping, reverse imports, project scoping and coverage gaps. |
 | C17.5 | §§25, 29, 58 | `dependency_impact.dart`, `dependency_impact_test.dart` and `dependency_git_impact_cli_test.dart` verify scoped test candidates, indexed coverage and relationship evidence. |
 | C17.6 | §§25, 29 | `infrastructure.dart`, `dependency_graph.dart`, `dependency_graph_test.dart` and `dependency_git_impact_cli_test.dart` verify configured resolved library and part files independently of public symbols. |
+| C17.7 | §§25, 29 | `infrastructure.dart`, `dependency_graph.dart`, `dependency_impact.dart` and scoped graph and Git CLI tests verify resolved exports and mixed-edge traversal. |

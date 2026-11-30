@@ -1049,6 +1049,11 @@ capabilities:
       evidence independently of public declaration coverage.
     specification_section: 29
     status: verified
+  - id: C17.7
+    requirement: Report resolved export edges separately and trace impact and cycles through indexed
+      export and import dependencies, including declaration-free barrels.
+    specification_section: 29
+    status: verified
   acceptance_criteria:
   - Compute resolved dependency and impact graphs with cycles, affected tests and uncertainty disclosure.
   implementation_paths:
@@ -1071,24 +1076,25 @@ capabilities:
   - packages/flutter_devkit/test/dependency_git_impact_cli_test.dart
   verification:
     status: partial
-    source_revision: T-005f
+    source_revision: T-005g
     evidence:
     - T-005b/Dependency-graph
     - T-005c/Reverse impact
     - T-005d/Git change impact
     - T-005e/Indexed test candidates
     - T-005f/Resolved library units
+    - T-005g/Resolved export edges
   limitations:
-  - Nodes require resolved source units in configured roots. Runtime dependencies, export and alternative
-    conditional edges, and equal URIs in distinct package contexts remain unresolved.
-  - Reverse import evidence is limited to indexed libraries. Test candidates cover conventional
+  - Nodes require resolved source units in configured roots. Runtime dependencies, unselected conditional
+    edges, and equal URIs in distinct package contexts remain unresolved.
+  - Reverse import and export evidence is limited to indexed libraries. Test candidates cover conventional
     paths inside configured test roots. Symbol references, complete test coverage and runtime dependencies
     require separate evidence.
   blockers: []
   remaining_tasks:
   - Add affected symbol, feature, contract, and broader test evidence. Committed changes and removed paths
     require historical graph evidence.
-  next_action: Record resolved export edges and include them in reverse impact.
+  next_action: Add resolved local file imports to the scoped graph using project-relative identities.
 - id: C18
   name: Figma Intelligence
   specification_refs:

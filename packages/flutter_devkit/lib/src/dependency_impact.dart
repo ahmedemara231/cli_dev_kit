@@ -1,6 +1,6 @@
 import 'dependency_graph.dart';
 
-/// Reports reverse library imports for indexed declarations and changed files.
+/// Reports reverse library dependencies for indexed declarations and changed files.
 final class DependencyImpact {
   static const notEvaluatedTestEvidence = {
     'status': 'not_evaluated',
@@ -38,8 +38,8 @@ final class DependencyImpact {
       'findings': graph['findings'],
       'limitations': [
         ...(graph['limitations'] as List<String>),
-        'Imports identify potential library-level impact. Symbol references and runtime callers require separate evidence.',
-        'Direct importers and indirect-only importers are reported separately. Both exclude the selected library.',
+        'Imports and re-exports identify potential library-level impact. Symbol references and runtime callers require separate evidence.',
+        'Direct and indirect-only dependents are reported separately. Both exclude the selected library.',
         _testLimit,
       ],
     };
@@ -50,6 +50,7 @@ final class DependencyImpact {
         'direct': <Object>[],
         'transitive': <Object>[],
         'outside_scope': <Object>[],
+        'outside_scope_exports': <Object>[],
         'test_evidence': notEvaluatedTestEvidence,
       };
     }
@@ -119,7 +120,7 @@ final class DependencyImpact {
       'limitations': [
         ...(graph['limitations'] as List<String>),
         'Results use current indexed source files. Removed and unindexed paths do not establish library identities.',
-        'Direct and indirect-only importers exclude all selected libraries. Affected symbols and runtime callers require separate evidence.',
+        'Direct and indirect-only dependents exclude all selected libraries. Affected symbols and runtime callers require separate evidence.',
         _testLimit,
       ],
       ..._reverseReport(graph, changedLibraries, includeChangedTests: true),
@@ -132,7 +133,10 @@ final class DependencyImpact {
     bool includeChangedTests = false,
   }) {
     final reverse = <String, Set<String>>{};
-    final edges = (graph['edges'] as List).cast<Map<String, String>>();
+    final edges = [
+      ...(graph['edges'] as List<Map<String, String>>),
+      ...(graph['export_edges'] as List<Map<String, String>>),
+    ];
     for (final edge in edges) {
       reverse.putIfAbsent(edge['to']!, () => {}).add(edge['from']!);
     }
@@ -165,6 +169,11 @@ final class DependencyImpact {
       }),
       'outside_scope': [
         for (final edge in outsideScope)
+          if (reachable.contains(edge['from'])) edge,
+      ],
+      'outside_scope_exports': [
+        for (final edge
+            in graph['outside_scope_exports'] as List<Map<String, String>>)
           if (reachable.contains(edge['from'])) edge,
       ],
     };

@@ -124,7 +124,16 @@ final class InfrastructureService {
             'source': _relative(file),
             'library_dependencies': imports,
           };
-          libraryUnits.add(unitEvidence);
+          final exports =
+              unit.libraryFragment.libraryExports
+                  .map((directive) => directive.exportedLibrary)
+                  .whereType<LibraryElement>()
+                  .map(_exportedLibraryId)
+                  .whereType<String>()
+                  .toSet()
+                  .toList()
+                ..sort();
+          libraryUnits.add({...unitEvidence, 'library_exports': exports});
           for (final declaration in _declarations(unit.libraryFragment)) {
             if (!declaration.isPublic ||
                 declaration.lookupName == null ||
@@ -173,6 +182,15 @@ final class InfrastructureService {
         'Inventory covers declared members and import dependencies. Usage, inherited members, and contract compatibility are pending.',
       ],
     };
+  }
+
+  String? _exportedLibraryId(LibraryElement library) {
+    final uri = library.uri;
+    if (uri.scheme == 'package' || uri.scheme == 'dart') return uri.toString();
+    final source = library.firstFragment.source.fullName;
+    return p.isWithin(project.path, source)
+        ? 'project:${_relative(source)}'
+        : null;
   }
 
   bool _localFileDirectives(String file, CompilationUnit unit) {

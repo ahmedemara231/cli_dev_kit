@@ -4,13 +4,17 @@ import 'project.dart';
 final class DependencyGraph {
   /// Uses resolved source units, with public symbol rows for legacy reports.
   static Map<String, Object?> fromInfrastructure(Map<String, Object?> report) {
-    final libraries = <String, ({Set<String> sources, Set<String> imports})>{};
+    final libraries =
+        <
+          String,
+          ({Set<String> sources, Set<String> imports, Set<String> exports})
+        >{};
     final hasUnits = report.containsKey('library_units');
     for (final unit in _rows(report, hasUnits ? 'library_units' : 'symbols')) {
       final id = _libraryId(unit['library_uri']);
       final library = libraries.putIfAbsent(
         id,
-        () => (sources: <String>{}, imports: <String>{}),
+        () => (sources: <String>{}, imports: <String>{}, exports: <String>{}),
       );
       library.sources.add(_relativePath(unit['source']));
       library.imports.addAll(
@@ -19,23 +23,39 @@ final class DependencyGraph {
           'library_dependencies',
         ).map(_libraryId),
       );
+      library.exports.addAll(
+        stringList(unit['library_exports'], 'library_exports').map(_libraryId),
+      );
     }
 
     final ids = libraries.keys.toList()..sort();
     final adjacency = {for (final id in ids) id: <String>{}};
     final edges = <Map<String, String>>[];
     final outsideScope = <Map<String, String>>[];
-    for (final from in ids) {
-      final targets = libraries[from]!.imports.toList()..sort();
-      for (final to in targets) {
+    final exportEdges = <Map<String, String>>[];
+    final outsideScopeExports = <Map<String, String>>[];
+
+    void recordEdges(
+      String from,
+      Set<String> targets,
+      List<Map<String, String>> indexed,
+      List<Map<String, String>> outside,
+    ) {
+      for (final to in targets.toList()..sort()) {
         final edge = {'from': from, 'to': to};
         if (adjacency.containsKey(to)) {
           adjacency[from]!.add(to);
-          edges.add(edge);
+          indexed.add(edge);
         } else {
-          outsideScope.add(edge);
+          outside.add(edge);
         }
       }
+    }
+
+    for (final from in ids) {
+      final library = libraries[from]!;
+      recordEdges(from, library.imports, edges, outsideScope);
+      recordEdges(from, library.exports, exportEdges, outsideScopeExports);
     }
 
     return {
@@ -49,6 +69,8 @@ final class DependencyGraph {
       ],
       'edges': edges,
       'outside_scope': outsideScope,
+      'export_edges': exportEdges,
+      'outside_scope_exports': outsideScopeExports,
       'cycles': _cycleGroups(adjacency),
       'findings': _rows(report, 'findings'),
       'limitations': [
@@ -56,9 +78,9 @@ final class DependencyGraph {
             ? 'Nodes and sources come from resolved units in configured infrastructure roots.'
             : 'Legacy evidence includes only resolved public declaration rows and declaring files.',
         'Library identities use the URIs from core discovery. Separate package contexts can use the same URI.',
-        'Edges represent package and Dart SDK imports recorded by core discovery. Export, conditional alternative, and runtime dependencies require separate evidence.',
+        'Import and export edges are recorded separately. Unselected conditional alternatives and runtime dependencies require separate evidence.',
         'Outside-scope targets have no indexed library node. Their outgoing dependencies are unknown.',
-        'Cycle groups are strongly connected components of the indexed graph. Unresolved and out-of-scope files may leave gaps.',
+        'Cycle groups combine resolved import and export edges. Unresolved and out-of-scope files may leave gaps.',
       ],
     };
   }
