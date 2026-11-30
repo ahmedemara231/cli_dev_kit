@@ -70,3 +70,4 @@
 - T-006c enforces lexical Dart export boundaries with separate export rule declarations.
 - T-006d evaluates direct Dart inheritance clauses through the bounded source validation pipeline.
 - T-005d adds scoped dependency impact from local Git worktree paths.
+- T-005e reports indexed test candidates separately from library impact and test execution.

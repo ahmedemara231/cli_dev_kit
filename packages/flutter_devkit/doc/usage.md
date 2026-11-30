@@ -129,6 +129,8 @@ With the project's package configuration resolved, `core discover` reports decla
 
 `impact --git-diff` uses local staged, unstaged, and untracked paths with the scoped infrastructure graph. Direct and indirect-only importers exclude all changed libraries. Removed and unindexed paths appear as explicit gaps and cause exit 4. An empty Git change set returns a clean result.
 
+Both impact modes list indexed `*_test.dart` candidates under project `test/` or `integration_test/`. Include the test roots in `infrastructure_roots` to collect that evidence. Relationships indicate a changed library, a direct import, or an indirect-only import. These are candidates for later verification.
+
 A custom generator can fill declared template variables using a public core contract. Configure an infrastructure role and add bindings for the generator:
 
 ```yaml

@@ -1525,6 +1525,7 @@ final class DevKitCli {
         'direct': [],
         'transitive': [],
         'outside_scope': [],
+        'test_evidence': DependencyImpact.notEvaluatedTestEvidence,
         'roots': [],
         'findings': [],
         'limitations': [scope],

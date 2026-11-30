@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005e, C17 (phase 4).** Report indexed affected test candidates for symbol and Git impact. Distinguish changed tests, direct and indirect test imports, and coverage gaps when tests fall outside configured roots. Verify declared paths, existing import groups and the distinction between candidates and executed tests.
+1. **T-005f, C17 (phase 4).** Include resolved configured library and part files without public declarations in graph evidence. Verify exact path mapping, normal edges, declaration-free libraries and parts, and unchanged symbol lookup and legacy report input.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

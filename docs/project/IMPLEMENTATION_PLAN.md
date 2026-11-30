@@ -127,7 +127,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-005d | C17.4, T-005c, T-006b | Report indexed library impact from local Git paths. Verify direct and indirect graph evidence, removed and unindexed changed paths, clean and unavailable Git evidence, nested worktree scoping and existing symbol lookup. Complete when CLI regressions and standard Dart gates pass. | Local verified |
 
-| T-005e | C17, T-005c, T-005d | Surface indexed test file candidates separately from the existing import groups. Verify explicit scope, conventional test paths, deterministic order, duplicate handling, coverage gaps and no execution. Complete when graph and CLI regressions pass. | Queued |
+| T-005e | C17.5, T-005c, T-005d | Surface indexed test file candidates separately from the existing import groups. Verify explicit scope, conventional test paths, deterministic order, duplicate handling, coverage gaps and no execution. Complete when graph and CLI regressions pass. | Local verified |
+
+| T-005f | C17, T-005d, T-005e | Persist scoped resolved library units separately from public symbols and consume them in the graph. Verify declaration-free files, library parts, file evidence, supplied legacy graphs and unchanged symbol and role lookup. Complete when graph, core and CLI gates pass. | Queued |
 
 | T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
 | T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |

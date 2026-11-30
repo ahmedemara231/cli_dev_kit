@@ -2,6 +2,12 @@ import 'dependency_graph.dart';
 
 /// Reports reverse library imports for indexed declarations and changed files.
 final class DependencyImpact {
+  static const notEvaluatedTestEvidence = {
+    'status': 'not_evaluated',
+    'configured_roots': <String>[],
+    'candidates': <Object>[],
+  };
+
   static Map<String, Object?> fromInfrastructure(
     Map<String, Object?> report,
     String symbol,
@@ -32,8 +38,9 @@ final class DependencyImpact {
       'findings': graph['findings'],
       'limitations': [
         ...(graph['limitations'] as List<String>),
-        'Imports identify potential library-level impact. Symbol references, affected tests, and runtime callers require separate evidence.',
+        'Imports identify potential library-level impact. Symbol references and runtime callers require separate evidence.',
         'Direct importers and indirect-only importers are reported separately. Both exclude the selected library.',
+        _testLimit,
       ],
     };
     if (candidates.length != 1) {
@@ -43,6 +50,7 @@ final class DependencyImpact {
         'direct': <Object>[],
         'transitive': <Object>[],
         'outside_scope': <Object>[],
+        'test_evidence': notEvaluatedTestEvidence,
       };
     }
 
@@ -111,16 +119,18 @@ final class DependencyImpact {
       'limitations': [
         ...(graph['limitations'] as List<String>),
         'Results use current indexed declaring files. Removed and unindexed paths do not establish library identities.',
-        'Direct and indirect-only importers exclude all selected libraries. Affected symbols, tests, and runtime callers require separate evidence.',
+        'Direct and indirect-only importers exclude all selected libraries. Affected symbols and runtime callers require separate evidence.',
+        _testLimit,
       ],
-      ..._reverseReport(graph, changedLibraries),
+      ..._reverseReport(graph, changedLibraries, includeChangedTests: true),
     };
   }
 
   static Map<String, Object?> _reverseReport(
     Map<String, Object?> graph,
-    Set<String> targets,
-  ) {
+    Set<String> targets, {
+    bool includeChangedTests = false,
+  }) {
     final reverse = <String, Set<String>>{};
     final edges = (graph['edges'] as List).cast<Map<String, String>>();
     for (final edge in edges) {
@@ -148,12 +158,69 @@ final class DependencyImpact {
         for (final node in nodes)
           if (transitive.contains(node['id'])) node,
       ],
+      'test_evidence': _testEvidence(nodes, graph['roots'] as List<String>, {
+        if (includeChangedTests) 'changed': targets,
+        'direct': direct,
+        'transitive': transitive,
+      }),
       'outside_scope': [
         for (final edge in outsideScope)
           if (reachable.contains(edge['from'])) edge,
       ],
     };
   }
+
+  static Map<String, Object?> _testEvidence(
+    List<Map<String, Object?>> nodes,
+    List<String> roots,
+    Map<String, Set<String>> groups,
+  ) {
+    final configured = roots.where(_inTestDirectory).toList();
+    final candidates =
+        <String, ({Set<String> libraries, Set<String> relationships})>{};
+    for (final group in groups.entries) {
+      for (final node in nodes) {
+        final id = node['id'] as String;
+        if (!group.value.contains(id)) continue;
+        for (final path in node['sources'] as List<String>) {
+          if (!path.endsWith('_test.dart') ||
+              !configured.any(
+                (root) => path == root || path.startsWith('$root/'),
+              )) {
+            continue;
+          }
+          final candidate = candidates.putIfAbsent(
+            path,
+            () => (libraries: <String>{}, relationships: <String>{}),
+          );
+          candidate.libraries.add(id);
+          candidate.relationships.add(group.key);
+        }
+      }
+    }
+    final paths = candidates.keys.toList()..sort();
+    return {
+      'status': configured.isEmpty ? 'not_indexed' : 'indexed_only',
+      'configured_roots': configured,
+      'candidates': [
+        for (final path in paths)
+          {
+            'path': path,
+            'libraries': candidates[path]!.libraries.toList()..sort(),
+            'relationships': candidates[path]!.relationships.toList(),
+          },
+      ],
+    };
+  }
+
+  static const _testLimit =
+      'Test candidates use indexed conventional test paths. This report does not execute tests or establish complete test coverage.';
+
+  static bool _inTestDirectory(String path) =>
+      path == 'test' ||
+      path == 'integration_test' ||
+      path.startsWith('test/') ||
+      path.startsWith('integration_test/');
 }
 
 String _requiredString(Object? value) {

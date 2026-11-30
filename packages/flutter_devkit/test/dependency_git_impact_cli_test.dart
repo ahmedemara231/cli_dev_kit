@@ -102,12 +102,12 @@ void main() {
     'libraries': [library(name)],
   };
 
-  void createIndexedProject() {
+  void createIndexedProject({bool includeTests = false}) {
     write('.gitignore', '$project/.dart_tool/\n');
     write('$project/devkit.yaml', '''
 schema_version: 1
 profile: minimal
-infrastructure_roots: [lib/core]
+infrastructure_roots: [lib/core${includeTests ? ', test' : ''}]
 ''');
     write(
       '$project/pubspec.yaml',
@@ -169,6 +169,7 @@ Future<Working> create() async => Working();
       'path_count': 3,
     });
     expect(report['roots'], ['lib/core']);
+    expect(report['test_evidence'], containsPair('status', 'not_indexed'));
     expect(report['changed_paths'], [
       indexed('base'),
       indexed('new_file'),
@@ -190,6 +191,60 @@ Future<Working> create() async => Working();
     expect(index.readAsBytesSync(), indexBefore);
   }, skip: gitAvailable ? false : 'Git is unavailable.');
 
+  test(
+    'reports affected test candidates from a configured test root',
+    () async {
+      createIndexedProject(includeTests: true);
+      write('$project/test/base_test.dart', """
+import 'package:$packageName/core/base.dart';
+Base createBase() => Base();
+""");
+      write('$project/test/screen_test.dart', """
+import 'package:$packageName/core/screen.dart';
+Object showScreen() => show();
+""");
+      write('$project/test/changed_test.dart', 'class ChangedTest {}\n');
+      write('$project/test/helper.dart', """
+import 'package:$packageName/core/base.dart';
+Base createHelper() => Base();
+""");
+      commitBaseline();
+      write('$project/lib/core/base.dart', 'class Base { final value = 1; }\n');
+      write(
+        '$project/test/changed_test.dart',
+        'class ChangedTest { final value = 2; }\n',
+      );
+
+      final report = await impact(0);
+      final evidence = report['test_evidence'] as Map;
+      expect(evidence['status'], 'indexed_only');
+      expect(evidence['configured_roots'], ['test']);
+      expect(
+        (evidence['candidates'] as List).map(
+          (entry) => {
+            'path': (entry as Map)['path'],
+            'relationships': entry['relationships'],
+          },
+        ),
+        [
+          {
+            'path': 'test/base_test.dart',
+            'relationships': ['direct'],
+          },
+          {
+            'path': 'test/changed_test.dart',
+            'relationships': ['changed'],
+          },
+          {
+            'path': 'test/screen_test.dart',
+            'relationships': ['transitive'],
+          },
+        ],
+      );
+    },
+    skip: gitAvailable ? false : 'Git is unavailable.',
+  );
+
   test('returns a clean result without a resolved package index', () async {
     write(
       '$project/devkit.yaml',
@@ -199,6 +254,7 @@ Future<Working> create() async => Working();
 
     final report = await impact(0);
     expect(report['status'], 'clean');
+    expect(report['test_evidence'], containsPair('status', 'not_evaluated'));
     expect(report['change_set'], {
       'source': 'git_worktree',
       'status': 'available',

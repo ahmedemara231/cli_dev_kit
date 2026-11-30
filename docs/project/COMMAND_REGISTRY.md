@@ -60,3 +60,4 @@ Requested commands and flags absent from the current supported grammar remain tr
 - `skill sync SOURCE [--dry-run]` reconciles a managed version. Identical installed bytes return unchanged and version conflicts are rejected.
 - `feature plan SCOPE NAME [--max-bytes N]` reports recorded requirements, effective linked decisions, pending steps and verification context.
 - `impact --git-diff` reports local changed paths, changed declaring libraries, direct and indirect importers, and incomplete graph coverage. Verified by `test/dependency_git_impact_cli_test.dart`.
+- `impact SYMBOL` and `impact --git-diff` include `test_evidence` for scoped indexed test candidates and state when no test index was available.
