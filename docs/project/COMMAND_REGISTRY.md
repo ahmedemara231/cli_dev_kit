@@ -1,0 +1,15 @@
+# Command registry
+
+Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/lib/src/cli.dart) and described in [the package usage guide](../../packages/flutter_devkit/doc/usage.md). T-000 inventories commands from those sources. Verification is pending the T-001 baseline.
+
+| Capability | Current command groups | Evidence paths |
+| --- | --- | --- |
+| C01, E03, E21, E22 | `init`, `doctor`, `status`, `config show`, `config validate` | foundation and CLI workflow tests |
+| C02, C11, E01, E02 | `profile list`, `profile inspect`, `profile import`, `generator list`, `make list`, `make TYPE NAME` | profile and generation tests |
+| E04–E06, E08 | `core discover`, `core validate`, `core find`, `core index`, `core snapshots`, `core diff` | infrastructure and core snapshot tests |
+| C03, C04, C28, E34 | `skill list`, `rule list`, `rule validate`, `validate` | guidance and CLI workflow tests |
+| C10, C26, C31, E29, E32 | `feature import`, `feature list`, `feature inspect`, `feature pending`, `feature export` | feature and handoff tests |
+| C16, E24, E25 | `api import`, `api list`, `api operations`, `api diff`, `api generate list`, `api generate form` | contract tests and Flutter smoke fixture |
+| C22, C27, C32, C36, C37, C50 | `l10n audit`, `mcp serve`, `security secrets`, `changes`, `upgrade flutter`, `workflow validate`, `workflow run` | scoped package tests |
+
+Requested commands and flags absent from the current supported grammar remain tracked in the corresponding capability and specification.

@@ -1,0 +1,3531 @@
+version: 1
+specification: MASTER_SPECIFICATION.md
+capabilities:
+- id: C01
+  name: CLI Foundation
+  specification_refs:
+  - 9
+  - 10
+  - 86
+  - 89
+  priority: P0
+  phase: 1
+  dependencies: []
+  status: partially_implemented
+  subrequirements:
+  - id: C01.1
+    requirement: Apply section 9 (CLI foundation) to CLI Foundation.
+    specification_section: 9
+    status: not_started
+  - id: C01.2
+    requirement: Apply section 10 (Project initialization and configuration) to CLI Foundation.
+    specification_section: 10
+    status: not_started
+  - id: C01.3
+    requirement: Apply section 86 (Configuration and versioning) to CLI Foundation.
+    specification_section: 86
+    status: not_started
+  - id: C01.4
+    requirement: Apply section 89 (Cross-platform requirements) to CLI Foundation.
+    specification_section: 89
+    status: not_started
+  acceptance_criteria:
+  - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
+    and cancellation.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/cli.dart
+  - packages/flutter_devkit/lib/src/project.dart
+  - packages/flutter_devkit/lib/src/build_info.dart
+  commands:
+  - init
+  - doctor
+  - status
+  - config show
+  - config validate
+  tests:
+  - packages/flutter_devkit/test/foundation_test.dart
+  - packages/flutter_devkit/test/cli_workflow_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
+    and cancellation.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C02
+  name: Custom Architecture Profiles
+  specification_refs:
+  - 11
+  - 86
+  - 92
+  priority: P0
+  phase: 1
+  dependencies:
+  - C01
+  status: partially_implemented
+  subrequirements:
+  - id: C02.1
+    requirement: Apply section 11 (Architecture profiles) to Custom Architecture Profiles.
+    specification_section: 11
+    status: not_started
+  - id: C02.2
+    requirement: Apply section 86 (Configuration and versioning) to Custom Architecture Profiles.
+    specification_section: 86
+    status: not_started
+  - id: C02.3
+    requirement: Apply section 92 (Architecture independence acceptance) to Custom Architecture Profiles.
+    specification_section: 92
+    status: not_started
+  acceptance_criteria:
+  - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
+    sources.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/profiles.dart
+  - packages/flutter_devkit/lib/src/project.dart
+  commands:
+  - profile list
+  - profile inspect
+  - profile import
+  - generator list
+  - make list
+  - make TYPE NAME
+  tests:
+  - packages/flutter_devkit/test/profiles_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
+    sources.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C03
+  name: Skill Management
+  specification_refs:
+  - 12
+  - 26
+  priority: P0
+  phase: 1
+  dependencies:
+  - C01
+  status: partially_implemented
+  subrequirements:
+  - id: C03.1
+    requirement: Apply section 12 (Skill management) to Skill Management.
+    specification_section: 12
+    status: not_started
+  - id: C03.2
+    requirement: Apply section 26 (Smart context engine) to Skill Management.
+    specification_section: 26
+    status: not_started
+  acceptance_criteria:
+  - Import, validate and synchronize versioned skills with progressive loading and trusted scripts.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/guidance.dart
+  commands:
+  - skill list
+  - rule list
+  - rule validate
+  - validate
+  tests:
+  - packages/flutter_devkit/test/guidance_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Import, validate and synchronize versioned skills with progressive loading and trusted scripts.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C04
+  name: Custom Rules
+  specification_refs:
+  - 13
+  - 55
+  priority: P0
+  phase: 1
+  dependencies:
+  - C01
+  status: partially_implemented
+  subrequirements:
+  - id: C04.1
+    requirement: Apply section 13 (Rules engine) to Custom Rules.
+    specification_section: 13
+    status: not_started
+  - id: C04.2
+    requirement: Apply section 55 (Architecture validation) to Custom Rules.
+    specification_section: 55
+    status: not_started
+  acceptance_criteria:
+  - Enforce versioned scoped deterministic, semantic, behavioral and manual rules with evidence.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/guidance.dart
+  commands:
+  - skill list
+  - rule list
+  - rule validate
+  - validate
+  tests:
+  - packages/flutter_devkit/test/guidance_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Enforce versioned scoped deterministic, semantic, behavioral and manual rules with evidence.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C05
+  name: Architecture Discovery
+  specification_refs:
+  - 24
+  - 25
+  - 92
+  priority: P0
+  phase: 2
+  dependencies:
+  - E04
+  status: not_started
+  subrequirements:
+  - id: C05.1
+    requirement: Apply section 24 (Architecture discovery) to Architecture Discovery.
+    specification_section: 24
+    status: not_started
+  - id: C05.2
+    requirement: Apply section 25 (Project intelligence and indexing) to Architecture Discovery.
+    specification_section: 25
+    status: not_started
+  - id: C05.3
+    requirement: Apply section 92 (Architecture independence acceptance) to Architecture Discovery.
+    specification_section: 92
+    status: not_started
+  acceptance_criteria:
+  - Reports separate discovered patterns, interpretation, debt and reviewed architecture rules.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Reports separate discovered patterns, interpretation, debt and reviewed architecture rules.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C06
+  name: Architecture Decision Records
+  specification_refs:
+  - 61
+  - 87
+  priority: P1
+  phase: 5
+  dependencies:
+  - C01
+  status: not_started
+  subrequirements:
+  - id: C06.1
+    requirement: Apply section 61 (Architecture decision records) to Architecture Decision Records.
+    specification_section: 61
+    status: not_started
+  - id: C06.2
+    requirement: Apply section 87 (Sources of truth and conflicts) to Architecture Decision Records.
+    specification_section: 87
+    status: not_started
+  acceptance_criteria:
+  - Persist and query decisions with lifecycle, provenance, supersession and reference links.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Persist and query decisions with lifecycle, provenance, supersession and reference links.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C07
+  name: Architecture Versioning and Migration
+  specification_refs:
+  - 74
+  - 86
+  priority: P1
+  phase: 8
+  dependencies:
+  - C02
+  - C06
+  status: not_started
+  subrequirements:
+  - id: C07.1
+    requirement: Apply section 74 (Architecture and ecosystem migration) to Architecture Versioning and Migration.
+    specification_section: 74
+    status: not_started
+  - id: C07.2
+    requirement: Apply section 86 (Configuration and versioning) to Architecture Versioning and Migration.
+    specification_section: 86
+    status: not_started
+  acceptance_criteria:
+  - Compare and safely migrate approved versioned architecture resources.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Compare and safely migrate approved versioned architecture resources.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C08
+  name: Custom Feature Types
+  specification_refs:
+  - 19
+  - 21
+  priority: P0
+  phase: 2
+  dependencies:
+  - C02
+  - E02
+  status: not_started
+  subrequirements:
+  - id: C08.1
+    requirement: Apply section 19 (Custom generator registry) to Custom Feature Types.
+    specification_section: 19
+    status: not_started
+  - id: C08.2
+    requirement: Apply section 21 (Custom feature types) to Custom Feature Types.
+    specification_section: 21
+    status: not_started
+  acceptance_criteria:
+  - Resolve registered custom feature types with selected workflow, wizard, skills and templates.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Resolve registered custom feature types with selected workflow, wizard, skills and templates.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C09
+  name: Interactive Feature Wizards
+  specification_refs:
+  - 22
+  - 23
+  priority: P0
+  phase: 2
+  dependencies:
+  - C08
+  - C10
+  status: not_started
+  subrequirements:
+  - id: C09.1
+    requirement: Apply section 22 (Interactive feature wizards) to Interactive Feature Wizards.
+    specification_section: 22
+    status: not_started
+  - id: C09.2
+    requirement: Apply section 23 (Feature specifications) to Interactive Feature Wizards.
+    specification_section: 23
+    status: not_started
+  acceptance_criteria:
+  - Run conditional, resumable or noninteractive wizards with validated answers and pre-apply review.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Run conditional, resumable or noninteractive wizards with validated answers and pre-apply review.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C10
+  name: Feature Specifications
+  specification_refs:
+  - 23
+  - 86
+  priority: P0
+  phase: 2
+  dependencies:
+  - C01
+  status: partially_implemented
+  subrequirements:
+  - id: C10.1
+    requirement: Apply section 23 (Feature specifications) to Feature Specifications.
+    specification_section: 23
+    status: not_started
+  - id: C10.2
+    requirement: Apply section 86 (Configuration and versioning) to Feature Specifications.
+    specification_section: 86
+    status: not_started
+  acceptance_criteria:
+  - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/features.dart
+  commands:
+  - feature import
+  - feature list
+  - feature inspect
+  - feature pending
+  - feature export
+  tests:
+  - packages/flutter_devkit/test/features_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C11
+  name: Code Generation
+  specification_refs:
+  - 17
+  - 18
+  - 19
+  - 20
+  priority: P0
+  phase: 2
+  dependencies:
+  - C02
+  - E01
+  - E02
+  status: partially_implemented
+  subrequirements:
+  - id: C11.1
+    requirement: Apply section 17 (Core-first generation and implementation) to Code Generation.
+    specification_section: 17
+    status: not_started
+  - id: C11.2
+    requirement: Apply section 18 (Basic code generation) to Code Generation.
+    specification_section: 18
+    status: not_started
+  - id: C11.3
+    requirement: Apply section 19 (Custom generator registry) to Code Generation.
+    specification_section: 19
+    status: not_started
+  - id: C11.4
+    requirement: Apply section 20 (Template engine and extraction) to Code Generation.
+    specification_section: 20
+    status: not_started
+  acceptance_criteria:
+  - Generate profile-compatible code with resolved roles, imports, conflict checks and verification.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/generation.dart
+  - packages/flutter_devkit/lib/src/changes.dart
+  commands:
+  - profile list
+  - profile inspect
+  - profile import
+  - generator list
+  - make list
+  - make TYPE NAME
+  tests:
+  - packages/flutter_devkit/test/generation_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Generate profile-compatible code with resolved roles, imports, conflict checks and verification.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C12
+  name: Template Extraction and Builder
+  specification_refs:
+  - 20
+  - 49
+  priority: P0
+  phase: 2
+  dependencies:
+  - C11
+  status: not_started
+  subrequirements:
+  - id: C12.1
+    requirement: Apply section 20 (Template engine and extraction) to Template Extraction and Builder.
+    specification_section: 20
+    status: not_started
+  - id: C12.2
+    requirement: Apply section 49 (Mandatory fallback matrix) to Template Extraction and Builder.
+    specification_section: 49
+    status: not_started
+  acceptance_criteria:
+  - Extract safe parameterized templates with guided variables and reproducible golden outputs.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Extract safe parameterized templates with guided variables and reproducible golden outputs.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C13
+  name: Project Intelligence
+  specification_refs:
+  - 25
+  - 29
+  priority: P1
+  phase: 4
+  dependencies:
+  - E04
+  status: not_started
+  subrequirements:
+  - id: C13.1
+    requirement: Apply section 25 (Project intelligence and indexing) to Project Intelligence.
+    specification_section: 25
+    status: not_started
+  - id: C13.2
+    requirement: Apply section 29 (Impact analysis and dependency graph) to Project Intelligence.
+    specification_section: 29
+    status: not_started
+  acceptance_criteria:
+  - Incrementally index resolved project entities with staleness, provenance and query support.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Incrementally index resolved project entities with staleness, provenance and query support.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C14
+  name: Smart Context
+  specification_refs:
+  - 26
+  - 53
+  priority: P1
+  phase: 4
+  dependencies:
+  - C10
+  - C13
+  - C03
+  status: partially_implemented
+  subrequirements:
+  - id: C14.1
+    requirement: Apply section 26 (Smart context engine) to Smart Context.
+    specification_section: 26
+    status: not_started
+  - id: C14.2
+    requirement: Apply section 53 (Handoff and deferred tasks) to Smart Context.
+    specification_section: 53
+    status: not_started
+  acceptance_criteria:
+  - Build bounded redacted context with resource manifest, provenance, budgets and preserved mandatory rules.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/handoff.dart
+  commands: []
+  tests:
+  - packages/flutter_devkit/test/handoff_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Build bounded redacted context with resource manifest, provenance, budgets and preserved mandatory rules.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C15
+  name: Token Optimization
+  specification_refs:
+  - 26
+  - 27
+  priority: P1
+  phase: 4
+  dependencies:
+  - C14
+  status: partially_implemented
+  subrequirements:
+  - id: C15.1
+    requirement: Apply section 26 (Smart context engine) to Token Optimization.
+    specification_section: 26
+    status: not_started
+  - id: C15.2
+    requirement: Apply section 27 (Token optimization) to Token Optimization.
+    specification_section: 27
+    status: not_started
+  acceptance_criteria:
+  - Report measured, estimated or unavailable usage and optimize by selection, deduplication and valid caching.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/handoff.dart
+  commands: []
+  tests:
+  - packages/flutter_devkit/test/handoff_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Report measured, estimated or unavailable usage and optimize by selection, deduplication and valid caching.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C16
+  name: API Contract Intelligence
+  specification_refs:
+  - 28
+  - 90
+  priority: P0
+  phase: 3
+  dependencies:
+  - C01
+  status: partially_implemented
+  subrequirements:
+  - id: C16.1
+    requirement: Apply section 28 (API contract intelligence) to API Contract Intelligence.
+    specification_section: 28
+    status: not_started
+  - id: C16.2
+    requirement: Apply section 90 (Mandatory end-to-end experiences) to API Contract Intelligence.
+    specification_section: 90
+    status: not_started
+  acceptance_criteria:
+  - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility and generate
+    supported models.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/contracts.dart
+  - packages/flutter_devkit/lib/src/contract_catalog.dart
+  commands:
+  - api import
+  - api list
+  - api operations
+  - api diff
+  - api generate list
+  - api generate form
+  tests:
+  - packages/flutter_devkit/test/contracts_test.dart
+  - packages/flutter_devkit/test/contract_catalog_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility and generate
+    supported models.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C17
+  name: Impact Analysis and Dependency Graph
+  specification_refs:
+  - 29
+  - 65
+  priority: P1
+  phase: 4
+  dependencies:
+  - C13
+  status: not_started
+  subrequirements:
+  - id: C17.1
+    requirement: Apply section 29 (Impact analysis and dependency graph) to Impact Analysis and Dependency Graph.
+    specification_section: 29
+    status: not_started
+  - id: C17.2
+    requirement: Apply section 65 (Safe refactoring) to Impact Analysis and Dependency Graph.
+    specification_section: 65
+    status: not_started
+  acceptance_criteria:
+  - Compute resolved dependency and impact graphs with cycles, affected tests and uncertainty disclosure.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Compute resolved dependency and impact graphs with cycles, affected tests and uncertainty disclosure.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C18
+  name: Figma Intelligence
+  specification_refs:
+  - 33
+  - 50
+  - 56
+  priority: P1
+  phase: 7
+  dependencies:
+  - C19
+  - E22
+  status: not_started
+  subrequirements:
+  - id: C18.1
+    requirement: Apply section 33 (Figma integration) to Figma Intelligence.
+    specification_section: 33
+    status: not_started
+  - id: C18.2
+    requirement: Apply section 50 (Capability negotiation) to Figma Intelligence.
+    specification_section: 50
+    status: not_started
+  - id: C18.3
+    requirement: Apply section 56 (AI visual validation) to Figma Intelligence.
+    specification_section: 56
+    status: not_started
+  acceptance_criteria:
+  - Sync selected authorized Figma nodes and preserve manual, cached and no-design paths.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers:
+  - BLK-02
+  remaining_tasks:
+  - Sync selected authorized Figma nodes and preserve manual, cached and no-design paths.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C19
+  name: Design System Registry
+  specification_refs:
+  - 30
+  - 31
+  priority: P1
+  phase: 4
+  dependencies:
+  - E04
+  - E05
+  status: not_started
+  subrequirements:
+  - id: C19.1
+    requirement: Apply section 30 (Design system intelligence) to Design System Registry.
+    specification_section: 30
+    status: not_started
+  - id: C19.2
+    requirement: Apply section 31 (Extensible design languages) to Design System Registry.
+    specification_section: 31
+    status: not_started
+  acceptance_criteria:
+  - Discover reusable components and tokens with signatures, ownership, conventions and evidence.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Discover reusable components and tokens with signatures, ownership, conventions and evidence.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C20
+  name: Component Catalog
+  specification_refs:
+  - 37
+  - 56
+  priority: P1
+  phase: 7
+  dependencies:
+  - C19
+  status: not_started
+  subrequirements:
+  - id: C20.1
+    requirement: Apply section 37 (Component catalog and preview) to Component Catalog.
+    specification_section: 37
+    status: not_started
+  - id: C20.2
+    requirement: Apply section 56 (AI visual validation) to Component Catalog.
+    specification_section: 56
+    status: not_started
+  acceptance_criteria:
+  - Preview reusable components through an isolated development harness and relevant render variants.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Preview reusable components through an isolated development harness and relevant render variants.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C21
+  name: Mock Data and Feature Preview
+  specification_refs:
+  - 37
+  - 38
+  - 49
+  priority: P0
+  phase: 3
+  dependencies:
+  - C16
+  status: not_started
+  subrequirements:
+  - id: C21.1
+    requirement: Apply section 37 (Component catalog and preview) to Mock Data and Feature Preview.
+    specification_section: 37
+    status: not_started
+  - id: C21.2
+    requirement: Apply section 38 (Mock data) to Mock Data and Feature Preview.
+    specification_section: 38
+    status: not_started
+  - id: C21.3
+    requirement: Apply section 49 (Mandatory fallback matrix) to Mock Data and Feature Preview.
+    specification_section: 49
+    status: not_started
+  acceptance_criteria:
+  - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C22
+  name: Localization
+  specification_refs:
+  - 39
+  - 49
+  priority: P1
+  phase: 5
+  dependencies:
+  - C01
+  status: partially_implemented
+  subrequirements:
+  - id: C22.1
+    requirement: Apply section 39 (Localization) to Localization.
+    specification_section: 39
+    status: not_started
+  - id: C22.2
+    requirement: Apply section 49 (Mandatory fallback matrix) to Localization.
+    specification_section: 49
+    status: not_started
+  acceptance_criteria:
+  - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/localization.dart
+  commands:
+  - l10n audit
+  - mcp serve
+  - security secrets
+  - changes
+  - upgrade flutter
+  - workflow validate
+  - workflow run
+  tests:
+  - packages/flutter_devkit/test/localization_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C23
+  name: AI Agent Integration
+  specification_refs:
+  - 40
+  - 41
+  - 42
+  - 43
+  priority: P1
+  phase: 6
+  dependencies:
+  - E14
+  - E19
+  status: not_started
+  subrequirements:
+  - id: C23.1
+    requirement: Apply section 40 (Hybrid AI architecture) to AI Agent Integration.
+    specification_section: 40
+    status: not_started
+  - id: C23.2
+    requirement: Apply section 41 (AI integrations) to AI Agent Integration.
+    specification_section: 41
+    status: not_started
+  - id: C23.3
+    requirement: Apply section 42 (AI interfaces) to AI Agent Integration.
+    specification_section: 42
+    status: not_started
+  - id: C23.4
+    requirement: Apply section 43 (AI setup and model routing) to AI Agent Integration.
+    specification_section: 43
+    status: not_started
+  acceptance_criteria:
+  - Integrate optional verified local, remote and manual adapters with explicit capabilities and real auth reporting.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers:
+  - BLK-02
+  remaining_tasks:
+  - Integrate optional verified local, remote and manual adapters with explicit capabilities and real auth reporting.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C24
+  name: Agent Orchestration
+  specification_refs:
+  - 46
+  - 79
+  priority: P1
+  phase: 6
+  dependencies:
+  - E20
+  - C50
+  status: not_started
+  subrequirements:
+  - id: C24.1
+    requirement: Apply section 46 (AI orchestration engine (product feature)) to Agent Orchestration.
+    specification_section: 46
+    status: not_started
+  - id: C24.2
+    requirement: Apply section 79 (Custom workflow engine) to Agent Orchestration.
+    specification_section: 79
+    status: not_started
+  acceptance_criteria:
+  - Execute dependency-aware agent tasks with bounded repairs, budgets, approval and resume.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Execute dependency-aware agent tasks with bounded repairs, budgets, approval and resume.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C25
+  name: Agent Guardrails
+  specification_refs:
+  - 45
+  - 57
+  - 62
+  - 88
+  priority: P1
+  phase: 5
+  dependencies:
+  - C32
+  status: partially_implemented
+  subrequirements:
+  - id: C25.1
+    requirement: Apply section 45 (Controlled action execution) to Agent Guardrails.
+    specification_section: 45
+    status: not_started
+  - id: C25.2
+    requirement: Apply section 57 (Guardrails) to Agent Guardrails.
+    specification_section: 57
+    status: not_started
+  - id: C25.3
+    requirement: Apply section 62 (Security and privacy) to Agent Guardrails.
+    specification_section: 62
+    status: not_started
+  - id: C25.4
+    requirement: Apply section 88 (File safety and transactions) to Agent Guardrails.
+    specification_section: 88
+    status: not_started
+  acceptance_criteria:
+  - Enforce scoped permissions and approval checks before edits with attributable post-diff evidence.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/changes.dart
+  - packages/flutter_devkit/lib/src/project.dart
+  - packages/flutter_devkit/lib/src/security.dart
+  commands: []
+  tests:
+  - packages/flutter_devkit/test/security_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Enforce scoped permissions and approval checks before edits with attributable post-diff evidence.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C26
+  name: Agent Sessions and Handoffs
+  specification_refs:
+  - 46
+  - 53
+  priority: P1
+  phase: 6
+  dependencies:
+  - C14
+  - E32
+  status: partially_implemented
+  subrequirements:
+  - id: C26.1
+    requirement: Apply section 46 (AI orchestration engine (product feature)) to Agent Sessions and Handoffs.
+    specification_section: 46
+    status: not_started
+  - id: C26.2
+    requirement: Apply section 53 (Handoff and deferred tasks) to Agent Sessions and Handoffs.
+    specification_section: 53
+    status: not_started
+  acceptance_criteria:
+  - Persist portable task state, requirements, context and fingerprints independent of provider sessions.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/handoff.dart
+  - packages/flutter_devkit/lib/src/features.dart
+  commands:
+  - feature import
+  - feature list
+  - feature inspect
+  - feature pending
+  - feature export
+  tests:
+  - packages/flutter_devkit/test/handoff_test.dart
+  - packages/flutter_devkit/test/features_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Persist portable task state, requirements, context and fingerprints independent of provider sessions.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C27
+  name: MCP Server
+  specification_refs:
+  - 80
+  - 81
+  priority: P1
+  phase: 10
+  dependencies:
+  - C01
+  - C25
+  status: partially_implemented
+  subrequirements:
+  - id: C27.1
+    requirement: Apply section 80 (DevKit MCP server) to MCP Server.
+    specification_section: 80
+    status: not_started
+  - id: C27.2
+    requirement: Apply section 81 (Plugin and extension SDK) to MCP Server.
+    specification_section: 81
+    status: not_started
+  acceptance_criteria:
+  - Expose verified protocol capabilities through shared scoped services with safe policy enforcement.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/mcp.dart
+  commands:
+  - l10n audit
+  - mcp serve
+  - security secrets
+  - changes
+  - upgrade flutter
+  - workflow validate
+  - workflow run
+  tests:
+  - packages/flutter_devkit/test/mcp_test.dart
+  - packages/flutter_devkit/test/mcp_cli_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Expose verified protocol capabilities through shared scoped services with safe policy enforcement.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C28
+  name: Architecture Validation
+  specification_refs:
+  - 13
+  - 55
+  - 56
+  priority: P1
+  phase: 5
+  dependencies:
+  - C04
+  - E05
+  status: partially_implemented
+  subrequirements:
+  - id: C28.1
+    requirement: Apply section 13 (Rules engine) to Architecture Validation.
+    specification_section: 13
+    status: not_started
+  - id: C28.2
+    requirement: Apply section 55 (Architecture validation) to Architecture Validation.
+    specification_section: 55
+    status: not_started
+  - id: C28.3
+    requirement: Apply section 56 (AI visual validation) to Architecture Validation.
+    specification_section: 56
+    status: not_started
+  acceptance_criteria:
+  - Report tiered rule evidence without treating missing mandatory semantic, behavioral or manual checks as passes.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/guidance.dart
+  - packages/flutter_devkit/lib/src/cli.dart
+  commands:
+  - skill list
+  - rule list
+  - rule validate
+  - validate
+  tests:
+  - packages/flutter_devkit/test/guidance_test.dart
+  - packages/flutter_devkit/test/cli_workflow_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Report tiered rule evidence without treating missing mandatory semantic, behavioral or manual checks as passes.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C29
+  name: Testing Intelligence
+  specification_refs:
+  - 58
+  - 90
+  - 91
+  priority: P1
+  phase: 5
+  dependencies:
+  - C10
+  - C16
+  status: not_started
+  subrequirements:
+  - id: C29.1
+    requirement: Apply section 58 (Testing intelligence) to Testing Intelligence.
+    specification_section: 58
+    status: not_started
+  - id: C29.2
+    requirement: Apply section 90 (Mandatory end-to-end experiences) to Testing Intelligence.
+    specification_section: 90
+    status: not_started
+  - id: C29.3
+    requirement: Apply section 91 (Test strategy for DevKit) to Testing Intelligence.
+    specification_section: 91
+    status: not_started
+  acceptance_criteria:
+  - Generate meaningful contract and behavioral tests, select affected tests and disclose limits.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Generate meaningful contract and behavioral tests, select affected tests and disclose limits.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C30
+  name: Definition of Done
+  specification_refs:
+  - 59
+  - 60
+  priority: P1
+  phase: 5
+  dependencies:
+  - C28
+  - C29
+  status: not_started
+  subrequirements:
+  - id: C30.1
+    requirement: Apply section 59 (Definition of Done) to Definition of Done.
+    specification_section: 59
+    status: not_started
+  - id: C30.2
+    requirement: Apply section 60 (Feature lifecycle) to Definition of Done.
+    specification_section: 60
+    status: not_started
+  acceptance_criteria:
+  - Require current fingerprinted evidence and approved acceptance before completion.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Require current fingerprinted evidence and approved acceptance before completion.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C31
+  name: Feature Lifecycle
+  specification_refs:
+  - 51
+  - 53
+  - 60
+  priority: P1
+  phase: 5
+  dependencies:
+  - C10
+  status: partially_implemented
+  subrequirements:
+  - id: C31.1
+    requirement: Apply section 51 (Progressive implementation) to Feature Lifecycle.
+    specification_section: 51
+    status: not_started
+  - id: C31.2
+    requirement: Apply section 53 (Handoff and deferred tasks) to Feature Lifecycle.
+    specification_section: 53
+    status: not_started
+  - id: C31.3
+    requirement: Apply section 60 (Feature lifecycle) to Feature Lifecycle.
+    specification_section: 60
+    status: not_started
+  acceptance_criteria:
+  - Track independent lifecycle dimensions, status, reopen and maintenance across sessions.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/features.dart
+  commands:
+  - feature import
+  - feature list
+  - feature inspect
+  - feature pending
+  - feature export
+  tests:
+  - packages/flutter_devkit/test/features_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Track independent lifecycle dimensions, status, reopen and maintenance across sessions.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C32
+  name: Security and Privacy
+  specification_refs:
+  - 5
+  - 57
+  - 62
+  - 88
+  priority: P0
+  phase: 1
+  dependencies:
+  - C01
+  status: partially_implemented
+  subrequirements:
+  - id: C32.1
+    requirement: Apply section 5 (Public product and private architecture separation) to Security and Privacy.
+    specification_section: 5
+    status: not_started
+  - id: C32.2
+    requirement: Apply section 57 (Guardrails) to Security and Privacy.
+    specification_section: 57
+    status: not_started
+  - id: C32.3
+    requirement: Apply section 62 (Security and privacy) to Security and Privacy.
+    specification_section: 62
+    status: not_started
+  - id: C32.4
+    requirement: Apply section 88 (File safety and transactions) to Security and Privacy.
+    specification_section: 88
+    status: not_started
+  acceptance_criteria:
+  - Protect local trust boundaries, redact secrets and verify hostile inputs, paths, symlinks and output handling.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/security.dart
+  - packages/flutter_devkit/lib/src/changes.dart
+  commands:
+  - l10n audit
+  - mcp serve
+  - security secrets
+  - changes
+  - upgrade flutter
+  - workflow validate
+  - workflow run
+  tests:
+  - packages/flutter_devkit/test/security_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Protect local trust boundaries, redact secrets and verify hostile inputs, paths, symlinks and output handling.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C33
+  name: Performance Intelligence
+  specification_refs:
+  - 32
+  - 63
+  priority: P1
+  phase: 9
+  dependencies:
+  - C13
+  status: not_started
+  subrequirements:
+  - id: C33.1
+    requirement: Apply section 32 (Liquid Glass support) to Performance Intelligence.
+    specification_section: 32
+    status: not_started
+  - id: C33.2
+    requirement: Apply section 63 (Performance intelligence) to Performance Intelligence.
+    specification_section: 63
+    status: not_started
+  acceptance_criteria:
+  - Separate static performance candidates from measured traces and verified findings.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Separate static performance candidates from measured traces and verified findings.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C34
+  name: Project Health and Technical Debt
+  specification_refs:
+  - 64
+  priority: P1
+  phase: 9
+  dependencies:
+  - C28
+  - C29
+  status: not_started
+  subrequirements:
+  - id: C34.1
+    requirement: Apply section 64 (Project health and technical debt) to Project Health and Technical Debt.
+    specification_section: 64
+    status: not_started
+  acceptance_criteria:
+  - Prioritize evidenced health and debt findings with unknown dimensions visible.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Prioritize evidenced health and debt findings with unknown dimensions visible.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C35
+  name: Safe Refactoring
+  specification_refs:
+  - 29
+  - 65
+  - 88
+  priority: P1
+  phase: 9
+  dependencies:
+  - C17
+  - C25
+  status: not_started
+  subrequirements:
+  - id: C35.1
+    requirement: Apply section 29 (Impact analysis and dependency graph) to Safe Refactoring.
+    specification_section: 29
+    status: not_started
+  - id: C35.2
+    requirement: Apply section 65 (Safe refactoring) to Safe Refactoring.
+    specification_section: 65
+    status: not_started
+  - id: C35.3
+    requirement: Apply section 88 (File safety and transactions) to Safe Refactoring.
+    specification_section: 88
+    status: not_started
+  acceptance_criteria:
+  - Plan and verify semantic refactors with conflict-aware scoped recovery.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Plan and verify semantic refactors with conflict-aware scoped recovery.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C36
+  name: Git and Change Management
+  specification_refs:
+  - 66
+  - 88
+  - 90
+  priority: P0
+  phase: 1
+  dependencies:
+  - C01
+  status: partially_implemented
+  subrequirements:
+  - id: C36.1
+    requirement: Apply section 66 (Git and change management) to Git and Change Management.
+    specification_section: 66
+    status: not_started
+  - id: C36.2
+    requirement: Apply section 88 (File safety and transactions) to Git and Change Management.
+    specification_section: 88
+    status: not_started
+  - id: C36.3
+    requirement: Apply section 90 (Mandatory end-to-end experiences) to Git and Change Management.
+    specification_section: 90
+    status: not_started
+  acceptance_criteria:
+  - Track staged, unstaged and untracked work and recover only operation-owned changes.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/maintenance.dart
+  - packages/flutter_devkit/lib/src/changes.dart
+  commands:
+  - l10n audit
+  - mcp serve
+  - security secrets
+  - changes
+  - upgrade flutter
+  - workflow validate
+  - workflow run
+  tests:
+  - packages/flutter_devkit/test/maintenance_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Track staged, unstaged and untracked work and recover only operation-owned changes.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C37
+  name: Flutter SDK Upgrade
+  specification_refs:
+  - 67
+  - 70
+  priority: P1
+  phase: 8
+  dependencies:
+  - C38
+  - C40
+  - C43
+  status: partially_implemented
+  subrequirements:
+  - id: C37.1
+    requirement: Apply section 67 (Flutter SDK upgrade) to Flutter SDK Upgrade.
+    specification_section: 67
+    status: not_started
+  - id: C37.2
+    requirement: Apply section 70 (Migration execution workflow) to Flutter SDK Upgrade.
+    specification_section: 70
+    status: not_started
+  acceptance_criteria:
+  - Plan and execute authorized project-pinned Flutter upgrades across supported targets with actual verification.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/maintenance.dart
+  commands:
+  - l10n audit
+  - mcp serve
+  - security secrets
+  - changes
+  - upgrade flutter
+  - workflow validate
+  - workflow run
+  tests:
+  - packages/flutter_devkit/test/maintenance_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Plan and execute authorized project-pinned Flutter upgrades across supported targets with actual verification.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C38
+  name: Release Intelligence
+  specification_refs:
+  - 68
+  priority: P1
+  phase: 8
+  dependencies:
+  - C01
+  status: not_started
+  subrequirements:
+  - id: C38.1
+    requirement: Apply section 68 (Release intelligence) to Release Intelligence.
+    specification_section: 68
+    status: not_started
+  acceptance_criteria:
+  - Resolve relevant intervening releases from official sources with provenance and offline behavior.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Resolve relevant intervening releases from official sources with provenance and offline behavior.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C39
+  name: Code Modernization
+  specification_refs:
+  - 69
+  - 71
+  priority: P1
+  phase: 8
+  dependencies:
+  - C38
+  - C43
+  status: not_started
+  subrequirements:
+  - id: C39.1
+    requirement: Apply section 69 (SDK upgrade modes) to Code Modernization.
+    specification_section: 69
+    status: not_started
+  - id: C39.2
+    requirement: Apply section 71 (Code modernization) to Code Modernization.
+    specification_section: 71
+    status: not_started
+  acceptance_criteria:
+  - Propose and apply tested compatible modernization while preserving behavior and public contracts.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Propose and apply tested compatible modernization while preserving behavior and public contracts.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C40
+  name: SDK Upgrade Modes
+  specification_refs:
+  - 69
+  - 70
+  priority: P1
+  phase: 8
+  dependencies:
+  - C38
+  status: partially_implemented
+  subrequirements:
+  - id: C40.1
+    requirement: Apply section 69 (SDK upgrade modes) to SDK Upgrade Modes.
+    specification_section: 69
+    status: not_started
+  - id: C40.2
+    requirement: Apply section 70 (Migration execution workflow) to SDK Upgrade Modes.
+    specification_section: 70
+    status: not_started
+  acceptance_criteria:
+  - Apply safe, modernize and full policies to actual candidate selection and review.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/maintenance.dart
+  commands: []
+  tests:
+  - packages/flutter_devkit/test/maintenance_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Apply safe, modernize and full policies to actual candidate selection and review.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C41
+  name: Dependency Upgrade
+  specification_refs:
+  - 72
+  priority: P1
+  phase: 8
+  dependencies:
+  - C38
+  - C43
+  status: not_started
+  subrequirements:
+  - id: C41.1
+    requirement: Apply section 72 (Dependency upgrades) to Dependency Upgrade.
+    specification_section: 72
+    status: not_started
+  acceptance_criteria:
+  - Resolve selective dependency upgrades and verify compatibility and regression effects.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Resolve selective dependency upgrades and verify compatibility and regression effects.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C42
+  name: Native Platform Migration
+  specification_refs:
+  - 73
+  priority: P1
+  phase: 8
+  dependencies:
+  - C37
+  - C43
+  status: not_started
+  subrequirements:
+  - id: C42.1
+    requirement: Apply section 73 (Native platform migration) to Native Platform Migration.
+    specification_section: 73
+    status: not_started
+  acceptance_criteria:
+  - Migrate enabled platform configs without losing custom settings, and verify only on available toolchains.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers:
+  - BLK-03
+  remaining_tasks:
+  - Migrate enabled platform configs without losing custom settings, and verify only on available toolchains.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C43
+  name: Migration Verification and Recovery
+  specification_refs:
+  - 70
+  - 75
+  - 88
+  priority: P1
+  phase: 8
+  dependencies:
+  - C36
+  - C25
+  status: not_started
+  subrequirements:
+  - id: C43.1
+    requirement: Apply section 70 (Migration execution workflow) to Migration Verification and Recovery.
+    specification_section: 70
+    status: not_started
+  - id: C43.2
+    requirement: Apply section 75 (Migration safety and recovery) to Migration Verification and Recovery.
+    specification_section: 75
+    status: not_started
+  - id: C43.3
+    requirement: Apply section 88 (File safety and transactions) to Migration Verification and Recovery.
+    specification_section: 88
+    status: not_started
+  acceptance_criteria:
+  - Persist evidence and recover authorized migration steps with interruption and later-edit conflict tests.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Persist evidence and recover authorized migration steps with interruption and later-edit conflict tests.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C44
+  name: Profile and Template Modernization
+  specification_refs:
+  - 74
+  - 85
+  - 86
+  priority: P1
+  phase: 8
+  dependencies:
+  - C07
+  - C38
+  status: not_started
+  subrequirements:
+  - id: C44.1
+    requirement: Apply section 74 (Architecture and ecosystem migration) to Profile and Template Modernization.
+    specification_section: 74
+    status: not_started
+  - id: C44.2
+    requirement: Apply section 85 (SDK Migration Skill) to Profile and Template Modernization.
+    specification_section: 85
+    status: not_started
+  - id: C44.3
+    requirement: Apply section 86 (Configuration and versioning) to Profile and Template Modernization.
+    specification_section: 86
+    status: not_started
+  acceptance_criteria:
+  - Audit and migrate approved profile, skill, base and template versions compatibly.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Audit and migrate approved profile, skill, base and template versions compatibly.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C45
+  name: Project Bootstrap
+  specification_refs:
+  - 77
+  - 90
+  priority: P1
+  phase: 9
+  dependencies:
+  - C02
+  - C11
+  status: not_started
+  subrequirements:
+  - id: C45.1
+    requirement: Apply section 77 (Project bootstrap) to Project Bootstrap.
+    specification_section: 77
+    status: not_started
+  - id: C45.2
+    requirement: Apply section 90 (Mandatory end-to-end experiences) to Project Bootstrap.
+    specification_section: 90
+    status: not_started
+  acceptance_criteria:
+  - Bootstrap independently authored or authorized pinned bases safely and validate generated targets.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Bootstrap independently authored or authorized pinned bases safely and validate generated targets.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C46
+  name: Service and Integration Generators
+  specification_refs:
+  - 76
+  priority: P1
+  phase: 9
+  dependencies:
+  - C11
+  - E07
+  status: not_started
+  subrequirements:
+  - id: C46.1
+    requirement: Apply section 76 (Service and integration generators) to Service and Integration Generators.
+    specification_section: 76
+    status: not_started
+  acceptance_criteria:
+  - Generate verified profile-compatible service integrations, or report missing authoritative contracts.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Generate verified profile-compatible service integrations, or report missing authoritative contracts.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C47
+  name: CI/CD Integration
+  specification_refs:
+  - 78
+  - 89
+  priority: P1
+  phase: 9
+  dependencies:
+  - C28
+  - C29
+  status: not_started
+  subrequirements:
+  - id: C47.1
+    requirement: Apply section 78 (CI/CD and release automation) to CI/CD Integration.
+    specification_section: 78
+    status: not_started
+  - id: C47.2
+    requirement: Apply section 89 (Cross-platform requirements) to CI/CD Integration.
+    specification_section: 89
+    status: not_started
+  acceptance_criteria:
+  - Generate and validate CI gates and surface cross-platform verification evidence.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Generate and validate CI gates and surface cross-platform verification evidence.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C48
+  name: Release Management
+  specification_refs:
+  - 78
+  - 96
+  - 97
+  - 98
+  priority: P1
+  phase: 9
+  dependencies:
+  - C47
+  - C43
+  status: not_started
+  subrequirements:
+  - id: C48.1
+    requirement: Apply section 78 (CI/CD and release automation) to Release Management.
+    specification_section: 78
+    status: not_started
+  - id: C48.2
+    requirement: Apply section 96 (Package distribution) to Release Management.
+    specification_section: 96
+    status: not_started
+  - id: C48.3
+    requirement: Apply section 97 (GitHub repository and publication) to Release Management.
+    specification_section: 97
+    status: not_started
+  - id: C48.4
+    requirement: Apply section 98 (Final verification) to Release Management.
+    specification_section: 98
+    status: not_started
+  acceptance_criteria:
+  - Check and prepare release builds and review artifacts with publication separately authorized.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Check and prepare release builds and review artifacts with publication separately authorized.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C49
+  name: Plugin System
+  specification_refs:
+  - 81
+  - 82
+  priority: P1
+  phase: 10
+  dependencies:
+  - C51
+  - C32
+  status: not_started
+  subrequirements:
+  - id: C49.1
+    requirement: Apply section 81 (Plugin and extension SDK) to Plugin System.
+    specification_section: 81
+    status: not_started
+  - id: C49.2
+    requirement: Apply section 82 (Profile sharing and community) to Plugin System.
+    specification_section: 82
+    status: not_started
+  acceptance_criteria:
+  - Validate trust, integrity and version compatibility before installing or updating extensions.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Validate trust, integrity and version compatibility before installing or updating extensions.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C50
+  name: Custom Workflows
+  specification_refs:
+  - 36
+  - 79
+  priority: P1
+  phase: 5
+  dependencies:
+  - C25
+  status: partially_implemented
+  subrequirements:
+  - id: C50.1
+    requirement: Apply section 36 (Declarative business workflows) to Custom Workflows.
+    specification_section: 36
+    status: not_started
+  - id: C50.2
+    requirement: Apply section 79 (Custom workflow engine) to Custom Workflows.
+    specification_section: 79
+    status: not_started
+  acceptance_criteria:
+  - Validate versioned workflow DAGs and run registered scoped steps with conditions, evidence and recovery.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/workflows.dart
+  commands:
+  - l10n audit
+  - mcp serve
+  - security secrets
+  - changes
+  - upgrade flutter
+  - workflow validate
+  - workflow run
+  tests:
+  - packages/flutter_devkit/test/workflows_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Validate versioned workflow DAGs and run registered scoped steps with conditions, evidence and recovery.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C51
+  name: Extensibility SDK
+  specification_refs:
+  - 6
+  - 81
+  priority: P1
+  phase: 10
+  dependencies:
+  - C02
+  - C25
+  status: not_started
+  subrequirements:
+  - id: C51.1
+    requirement: Apply section 6 (High-level architecture) to Extensibility SDK.
+    specification_section: 6
+    status: not_started
+  - id: C51.2
+    requirement: Apply section 81 (Plugin and extension SDK) to Extensibility SDK.
+    specification_section: 81
+    status: not_started
+  acceptance_criteria:
+  - Expose stable extension contracts with tested compatibility and trustworthy execution strategies.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Expose stable extension contracts with tested compatibility and trustworthy execution strategies.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C52
+  name: Profile Sharing and Distribution
+  specification_refs:
+  - 11
+  - 82
+  priority: P1
+  phase: 10
+  dependencies:
+  - C02
+  - C49
+  status: partially_implemented
+  subrequirements:
+  - id: C52.1
+    requirement: Apply section 11 (Architecture profiles) to Profile Sharing and Distribution.
+    specification_section: 11
+    status: not_started
+  - id: C52.2
+    requirement: Apply section 82 (Profile sharing and community) to Profile Sharing and Distribution.
+    specification_section: 82
+    status: not_started
+  acceptance_criteria:
+  - Share and explicitly update pinned versioned profiles across local, Git and approved sources.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/profiles.dart
+  commands: []
+  tests:
+  - packages/flutter_devkit/test/profiles_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Share and explicitly update pinned versioned profiles across local, Git and approved sources.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C53
+  name: Community Ecosystem
+  specification_refs:
+  - 82
+  - 94
+  priority: P1
+  phase: 10
+  dependencies:
+  - C52
+  status: not_started
+  subrequirements:
+  - id: C53.1
+    requirement: Apply section 82 (Profile sharing and community) to Community Ecosystem.
+    specification_section: 82
+    status: not_started
+  - id: C53.2
+    requirement: Apply section 94 (Dependency-aware implementation roadmap) to Community Ecosystem.
+    specification_section: 94
+    status: not_started
+  acceptance_criteria:
+  - Provide a discovery abstraction and local or Git-backed integration. A centralized marketplace is approved future
+    scope.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Provide a discovery abstraction and local or Git-backed integration. A centralized marketplace is approved future
+    scope.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E01
+  name: Basic Generators
+  specification_refs:
+  - 18
+  - 54
+  priority: P0
+  phase: 2
+  dependencies:
+  - C02
+  status: partially_implemented
+  subrequirements:
+  - id: E01.1
+    requirement: Apply section 18 (Basic code generation) to Basic Generators.
+    specification_section: 18
+    status: not_started
+  - id: E01.2
+    requirement: Apply section 54 (Built-in minimal profile) to Basic Generators.
+    specification_section: 54
+    status: not_started
+  acceptance_criteria:
+  - Generate the requested compatible basic types deterministically with dry-run and no unauthorized overwrite.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/generation.dart
+  commands:
+  - profile list
+  - profile inspect
+  - profile import
+  - generator list
+  - make list
+  - make TYPE NAME
+  tests:
+  - packages/flutter_devkit/test/generation_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Generate the requested compatible basic types deterministically with dry-run and no unauthorized overwrite.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E02
+  name: Dynamic Custom Generator Registry
+  specification_refs:
+  - 19
+  - 20
+  priority: P0
+  phase: 2
+  dependencies:
+  - C02
+  status: partially_implemented
+  subrequirements:
+  - id: E02.1
+    requirement: Apply section 19 (Custom generator registry) to Dynamic Custom Generator Registry.
+    specification_section: 19
+    status: not_started
+  - id: E02.2
+    requirement: Apply section 20 (Template engine and extraction) to Dynamic Custom Generator Registry.
+    specification_section: 20
+    status: not_started
+  acceptance_criteria:
+  - Register arbitrary compatible generators with versioned templates, validation, conditional inputs and role bindings.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/generation.dart
+  - packages/flutter_devkit/lib/src/profiles.dart
+  commands:
+  - profile list
+  - profile inspect
+  - profile import
+  - generator list
+  - make list
+  - make TYPE NAME
+  tests:
+  - packages/flutter_devkit/test/generation_test.dart
+  - packages/flutter_devkit/test/profiles_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Register arbitrary compatible generators with versioned templates, validation, conditional inputs and role bindings.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E03
+  name: Core Infrastructure Configuration
+  specification_refs:
+  - 10
+  - 14
+  - 17
+  priority: P0
+  phase: 1
+  dependencies:
+  - C01
+  status: partially_implemented
+  subrequirements:
+  - id: E03.1
+    requirement: Apply section 10 (Project initialization and configuration) to Core Infrastructure Configuration.
+    specification_section: 10
+    status: not_started
+  - id: E03.2
+    requirement: Apply section 14 (Core infrastructure configuration) to Core Infrastructure Configuration.
+    specification_section: 14
+    status: not_started
+  - id: E03.3
+    requirement: Apply section 17 (Core-first generation and implementation) to Core Infrastructure Configuration.
+    specification_section: 17
+    status: not_started
+  acceptance_criteria:
+  - Discover and explicitly confirm local roots, workspace packages, external approval and protection policies.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/project.dart
+  - packages/flutter_devkit/lib/src/cli.dart
+  commands:
+  - init
+  - doctor
+  - status
+  - config show
+  - config validate
+  tests:
+  - packages/flutter_devkit/test/foundation_test.dart
+  - packages/flutter_devkit/test/cli_workflow_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Discover and explicitly confirm local roots, workspace packages, external approval and protection policies.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E04
+  name: Core Infrastructure Discovery
+  specification_refs:
+  - 15
+  - 17
+  - 25
+  priority: P0
+  phase: 2
+  dependencies:
+  - E03
+  status: partially_implemented
+  subrequirements:
+  - id: E04.1
+    requirement: Apply section 15 (Core infrastructure discovery and registry) to Core Infrastructure Discovery.
+    specification_section: 15
+    status: not_started
+  - id: E04.2
+    requirement: Apply section 17 (Core-first generation and implementation) to Core Infrastructure Discovery.
+    specification_section: 17
+    status: not_started
+  - id: E04.3
+    requirement: Apply section 25 (Project intelligence and indexing) to Core Infrastructure Discovery.
+    specification_section: 25
+    status: not_started
+  acceptance_criteria:
+  - Discover actual resolved public symbols and provenance across configured infrastructure roots.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/infrastructure.dart
+  commands:
+  - core discover
+  - core validate
+  - core find
+  - core index
+  - core snapshots
+  - core diff
+  tests:
+  - packages/flutter_devkit/test/infrastructure_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Discover actual resolved public symbols and provenance across configured infrastructure roots.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E05
+  name: Infrastructure Contract Registry
+  specification_refs:
+  - 15
+  - 16
+  - 17
+  priority: P0
+  phase: 2
+  dependencies:
+  - E04
+  status: partially_implemented
+  subrequirements:
+  - id: E05.1
+    requirement: Apply section 15 (Core infrastructure discovery and registry) to Infrastructure Contract Registry.
+    specification_section: 15
+    status: not_started
+  - id: E05.2
+    requirement: Apply section 16 (Infrastructure role mapping) to Infrastructure Contract Registry.
+    specification_section: 16
+    status: not_started
+  - id: E05.3
+    requirement: Apply section 17 (Core-first generation and implementation) to Infrastructure Contract Registry.
+    specification_section: 17
+    status: not_started
+  acceptance_criteria:
+  - Persist qualified public signatures, contracts, exports, fingerprints and visibility without guessing.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/infrastructure.dart
+  - packages/flutter_devkit/lib/src/core_snapshots.dart
+  commands:
+  - core discover
+  - core validate
+  - core find
+  - core index
+  - core snapshots
+  - core diff
+  tests:
+  - packages/flutter_devkit/test/infrastructure_test.dart
+  - packages/flutter_devkit/test/core_snapshots_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Persist qualified public signatures, contracts, exports, fingerprints and visibility without guessing.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E06
+  name: Infrastructure Role Mapping
+  specification_refs:
+  - 16
+  - 17
+  priority: P0
+  phase: 2
+  dependencies:
+  - E05
+  - C02
+  status: partially_implemented
+  subrequirements:
+  - id: E06.1
+    requirement: Apply section 16 (Infrastructure role mapping) to Infrastructure Role Mapping.
+    specification_section: 16
+    status: not_started
+  - id: E06.2
+    requirement: Apply section 17 (Core-first generation and implementation) to Infrastructure Role Mapping.
+    specification_section: 17
+    status: not_started
+  acceptance_criteria:
+  - Resolve logical roles by exported identity, enforce contracts and surface missing or ambiguous bindings.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/infrastructure.dart
+  commands:
+  - core discover
+  - core validate
+  - core find
+  - core index
+  - core snapshots
+  - core diff
+  tests:
+  - packages/flutter_devkit/test/infrastructure_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Resolve logical roles by exported identity, enforce contracts and surface missing or ambiguous bindings.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E07
+  name: Core-First Implementation
+  specification_refs:
+  - 17
+  - 34
+  priority: P0
+  phase: 2
+  dependencies:
+  - E06
+  - C11
+  status: not_started
+  subrequirements:
+  - id: E07.1
+    requirement: Apply section 17 (Core-first generation and implementation) to Core-First Implementation.
+    specification_section: 17
+    status: not_started
+  - id: E07.2
+    requirement: Apply section 34 (Default UI generation (mandatory P0)) to Core-First Implementation.
+    specification_section: 34
+    status: not_started
+  acceptance_criteria:
+  - Reuse suitable public contracts in generated code and protect shared sources.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Reuse suitable public contracts in generated code and protect shared sources.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E08
+  name: Core Contract Change Detection
+  specification_refs:
+  - 17
+  - 25
+  - 29
+  - 90
+  priority: P1
+  phase: 4
+  dependencies:
+  - E05
+  - C13
+  status: partially_implemented
+  subrequirements:
+  - id: E08.1
+    requirement: Apply section 17 (Core-first generation and implementation) to Core Contract Change Detection.
+    specification_section: 17
+    status: not_started
+  - id: E08.2
+    requirement: Apply section 25 (Project intelligence and indexing) to Core Contract Change Detection.
+    specification_section: 25
+    status: not_started
+  - id: E08.3
+    requirement: Apply section 29 (Impact analysis and dependency graph) to Core Contract Change Detection.
+    specification_section: 29
+    status: not_started
+  - id: E08.4
+    requirement: Apply section 90 (Mandatory end-to-end experiences) to Core Contract Change Detection.
+    specification_section: 90
+    status: not_started
+  acceptance_criteria:
+  - Detect changes, affected consumers and invalidated evidence from relevant public contract fingerprints.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/core_snapshots.dart
+  commands:
+  - core discover
+  - core validate
+  - core find
+  - core index
+  - core snapshots
+  - core diff
+  tests:
+  - packages/flutter_devkit/test/core_snapshots_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Detect changes, affected consumers and invalidated evidence from relevant public contract fingerprints.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E09
+  name: External Shared Package Support
+  specification_refs:
+  - 14
+  - 15
+  - 17
+  priority: P0
+  phase: 2
+  dependencies:
+  - E03
+  - E04
+  status: partially_implemented
+  subrequirements:
+  - id: E09.1
+    requirement: Apply section 14 (Core infrastructure configuration) to External Shared Package Support.
+    specification_section: 14
+    status: not_started
+  - id: E09.2
+    requirement: Apply section 15 (Core infrastructure discovery and registry) to External Shared Package Support.
+    specification_section: 15
+    status: not_started
+  - id: E09.3
+    requirement: Apply section 17 (Core-first generation and implementation) to External Shared Package Support.
+    specification_section: 17
+    status: not_started
+  acceptance_criteria:
+  - Support approved workspace and external packages through safe scope and actual exports.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/infrastructure.dart
+  - packages/flutter_devkit/lib/src/project.dart
+  commands: []
+  tests:
+  - packages/flutter_devkit/test/infrastructure_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Support approved workspace and external packages through safe scope and actual exports.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E10
+  name: Extensible Design Languages
+  specification_refs:
+  - 30
+  - 31
+  priority: P1
+  phase: 7
+  dependencies:
+  - C19
+  - C02
+  status: not_started
+  subrequirements:
+  - id: E10.1
+    requirement: Apply section 30 (Design system intelligence) to Extensible Design Languages.
+    specification_section: 30
+    status: not_started
+  - id: E10.2
+    requirement: Apply section 31 (Extensible design languages) to Extensible Design Languages.
+    specification_section: 31
+    status: not_started
+  acceptance_criteria:
+  - Extend independent design languages with compatible tokens, policies and renderers.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Extend independent design languages with compatible tokens, policies and renderers.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E11
+  name: Liquid Glass Design Profile
+  specification_refs:
+  - 31
+  - 32
+  - 90
+  priority: P1
+  phase: 7
+  dependencies:
+  - E10
+  status: not_started
+  subrequirements:
+  - id: E11.1
+    requirement: Apply section 31 (Extensible design languages) to Liquid Glass Design Profile.
+    specification_section: 31
+    status: not_started
+  - id: E11.2
+    requirement: Apply section 32 (Liquid Glass support) to Liquid Glass Design Profile.
+    specification_section: 32
+    status: not_started
+  - id: E11.3
+    requirement: Apply section 90 (Mandatory end-to-end experiences) to Liquid Glass Design Profile.
+    specification_section: 90
+    status: not_started
+  acceptance_criteria:
+  - Provide functional opt-in Liquid Glass with explicitly supported fallback and verified render claims.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers:
+  - BLK-03
+  remaining_tasks:
+  - Provide functional opt-in Liquid Glass with explicitly supported fallback and verified render claims.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E12
+  name: Adaptive Design Rendering
+  specification_refs:
+  - 31
+  - 32
+  - 50
+  priority: P1
+  phase: 7
+  dependencies:
+  - E10
+  - E22
+  status: not_started
+  subrequirements:
+  - id: E12.1
+    requirement: Apply section 31 (Extensible design languages) to Adaptive Design Rendering.
+    specification_section: 31
+    status: not_started
+  - id: E12.2
+    requirement: Apply section 32 (Liquid Glass support) to Adaptive Design Rendering.
+    specification_section: 32
+    status: not_started
+  - id: E12.3
+    requirement: Apply section 50 (Capability negotiation) to Adaptive Design Rendering.
+    specification_section: 50
+    status: not_started
+  acceptance_criteria:
+  - Select compatible renderers and fallback from actual platform and accessibility capabilities.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Select compatible renderers and fallback from actual platform and accessibility capabilities.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E13
+  name: Liquid Glass Accessibility and Performance
+  specification_refs:
+  - 32
+  - 56
+  - 63
+  priority: P1
+  phase: 7
+  dependencies:
+  - E11
+  - E12
+  status: not_started
+  subrequirements:
+  - id: E13.1
+    requirement: Apply section 32 (Liquid Glass support) to Liquid Glass Accessibility and Performance.
+    specification_section: 32
+    status: not_started
+  - id: E13.2
+    requirement: Apply section 56 (AI visual validation) to Liquid Glass Accessibility and Performance.
+    specification_section: 56
+    status: not_started
+  - id: E13.3
+    requirement: Apply section 63 (Performance intelligence) to Liquid Glass Accessibility and Performance.
+    specification_section: 63
+    status: not_started
+  acceptance_criteria:
+  - Verify accessibility and adaptive fallback, and distinguish profiling measurements from static candidates.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers:
+  - BLK-03
+  remaining_tasks:
+  - Verify accessibility and adaptive fallback, and distinguish profiling measurements from static candidates.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E14
+  name: Hybrid AI Architecture
+  specification_refs:
+  - 40
+  - 41
+  - 42
+  priority: P1
+  phase: 6
+  dependencies:
+  - C01
+  - E21
+  status: not_started
+  subrequirements:
+  - id: E14.1
+    requirement: Apply section 40 (Hybrid AI architecture) to Hybrid AI Architecture.
+    specification_section: 40
+    status: not_started
+  - id: E14.2
+    requirement: Apply section 41 (AI integrations) to Hybrid AI Architecture.
+    specification_section: 41
+    status: not_started
+  - id: E14.3
+    requirement: Apply section 42 (AI interfaces) to Hybrid AI Architecture.
+    specification_section: 42
+    status: not_started
+  acceptance_criteria:
+  - Separate deterministic execution, advisory providers and execution-capable agents behind tested contracts.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Separate deterministic execution, advisory providers and execution-capable agents behind tested contracts.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E15
+  name: Local Coding Agent Integration
+  specification_refs:
+  - 41
+  - 42
+  - 43
+  priority: P1
+  phase: 6
+  dependencies:
+  - E14
+  status: not_started
+  subrequirements:
+  - id: E15.1
+    requirement: Apply section 41 (AI integrations) to Local Coding Agent Integration.
+    specification_section: 41
+    status: not_started
+  - id: E15.2
+    requirement: Apply section 42 (AI interfaces) to Local Coding Agent Integration.
+    specification_section: 42
+    status: not_started
+  - id: E15.3
+    requirement: Apply section 43 (AI setup and model routing) to Local Coding Agent Integration.
+    specification_section: 43
+    status: not_started
+  acceptance_criteria:
+  - Verify installed agent invocation, official auth, limits and structured output against actual protocol.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers:
+  - BLK-02
+  remaining_tasks:
+  - Verify installed agent invocation, official auth, limits and structured output against actual protocol.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E16
+  name: Bring Your Own API Key
+  specification_refs:
+  - 41
+  - 42
+  - 43
+  priority: P1
+  phase: 6
+  dependencies:
+  - E14
+  status: not_started
+  subrequirements:
+  - id: E16.1
+    requirement: Apply section 41 (AI integrations) to Bring Your Own API Key.
+    specification_section: 41
+    status: not_started
+  - id: E16.2
+    requirement: Apply section 42 (AI interfaces) to Bring Your Own API Key.
+    specification_section: 42
+    status: not_started
+  - id: E16.3
+    requirement: Apply section 43 (AI setup and model routing) to Bring Your Own API Key.
+    specification_section: 43
+    status: not_started
+  acceptance_criteria:
+  - Support optional direct API adapters with approved credentials, provider-specific capabilities and redacted
+    errors.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers:
+  - BLK-02
+  remaining_tasks:
+  - Support optional direct API adapters with approved credentials, provider-specific capabilities and redacted
+    errors.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E17
+  name: Local Model Integration
+  specification_refs:
+  - 41
+  - 42
+  - 43
+  priority: P1
+  phase: 6
+  dependencies:
+  - E14
+  status: not_started
+  subrequirements:
+  - id: E17.1
+    requirement: Apply section 41 (AI integrations) to Local Model Integration.
+    specification_section: 41
+    status: not_started
+  - id: E17.2
+    requirement: Apply section 42 (AI interfaces) to Local Model Integration.
+    specification_section: 42
+    status: not_started
+  - id: E17.3
+    requirement: Apply section 43 (AI setup and model routing) to Local Model Integration.
+    specification_section: 43
+    status: not_started
+  acceptance_criteria:
+  - Discover and use supported local models without automatic unapproved downloads or invented capabilities.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers:
+  - BLK-02
+  remaining_tasks:
+  - Discover and use supported local models without automatic unapproved downloads or invented capabilities.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E18
+  name: Task-Based Model Routing
+  specification_refs:
+  - 43
+  - 50
+  priority: P1
+  phase: 6
+  dependencies:
+  - E14
+  - E22
+  status: not_started
+  subrequirements:
+  - id: E18.1
+    requirement: Apply section 43 (AI setup and model routing) to Task-Based Model Routing.
+    specification_section: 43
+    status: not_started
+  - id: E18.2
+    requirement: Apply section 50 (Capability negotiation) to Task-Based Model Routing.
+    specification_section: 50
+    status: not_started
+  acceptance_criteria:
+  - Route tasks based on policy, budgets and discovered capabilities without silent paid switching.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Route tasks based on policy, budgets and discovered capabilities without silent paid switching.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E19
+  name: Structured AI Decisions
+  specification_refs:
+  - 44
+  - 45
+  priority: P1
+  phase: 6
+  dependencies:
+  - E14
+  status: not_started
+  subrequirements:
+  - id: E19.1
+    requirement: Apply section 44 (Structured AI decisions) to Structured AI Decisions.
+    specification_section: 44
+    status: not_started
+  - id: E19.2
+    requirement: Apply section 45 (Controlled action execution) to Structured AI Decisions.
+    specification_section: 45
+    status: not_started
+  acceptance_criteria:
+  - Validate versioned structured outputs, scope, paths and evidence before accepting or resolving proposed actions.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Validate versioned structured outputs, scope, paths and evidence before accepting or resolving proposed actions.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E20
+  name: Controlled Action Execution
+  specification_refs:
+  - 45
+  - 57
+  - 88
+  priority: P1
+  phase: 6
+  dependencies:
+  - C25
+  - E19
+  status: not_started
+  subrequirements:
+  - id: E20.1
+    requirement: Apply section 45 (Controlled action execution) to Controlled Action Execution.
+    specification_section: 45
+    status: not_started
+  - id: E20.2
+    requirement: Apply section 57 (Guardrails) to Controlled Action Execution.
+    specification_section: 57
+    status: not_started
+  - id: E20.3
+    requirement: Apply section 88 (File safety and transactions) to Controlled Action Execution.
+    specification_section: 88
+    status: not_started
+  acceptance_criteria:
+  - Authorize bounded registered actions with approvals bound to current fingerprints and verification.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Authorize bounded registered actions with approvals bound to current fingerprints and verification.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E21
+  name: AI Optional Architecture
+  specification_refs:
+  - 40
+  - 47
+  - 49
+  - 90
+  priority: P0
+  phase: 1
+  dependencies:
+  - C01
+  status: partially_implemented
+  subrequirements:
+  - id: E21.1
+    requirement: Apply section 40 (Hybrid AI architecture) to AI Optional Architecture.
+    specification_section: 40
+    status: not_started
+  - id: E21.2
+    requirement: Apply section 47 (AI-optional architecture) to AI Optional Architecture.
+    specification_section: 47
+    status: not_started
+  - id: E21.3
+    requirement: Apply section 49 (Mandatory fallback matrix) to AI Optional Architecture.
+    specification_section: 49
+    status: not_started
+  - id: E21.4
+    requirement: Apply section 90 (Mandatory end-to-end experiences) to AI Optional Architecture.
+    specification_section: 90
+    status: not_started
+  acceptance_criteria:
+  - Run deterministic work with AI disabled, fail required checks explicitly and preserve deferred or manual work.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/cli.dart
+  - packages/flutter_devkit/lib/src/features.dart
+  commands:
+  - init
+  - doctor
+  - status
+  - config show
+  - config validate
+  tests:
+  - packages/flutter_devkit/test/cli_workflow_test.dart
+  - packages/flutter_devkit/test/features_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Run deterministic work with AI disabled, fail required checks explicitly and preserve deferred or manual work.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E22
+  name: Capability Negotiation
+  specification_refs:
+  - 43
+  - 50
+  priority: P0
+  phase: 3
+  dependencies:
+  - C01
+  - E21
+  status: partially_implemented
+  subrequirements:
+  - id: E22.1
+    requirement: Apply section 43 (AI setup and model routing) to Capability Negotiation.
+    specification_section: 43
+    status: not_started
+  - id: E22.2
+    requirement: Apply section 50 (Capability negotiation) to Capability Negotiation.
+    specification_section: 50
+    status: not_started
+  acceptance_criteria:
+  - Preflight real capabilities and explain unsupported toolchains, contracts, designs and permissions.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/cli.dart
+  commands:
+  - init
+  - doctor
+  - status
+  - config show
+  - config validate
+  tests:
+  - packages/flutter_devkit/test/cli_workflow_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Preflight real capabilities and explain unsupported toolchains, contracts, designs and permissions.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E23
+  name: Deterministic Fallback Registry
+  specification_refs:
+  - 48
+  - 49
+  priority: P0
+  phase: 3
+  dependencies:
+  - E21
+  - E22
+  status: not_started
+  subrequirements:
+  - id: E23.1
+    requirement: Apply section 48 (Deterministic fallback registry) to Deterministic Fallback Registry.
+    specification_section: 48
+    status: not_started
+  - id: E23.2
+    requirement: Apply section 49 (Mandatory fallback matrix) to Deterministic Fallback Registry.
+    specification_section: 49
+    status: not_started
+  acceptance_criteria:
+  - Resolve extensible ordered fallback entries with prerequisites, verification, limits and pending requirements.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Resolve extensible ordered fallback entries with prerequisites, verification, limits and pending requirements.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E24
+  name: Schema-Driven Default UI
+  specification_refs:
+  - 34
+  - 49
+  - 90
+  priority: P0
+  phase: 3
+  dependencies:
+  - C10
+  - C16
+  - E06
+  status: partially_implemented
+  subrequirements:
+  - id: E24.1
+    requirement: Apply section 34 (Default UI generation (mandatory P0)) to Schema-Driven Default UI.
+    specification_section: 34
+    status: not_started
+  - id: E24.2
+    requirement: Apply section 49 (Mandatory fallback matrix) to Schema-Driven Default UI.
+    specification_section: 49
+    status: not_started
+  - id: E24.3
+    requirement: Apply section 90 (Mandatory end-to-end experiences) to Schema-Driven Default UI.
+    specification_section: 90
+    status: not_started
+  acceptance_criteria:
+  - Generate functional default UI from reviewed fields and compatible components, excluding sensitive fields by
+    default.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/contracts.dart
+  commands:
+  - api import
+  - api list
+  - api operations
+  - api diff
+  - api generate list
+  - api generate form
+  tests:
+  - packages/flutter_devkit/test/contracts_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Generate functional default UI from reviewed fields and compatible components, excluding sensitive fields by
+    default.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E25
+  name: Schema-Driven Forms
+  specification_refs:
+  - 35
+  - 49
+  - 90
+  priority: P0
+  phase: 3
+  dependencies:
+  - C10
+  - C16
+  - E06
+  status: partially_implemented
+  subrequirements:
+  - id: E25.1
+    requirement: Apply section 35 (Default form generation) to Schema-Driven Forms.
+    specification_section: 35
+    status: not_started
+  - id: E25.2
+    requirement: Apply section 49 (Mandatory fallback matrix) to Schema-Driven Forms.
+    specification_section: 49
+    status: not_started
+  - id: E25.3
+    requirement: Apply section 90 (Mandatory end-to-end experiences) to Schema-Driven Forms.
+    specification_section: 90
+    status: not_started
+  acceptance_criteria:
+  - Generate and verify forms from authoritative schema with validation, safe submission and state feedback.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/contracts.dart
+  commands:
+  - api import
+  - api list
+  - api operations
+  - api diff
+  - api generate list
+  - api generate form
+  tests:
+  - packages/flutter_devkit/test/contracts_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Generate and verify forms from authoritative schema with validation, safe submission and state feedback.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E26
+  name: Declarative Business Behaviors
+  specification_refs:
+  - 36
+  - 49
+  - 79
+  priority: P0
+  phase: 3
+  dependencies:
+  - C50
+  - C16
+  status: not_started
+  subrequirements:
+  - id: E26.1
+    requirement: Apply section 36 (Declarative business workflows) to Declarative Business Behaviors.
+    specification_section: 36
+    status: not_started
+  - id: E26.2
+    requirement: Apply section 49 (Mandatory fallback matrix) to Declarative Business Behaviors.
+    specification_section: 49
+    status: not_started
+  - id: E26.3
+    requirement: Apply section 79 (Custom workflow engine) to Declarative Business Behaviors.
+    specification_section: 79
+    status: not_started
+  acceptance_criteria:
+  - Compile supported business actions with profile bindings and preserve unresolved logic for review.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Compile supported business actions with profile bindings and preserve unresolved logic for review.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E27
+  name: Progressive Implementation
+  specification_refs:
+  - 51
+  - 60
+  priority: P0
+  phase: 3
+  dependencies:
+  - C10
+  status: partially_implemented
+  subrequirements:
+  - id: E27.1
+    requirement: Apply section 51 (Progressive implementation) to Progressive Implementation.
+    specification_section: 51
+    status: not_started
+  - id: E27.2
+    requirement: Apply section 60 (Feature lifecycle) to Progressive Implementation.
+    specification_section: 60
+    status: not_started
+  acceptance_criteria:
+  - Track independent readiness and only advance milestones with evidence.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/features.dart
+  commands: []
+  tests:
+  - packages/flutter_devkit/test/features_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Track independent readiness and only advance milestones with evidence.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E28
+  name: Feature Enhancement
+  specification_refs:
+  - 52
+  - 53
+  - 90
+  priority: P1
+  phase: 7
+  dependencies:
+  - E27
+  - E29
+  - E30
+  status: not_started
+  subrequirements:
+  - id: E28.1
+    requirement: Apply section 52 (Feature enhancement) to Feature Enhancement.
+    specification_section: 52
+    status: not_started
+  - id: E28.2
+    requirement: Apply section 53 (Handoff and deferred tasks) to Feature Enhancement.
+    specification_section: 53
+    status: not_started
+  - id: E28.3
+    requirement: Apply section 90 (Mandatory end-to-end experiences) to Feature Enhancement.
+    specification_section: 90
+    status: not_started
+  acceptance_criteria:
+  - Resume stale-checked pending enhancement with scoped apply, verification and problem reporting.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Resume stale-checked pending enhancement with scoped apply, verification and problem reporting.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E29
+  name: Pending Enhancement Tracking
+  specification_refs:
+  - 51
+  - 52
+  - 53
+  priority: P0
+  phase: 3
+  dependencies:
+  - C10
+  status: partially_implemented
+  subrequirements:
+  - id: E29.1
+    requirement: Apply section 51 (Progressive implementation) to Pending Enhancement Tracking.
+    specification_section: 51
+    status: not_started
+  - id: E29.2
+    requirement: Apply section 52 (Feature enhancement) to Pending Enhancement Tracking.
+    specification_section: 52
+    status: not_started
+  - id: E29.3
+    requirement: Apply section 53 (Handoff and deferred tasks) to Pending Enhancement Tracking.
+    specification_section: 53
+    status: not_started
+  acceptance_criteria:
+  - Track pending enhancement scope, reasons, readiness, requirements and repeatable resumption.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/features.dart
+  commands:
+  - feature import
+  - feature list
+  - feature inspect
+  - feature pending
+  - feature export
+  tests:
+  - packages/flutter_devkit/test/features_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Track pending enhancement scope, reasons, readiness, requirements and repeatable resumption.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E30
+  name: Non-Destructive UI Replacement
+  specification_refs:
+  - 52
+  - 57
+  - 88
+  - 90
+  priority: P1
+  phase: 7
+  dependencies:
+  - C25
+  - E27
+  status: not_started
+  subrequirements:
+  - id: E30.1
+    requirement: Apply section 52 (Feature enhancement) to Non-Destructive UI Replacement.
+    specification_section: 52
+    status: not_started
+  - id: E30.2
+    requirement: Apply section 57 (Guardrails) to Non-Destructive UI Replacement.
+    specification_section: 57
+    status: not_started
+  - id: E30.3
+    requirement: Apply section 88 (File safety and transactions) to Non-Destructive UI Replacement.
+    specification_section: 88
+    status: not_started
+  - id: E30.4
+    requirement: Apply section 90 (Mandatory end-to-end experiences) to Non-Destructive UI Replacement.
+    specification_section: 90
+    status: not_started
+  acceptance_criteria:
+  - Apply UI-only changes after fingerprint checks while preserving API, business logic and unrelated edits.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Apply UI-only changes after fingerprint checks while preserving API, business logic and unrelated edits.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E31
+  name: Manual Implementation
+  specification_refs:
+  - 47
+  - 49
+  - 52
+  - 53
+  priority: P0
+  phase: 3
+  dependencies:
+  - C10
+  - C14
+  status: partially_implemented
+  subrequirements:
+  - id: E31.1
+    requirement: Apply section 47 (AI-optional architecture) to Manual Implementation.
+    specification_section: 47
+    status: not_started
+  - id: E31.2
+    requirement: Apply section 49 (Mandatory fallback matrix) to Manual Implementation.
+    specification_section: 49
+    status: not_started
+  - id: E31.3
+    requirement: Apply section 52 (Feature enhancement) to Manual Implementation.
+    specification_section: 52
+    status: not_started
+  - id: E31.4
+    requirement: Apply section 53 (Handoff and deferred tasks) to Manual Implementation.
+    specification_section: 53
+    status: not_started
+  acceptance_criteria:
+  - Support scoped manual workflows with requirements, remaining work and verified reconciliation.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/handoff.dart
+  commands: []
+  tests:
+  - packages/flutter_devkit/test/handoff_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Support scoped manual workflows with requirements, remaining work and verified reconciliation.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E32
+  name: Portable AI Handoff
+  specification_refs:
+  - 53
+  - 90
+  priority: P1
+  phase: 6
+  dependencies:
+  - C14
+  - C32
+  status: partially_implemented
+  subrequirements:
+  - id: E32.1
+    requirement: Apply section 53 (Handoff and deferred tasks) to Portable AI Handoff.
+    specification_section: 53
+    status: not_started
+  - id: E32.2
+    requirement: Apply section 90 (Mandatory end-to-end experiences) to Portable AI Handoff.
+    specification_section: 90
+    status: not_started
+  acceptance_criteria:
+  - Export safe portable implementation context with selected authorized artifacts and provenance.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/handoff.dart
+  commands:
+  - feature import
+  - feature list
+  - feature inspect
+  - feature pending
+  - feature export
+  tests:
+  - packages/flutter_devkit/test/handoff_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Export safe portable implementation context with selected authorized artifacts and provenance.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E33
+  name: Deferred AI Execution
+  specification_refs:
+  - 47
+  - 53
+  priority: P1
+  phase: 6
+  dependencies:
+  - E29
+  - E32
+  status: not_started
+  subrequirements:
+  - id: E33.1
+    requirement: Apply section 47 (AI-optional architecture) to Deferred AI Execution.
+    specification_section: 47
+    status: not_started
+  - id: E33.2
+    requirement: Apply section 53 (Handoff and deferred tasks) to Deferred AI Execution.
+    specification_section: 53
+    status: not_started
+  acceptance_criteria:
+  - Persist resumable deferred execution with stable identity, dependencies and stale-context recovery.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Persist resumable deferred execution with stable identity, dependencies and stale-context recovery.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E34
+  name: Partial Verification Reporting
+  specification_refs:
+  - 55
+  - 59
+  - 98
+  priority: P1
+  phase: 5
+  dependencies:
+  - C28
+  status: partially_implemented
+  subrequirements:
+  - id: E34.1
+    requirement: Apply section 55 (Architecture validation) to Partial Verification Reporting.
+    specification_section: 55
+    status: not_started
+  - id: E34.2
+    requirement: Apply section 59 (Definition of Done) to Partial Verification Reporting.
+    specification_section: 59
+    status: not_started
+  - id: E34.3
+    requirement: Apply section 98 (Final verification) to Partial Verification Reporting.
+    specification_section: 98
+    status: not_started
+  acceptance_criteria:
+  - Report partial, blocked, skipped, stale and manual-required independently and fail required CI gates.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/cli.dart
+  - packages/flutter_devkit/lib/src/guidance.dart
+  commands:
+  - skill list
+  - rule list
+  - rule validate
+  - validate
+  tests:
+  - packages/flutter_devkit/test/cli_workflow_test.dart
+  - packages/flutter_devkit/test/guidance_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Report partial, blocked, skipped, stale and manual-required independently and fail required CI gates.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E35
+  name: Built-In Minimal Profile
+  specification_refs:
+  - 34
+  - 54
+  - 90
+  - 92
+  priority: P0
+  phase: 3
+  dependencies:
+  - C02
+  - E01
+  - E24
+  - E25
+  status: partially_implemented
+  subrequirements:
+  - id: E35.1
+    requirement: Apply section 34 (Default UI generation (mandatory P0)) to Built-In Minimal Profile.
+    specification_section: 34
+    status: not_started
+  - id: E35.2
+    requirement: Apply section 54 (Built-in minimal profile) to Built-In Minimal Profile.
+    specification_section: 54
+    status: not_started
+  - id: E35.3
+    requirement: Apply section 90 (Mandatory end-to-end experiences) to Built-In Minimal Profile.
+    specification_section: 90
+    status: not_started
+  - id: E35.4
+    requirement: Apply section 92 (Architecture independence acceptance) to Built-In Minimal Profile.
+    specification_section: 92
+    status: not_started
+  acceptance_criteria:
+  - Use an independent public profile for verified no-AI generation, UI, forms, validation and examples.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/profiles.dart
+  - packages/flutter_devkit/lib/src/generation.dart
+  - packages/flutter_devkit/lib/src/contracts.dart
+  commands: []
+  tests:
+  - packages/flutter_devkit/test/profiles_test.dart
+  - packages/flutter_devkit/test/generation_test.dart
+  - packages/flutter_devkit/test/contracts_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Use an independent public profile for verified no-AI generation, UI, forms, validation and examples.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.

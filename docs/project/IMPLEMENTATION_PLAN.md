@@ -1,0 +1,21 @@
+# Implementation plan
+
+The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_REGISTRY.yaml) contains per-capability dependencies. Use [next tasks](NEXT_TASKS.md) for the current executable order and split each subsequent unit against the actual source and baseline.
+
+| ID | Scope and prerequisite | Deliverable and acceptance | Status |
+| --- | --- | --- | --- |
+| T-000 | Continuity, existing branch and owner publication approval | Exact source specification, owner execution instructions, 88 IDs, clean scoped commit and verified remote branch | Checkpoint |
+| T-001 | C01, C32, C36, E21, T-000 | Reproduce tests and static analysis. Review write boundaries and address the first concrete failure with regression tests. | Ready |
+| T-002 | C02, C03, C04, E03, T-001 | Fill narrow profile, guidance and infrastructure configuration gaps with independent tests. | Planned |
+| T-003 | C05, C08–C12, E01–E07, E09, T-002 | Resolve source roles and wire safe profile, spec, template and wizard behavior through normal CLI entry points. | Planned |
+| T-004 | C16, C21, E22–E27, E29, E35, T-003 | Extend contracts and deterministic UI/form/workflow behavior. Run generated Flutter behavior tests. | Planned |
+| T-005 | C13–C15, C17, C19, E08, E31, T-003 | Incremental resolved indexing, affected consumers and safe bounded context. | Planned |
+| T-006 | C06, C22, C25, C28–C31, C50, E34, T-001, T-004 | Evidence-based validation, workflow execution, lifecycle and acceptance. | Planned |
+| T-007 | C23, C24, C26, E14–E20, E32, E33, T-005, T-006 | Bound provider actions with policy, capability checks and recoverable handoffs. | Planned |
+| T-008 | C18, C20, E10–E13, E28, E30, T-004, T-005 | Design adapters, preview and scope-safe enhancement with supported render evidence. | Planned |
+| T-009 | C07, C37–C44, T-001, T-006 | Supported release intelligence, rehearsed migration and recoverable verified changes. | Planned |
+| T-010 | C33–C36, C45–C48, T-004, T-005, T-006 | Safe maintenance, bootstrap, CI/release preparation and observable limits. | Planned |
+| T-011 | C27, C49, C51–C53, T-006 | Compatible shared services, supported extensions and local/Git distribution. | Planned |
+| T-012 | §90–§99, T-004 through T-011 | Test scenario matrix, cross-platform CI, activation outside checkout, distribution review and per-ID reconciliation. | Planned |
+
+Cross-cutting gates are deterministic operation, authorization and recovery, protected infrastructure, evidence, compatibility and public/private boundaries. Existing code and tests determine which planned slices need further implementation.

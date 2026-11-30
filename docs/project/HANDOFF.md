@@ -1,0 +1,7 @@
+# Continuation handoff
+
+Resume from [`codex/flutter-devkit`](https://github.com/ahmedemara231/cli_dev_kit/tree/codex/flutter-devkit), tracked by [PR #1](https://github.com/ahmedemara231/cli_dev_kit/pull/1). Verify with `git ls-remote origin refs/heads/codex/flutter-devkit refs/pull/1/head`. The T-000 continuity checkpoint builds on the existing product commit `29ca1f0771bd82c5d666e2e84fe4986ebcdf4b8f`. The checkout had no local-only changes or commits before T-000.
+
+Phase 0 recorded the owner-approved public specification and execution instructions, the implementation plan, 100-section traceability, and all 88 capability records. See [progress](PROGRESS.md) and [verification evidence](VERIFICATION_REPORT.md). The package lives in `packages/flutter_devkit/`. The Flutter starter at the repository root is preserved. Keep work scoped to the CLI, project documentation, and its verification workflows.
+
+The next actionable task is [T-001](NEXT_TASKS.md). Reproduce the Dart baseline, then address a verified transaction or CLI foundation gap with regression evidence. Parallel workers may take separate source paths after scope is recorded. Use [Appendix C](MASTER_SPECIFICATION.md#appendix-c--cross-agent-continuation-protocol-second-account-or-new-session) and [the blockers list](BLOCKERS.md). The owner explicitly authorized the complete specification and execution instructions on this public branch. Review confidential material and credentials before any future commit.

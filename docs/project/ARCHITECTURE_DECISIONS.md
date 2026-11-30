@@ -1,0 +1,13 @@
+# Architecture decisions
+
+## ADR-001 — Standalone pure Dart CLI in the existing repository
+
+Accepted from the established implementation. Keep the package at `packages/flutter_devkit/`, with Flutter runtime exercised through generated fixtures. A root package replacement would disturb the existing Flutter starter. Applicable to C01, C11, C45 and E35.
+
+## ADR-002 — Profile-owned architecture and explicit behavior bindings
+
+Accepted from §§3, 6, 11, 16 and 34. The universal CLI owns deterministic services and validation. Profiles supply architecture conventions, and applications own transport, permissions and business behavior until verified bindings exist. Public fixtures are independently authored. Applicable to C02, C11, E06, E07 and E24–E26.
+
+## ADR-003 — Scoped public GitHub continuation
+
+Owner approved publishing the full specification and owner execution instructions to `codex/flutter-devkit` on the existing public repository. Use that branch and PR #1 for ongoing implementation checkpoints. The approval applies to these project documents. Conditional private input remains subject to its own authorization. Package publishing requires separate approval. This implements Appendix A and the owner’s release boundaries.

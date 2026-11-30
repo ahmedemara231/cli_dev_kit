@@ -1,0 +1,108 @@
+# Requirements traceability
+
+The full wording of every requirement is in [the master specification](MASTER_SPECIFICATION.md). The capability registry holds scoped acceptance, source paths, tests and evidence. Every section remains in scope, including cross-cutting requirements with no single owning capability.
+
+| Section | Subject | Capability IDs |
+| --- | --- | --- |
+| [1](MASTER_SPECIFICATION.md#1-your-role-and-mission) | Your role and mission | Cross-cutting |
+| [2](MASTER_SPECIFICATION.md#2-product-objectives) | Product objectives | Cross-cutting |
+| [3](MASTER_SPECIFICATION.md#3-mandatory-engineering-principles) | Mandatory engineering principles | Cross-cutting |
+| [4](MASTER_SPECIFICATION.md#4-initial-discovery) | Initial discovery | Cross-cutting |
+| [5](MASTER_SPECIFICATION.md#5-public-product-and-private-architecture-separation) | Public product and private architecture separation | C32 |
+| [6](MASTER_SPECIFICATION.md#6-high-level-architecture) | High-level architecture | C51 |
+| [7](MASTER_SPECIFICATION.md#7-technology-stack) | Technology stack | Cross-cutting |
+| [8](MASTER_SPECIFICATION.md#8-repository-structure) | Repository structure | Cross-cutting |
+| [9](MASTER_SPECIFICATION.md#9-cli-foundation) | CLI foundation | C01 |
+| [10](MASTER_SPECIFICATION.md#10-project-initialization-and-configuration) | Project initialization and configuration | C01, E03 |
+| [11](MASTER_SPECIFICATION.md#11-architecture-profiles) | Architecture profiles | C02, C52 |
+| [12](MASTER_SPECIFICATION.md#12-skill-management) | Skill management | C03 |
+| [13](MASTER_SPECIFICATION.md#13-rules-engine) | Rules engine | C04, C28 |
+| [14](MASTER_SPECIFICATION.md#14-core-infrastructure-configuration) | Core infrastructure configuration | E03, E09 |
+| [15](MASTER_SPECIFICATION.md#15-core-infrastructure-discovery-and-registry) | Core infrastructure discovery and registry | E04, E05, E09 |
+| [16](MASTER_SPECIFICATION.md#16-infrastructure-role-mapping) | Infrastructure role mapping | E05, E06 |
+| [17](MASTER_SPECIFICATION.md#17-core-first-generation-and-implementation) | Core-first generation and implementation | C11, E03, E04, E05, E06, E07, E08, E09 |
+| [18](MASTER_SPECIFICATION.md#18-basic-code-generation) | Basic code generation | C11, E01 |
+| [19](MASTER_SPECIFICATION.md#19-custom-generator-registry) | Custom generator registry | C08, C11, E02 |
+| [20](MASTER_SPECIFICATION.md#20-template-engine-and-extraction) | Template engine and extraction | C11, C12, E02 |
+| [21](MASTER_SPECIFICATION.md#21-custom-feature-types) | Custom feature types | C08 |
+| [22](MASTER_SPECIFICATION.md#22-interactive-feature-wizards) | Interactive feature wizards | C09 |
+| [23](MASTER_SPECIFICATION.md#23-feature-specifications) | Feature specifications | C09, C10 |
+| [24](MASTER_SPECIFICATION.md#24-architecture-discovery) | Architecture discovery | C05 |
+| [25](MASTER_SPECIFICATION.md#25-project-intelligence-and-indexing) | Project intelligence and indexing | C05, C13, E04, E08 |
+| [26](MASTER_SPECIFICATION.md#26-smart-context-engine) | Smart context engine | C03, C14, C15 |
+| [27](MASTER_SPECIFICATION.md#27-token-optimization) | Token optimization | C15 |
+| [28](MASTER_SPECIFICATION.md#28-api-contract-intelligence) | API contract intelligence | C16 |
+| [29](MASTER_SPECIFICATION.md#29-impact-analysis-and-dependency-graph) | Impact analysis and dependency graph | C13, C17, C35, E08 |
+| [30](MASTER_SPECIFICATION.md#30-design-system-intelligence) | Design system intelligence | C19, E10 |
+| [31](MASTER_SPECIFICATION.md#31-extensible-design-languages) | Extensible design languages | C19, E10, E11, E12 |
+| [32](MASTER_SPECIFICATION.md#32-liquid-glass-support) | Liquid Glass support | C33, E11, E12, E13 |
+| [33](MASTER_SPECIFICATION.md#33-figma-integration) | Figma integration | C18 |
+| [34](MASTER_SPECIFICATION.md#34-default-ui-generation-mandatory-p0) | Default UI generation (mandatory P0) | E07, E24, E35 |
+| [35](MASTER_SPECIFICATION.md#35-default-form-generation) | Default form generation | E25 |
+| [36](MASTER_SPECIFICATION.md#36-declarative-business-workflows) | Declarative business workflows | C50, E26 |
+| [37](MASTER_SPECIFICATION.md#37-component-catalog-and-preview) | Component catalog and preview | C20, C21 |
+| [38](MASTER_SPECIFICATION.md#38-mock-data) | Mock data | C21 |
+| [39](MASTER_SPECIFICATION.md#39-localization) | Localization | C22 |
+| [40](MASTER_SPECIFICATION.md#40-hybrid-ai-architecture) | Hybrid AI architecture | C23, E14, E21 |
+| [41](MASTER_SPECIFICATION.md#41-ai-integrations) | AI integrations | C23, E14, E15, E16, E17 |
+| [42](MASTER_SPECIFICATION.md#42-ai-interfaces) | AI interfaces | C23, E14, E15, E16, E17 |
+| [43](MASTER_SPECIFICATION.md#43-ai-setup-and-model-routing) | AI setup and model routing | C23, E15, E16, E17, E18, E22 |
+| [44](MASTER_SPECIFICATION.md#44-structured-ai-decisions) | Structured AI decisions | E19 |
+| [45](MASTER_SPECIFICATION.md#45-controlled-action-execution) | Controlled action execution | C25, E19, E20 |
+| [46](MASTER_SPECIFICATION.md#46-ai-orchestration-engine-product-feature) | AI orchestration engine (product feature) | C24, C26 |
+| [47](MASTER_SPECIFICATION.md#47-ai-optional-architecture) | AI-optional architecture | E21, E31, E33 |
+| [48](MASTER_SPECIFICATION.md#48-deterministic-fallback-registry) | Deterministic fallback registry | E23 |
+| [49](MASTER_SPECIFICATION.md#49-mandatory-fallback-matrix) | Mandatory fallback matrix | C12, C21, C22, E21, E23, E24, E25, E26, E31 |
+| [50](MASTER_SPECIFICATION.md#50-capability-negotiation) | Capability negotiation | C18, E12, E18, E22 |
+| [51](MASTER_SPECIFICATION.md#51-progressive-implementation) | Progressive implementation | C31, E27, E29 |
+| [52](MASTER_SPECIFICATION.md#52-feature-enhancement) | Feature enhancement | E28, E29, E30, E31 |
+| [53](MASTER_SPECIFICATION.md#53-handoff-and-deferred-tasks) | Handoff and deferred tasks | C14, C26, C31, E28, E29, E31, E32, E33 |
+| [54](MASTER_SPECIFICATION.md#54-built-in-minimal-profile) | Built-in minimal profile | E01, E35 |
+| [55](MASTER_SPECIFICATION.md#55-architecture-validation) | Architecture validation | C04, C28, E34 |
+| [56](MASTER_SPECIFICATION.md#56-ai-visual-validation) | AI visual validation | C18, C20, C28, E13 |
+| [57](MASTER_SPECIFICATION.md#57-guardrails) | Guardrails | C25, C32, E20, E30 |
+| [58](MASTER_SPECIFICATION.md#58-testing-intelligence) | Testing intelligence | C29 |
+| [59](MASTER_SPECIFICATION.md#59-definition-of-done) | Definition of Done | C30, E34 |
+| [60](MASTER_SPECIFICATION.md#60-feature-lifecycle) | Feature lifecycle | C30, C31, E27 |
+| [61](MASTER_SPECIFICATION.md#61-architecture-decision-records) | Architecture decision records | C06 |
+| [62](MASTER_SPECIFICATION.md#62-security-and-privacy) | Security and privacy | C25, C32 |
+| [63](MASTER_SPECIFICATION.md#63-performance-intelligence) | Performance intelligence | C33, E13 |
+| [64](MASTER_SPECIFICATION.md#64-project-health-and-technical-debt) | Project health and technical debt | C34 |
+| [65](MASTER_SPECIFICATION.md#65-safe-refactoring) | Safe refactoring | C17, C35 |
+| [66](MASTER_SPECIFICATION.md#66-git-and-change-management) | Git and change management | C36 |
+| [67](MASTER_SPECIFICATION.md#67-flutter-sdk-upgrade) | Flutter SDK upgrade | C37 |
+| [68](MASTER_SPECIFICATION.md#68-release-intelligence) | Release intelligence | C38 |
+| [69](MASTER_SPECIFICATION.md#69-sdk-upgrade-modes) | SDK upgrade modes | C39, C40 |
+| [70](MASTER_SPECIFICATION.md#70-migration-execution-workflow) | Migration execution workflow | C37, C40, C43 |
+| [71](MASTER_SPECIFICATION.md#71-code-modernization) | Code modernization | C39 |
+| [72](MASTER_SPECIFICATION.md#72-dependency-upgrades) | Dependency upgrades | C41 |
+| [73](MASTER_SPECIFICATION.md#73-native-platform-migration) | Native platform migration | C42 |
+| [74](MASTER_SPECIFICATION.md#74-architecture-and-ecosystem-migration) | Architecture and ecosystem migration | C07, C44 |
+| [75](MASTER_SPECIFICATION.md#75-migration-safety-and-recovery) | Migration safety and recovery | C43 |
+| [76](MASTER_SPECIFICATION.md#76-service-and-integration-generators) | Service and integration generators | C46 |
+| [77](MASTER_SPECIFICATION.md#77-project-bootstrap) | Project bootstrap | C45 |
+| [78](MASTER_SPECIFICATION.md#78-cicd-and-release-automation) | CI/CD and release automation | C47, C48 |
+| [79](MASTER_SPECIFICATION.md#79-custom-workflow-engine) | Custom workflow engine | C24, C50, E26 |
+| [80](MASTER_SPECIFICATION.md#80-devkit-mcp-server) | DevKit MCP server | C27 |
+| [81](MASTER_SPECIFICATION.md#81-plugin-and-extension-sdk) | Plugin and extension SDK | C27, C49, C51 |
+| [82](MASTER_SPECIFICATION.md#82-profile-sharing-and-community) | Profile sharing and community | C49, C52, C53 |
+| [83](MASTER_SPECIFICATION.md#83-private-readwrite-reference-profile-conditional-on-real-source) | Private Read/Write reference profile (conditional on real source) | Cross-cutting |
+| [84](MASTER_SPECIFICATION.md#84-private-design-system-skill) | Private design system skill | Cross-cutting |
+| [85](MASTER_SPECIFICATION.md#85-sdk-migration-skill) | SDK Migration Skill | C44 |
+| [86](MASTER_SPECIFICATION.md#86-configuration-and-versioning) | Configuration and versioning | C01, C02, C07, C10, C44 |
+| [87](MASTER_SPECIFICATION.md#87-sources-of-truth-and-conflicts) | Sources of truth and conflicts | C06 |
+| [88](MASTER_SPECIFICATION.md#88-file-safety-and-transactions) | File safety and transactions | C25, C32, C35, C36, C43, E20, E30 |
+| [89](MASTER_SPECIFICATION.md#89-cross-platform-requirements) | Cross-platform requirements | C01, C47 |
+| [90](MASTER_SPECIFICATION.md#90-mandatory-end-to-end-experiences) | Mandatory end-to-end experiences | C16, C29, C36, C45, E08, E11, E21, E24, E25, E28, E30, E32, E35 |
+| [91](MASTER_SPECIFICATION.md#91-test-strategy-for-devkit) | Test strategy for DevKit | C29 |
+| [92](MASTER_SPECIFICATION.md#92-architecture-independence-acceptance) | Architecture independence acceptance | C02, C05, E35 |
+| [93](MASTER_SPECIFICATION.md#93-canonical-capability-register) | Canonical capability register | Cross-cutting |
+| [94](MASTER_SPECIFICATION.md#94-dependency-aware-implementation-roadmap) | Dependency-aware implementation roadmap | C53 |
+| [95](MASTER_SPECIFICATION.md#95-documentation) | Documentation | Cross-cutting |
+| [96](MASTER_SPECIFICATION.md#96-package-distribution) | Package distribution | C48 |
+| [97](MASTER_SPECIFICATION.md#97-github-repository-and-publication) | GitHub repository and publication | C48 |
+| [98](MASTER_SPECIFICATION.md#98-final-verification) | Final verification | C48, E34 |
+| [99](MASTER_SPECIFICATION.md#99-final-delivery-report) | Final delivery report | Cross-cutting |
+| [100](MASTER_SPECIFICATION.md#100-final-execution-instructions) | Final execution instructions | Cross-cutting |
+
+Appendices A–D govern repository continuity, coordination, recovery and cloud publication boundaries. Scenario acceptance is indexed under §90 with actual evidence in the verification report.
