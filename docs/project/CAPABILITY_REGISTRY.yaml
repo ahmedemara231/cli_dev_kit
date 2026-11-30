@@ -678,6 +678,11 @@ capabilities:
       and location.
     specification_section: 28
     status: verified
+  - id: C16.4
+    requirement: Inspect effective operation URL parameter descriptors with deterministic ordering and explicit
+      redacted diagnostics.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility and generate
     supported models.
@@ -691,23 +696,29 @@ capabilities:
   - api diff
   - api generate list
   - api generate form
+  - api operations CONTRACT
   tests:
   - packages/flutter_devkit/test/contracts_test.dart
   - packages/flutter_devkit/test/contract_catalog_test.dart
+  - packages/flutter_devkit/test/cli_workflow_test.dart
   verification:
     status: partial
     evidence:
     - T-004a/Effective-parameters
-    source_revision: T-004a checkpoint
+    - T-004b/Parameter-inventory
+    source_revision: T-004b checkpoint
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats and generated
     model compatibility remain incomplete.
+  - Parameter inspection includes names, locations and required flags. It does not validate schema serialization
+    or path-template binding.
   blockers: []
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility and generate
     supported models.
-  next_action: Expose normalized operation parameters on import and inspection with safe local reference handling.
+  next_action: Add deterministic fixture generation and extend authoritative schema normalization without network
+    access.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:

@@ -36,3 +36,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-002c.** Skill inventory reads up to 256 KiB of front matter in bounded chunks. Supporting files, executable hooks and long body content remain outside this operation. A fresh read-only agent recovered the exact next task and confirmed remote visibility from the committed checkout alone.
 
 **T-003c.** `make --journal` and `transaction list|inspect` provide immediate durable evidence. Matching bytes without a receipt remain unconfirmed. Automatic rollback and protection from power-loss or arbitrary concurrent file replacement remain open.
+
+**T-004b.** `api operations` now reports effective path, query, header and cookie metadata. Full parameter schema and serialization validation, alternate contract formats and generated models remain open.

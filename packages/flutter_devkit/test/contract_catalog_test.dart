@@ -90,6 +90,131 @@ void main() {
     }
   });
 
+  test('inspects effective parameters from path items and operations', () {
+    save(
+      'items',
+      _openApi(
+        {
+          '/items/{id}': {r'$ref': '#/components/pathItems/Items'},
+        },
+        extras: {
+          'components': {
+            'pathItems': {
+              'Items': {
+                'parameters': [
+                  {r'$ref': '#/components/parameters/Base~1Limit'},
+                  {'name': 'id', 'in': 'path', 'required': true},
+                ],
+                'get': _operation(id: 'getItem'),
+                'patch': _operation(
+                  id: 'updateItem',
+                  extras: {
+                    'parameters': [
+                      {r'$ref': '#/components/parameters/Override'},
+                      {'name': 'limit', 'in': 'header'},
+                      {'name': 'session', 'in': 'cookie'},
+                    ],
+                  },
+                ),
+              },
+            },
+            'parameters': {
+              'Base/Limit': {
+                'name': 'limit',
+                'in': 'query',
+                'schema': {'type': 'integer', 'default': 42},
+                'example': 'unpublished-example',
+              },
+              'Override': {r'$ref': '#/components/parameters/Limit'},
+              'Limit': {'name': 'limit', 'in': 'query', 'required': true},
+            },
+          },
+        },
+      ),
+    );
+
+    final summaries = catalog.load('items').operations();
+    final operations = catalog.operations('items');
+    expect(operations, [
+      {
+        ...summaries[0],
+        'parameters': [
+          {'name': 'id', 'in': 'path', 'required': true},
+          {'name': 'limit', 'in': 'query', 'required': false},
+        ],
+        'parameter_diagnostics': [],
+      },
+      {
+        ...summaries[1],
+        'parameters': [
+          {'name': 'session', 'in': 'cookie', 'required': false},
+          {'name': 'limit', 'in': 'header', 'required': false},
+          {'name': 'id', 'in': 'path', 'required': true},
+          {'name': 'limit', 'in': 'query', 'required': true},
+        ],
+        'parameter_diagnostics': [],
+      },
+    ]);
+  });
+
+  test('reports unsafe or unknown parameters without publishing inputs', () {
+    final credentialName = 'ghp_${List.filled(36, 'a').join()}';
+    save(
+      'items',
+      _openApi(
+        {
+          '/items': {
+            'parameters': {'private': 'unpublished-list'},
+            'get': _operation(
+              extras: {
+                'parameters': [
+                  {r'$ref': 'https://example.invalid?token=unpublished-url'},
+                  {r'$ref': 'file:///unpublished-file.json'},
+                  {r'$ref': '#/components/parameters/UnpublishedMissing'},
+                  {r'$ref': '#/components/parameters/Cycle'},
+                  {r'$dynamicRef': '#unpublished-target'},
+                  {r'$ref': 12},
+                  {'name': 'private', 'in': 'query', 'required': null},
+                  {'name': 'id', 'in': 'path', 'required': false},
+                  {'name': credentialName, 'in': 'header'},
+                  {'name': 'Bearer unpublished-credential', 'in': 'header'},
+                  {'name': 'dup', 'in': 'query'},
+                  {'name': 'dup', 'in': 'query', 'required': true},
+                  {'name': 'visible', 'in': 'query'},
+                ],
+              },
+            ),
+          },
+        },
+        extras: {
+          'components': {
+            'parameters': {
+              'Cycle': {r'$ref': '#/components/parameters/%43ycle'},
+            },
+          },
+        },
+      ),
+    );
+
+    final operation = catalog.operations('items').single;
+    expect(operation['parameters'], [
+      {'name': 'visible', 'in': 'query', 'required': false},
+    ]);
+    expect(operation['parameter_diagnostics'], [
+      {'code': 'malformed_parameters', 'scope': 'path_item'},
+      for (var index = 0; index <= 4; index++)
+        {'code': 'unresolved_reference', 'scope': 'operation', 'index': index},
+      for (var index = 5; index <= 7; index++)
+        {'code': 'malformed_parameter', 'scope': 'operation', 'index': index},
+      for (var index = 8; index <= 9; index++)
+        {'code': 'unsafe_parameter_name', 'scope': 'operation', 'index': index},
+      {'code': 'duplicate_parameter', 'scope': 'operation', 'index': 11},
+    ]);
+    final encoded = jsonEncode(operation);
+    expect(encoded, isNot(contains('unpublished')));
+    expect(encoded, isNot(contains(credentialName)));
+  });
+
   test('rejects symlinked files and catalog directories', () {
     save('regular', _openApi({}));
     Link(stored('linked').path).createSync(stored('regular').path);

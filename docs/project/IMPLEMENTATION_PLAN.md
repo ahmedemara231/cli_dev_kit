@@ -41,4 +41,6 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-003c | C32, C36, T-003b | Persist opt-in owned-create plans and receipts with read-only inspection. | Local verified, recovery pending |
 
+| T-004b | C16, T-004a | Inspect effective parameter descriptors and partial metadata with safe local pointer resolution. | Local verified |
+
 Cross-cutting gates are deterministic operation, authorization and recovery, protected infrastructure, evidence, compatibility and public/private boundaries. Existing code and tests determine which planned slices need further implementation.

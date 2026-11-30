@@ -1037,11 +1037,20 @@ final class DevKitCli {
         });
       case 'operations':
         _requireCount(rest, 1, 'api operations CONTRACT');
-        final service = catalog.load(rest.single);
-        return _Result.ok({
-          'contract': rest.single,
-          'operations': service.operations(),
-        });
+        final operations = catalog.operations(rest.single);
+        final data = {'contract': rest.single, 'operations': operations};
+        if (operations.any(
+          (operation) =>
+              (operation['parameter_diagnostics'] as List).isNotEmpty,
+        )) {
+          return _Result.error(
+            4,
+            'parameter_review_required',
+            'Some operation parameters need review.',
+            data,
+          );
+        }
+        return _Result.ok(data);
       case 'generate':
         final local =
             (ArgParser()

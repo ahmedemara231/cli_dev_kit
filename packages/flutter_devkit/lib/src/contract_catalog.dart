@@ -5,8 +5,9 @@ import 'package:path/path.dart' as p;
 
 import 'contracts.dart';
 import 'project.dart';
+import 'security.dart';
 
-/// Lists and compares project-owned OpenAPI documents without network access.
+/// Inspects and compares project-owned OpenAPI documents without network access.
 final class ContractCatalog {
   ContractCatalog(this._project);
 
@@ -26,7 +27,7 @@ final class ContractCatalog {
 
   /// Lists sorted identifiers of regular JSON files in the catalog.
   ///
-  /// Documents are parsed and checked on [load] or [diff].
+  /// Documents are parsed and checked on [load], [operations], or [diff].
   List<String> list() {
     final path = _project.resolve(_directory);
     final type = FileSystemEntity.typeSync(path, followLinks: false);
@@ -49,6 +50,21 @@ final class ContractCatalog {
   }
 
   ContractService load(String id) => _load(id).service;
+
+  /// Lists operations with effective parameter descriptors and diagnostics.
+  ///
+  /// Descriptors report the name, location, and requiredness of each parameter,
+  /// sorted by location and name. Diagnostics use fixed codes and zero-based
+  /// indexes into the original parameter arrays.
+  List<Map<String, Object?>> operations(String id) {
+    final contract = _load(id);
+    final paths = contract.document['paths'] as Map<String, dynamic>;
+    final resolver = _FragmentResolver(contract.document);
+    return [
+      for (final summary in contract.operations)
+        {...summary, ..._parameterSummary(summary, paths, resolver)},
+    ];
+  }
 
   /// Compares exact method and path pairs and follows reachable local refs.
   ///
@@ -178,6 +194,15 @@ final class ContractCatalog {
 typedef _OperationKey = ({String method, String path});
 typedef _ParameterKey = ({String name, String location});
 
+final class _ParameterEntry {
+  const _ParameterEntry(this.raw, {this.key, this.required, this.diagnostic});
+
+  final Object? raw;
+  final _ParameterKey? key;
+  final Object? required;
+  final String? diagnostic;
+}
+
 final class _StoredContract {
   const _StoredContract(this.document, this.service, this.operations);
 
@@ -219,6 +244,79 @@ const _methods = {
   'trace',
 };
 
+final _unsafeParameterName = RegExp(
+  r'[\x00-\x20\x7F-\x9F\u2028-\u202E\u2066-\u2069=]|://',
+);
+
+Map<String, Object?> _parameterSummary(
+  Map<String, Object?> summary,
+  Map<String, dynamic> paths,
+  _FragmentResolver resolver,
+) {
+  final (path, operation) = resolver.operationObjects(paths, summary);
+  final inherited = resolver.parameters(path['parameters']);
+  final declared = resolver.parameters(operation['parameters']);
+  final diagnostics = <Map<String, Object?>>[];
+  final described = <_ParameterEntry>{};
+
+  void describe(
+    String scope,
+    Map<String, dynamic> owner,
+    List<_ParameterEntry> entries,
+  ) {
+    if (owner.containsKey('parameters') && owner['parameters'] is! List) {
+      diagnostics.add({'code': 'malformed_parameters', 'scope': scope});
+    }
+    final seen = <_ParameterKey, _ParameterEntry>{};
+    for (final (index, entry) in entries.indexed) {
+      final key = entry.key;
+      var issue = entry.diagnostic;
+      if (key != null) {
+        final first = seen.putIfAbsent(key, () => entry);
+        if (!identical(first, entry)) {
+          described.remove(first);
+          issue = 'duplicate_parameter';
+        } else if (_unsafeParameterName.hasMatch(key.name) ||
+            secretFindings(key.name, 'parameter.name').isNotEmpty) {
+          issue = 'unsafe_parameter_name';
+        } else if (entry.required is! bool ||
+            (key.location == 'path' && entry.required != true)) {
+          issue = 'malformed_parameter';
+        } else {
+          described.add(entry);
+        }
+      }
+      if (issue != null) {
+        diagnostics.add({'code': issue, 'scope': scope, 'index': index});
+      }
+    }
+  }
+
+  describe('path_item', path, inherited);
+  describe('operation', operation, declared);
+  final effective =
+      [
+        ...resolver.inheritedParameters(inherited, declared),
+        ...declared,
+      ].where(described.contains).toList()..sort((a, b) {
+        final left = a.key!;
+        final right = b.key!;
+        final location = left.location.compareTo(right.location);
+        return location == 0 ? left.name.compareTo(right.name) : location;
+      });
+  return {
+    'parameters': effective.map((entry) {
+      final key = entry.key!;
+      return {
+        'name': key.name,
+        'in': key.location,
+        'required': entry.required == true,
+      };
+    }).toList(),
+    'parameter_diagnostics': diagnostics,
+  };
+}
+
 Map<_OperationKey, _OperationSnapshot> _snapshot(_StoredContract contract) {
   final paths = contract.document['paths'] as Map<String, dynamic>;
   final resolver = _FragmentResolver(contract.document);
@@ -234,9 +332,7 @@ _OperationSnapshot _snapshotOperation(
   Map<String, dynamic> paths,
   _FragmentResolver resolver,
 ) {
-  final path = resolver.pathItem(paths[summary['path']]);
-  final method = (summary['method'] as String).toLowerCase();
-  final operation = path[method] as Map<String, dynamic>;
+  final (path, operation) = resolver.operationObjects(paths, summary);
   final security = operation.containsKey('security')
       ? operation['security']
       : resolver.document['security'];
@@ -255,10 +351,19 @@ _OperationSnapshot _snapshotOperation(
   };
   final pathParameters = path['parameters'];
   if (pathParameters is List<Object?>) {
-    final inherited = resolver.inheritedParameters(
-      pathParameters,
-      operation['parameters'],
-    );
+    final operationParameters = operation['parameters'];
+    final inherited =
+        pathParameters.isEmpty ||
+            operationParameters is! List ||
+            operationParameters.isEmpty
+        ? pathParameters
+        : resolver
+              .inheritedParameters(
+                resolver.parameters(pathParameters),
+                resolver.parameters(operationParameters),
+              )
+              .map((entry) => entry.raw)
+              .toList();
     if (inherited.isEmpty) {
       values.remove('path_item.parameters');
     } else {
@@ -297,43 +402,49 @@ final class _FragmentResolver {
 
   final Map<String, dynamic> document;
 
-  Map<String, dynamic> pathItem(Object? initial) {
+  (Map<String, dynamic>, Map<String, dynamic>) operationObjects(
+    Map<String, dynamic> paths,
+    Map<String, Object?> summary,
+  ) {
     // The service already validates Path Item references during inventory.
-    var route = initial as Map<String, dynamic>;
+    var route = paths[summary['path']] as Map<String, dynamic>;
     while (route.containsKey(r'$ref')) {
       route = _target(route[r'$ref'] as String)!.value as Map<String, dynamic>;
     }
-    return route;
+    final method = (summary['method'] as String).toLowerCase();
+    return (route, route[method] as Map<String, dynamic>);
   }
 
-  List<Object?> inheritedParameters(
-    List<Object?> pathParameters,
-    Object? operationParameters,
+  List<_ParameterEntry> parameters(Object? input) => input is List
+      ? [for (final parameter in input) _resolveParameter(parameter)]
+      : const [];
+
+  List<_ParameterEntry> inheritedParameters(
+    List<_ParameterEntry> pathParameters,
+    List<_ParameterEntry> operationParameters,
   ) {
-    if (pathParameters.isEmpty ||
-        operationParameters is! List ||
-        operationParameters.isEmpty) {
+    if (pathParameters.isEmpty || operationParameters.isEmpty) {
       return pathParameters;
     }
     final overriding = operationParameters
-        .map(_parameterKey)
+        .map((entry) => entry.key)
         .whereType<_ParameterKey>()
         .toSet();
     if (overriding.isEmpty) return pathParameters;
     return [
       for (final parameter in pathParameters)
-        if (!overriding.contains(_parameterKey(parameter))) parameter,
+        if (!overriding.contains(parameter.key)) parameter,
     ];
   }
 
-  _ParameterKey? _parameterKey(Object? parameter) {
+  _ParameterEntry _resolveParameter(Object? parameter) {
     var value = parameter;
     final visited = <String>{};
     while (value is Map<String, dynamic>) {
       if (value[r'$id'] is String ||
           value[r'$dynamicRef'] is String ||
           value[r'$recursiveRef'] is String) {
-        return null;
+        return _ParameterEntry(parameter, diagnostic: 'unresolved_reference');
       }
       if (!value.containsKey(r'$ref')) {
         final name = value['name'];
@@ -342,15 +453,23 @@ final class _FragmentResolver {
             name.isNotEmpty &&
             location is String &&
             const {'path', 'query', 'header', 'cookie'}.contains(location)) {
-          return (name: name, location: location);
+          return _ParameterEntry(
+            parameter,
+            key: (name: name, location: location),
+            required: value.containsKey('required') ? value['required'] : false,
+          );
         }
-        return null;
+        break;
       }
       final reference = value[r'$ref'];
-      if (reference is! String || !visited.add(reference)) return null;
-      value = _target(reference)?.value;
+      if (reference is! String) break;
+      final target = _target(reference);
+      if (target == null || !visited.add(target.pointer)) {
+        return _ParameterEntry(parameter, diagnostic: 'unresolved_reference');
+      }
+      value = target.value;
     }
-    return null;
+    return _ParameterEntry(parameter, diagnostic: 'malformed_parameter');
   }
 
   Map<String, Object?> securitySchemes(Object? requirements) {

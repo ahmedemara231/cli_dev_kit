@@ -230,6 +230,39 @@ pending_enhancements:
     ], 2);
   });
 
+  test('inspects safe OpenAPI parameter metadata offline', () async {
+    await cli(['init'], 0);
+    write('contract.yaml', r'''
+openapi: '3.0.3'
+info:
+  title: Fixture
+  version: '1.0.0'
+paths:
+  /items/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string}
+    get:
+      operationId: showItem
+      parameters:
+        - $ref: 'https://example.invalid/remote-parameter'
+      responses:
+        '200': {description: OK}
+''');
+    await cli(['api', 'import', 'contract.yaml'], 0);
+    final result = await cli(['api', 'operations', 'contract'], 4);
+    final operation = (result['operations'] as List).single as Map;
+    expect(operation['id'], 'showItem');
+    final parameter = (operation['parameters'] as List).single as Map;
+    expect(parameter, containsPair('name', 'id'));
+    expect(parameter, containsPair('in', 'path'));
+    expect(parameter, containsPair('required', true));
+    expect(operation['parameter_diagnostics'], isNotEmpty);
+    expect(jsonEncode(result), isNot(contains('example.invalid')));
+  });
+
   test(
     'workflow runs independent work and reports skipped dependents',
     () async {

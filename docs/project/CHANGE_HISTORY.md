@@ -17,3 +17,4 @@
 | T-003d | `982eb87` | Include accepted feature-linked architecture decisions in an explicitly requested handoff. |
 | T-002c | `56a59f0` | Bound skill front matter scanning and avoid decoding unrelated body bytes. |
 | T-003c | `304e816` | Record opt-in create plans and successful-write receipts and inspect current output conflicts. |
+| T-004b | `0fbc4b9` | Report effective OpenAPI parameter metadata without exposing raw references or examples. |

@@ -82,6 +82,8 @@ Generated UI covers loading, empty, retry, and data states for lists, and valida
 
 For `api diff`, an operation overrides an inherited path parameter when both declare the same name and location. DevKit follows local references to identify those matches. If a reference cannot be resolved within the document, the report retains the inherited parameter for review.
 
+Use `api operations CONTRACT` to inspect effective path, query, header and cookie parameter names, locations and required flags. Unsupported parameter references and malformed declarations produce diagnostics and a partial exit. The inventory keeps parameter values and examples outside the output.
+
 ## Feature specifications and handoffs
 
 Features are stored at `.devkit/features/<scope>/<name>.yaml`. The V1 input requires lower_snake_case `scope`, `name`, and `type`, plus nonempty `requirements` and `acceptance` text lists. Optional `unknowns`, `design_refs`, and `pending_enhancements` preserve explicit gaps. A design reference has a Figma `url` and `role`. An enhancement has an `id`, `area`, `reason`, and optional `required_inputs`. Import records requirements and keeps verification pending.
