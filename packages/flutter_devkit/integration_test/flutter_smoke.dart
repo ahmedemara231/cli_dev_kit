@@ -13,7 +13,8 @@ Future<void> main(List<String> arguments) async {
   final fixtures = Directory(
     p.join(repository.path, 'integration_test', 'fixtures', 'openapi'),
   );
-  final project = Directory.systemTemp.createTempSync('devkit-flutter-smoke-');
+  final scratch = Directory.systemTemp.createTempSync('devkit-flutter-smoke-');
+  final project = Directory(p.join(scratch.path, 'app'))..createSync();
   final flutter = Platform.environment['DEVKIT_TEST_FLUTTER'] ?? 'flutter';
   try {
     if (buildWeb) {
@@ -36,10 +37,17 @@ Future<void> main(List<String> arguments) async {
       output.parent.createSync(recursive: true);
       File(p.join(fixtures.path, source)).copySync(output.path);
     }
+    final snapshot = p.join(scratch.path, 'devkit.dill');
+    await _run(Platform.resolvedExecutable, [
+      'compile',
+      'kernel',
+      'bin/devkit.dart',
+      '-o',
+      snapshot,
+    ], repository);
     Future<void> devkit(List<String> args) =>
         _run(Platform.resolvedExecutable, [
-          'run',
-          'bin/devkit.dart',
+          snapshot,
           '--project',
           project.path,
           '--json',
@@ -84,7 +92,7 @@ Future<void> main(List<String> arguments) async {
       }
     }
   } finally {
-    project.deleteSync(recursive: true);
+    scratch.deleteSync(recursive: true);
   }
 }
 

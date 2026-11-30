@@ -80,6 +80,18 @@ With the project's package configuration resolved, `core discover` reports decla
 
 `core graph` and `graph --all` use configured core declarations to report resolved library dependencies. The report retains observed imports outside the indexed scope. `graph --cycles` shows strongly connected groups among indexed libraries. Dynamic dependencies and libraries without indexed declarations may require separate review.
 
+A custom generator can fill declared template variables using a public core contract. Configure an infrastructure role and add bindings for the generator:
+
+```yaml
+generator_role_bindings:
+  command_receipt:
+    client_type: {role: request_client, select: symbol}
+    client_import: {role: request_client, select: import_uri}
+```
+
+Missing roles and ambiguous imports fail before writing. Specify a verified public `library_uri` when a symbol has several import paths. Bound values are assigned from the resolved contract, and manual overrides fail. Use the application's analyzer and tests to verify use of the contract.
+
+
 ## Local API and design fallback
 
 Local OpenAPI 3.0/3.1 is supported. Import accepts a project-relative YAML or JSON file. Keep authentication examples and secrets out of the input. A generated list needs a GET with one successful JSON response containing an array of records and an operation-level `x-devkit-presentation` mapping with an explicitly selected `titleField` and optional `subtitleField`. Known sensitive fields are rejected. A form needs a POST, PUT, or PATCH with a flat, primitive JSON object. It supports an explicitly defined subset of scalar defaults, enums, lengths, required values and inclusive numeric bounds. String format selection may alter the keyboard without additional semantic validation. Unsupported schemas fail with a diagnostic. Remote references are never fetched. `api diff OLD NEW` compares stored contracts by method and path, follows reachable local references, and flags potential compatibility changes or unresolved references for review. It does not prove compatibility. The Flutter dropdown generated for string enums uses `initialValue`, requiring Flutter 3.35 or later.

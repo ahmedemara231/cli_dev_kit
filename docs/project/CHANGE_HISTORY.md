@@ -26,3 +26,4 @@
 | T-012a | `8060a24` | Verify Linux path activation and clean-checkout regression, and record scenario A–L coverage. |
 | T-012b | `497aaba` | Verify the complete activated CLI no-AI scenario against a generated Flutter project. |
 | T-005b | `4696900` | Report scoped resolved library dependencies, outside-scope imports and strongly connected cycles. |
+- T-R01 restored the verified GitHub branch, integrated the recovered core bindings without replacing newer remote features, and retained both Web artifact assertions while reusing one CLI snapshot in the smoke test.

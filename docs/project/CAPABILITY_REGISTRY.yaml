@@ -2488,11 +2488,13 @@ capabilities:
   - id: E06.2
     requirement: Apply section 17 (Core-first generation and implementation) to Infrastructure Role Mapping.
     specification_section: 17
-    status: not_started
+    status: partially_implemented
   acceptance_criteria:
   - Resolve logical roles by exported identity, enforce contracts and surface missing or ambiguous bindings.
   implementation_paths:
   - packages/flutter_devkit/lib/src/infrastructure.dart
+  - packages/flutter_devkit/lib/src/core_bindings.dart
+  - packages/flutter_devkit/lib/src/cli.dart
   commands:
   - core discover
   - core validate
@@ -2500,18 +2502,23 @@ capabilities:
   - core index
   - core snapshots
   - core diff
+  - make TYPE NAME
   tests:
   - packages/flutter_devkit/test/infrastructure_test.dart
+  - packages/flutter_devkit/test/core_bindings_test.dart
+  - packages/flutter_devkit/test/cli_workflow_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
+    status: partial
+    evidence:
+    - docs/project/VERIFICATION_REPORT.md#verification-report
+    source_revision: T-R01
   limitations:
-  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - Explicit template variables accept resolved public identity. Automatic schema UI reuse and signature
+    compatibility review remain open.
   blockers: []
   remaining_tasks:
-  - Resolve logical roles by exported identity, enforce contracts and surface missing or ambiguous bindings.
-  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+  - Validate declared capabilities and reuse compatible shared components during schema-driven generation.
+  next_action: Define and verify contracts for schema-driven component reuse.
 - id: E07
   name: Core-First Implementation
   specification_refs:
@@ -2522,30 +2529,38 @@ capabilities:
   dependencies:
   - E06
   - C11
-  status: not_started
+  status: partially_implemented
   subrequirements:
   - id: E07.1
     requirement: Apply section 17 (Core-first generation and implementation) to Core-First Implementation.
     specification_section: 17
-    status: not_started
+    status: partially_implemented
   - id: E07.2
     requirement: Apply section 34 (Default UI generation (mandatory P0)) to Core-First Implementation.
     specification_section: 34
     status: not_started
   acceptance_criteria:
   - Reuse suitable public contracts in generated code and protect shared sources.
-  implementation_paths: []
-  commands: []
-  tests: []
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/core_bindings.dart
+  - packages/flutter_devkit/lib/src/cli.dart
+  commands:
+  - make TYPE NAME
+  tests:
+  - packages/flutter_devkit/test/core_bindings_test.dart
+  - packages/flutter_devkit/test/cli_workflow_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
-  limitations: []
+    status: partial
+    evidence:
+    - docs/project/VERIFICATION_REPORT.md#verification-report
+    source_revision: T-R01
+  limitations:
+  - Explicit template variables accept resolved public identity. Automatic schema UI reuse and signature
+    compatibility review remain open.
   blockers: []
   remaining_tasks:
-  - Reuse suitable public contracts in generated code and protect shared sources.
-  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+  - Validate declared capabilities and reuse compatible shared components during schema-driven generation.
+  next_action: Define and verify contracts for schema-driven component reuse.
 - id: E08
   name: Core Contract Change Detection
   specification_refs:

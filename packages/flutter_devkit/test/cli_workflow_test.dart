@@ -183,6 +183,62 @@ generators:
     },
   );
 
+  test('generates code that uses a resolved project contract', () async {
+    write('pubspec.yaml', 'name: core_fixture\nenvironment:\n  sdk: ^3.13.0\n');
+    final shared = write('lib/core/client.dart', '''
+final class AppClient {
+  String status() => 'Ready';
+}
+''');
+    final resolution = await Process.run(Platform.resolvedExecutable, [
+      'pub',
+      'get',
+      '--offline',
+    ], workingDirectory: directory.path);
+    expect(resolution.exitCode, 0, reason: resolution.stderr.toString());
+    write('devkit.yaml', '''
+schema_version: 1
+profile: core_fixture
+infrastructure_roots: [lib/core]
+infrastructure_roles:
+  request_client:
+    symbol: AppClient
+    library_uri: 'package:core_fixture/core/client.dart'
+generators:
+  connection_report:
+    content: |
+      import '{{client_import}}';
+      void main() => print({{client_type}}().status());
+    output: bin
+    naming: '{{name}}.dart'
+    variables:
+      client_import: null
+      client_type: null
+generator_role_bindings:
+  connection_report:
+    client_import: {role: request_client, select: import_uri}
+    client_type: {role: request_client, select: symbol}
+''');
+    final before = shared.readAsStringSync();
+    await cli([
+      'make',
+      'connection_report',
+      'summary',
+      '--var',
+      'client_type=Other',
+    ], 2);
+    await cli(['make', 'connection_report', 'summary', '--dry-run'], 0);
+    expect(Directory(p.join(directory.path, 'bin')).existsSync(), isFalse);
+    await cli(['make', 'connection_report', 'summary'], 0);
+    final result = await Process.run(Platform.resolvedExecutable, [
+      'run',
+      'bin/summary.dart',
+    ], workingDirectory: directory.path);
+    expect(result.exitCode, 0, reason: result.stderr.toString());
+    expect(result.stdout.toString().trim(), 'Ready');
+    expect(shared.readAsStringSync(), before);
+  });
+
   test('records and exports scoped requirements with no design link', () async {
     await cli(['init'], 0);
     write('inventory.yaml', '''

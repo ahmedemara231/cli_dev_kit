@@ -23,3 +23,4 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C17 | `core graph`, `graph --all`, `graph --cycles` | `test/dependency_graph_test.dart`, `test/cli_workflow_test.dart` |
 
 Requested commands and flags absent from the current supported grammar remain tracked in the corresponding capability and specification.
+- `make TYPE NAME` supports explicitly configured public core-role variables through `generator_role_bindings`. The command rejects ambiguous or unavailable public imports before creating files.

@@ -11,6 +11,7 @@ import 'build_info.dart';
 import 'changes.dart';
 import 'contract_catalog.dart';
 import 'contracts.dart';
+import 'core_bindings.dart';
 import 'core_snapshots.dart';
 import 'create_journal.dart';
 import 'decisions.dart';
@@ -505,6 +506,7 @@ final class DevKitCli {
   }
 
   _Result _validateConfiguration(Project project, Map<String, dynamic> config) {
+    CoreBindings(project, config);
     GenerationService(project.root, config).types;
     GuidanceService(project.root, config).listRules();
     return _Result.ok({
@@ -699,10 +701,12 @@ final class DevKitCli {
       variables[key] = assignment.substring(separator + 1);
     }
     final config = _effectiveConfig(project);
+    final type = local.rest[0];
+    final bound = await CoreBindings(project, config).resolve(type, variables);
     final files = GenerationService(
       project.root,
       config,
-    ).render(local.rest[0], local.rest[1], variables: variables);
+    ).render(type, local.rest[1], variables: bound);
     return _apply(
       project,
       config,

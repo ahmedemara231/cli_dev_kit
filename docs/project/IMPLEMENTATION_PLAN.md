@@ -58,3 +58,4 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 | T-005b | C17, E04, T-005a | Report scoped resolved graph and cycles from configured public declaration evidence. | Local verified, broader index and impact open |
 
 Cross-cutting gates are deterministic operation, authorization and recovery, protected infrastructure, evidence, compatibility and public/private boundaries. Existing code and tests determine which planned slices need further implementation.
+- T-R01 recovered core variables for custom generation under E06/E07. Schema-specific component matching remains pending. T-008a remains the next dependency-ready unit.

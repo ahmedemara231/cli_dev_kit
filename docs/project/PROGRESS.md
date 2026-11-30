@@ -4,8 +4,8 @@ Phase 0 is captured by T-000. The existing package contains CLI and configuratio
 
 | Registry status | Count |
 | --- | ---: |
-| Partially implemented | 43 |
-| Not started | 45 |
+| Partially implemented | 44 |
+| Not started | 44 |
 | Verified complete | 0 |
 
 Counts are from [the individual entries](CAPABILITY_REGISTRY.yaml). Existing tests are indexed without assigning verified status. Run the baseline and reconcile exact behavior before narrowing any remaining requirement. [Next tasks](NEXT_TASKS.md) and [verification](VERIFICATION_REPORT.md) record the executable queue and evidence.
@@ -52,3 +52,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-012b.** Verified scenario A with the activated CLI in one independent Flutter fixture on Linux.
 
 **T-005b.** `core graph`, `graph --all` and `graph --cycles` report index-scoped library dependencies and cycle evidence. Impact traversal and application-wide incremental indexing remain open.
+
+**T-R01.** Reconciled older local changes with remote 9cb98a6. Recovered the explicit core binding path for custom templates. Targeted CLI tests execute a generated app that calls the existing synthetic core contract. Automatic component matching and broader role compatibility remain open.
