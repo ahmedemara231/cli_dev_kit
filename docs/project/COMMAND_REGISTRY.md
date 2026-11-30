@@ -14,5 +14,6 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C02 | `profile validate [ID VERSION]` | `test/profiles_test.dart`, `test/cli_workflow_test.dart` |
 | C03, C04 | `skill inspect NAME`, `skill validate [NAME]`, `rule inspect ID` | `test/guidance_test.dart`, `test/cli_workflow_test.dart` |
 | C06 | `decision add FILE`, `decision list`, `decision search QUERY`, `decision inspect ID` | `test/decisions_test.dart`, `test/decision_cli_test.dart` |
+| C06, C14, E32 | `feature export SCOPE NAME --include-decisions` | `test/handoff_test.dart`, `test/cli_workflow_test.dart`, `test/mcp_cli_test.dart` |
 
 Requested commands and flags absent from the current supported grammar remain tracked in the corresponding capability and specification.

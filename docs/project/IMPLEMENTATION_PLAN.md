@@ -35,4 +35,6 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-001e | C11, E25, §§90/98, T-001d | Verify actual Web output from the fixed smoke runner, in CI and locally. | Verified |
 
+| T-003d | C06, C14, E32, T-003a | Include effective, exact-linked ADRs in explicitly requested handoffs, with provenance and redaction. | Local verified |
+
 Cross-cutting gates are deterministic operation, authorization and recovery, protected infrastructure, evidence, compatibility and public/private boundaries. Existing code and tests determine which planned slices need further implementation.

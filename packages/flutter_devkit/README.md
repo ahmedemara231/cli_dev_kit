@@ -33,7 +33,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `skill list\|inspect NAME\|validate [NAME]`, `rule list\|inspect ID\|validate`, `validate [--fast\|--deep]` | Inspect local guidance and check manifests, deterministic rules and evidence gaps. |
 | `decision add FILE\|list\|search QUERY\|inspect ID` | Record and query local architecture decisions and supersession. |
 | `feature import FILE`, `feature list\|pending`, `feature inspect SCOPE NAME` | Record feature requirements and pending enhancements. |
-| `feature export SCOPE NAME [--max-bytes N]` | Write a portable, scoped handoff to stdout. |
+| `feature export SCOPE NAME [--max-bytes N] [--include-decisions]` | Write a portable, scoped handoff to stdout. |
 | `core discover\|validate`, `core find SYMBOL` | Resolve local declarations and configured infrastructure roles. |
 | `core index ID`, `core snapshots`, `core diff OLD NEW` | Save and compare immutable local core snapshots. |
 | `l10n audit SOURCE TARGET [TARGET...]` | Audit Flutter ARB translation coverage. |

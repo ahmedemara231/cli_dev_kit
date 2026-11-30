@@ -14,3 +14,4 @@
 | T-001d | `f0127a7` | Compile the actual Flutter Web fixture and require generated Web output when requested. |
 | T-003a | `84e8c97` | Record, query and supersede project-local architecture decision records with create-only writes. |
 | T-001e | `576ef2c` | Verify the corrected Flutter Web build locally and in GitHub Actions. |
+| T-003d | `982eb87` | Include accepted feature-linked architecture decisions in an explicitly requested handoff. |

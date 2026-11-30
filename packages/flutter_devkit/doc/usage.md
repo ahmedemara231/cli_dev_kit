@@ -88,6 +88,8 @@ Features are stored at `.devkit/features/<scope>/<name>.yaml`. The V1 input requ
 
 `feature export` selects this spec's requirements, pending items and review checklist. It omits design URLs, other project files, and external calls. The byte limit applies to the compact UTF-8 JSON payload, including its manifest. A payload that does not fit reports an error so requirements remain intact. Review owner-authored free text before sharing a handoff.
 
+Use `feature export SCOPE NAME --include-decisions` to include the effective accepted ADRs with an exact `links.features` entry for `scope/name`. Their selected fields pass through the same link redaction and byte budget as the feature specification. The manifest records the paths and fingerprints of the included decisions.
+
 ## Read-only workflows
 
 Use a versioned manifest with named steps and explicit dependencies.

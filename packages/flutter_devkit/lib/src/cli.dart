@@ -53,6 +53,7 @@ Commands
   feature import FILE | list | pending      Store and inspect local feature requirements
   feature inspect SCOPE NAME                Read the recorded feature specification
   feature export SCOPE NAME [--max-bytes N] Build a portable implementation handoff
+                 [--include-decisions]      Include accepted ADRs linked to the feature
   core discover | validate                  Resolve contracts in configured local roots
   core find SYMBOL                          Find contracts by exact symbol name
   core index ID | snapshots | diff OLD NEW  Save and compare immutable core snapshots
@@ -808,12 +809,15 @@ final class DevKitCli {
         _requireCount(arguments, 1, 'feature pending');
         return _Result.ok({'enhancements': service.pending()});
       case 'export':
-        final local = (ArgParser()..addOption('max-bytes', defaultsTo: '32768'))
-            .parse(arguments.skip(1).toList());
+        final local =
+            (ArgParser()
+                  ..addOption('max-bytes', defaultsTo: '32768')
+                  ..addFlag('include-decisions', negatable: false))
+                .parse(arguments.skip(1).toList());
         _requireCount(
           local.rest,
           2,
-          'feature export SCOPE NAME [--max-bytes N]',
+          'feature export SCOPE NAME [--max-bytes N] [--include-decisions]',
         );
         final limit = int.tryParse(local.option('max-bytes')!);
         if (limit == null || limit < 1) {
@@ -822,8 +826,12 @@ final class DevKitCli {
           );
         }
         return _Result.ok(
-          HandoffService(project)
-              .build(local.rest[0], local.rest[1], maxBytes: limit),
+          HandoffService(project).build(
+            local.rest[0],
+            local.rest[1],
+            maxBytes: limit,
+            includeDecisions: local.flag('include-decisions'),
+          ),
         );
       default:
         throw const FormatException('Usage: devkit $syntax');

@@ -93,6 +93,75 @@ void main() {
     expect(source.readAsStringSync(), 'unused unrelated source marker');
   });
 
+  test(
+    'includes only effective linked decisions when explicitly requested',
+    () {
+      void record(
+        String id,
+        String title, {
+        String status = 'accepted',
+        String feature = 'catalog/properties',
+        List<String> supersedes = const [],
+      }) {
+        write(
+          '.devkit/decisions/$id.yaml',
+          jsonEncode({
+            'schema_version': 1,
+            'id': id,
+            'title': title,
+            'date': '2026-11-30',
+            'status': status,
+            'context': 'Describe the feature constraints.',
+            'decision':
+                'Share reviewed content from https://figma.com/design/abc.',
+            'rationale': 'Keep dependencies explicit.',
+            'alternatives': [],
+            'links': {
+              'features': [feature],
+            },
+            'supersedes': supersedes,
+          }),
+        );
+      }
+
+      record('ADR-001', 'Earlier design');
+      record('ADR-002', 'Other feature', feature: 'catalog/properties_next');
+      record('ADR-003', 'Current decision', supersedes: ['ADR-001']);
+      record('ADR-004', 'Unapproved proposal', status: 'proposed');
+
+      expect(
+        handoff.build('catalog', 'properties'),
+        isNot(contains('architecture_decisions')),
+      );
+      final result = handoff.build(
+        'catalog',
+        'properties',
+        includeDecisions: true,
+      );
+      final included = result['architecture_decisions'] as List;
+      expect(included.single['id'], 'ADR-003');
+      expect(included.single['decision'], contains('[Figma link omitted]'));
+      expect(jsonEncode(result), isNot(contains('figma.com')));
+      final manifest = result['context_manifest'] as Map;
+      expect(manifest['files_read'], 5);
+      final resources = manifest['resources'] as List;
+      expect(resources.last['path'], '.devkit/decisions/ADR-003.yaml');
+      expect(
+        resources.last['fingerprint']['value'],
+        matches(r'^[a-f0-9]{64}$'),
+      );
+      expect(
+        () => handoff.build(
+          'catalog',
+          'properties',
+          includeDecisions: true,
+          maxBytes: 1,
+        ),
+        throwsFormatException,
+      );
+    },
+  );
+
   test('counts exact UTF-8 payload bytes and honors the limit', () {
     Map<String, Object?> budget(Map<String, Object?> document) {
       final manifest = document['context_manifest']! as Map<String, Object?>;

@@ -212,6 +212,14 @@ pending_enhancements:
     expect(handoff['kind'], 'feature_handoff');
     expect(jsonEncode(handoff), isNot(contains('figma.com')));
     expect(jsonEncode(handoff), contains('Confirm caching requirements'));
+    final withDecisions = await cli([
+      'feature',
+      'export',
+      'catalog',
+      'inventory',
+      '--include-decisions',
+    ], 0);
+    expect(withDecisions['architecture_decisions'], isEmpty);
     await cli([
       'feature',
       'export',

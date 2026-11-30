@@ -73,6 +73,27 @@ final class DecisionService {
     return {...decision.document, ...decision.summary(successors[id])};
   }
 
+  /// Selects effective accepted decisions with an exact feature reference.
+  ({int recordsRead, List<Map<String, Object?>> decisions}) forFeature(
+    String feature,
+  ) {
+    if (validateRelativePath(feature).length != 2) {
+      throw const FormatException('A feature reference must use scope/name.');
+    }
+    final records = _stored();
+    final successors = _supersession(records);
+    return (
+      recordsRead: records.length,
+      decisions: [
+        for (final decision in records.values)
+          if (decision.status == 'accepted' &&
+              !successors.containsKey(decision.id) &&
+              decision.linksFeature(feature))
+            {...decision.document, ...decision.summary(null)},
+      ],
+    );
+  }
+
   Map<String, _Decision> _stored() {
     final directory = project.resolve(_directory);
     switch (FileSystemEntity.typeSync(directory, followLinks: false)) {
@@ -281,6 +302,11 @@ final class _Decision {
   String get date => document['date'] as String;
   List<String> get supersedes => document['supersedes'] as List<String>;
   String get path => '${DecisionService._directory}/$id.yaml';
+  bool linksFeature(String feature) =>
+      (document['links'] as Map<String, List<String>>)['features']?.contains(
+        feature,
+      ) ??
+      false;
 
   Map<String, Object?> summary(String? successor) => {
     'id': id,

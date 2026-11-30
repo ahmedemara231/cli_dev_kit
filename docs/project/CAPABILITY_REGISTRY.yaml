@@ -271,6 +271,10 @@ capabilities:
     requirement: Record immutable project-local ADR versions and query effective status, supersession and rationale.
     specification_section: 61
     status: verified
+  - id: C06.4
+    requirement: Select unsuperseded accepted decisions linked to the exact feature for opt-in portable context.
+    specification_section: 61
+    status: verified
   acceptance_criteria:
   - Persist and query decisions with lifecycle, provenance, supersession and reference links.
   implementation_paths:
@@ -280,18 +284,21 @@ capabilities:
   - decision add | list | search | inspect
   tests:
   - packages/flutter_devkit/test/decisions_test.dart
+  - packages/flutter_devkit/test/handoff_test.dart
   verification:
     status: partial
     evidence:
     - T-003a/Decision-records
-    source_revision: T-003a checkpoint
+    - T-003d/Decision-context
+    source_revision: T-003d checkpoint
   limitations:
   - Concurrent writes can create contested successors, which queries report. Feature planning and link authority
     remain unimplemented.
   blockers: []
   remaining_tasks:
   - Persist and query decisions with lifecycle, provenance, supersession and reference links.
-  next_action: Serialize competing successor writes and load applicable accepted ADRs during feature planning.
+  next_action: Serialize competing supersession writes and enforce authority and applicability beyond author-supplied
+    links.
 - id: C07
   name: Architecture Versioning and Migration
   specification_refs:
@@ -577,17 +584,23 @@ capabilities:
     requirement: Apply section 53 (Handoff and deferred tasks) to Smart Context.
     specification_section: 53
     status: not_started
+  - id: C14.3
+    requirement: Include scoped effective ADR context with provenance, link redaction and payload budget checks.
+    specification_section: 26
+    status: verified
   acceptance_criteria:
   - Build bounded redacted context with resource manifest, provenance, budgets and preserved mandatory rules.
   implementation_paths:
   - packages/flutter_devkit/lib/src/handoff.dart
-  commands: []
+  commands:
+  - feature export SCOPE NAME --include-decisions
   tests:
   - packages/flutter_devkit/test/handoff_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
+    status: partial
+    evidence:
+    - T-003d/Decision-context
+    source_revision: T-003d checkpoint
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   blockers: []
@@ -3451,6 +3464,10 @@ capabilities:
     requirement: Apply section 90 (Mandatory end-to-end experiences) to Portable AI Handoff.
     specification_section: 90
     status: not_started
+  - id: E32.3
+    requirement: Export applicable accepted ADRs only by explicit opt-in, within the existing payload budget.
+    specification_section: 53
+    status: verified
   acceptance_criteria:
   - Export safe portable implementation context with selected authorized artifacts and provenance.
   implementation_paths:
@@ -3464,9 +3481,10 @@ capabilities:
   tests:
   - packages/flutter_devkit/test/handoff_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
+    status: partial
+    evidence:
+    - T-003d/Decision-context
+    source_revision: T-003d checkpoint
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   blockers: []

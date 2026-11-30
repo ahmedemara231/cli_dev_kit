@@ -2,14 +2,18 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
+import 'decisions.dart';
 import 'features.dart';
 import 'project.dart';
 
 /// Builds a portable, read-only handoff from one recorded feature specification.
 final class HandoffService {
-  HandoffService(Project project) : _features = FeatureService(project);
+  HandoffService(Project project)
+    : _features = FeatureService(project),
+      _decisions = DecisionService(project);
 
   final FeatureService _features;
+  final DecisionService _decisions;
 
   static final _figmaLink = RegExp(
     r'''(?<![a-z0-9.-])(?:(?:https?:)?//)?(?:[a-z0-9-]+\.)*figma\.(?:com|site)(?![a-z0-9.-])(?:[/#?][^\s<>()\[\]{}"']*)?''',
@@ -28,6 +32,7 @@ final class HandoffService {
     String scope,
     String name, {
     int maxBytes = 32768,
+    bool includeDecisions = false,
   }) {
     if (maxBytes <= 0) {
       throw const FormatException(
@@ -75,6 +80,20 @@ final class HandoffService {
           },
       ],
     };
+    final selection = includeDecisions
+        ? _decisions.forFeature('$scope/$name')
+        : null;
+    final decisions = <Map<String, Object?>>[
+      for (final decision in selection?.decisions ?? <Map<String, Object?>>[])
+        {
+          'id': decision['id'],
+          'date': decision['date'],
+          'path': decision['path'],
+          'title': portableText(decision['title'] as String),
+          'decision': portableText(decision['decision'] as String),
+          'rationale': portableText(decision['rationale'] as String),
+        },
+    ];
     final fingerprint = sha256.convert(utf8.encode(jsonEncode(feature)));
     final budget = <String, Object?>{
       'limit_bytes': maxBytes,
@@ -85,9 +104,10 @@ final class HandoffService {
       'schema_version': 1,
       'kind': 'feature_handoff',
       'feature': feature,
+      if (includeDecisions) 'architecture_decisions': decisions,
       'verification_checklist': _checklist,
       'context_manifest': {
-        'files_read': 1,
+        'files_read': 1 + (selection?.recordsRead ?? 0),
         'resources': [
           {
             'path': recorded['path'],
@@ -99,6 +119,20 @@ final class HandoffService {
               'value': fingerprint.toString(),
             },
           },
+          for (final decision in decisions)
+            {
+              'path': decision['path'],
+              'kind': 'architecture_decision',
+              'included_fields': decision.keys.toList(),
+              'fingerprint': {
+                'algorithm': 'sha256',
+                'scope':
+                    'exported decision object encoded as compact UTF-8 JSON',
+                'value': sha256
+                    .convert(utf8.encode(jsonEncode(decision)))
+                    .toString(),
+              },
+            },
         ],
         'excluded': const [
           {

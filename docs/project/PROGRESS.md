@@ -30,3 +30,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-003a.** C06 is partially implemented. All four ADR CLI entry points and the Dart service work. Feature planning consumption, reference authority and concurrent successor serialization remain open.
 
 **T-001e.** The Web compiler and artifact gate passed locally and on GitHub. The results cover the synthetic schema-driven fallback fixture.
+
+**T-003d.** `feature export --include-decisions` now includes exact feature-linked effective ADRs with path, hash and shared link redaction. Default handoff and MCP scope are unchanged. Authority and planning integration remain open.
