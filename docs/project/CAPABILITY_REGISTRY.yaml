@@ -277,6 +277,11 @@ capabilities:
       directives with file, line and pending-source evidence.
     specification_section: 13
     status: verified
+  - id: C04.10
+    requirement: Enforce explicit lexical URI prefixes for scoped Dart imports with combined exact selectors,
+      one finding per matching literal, and shared validation for inline, profile and managed rules.
+    specification_section: 13
+    status: verified
   acceptance_criteria:
   - Enforce versioned scoped deterministic, semantic, behavioral and manual rules with evidence.
   implementation_paths:
@@ -310,15 +315,16 @@ capabilities:
     - T-003x/Managed rule activation
     - T-003y/Active rule provenance
     - T-003z/Forbidden Dart import rules
-    source_revision: T-003z
+    - T-006a/Import namespace rules
+    source_revision: T-006a
   limitations:
   - Exact managed versions can be selected through project settings with inspection and decision link
-    provenance. Import validation checks exact configured literals. URI namespaces, resolved dependencies,
-    other validators and review evidence ingestion remain open.
+    provenance. Import validation checks exact literals and lexical prefixes. Resolved dependency checks,
+    protected path change evidence and review evidence ingestion remain open.
   blockers: []
   remaining_tasks:
   - Enforce versioned scoped deterministic, semantic, behavioral and manual rules with evidence.
-  next_action: Add explicit URI-prefix selectors to support import boundaries across package namespaces.
+  next_action: Check protected path rules with scoped local Git worktree evidence.
 - id: C05
   name: Architecture Discovery
   specification_refs:

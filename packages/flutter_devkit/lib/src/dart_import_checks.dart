@@ -6,11 +6,12 @@ import 'package:analyzer/dart/ast/ast.dart';
 
 const _maxSourceBytes = 1024 * 1024;
 
-/// Inspects one scoped Dart file for exact forbidden import URI literals.
+/// Inspects one scoped Dart file for forbidden import URI literals.
 /// An empty result means the file was fully parsed and had no matching imports.
 List<({String status, String message, int? line})> checkForbiddenImports(
   File source,
   Set<String> uris,
+  List<String> uriPrefixes,
 ) {
   try {
     if (!_isRegularFile(source)) return [_unavailable];
@@ -48,7 +49,8 @@ List<({String status, String message, int? line})> checkForbiddenImports(
           for (final configuration in directive.configurations)
             configuration.uri,
         ])
-          if (uris.contains(literal.stringValue))
+          if (literal.stringValue case final uri?
+              when uris.contains(uri) || uriPrefixes.any(uri.startsWith))
             (
               status: 'failed',
               message: 'Forbidden Dart import.',

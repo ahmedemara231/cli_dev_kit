@@ -60,12 +60,12 @@ void main() {
   const explain = ['rule', 'explain', id];
   const validate = ['rule', 'validate'];
 
-  void configure() => write(
+  void configure([Map<String, Object?> rule = definition]) => write(
     'devkit.yaml',
     jsonEncode({
       'schema_version': 1,
       'profile': 'minimal',
-      'rules': [definition],
+      'rules': [rule],
     }),
   );
 
@@ -121,6 +121,95 @@ import 'dart:collection'
       expect((await run(explain, 0))['evaluation'], 'passed');
       await run(validate, 0);
       expect(snapshot(), permitted);
+    },
+  );
+
+  test(
+    'matches lexical URI prefixes once per direct or conditional literal',
+    () async {
+      final mixedRule = {
+        ...definition,
+        'config': {
+          'uris': ['dart:io', 'package:demo/private/codec.dart'],
+          'uri_prefixes': ['package:demo/', 'package:demo/private/'],
+        },
+      };
+      configure(mixedRule);
+      write('lib/conditional.dart', r'''
+import 'package:demo_feature/portable.dart'
+  if (dart.library.io) 'dart:io'
+  if (dart.library.js_interop) 'package:demo/\u0070rivate/codec.dart';
+import 'package:demo/public.dart';
+import 'package:demo_other/public.dart';
+import 'package:Demo/public.dart';
+import 'package:demo%2Fprivate/codec.dart';
+export 'package:demo/public.dart';
+''');
+      write(
+        'lib/exceptions/ignored.dart',
+        "import 'package:demo/private/codec.dart';\n",
+      );
+      write('test/outside.dart', "import 'package:demo/public.dart';\n");
+
+      final before = snapshot();
+      final report = await run(explain, 3);
+      expect(report['rule'], mixedRule);
+      expect(report['evaluation'], 'failed');
+      expect(
+        findings(report)
+            .map((item) => (item['status'], item['path'], item['line'])),
+        unorderedEquals([
+          ('failed', 'lib/conditional.dart', 2),
+          ('failed', 'lib/conditional.dart', 3),
+          ('failed', 'lib/conditional.dart', 4),
+        ]),
+      );
+      expect(findings(await run(validate, 3)), findings(report));
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
+    'rejects malformed URI selectors and unsupported validator options',
+    () async {
+      for (final config in <Map<String, Object?>>[
+        {},
+        {'uri_prefixes': null},
+        {'uri_prefixes': 'package:demo/'},
+        {'uri_prefixes': []},
+        {
+          'uri_prefixes': [1],
+        },
+        {
+          'uri_prefixes': [''],
+        },
+        {
+          'uri_prefixes': [' package:demo/'],
+        },
+        {
+          'uri_prefixes': ['package:demo/\u0000private/'],
+        },
+        {
+          'uri_prefixes': ['package:demo/', 'package:demo/'],
+        },
+        {
+          'uris': [],
+          'uri_prefixes': ['package:demo/'],
+        },
+        {
+          'uris': ['dart:io'],
+          'uri_prefixes': [],
+        },
+        {
+          'uri_prefixes': ['package:demo/'],
+          'unknown': true,
+        },
+      ]) {
+        configure({...definition, 'config': config});
+        final before = snapshot();
+        await run(explain, 2);
+        expect(snapshot(), before);
+      }
     },
   );
 
@@ -186,49 +275,88 @@ import 'dart:collection'
         : false,
   );
 
-  test('supports forbidden imports in installed profiles and managed rule versions', () async {
-    await run(['init'], 0);
-    const managedId = 'MANAGED-IMPORT';
-    const version = '1.2.3';
-    final managed = {...definition, 'id': managedId};
-    write(
-      'profile.yaml',
-      jsonEncode({
-        'schema_version': 1,
-        'id': 'review',
-        'version': version,
-        'rules': [definition],
-      }),
-    );
-    await run(['profile', 'import', 'profile.yaml'], 0);
-    write(
-      'rule.yaml',
-      jsonEncode({'schema_version': 1, 'version': version, 'rule': managed}),
-    );
-    await run(['rule', 'add', 'rule.yaml'], 0);
-    write(
-      'devkit.yaml',
-      jsonEncode({
-        'schema_version': 1,
-        'profile': 'review',
-        'profile_version': version,
-        'rule_versions': {managedId: version},
-      }),
-    );
-    write('lib/source.dart', "import 'dart:io';\n");
-    final before = snapshot();
-    expect(
-      (await run(['rule', 'inspect', managedId, version], 0))['rule'],
-      managed,
-    );
-    expect(
-      findings(await run(validate, 3))
-          .map((item) => (item['id'], item['path'], item['line'])),
-      unorderedEquals([
-        (id, 'lib/source.dart', 1),
-        (managedId, 'lib/source.dart', 1),
-      ]),
-    );
-    expect(snapshot(), before);
-  });
+  test(
+    'validates URI prefixes in installed profiles and managed rule versions',
+    () async {
+      await run(['init'], 0);
+      const managedId = 'MANAGED-IMPORT';
+      const version = '1.2.3';
+      final profileRule = {
+        ...definition,
+        'config': {
+          'uri_prefixes': ['package:demo/'],
+        },
+      };
+      final managed = {
+        ...definition,
+        'id': managedId,
+        'config': {
+          'uris': ['dart:io'],
+          'uri_prefixes': ['package:demo/private/'],
+        },
+      };
+      final invalid = {
+        ...definition,
+        'config': {
+          'uri_prefixes': ['package:demo/', 'package:demo/'],
+        },
+      };
+      final profile = {'schema_version': 1, 'id': 'review', 'version': version};
+      final manifest = {'schema_version': 1, 'version': version};
+      const importProfile = ['profile', 'import', 'profile.yaml'];
+      const addRule = ['rule', 'add', 'rule.yaml'];
+      write(
+        'profile.yaml',
+        jsonEncode({
+          ...profile,
+          'rules': [invalid],
+        }),
+      );
+      write('rule.yaml', jsonEncode({...manifest, 'rule': invalid}));
+      final invalidBefore = snapshot();
+      await run(importProfile, 2);
+      await run(addRule, 2);
+      expect(snapshot(), invalidBefore);
+      write(
+        'profile.yaml',
+        jsonEncode({
+          ...profile,
+          'rules': [profileRule],
+        }),
+      );
+      await run(importProfile, 0);
+      write('rule.yaml', jsonEncode({...manifest, 'rule': managed}));
+      await run(addRule, 0);
+      write(
+        'devkit.yaml',
+        jsonEncode({
+          'schema_version': 1,
+          'profile': 'review',
+          'profile_version': version,
+          'rule_versions': {managedId: version},
+        }),
+      );
+      write('lib/source.dart', '''
+import 'package:demo/public.dart';
+import 'package:demo/private/codec.dart';
+import 'dart:io';
+''');
+      final before = snapshot();
+      expect(
+        (await run(['rule', 'inspect', managedId, version], 0))['rule'],
+        managed,
+      );
+      expect(
+        findings(await run(validate, 3))
+            .map((item) => (item['id'], item['path'], item['line'])),
+        unorderedEquals([
+          (id, 'lib/source.dart', 1),
+          (id, 'lib/source.dart', 2),
+          (managedId, 'lib/source.dart', 2),
+          (managedId, 'lib/source.dart', 3),
+        ]),
+      );
+      expect(snapshot(), before);
+    },
+  );
 }

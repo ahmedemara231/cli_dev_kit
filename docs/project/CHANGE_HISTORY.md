@@ -65,3 +65,4 @@
 - T-003x activates exact managed rules through explicit project configuration pins.
 - T-003y adds selected managed rule version and manifest provenance to rule and ADR evidence.
 - T-003z adds deterministic forbidden Dart import checks with bounded, scoped evidence.
+- T-006a adds lexical Dart import namespace rules with shared manifest validation.

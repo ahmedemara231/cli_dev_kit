@@ -117,7 +117,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-003z | C04.9, C28, T-003y | Check exact forbidden URI literals in direct and conditional Dart imports. Verify scoped syntax evidence, incomplete sources and inline, profile and managed rule entry points. | Local verified |
 
-| T-006a | C04, C28, T-003z | Extend forbidden Dart import checks with explicit lexical URI prefixes for namespace boundaries. Verify exact selectors, prefix scope, deduplicated evidence and managed declarations. | Queued |
+| T-006a | C04.10, C28, T-003z | Extend forbidden Dart import checks with explicit lexical URI prefixes for namespace boundaries. Verify exact selectors, prefix scope, deduplicated evidence and managed declarations. | Local verified |
+
+| T-006b | C04, C28, T-001, T-006a | Add fast changed-only validation from the local Git worktree inventory. Verify protected path changes, rename/delete evidence, file scoping, project-wide required paths, clean projects, nested worktrees and unavailable inventory. Complete when fast CLI tests and standard Dart gates pass. | Queued |
 
 | T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
 | T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |

@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-006a, C04 and C28 (phase 1).** Add explicit lexical URI prefix selectors to `forbidden_imports` for package namespace boundaries. Preserve exact matching and bounded source evidence. Verify mixed exact and prefix selectors, conditional imports, deduplicated findings and shared profile and managed validators.
+1. **T-006b, C04 and C28 (phase 1).** Add fast `validate --changed-only` using the existing Git worktree inventory. Evaluate protected paths against changed paths including rename sources and deletions. Restrict file-based checks to changed files, preserve project-wide required path invariants, and keep unavailable or incomplete Git evidence partial.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

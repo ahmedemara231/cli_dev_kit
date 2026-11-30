@@ -1080,7 +1080,7 @@ class GuidanceService {
     'required_paths' ||
     'forbidden_paths' ||
     'protected_paths' => const {'paths'},
-    'forbidden_imports' => const {'uris'},
+    'forbidden_imports' => const {'uris', 'uri_prefixes'},
     _ => const {},
   };
 
@@ -1203,21 +1203,28 @@ class GuidanceService {
           };
           rules.add(_Rule(details, scope, exceptions, paths: paths));
         case 'forbidden_imports':
-          final uris = _strings(options['uris'], '$id uris');
-          if (uris.isEmpty ||
-              uris.toSet().length != uris.length ||
-              options.keys.any((key) => key != 'uris') ||
-              uris.any(
-                (uri) =>
-                    uri != uri.trim() || _importControlCharacters.hasMatch(uri),
+          if (options.isEmpty ||
+              options.keys.any(
+                (key) => !validatorOptions(validator).contains(key),
               )) {
             throw FormatException(
-              '$id requires distinct, nonempty import URIs.',
+              '$id requires import selectors in uris or uri_prefixes.',
             );
           }
-          details['config'] = {'uris': uris};
+          final selectors = {
+            for (final key in validatorOptions(validator))
+              if (options.containsKey(key))
+                key: _importSelectors(options[key], '$id $key'),
+          };
+          details['config'] = selectors;
           rules.add(
-            _Rule(details, scope, exceptions, forbiddenUris: uris.toSet()),
+            _Rule(
+              details,
+              scope,
+              exceptions,
+              forbiddenUris: selectors['uris']?.toSet() ?? const {},
+              forbiddenUriPrefixes: selectors['uri_prefixes'] ?? const [],
+            ),
           );
         default:
           throw FormatException(
@@ -1379,6 +1386,7 @@ class GuidanceService {
           for (final result in checkForbiddenImports(
             File(_resolve(path)),
             rule.forbiddenUris,
+            rule.forbiddenUriPrefixes,
           ))
             rule.finding(
               result.status,
@@ -1472,6 +1480,19 @@ class GuidanceService {
     return [for (final item in value) _text(item, field)];
   }
 
+  static List<String> _importSelectors(Object? value, String field) {
+    final selectors = _strings(value, field);
+    if (selectors.isEmpty ||
+        selectors.toSet().length != selectors.length ||
+        selectors.any(
+          (value) =>
+              value != value.trim() || _importControlCharacters.hasMatch(value),
+        )) {
+      throw FormatException('$field requires distinct, nonempty URI strings.');
+    }
+    return selectors;
+  }
+
   static List<Glob> _globList(
     Map<dynamic, dynamic> fields,
     String field,
@@ -1526,6 +1547,7 @@ class _Rule {
     this.exceptions, {
     this.paths = const [],
     this.forbiddenUris = const {},
+    this.forbiddenUriPrefixes = const [],
     this.namePattern,
     this.target,
   });
@@ -1535,6 +1557,7 @@ class _Rule {
   final List<Glob> exceptions;
   final List<Glob> paths;
   final Set<String> forbiddenUris;
+  final List<String> forbiddenUriPrefixes;
   final RegExp? namePattern;
   final String? target;
 
