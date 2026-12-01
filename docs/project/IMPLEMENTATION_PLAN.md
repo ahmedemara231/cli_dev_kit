@@ -14,7 +14,7 @@ The initial closure batch is C06. Run its catalog lookup, conflict handling, pla
 | --- | --- | --- | --- |
 | T-003aa | C06, T-003k | Resolve explicit logical generator template IDs and existing file links in the same effective catalog. Verify inline and file-backed definitions, compatible built-ins, missing definitions, unsafe paths, and inactive catalog behavior. | Local verified |
 | T-003ab | C06, T-003g, T-003aa | Connect scoped catalog discrepancies and recorded rejected alternatives to pending review in normal feature planning. Test missing, unavailable, and resolved links and preserve portable export contracts. | Local verified |
-| T-003ac | C06, T-003a, C01.13 | Serialize durable ADR publication and recheck the recorded supersession graph in the write boundary. Verify actual competing processes, protected paths and dry-run behavior on CI. | Queued |
+| T-003ac | C06, T-003a, C01.13 | Serialize durable ADR publication and recheck the recorded supersession graph in the write boundary. Verify actual competing processes, protected paths and dry-run behavior on CI. | Native CI pending |
 | T-003ad | C06, T-003aa–ac | Reconcile every applicable requirement in §§61 and 87, test end-to-end planning and provenance, and close C06 only when the complete acceptance gate passes. | Queued |
 
 ## Next actionable slices for parent workstreams

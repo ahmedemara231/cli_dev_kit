@@ -1,9 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
+import 'changes.dart';
+import 'exclusive_file_publication.dart';
 import 'features.dart';
 import 'generation.dart';
 import 'guidance.dart';
@@ -19,6 +23,7 @@ final class DecisionService {
   final Project project;
 
   static const _directory = '.devkit/decisions';
+  static const publicationLockPath = '.devkit/locks/decision-add.lock';
   // Match the shared readYamlObject size limit for stored documents.
   static const _maxDocumentBytes = 16 * 1024 * 1024;
 
@@ -41,6 +46,105 @@ final class DecisionService {
       );
     }
     return {decision.path: content};
+  }
+
+  /// Checks scope for a publication preview without reserving the lock.
+  Map<String, String> previewPublication(
+    String relativeSource, {
+    required List<String> protectedPaths,
+  }) {
+    final plan = add(relativeSource);
+    _preflightPublication(plan.keys.single, protectedPaths);
+    return plan;
+  }
+
+  /// Publishes one record after revalidating the input and catalog under a lock.
+  ({String path, String sha256}) publish(
+    String relativeSource, {
+    required List<String> Function() protectedPaths,
+  }) {
+    if (!isExclusiveFilePublicationSupported) {
+      throw const FileSystemException(
+        'Decision publication requires native create-only file support.',
+      );
+    }
+    final baseline = previewPublication(
+      relativeSource,
+      protectedPaths: protectedPaths(),
+    ).entries.single;
+    final lockPath = project.resolve(publicationLockPath);
+    Directory(p.dirname(lockPath)).createSync(recursive: true);
+    final lock = File(project.resolve(publicationLockPath));
+    final type = FileSystemEntity.typeSync(lock.path, followLinks: false);
+    if (type != FileSystemEntityType.notFound &&
+        type != FileSystemEntityType.file) {
+      throw const FormatException(
+        'Expected a regular decision publication lock.',
+      );
+    }
+    final handle = lock.openSync(mode: FileMode.append);
+    try {
+      try {
+        handle.lockSync(FileLock.exclusive);
+      } on FileSystemException {
+        throw const FileSystemException(
+          'Decision publication is locked or locking is unavailable.',
+        );
+      }
+      final current = add(relativeSource).entries.single;
+      if (current.key != baseline.key || current.value != baseline.value) {
+        throw const FormatException(
+          'Decision source changed before publication.',
+        );
+      }
+      final target = _preflightPublication(current.key, protectedPaths());
+      final bytes = utf8.encode(current.value);
+      _publishRecord(target, bytes);
+      return (path: current.key, sha256: sha256.convert(bytes).toString());
+    } finally {
+      handle.closeSync();
+    }
+  }
+
+  String _preflightPublication(String relative, List<String> protected) {
+    final lock = publicationLockPath.toLowerCase();
+    if (protected.any((path) {
+      final key = path.toLowerCase();
+      return lock == key || lock.startsWith('$key/');
+    })) {
+      throw const FormatException(
+        'Decision publication lock overlaps a protected path.',
+      );
+    }
+    final writer = CreateFiles(project, protectedPaths: protected);
+    writer.preflight([relative]);
+    return project.resolve(relative);
+  }
+
+  void _publishRecord(String target, List<int> bytes) {
+    final directory = Directory(p.dirname(target));
+    directory.createSync(recursive: true);
+    // A sibling stage inherits the same filesystem permissions as a new
+    // catalog entry. The filename is outside the ADR catalog's file filter.
+    final random = Random.secure();
+    final suffix = List.generate(
+      16,
+      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
+    final record = File(p.join(directory.path, '.publish-$suffix'));
+    var created = false;
+    try {
+      record.createSync(exclusive: true);
+      created = true;
+      record.writeAsBytesSync(bytes, flush: true);
+      publishExclusiveFile(record.path, target);
+    } finally {
+      try {
+        if (created) record.deleteSync();
+      } on FileSystemException {
+        // An interrupted or failed cleanup leaves an uncatalogued stage.
+      }
+    }
   }
 
   /// Lists decision metadata in ascending ID order.

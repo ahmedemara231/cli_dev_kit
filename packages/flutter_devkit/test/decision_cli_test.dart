@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_devkit/src/cli.dart';
+import 'package:flutter_devkit/src/decisions.dart';
+import 'package:flutter_devkit/src/exclusive_file_publication.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -142,6 +144,97 @@ description: ${name}_description_marker
 ${name}_body_marker
 ''');
   }
+
+  test(
+    'serializes cooperating CLI processes and refuses competing successors',
+    () async {
+      final temp = Directory.systemTemp.createTempSync(
+        'devkit-decision-process-',
+      );
+      addTearDown(() => temp.deleteSync(recursive: true));
+      final compiled = p.join(temp.path, 'devkit.dill');
+      final build = await Process.run(Platform.resolvedExecutable, [
+        'compile',
+        'kernel',
+        'bin/devkit.dart',
+        '-o',
+        compiled,
+      ]);
+      expect(build.exitCode, 0, reason: '${build.stdout}\n${build.stderr}');
+
+      File(p.join(root.path, 'devkit.yaml'))
+          .writeAsStringSync('schema_version: 1\nprofile: minimal\n');
+
+      Future<ProcessResult> addDecision(String id) =>
+          Process.run(Platform.resolvedExecutable, [
+            compiled,
+            '--project',
+            root.path,
+            '--json',
+            'decision',
+            'add',
+            '$id.json',
+          ]);
+      writeManifest('ADR-101.json', 'ADR-101');
+      for (final id in ['ADR-102', 'ADR-103']) {
+        writeManifest('$id.json', id, supersedes: ['ADR-101']);
+      }
+      final initial = await addDecision('ADR-101');
+      expect(initial.exitCode, 0, reason: initial.stdout.toString());
+      final lock = File(
+        p.joinAll([
+          root.path,
+          ...DecisionService.publicationLockPath.split('/'),
+        ]),
+      ).openSync(mode: FileMode.append);
+      try {
+        lock.lockSync(FileLock.exclusive);
+        final blocked = await addDecision('ADR-102');
+        expect(blocked.exitCode, 6, reason: blocked.stdout.toString());
+        expect(blocked.stdout, contains('publication is locked'));
+      } finally {
+        lock.closeSync();
+      }
+
+      final results = await Future.wait([
+        addDecision('ADR-102'),
+        addDecision('ADR-103'),
+      ]);
+      expect(results.where((r) => r.exitCode == 0), hasLength(1));
+      expect(results.where((r) => r.exitCode != 0), hasLength(1));
+      final catalog = Directory(p.join(root.path, '.devkit', 'decisions'));
+      final records = catalog.listSync().map((entry) => p.basename(entry.path));
+      expect(records, hasLength(2));
+      expect(records, contains('ADR-101.yaml'));
+      final listing = await Process.run(Platform.resolvedExecutable, [
+        compiled,
+        '--project',
+        root.path,
+        '--json',
+        'decision',
+        'list',
+      ]);
+      expect(listing.exitCode, 0, reason: listing.stdout.toString());
+      expect(
+        (jsonDecode(listing.stdout as String)['data']['decisions'] as List),
+        hasLength(2),
+      );
+    },
+    skip: !isExclusiveFilePublicationSupported,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test('checks protected lock storage before preview or apply', () async {
+    File(p.join(root.path, 'devkit.yaml')).writeAsStringSync('''
+schema_version: 1
+profile: minimal
+protected_paths: [".devkit/locks"]
+''');
+    writeManifest('incoming.json', 'ADR-101');
+    await run(['decision', 'add', 'incoming.json', '--dry-run'], 2);
+    await run(['decision', 'add', 'incoming.json'], 2);
+    expect(Directory(p.join(root.path, '.devkit')).existsSync(), isFalse);
+  });
 
   test('previews, records, searches and supersedes decisions', () async {
     await run(['init'], 0);

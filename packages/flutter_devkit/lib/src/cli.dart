@@ -1382,12 +1382,27 @@ final class DevKitCli {
     switch (command.elementAtOrNull(1)) {
       case 'add':
         _requireCount(command, 3, 'decision add FILE');
-        return _apply(
-          project,
-          _effectiveConfig(project),
-          decisions.add(command[2]),
-          dryRun,
+        if (dryRun) {
+          final config = _effectiveConfig(project);
+          return _apply(
+            project,
+            config,
+            decisions.previewPublication(
+              command[2],
+              protectedPaths: _protectedPaths(config),
+            ),
+            true,
+          );
+        }
+        final result = decisions.publish(
+          command[2],
+          protectedPaths: () => _protectedPaths(_effectiveConfig(project)),
         );
+        return _Result.ok({
+          'dry_run': false,
+          'files': [result.path],
+          'sha256': {result.path: result.sha256},
+        });
       case 'list':
         _requireCount(command, 2, 'decision list');
         return _Result.ok({'decisions': decisions.list()});

@@ -13,17 +13,17 @@ Capability completion is **0/88 (0%)**. T-001na verified reviewed configuration 
 | Requirement status | Registry entries |
 | --- | ---: |
 | Identified | 356 |
-| Implemented | 132 |
+| Implemented | 133 |
 | Verified | 132 |
-| Implemented, verification outstanding | 0 |
+| Implemented, verification outstanding | 1 |
 | Partially implemented | 5 |
-| Remaining | 224 |
-| Of remaining, recorded as not started | 219 |
+| Remaining | 223 |
+| Of remaining, recorded as not started | 218 |
 | Individually assigned blocked or live verification pending status | 0 |
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 153 actionable slices. Of these, 139 are completed within their documented scope and 14 remain queued at varying dependency readiness. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 153 actionable slices. Of these, 139 are completed within their documented scope, one is active pending native CI and 13 remain queued at varying dependency readiness. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -302,3 +302,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-003aa.** The closure audit covers all 50 baseline partial capabilities. ADR inspection resolves exact logical generator template IDs as well as legacy file paths. Three requirement entries for the C06 closure batch move the denominator from 353 to 356, with one newly verified.
 
 **T-003ab.** Normal feature plans identify unresolved authoritative ADR links and require resolution. Feature-linked rejected decisions and alternatives remain visible with an explicit approval gate. Portable export retains its scope. The requirement denominator stays at 356.
+
+**T-003ac.** ADR add now acquires a project lock and rechecks the proposed decision, protections and supersession before atomic create-only publication. Linux passed the process and conflict tests. macOS and Windows checks remain pending. The denominator stays at 356.

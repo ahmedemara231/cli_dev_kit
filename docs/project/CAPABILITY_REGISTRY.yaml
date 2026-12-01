@@ -618,7 +618,7 @@ capabilities:
     requirement: Serialize cooperating decision publications and revalidate supersession at publication so competing
       accepted successors cannot both be recorded through the supported writer.
     specification_section: 61
-    status: not_started
+    status: implemented_unverified
   acceptance_criteria:
   - Persist and query decisions with lifecycle, provenance, supersession and reference links.
   implementation_paths:
@@ -649,7 +649,8 @@ capabilities:
     - T-003k/Decision template links
     - T-003aa/Logical ADR templates
     - T-003ab/Decision planning authority evidence
-    source_revision: T-003ab
+    - T-003ac/Linux ADR publication
+    source_revision: T-003ac
   limitations:
   - Plans use exact recorded links and recorded acceptance status. Local link evidence covers feature,
     rule, active skill, configured template files and related ADR records. Logical template IDs, authority
@@ -658,7 +659,7 @@ capabilities:
   remaining_tasks:
   - Verify logical template links when a canonical registry supplies exact identities.
   - Report discrepancies across authoritative sources and address competing successor serialization.
-  next_action: Serialize and verify competing decision publications.
+  next_action: Verify native publication on CI and reconcile complete C06 acceptance.
 - id: C07
   name: Architecture Versioning and Migration
   specification_refs:
