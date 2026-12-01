@@ -2673,6 +2673,7 @@ final class DevKitCli {
       'dart': Platform.version.split(' ').first,
       'host': Platform.operatingSystem,
       'flutter': _executableOnPath('flutter'),
+      'flutter_sdk': MaintenanceService(project).flutterSdkEvidence(),
       'git': _executableOnPath('git'),
       'ai': 'unavailable',
       'platform_directories': [

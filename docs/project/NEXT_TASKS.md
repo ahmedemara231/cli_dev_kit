@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-001f, C01.6 (phase 1).** Add bounded Flutter SDK cache and project pin evidence to `doctor` using the observations already used by upgrade planning. Preserve launcher fields and report unreadable, inconsistent or unavailable evidence explicitly. Verify the normal CLI entry point, offline no-launch behavior and existing upgrade behavior.
+1. **T-001g, C01.7 (phase 1).** Observe package identity, platform directories and Flutter SDK evidence before initialization prompts. Preserve unattended and dry-run behavior and require explicit infrastructure selections. Verify bounded malformed or missing manifest handling and scope-safe directory evidence.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

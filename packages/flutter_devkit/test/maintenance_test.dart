@@ -32,6 +32,15 @@ void main() {
       ..writeAsStringSync(contents);
   }
 
+  void oversize(File file) {
+    final handle = file.openSync(mode: FileMode.append);
+    try {
+      handle.truncateSync(maxProjectDocumentBytes + 1);
+    } finally {
+      handle.closeSync();
+    }
+  }
+
   MaintenanceService maintenance([Project? selected]) =>
       MaintenanceService(selected ?? project, gitEnvironment: gitEnvironment);
 
@@ -438,6 +447,89 @@ const commentOnly = 'package:flutter/material.dart';
     final stale = await service.upgradePlan(mode: 'safe', target: '3.51.0');
     expect((stale['sdk']! as Map)['status'], 'unavailable');
     expect((stale['sdk']! as Map)['evidence'], contains('disagree'));
+  });
+
+  group('Flutter SDK evidence', () {
+    const cache = 'sdk/bin/cache/flutter.version.json';
+    const stamp = 'sdk/bin/cache/flutter_tools.stamp';
+    const cacheContents = '''
+{"flutterVersion":"3.50.1","dartSdkVersion":"3.14.1","frameworkRevision":"fixture-revision"}
+''';
+
+    Map<String, Object?> observe() => MaintenanceService(
+      project,
+      sdkEnvironment: {'FLUTTER_ROOT': p.join(root.path, 'sdk')},
+    ).flutterSdkEvidence();
+
+    test(
+      'preserves pin precedence, fallback, channels and absent evidence',
+      () {
+        write(cache, cacheContents);
+        final missingPin = observe();
+        expect(missingPin['status'], 'cached');
+        expect(missingPin['flutter_version'], '3.50.1');
+        expect(missingPin.containsKey('project_flutter_pin_status'), isFalse);
+        expect(missingPin.containsKey('project_flutter_pin'), isFalse);
+
+        final primary = write('.fvmrc', '{"flutter":"stable"}');
+        final legacy = write(
+          '.fvm/fvm_config.json',
+          '{"flutterSdkVersion":"3.50.1"}',
+        );
+        final channel = observe();
+        expect(channel['project_flutter_pin'], 'stable');
+        expect(channel.containsKey('matches_project_version_pin'), isFalse);
+
+        oversize(primary);
+        final fallback = observe();
+        expect(fallback['project_flutter_pin'], '3.50.1');
+        expect(fallback['matches_project_version_pin'], isTrue);
+        expect(fallback.containsKey('project_flutter_pin_status'), isFalse);
+        legacy.deleteSync();
+
+        final unavailablePin = observe();
+        expect(unavailablePin['status'], 'cached');
+        expect(unavailablePin['project_flutter_pin_status'], 'unavailable');
+        expect(unavailablePin.containsKey('project_flutter_pin'), isFalse);
+      },
+    );
+
+    test('refuses malformed, oversized and wrong-type version caches', () {
+      expect(observe()['evidence'], 'No Flutter SDK version cache found.');
+      final candidate = write(cache, '{"private":');
+      final invalid = observe();
+      expect(invalid['status'], 'unavailable');
+      expect(invalid['evidence'], 'Flutter SDK version cache is invalid.');
+      expect(jsonEncode(invalid), isNot(contains('private')));
+
+      candidate.writeAsStringSync(cacheContents);
+      oversize(candidate);
+      final large = observe();
+      expect(large['status'], 'unavailable');
+      expect(large['evidence'], 'Flutter SDK version cache is unreadable.');
+      candidate.deleteSync();
+      Directory(candidate.path).createSync();
+      expect(observe(), large);
+      expect(jsonEncode(large), isNot(contains(root.path)));
+    });
+
+    test('allows an absent stamp and rejects an unsafe or oversized stamp', () {
+      write(cache, cacheContents);
+      expect(observe()['status'], 'cached');
+      final marker = write(stamp, 'fixture-revision:\n');
+      expect(observe()['status'], 'cached');
+
+      oversize(marker);
+      final unavailable = observe();
+      expect(unavailable['status'], 'unavailable');
+      expect(
+        unavailable['evidence'],
+        'Flutter tool snapshot stamp is unreadable.',
+      );
+      marker.deleteSync();
+      Directory(marker.path).createSync();
+      expect(observe(), unavailable);
+    });
   });
 
   test('distinguishes invalid, absent and excluding declarations', () async {

@@ -113,3 +113,4 @@
 - T-005as records bounded fingerprints and absence for exact known analyzer inputs in bound graph rebuilds.
 - T-005at guards incremental graph publication with the captured inputs and carries the evidence through saved graph chains.
 - T-005au adds opt-in live input comparison to historical core and incremental graph inspection.
+- T-001f exposes the existing bounded Flutter cache and pin observations through doctor without launching Flutter.

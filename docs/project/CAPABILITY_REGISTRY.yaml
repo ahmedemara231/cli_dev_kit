@@ -38,6 +38,11 @@ capabilities:
     requirement: Report bounded, read-only Flutter SDK version and project pin evidence in doctor using the
       same local observations as upgrade planning, independently of launcher and runtime availability.
     specification_section: 9
+    status: verified
+  - id: C01.7
+    requirement: Observe project identity, platform directories and local SDK evidence before init confirmation
+      without auto-selecting architecture paths or requiring an existing Flutter project.
+    specification_section: 10
     status: not_started
   acceptance_criteria:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
@@ -46,6 +51,7 @@ capabilities:
   - packages/flutter_devkit/lib/src/cli.dart
   - packages/flutter_devkit/lib/src/project.dart
   - packages/flutter_devkit/lib/src/build_info.dart
+  - packages/flutter_devkit/lib/src/maintenance.dart
   commands:
   - init
   - doctor
@@ -56,18 +62,22 @@ capabilities:
   - packages/flutter_devkit/test/foundation_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
   - packages/flutter_devkit/test/init_cli_test.dart
+  - packages/flutter_devkit/test/doctor_sdk_cli_test.dart
+  - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
     evidence:
     - T-002d/Interactive-init
-    source_revision: T-002d checkpoint
+    - T-001f/Read-only Flutter SDK discovery
+    source_revision: T-001f
   limitations:
-  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - SDK cache and pin observations do not verify launcher behavior, SDK compatibility, or native builds.
+  - Terminal output controls, configuration editing and migration, and interruption acceptance remain open.
   blockers: []
   remaining_tasks:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
     and cancellation.
-  next_action: Expose bounded local Flutter SDK and project pin observations through doctor and verify launcher-independent behavior.
+  next_action: Report observed package identity, platform directories and local SDK evidence during initialization.
 - id: C02
   name: Custom Architecture Profiles
   specification_refs:

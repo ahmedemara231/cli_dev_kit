@@ -380,7 +380,7 @@ final class MaintenanceService {
         constraints[key] = value;
       }
     }
-    final sdk = _flutterBaseline();
+    final sdk = flutterSdkEvidence();
     final releaseEvidence = releaseArchive == null
         ? null
         : _archiveEvidence(
@@ -686,21 +686,25 @@ final class MaintenanceService {
     return (code: await process.exitCode, stdout: stdout.takeBytes());
   }
 
-  Map<String, Object?> _flutterBaseline() {
-    final pin = _projectFlutterPin();
+  /// Observes the local Flutter cache and FVM pin without launching Flutter.
+  Map<String, Object?> flutterSdkEvidence() {
+    final (pin, pinUnavailable) = _projectFlutterPin();
     final dart = Platform.version.split(' ').first;
-    final candidate = _flutterCache();
     final baseline = <String, Object?>{
       'status': 'unavailable',
       'devkit_dart_version': dart,
       if (pin != null) 'project_flutter_pin': pin,
+      if (pinUnavailable) 'project_flutter_pin_status': 'unavailable',
     };
-    if (candidate == null) {
-      return {...baseline, 'evidence': 'No Flutter SDK version cache found.'};
-    }
-    final (cache, source) = candidate;
     try {
-      final Object? data = jsonDecode(cache.readAsStringSync());
+      final candidate = _flutterCache();
+      if (candidate == null) {
+        return {...baseline, 'evidence': 'No Flutter SDK version cache found.'};
+      }
+      final (cache, source) = candidate;
+      final contents = _readFlutterEvidence(cache);
+      if (contents == null) throw _unreadableFlutterEvidence;
+      final Object? data = jsonDecode(contents);
       if (data is! Map<String, dynamic>) {
         return {
           ...baseline,
@@ -719,13 +723,20 @@ final class MaintenanceService {
         };
       }
       final revision = data['frameworkRevision'];
-      final stamp = File(p.join(cache.parent.path, 'flutter_tools.stamp'));
-      if (revision is String && stamp.existsSync()) {
-        final stamped = stamp.readAsStringSync().trim().split(':').first;
-        if (stamped != revision) {
+      if (revision is String) {
+        final stamp = File(p.join(cache.parent.path, 'flutter_tools.stamp'));
+        try {
+          final stamped = _readFlutterEvidence(stamp)?.trim().split(':').first;
+          if (stamped != null && stamped != revision) {
+            return {
+              ...baseline,
+              'evidence': 'Flutter cache and tool snapshot stamp disagree.',
+            };
+          }
+        } on FileSystemException {
           return {
             ...baseline,
-            'evidence': 'Flutter cache and tool snapshot stamp disagree.',
+            'evidence': 'Flutter tool snapshot stamp is unreadable.',
           };
         }
       }
@@ -740,6 +751,8 @@ final class MaintenanceService {
           'matches_project_version_pin': pin == flutter,
       };
     } on FormatException {
+      return {...baseline, 'evidence': 'Flutter SDK version cache is invalid.'};
+    } on StackOverflowError {
       return {...baseline, 'evidence': 'Flutter SDK version cache is invalid.'};
     } on FileSystemException {
       return {
@@ -774,38 +787,101 @@ final class MaintenanceService {
       }
       break;
     }
+    var unavailable = false;
     for (final (root, source) in roots) {
       final file = File(p.join(root, 'bin', 'cache', 'flutter.version.json'));
-      if (FileSystemEntity.typeSync(file.path, followLinks: false) ==
-          FileSystemEntityType.file) {
+      final type = FileSystemEntity.typeSync(file.path, followLinks: false);
+      if (type == FileSystemEntityType.file) {
         return (file, source);
       }
+      if (type != FileSystemEntityType.notFound || !_absent(file)) {
+        unavailable = true;
+      }
     }
+    if (unavailable) throw _unreadableFlutterEvidence;
     return null;
   }
 
-  String? _projectFlutterPin() {
+  (String?, bool) _projectFlutterPin() {
+    var unavailable = false;
     for (final (path, key) in [
       ('.fvmrc', 'flutter'),
       ('.fvm/fvm_config.json', 'flutterSdkVersion'),
     ]) {
       try {
-        final file = File(project.resolve(path));
-        if (!file.existsSync()) continue;
-        final Object? data = jsonDecode(file.readAsStringSync());
+        final contents = _readFlutterEvidence(File(project.resolve(path)));
+        if (contents == null) continue;
+        final Object? data = jsonDecode(contents);
         final value = data is Map<String, dynamic> ? data[key] : null;
         if (value is String &&
             (_versionPattern.hasMatch(value) ||
                 const {'stable', 'beta', 'main', 'master'}.contains(value))) {
-          return value;
+          return (value, false);
         }
       } on FileSystemException {
-        // Missing pin evidence cannot be used to select or verify an SDK.
+        // Try the next supported pin source.
       } on FormatException {
-        // Ignore unreadable pins and report only supported version evidence.
+        // Try the next supported pin source.
+      } on StackOverflowError {
+        // Try the next supported pin source.
       }
+      unavailable = true;
     }
-    return null;
+    return (null, unavailable);
+  }
+
+  // Version metadata, tool stamps and FVM pin documents are small local inputs.
+  static const _maxFlutterEvidenceBytes = 64 * 1024;
+  static const _unreadableFlutterEvidence = FileSystemException(
+    'Could not read Flutter SDK evidence.',
+  );
+
+  static String? _readFlutterEvidence(File file) {
+    final type = FileSystemEntity.typeSync(file.path, followLinks: false);
+    if (type == FileSystemEntityType.notFound && _absent(file)) return null;
+    if (type != FileSystemEntityType.file) throw _unreadableFlutterEvidence;
+    final before = file.statSync();
+    if (before.type != FileSystemEntityType.file ||
+        (!Platform.isWindows && (before.mode & 0xf000) != 0x8000) ||
+        before.size > _maxFlutterEvidenceBytes) {
+      throw _unreadableFlutterEvidence;
+    }
+    final input = file.openSync();
+    try {
+      final bytes = input.readSync(before.size);
+      if (bytes.length != before.size ||
+          input.readByteSync() != -1 ||
+          input.lengthSync() != before.size ||
+          FileSystemEntity.typeSync(file.path, followLinks: false) !=
+              FileSystemEntityType.file) {
+        throw _unreadableFlutterEvidence;
+      }
+      final after = file.statSync();
+      if (after.type != before.type ||
+          after.size != before.size ||
+          after.mode != before.mode ||
+          after.changed != before.changed ||
+          after.modified != before.modified) {
+        throw _unreadableFlutterEvidence;
+      }
+      return utf8.decode(bytes);
+    } on FormatException {
+      throw _unreadableFlutterEvidence;
+    } finally {
+      input.closeSync();
+    }
+  }
+
+  // The native no-follow leaf lookup distinguishes absent paths from failures
+  // that typeSync also reports as notFound.
+  static bool _absent(File file) {
+    try {
+      Link(file.path).targetSync();
+      return false;
+    } on FileSystemException catch (error) {
+      final code = error.osError?.errorCode;
+      return code == 2 || (Platform.isWindows && code == 3);
+    }
   }
 
   List<Map<String, Object?>> _platforms() {
