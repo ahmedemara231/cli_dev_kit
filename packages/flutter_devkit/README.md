@@ -105,6 +105,10 @@ Use `index plan-resolved-refresh REFRESH_ID --resolved-base ID` to plan that
 cycle from the compatible saved graph.
 The same `--resolved-base ID` selector works with `index reanalyze` for
 guarded analysis, preview and save.
+When the base graph records analyzer inputs, a preview or save requires
+those exact observations to match the live inputs around resolution.
+Saved graphs carry the evidence forward, and `index inspect-resolved-refresh`
+reads it independently of the current project files.
 
 Use `index --rebuild --snapshot ID --source-baseline BASE` to link a new
 resolved graph to a complete source baseline at the same clean Git revision.

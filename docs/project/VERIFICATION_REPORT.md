@@ -222,3 +222,6 @@
 
 | T-005ar/CI | [GitHub Actions at e3e4367](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/46569756552). | All four jobs passed, including Linux, Windows and macOS Dart and Flutter fallback. |
 | T-005as/Known analyzer input evidence | Linux x64, Dart 3.14.1. Full package format and fatal-info analysis, six input observation tests, four storage and binding tests, and one compiled CLI fixture. | All 11 scoped tests passed. Verified exact and absent paths, unsafe files and links, byte limits, deterministic ignored input drift refusal, legacy compatibility and historical reads after the worktree inputs changed. Cross-platform CI pending at checkpoint creation. |
+
+| T-005as/CI | [GitHub Actions at f853d22](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/46570895870). | Flutter fallback passed. Dart jobs were in progress at the T-005at gate. |
+| T-005at/Guarded analyzer input propagation | Linux x64, Dart 3.14.1. Full package format and fatal-info analysis, 40 input, graph, binding and refresh-plan tests, and a compiled CLI fixture. | All 41 scoped tests passed. Verified ignored input drift and wrong-type refusal, selected-only behavior, stable historical inspection, late guard refusal without publication, and chained evidence persistence. Cross-platform CI pending at checkpoint creation. |

@@ -999,6 +999,11 @@ capabilities:
     requirement: Compare captured known analyzer input fingerprints around guarded incremental graph
       resolution and persistence, propagating the matched observations through saved refreshes.
     specification_section: 25
+    status: verified
+  - id: C13.37
+    requirement: Compare recorded known analyzer inputs of a historical graph with live project paths,
+      identifying presence, byte and availability differences independently of Git state.
+    specification_section: 25
     status: not_started
   acceptance_criteria:
   - Incrementally index resolved project entities with staleness, provenance and query support.
@@ -1097,11 +1102,12 @@ capabilities:
     - T-005aq/Incremental added Dart files
     - T-005ar/Live scope membership for graph refresh
     - T-005as/Known analyzer input evidence
-    source_revision: T-005as
+    - T-005at/Guarded analyzer input propagation
+    source_revision: T-005at
   limitations:
   - Graph snapshots cover configured resolved units and observed local Git state. Incremental invalidation,
     indirect analyzer-input freshness and application-wide project entity queries remain open.
-  - Bound rebuilds record five exact known analyzer inputs. Incremental comparison and indirect
+  - Bound rebuilds and eligible incremental graphs preserve five exact known analyzer inputs. Indirect
     analyzer or workspace inputs remain open.
   - A matching observed Git revision and clean scope leave ignored files, analyzer inputs and graph
     freshness unverified.
@@ -1111,7 +1117,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Incrementally index resolved project entities with staleness, provenance and query support.
-  next_action: Guard incremental graph preview and persistence against drift of captured analyzer inputs.
+  next_action: Expose explicit live comparison of captured analyzer inputs for historical graphs.
 - id: C14
   name: Smart Context
   specification_refs:

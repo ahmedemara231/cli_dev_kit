@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'analyzer_inputs.dart';
 import 'core_snapshots.dart';
 import 'dependency_graph.dart';
 import 'dependency_impact.dart';
@@ -45,6 +46,9 @@ final class ResolvedRefreshPlan {
       useResolvedBase: useResolvedBase,
     );
     final plan = evidence.report;
+    final capturedInputs = previewGraph
+        ? evidence.graph['analyzer_inputs'] as _Row?
+        : null;
     final result = <String, Object?>{
       'status': 'partial',
       'mode': previewGraph ? 'resolved_graph_preview' : 'resolved_reanalysis',
@@ -52,9 +56,13 @@ final class ResolvedRefreshPlan {
       'selected_paths': const <String>[],
       'limitations': [
         'Analysis describes selected current source paths. Dependencies needed by the resolver may also be read.',
-        if (previewGraph)
-          'The preview checks bounded scoped source membership and bytes. It carries unselected units from the exact base snapshot. Ignored analyzer inputs require separate evidence.'
-        else ...[
+        if (previewGraph) ...[
+          'The preview checks bounded scoped source membership and bytes. It carries unselected units from the exact base snapshot.',
+          if (capturedInputs == null)
+            'The selected base graph has no captured analyzer input fingerprints.'
+          else
+            'The preview requires matching fingerprints for the captured project-root analyzer inputs. Indirect analyzer inputs require separate evidence.',
+        ] else ...[
           'Unselected files and ignored analyzer inputs have separate coverage requirements.',
           'Producing a merged resolved graph requires a separate step.',
         ],
@@ -73,6 +81,20 @@ final class ResolvedRefreshPlan {
     final maintenance = MaintenanceService(project);
     final fingerprints = SourceFingerprints(project);
     result['selected_paths'] = selected.toList()..sort();
+
+    String? analyzerInputGap() => capturedInputs == null
+        ? null
+        : AnalyzerInputs.blockingReason(
+            capturedInputs,
+            AnalyzerInputs(project).observe(),
+          );
+    final initialInputGap = analyzerInputGap();
+    if (initialInputGap != null) {
+      return {
+        ...result,
+        'blocked_reasons': [initialInputGap],
+      };
+    }
 
     final config = matchingConfig(loadConfig, roots);
     if (config == null) {
@@ -132,11 +154,14 @@ final class ResolvedRefreshPlan {
       inventoryRoots: previewGraph ? roots : null,
     );
     final after = await maintenance.graphRevision();
+    final scopeChanged = matchingConfig(loadConfig, roots) == null;
+    final finalInputGap = analyzerInputGap();
     final drift = [
       if (after != before) 'current_revision_changed',
-      if (matchingConfig(loadConfig, roots) == null) 'current_scope_changed',
+      if (scopeChanged) 'current_scope_changed',
       if (observed.incomplete) 'source_inventory_changed',
       if (observed.mismatches.isNotEmpty) 'source_fingerprint_changed',
+      if (finalInputGap != null) finalInputGap,
     ];
     if (drift.isNotEmpty) {
       return {
@@ -168,6 +193,7 @@ final class ResolvedRefreshPlan {
     if (!previewGraph || !complete) return analyzed;
     return {
       ...analyzed,
+      if (capturedInputs != null) 'analyzer_inputs': capturedInputs,
       ..._graphPreview(evidence, discovery, {
         ...selected,
         ...removed,
@@ -295,6 +321,8 @@ final class ResolvedRefreshPlan {
             ...savedGraph['graph'] as _Row,
             'status': 'available',
             'conditional_evidence': 'captured',
+            if (savedGraph.containsKey('analyzer_inputs'))
+              'analyzer_inputs': savedGraph['analyzer_inputs'],
             if (includeLibraryUnits)
               'library_units': savedGraph['library_units'],
             'snapshot': {

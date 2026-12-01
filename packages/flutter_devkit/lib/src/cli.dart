@@ -1110,10 +1110,19 @@ final class DevKitCli {
       (plan['roots'] as List).cast<String>(),
     );
     final current = await MaintenanceService(project).graphRevision();
+    final analyzerInputEvidence =
+        preview['analyzer_inputs'] as Map<String, Object?>?;
+    final analyzerInputGap = analyzerInputEvidence == null
+        ? null
+        : AnalyzerInputs.blockingReason(
+            analyzerInputEvidence,
+            AnalyzerInputs(project).observe(),
+          );
     final blocked = [
       if (current.status != 'clean' || current.head != plan['head'])
         'current_revision_changed',
       if (config == null) 'current_scope_changed',
+      if (analyzerInputGap != null) analyzerInputGap,
     ];
     if (config == null || blocked.isNotEmpty) {
       return _indexResult(
@@ -2051,6 +2060,10 @@ final class DevKitCli {
     final after = await maintenance.graphRevision();
     final latestConfig = matchingConfig();
     final inputsAfter = analyzerInputs.observe();
+    final analyzerInputGap = AnalyzerInputs.blockingReason(
+      inputsBefore,
+      inputsAfter,
+    );
     final gaps = [
       if ((report['findings'] as List).isNotEmpty)
         'resolved_evidence_incomplete',
@@ -2060,10 +2073,7 @@ final class DevKitCli {
       if (!baselineUnchanged()) 'source_baseline_changed',
       if (after != before) 'current_revision_changed',
       if (latestConfig == null) 'scope_changed',
-      if (inputsAfter['status'] != 'available')
-        'analyzer_inputs_unavailable'
-      else if (jsonEncode(inputsAfter) != jsonEncode(inputsBefore))
-        'analyzer_inputs_changed',
+      if (analyzerInputGap != null) analyzerInputGap,
     ];
     if (latestConfig == null || gaps.isNotEmpty) {
       return blocked(gaps, inputs: inputsAfter);

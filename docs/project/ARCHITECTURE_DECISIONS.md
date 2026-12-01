@@ -123,3 +123,8 @@ verification. The next graph stores the immediate predecessor as a typed
 `resolved_refresh` reference with its exact ID, digest and target revision.
 Historical inspection reads one normalized record. Compatibility checks
 its own referenced source refresh without needing the entire graph ancestry.
+If the selected base carries captured root analyzer inputs, preview and save
+require matching observations around scoped reanalysis. Save repeats the check
+before publication. The derived record preserves the matched evidence for the
+next cycle. Earlier graphs without captured input evidence remain readable and
+usable with their original coverage limits.

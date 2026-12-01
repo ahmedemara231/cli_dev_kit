@@ -18,6 +18,7 @@ void main() {
       const screen = 'lib/core/screen.dart';
       const unexpected = 'lib/core/local_unrecorded.dart';
       const linkedDirectory = 'lib/core/local_link';
+      const lockfile = 'pubspec.lock';
       const selected = [helper, reader, part, screen];
       const registry = '.devkit/registry/index-resolved';
       final scratch = Directory.systemTemp.createTempSync('devkit-add-source-');
@@ -72,6 +73,7 @@ void main() {
       Future<Map<String, dynamic>> cli(
         List<String> arguments, {
         int exitCode = 0,
+        Map<String, String> extraEnvironment = const {},
       }) async {
         final result = await Process.run(
           Platform.resolvedExecutable,
@@ -84,7 +86,7 @@ void main() {
             '--no-ai',
             ...arguments,
           ],
-          environment: gitEnvironment,
+          environment: {...gitEnvironment, ...extraEnvironment},
           includeParentEnvironment: false,
         );
         expect(result.stderr, isEmpty);
@@ -96,7 +98,7 @@ void main() {
 
       write(
         '.gitignore',
-        '/.dart_tool/\n/.devkit/\n/$unexpected\n/$linkedDirectory\n',
+        '/.dart_tool/\n/.devkit/\n/$unexpected\n/$linkedDirectory\n/$lockfile\n',
       );
       write('devkit.yaml', '''
 schema_version: 1
@@ -129,7 +131,7 @@ infrastructure_roots: [lib/core]
       git(['config', 'core.autocrlf', 'false']);
       final base = commit('Capture existing libraries');
       await cli(['index', '--snapshot', 'base', '--include-git']);
-      await cli([
+      final capture = await cli([
         'index',
         '--rebuild',
         '--snapshot',
@@ -137,6 +139,7 @@ infrastructure_roots: [lib/core]
         '--source-baseline',
         'base',
       ]);
+      final analyzerInputs = capture['analyzer_inputs'] as Map;
 
       write(
         reader,
@@ -165,6 +168,7 @@ infrastructure_roots: [lib/core]
       const command = ['index', 'reanalyze', 'refresh', 'graph'];
       final preview = await cli([...command, '--preview-graph']);
       expect(preview['plan'], plan);
+      expect(preview['analyzer_inputs'], analyzerInputs);
       expect(preview['selected_paths'], selected);
       expect(preview['analysis'], containsPair('resolved_paths', selected));
       final proposal = preview['proposal'] as Map;
@@ -185,6 +189,7 @@ infrastructure_roots: [lib/core]
       const savedPath = '$registry/advanced.json';
       final saved = await cli([...command, '--snapshot', 'advanced']);
       final savedBytes = file(savedPath).readAsBytesSync();
+      expect(saved['analyzer_inputs'], analyzerInputs);
       expect(saved['sha256'], {
         savedPath: sha256.convert(savedBytes).toString(),
       });
@@ -194,6 +199,7 @@ infrastructure_roots: [lib/core]
         'advanced',
       ]);
       expect(inspected['graph'], rebuilt);
+      expect(inspected['analyzer_inputs'], analyzerInputs);
       expect(inspected['unit_evidence'], units);
       expect(inspected['removed_paths'], [retired]);
 
@@ -248,16 +254,127 @@ infrastructure_roots: [lib/core]
       }
 
       await cli(['index', '--snapshot', 'next', '--include-git']);
+      write(helper, 'class Helper { int count = 1; }\n');
+      final nextHead = commit('Change the captured helper');
+      await cli(['index', 'refresh', 'next', '--snapshot', 'next_refresh']);
+      const chain = [
+        'index',
+        'reanalyze',
+        'next_refresh',
+        '--resolved-base',
+        'advanced',
+      ];
+      final ignoredLock = write(lockfile, 'packages: {}\n');
+      try {
+        expect(git(['status', '--porcelain']), isEmpty);
+        final selectedOnly = await cli(chain);
+        expect(selectedOnly['status'], 'available');
+        expect(selectedOnly['selected_paths'], [helper]);
+        expect(selectedOnly, isNot(contains('analyzer_inputs')));
+
+        for (final suffix in const [
+          ['--preview-graph'],
+          ['--snapshot', 'drifted_inputs'],
+        ]) {
+          final refused = await cli([...chain, ...suffix], exitCode: 4);
+          expect(
+            refused['blocked_reasons'],
+            contains('analyzer_inputs_changed'),
+          );
+          expect(refused, isNot(contains('proposal')));
+        }
+        expect(file('$registry/drifted_inputs.json').existsSync(), isFalse);
+        expect(
+          await cli(['index', 'inspect-resolved-refresh', 'advanced']),
+          inspected,
+        );
+      } finally {
+        ignoredLock.deleteSync();
+      }
+      final wrongType = Directory(ignoredLock.path)..createSync();
+      try {
+        final refused = await cli([...chain, '--preview-graph'], exitCode: 4);
+        expect(
+          refused['blocked_reasons'],
+          contains('analyzer_inputs_unavailable'),
+        );
+        expect(refused, isNot(contains('proposal')));
+      } finally {
+        wrongType.deleteSync();
+      }
+
+      if (Platform.isLinux || Platform.isMacOS) {
+        // Change an ignored input during the third Git guard, before saving.
+        final gitPath = await Process.run('sh', ['-c', 'command -v git']);
+        expect(gitPath.exitCode, 0);
+        final shimDir = Directory(p.join(scratch.path, 'shim'))..createSync();
+        final shim = File(p.join(shimDir.path, 'git'))
+          ..writeAsStringSync(r'''#!/bin/sh
+if [ "$4" = status ]; then
+  count=0
+  if [ -f "$DEVKIT_TEST_STATUS_COUNT" ]; then
+    read -r count < "$DEVKIT_TEST_STATUS_COUNT"
+  fi
+  count=$((count + 1))
+  printf '%s\n' "$count" > "$DEVKIT_TEST_STATUS_COUNT"
+  if [ "$count" -eq 3 ]; then
+    printf 'packages: {}\n' > pubspec.lock
+  fi
+fi
+exec "$DEVKIT_TEST_REAL_GIT" "$@"
+''');
+        final chmod = await Process.run('chmod', ['+x', shim.path]);
+        expect(chmod.exitCode, 0, reason: chmod.stderr as String);
+        try {
+          final refused = await cli(
+            [...chain, '--snapshot', 'late_drift'],
+            exitCode: 4,
+            extraEnvironment: {
+              'PATH': '${shimDir.path}:${gitEnvironment['PATH']}',
+              'DEVKIT_TEST_REAL_GIT': (gitPath.stdout as String).trim(),
+              'DEVKIT_TEST_STATUS_COUNT': p.join(shimDir.path, 'status-count'),
+            },
+          );
+          expect(ignoredLock.readAsStringSync(), 'packages: {}\n');
+          expect(git(['status', '--porcelain']), isEmpty);
+          expect(
+            refused['blocked_reasons'],
+            contains('analyzer_inputs_changed'),
+          );
+          expect(refused, isNot(contains('proposal')));
+          expect(file('$registry/late_drift.json').existsSync(), isFalse);
+        } finally {
+          if (ignoredLock.existsSync()) ignoredLock.deleteSync();
+        }
+      }
+
+      const chainPath = '$registry/chained.json';
+      final chained = await cli([...chain, '--snapshot', 'chained']);
+      final chainBytes = file(chainPath).readAsBytesSync();
+      expect(chained['analyzer_inputs'], analyzerInputs);
+      expect(chained['sha256'], {
+        chainPath: sha256.convert(chainBytes).toString(),
+      });
+      final chainInspection = await cli([
+        'index',
+        'inspect-resolved-refresh',
+        'chained',
+      ]);
+      expect(chainInspection['analyzer_inputs'], analyzerInputs);
+      expect(chainInspection['head'], nextHead);
+      expect(chainInspection['selected_paths'], [helper]);
+
+      await cli(['index', '--snapshot', 'final_base', '--include-git']);
       const malformed = 'lib/core/malformed.dart';
       write(malformed, 'class Malformed {\n');
       final malformedHead = commit('Add an unresolved source');
-      await cli(['index', 'refresh', 'next', '--snapshot', 'malformed']);
+      await cli(['index', 'refresh', 'final_base', '--snapshot', 'malformed']);
       final refused = await cli([
         'index',
         'reanalyze',
         'malformed',
         '--resolved-base',
-        'advanced',
+        'chained',
         '--snapshot',
         'invalid',
       ], exitCode: 4);
@@ -270,9 +387,10 @@ infrastructure_roots: [lib/core]
       expect(refused, isNot(contains('proposal')));
       expect(file('$registry/invalid.json').existsSync(), isFalse);
       expect(file(savedPath).readAsBytesSync(), savedBytes);
+      expect(file(chainPath).readAsBytesSync(), chainBytes);
       expect(git(['status', '--porcelain']), isEmpty);
     },
-    timeout: const Timeout(Duration(minutes: 2)),
+    timeout: const Timeout(Duration(minutes: 3)),
     skip: _gitAvailable() ? false : 'Git is unavailable.',
   );
 }

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'project.dart';
@@ -31,6 +32,18 @@ final class AnalyzerInputs {
           : 'available',
       'paths': paths,
     };
+  }
+
+  /// Reports a publication guard failure for complete canonical evidence.
+  static String? blockingReason(
+    Map<String, Object?> expected,
+    Map<String, Object?> observed,
+  ) {
+    if (observed['status'] != 'available') return 'analyzer_inputs_unavailable';
+    if (jsonEncode(expected) != jsonEncode(observed)) {
+      return 'analyzer_inputs_changed';
+    }
+    return null;
   }
 
   Map<String, Object?> _observePath(String relative) {

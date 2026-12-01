@@ -111,3 +111,4 @@
 - T-005aq includes verified added Dart files in scoped incremental graphs.
 - T-005ar verifies live scoped Dart membership before graph preview and save.
 - T-005as records bounded fingerprints and absence for exact known analyzer inputs in bound graph rebuilds.
+- T-005at guards incremental graph publication with the captured inputs and carries the evidence through saved graph chains.

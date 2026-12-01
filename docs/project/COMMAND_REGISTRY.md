@@ -109,7 +109,7 @@ Requested commands and flags absent from the current supported grammar remain tr
 
 - `index plan-resolved-refresh REFRESH_ID GRAPH_ID` reports known affected libraries and import or export dependents from a persisted source refresh and compatible base graph. Partial or incompatible evidence produces exit 4.
 
-- `index reanalyze REFRESH_ID GRAPH_ID [--preview-graph]` resolves selected affected Dart files from an eligible plan. The optional graph preview uses a bounded live inventory to check exact scoped membership and fingerprints, retains per-unit provenance and removes retired evidence.
+- `index reanalyze REFRESH_ID GRAPH_ID [--preview-graph]` resolves selected affected Dart files from an eligible plan. The optional graph preview uses a bounded live inventory to check exact scoped membership and fingerprints, retains per-unit provenance and removes retired evidence. When the base graph has captured analyzer inputs, preview and save check those observations and carry them into the saved record.
 
 - `index reanalyze REFRESH_ID GRAPH_ID --snapshot ID` saves an eligible preview through a guarded create and supports `--dry-run`. `index inspect-resolved-refresh ID` validates and reads the exact saved graph independently of active configuration.
 

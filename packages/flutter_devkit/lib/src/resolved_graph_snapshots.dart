@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'analyzer_inputs.dart';
 import 'dependency_graph.dart';
 import 'git_provenance.dart';
 import 'project.dart';
@@ -46,6 +47,8 @@ final class ResolvedGraphSnapshots {
       'schema_version': 1,
       for (final field in _provenanceFields)
         field: field == 'selected_paths' ? preview[field] : plan[field],
+      if (preview.containsKey('analyzer_inputs'))
+        'analyzer_inputs': preview['analyzer_inputs'],
       'library_units': proposal['library_units'],
       'conditional_directives': graph['conditional_directives'],
     });
@@ -72,6 +75,8 @@ final class ResolvedGraphSnapshots {
         'sha256': result.sha256,
       },
       for (final field in _provenanceFields) field: record[field],
+      if (record.containsKey('analyzer_inputs'))
+        'analyzer_inputs': record['analyzer_inputs'],
       'graph': graph,
       if (includeLibraryUnits) 'library_units': units,
       'unit_evidence': [
@@ -223,9 +228,12 @@ final class ResolvedGraphSnapshots {
   }
 
   static _Row _normalize(Object? value) {
-    final record = _row(value, {
+    final record = _row(value);
+    final hasAnalyzerInputs = record.containsKey('analyzer_inputs');
+    _row(record, {
       'schema_version',
       ..._provenanceFields,
+      if (hasAnalyzerInputs) 'analyzer_inputs',
       'library_units',
       'conditional_directives',
     });
@@ -245,6 +253,11 @@ final class ResolvedGraphSnapshots {
       'head': baseHead,
     };
     final graph = _graphReference(record['graph_snapshot'], base);
+    if (hasAnalyzerInputs &&
+        !graph.containsKey('source_baseline') &&
+        graph['kind'] != 'resolved_refresh') {
+      throw _invalid;
+    }
     final head = _head(record['head']);
     if (baseHead.length != head.length) throw _invalid;
 
@@ -276,6 +289,8 @@ final class ResolvedGraphSnapshots {
       },
       'base_snapshot': base,
       'graph_snapshot': graph,
+      if (hasAnalyzerInputs)
+        'analyzer_inputs': _analyzerInputs(record['analyzer_inputs']),
       'head': head,
       'roots': roots,
       'selected_paths': selected,
@@ -283,6 +298,14 @@ final class ResolvedGraphSnapshots {
       'library_units': units,
       'conditional_directives': directives,
     };
+  }
+
+  static _Row _analyzerInputs(Object? value) {
+    try {
+      return AnalyzerInputs.validate(value);
+    } on FormatException {
+      throw _invalid;
+    }
   }
 
   static _Row _graphReference(Object? value, _Row base) {
