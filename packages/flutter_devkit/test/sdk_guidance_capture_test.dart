@@ -10,7 +10,21 @@ import 'package:flutter_devkit/src/package_release_guidance.dart';
 import 'package:flutter_devkit/src/project.dart';
 import 'package:flutter_devkit/src/sdk_guidance_capture.dart';
 import 'package:flutter_devkit/src/sdk_release_guidance.dart';
+import 'package:flutter_devkit/src/xcode_release_guidance.dart';
 import 'package:test/test.dart';
+
+const _xcodeRevisions = {
+  '3.47.7': 'abaf9c523780a608bd46686fd5e53740a07077f8',
+  '3.47.8': '737ba8f885dc774b53b442759999a312c9461e4e',
+  '3.47.9': 'c197ca5199e9ee5661e865596c9c07294dfab51c',
+  '3.50.0': 'ab2912035e160d9cad6306df307576da6128ebdb',
+  '3.50.1': 'ae9b586f34a8443573f82ef57c3bf914a908cbf7',
+};
+
+Uri _xcodeSource(String revision) => Uri.https(
+  'raw.githubusercontent.com',
+  '/flutter/flutter/$revision/packages/flutter_tools/lib/src/macos/xcode.dart',
+);
 
 void main() {
   late Directory root;
@@ -219,6 +233,102 @@ void main() {
     );
   });
 
+  test(
+    'Xcode previews select exact official sources without using HTTP',
+    () async {
+      Future<(int, Map<String, dynamic>)> run(
+        String version,
+        bool dryRun,
+      ) async {
+        final output = StringBuffer();
+        final code = await DevKitCli(stdout: output, stderr: StringBuffer())
+            .run([
+              '--project',
+              root.path,
+              '--json',
+              '--offline',
+              'upgrade',
+              'fetch-guidance',
+              'flutter-xcode',
+              version,
+              'guidance.json',
+              if (dryRun) '--dry-run',
+            ]);
+        return (code, jsonDecode(output.toString()) as Map<String, dynamic>);
+      }
+
+      await HttpOverrides.runZoned(() async {
+        for (final entry in _xcodeRevisions.entries) {
+          final (code, preview) = await run(entry.key, true);
+          expect(code, 0, reason: '${entry.key}: $preview');
+          expect(preview['data'], {
+            'sdk': 'flutter-xcode',
+            'version': entry.key,
+            'official_url': _xcodeSource(entry.value).toString(),
+            'dry_run': true,
+            'files': ['guidance.json'],
+          });
+        }
+        expect((await run('3.50.2', true)).$1, 2);
+        final (code, refused) = await run('3.50.1', false);
+        expect(code, 5);
+        expect(refused['status'], 'unavailable');
+        expect(refused['message'], contains('requires network access'));
+      }, createHttpClient: (_) => throw StateError('Unexpected HTTP client'));
+      expect(root.listSync(), isEmpty);
+    },
+  );
+
+  test('Xcode replay refuses a self-consistent cache of unreviewed bytes', () {
+    const sdk = 'flutter-xcode';
+    const version = '3.50.1';
+    final record = document(sdk, version, {})..remove('release_notes');
+    record['native_policy'] = source(
+      _xcodeSource(_xcodeRevisions[version]!),
+      'An unreviewed Xcode policy with a self-consistent digest.',
+    );
+    write(record);
+    expect(
+      () => SdkGuidanceCapture.load(project, 'guidance.json'),
+      throwsA(
+        isA<FormatException>().having(
+          (error) => error.message,
+          'message',
+          contains('differs from the reviewed revision'),
+        ),
+      ),
+    );
+  });
+
+  test(
+    'reviewed Xcode thresholds retain independent pins and pending runtime',
+    () {
+      const digest347 =
+          'cc2ff95267a71c4552bf71ae7e94f021fe848e4ad0ea5164ae675dd48f285070';
+      const digest350 =
+          '28fc9a6b5882e48a104e05e3861e27d8d1ce465513ad7852d9400e86d5e28ee4';
+      for (final entry in _xcodeRevisions.entries) {
+        final policy = XcodeReleaseGuidance.forVersion(entry.key)!;
+        expect(policy.revision, entry.value, reason: entry.key);
+        expect(
+          policy.sha256,
+          entry.key.startsWith('3.47.') ? digest347 : digest350,
+          reason: entry.key,
+        );
+        expect(policy.report(), containsPair('platforms', ['ios', 'macos']));
+        expect(policy.report(), containsPair('runtime_status', 'pending'));
+        expect(policy.report(), containsPair('classification', 'toolchain'));
+        expect(policy.report()['checks'], [
+          {
+            'id': 'xcode',
+            'enforced_minimum': '15',
+            'recommended_version': '16',
+          },
+        ]);
+      }
+    },
+  );
+
   test('published package guidance cannot reuse a different changelog', () {
     const sdk = 'package:material_ui';
     const version = '1.0.0';
@@ -358,7 +468,7 @@ void main() {
     ]);
   });
 
-  test('reports exact Android archive revision and capture gaps', () {
+  test('reports exact Android and Xcode archive revision and capture gaps', () {
     final expected = AndroidReleaseGuidance.forVersion('3.47.7')!.revision;
     final report = sdkReleaseGuidance([
       (
@@ -386,14 +496,28 @@ void main() {
         revisions: {'unreviewed-revision'},
       ),
     ]);
-    final native = report['android_toolchain_range'] as Map;
-    expect(native['status'], 'incomplete');
-    expect((native['releases'] as List).map((row) => row['status']), [
-      'not_captured',
-      'archive_revision_unresolved',
-      'archive_revision_mismatch',
-      'review_unavailable',
-    ]);
+    for (final key in ['android_toolchain_range', 'xcode_toolchain_range']) {
+      final native = report[key] as Map;
+      expect(native['status'], 'incomplete', reason: key);
+      expect((native['releases'] as List).map((row) => row['status']), [
+        'not_captured',
+        'archive_revision_unresolved',
+        'archive_revision_mismatch',
+        'review_unavailable',
+      ], reason: key);
+      expect(
+        (native['releases'] as List).where(
+          (row) => row.containsKey('captured_source'),
+        ),
+        isEmpty,
+        reason: key,
+      );
+    }
+    expect(report['xcode_toolchain_range'], containsPair('scope', ['xcode']));
+    expect(
+      report['xcode_toolchain_range'],
+      containsPair('platforms', ['ios', 'macos']),
+    );
   });
 
   test('reconciles capture gaps and every observed stable Dart version', () {

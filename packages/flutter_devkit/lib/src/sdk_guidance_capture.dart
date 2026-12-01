@@ -12,6 +12,7 @@ import 'flutter_migration_guidance.dart';
 import 'package_release_guidance.dart';
 import 'project.dart';
 import 'sdk_changelog_sections.dart';
+import 'xcode_release_guidance.dart';
 
 const _kind = 'sdk_release_guidance';
 const _maxNotesBytes = 2 * 1024 * 1024;
@@ -243,6 +244,22 @@ _PinnedGuidance? _pinnedGuidance(String sdk, String version) {
     return (
       recordKey: 'native_policy',
       name: 'Flutter Android toolchain source',
+      uri: policy.uri,
+      revision: policy.revision,
+      sha256: policy.sha256,
+      report: (_) => policy.report(),
+    );
+  }
+  if (sdk == 'flutter-xcode') {
+    final policy = XcodeReleaseGuidance.forVersion(version);
+    if (policy == null) {
+      throw const FormatException(
+        'Reviewed Xcode toolchain guidance is unavailable for that Flutter release.',
+      );
+    }
+    return (
+      recordKey: 'native_policy',
+      name: 'Flutter Xcode toolchain source',
       uri: policy.uri,
       revision: policy.revision,
       sha256: policy.sha256,

@@ -405,7 +405,22 @@ final class MaintenanceService {
     final androidPolicy = target == null
         ? null
         : AndroidReleaseGuidance.forVersion(target);
-    final androidSource = _targetAndroidSource(releaseEvidence, target);
+    final androidSource = _targetNativeSource(
+      releaseEvidence,
+      'android_toolchain_range',
+      target,
+    );
+    final xcodeSource = _targetNativeSource(
+      releaseEvidence,
+      'xcode_toolchain_range',
+      target,
+    );
+    final applePlatforms = [
+      for (final entry in platforms)
+        if (const {'ios', 'macos'}.contains(entry['platform']) &&
+            entry['status'] != 'path_unverified')
+          entry['platform'],
+    ];
     final assessments = [
       if (_includesDesignPackageDeprecation(releaseEvidence))
         _designPackageAssessment(pubspec, releaseEvidence!),
@@ -417,6 +432,21 @@ final class MaintenanceService {
           androidPolicy,
           capturedSource: androidSource,
         ),
+      if (xcodeSource != null && applePlatforms.isNotEmpty)
+        {
+          'id': 'xcode_toolchain',
+          'classification': 'toolchain',
+          'status': 'policy_captured',
+          'platforms': applePlatforms,
+          'captured_source': xcodeSource,
+          'runtime_status': 'pending',
+          'verification': const {
+            'installed_xcode': 'pending',
+            'effective_sdk': 'pending',
+            'signing': 'pending',
+            'native_builds': 'pending',
+          },
+        },
     ];
     final git = await changes();
     return {
@@ -506,15 +536,14 @@ final class MaintenanceService {
     };
   }
 
-  Map<String, Object?>? _targetAndroidSource(
+  Map<String, Object?>? _targetNativeSource(
     Map<String, Object?>? archive,
+    String range,
     String? target,
   ) {
-    if (archive case {
-      'release_guidance': {
-        'android_toolchain_range': {'releases': final List rows},
-      },
-    }) {
+    final guidance = archive?['release_guidance'];
+    if (guidance is! Map) return null;
+    if (guidance[range] case {'releases': final List rows}) {
       for (final row in rows) {
         if (row
             case {

@@ -164,7 +164,7 @@ usable with their original coverage limits.
 
 ### SDK toolchain guidance sources
 
-A reviewed Android toolchain capture selects an exact Flutter version and fixed upstream commit. Acquisition and replay both check the original source bytes against the reviewed digest. An archive range attaches the policy only with an unambiguous matching revision. These observations describe source policy and local declarations. Effective toolchains and builds require independent evidence.
+A reviewed Android toolchain capture selects an exact Flutter version and fixed upstream commit. Acquisition and replay both check the original source bytes against the reviewed digest. An archive range attaches the policy only with an unambiguous matching revision. These observations describe source policy and local declarations. Effective toolchains and builds require independent evidence. Xcode uses the same exact source and archive binding. Attaching that policy depends on detected Apple targets, while installed Xcode, effective SDK, signing and builds each remain pending.
 
 Published package changelog evidence uses the same pinned digest and bounded replay, with a distinct cache field. The curated publisher bytes are checked against the published archive. Planning compares exact reviewed versions with direct declared constraints and marks alternate sources and overrides separately. A constraint match is advisory until dependency resolution.
 

@@ -236,3 +236,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C38.12 | §68 | T-009e3 verifies exact pinned 3.50 SDK guide bodies, publisher timeline, scope, complete and incomplete selected guide evidence, and exclusion of package and patch-mismatched requests. |
 | C22.6–C22.7 | §§39, 49 | T-006f verifies configured strict Flutter ARB syntax, bounded nested expressions, source and translation placeholder evidence, unsupported review states and unchanged ARB bytes. |
 | C38.13 | §68 | T-009e4 verifies the live pinned 3.47.9 changelog as exact supplemental 3.47.8 evidence and preserves the missing original tag heading, with offline selection and scope checks. |
+| C38.14 | §68 | T-009e5 verifies live Flutter Xcode sources and offline replay for the five reviewed releases. Upgrade plans attach target policy only alongside detected Apple platform directories. |

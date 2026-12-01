@@ -7,6 +7,7 @@ import 'flutter_guidance_data.dart';
 import 'flutter_migration_guidance.dart';
 import 'package_release_guidance.dart';
 import 'sdk_guidance_capture.dart';
+import 'xcode_release_guidance.dart';
 
 typedef FlutterGuidanceInput = ({
   String version,
@@ -32,6 +33,7 @@ Map<String, Object?> sdkReleaseGuidance(
   }
   final flutter = <Map<String, Object?>>[];
   final android = <Map<String, Object?>>[];
+  final xcode = <Map<String, Object?>>[];
   final missingFlutter = <String>[];
   final unreviewedDart = <String>{};
   final crossesDesignPackageTransition = releases.any(
@@ -60,23 +62,22 @@ Map<String, Object?> sdkReleaseGuidance(
     );
     final capture = sources.remove(('flutter', release.version));
     final supplement = sources.remove(('flutter-supplement', release.version));
-    final policy = AndroidReleaseGuidance.forVersion(release.version);
-    final androidKey = ('flutter-android', release.version);
-    final androidStatus = switch (policy) {
-      null => 'review_unavailable',
-      _ when release.revisions.length != 1 => 'archive_revision_unresolved',
-      _ when !release.revisions.contains(policy.revision) =>
-        'archive_revision_mismatch',
-      _ when !sources.containsKey(androidKey) => 'not_captured',
-      _ => 'captured',
-    };
-    android.add({
-      'flutter_version': release.version,
-      'role': release.rangeRole,
-      'status': androidStatus,
-      if (androidStatus == 'captured')
-        'captured_source': sources.remove(androidKey)!.report,
-    });
+    android.add(
+      _nativeToolchainRelease(
+        release,
+        sources,
+        'flutter-android',
+        AndroidReleaseGuidance.forVersion(release.version)?.revision,
+      ),
+    );
+    xcode.add(
+      _nativeToolchainRelease(
+        release,
+        sources,
+        'flutter-xcode',
+        XcodeReleaseGuidance.forVersion(release.version)?.revision,
+      ),
+    );
     flutter.add({
       'version': release.version,
       'role': release.rangeRole,
@@ -208,6 +209,18 @@ Map<String, Object?> sdkReleaseGuidance(
         'Other toolchains and actual native builds require separate evidence.',
       ],
     },
+    'xcode_toolchain_range': {
+      'status': xcode.every((row) => row['status'] == 'captured')
+          ? 'sources_available'
+          : 'incomplete',
+      'scope': ['xcode'],
+      'platforms': ['ios', 'macos'],
+      'releases': xcode,
+      'limitations': [
+        'Covers required and recommended Xcode versions from reviewed Flutter source.',
+        'Installed Xcode, effective SDK, signing and native builds require separate verification.',
+      ],
+    },
     'package_range': {
       'status': !crossesDesignPackageTransition
           ? 'review_unavailable_for_range'
@@ -260,6 +273,28 @@ Map<String, Object?> sdkReleaseGuidance(
       'Complete Flutter and independent Dart guidance coverage needs review.',
       'Check project applicability before selecting changes.',
     ],
+  };
+}
+
+Map<String, Object?> _nativeToolchainRelease(
+  FlutterGuidanceInput release,
+  Map<(String, String), SdkGuidanceCapture> sources,
+  String kind,
+  String? revision,
+) {
+  final key = (kind, release.version);
+  final status = switch (revision) {
+    null => 'review_unavailable',
+    _ when release.revisions.length != 1 => 'archive_revision_unresolved',
+    _ when !release.revisions.contains(revision) => 'archive_revision_mismatch',
+    _ when !sources.containsKey(key) => 'not_captured',
+    _ => 'captured',
+  };
+  return {
+    'flutter_version': release.version,
+    'role': release.rangeRole,
+    'status': status,
+    if (status == 'captured') 'captured_source': sources.remove(key)!.report,
   };
 }
 
