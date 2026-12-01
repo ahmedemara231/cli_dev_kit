@@ -158,3 +158,4 @@
 | T-002s | Export an exact installed local profile as a deterministic importable manifest through protected create-only writes. |
 | T-009d1 | Capture pinned Android Gradle and AGP rules and replay exact revision matches in release ranges and upgrade plans. |
 | T-009d2 | Capture exact reviewed standalone Material and Cupertino changelogs and compare declared package constraints without resolving dependencies. |
+| T-009e1 | Reconcile exact SDK captures and independent inventory into observed release rows with source gaps and classification evidence. |

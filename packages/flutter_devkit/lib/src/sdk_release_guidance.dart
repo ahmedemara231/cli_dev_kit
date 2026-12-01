@@ -80,6 +80,7 @@ Map<String, Object?> sdkReleaseGuidance(
       'role': release.rangeRole,
       'status': findings == null ? 'review_unavailable' : 'reviewed_findings',
       if (capture != null) 'captured_source': capture.report,
+      'source_review': _sourceReview(capture, findings?.length ?? 0),
       'findings': [
         if (findings != null)
           for (final finding in findings) finding.report(),
@@ -101,11 +102,11 @@ Map<String, Object?> sdkReleaseGuidance(
   final to = _exactDartEndpoint(releases.last.bundledDart);
   final hasRange = from != null && to != null && from <= to;
   final bundled = releases.expand((row) => row.bundledDart.nonNulls).toSet();
-  final indexedVersions = <String>[
+  final indexedVersions = <String>{
     if (dartInventory != null && hasRange)
       for (final version in dartInventory.versions)
         if (version >= from && version <= to) version.toString(),
-  ];
+  };
   final endpointGaps = <String>[
     if (dartInventory != null && hasRange)
       for (final endpoint in {from.toString(), to.toString()})
@@ -113,6 +114,10 @@ Map<String, Object?> sdkReleaseGuidance(
   ];
   final dart =
       {
+          ...bundled.where(
+            (version) => parseStableDartVersion(version) != null,
+          ),
+          ...indexedVersions,
           ...dartGuidanceData.keys,
           for (final (sdk, version) in sources.keys)
             if (sdk == 'dart') version,
@@ -125,29 +130,59 @@ Map<String, Object?> sdkReleaseGuidance(
         ..sort(
           (left, right) => Version.parse(left).compareTo(Version.parse(right)),
         );
-  final dartRows = [
-    for (final version in dart)
-      {
-        'version': version,
-        'reported_in_flutter_archives': bundled.contains(version),
-        'findings': [
-          for (final finding in dartGuidanceData[version] ?? const [])
-            finding.report(),
-        ],
-        if (sources.remove(('dart', version)) case final source?)
-          'captured_source': source.report,
-      },
-  ];
+  final dartRows = <Map<String, Object?>>[];
+  for (final version in dart) {
+    final source = sources.remove(('dart', version));
+    final findings = dartGuidanceData[version] ?? const [];
+    dartRows.add({
+      'version': version,
+      'reported_in_flutter_archives': bundled.contains(version),
+      if (dartInventory != null && hasRange)
+        'reported_in_dart_inventory': indexedVersions.contains(version),
+      'findings': [for (final finding in findings) finding.report()],
+      'source_review': _sourceReview(source, findings.length),
+      if (source != null) 'captured_source': source.report,
+    });
+  }
+  final flutterSourceGaps = _versionsWithReview(
+    flutter,
+    'capture_status',
+    (status) => status != 'version_section_available',
+  );
+  final dartSourceGaps = _versionsWithReview(
+    dartRows,
+    'capture_status',
+    (status) => status != 'version_section_available',
+  );
 
   return {
     'status':
         flutter.length == missingFlutter.length &&
-            dart.isEmpty &&
+            !dart.any(dartGuidanceData.containsKey) &&
             captures.length == sources.length
         ? 'unknown'
         : 'partial',
     'flutter': flutter,
     'flutter_without_reviewed_findings': missingFlutter,
+    'exact_sdk_sources': {
+      'status': flutterSourceGaps.isNotEmpty || dartSourceGaps.isNotEmpty
+          ? 'incomplete'
+          : !hasRange || dartInventory == null || endpointGaps.isNotEmpty
+          ? 'dart_inventory_unverified'
+          : 'sections_available',
+      'flutter_without_exact_sections': flutterSourceGaps,
+      'dart_without_exact_sections': dartSourceGaps,
+      'flutter_with_unclassified_content': _versionsWithReview(
+        flutter,
+        'unclassified_content_observed',
+        (value) => value == true,
+      ),
+      'dart_with_unclassified_content': _versionsWithReview(
+        dartRows,
+        'unclassified_content_observed',
+        (value) => value == true,
+      ),
+    },
     'android_toolchain_range': {
       'status': android.every((row) => row['status'] == 'captured')
           ? 'sources_available'
@@ -187,13 +222,17 @@ Map<String, Object?> sdkReleaseGuidance(
       'to': to?.toString(),
       if (dartInventory != null) ...{
         'inventory_source': dartInventory.source,
-        'inventory_versions': indexedVersions,
+        'inventory_versions': indexedVersions.toList(),
         'inventory_endpoint_gaps': endpointGaps,
         'inventory_versions_without_reviewed_findings': indexedVersions
             .where((version) => !dartGuidanceData.containsKey(version))
             .toList(),
       },
       'versions': dartRows,
+      'nonstable_or_unresolved_bundled_versions': [
+        for (final version in (bundled.toList()..sort()))
+          if (parseStableDartVersion(version) == null) version,
+      ],
       'bundled_versions_without_reviewed_findings': unreviewedDart.toList()
         ..sort(),
     },
@@ -209,6 +248,35 @@ Map<String, Object?> sdkReleaseGuidance(
     ],
   };
 }
+
+Map<String, Object?> _sourceReview(
+  SdkGuidanceCapture? source,
+  int reviewedCount,
+) {
+  final notes = source?.report['release_notes'] as Map?;
+  final section = notes?['exact_section'] as Map?;
+  final findings = section?['explicit_findings'] as List?;
+  return {
+    'capture_status': source?.report['status'] ?? 'not_selected',
+    'reviewed_findings_count': reviewedCount,
+    if (section != null) ...{
+      'publisher_classified_count': findings!.length,
+      'unclassified_content_observed':
+          (section['unclassified_lines_observed'] as int) > 0,
+      'findings_truncated': section['findings_truncated'] == true,
+      'summaries_truncated': section['summaries_truncated'] == true,
+    },
+  };
+}
+
+List<String> _versionsWithReview(
+  List<Map<String, Object?>> rows,
+  String key,
+  bool Function(Object?) matches,
+) => [
+  for (final row in rows)
+    if (matches((row['source_review'] as Map)[key])) row['version'] as String,
+];
 
 Version? _exactDartEndpoint(Set<String?> versions) {
   if (versions.length != 1) return null;

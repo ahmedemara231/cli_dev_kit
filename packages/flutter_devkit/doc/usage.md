@@ -250,6 +250,8 @@ Use `devkit upgrade fetch-guidance flutter-android 3.50.1 android-3.50.1.json` t
 
 Use `devkit upgrade fetch-guidance package:material_ui 1.1.0 material-ui.json` for a reviewed published package changelog. The current Flutter 3.50 transition catalog also includes `material_ui` 1.0.0 and `cupertino_ui` 1.0.0. Repeated `--guidance` inputs attach exact package versions to that migration range. The plan compares direct declarations with the reviewed versions and leaves dependency resolution pending.
 
+The release report includes exact source coverage and per-version review counts. Dart rows include stable versions observed in the independent archive even when Flutter did not bundle them. A source can be available with an exact section missing, with no publisher-labeled findings, or with unclassified content. Source coverage does not imply project compatibility.
+
 
 To attach the snapshot to a plan, run `devkit upgrade flutter --to 3.50.1 --release-archive flutter-linux.json --offline --json`. DevKit uses the installed Flutter cache for the baseline. Use `--from 3.44.0` to supply an explicit baseline and `--arch arm64` to select the archive architecture. The plan reports the baseline source and any available cache mismatch evidence. A missing baseline blocks the archive attachment. Required migration guidance and compatibility checks remain pending. A range that crosses Flutter 3.50 also reports parsed legacy Material and Cupertino imports and exports, conditional alternatives, and current runtime dependency declarations. It identifies files to review for the standalone packages. It makes no edits and leaves compatibility pending. [Flutter migration guide](https://docs.flutter.dev/release/breaking-changes/material-ui-and-cupertino-ui)
 

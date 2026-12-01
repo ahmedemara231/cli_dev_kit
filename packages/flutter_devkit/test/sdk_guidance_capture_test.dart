@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_devkit/src/android_release_guidance.dart';
 import 'package:flutter_devkit/src/cli.dart';
+import 'package:flutter_devkit/src/dart_release_inventory.dart';
 import 'package:flutter_devkit/src/package_release_guidance.dart';
 import 'package:flutter_devkit/src/project.dart';
 import 'package:flutter_devkit/src/sdk_guidance_capture.dart';
@@ -288,6 +289,125 @@ void main() {
       'archive_revision_unresolved',
       'archive_revision_mismatch',
       'review_unavailable',
+    ]);
+  });
+
+  test('reconciles capture gaps and every observed stable Dart version', () {
+    SdkGuidanceCapture dartCapture(String version, String changelog) {
+      const revision = 'fa8c1270c374c1346931583a17c3b7f278d3822d';
+      write(
+        document(
+          'dart',
+          version,
+          source(
+            Uri.https(
+              'raw.githubusercontent.com',
+              '/dart-lang/sdk/$revision/CHANGELOG.md',
+            ),
+            changelog,
+          ),
+          metadata: source(
+            SdkGuidanceCapture.initialSource('dart', version),
+            jsonEncode({
+              'version': version,
+              'revision': revision,
+              'date': '2026-12-01',
+            }),
+          ),
+        ),
+      );
+      return SdkGuidanceCapture.load(project, 'guidance.json');
+    }
+
+    const a = (
+      version: '3.50.2',
+      rangeRole: 'baseline',
+      bundledDart: {'3.14.1'},
+      revisions: <String>{},
+    );
+    const b = (
+      version: '3.51.0',
+      rangeRole: 'target',
+      bundledDart: {'3.14.3'},
+      revisions: <String>{},
+    );
+    write(
+      document(
+        'flutter',
+        a.version,
+        source(
+          SdkGuidanceCapture.initialSource('flutter', a.version),
+          '### 3.50.2\n- **Breaking change:** Reviewed label.\n- Unclassified release line.',
+        ),
+      ),
+    );
+    final flutter = SdkGuidanceCapture.load(project, 'guidance.json');
+    final dart1 = dartCapture('3.14.1', '## 3.14.1');
+    final dart2 = dartCapture('3.14.2', '## 3.14.10\n- Excluded');
+    final page = utf8.encode(
+      jsonEncode({
+        'prefixes': [
+          for (final version in ['3.14.1', '3.14.2', '3.14.3'])
+            'channels/stable/release/$version/',
+        ],
+      }),
+    );
+    File(project.resolve('inventory.json')).writeAsStringSync(
+      jsonEncode({
+        'schema_version': 1,
+        'kind': 'dart_stable_release_inventory',
+        'source_url': DartReleaseInventory.officialUrl,
+        'retrieved_at': '2026-12-01T17:00:00.000Z',
+        'pages': [
+          {
+            'base64': base64.encode(page),
+            'sha256': sha256.convert(page).toString(),
+          },
+        ],
+      }),
+    );
+    final inventory = DartReleaseInventory.load(project, 'inventory.json');
+    final report = sdkReleaseGuidance(
+      [a, b],
+      dartInventory: inventory,
+      captures: [dart1, dart2, flutter],
+    );
+    final dart = (report['dart_range'] as Map)['versions'] as List;
+    expect(dart.map((row) => row['version']), ['3.14.1', '3.14.2', '3.14.3']);
+    expect(dart[1]['reported_in_flutter_archives'], isFalse);
+    expect(dart[1]['reported_in_dart_inventory'], isTrue);
+    expect(
+      dart[0]['source_review'],
+      containsPair('publisher_classified_count', 0),
+    );
+    expect(
+      dart[1]['source_review'],
+      containsPair('capture_status', 'version_section_unavailable'),
+    );
+    expect(
+      dart[2]['source_review'],
+      containsPair('capture_status', 'not_selected'),
+    );
+    expect(
+      report['exact_sdk_sources'],
+      containsPair('dart_without_exact_sections', ['3.14.2', '3.14.3']),
+    );
+    expect(
+      report['exact_sdk_sources'],
+      containsPair('flutter_with_unclassified_content', ['3.50.2']),
+    );
+    final single = sdkReleaseGuidance(
+      [a],
+      dartInventory: inventory,
+      captures: [dart1, dart2, flutter],
+    );
+    expect(
+      single['exact_sdk_sources'],
+      containsPair('status', 'sections_available'),
+    );
+    expect(single['status'], 'partial');
+    expect(single['unused_captures'], [
+      {'sdk': 'dart', 'version': '3.14.2'},
     ]);
   });
 }

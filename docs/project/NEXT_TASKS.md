@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-009e1, C38.4 (ready).** Reconcile each observed Flutter and Dart release with reviewed findings and captured sources. Show inventory-only Dart rows, absent sources, unavailable exact sections and unclassified or truncated content. Preserve existing archive availability semantics. T-009d1 verified scoped Android policy. T-009d2 verified reviewed standalone package sources. The combined T-009e gate still needs broader official breaking and migration sources and applicable package and native coverage.
+1. **T-009e2, C38.4 (ready).** Capture the official Flutter breaking-change index and applicable migration guides with pinned provenance and offline replay. Distinguish series guidance and exact patch gaps, and keep independently versioned package migrations separate. T-009e1 reconciled SDK source rows and the live Flutter 3.47.8 exact-section gap. The combined T-009e gate still needs broader applicable package and native coverage.
 2. **T-011a, C52 (next independent bundle slice).** Inspect an explicitly selected normalized local profile bundle before installation. Verify version, digest, scope and collisions. T-002s is complete.
 3. Follow the full matrix for the recent profile updates and SDK constraint checkpoints.
 

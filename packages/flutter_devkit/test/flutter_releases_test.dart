@@ -150,7 +150,10 @@ void main() {
     expect(dart['from'], isNull);
     expect(dart['to'], '3.14.1');
     expect(dart['bundled_versions_without_reviewed_findings'], ['3.14.1']);
-    expect((dart['versions'] as List).single['version'], '3.13.7');
+    expect((dart['versions'] as List).map((row) => row['version']), [
+      '3.13.7',
+      '3.14.1',
+    ]);
   });
 
   test('replays captured bytes with a source, timestamp and checked hash', () {

@@ -21,6 +21,7 @@ void main() {
         'status': 'section_found',
         'heading': '3.14.0',
         'section_line': 3,
+      'unclassified_lines_observed': 2,
         'explicit_findings': [
           {
             'id': 'dart-3.14.0-L5',
@@ -158,14 +159,13 @@ void main() {
   );
 
   test('keeps unlabeled notes unclassified and caps published excerpts', () {
-    expect(
-      exactSdkChangelogSection(
-        '## 3.14.1\n- Fixes a compiler error.',
-        sdk: 'dart',
-        version: '3.14.1',
-      )!['explicit_findings'],
-      isEmpty,
-    );
+    final unclassified = exactSdkChangelogSection(
+      '## 3.14.1\n- Fixes a compiler error.\n\nManual review can expand this note.',
+      sdk: 'dart',
+      version: '3.14.1',
+    )!;
+    expect(unclassified['explicit_findings'], isEmpty);
+    expect(unclassified['unclassified_lines_observed'], 2);
     final many =
         '''## 3.14.1
 ${List.filled(33, '- **Breaking change:** ${'😀' * 200}').join('\n')}
@@ -176,6 +176,8 @@ ${List.filled(33, '- **Breaking change:** ${'😀' * 200}').join('\n')}
       version: '3.14.1',
     )!;
     expect(result['findings_truncated'], isTrue);
+    expect(result['summaries_truncated'], isTrue);
+    expect(result['unclassified_lines_observed'], 0);
     final findings = result['explicit_findings']! as List<Map<String, Object?>>;
     expect(findings, hasLength(32));
     final excerpt = findings.first['summary']! as String;

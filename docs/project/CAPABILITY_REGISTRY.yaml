@@ -2593,6 +2593,12 @@ capabilities:
       overrides, and leave dependency resolution pending.
     specification_section: 68
     status: verified
+  - id: C38.10
+    requirement: Reconcile exact source capture and publisher-classified findings with each observed
+      stable Flutter and Dart release, including independent Dart inventory-only versions. Report absent
+      and missing sections, unclassified and truncated content, and source coverage separately.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2628,7 +2634,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009d2
+    source_revision: T-009e1
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2638,6 +2644,7 @@ capabilities:
     - T-009c2b/Live exact SDK note sources
     - T-009d1/Official Android toolchain policy range
     - T-009d2/Official standalone design package sources
+    - T-009e1/Exact SDK source reconciliation
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2652,7 +2659,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Reconcile exact Flutter and Dart source evidence with the full observed release inventory under T-009e1.
+  next_action: Capture and replay the official Flutter breaking-change index and applicable migration guides under T-009e2.
 - id: C39
   name: Code Modernization
   specification_refs:

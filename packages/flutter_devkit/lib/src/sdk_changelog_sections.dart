@@ -31,6 +31,8 @@ Map<String, Object?>? exactSdkChangelogSection(
   String? sectionCategory;
   var lineNumber = 0;
   var truncated = false;
+  var summariesTruncated = false;
+  var unclassifiedLines = 0;
   _Note? note;
 
   void addNote() {
@@ -41,6 +43,7 @@ Map<String, Object?>? exactSdkChangelogSection(
       truncated = true;
       return;
     }
+    summariesTruncated |= current.truncated;
     findings.add({
       'id': '$sdk-$version-L${current.line}',
       'line': current.line,
@@ -86,11 +89,16 @@ Map<String, Object?>? exactSdkChangelogSection(
       addNote();
       final text = match[1]!.trim();
       final category = _noteCategory(text) ?? sectionCategory;
-      if (category != null) note = _Note(lineNumber, category, text);
+      if (category != null) {
+        note = _Note(lineNumber, category, text);
+      } else {
+        unclassifiedLines++;
+      }
     } else if (note != null && _continuation.hasMatch(line)) {
       note!.append(line.trim());
     } else {
       addNote();
+      if (line.trim().isNotEmpty) unclassifiedLines++;
     }
   }
   addNote();
@@ -100,7 +108,9 @@ Map<String, Object?>? exactSdkChangelogSection(
     'heading': releaseHeading,
     'section_line': sectionLine,
     'explicit_findings': findings,
+    'unclassified_lines_observed': unclassifiedLines,
     if (truncated) 'findings_truncated': true,
+    if (summariesTruncated) 'summaries_truncated': true,
   };
 }
 
@@ -189,22 +199,27 @@ final class _MarkdownState {
 }
 
 final class _Note {
-  _Note(this.line, this.category, String text) : summary = _preview(text);
+  _Note(this.line, this.category, String text) : summary = text {
+    _truncate();
+  }
 
   final int line;
   final String category;
   String summary;
+  bool truncated = false;
 
   void append(String text) {
-    if (summary.length >= _maxSummaryLength || summary.endsWith('…')) return;
-    summary = _preview('$summary $text');
+    if (truncated) return;
+    summary = '$summary $text';
+    _truncate();
   }
 
-  static String _preview(String text) {
-    if (text.length <= _maxSummaryLength) return text;
+  void _truncate() {
+    if (summary.length <= _maxSummaryLength) return;
+    truncated = true;
     var end = _maxSummaryLength - 1;
-    final last = text.codeUnitAt(end - 1);
+    final last = summary.codeUnitAt(end - 1);
     if (last >= 0xd800 && last <= 0xdbff) end--;
-    return '${text.substring(0, end)}…';
+    summary = '${summary.substring(0, end)}…';
   }
 }
