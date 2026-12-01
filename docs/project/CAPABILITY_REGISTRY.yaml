@@ -124,7 +124,7 @@ capabilities:
   remaining_tasks:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
     and cancellation.
-  next_action: Verify the macOS writer and Windows native file identity in GitHub Actions, then integrate the Windows writer.
+  next_action: Verify the macOS writer, Windows file identity and Windows private recovery ACLs in GitHub Actions, then integrate the Windows writer.
 - id: C02
   name: Custom Architecture Profiles
   specification_refs:

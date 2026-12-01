@@ -26,6 +26,44 @@ void main() {
 
     tearDown(() => root.deleteSync(recursive: true));
 
+    test('creates and verifies private directory and file entries', () {
+      final storage = WindowsPrivateConfigStorage();
+      final directory = p.join(root.path, 'recovery folder');
+      final backup = p.join(directory, 'backup café.yaml');
+      storage.createDirectory(directory);
+      storage.createFile(backup);
+      final directoryId = storage.verify(directory, isDirectory: true);
+      final backupId = storage.verify(backup, isDirectory: false);
+      expect(backupId.volume, directoryId.volume);
+
+      File(backup).writeAsStringSync('original');
+      expect(storage.verify(backup, isDirectory: false), backupId);
+      expect(
+        () => storage.createFile(backup),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(File(backup).readAsStringSync(), 'original');
+    });
+
+    test('refuses a widened backup ACL even in a private directory', () {
+      final storage = WindowsPrivateConfigStorage();
+      final directory = p.join(root.path, 'recovery folder');
+      final backup = p.join(directory, 'backup café.yaml');
+      storage.createDirectory(directory);
+      storage.createFile(backup);
+      final result = Process.runSync('icacls.exe', [
+        backup,
+        '/grant',
+        '*S-1-1-0:(R)',
+      ]);
+      expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
+      expect(storage.verify(directory, isDirectory: true), isNotNull);
+      expect(
+        () => storage.verify(backup, isDirectory: false),
+        throwsA(isA<FileSystemException>()),
+      );
+    });
+
     test('identifies a file across rename independently of its path', () {
       final identity = readWindowsFileIdentity(file.path, isDirectory: false);
       final directory = readWindowsFileIdentity(root.path, isDirectory: true);

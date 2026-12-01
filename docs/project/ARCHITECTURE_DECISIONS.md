@@ -46,6 +46,12 @@ reproduce owner, group and mode. It refuses nontrivial ACLs or BSD flags
 on checked entries. The private directories must pass the same checks.
 Other extended attributes are outside the preserved metadata contract.
 
+Windows recovery directories and files must each have an explicit protected
+current-user-only DACL at creation. A private directory alone cannot establish
+file privacy when a principal has traversal bypass. Verify the owner and DACL
+through a no-follow handle and reject unexpectedly broad grants. Windows CLI
+apply remains gated on verified publication and recovery.
+
 ## ADR-006 — Separate managed skill versions from active selection
 
 An explicit versioned install derives its identity from the validated skill name and exact Semantic Versioning label in `metadata.version`. Store records under `.devkit/skill-versions/VERSION/NAME/`. Lowercase the version directory for portable collision handling and retain the exact label in the manifest. Create resource files before publishing the manifest, retain create-only conflict checks, and validate identity on load. The existing `skills` paths remain the source of active selection. An install does not change project configuration.
