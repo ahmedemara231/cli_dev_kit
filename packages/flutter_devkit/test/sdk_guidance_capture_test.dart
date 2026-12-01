@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_devkit/src/android_release_guidance.dart';
 import 'package:flutter_devkit/src/cli.dart';
 import 'package:flutter_devkit/src/dart_release_inventory.dart';
+import 'package:flutter_devkit/src/flutter_migration_guidance.dart';
 import 'package:flutter_devkit/src/package_release_guidance.dart';
 import 'package:flutter_devkit/src/project.dart';
 import 'package:flutter_devkit/src/sdk_guidance_capture.dart';
@@ -231,6 +232,42 @@ void main() {
       throwsFormatException,
     );
   });
+
+  test(
+    'uses a fixed official breaking index and keeps package scope distinct',
+    () {
+      const kind = 'flutter-breaking-index';
+      const date = FlutterMigrationGuidance.indexSnapshot;
+      final index = FlutterMigrationGuidance.forSource(kind, date)!;
+      expect(SdkGuidanceCapture.initialSource(kind, date), index.uri);
+      final series = index.report()['series'] as Map;
+      final entries = (series['3.50'] as Map)['entries'] as List;
+      expect(
+        entries.where((entry) => entry['scope'] == 'flutter_series'),
+        hasLength(6),
+      );
+      expect(
+        entries.singleWhere((entry) => entry['scope'] == 'package_release'),
+        containsPair('package_version', '1.8.0'),
+      );
+      expect(
+        () => SdkGuidanceCapture.initialSource(kind, '2026-12-01'),
+        throwsFormatException,
+      );
+
+      final record = document(kind, date, {});
+      record['breaking_change_source'] = source(
+        index.uri,
+        'A different index with a self-consistent digest.',
+      );
+      record.remove('release_notes');
+      write(record);
+      expect(
+        () => SdkGuidanceCapture.load(project, 'guidance.json'),
+        throwsFormatException,
+      );
+    },
+  );
 
   test('reports reviewed package gaps only for a relevant transition', () {
     Map range(String role) =>

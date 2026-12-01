@@ -4,6 +4,7 @@ import 'android_release_guidance.dart';
 import 'dart_guidance_data.dart';
 import 'dart_release_inventory.dart';
 import 'flutter_guidance_data.dart';
+import 'flutter_migration_guidance.dart';
 import 'package_release_guidance.dart';
 import 'sdk_guidance_capture.dart';
 
@@ -154,6 +155,7 @@ Map<String, Object?> sdkReleaseGuidance(
     'capture_status',
     (status) => status != 'version_section_available',
   );
+  final migration = _flutterMigrationRange(releases, sources);
 
   return {
     'status':
@@ -164,6 +166,7 @@ Map<String, Object?> sdkReleaseGuidance(
         : 'partial',
     'flutter': flutter,
     'flutter_without_reviewed_findings': missingFlutter,
+    'flutter_migration_range': migration,
     'exact_sdk_sources': {
       'status': flutterSourceGaps.isNotEmpty || dartSourceGaps.isNotEmpty
           ? 'incomplete'
@@ -245,6 +248,61 @@ Map<String, Object?> sdkReleaseGuidance(
       'The catalog includes reviewed official findings and source evidence.',
       'Complete Flutter and independent Dart guidance coverage needs review.',
       'Check project applicability before selecting changes.',
+    ],
+  };
+}
+
+Map<String, Object?> _flutterMigrationRange(
+  List<FlutterGuidanceInput> releases,
+  Map<(String, String), SdkGuidanceCapture> sources,
+) {
+  const indexKey = (
+    'flutter-breaking-index',
+    FlutterMigrationGuidance.indexSnapshot,
+  );
+  final index = sources[indexKey];
+  final indexedSeries = index?.report['series'] as Map?;
+  final rows = <Map<String, Object?>>[];
+  final matchedSeries = <String>{};
+  for (final release in releases) {
+    final series = release.version.split('.').take(2).join('.');
+    final inIndex = indexedSeries?.containsKey(series) == true;
+    if (inIndex) matchedSeries.add(series);
+    final guide = sources.remove(('flutter-migration', release.version));
+    rows.add({
+      'flutter_version': release.version,
+      'role': release.rangeRole,
+      'index_status': switch ((index != null, inIndex)) {
+        (false, _) => 'not_selected',
+        (true, false) => 'series_unavailable',
+        (true, true) => 'series_reference',
+      },
+      if (inIndex) 'index_series': series,
+      'patch_specific_index_status': 'unavailable_from_series_index',
+      'migration_source_status': guide != null
+          ? 'captured'
+          : FlutterMigrationGuidance.forSource(
+                  'flutter-migration',
+                  release.version,
+                ) ==
+                null
+          ? 'review_unavailable'
+          : 'not_selected',
+      if (guide != null) 'captured_migration_source': guide.report,
+    });
+  }
+  if (matchedSeries.isNotEmpty) sources.remove(indexKey);
+  return {
+    'status':
+        matchedSeries.isEmpty &&
+            !rows.any((row) => row['migration_source_status'] == 'captured')
+        ? 'unavailable'
+        : 'partial',
+    if (matchedSeries.isNotEmpty) 'index_source': index!.report,
+    'releases': rows,
+    'limitations': [
+      'The breaking-change index identifies series and package guides.',
+      'A series reference does not establish exact patch guidance or complete change coverage.',
     ],
   };
 }

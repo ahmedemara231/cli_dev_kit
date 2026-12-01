@@ -7,6 +7,7 @@ import 'android_release_guidance.dart';
 import 'dart_guidance_source.dart';
 import 'dart_release_inventory.dart';
 import 'flutter_archive_download.dart';
+import 'flutter_migration_guidance.dart';
 import 'package_release_guidance.dart';
 import 'project.dart';
 import 'sdk_changelog_sections.dart';
@@ -179,6 +180,22 @@ typedef _PinnedGuidance = ({
 });
 
 _PinnedGuidance? _pinnedGuidance(String sdk, String version) {
+  if (sdk == 'flutter-breaking-index' || sdk == 'flutter-migration') {
+    final guide = FlutterMigrationGuidance.forSource(sdk, version);
+    if (guide == null) {
+      throw const FormatException(
+        'Reviewed Flutter breaking-change guidance is unavailable for that source revision.',
+      );
+    }
+    return (
+      recordKey: 'breaking_change_source',
+      name: 'Flutter breaking-change guidance',
+      uri: guide.uri,
+      revision: guide.revision,
+      sha256: guide.sha256,
+      report: guide.report,
+    );
+  }
   if (sdk == 'flutter-android') {
     final policy = AndroidReleaseGuidance.forVersion(version);
     if (policy == null) {

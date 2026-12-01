@@ -55,7 +55,7 @@ Requested commands and flags absent from the current supported grammar remain tr
 - `upgrade releases FILE --from VERSION --to VERSION [--arch ARCH] [--platform HOST]` reads an inclusive stable range from a local Flutter archive snapshot or cache. Linux is the default. Incomplete or conflicting architecture evidence returns exit 4. The release guidance field reports classified reviewed findings and exact known gaps separately from archive availability.
 - `upgrade fetch-archive HOST OUTPUT [--dry-run]` explicitly captures the official host index in a create-only project-local JSON cache. Dry runs and offline mode skip requests. Offline acquisition returns exit 5.
 - `upgrade fetch-dart-archive OUTPUT [--dry-run]` explicitly captures the independent stable Dart archive inventory. Use `--dart-archive FILE` with `upgrade releases` or with an upgrade plan that selects a Flutter archive. The report flags expected versions without reviewed guidance.
-- `upgrade fetch-guidance flutter|dart|flutter-android|package:NAME VERSION OUTPUT [--dry-run]` captures exact official release note sources. Repeated `--guidance FILE` flags attach local captures to an inspection or upgrade plan. It reports labeled publisher changes and missing review separately.
+- `upgrade fetch-guidance SOURCE VERSION OUTPUT [--dry-run]` captures exact official release note sources. Repeated `--guidance FILE` flags attach local captures to an inspection or upgrade plan. It reports labeled publisher changes and missing review separately.
 - `impact SYMBOL` finds reverse library importers for an exact name or qualified ID. Ambiguous or incompletely indexed evidence exits 4. A missing symbol in the index exits 5.
 - `upgrade flutter --to VERSION --release-archive FILE [--from VERSION] [--arch ARCH]` attaches the local stable release range. The plan stays partial pending release guidance and compatibility verification.
 - Archive-backed upgrade reports include dated series references, pinned patch changelogs and explicit reference gaps for other versions. Compatibility remains separate.
@@ -139,3 +139,5 @@ Requested commands and flags absent from the current supported grammar remain tr
 | C02.12 | profile create ID VERSION OUTPUT [--dry-run] | profile creation and catalog round-trip in profiles_test.dart |
 | C02.13 | profile export ID VERSION OUTPUT [--dry-run] | exact export and separate-project import in profiles_test.dart |
 | C22.3–C22.5 | l10n missing, l10n duplicates | Configured Flutter ARB discovery and key checks in localization_test.dart |
+
+The guidance source selector also supports `flutter-breaking-index 2026-11-30` and `flutter-migration 3.50.0`. Attach the pinned captures to the same read-only range with `--guidance`.

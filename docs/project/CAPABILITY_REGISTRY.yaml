@@ -2612,6 +2612,11 @@ capabilities:
       and missing sections, unclassified and truncated content, and source coverage separately.
     specification_section: 68
     status: verified
+  - id: C38.11
+    requirement: Capture and replay official Flutter breaking-change series references and exact
+      announcement findings with pinned provenance, distinguishing package guidance and patch gaps.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2626,6 +2631,7 @@ capabilities:
   - packages/flutter_devkit/lib/src/sdk_changelog_sections.dart
   - packages/flutter_devkit/lib/src/dart_guidance_source.dart
   - packages/flutter_devkit/lib/src/flutter_guidance_data.dart
+  - packages/flutter_devkit/lib/src/flutter_migration_guidance.dart
   - packages/flutter_devkit/lib/src/dart_guidance_data.dart
   - packages/flutter_devkit/lib/src/cli.dart
   - packages/flutter_devkit/lib/src/maintenance.dart
@@ -2647,7 +2653,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009e1
+    source_revision: T-009e2
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2658,6 +2664,7 @@ capabilities:
     - T-009d1/Official Android toolchain policy range
     - T-009d2/Official standalone design package sources
     - T-009e1/Exact SDK source reconciliation
+    - T-009e2/Official Flutter breaking index and announcement
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2672,7 +2679,8 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Capture and replay the official Flutter breaking-change index and applicable migration guides under T-009e2.
+  next_action: Replay applicable pinned individual Flutter 3.50 migration guides under T-009e3 and
+    attach the verified supplemental Flutter 3.47.8 note section under T-009e4.
 - id: C39
   name: Code Modernization
   specification_refs:
