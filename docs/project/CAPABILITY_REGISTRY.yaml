@@ -74,6 +74,11 @@ capabilities:
       effective protections, serialized CLI writes, preserved permissions and recoverable original bytes.
     specification_section: 9
     status: partially_implemented
+  - id: C01.14
+    requirement: Report activity for slow asynchronous human commands on terminal stderr, without affecting
+      machine or unattended streams, and cancel the activity timer when dispatch completes.
+    specification_section: 9
+    status: verified
   acceptance_criteria:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
     and cancellation.
@@ -116,10 +121,11 @@ capabilities:
     - T-001l/Configuration candidate validation
     - T-001m/Guarded configuration edit preview
     - T-001na/Native Linux configuration apply
+    - T-001o/Terminal activity feedback
     source_revision: T-001na
   limitations:
   - SDK cache and pin observations do not verify launcher behavior, SDK compatibility, or native builds.
-  - Reviewed replacement is locally verified on Linux. The macOS writer awaits native CI and rejects extended ACLs and file flags. The NTFS Windows writer awaits native verification. Config migration and broader progress display and interruption acceptance remain open.
+  - Reviewed replacement is locally verified on Linux. The macOS writer awaits native CI and rejects extended ACLs and file flags. The NTFS Windows writer awaits native verification. Config migration, progress during synchronous or phase-aware operations, and broader interruption acceptance remain open.
   blockers: []
   remaining_tasks:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts

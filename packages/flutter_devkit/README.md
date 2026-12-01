@@ -79,6 +79,9 @@ readiness unverified.
 
 `config show` displays the effective configuration with recognized
 credential values redacted. Environment reference names stay visible.
+Slow asynchronous commands report activity on terminal stderr. JSON, quiet and
+non-interactive invocations omit these updates.
+
 Use `config validate --file PATH` to check an explicit project-local candidate
 against the same configuration, profile and rule validation as the active file.
 Use `config edit --from PATH --dry-run` to preview replacing an existing

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -182,6 +183,7 @@ final class DevKitCli {
     required this.stderr,
     this.input,
     this.terminalInput = false,
+    this.terminalError = false,
     this.terminalErrorAnsi = false,
   });
 
@@ -189,6 +191,7 @@ final class DevKitCli {
   final StringSink stderr;
   final Stream<List<int>>? input;
   final bool terminalInput;
+  final bool terminalError;
   final bool terminalErrorAnsi;
 
   Future<int> run(List<String> arguments) async {
@@ -230,7 +233,33 @@ final class DevKitCli {
         finishTrace(0);
         return 0;
       }
-      result = await _dispatch(invocation);
+      Timer? progress;
+      final command = invocation.command.firstOrNull;
+      if (terminalError &&
+          !json &&
+          !quiet &&
+          !options.flag('non-interactive') &&
+          !options.flag('help') &&
+          !options.flag('version') &&
+          command != null &&
+          command != 'init') {
+        void reportActivity() {
+          stderr.writeln('Operation $operationId is still running.');
+        }
+
+        progress = Timer(const Duration(seconds: 1), () {
+          reportActivity();
+          progress = Timer.periodic(
+            const Duration(seconds: 15),
+            (_) => reportActivity(),
+          );
+        });
+      }
+      try {
+        result = await _dispatch(invocation);
+      } finally {
+        progress?.cancel();
+      }
     } on YamlException {
       return finish(_Result.error(2, 'invalid_yaml', 'Invalid YAML syntax.'));
     } on FormatException catch (error) {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -16,6 +17,7 @@ void main() {
     List<String> arguments, {
     String? input,
     bool terminalInput = false,
+    bool terminalError = false,
     bool terminalErrorAnsi = false,
   }) async {
     final output = StringBuffer();
@@ -25,6 +27,7 @@ void main() {
       stderr: errors,
       input: input == null ? null : Stream.value(utf8.encode(input)),
       terminalInput: terminalInput,
+      terminalError: terminalError,
       terminalErrorAnsi: terminalErrorAnsi,
     ).run(['--project', project.path, ...arguments]);
     return (code: code, output: output.toString(), errors: errors.toString());
@@ -103,6 +106,69 @@ void main() {
       allOf(contains('--quiet'), contains('--verbose')),
     );
   });
+
+  test('slow human terminal work reports activity only on stderr', () async {
+    final git = await Process.run('git', ['init', '--quiet', project.path]);
+    expect(git.exitCode, 0, reason: git.stderr as String);
+    final result = await runZoned(
+      () => run(['changes'], terminalError: true),
+      zoneSpecification: ZoneSpecification(
+        createTimer: (self, parent, zone, duration, callback) {
+          // Advance the display threshold without changing Git's timeout.
+          final delay = duration == const Duration(seconds: 1)
+              ? Duration.zero
+              : duration;
+          return parent.createTimer(zone, delay, callback);
+        },
+      ),
+    );
+    expect(result.code, 0, reason: result.errors);
+    expect(
+      result.errors,
+      matches(r'^Operation [a-z0-9-]+ is still running.\n$'),
+    );
+    expect(result.output, isNot(contains('still running')));
+  });
+
+  test(
+    'quick and unattended commands leave progress out of the streams',
+    () async {
+      var scheduledProgress = 0;
+      await runZoned(
+        () async {
+          final quick = await run(['status'], terminalError: true);
+          expect(quick.errors, isEmpty);
+          expect(scheduledProgress, 1);
+
+          final invocations = [
+            (['status'], false),
+            (['status', '--quiet'], true),
+            (['status', '--json'], true),
+            (['status', '--non-interactive'], true),
+            (['mcp', 'serve'], true),
+            (['--help'], true),
+            (['--version'], true),
+            (['init'], true),
+          ];
+          for (final (args, terminal) in invocations) {
+            final result = await run(
+              args,
+              terminalError: terminal,
+              input: '\n',
+            );
+            expect(result.errors, isNot(contains('still running')));
+          }
+          expect(scheduledProgress, 1);
+        },
+        zoneSpecification: ZoneSpecification(
+          createTimer: (self, parent, zone, duration, callback) {
+            if (duration == const Duration(seconds: 1)) scheduledProgress++;
+            return parent.createTimer(zone, duration, callback);
+          },
+        ),
+      );
+    },
+  );
 
   test('human error colors require a terminal and respect no-color', () async {
     const ansi = '\x1b[';
