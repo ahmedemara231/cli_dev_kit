@@ -2,19 +2,19 @@
 
 Audited source revision ef0bd866233208b14794ff883eaf862f0dc2b9aa. The baseline has 50 partial capabilities, 38 unstarted capabilities and 353 requirement entries, including 130 verified. Evidence in a row covers the listed behavior only. Absence of a decomposed requirement ID does not establish absence of implementation. The [registry](CAPABILITY_REGISTRY.yaml) remains authoritative for current statuses.
 
-## First five closure candidates
+## Current closure priorities
 
 Ranked by remaining acceptance gaps, executable dependencies and access to required verification.
 
 | Rank | Capability | Evidence and closure gate |
 | --- | --- | --- |
-| 1 | C06 Architecture Decision Records | C06.3–.9 cover history, supersession, linked planning and catalog references. T-003aa–ad address logical templates, authority evidence and concurrent publication using executable local dependencies. |
-| 2 | C38 Release Intelligence | T-008a–d cover bounded release ranges and reviewed guidance. Complete authoritative sources, acquisition, offline replay and provenance. Public release sources are available independently of native migration. |
-| 3 | C22 Localization | Existing ARB audit and tests supply deterministic evidence. Complete project-native detection and commands, ICU and key analysis, and Flutter locale and RTL behavior using synthetic projects. |
-| 4 | C10 Feature Specifications | C10.3–.7 cover schemas, migrations and exact storage and planning. Complete typed sections and guarded active editing, then verify roundtrip and consuming CLI paths. |
-| 5 | C12 Template Extraction and Builder | C12.3–.6 cover inventory, guided single-file extraction and golden generation. Extend to reviewed feature selection and supported sources, with versioned scope and recoverable rendering. Full closure depends on C11. |
+| 1 | C38 Release Intelligence | T-009a–c2b cover bounded exact archives, classified guidance and offline source replay. T-009d and T-009e close the package/native and combined §68 evidence gaps. Public sources are available independently of native migration. |
+| 2 | C22 Localization | Existing ARB audit and tests supply deterministic evidence. Complete project-native detection and commands, ICU and key analysis, and Flutter locale and RTL behavior using synthetic projects. |
+| 3 | C10 Feature Specifications | C10.3–.7 cover schemas, migrations and exact storage and planning. Complete typed sections and guarded active editing, then verify roundtrip and consuming CLI paths. |
+| 4 | C12 Template Extraction and Builder | C12.3–.6 cover inventory, guided single-file extraction and golden generation. Extend to reviewed feature selection and supported sources, with versioned scope and recoverable rendering. Full closure depends on C11. |
+| 5 | C02 Custom Architecture Profiles | Exact local lifecycle evidence now includes manifest export in T-002s. Full closure still needs distribution, inheritance, explicit migration and the three independent reference profiles required by §92. |
 
-T-002r remains dependency-ready for C02. C02 needs distribution, inheritance, explicit migration and three materially different reference profiles for full acceptance. The first batch goes to C06 because its remaining locally executable gate is narrower. Independent work can proceed while a required gate runs.
+C06 closed in T-003ad. T-011a can develop local bundle inspection after T-002s while a required independent gate runs.
 
 ## C06 closure decision
 
@@ -27,7 +27,63 @@ T-003ad closed C06 after the integrated matrix at 2cfb617 passed. Use [verificat
 | §§61 and 87 resolve links and identify affected resources when authority disagrees | Effective rule, active skill, feature, related decision, registered file and logical generator links have scoped evidence. Plan fixtures demonstrate expected sources, discrepancies, resolution steps, and cleared discrepancies after the canonical records resolve. Recorded profile provenance supplies a separate mismatch check. |
 | §§87, 88 and 89 preserve source and respect write authorization | The normal ADR writer preflights effective protections, rechecks the input and supersession under an OS lock, and exposes only a complete create-only record. Native tests prove one accepted successor among competing processes and verify existing entries cannot be replaced. Planning, preview and handoff fixtures preserve files. |
 
-The next closure candidate is C38. The remaining four ranked candidates and the baseline audit below retain their original scope.
+C38 is the active closure batch. The table below records the initial gap audit, with updated evidence for capabilities changed since that audit.
+
+## Requirement counts for partial capabilities
+
+The entries below are counts of stable registry identifiers, including section-level placeholders. The baseline audit supplies acceptance, evidence and dependency gaps that have yet to be decomposed into individual requirements. A zero implemented count means no individual requirement has reached implemented or verified status in the registry. It does not erase source evidence recorded below.
+
+| Capability | Tracked | Implemented | Verified | Partial | Remaining |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| C01 | 19 | 14 | 14 | 1 | 5 |
+| C02 | 13 | 10 | 10 | 0 | 3 |
+| C03 | 10 | 8 | 8 | 0 | 2 |
+| C04 | 13 | 11 | 11 | 0 | 2 |
+| C05 | 4 | 1 | 1 | 0 | 3 |
+| C10 | 7 | 5 | 5 | 0 | 2 |
+| C11 | 5 | 1 | 1 | 0 | 4 |
+| C12 | 6 | 4 | 4 | 0 | 2 |
+| C13 | 37 | 35 | 35 | 0 | 2 |
+| C14 | 4 | 2 | 2 | 0 | 2 |
+| C15 | 2 | 0 | 0 | 0 | 2 |
+| C16 | 6 | 4 | 4 | 0 | 2 |
+| C17 | 12 | 10 | 10 | 0 | 2 |
+| C21 | 4 | 1 | 1 | 0 | 3 |
+| C22 | 2 | 0 | 0 | 0 | 2 |
+| C23 | 5 | 1 | 1 | 0 | 4 |
+| C25 | 5 | 1 | 1 | 0 | 4 |
+| C26 | 2 | 0 | 0 | 0 | 2 |
+| C27 | 2 | 0 | 0 | 0 | 2 |
+| C28 | 4 | 1 | 1 | 0 | 3 |
+| C31 | 3 | 0 | 0 | 0 | 3 |
+| C32 | 7 | 3 | 3 | 0 | 4 |
+| C36 | 7 | 4 | 4 | 0 | 3 |
+| C37 | 3 | 1 | 1 | 1 | 2 |
+| C38 | 7 | 4 | 4 | 2 | 3 |
+| C40 | 2 | 0 | 0 | 0 | 2 |
+| C41 | 2 | 1 | 1 | 0 | 1 |
+| C42 | 2 | 1 | 1 | 0 | 1 |
+| C50 | 2 | 0 | 0 | 0 | 2 |
+| C52 | 2 | 0 | 0 | 0 | 2 |
+| E01 | 2 | 0 | 0 | 0 | 2 |
+| E02 | 2 | 0 | 0 | 0 | 2 |
+| E03 | 4 | 1 | 1 | 0 | 3 |
+| E04 | 3 | 0 | 0 | 0 | 3 |
+| E05 | 3 | 0 | 0 | 0 | 3 |
+| E06 | 2 | 0 | 0 | 1 | 2 |
+| E07 | 2 | 0 | 0 | 1 | 2 |
+| E08 | 4 | 0 | 0 | 0 | 4 |
+| E09 | 3 | 0 | 0 | 0 | 3 |
+| E21 | 4 | 0 | 0 | 0 | 4 |
+| E22 | 3 | 1 | 1 | 0 | 2 |
+| E24 | 3 | 0 | 0 | 0 | 3 |
+| E25 | 6 | 3 | 3 | 0 | 3 |
+| E27 | 2 | 0 | 0 | 0 | 2 |
+| E29 | 3 | 0 | 0 | 0 | 3 |
+| E31 | 4 | 0 | 0 | 0 | 4 |
+| E32 | 3 | 1 | 1 | 0 | 2 |
+| E34 | 3 | 0 | 0 | 0 | 3 |
+| E35 | 4 | 0 | 0 | 0 | 4 |
 
 ## Baseline evidence for all 50 partial capabilities
 
@@ -36,7 +92,7 @@ The dependency column includes catalog dependencies and cross-cutting prerequisi
 | ID | Implemented and verified evidence | Implementation remaining | Acceptance gaps | Missing verification | Dependencies and external blockers | Closure possible now |
 | --- | --- | --- | --- | --- | --- | --- |
 | C01 | C01.5–.12 and .14–.19 verified. `cli.dart`, `project.dart` and platform writer tests cover init/doctor, JSON and exit controls, bounded tool discovery, review/digests and native file replacement. C01.13 has three native paths with limits. | Decompose useful flags at their command boundaries, full init discovery (shared packages, architecture/provider and other optional context), explicit schema migration, phase-aware progress and broader interruption/recovery. | Preserve original data and stable JSON/exits in interactive/headless flows and support declared platforms and configuration evolution. | Test schema evolution and real terminal interruption on macOS/Windows, plus unavailable filesystem/metadata and Unicode, links and worktree cases at applicable command boundaries. | No capability dependency. Needs actual host terminals/filesystems for specific native evidence. C23/E03 supply later provider/shared-package discovery inputs. | No. Existing native CI can advance bounded cases. |
-| C02 | C02.4–.11 verified. Exact local profiles validate, compare, pin and update with reviewed digests/backups across native runners; SDK compatibility evidence is advisory. `profiles.dart`, `profiles_test.dart`, and doctor SDK tests. | T-002r create local manifest. Complete edit/export/install, bundle resources, global/team/Git/package distribution, controlled inheritance and explicit profile/schema migration. | Exact locks and compatibility across source types, all required CLI lifecycle verbs, and three independent public profiles exercising substantially different structures, state, roles and workflows with unchanged core. | Profile bundle roundtrip/collision, version graph/override and migration matrices, plus real scenario H/profile-specific build and protected paths. | C01's local guarded writes are usable. Distribution and role/workflow integration touch C52/C49 and E06/C50. BLK-01 covers optional private evidence only. | No. T-002r is ready and remains in the profile closure batch. |
+| C02 | C02.4–.13 verified. Exact local profiles validate, compare, pin and update with reviewed digests/backups across native runners; SDK compatibility evidence is advisory. `profiles.dart`, `profiles_test.dart`, and doctor SDK tests. | Complete guarded edit, bundle inspection and installation, bundle resources, global/team/Git/package distribution, controlled inheritance and explicit profile/schema migration. | Exact locks and compatibility across source types, all required CLI lifecycle verbs, and three independent public profiles exercising substantially different structures, state, roles and workflows with unchanged core. | Profile bundle roundtrip/collision, version graph/override and migration matrices, plus real scenario H/profile-specific build and protected paths. | C01's local guarded writes are usable. Distribution and role/workflow integration touch C52/C49 and E06/C50. BLK-01 covers optional private evidence only. | No. Local bundle inspection follows T-002s. |
 | C03 | C03.3–.10 verified. `guidance.dart` and skill CLI tests cover bounded front matter, inventory/validation, local add/diff, exact versions and conflict-safe local sync. | Add update/unselection and removal with protected scope, delegated resource bundles/dependency constraints, interoperable discovery and task-specific progressive sections, trusted script execution and wider synchronization. | Preserve mandatory safety and authority under bounded task selection and conflict handling, and distinguish authorizing a script from reading a skill. | Agent Skills/Dart interoperability fixture, task-specific inclusion/budget tests and approved/denied hook, stale version and removal recovery tests. | C01 local controls are ready. C14 selection and C25/C32 execution authorization still partial. BLK-06 applies if deleting existing user bytes, plus actual trusted external script approval only when invoked. | No. Safe read-only planning and managed selection work can proceed independently. |
 | C04 | C04.3–.13 verified. `guidance.dart`, rule catalog and Dart directive/check tests cover exact installed rule pins, override provenance, path/naming and lexical import/export/inheritance, changed-only Git and explanation. | Complete rule metadata and applicability, resolved relationships and evidence intake for semantic, behavioral and manual results. Apply fast/smart/deep policy and feature scopes consistently. | All four enforcement classes yield structured, versioned, provenance-aware evidence and honest Passed/Skipped/Pending/Blocked/Stale results under applicable policy. | End-to-end evidence acceptance and staleness, behavioral failures, manual or semantic pending and independently approved evidence, real resolved dependency boundary fixtures. | C01 local foundation is usable. C13/E05 supply resolved graph and C28 owns validation integration. Approved manual/semantic evidence is needed when required by policy. | No. Deterministic rules and local human-evidence schema can advance. |
 | C05 | C05.4/T-005a verified. `architecture.dart` reports observed config/package/directory, limited configured role/core evidence and tentative candidates; architecture/CLI tests separate evidence from choices. | Add inspect/export and broader state/naming/dependency/DI/network/cache/navigation/localization/design/testing observations, profile drafts and deterministic guided builder. | Separate observed facts, inferred patterns, debt and approved rules. Demonstrate alternate public architectures and preserve human review of proposals. | Distinct three-profile fixtures, real resolved source/usage and export provenance, noisy or conflicting architecture and linked-path refusal. | E04/E03 configured core discovery is partial; C13 supports project-wide evidence. BLK-01 optional private profile only. | No. Scoped AST and dependency observations can proceed. |

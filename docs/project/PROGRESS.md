@@ -12,9 +12,9 @@ Capability completion is **1/88 (1.14%)**. T-001na verified reviewed configurati
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 363 |
-| Implemented | 140 (38.57%) |
-| Verified | 140 (38.57%) |
+| Identified | 364 |
+| Implemented | 141 (38.74%) |
+| Verified | 141 (38.74%) |
 | Implemented, verification outstanding | 0 |
 | Partially implemented | 6 |
 | Remaining | 223 |
@@ -23,7 +23,7 @@ Capability completion is **1/88 (1.14%)**. T-001na verified reviewed configurati
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 159 actionable slices. Of these, 147 are completed within their documented scope and 12 remain queued at varying dependency readiness. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 159 actionable slices. Of these, 148 are completed within their documented scope and 11 are unfinished at varying dependency readiness. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -318,3 +318,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-009c2a.** The official independent Dart inventory now captures and replays bounded pages. The CLI distinguishes archived versions and missing guidance over the selected Flutter-derived Dart range. Independent inventory adds one verified requirement, moving the denominator from 361 to 362. Splitting T-009c2 into inventory and source acquisition moves the task denominator from 157 to 158.
 
 **T-009c2b.** Explicit Flutter and Dart note capture supports exact version sections, offline replay and classification where the publisher labels a change breaking or deprecated. Four live source captures and the unavailable-version path passed. This adds independently verified C38.7 and moves the requirement denominator from 362 to 363. The range coverage gate T-009e moves the documented task denominator from 158 to 159.
+
+**T-002s.** An exact local profile can be exported in normalized YAML-compatible JSON, previewed by digest and imported in a separate project. The command refuses protected, existing and managed catalog destinations. Verified C02.13 moves the denominator from 363 to 364. The capability totals and actionable-task denominator stay unchanged.

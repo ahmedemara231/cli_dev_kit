@@ -22,6 +22,36 @@ final class ProfileCatalog {
 
   /// Plans an explicitly named local profile manifest for later import.
   Map<String, String> createManifest(String id, String version, String output) {
+    _validateManifestOutput(output);
+    final manifest = _parse({
+      'schema_version': 1,
+      'id': id,
+      'version': version,
+    });
+    return {output: _encodeManifest(manifest)};
+  }
+
+  /// Plans a portable manifest for one exact installed catalog record.
+  Map<String, String> exportManifest(String id, String version, String output) {
+    _validateManifestOutput(output);
+    if (output.toLowerCase().startsWith('$_directory/')) {
+      throw const FormatException(
+        'Export outside the installed profile catalog.',
+      );
+    }
+    final manifest = normalizeProjectDocument(
+      _load(id, version, maxBytes: maxProjectDocumentBytes),
+    );
+    final content = _encodeManifest(manifest);
+    if (utf8.encode(content).length > maxProjectDocumentBytes) {
+      throw const FormatException(
+        'Export exceeds the profile import size limit.',
+      );
+    }
+    return {output: content};
+  }
+
+  void _validateManifestOutput(String output) {
     const extensions = {'.yaml', '.yml', '.json'};
     if (!extensions.contains(p.posix.extension(output).toLowerCase())) {
       throw const FormatException(
@@ -29,14 +59,10 @@ final class ProfileCatalog {
       );
     }
     project.resolve(output);
-    final manifest = _parse({
-      'schema_version': 1,
-      'id': id,
-      'version': version,
-    });
-    final content = '${const JsonEncoder.withIndent('  ').convert(manifest)}\n';
-    return {output: content};
   }
+
+  static String _encodeManifest(Map<String, dynamic> manifest) =>
+      '${const JsonEncoder.withIndent('  ').convert(manifest)}\n';
 
   /// Validates a local YAML or JSON manifest and plans an immutable record.
   Map<String, String> importProfile(String relativeSource) {
@@ -50,7 +76,7 @@ final class ProfileCatalog {
     final manifest = _parse(document);
     final path = _path(manifest['id'] as String, manifest['version'] as String);
     project.resolve(path);
-    return {path: '${const JsonEncoder.withIndent('  ').convert(manifest)}\n'};
+    return {path: _encodeManifest(manifest)};
   }
 
   /// Lists installed profiles in lexical identifier and version order.

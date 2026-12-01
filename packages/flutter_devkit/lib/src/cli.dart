@@ -70,6 +70,7 @@ Commands
   profile validate [ID VERSION]            Check the active or an installed profile
   profile create ID VERSION OUTPUT          Create a local profile manifest
   profile import FILE                       Import a local versioned profile
+  profile export ID VERSION OUTPUT          Export an exact installed profile manifest
   profile diff ID BEFORE AFTER              Compare two exact installed versions
   profile use ID VERSION --dry-run          Preview explicit local profile selection
   profile use ID VERSION --expect-baseline SHA --expect-candidate SHA --expect-profile SHA
@@ -445,6 +446,7 @@ final class DevKitCli {
                 const {
                   'create',
                   'import',
+                  'export',
                   'use',
                   'update',
                 }.contains(command.elementAtOrNull(1)))) {
@@ -1638,7 +1640,7 @@ final class DevKitCli {
     bool dryRun,
   ) async {
     const syntax =
-        'profile list | inspect [ID VERSION] | validate [ID VERSION] | create ID VERSION OUTPUT | import FILE | diff ID BEFORE AFTER | use ID VERSION | update ID VERSION --dry-run';
+        'profile list | inspect [ID VERSION] | validate [ID VERSION] | create ID VERSION OUTPUT | import FILE | export ID VERSION OUTPUT | diff ID BEFORE AFTER | use ID VERSION | update ID VERSION --dry-run';
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
     final catalog = ProfileCatalog(project);
     if (arguments.first == 'diff') {
@@ -1742,6 +1744,14 @@ final class DevKitCli {
           project,
           catalog.effectiveConfig(config),
           catalog.importProfile(arguments[1]),
+          dryRun,
+        );
+      case 'export':
+        _requireCount(arguments, 4, 'profile export ID VERSION OUTPUT');
+        return _apply(
+          project,
+          catalog.effectiveConfig(config),
+          catalog.exportManifest(arguments[1], arguments[2], arguments[3]),
           dryRun,
         );
       default:

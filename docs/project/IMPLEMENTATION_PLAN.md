@@ -23,7 +23,7 @@ These tasks extend decomposition of the 11 parent workstreams. Readiness follows
 
 | ID | Parent and prerequisite | Deliverable and acceptance | Status |
 | --- | --- | --- | --- |
-| T-002s | T-002, C02, T-002r | Preview and export an exact local profile as an importable declarative manifest. Verify deterministic round-trip, protected destination refusal, and explicit selection. | Queued |
+| T-002s | T-002, C02, T-002r | Preview and export an exact local profile as an importable declarative manifest. Verify deterministic round-trip, protected destination refusal, and explicit selection. | Local verified |
 | T-003ae | T-003, C10, T-003r | Add typed feature navigation and permission requirements through validation, migration and plan evidence. Verify explicit unknowns and roundtrip. | Queued |
 | T-004f | T-004, C16, T-004e | Normalize an explicit Swagger 2 local contract into bounded operation inventory. Verify source provenance and unsupported or malformed constructs. | Queued |
 | T-005av | T-005, C13, T-005au | Capture bounded in-project analyzer options includes in graph evidence. Verify indirect drift, unsafe links and absent or cyclic includes. | Queued |

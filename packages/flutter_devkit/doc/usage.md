@@ -33,6 +33,10 @@ To reuse a local profile manifest, use `profile import profile.yaml`, then pin i
 Use `profile create ID VERSION OUTPUT` to write an editable local manifest
 with an exact version. Choose a YAML or JSON output and use `--dry-run` to
 preview the target and digest. Use `profile import OUTPUT` to install it.
+Use `profile export ID VERSION OUTPUT` to export one installed version as a
+deterministic YAML-compatible JSON manifest. Export supports `--dry-run` and
+uses create-only output outside the profile catalog. Import the manifest in
+the destination project and copy any separately referenced resources.
 
 Run `profile validate` to check the active profile with project overrides, or `profile validate ID VERSION` to check one installed record independently of project settings. Both modes validate definitions without writing files, rendering templates, or evaluating rules against application code.
 

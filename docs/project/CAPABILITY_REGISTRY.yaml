@@ -237,6 +237,11 @@ capabilities:
       with matching dry-run evidence and independent catalog import.
     specification_section: 11
     status: verified
+  - id: C02.13
+    requirement: Export an exact installed local profile as a deterministic importable manifest,
+      with protected create-only output and no change to catalog storage or active selection.
+    specification_section: 11
+    status: verified
   acceptance_criteria:
   - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
     sources.
@@ -248,6 +253,7 @@ capabilities:
   - profile inspect
   - profile create ID VERSION OUTPUT
   - profile import
+  - profile export ID VERSION OUTPUT [--dry-run]
   - generator list
   - make list
   - make TYPE NAME
@@ -273,14 +279,15 @@ capabilities:
     - T-002q/Local profile Flutter SDK constraints
     - T-002o/Cross-platform reviewed profile gates
     - T-002r/Local profile manifest creation
-    source_revision: T-002r checkpoint
+    - T-002s/Exact local profile manifest export
+    source_revision: T-002s checkpoint
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   blockers: []
   remaining_tasks:
   - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
     sources.
-  next_action: Export an exact installed local profile and verify catalog round-trip.
+  next_action: Inspect a normalized local profile bundle before installation under T-011a.
 - id: C03
   name: Skill Management
   specification_refs:

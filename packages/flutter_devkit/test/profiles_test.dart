@@ -537,6 +537,97 @@ unknown: keep_this_project_field
     },
   );
 
+  test(
+    'exports an exact profile and imports identical manifest data',
+    () async {
+      install(_manifest);
+      install({
+        ..._manifest,
+        'version': '1.2.4',
+        'description': 'Portable profile fixture.',
+        'dart_sdk': '>=3.0.0 <4.0.0',
+        'flutter_sdk': '^3.50.0',
+      });
+      const original = '''
+schema_version: 1
+profile: app
+profile_version: 1.2.3
+protected_paths: [locked]
+''';
+      final config = write(configurationFile, original);
+      final selectedRecord = File(
+        project.resolve(catalog.exactRecordPath('app', '1.2.4')),
+      );
+      final selectedBytes = selectedRecord.readAsBytesSync();
+      final receiver = Directory(project.resolve('receiver'))..createSync();
+      const relative = 'receiver/team.yaml';
+      final destination = File(project.resolve(relative));
+      const command = ['profile', 'export', 'app', '1.2.4', relative];
+
+      Future<Map<String, dynamic>> run(
+        List<String> args,
+        int expected, {
+        String? projectPath,
+      }) async {
+        final output = StringBuffer();
+        final errors = StringBuffer();
+        final code = await DevKitCli(
+          stdout: output,
+          stderr: errors,
+        ).run(['--project', projectPath ?? project.path, '--json', ...args]);
+        expect(code, expected, reason: '$output\n$errors');
+        return jsonDecode(output.toString()) as Map<String, dynamic>;
+      }
+
+      final preview = (await run([...command, '--dry-run'], 0))['data'] as Map;
+      expect(preview['files'], [relative]);
+      expect(destination.existsSync(), isFalse);
+      final actual = (await run(command, 0))['data'] as Map;
+      final exportedBytes = destination.readAsBytesSync();
+      expect(actual['sha256'], preview['sha256']);
+      expect(actual['sha256'], {
+        relative: sha256.convert(exportedBytes).toString(),
+      });
+
+      await run(
+        ['profile', 'import', 'team.yaml'],
+        0,
+        projectPath: receiver.path,
+      );
+      final imported = ProfileCatalog(Project.find(path: receiver.path));
+      expect(imported.load('app', '1.2.4'), catalog.load('app', '1.2.4'));
+      expect(
+        File(p.join(receiver.path, configurationFile)).existsSync(),
+        isFalse,
+      );
+
+      await run(command, 2);
+      for (final blocked in ['locked/export.json', 'lib/shared/export.json']) {
+        await run([
+          'profile',
+          'export',
+          'app',
+          '1.2.4',
+          blocked,
+          '--dry-run',
+        ], 2);
+        await run(['profile', 'export', 'app', '1.2.4', blocked], 2);
+        expect(File(project.resolve(blocked)).existsSync(), isFalse);
+      }
+      await run(['profile', 'export', 'app', '1.2.4', '../escape.json'], 2);
+      await run(['profile', 'export', 'app', '1.2.4', 'untyped.txt'], 2);
+      const catalogOutput = '.DEVKIT/profiles/app/1.2.5.json';
+      await run(['profile', 'export', 'app', '1.2.4', catalogOutput], 2);
+      expect(File(project.resolve(catalogOutput)).existsSync(), isFalse);
+      await run(['profile', 'export', 'app', '^1.2.0', 'missing.json'], 2);
+      await run(['profile', 'export', 'app', '1.2.5', 'missing.json'], 2);
+      expect(File(project.resolve('missing.json')).existsSync(), isFalse);
+      expect(destination.readAsBytesSync(), exportedBytes);
+      expect(selectedRecord.readAsBytesSync(), selectedBytes);
+      expect(config.readAsStringSync(), original);
+    },
+  );
+
   test('leaves unpinned inline config alone even for an installed profile', () {
     install(_manifest);
     final inline = <String, dynamic>{
