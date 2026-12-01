@@ -12,10 +12,10 @@ Capability completion is **0/88 (0%)**. T-001na verified reviewed configuration 
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 348 |
-| Implemented | 125 |
+| Identified | 349 |
+| Implemented | 126 |
 | Verified | 125 |
-| Implemented, verification outstanding | 0 |
+| Implemented, verification outstanding | 1 |
 | Partially implemented | 5 |
 | Remaining | 223 |
 | Of remaining, recorded as not started | 218 |
@@ -23,7 +23,7 @@ Capability completion is **0/88 (0%)**. T-001na verified reviewed configuration 
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 133 actionable slices. Of these, 132 are completed within their documented scope and one is queued. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 134 actionable slices. Of these, 132 are completed within their documented scope, one is active pending native verification and one is queued. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -287,4 +287,6 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 
 **T-002k.** `profile diff ID BEFORE AFTER` compares two independently validated local installed versions. It reports changed fields and named generator and rule deltas. Equivalent object mappings compare independently of field order. Active configuration and manifest bodies remain outside the diff.
 
-**T-002l.** `profile use ID VERSION --dry-run` previews an exact local pin and compares effective generators, rules and project protections. Existing protected configuration or recovery storage blocks a changed proposal. Direct profile selection apply remains open.
+**T-002l.** `profile use ID VERSION --dry-run` previews an exact local pin and compares effective generators, rules and project protections. Existing protected configuration or recovery storage blocks a changed proposal. T-002m implements direct profile selection apply with native verification pending.
+
+**T-002m.** Profile selection generates deterministic reviewed pin bytes, preserves other configuration values and uses the native guarded writer. Apply binds the exact active and candidate configuration and installed profile record SHA-256 digests. Linux applied the reviewed change and recovered original bytes from the private backup. macOS and Windows native profile integration remain pending.

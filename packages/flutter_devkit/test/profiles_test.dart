@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_devkit/src/changes.dart';
+import 'package:flutter_devkit/src/config_edit_writer.dart';
 import 'package:flutter_devkit/src/cli.dart';
 import 'package:flutter_devkit/src/generation.dart';
 import 'package:flutter_devkit/src/profiles.dart';
@@ -206,6 +208,102 @@ unknown: keep_this_project_field
       expect(same['before'], same['after']);
       expect(app.readAsStringSync(), 'class Existing {}');
     },
+  );
+
+  test(
+    'applies reviewed profile selection with exact digests and private backup',
+    () async {
+      install(_manifest);
+      final original = [
+        0xef,
+        0xbb,
+        0xbf,
+        ...utf8.encode(
+          '# retained project comment\r\n'
+          'schema_version: 1\r\n'
+          'profile: minimal # pin annotation\r\n'
+          'unknown: {retain: true}\r\n',
+        ),
+      ];
+      final config = write(configurationFile, '')..writeAsBytesSync(original);
+      final app = write('lib/existing.dart', 'class Existing {}');
+      final record = File(
+        project.resolve(catalog.exactRecordPath('app', '1.2.3')),
+      );
+      final recordBytes = record.readAsBytesSync();
+
+      Future<Map> run(List<String> arguments, int expected) async {
+        final output = StringBuffer();
+        final errors = StringBuffer();
+        final code = await DevKitCli(stdout: output, stderr: errors).run([
+          '--project',
+          project.path,
+          '--json',
+          'profile',
+          'use',
+          'app',
+          '1.2.3',
+          ...arguments,
+        ]);
+        expect(code, expected, reason: '$output\n$errors');
+        return jsonDecode(output.toString()) as Map;
+      }
+
+      final preview = (await run(['--dry-run'], 0))['data'] as Map;
+      expect(preview['baseline_sha256'], sha256.convert(original).toString());
+      expect(preview['profile_sha256'], sha256.convert(recordBytes).toString());
+      final reviewed = [
+        '--expect-baseline',
+        preview['baseline_sha256'] as String,
+        '--expect-candidate',
+        preview['candidate_sha256'] as String,
+        '--expect-profile',
+        preview['profile_sha256'] as String,
+      ];
+      expect(config.readAsBytesSync(), original);
+      expect(
+        (await run(reviewed.take(4).toList(), 2))['status'],
+        'invalid_input',
+      );
+
+      record.writeAsBytesSync([...recordBytes, 10]);
+      expect((await run(reviewed, 2))['message'], contains('reviewed digest'));
+      expect(config.readAsBytesSync(), original);
+      expect(
+        Directory(project.resolve('.devkit/config-edits')).existsSync(),
+        isFalse,
+      );
+      record.writeAsBytesSync(recordBytes);
+
+      config.writeAsBytesSync([...original, 13, 10]);
+      expect((await run(reviewed, 2))['message'], contains('reviewed digests'));
+      expect(
+        Directory(project.resolve('.devkit/config-edits')).existsSync(),
+        isFalse,
+      );
+      config.writeAsBytesSync(original);
+
+      final applied = (await run(reviewed, 0))['data'] as Map;
+      expect(applied['status'], 'applied');
+      expect(applied['candidate_sha256'], preview['candidate_sha256']);
+      final bytes = config.readAsBytesSync();
+      expect(bytes.take(3), [0xef, 0xbb, 0xbf]);
+      expect(sha256.convert(bytes).toString(), preview['candidate_sha256']);
+      final text = utf8.decode(bytes);
+      expect(text, contains('# retained project comment\r\n'));
+      expect(text, contains('# pin annotation\r\n'));
+      expect(text, isNot(matches(RegExp(r'(?<!\r)\n'))));
+      final selected = project.config();
+      expect(selected['profile'], 'app');
+      expect(selected['profile_version'], '1.2.3');
+      expect(selected['unknown'], {'retain': true});
+      expect(
+        File(project.resolve(applied['backup'] as String)).readAsBytesSync(),
+        original,
+      );
+      expect(app.readAsStringSync(), 'class Existing {}');
+    },
+    skip: !ConfigEditWriter.isSupported,
   );
 
   test('leaves unpinned inline config alone even for an installed profile', () {

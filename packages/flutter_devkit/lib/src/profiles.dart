@@ -144,8 +144,11 @@ final class ProfileCatalog {
   /// Loads and validates a record at the exact requested identifier and version.
   Map<String, dynamic> load(String id, String version) => _load(id, version);
 
+  String exactRecordPath(String id, String version) =>
+      _path(_profileId(id), _version(version));
+
   Map<String, dynamic> _load(String id, String version, {int? maxBytes}) {
-    final path = _path(_profileId(id), _version(version));
+    final path = exactRecordPath(id, version);
     final file = _regularFile(path);
     final Map<String, dynamic> manifest;
     try {
@@ -185,7 +188,7 @@ final class ProfileCatalog {
           'rules',
           'protected_paths',
         ])
-          if (!_sameValue(baseline[key], candidate[key]))
+          if (!sameProjectValue(baseline[key], candidate[key]))
             key: !baseline.containsKey(key)
                 ? 'added'
                 : !candidate.containsKey(key)
@@ -250,29 +253,10 @@ final class ProfileCatalog {
         for (final name in names)
           if (before.containsKey(name) &&
               after.containsKey(name) &&
-              !_sameValue(before[name], after[name]))
+              !sameProjectValue(before[name], after[name]))
             name,
       ],
     };
-  }
-
-  static bool _sameValue(Object? before, Object? after) {
-    if (before is Map && after is Map) {
-      return before.length == after.length &&
-          before.entries.every(
-            (entry) =>
-                after.containsKey(entry.key) &&
-                _sameValue(entry.value, after[entry.key]),
-          );
-    }
-    if (before is List && after is List) {
-      if (before.length != after.length) return false;
-      for (var index = 0; index < before.length; index++) {
-        if (!_sameValue(before[index], after[index])) return false;
-      }
-      return true;
-    }
-    return before == after;
   }
 
   /// Validates the active profile or an exact installed profile in place.

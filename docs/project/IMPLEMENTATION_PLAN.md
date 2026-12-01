@@ -19,7 +19,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 | T-011 | C27, C49, C51–C53, T-006 | Compatible shared services, supported extensions and local/Git distribution. | Planned |
 | T-012 | §90–§99, T-004 through T-011 | Test scenario matrix, cross-platform CI, activation outside checkout, distribution review and per-ID reconciliation. | Planned |
 
-| T-002m | C02.1, C01.13, §§11, 86, 88, T-002l | Generate exact profile pin candidate bytes while preserving other configuration values, and bind review to baseline/candidate digests. Verify write scope, stale evidence and retained backup before enabling apply. | Queued |
+| T-002n | C02.1, §§11 and 86, T-002m | Preview an explicit update of the active pinned profile to a newer exact installed version of the same ID. Report compatibility, comparison and override effects, with downgrade and version ambiguity refusal. | Queued |
+
+| T-002m | C02.1, C01.13, §§11, 86, 88, T-002l | Generate exact profile pin candidate bytes while preserving other configuration values, and bind review to baseline/candidate digests. Verify write scope, stale evidence and retained backup on each supported native runner. | Native CI pending |
 
 | T-002l | C02.1, §§11 and 86, T-002k, T-001m | Preview explicit local profile selection after validating the exact target and its effective rules, generators and protections. Report proposed pin and override effects without writing configuration or application code. | Local verified |
 

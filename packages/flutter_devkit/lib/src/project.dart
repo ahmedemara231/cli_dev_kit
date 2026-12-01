@@ -90,6 +90,25 @@ Map<String, dynamic> normalizeProjectDocument(
   return normalize(document, 0) as Map<String, dynamic>;
 }
 
+bool sameProjectValue(Object? before, Object? after) {
+  if (before is Map && after is Map) {
+    return before.length == after.length &&
+        before.entries.every(
+          (entry) =>
+              after.containsKey(entry.key) &&
+              sameProjectValue(entry.value, after[entry.key]),
+        );
+  }
+  if (before is List && after is List) {
+    if (before.length != after.length) return false;
+    for (var index = 0; index < before.length; index++) {
+      if (!sameProjectValue(before[index], after[index])) return false;
+    }
+    return true;
+  }
+  return before == after;
+}
+
 String _yamlKey(Object? key) {
   if (key is String) return key;
   throw const FormatException('YAML mapping keys must be strings.');

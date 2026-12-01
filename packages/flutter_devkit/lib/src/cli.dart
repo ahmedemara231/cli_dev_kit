@@ -6,6 +6,7 @@ import 'package:args/args.dart';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
+import 'package:yaml_edit/yaml_edit.dart';
 
 import 'ai_capabilities.dart';
 import 'analyzer_inputs.dart';
@@ -66,6 +67,8 @@ Commands
   profile import FILE                       Import a local versioned profile
   profile diff ID BEFORE AFTER              Compare two exact installed versions
   profile use ID VERSION --dry-run          Preview explicit local profile selection
+  profile use ID VERSION --expect-baseline SHA --expect-candidate SHA --expect-profile SHA
+                                            Apply an explicitly reviewed profile pin
   make list | TYPE NAME [--var KEY=VALUE]   List or run local generators
                         [--journal]        Record evidence for a generated create
   generator list                            List available generator types
@@ -1454,6 +1457,22 @@ final class DevKitCli {
     required bool dryRun,
     String? expectedBaseline,
     String? expectedCandidate,
+  }) => _reviewConfigurationEdit(
+    project,
+    () => _captureConfigurationEdit(project, source),
+    dryRun: dryRun,
+    expectedBaseline: expectedBaseline,
+    expectedCandidate: expectedCandidate,
+  );
+
+  static final _sha256Digest = RegExp(r'^[0-9a-f]{64}(?![\s\S])');
+
+  Future<_Result> _reviewConfigurationEdit(
+    Project project,
+    _ConfigEdit Function() capture, {
+    required bool dryRun,
+    String? expectedBaseline,
+    String? expectedCandidate,
   }) async {
     if (!dryRun && expectedBaseline == null && expectedCandidate == null) {
       return _Result.error(
@@ -1464,15 +1483,14 @@ final class DevKitCli {
     }
     final checksDigests =
         !dryRun || expectedBaseline != null || expectedCandidate != null;
-    final digest = RegExp(r'^[0-9a-f]{64}(?![\s\S])');
     if (checksDigests &&
-        (!digest.hasMatch(expectedBaseline ?? '') ||
-            !digest.hasMatch(expectedCandidate ?? ''))) {
+        (!_sha256Digest.hasMatch(expectedBaseline ?? '') ||
+            !_sha256Digest.hasMatch(expectedCandidate ?? ''))) {
       throw const FormatException('Supply both reviewed SHA-256 digests.');
     }
 
     _ConfigEdit captureReviewedEdit() {
-      final edit = _captureConfigurationEdit(project, source);
+      final edit = capture();
       if (checksDigests &&
           (edit.baselineSha256 != expectedBaseline ||
               edit.candidateSha256 != expectedCandidate)) {
@@ -1490,6 +1508,7 @@ final class DevKitCli {
       'path': configurationFile,
       'baseline_sha256': edit.baselineSha256,
       'candidate_sha256': edit.candidateSha256,
+      ...edit.evidence,
     };
     if (dryRun || unchanged) {
       return _Result.ok({
@@ -1557,6 +1576,7 @@ final class DevKitCli {
       baselineSha256: active.sha256,
       candidateSha256: candidate.sha256,
       protectedPaths: protectedPaths,
+      evidence: const {},
     );
   }
 
@@ -1574,15 +1594,39 @@ final class DevKitCli {
       return _Result.ok(catalog.diff(arguments[1], arguments[2], arguments[3]));
     }
     if (arguments.first == 'use') {
-      _requireCount(arguments, 3, 'profile use ID VERSION --dry-run');
-      if (!dryRun) {
+      final options =
+          (ArgParser()
+                ..addOption('expect-baseline')
+                ..addOption('expect-candidate')
+                ..addOption('expect-profile'))
+              .parse(arguments.skip(1));
+      _requireCount(options.rest, 2, 'profile use ID VERSION --dry-run');
+      final [id, version] = options.rest;
+      final baseline = options.option('expect-baseline');
+      final candidate = options.option('expect-candidate');
+      final profile = options.option('expect-profile');
+      if (!dryRun && baseline == null && candidate == null && profile == null) {
         return _Result.error(
           7,
           'approval_required',
-          'Preview explicit profile selection with --dry-run.',
+          'Preview profile selection with --dry-run, then supply all reviewed SHA-256 digests.',
         );
       }
-      return _previewProfileSelection(project, arguments[1], arguments[2]);
+      if ((baseline != null || candidate != null || profile != null) &&
+          (!_sha256Digest.hasMatch(baseline ?? '') ||
+              !_sha256Digest.hasMatch(candidate ?? '') ||
+              !_sha256Digest.hasMatch(profile ?? ''))) {
+        throw const FormatException(
+          'Supply all three reviewed SHA-256 digests.',
+        );
+      }
+      return _reviewConfigurationEdit(
+        project,
+        () => _captureProfileSelection(project, catalog, id, version, profile),
+        dryRun: dryRun,
+        expectedBaseline: baseline,
+        expectedCandidate: candidate,
+      );
     }
     if (arguments.first == 'validate') {
       if (arguments.length == 3) {
@@ -1638,17 +1682,63 @@ final class DevKitCli {
     }
   }
 
-  _Result _previewProfileSelection(Project project, String id, String version) {
-    final active = project.configCandidate(configurationFile);
+  _ConfigEdit _captureProfileSelection(
+    Project project,
+    ProfileCatalog catalog,
+    String id,
+    String version,
+    String? expectedProfile,
+  ) {
+    final baseline = readSnapshotRecord(
+      project,
+      configurationFile,
+      (bytes) => {'bytes': bytes},
+      const FormatException('Could not capture the active configuration.'),
+    );
+    final profile = readSnapshotRecord(
+      project,
+      catalog.exactRecordPath(id, version),
+      (_) => const {},
+      const FormatException('Could not capture the exact installed profile.'),
+    );
+    if (expectedProfile != null && expectedProfile != profile.sha256) {
+      throw const FormatException(
+        'Installed profile no longer matches the reviewed digest.',
+      );
+    }
+    final baselineBytes = baseline.record['bytes'] as List<int>;
+    final active = project.configCandidateBytes(baselineBytes);
     final before = _checkedCandidateConfiguration(project, active);
-    final candidate = {...active, 'profile': id, 'profile_version': version};
-    final after = _checkedCandidateConfiguration(project, candidate);
-    final unchanged =
-        active['profile'] == id && active['profile_version'] == version;
-    if (!unchanged &&
-        ConfigEditWriter.overlapsProtectedPaths(_protectedPaths(before))) {
+    final desired = {...active, 'profile': id, 'profile_version': version};
+    final unchanged = sameProjectValue(active, desired);
+    final protected = _protectedPaths(before);
+    if (!unchanged && ConfigEditWriter.overlapsProtectedPaths(protected)) {
       throw const FormatException(
         'Profile selection or its recovery storage overlaps a protected path.',
+      );
+    }
+
+    final candidateBytes = unchanged
+        ? baselineBytes
+        : _profileCandidateBytes(baselineBytes, id, version);
+    final candidate = project.configCandidateBytes(candidateBytes);
+    if (!sameProjectValue(candidate, desired)) {
+      throw const FormatException(
+        'The profile edit would change unrelated configuration values.',
+      );
+    }
+    final after = _checkedCandidateConfiguration(project, candidate);
+    if (readSnapshotRecord(
+          project,
+          catalog.exactRecordPath(id, version),
+          (_) => const {},
+          const FormatException(
+            'Could not recheck the exact installed profile.',
+          ),
+        ).sha256 !=
+        profile.sha256) {
+      throw const FormatException(
+        'Installed profile changed during configuration review.',
       );
     }
 
@@ -1663,13 +1753,56 @@ final class DevKitCli {
       'protected_paths': _protectedPaths(config).toSet().toList()..sort(),
     };
 
-    return _Result.ok({
-      'dry_run': true,
-      'status': unchanged ? 'unchanged' : 'proposed',
-      'path': configurationFile,
-      'before': summarize(before),
-      'after': summarize(after),
-    });
+    return (
+      baselineBytes: baselineBytes,
+      candidateBytes: candidateBytes,
+      baselineSha256: baseline.sha256,
+      candidateSha256: sha256.convert(candidateBytes).toString(),
+      protectedPaths: protected,
+      evidence: {
+        'profile_sha256': profile.sha256,
+        'before': summarize(before),
+        'after': summarize(after),
+      },
+    );
+  }
+
+  static List<int> _profileCandidateBytes(
+    List<int> baseline,
+    String id,
+    String version,
+  ) {
+    const refused = FormatException(
+      'Could not safely edit the active YAML configuration.',
+    );
+    try {
+      final source = utf8.decode(baseline);
+      final editor = YamlEditor(source)
+        ..update(['profile'], id)
+        ..update(['profile_version'], version);
+      final bareLf = RegExp(r'(?<!\r)\n');
+      final result = source.contains('\r\n') && !bareLf.hasMatch(source)
+          ? editor.toString().replaceAll(bareLf, '\r\n')
+          : editor.toString();
+      final bytes = utf8.encode(result);
+      if (baseline.length >= 3 &&
+          baseline[0] == 0xef &&
+          baseline[1] == 0xbb &&
+          baseline[2] == 0xbf) {
+        return [0xef, 0xbb, 0xbf, ...bytes];
+      }
+      return bytes;
+    } on FormatException {
+      throw refused;
+    } on ArgumentError {
+      throw refused;
+    } on StateError {
+      throw refused;
+    } on UnsupportedError {
+      throw refused;
+    } on AssertionError {
+      throw refused;
+    }
   }
 
   Map<String, List<String>> _initializationResources(Project project) {
@@ -3200,6 +3333,7 @@ typedef _ConfigEdit = ({
   String baselineSha256,
   String candidateSha256,
   List<String> protectedPaths,
+  Map<String, Object?> evidence,
 });
 
 final class _Invocation {

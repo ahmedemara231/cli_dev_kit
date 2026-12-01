@@ -212,4 +212,5 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C01.18 | §10 | T-001t checks the selected manifest’s Dart SDK constraint against the running runtime and reports advisory compatibility with no tooling changes. |
 | C01.19 | §§10, 11 | T-001u observes bounded verified catalog identities and preserves default and explicitly pinned selections. |
 | C02.5 | §§11, 86 | T-002k compares exact installed versions using validated manifests without loading or editing active configuration. |
-| C02.6 | §§11, 86, 88 | T-002l previews an explicit local profile pin with effective generator, rule and protection evidence. Direct apply remains open. |
+| C02.6 | §§11, 86, 88 | T-002l previews an explicit local profile pin with effective generator, rule and protection evidence. T-002m implements reviewed apply and awaits macOS and Windows runner evidence. |
+| C02.7 | §§11, 86, 88 | T-002m applies exact reviewed profile pins through native configuration transactions. Linux passed. Native CI remains pending. |
