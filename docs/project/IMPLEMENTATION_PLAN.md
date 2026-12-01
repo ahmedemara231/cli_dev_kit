@@ -318,6 +318,8 @@ These tasks extend decomposition of the 11 parent workstreams. Readiness follows
 
 | T-001nb | T-001n, T-001na | Reuse exact review, protected scope, lock and recovery. Use BSD metadata operations for mode, owner and group. Refuse ACLs and flags that the writer cannot preserve. Verify native apply, conflict, interruption and recovery in GitHub Actions and preserve Linux behavior. | Native verified |
 
+| T-001nb1 | C01.13, T-001nb | Retain the macOS read-only config fixture from the paused implementation and verify refusal of active ACLs with extended attributes and ACL-bearing private storage. Native Actions evidence is required. | Linux regression verified, native CI pending |
+
 | T-001nc | T-001n, T-001na | Windows reviewed configuration apply. Native permission preservation, private backup, serialization, exact bytes and recovery are verified by the child tasks. | Parent, decomposed |
 
 | T-001nc1 | T-001nc | Capture Windows file identity, volume and link count from a no-follow handle. Refuse reparse points, type mismatches and hard-linked files. Verify identity across a same-volume rename and refusal cases in Windows CI. | Native verified |

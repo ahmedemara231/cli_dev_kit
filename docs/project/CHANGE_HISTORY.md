@@ -122,6 +122,7 @@
 - T-001l validates explicit project-local configuration candidates independently of the active file.
 - T-001m previews validated configuration replacements with exact byte digests and effective protections.
 - T-001na applies reviewed configuration replacements on Linux with an OS lock and a private backup.
+- T-001nb1 retains macOS read-only mode and expanded access-control regression checks.
 | T-001nb | Enable BSD configuration apply through the existing POSIX transaction and exercise process interruption in native CI. |
 | T-001nc1 | Add native Windows file identity and refusal checks for the upcoming guarded configuration writer. |
 | T-001nc2 | Create and verify individually private Windows recovery files and directories. |

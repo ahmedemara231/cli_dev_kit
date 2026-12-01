@@ -155,6 +155,7 @@ protected_paths: [DevKit.YAML]
           '# synthetic_replacement_comment with café\r\n';
       final active = write(activePath, baseline);
       final candidate = write(candidatePath, replacement);
+      final posixMode = Platform.isMacOS ? 0x100 : 0x180;
       WindowsConfigPermissions? windowsPermissions;
       if (Platform.isWindows) {
         final grant = Process.runSync('icacls.exe', [
@@ -166,8 +167,12 @@ protected_paths: [DevKit.YAML]
         windowsPermissions = readWindowsConfigPermissions(active.path);
         expect(windowsPermissions.acl, contains(';;;WD)'));
       } else {
-        final chmod = await Process.run('chmod', ['0600', active.path]);
+        final chmod = await Process.run('chmod', [
+          posixMode.toRadixString(8),
+          active.path,
+        ]);
         expect(chmod.exitCode, 0, reason: chmod.stderr as String);
+        expect(active.statSync().mode & 0x1ff, posixMode);
       }
       final review = (await edit(candidatePath))['data'] as Map;
 
@@ -199,8 +204,8 @@ protected_paths: [DevKit.YAML]
           readWindowsFileIdentity(active.path, isDirectory: false).volume,
         );
       } else {
-        expect(active.statSync().mode & 0x1ff, 0x180);
-        expect(previous.statSync().mode & 0x1ff, 0x180);
+        expect(active.statSync().mode & 0x1ff, posixMode);
+        expect(previous.statSync().mode & 0x1ff, posixMode);
       }
       final output = jsonEncode(report);
       expect(output, isNot(contains('synthetic_original_comment')));

@@ -119,35 +119,61 @@ void main() {
       skip: Platform.isWindows,
     );
 
+    final unsafeMetadata = isA<ConfigEditWriteFailure>()
+        .having(
+          (error) => error.reason,
+          'reason',
+          contains('metadata is unsafe'),
+        )
+        .having((error) => error.backupPath, 'backupPath', isNull);
+
+    test('macOS refuses an active ACL even when the file has an extended attribute', () async {
+      final projectStorage = Directory(
+        project.resolve(ConfigEditWriter.storagePath),
+      );
+      final addAttribute = Process.runSync('/usr/bin/xattr', [
+        '-w',
+        'com.example.flutter-devkit-fixture',
+        'fixture',
+        active.path,
+      ]);
+      expect(addAttribute.exitCode, 0, reason: addAttribute.stderr as String);
+      final addAcl = Process.runSync('/bin/chmod', [
+        '+a',
+        'everyone allow read',
+        active.path,
+      ]);
+      expect(addAcl.exitCode, 0, reason: addAcl.stderr as String);
+      await expectLater(replace(), throwsA(unsafeMetadata));
+      expect(active.readAsBytesSync(), original);
+      if (projectStorage.existsSync()) {
+        expect(
+          projectStorage.listSync().map((entry) => p.basename(entry.path)),
+          everyElement(isIn(['.gitignore', 'edit.lock'])),
+        );
+      }
+    }, skip: !Platform.isMacOS);
+
     test(
-      'macOS refuses extended permissions on the active file or storage',
+      'macOS refuses an ACL on existing private storage before reserving files',
       () async {
         final projectStorage = Directory(
           project.resolve(ConfigEditWriter.storagePath),
-        );
-        final addAcl = Process.runSync('/bin/chmod', [
-          '+a',
-          'everyone allow read',
-          active.path,
+        )..createSync(recursive: true);
+        final setMode = Process.runSync('/bin/chmod', [
+          '0700',
+          projectStorage.path,
         ]);
-        expect(addAcl.exitCode, 0, reason: addAcl.stderr as String);
-        await expectLater(replace(), throwsA(isA<ConfigEditWriteFailure>()));
-        expect(active.readAsBytesSync(), original);
-
-        final removeAcl = Process.runSync('/bin/chmod', ['-N', active.path]);
-        expect(removeAcl.exitCode, 0, reason: removeAcl.stderr as String);
+        expect(setMode.exitCode, 0, reason: setMode.stderr as String);
         final storageAcl = Process.runSync('/bin/chmod', [
           '+a',
           'everyone allow list',
           projectStorage.path,
         ]);
         expect(storageAcl.exitCode, 0, reason: storageAcl.stderr as String);
-        await expectLater(replace(), throwsA(isA<ConfigEditWriteFailure>()));
+        await expectLater(replace(), throwsA(unsafeMetadata));
         expect(active.readAsBytesSync(), original);
-        expect(
-          projectStorage.listSync().map((entry) => p.basename(entry.path)),
-          unorderedEquals(['.gitignore', 'edit.lock']),
-        );
+        expect(projectStorage.listSync(), isEmpty);
       },
       skip: !Platform.isMacOS,
     );
