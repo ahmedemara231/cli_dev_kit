@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-009b, C38.3 (ready).** Explicitly acquire a bounded official host archive and persist replayable provenance. Verify offline refusal, malformed sources and safe create-only cache behavior.
+1. **T-009c, C38.4 (ready).** Match intervening Flutter and Dart releases to official versioned source evidence, classify reviewed changes and retain explicit gaps. Archive acquisition and offline replay were verified in T-009b.
 2. **T-002s, C02 (ready).** Export an exact local profile as an importable manifest and verify protected destinations, deterministic content and no active pin changes.
 3. Follow the full matrix for the recent profile updates and SDK constraint checkpoints.
 

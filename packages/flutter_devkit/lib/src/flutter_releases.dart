@@ -10,10 +10,40 @@ final class FlutterReleaseCatalog {
   FlutterReleaseCatalog(this._project);
 
   static const supportedPlatforms = ['linux', 'macos', 'windows'];
-  static const linuxSnapshotUrl = '$_baseUrl/releases_linux.json';
   static const _baseUrl =
       'https://storage.googleapis.com/flutter_infra_release/releases';
-  static const _maxSnapshotBytes = 16 * 1024 * 1024;
+  static const maxSnapshotBytes = 16 * 1024 * 1024;
+  static const _maxCacheBytes = 4 * ((maxSnapshotBytes + 2) ~/ 3) + 4096;
+  static const _cacheKind = 'flutter_release_archive_cache';
+
+  static Uri snapshotUri(String platform) {
+    if (!supportedPlatforms.contains(platform)) {
+      throw const FormatException(
+        'Flutter archive platform must be linux, macos or windows.',
+      );
+    }
+    return Uri.parse('$_baseUrl/releases_$platform.json');
+  }
+
+  static ({String content, String sha256}) captureCache(
+    List<int> bytes, {
+    required String platform,
+    required DateTime retrievedAt,
+  }) {
+    final uri = snapshotUri(platform);
+    _parseArchive(_decodeSnapshot(bytes), platform);
+    final digest = sha256.convert(bytes).toString();
+    final document = {
+      'schema_version': 1,
+      'kind': _cacheKind,
+      'archive_platform': platform,
+      'source_url': uri.toString(),
+      'retrieved_at': retrievedAt.toUtc().toIso8601String(),
+      'snapshot_sha256': digest,
+      'snapshot_base64': base64.encode(bytes),
+    };
+    return (content: '${jsonEncode(document)}\n', sha256: digest);
+  }
 
   final Project _project;
 
@@ -29,11 +59,6 @@ final class FlutterReleaseCatalog {
     required String architecture,
     String platform = 'linux',
   }) {
-    if (!supportedPlatforms.contains(platform)) {
-      throw const FormatException(
-        'Flutter archive platform must be linux, macos or windows.',
-      );
-    }
     if (architecture != 'x64' && architecture != 'arm64') {
       throw const FormatException(
         'Flutter release architecture must be x64 or arm64.',
@@ -47,73 +72,12 @@ final class FlutterReleaseCatalog {
       );
     }
 
-    final path = _project.resolve(relativeSnapshot);
-    if (FileSystemEntity.typeSync(path, followLinks: false) !=
-        FileSystemEntityType.file) {
-      throw const FormatException(
-        'The Flutter release snapshot must be a project-local file.',
-      );
-    }
-    final input = File(path).openSync();
-    final List<int> bytes;
-    try {
-      bytes = input.readSync(_maxSnapshotBytes + 1);
-    } finally {
-      input.closeSync();
-    }
-    if (bytes.length > _maxSnapshotBytes) {
-      throw const FormatException(
-        'The Flutter release snapshot exceeds 16 MiB.',
-      );
-    }
-    final Object? decoded;
-    try {
-      decoded = jsonDecode(utf8.decode(bytes));
-    } on FormatException {
-      throw const FormatException(
-        'The Flutter release snapshot must contain valid UTF-8 JSON.',
-      );
-    }
-    final snapshot = _mapping(decoded, 'Flutter release snapshot');
-    if (snapshot['base_url'] != _baseUrl) {
-      throw const FormatException(
-        'Expected the official Flutter archive base_url.',
-      );
-    }
-    final current = _mapping(snapshot['current_release'], 'current_release');
-    if (!current.containsKey('stable')) {
-      throw const FormatException(
-        'The snapshot must identify the current stable revision.',
-      );
-    }
-    final records = snapshot['releases'];
-    if (records is! List || records.isEmpty) {
-      throw const FormatException(
-        'The snapshot releases must be a non-empty list.',
-      );
-    }
-
-    final published = <String, Set<String>>{};
-    final stable = <String, List<_Release>>{};
-    for (var rowIndex = 0; rowIndex < records.length; rowIndex++) {
-      final release = _Release.parse(records[rowIndex], rowIndex, platform);
-      published.putIfAbsent(release.channel, () => {}).add(release.revision);
-      if (release.version case final version?) {
-        stable.putIfAbsent(version.text, () => []).add(release);
-      }
-    }
-    for (final entry in current.entries) {
-      final revision = _formatString(
-        entry.value,
-        _revisionPattern,
-        'current_release revision',
-      );
-      if (!(published[entry.key]?.contains(revision) ?? false)) {
-        throw const FormatException(
-          'A current_release revision is missing from its channel.',
-        );
-      }
-    }
+    final uri = snapshotUri(platform);
+    final local = _readArchiveInput(relativeSnapshot, platform, uri);
+    final (stable: stable, currentRevision: currentRevision) = _parseArchive(
+      local.document,
+      platform,
+    );
     if (!stable.containsKey(baseline.text) ||
         !stable.containsKey(target.text)) {
       throw const FormatException(
@@ -171,14 +135,14 @@ final class FlutterReleaseCatalog {
       'archive_platform': platform,
       'source': {
         'path': relativeSnapshot,
-        'official_url': platform == 'linux'
-            ? linuxSnapshotUrl
-            : '$_baseUrl/releases_$platform.json',
+        'official_url': uri.toString(),
         'archive_base_url': _baseUrl,
-        'snapshot_sha256': sha256.convert(bytes).toString(),
-        'current_stable_revision': current['stable'],
-        'authenticity': 'unverified_local_snapshot',
-        'retrieved_at': null,
+        'snapshot_sha256': local.sha256,
+        'current_stable_revision': currentRevision,
+        'authenticity': local.retrievedAt == null
+            ? 'unverified_local_snapshot'
+            : 'recorded_local_cache',
+        'retrieved_at': local.retrievedAt,
       },
       'releases': releases,
       'architecture_gaps': gaps,
@@ -192,6 +156,143 @@ final class FlutterReleaseCatalog {
         'reason': 'The index does not verify project, dependency, or platform compatibility.',
       },
     };
+  }
+
+  ({Object? document, String sha256, String? retrievedAt}) _readArchiveInput(
+    String relativeSnapshot,
+    String platform,
+    Uri uri,
+  ) {
+    final path = _project.resolve(relativeSnapshot);
+    if (FileSystemEntity.typeSync(path, followLinks: false) !=
+        FileSystemEntityType.file) {
+      throw const FormatException(
+        'The Flutter release snapshot must be a project-local file.',
+      );
+    }
+    final input = File(path).openSync();
+    final List<int> bytes;
+    try {
+      bytes = input.readSync(_maxCacheBytes + 1);
+    } finally {
+      input.closeSync();
+    }
+    if (bytes.length > _maxCacheBytes) {
+      throw const FormatException(
+        'The Flutter release archive cache exceeds its limit.',
+      );
+    }
+    const oversize = FormatException(
+      'The Flutter release snapshot exceeds 16 MiB.',
+    );
+    final Object? record;
+    try {
+      record = _decodeSnapshot(bytes, maxBytes: _maxCacheBytes);
+    } on FormatException {
+      if (bytes.length > maxSnapshotBytes) throw oversize;
+      rethrow;
+    }
+    if (record is! Map<String, dynamic> || record['kind'] != _cacheKind) {
+      if (bytes.length > maxSnapshotBytes) throw oversize;
+      return (
+        document: record,
+        sha256: sha256.convert(bytes).toString(),
+        retrievedAt: null,
+      );
+    }
+
+    const invalid = FormatException('Invalid Flutter release archive cache.');
+    if (record['schema_version'] != 1 ||
+        record['archive_platform'] != platform ||
+        record['source_url'] != uri.toString() ||
+        record['snapshot_base64'] is! String) {
+      throw invalid;
+    }
+    final retrievedAt = record['retrieved_at'];
+    if (retrievedAt is! String ||
+        _datePattern.stringMatch(retrievedAt) != retrievedAt ||
+        DateTime.tryParse(retrievedAt)?.toIso8601String() != retrievedAt) {
+      throw invalid;
+    }
+    final List<int> snapshot;
+    try {
+      snapshot = base64.decode(record['snapshot_base64'] as String);
+    } on FormatException {
+      throw invalid;
+    }
+    final digest = sha256.convert(snapshot).toString();
+    if (snapshot.length > maxSnapshotBytes ||
+        digest != record['snapshot_sha256']) {
+      throw invalid;
+    }
+    return (
+      document: _decodeSnapshot(snapshot),
+      sha256: digest,
+      retrievedAt: retrievedAt,
+    );
+  }
+
+  static Object? _decodeSnapshot(
+    List<int> bytes, {
+    int maxBytes = maxSnapshotBytes,
+  }) {
+    if (bytes.length > maxBytes) {
+      throw const FormatException(
+        'The Flutter release snapshot exceeds its size limit.',
+      );
+    }
+    try {
+      return jsonDecode(utf8.decode(bytes));
+    } on FormatException {
+      throw const FormatException(
+        'The Flutter release snapshot must contain valid UTF-8 JSON.',
+      );
+    }
+  }
+
+  static ({Map<String, List<_Release>> stable, String currentRevision})
+  _parseArchive(Object? decoded, String platform) {
+    final snapshot = _mapping(decoded, 'Flutter release snapshot');
+    if (snapshot['base_url'] != _baseUrl) {
+      throw const FormatException(
+        'Expected the official Flutter archive base_url.',
+      );
+    }
+    final current = _mapping(snapshot['current_release'], 'current_release');
+    if (!current.containsKey('stable')) {
+      throw const FormatException(
+        'The snapshot must identify the current stable revision.',
+      );
+    }
+    final records = snapshot['releases'];
+    if (records is! List || records.isEmpty) {
+      throw const FormatException(
+        'The snapshot releases must be a non-empty list.',
+      );
+    }
+
+    final published = <String, Set<String>>{};
+    final stable = <String, List<_Release>>{};
+    for (var rowIndex = 0; rowIndex < records.length; rowIndex++) {
+      final release = _Release.parse(records[rowIndex], rowIndex, platform);
+      published.putIfAbsent(release.channel, () => {}).add(release.revision);
+      if (release.version case final version?) {
+        stable.putIfAbsent(version.text, () => []).add(release);
+      }
+    }
+    for (final entry in current.entries) {
+      final revision = _formatString(
+        entry.value,
+        _revisionPattern,
+        'current_release revision',
+      );
+      if (!(published[entry.key]?.contains(revision) ?? false)) {
+        throw const FormatException(
+          'A current_release revision is missing from its channel.',
+        );
+      }
+    }
+    return (stable: stable, currentRevision: current['stable'] as String);
   }
 }
 

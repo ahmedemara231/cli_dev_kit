@@ -25,6 +25,7 @@ import 'decisions.dart';
 import 'dependency_graph.dart';
 import 'dependency_impact.dart';
 import 'features.dart';
+import 'flutter_archive_download.dart';
 import 'flutter_releases.dart';
 import 'generation.dart';
 import 'git_provenance.dart';
@@ -146,6 +147,8 @@ Commands
   upgrade flutter [--mode MODE] [--to VERSION]
       [--release-archive FILE [--from VERSION] [--arch ARCH] [--archive-platform HOST]]
                                             Produce a read-only upgrade plan
+  upgrade fetch-archive HOST OUTPUT [--dry-run]
+                                            Capture an official host release index
   upgrade releases FILE --from VERSION --to VERSION [--arch ARCH] [--platform HOST]
                                             Inspect a local Flutter release archive
   api import FILE [--name NAME]             Import a local OpenAPI contract
@@ -424,6 +427,8 @@ final class DevKitCli {
                 command[3] == '--resolved-base' &&
                 command[5] == '--snapshot' ||
             verb == 'config' && command.elementAtOrNull(1) == 'edit' ||
+            verb == 'upgrade' &&
+                command.elementAtOrNull(1) == 'fetch-archive' ||
             verb == 'profile' &&
                 const {
                   'create',
@@ -804,7 +809,12 @@ final class DevKitCli {
             );
         }
       case 'upgrade':
-        return _upgrade(project, command.skip(1).toList());
+        return _upgrade(
+          project,
+          command.skip(1).toList(),
+          offline: options.flag('offline'),
+          dryRun: options.flag('dry-run'),
+        );
       case 'feature':
         return _feature(
           project,
@@ -3013,7 +3023,26 @@ final class DevKitCli {
     };
   }
 
-  Future<_Result> _upgrade(Project project, List<String> arguments) async {
+  Future<_Result> _upgrade(
+    Project project,
+    List<String> arguments, {
+    required bool offline,
+    required bool dryRun,
+  }) async {
+    if (arguments.firstOrNull == 'fetch-archive') {
+      _requireCount(
+        arguments,
+        3,
+        'upgrade fetch-archive HOST OUTPUT [--dry-run]',
+      );
+      return _fetchFlutterArchive(
+        project,
+        arguments[1],
+        arguments[2],
+        offline: offline,
+        dryRun: dryRun,
+      );
+    }
     if (arguments.firstOrNull == 'releases') {
       const syntax =
           'upgrade releases FILE --from VERSION --to VERSION [--arch ARCH] [--platform HOST]';
@@ -3102,6 +3131,66 @@ final class DevKitCli {
       'Compatibility evidence is pending. The upgrade plan is read-only.',
       data,
     );
+  }
+
+  Future<_Result> _fetchFlutterArchive(
+    Project project,
+    String platform,
+    String destination, {
+    required bool offline,
+    required bool dryRun,
+  }) async {
+    final uri = FlutterReleaseCatalog.snapshotUri(platform);
+    if (p.extension(destination).toLowerCase() != '.json') {
+      throw const FormatException('Flutter archive cache output must be JSON.');
+    }
+    final catalog = ProfileCatalog(project);
+    Map<String, dynamic> effective() =>
+        catalog.effectiveConfig(project.config(required: false));
+    final paths = CreateFiles(
+      project,
+      protectedPaths: _protectedPaths(effective()),
+    ).preflight([destination]);
+    final evidence = {
+      'archive_platform': platform,
+      'official_url': uri.toString(),
+    };
+    if (dryRun) {
+      return _Result.ok({...evidence, 'dry_run': true, 'files': paths});
+    }
+    if (offline) {
+      return _Result.error(
+        5,
+        'unavailable',
+        'Flutter archive acquisition requires network access.',
+        evidence,
+      );
+    }
+
+    final List<int> bytes;
+    try {
+      bytes = await downloadFlutterArchive(
+        uri,
+        maxBytes: FlutterReleaseCatalog.maxSnapshotBytes,
+      );
+    } on FormatException catch (error) {
+      return _Result.error(5, 'unavailable', error.message, evidence);
+    }
+    final retrievedAt = DateTime.now().toUtc();
+    final captured = FlutterReleaseCatalog.captureCache(
+      bytes,
+      platform: platform,
+      retrievedAt: retrievedAt,
+    );
+    final result = await _apply(project, effective(), {
+      destination: captured.content,
+    }, false);
+    return _Result.ok({
+      ...result.data,
+      ...evidence,
+      'retrieved_at': retrievedAt.toIso8601String(),
+      'snapshot_sha256': captured.sha256,
+    });
   }
 
   Future<_Result> _api(

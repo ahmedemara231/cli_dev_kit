@@ -2553,7 +2553,7 @@ capabilities:
     requirement: Explicitly acquire authoritative host archive metadata with bounded transport, dated provenance,
       integrity evidence and offline cache replay.
     specification_section: 68
-    status: not_started
+    status: verified
   - id: C38.4
     requirement: Resolve relevant intervening Flutter and Dart official release guidance and classify each verified
       change and unresolved coverage gap.
@@ -2568,25 +2568,29 @@ capabilities:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
   - packages/flutter_devkit/lib/src/flutter_releases.dart
+  - packages/flutter_devkit/lib/src/flutter_archive_download.dart
   - packages/flutter_devkit/lib/src/cli.dart
   - packages/flutter_devkit/lib/src/maintenance.dart
   - packages/flutter_devkit/lib/src/security.dart
   commands:
   - upgrade releases
+  - upgrade fetch-archive
   - upgrade flutter --release-archive
   tests:
   - packages/flutter_devkit/test/flutter_releases_test.dart
+  - packages/flutter_devkit/test/flutter_archive_download_test.dart
   - packages/flutter_devkit/test/flutter_releases_cli_test.dart
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009a
+    source_revision: T-009b
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
+    - T-009b/Live metadata capture and offline replay
   limitations:
-  - The release catalog reads project-local Linux metadata. Downloaded archives, release notes, project
-    compatibility, and migration execution require separate verification.
+  - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
+    SDK binaries, project compatibility and migration execution require separate verification.
   - Flutter 3.44, 3.47 and 3.50 note references have dated or pinned provenance. Project applicability,
     full coverage, and execution remain pending.
   - Flutter 3.50 assessment locates parsed legacy design-library directives and observes direct package

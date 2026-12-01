@@ -72,6 +72,51 @@ void main() {
 
   tearDown(() => root.deleteSync(recursive: true));
 
+  test('replays captured bytes with a source, timestamp and checked hash', () {
+    final original = utf8.encode(
+      '${jsonEncode(_snapshot([_row('3.50.1', 'a', platform: 'macos')]))}\n',
+    );
+    final cache = FlutterReleaseCatalog.captureCache(
+      original,
+      platform: 'macos',
+      retrievedAt: DateTime.utc(2026, 12, 1, 3, 4, 5),
+    );
+    snapshot.writeAsStringSync(cache.content);
+    final report = inspect('3.50.1', '3.50.1', platform: 'macos');
+    final source = report['source'] as Map;
+    expect(source['authenticity'], 'recorded_local_cache');
+    expect(source['retrieved_at'], '2026-12-01T03:04:05.000Z');
+    expect(source['official_url'], '$_baseUrl/releases_macos.json');
+    expect(source['snapshot_sha256'], sha256.convert(original).toString());
+    expect(source['snapshot_sha256'], cache.sha256);
+    expect(snapshot.readAsStringSync(), cache.content);
+    expect(() => inspect('3.50.1', '3.50.1'), throwsFormatException);
+
+    final envelope = jsonDecode(cache.content) as Map<String, dynamic>;
+    for (final change in {
+      'schema_version': 2,
+      'snapshot_base64': base64.encode([0]),
+      'snapshot_sha256': '0' * 64,
+      'source_url': 'https://example.invalid/releases_macos.json',
+      'retrieved_at': '2026-02-30T00:00:00.000Z',
+    }.entries) {
+      save({...envelope, change.key: change.value});
+      expect(
+        () => inspect('3.50.1', '3.50.1', platform: 'macos'),
+        throwsFormatException,
+        reason: change.key,
+      );
+    }
+    expect(
+      () => FlutterReleaseCatalog.captureCache(
+        utf8.encode('{}'),
+        platform: 'macos',
+        retrievedAt: DateTime.utc(2026, 12, 1),
+      ),
+      throwsFormatException,
+    );
+  });
+
   test('sorts stable releases numerically and reports snapshot provenance', () {
     save(
       _snapshot(

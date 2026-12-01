@@ -13,17 +13,17 @@ Capability completion is **1/88 (1.14%)**. T-001na verified reviewed configurati
 | Requirement status | Registry entries |
 | --- | ---: |
 | Identified | 361 |
-| Implemented | 137 |
-| Verified | 137 |
+| Implemented | 138 |
+| Verified | 138 |
 | Implemented, verification outstanding | 0 |
 | Partially implemented | 5 |
-| Remaining | 224 |
-| Of remaining, recorded as not started | 219 |
+| Remaining | 223 |
+| Of remaining, recorded as not started | 218 |
 | Individually assigned blocked or live verification pending status | 0 |
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 156 actionable slices. Of these, 143 are completed within their documented scope and 13 remain queued at varying dependency readiness at varying dependency readiness. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 156 actionable slices. Of these, 144 are completed within their documented scope and 12 remain queued at varying dependency readiness. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -310,3 +310,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-003ad.** C06 is fully verified. Reviewed ADR lifecycle, links, conflict evidence and rejected-pattern approval gates against §§61 and 87, with the supported native publication behavior from CI at 2cfb617. The denominator stays at 357.
 
 **T-009a.** The C38 batch can inspect explicit Linux, macOS and Windows archive snapshots and use them in read-only SDK plans. Actual official data verified stable ranges, historical ambiguity and ARM64 gaps. Four tracked acceptance entries moved the denominator from 357 to 361, with one new verification.
+
+**T-009b.** The CLI acquires official host indexes on explicit request, records the original bytes and provenance, and replays verified digests offline. All three live index captures and their offline replays passed. C38.3 is verified and the requirement denominator stays at 361.

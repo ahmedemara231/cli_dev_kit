@@ -59,6 +59,21 @@ void main() {
             as Map<String, dynamic>;
       }
 
+      const fetch = ['upgrade', 'fetch-archive', 'linux', 'cache.json'];
+      final dryRun = await call([...fetch, '--dry-run'], 0);
+      expect(dryRun['dry_run'], isTrue);
+      expect(dryRun['archive_platform'], 'linux');
+      expect(
+        dryRun['official_url'],
+        'https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json',
+      );
+      await call(fetch, 5);
+      expect(File(p.join(fixture.path, 'cache.json')).existsSync(), isFalse);
+      for (final output in ['archive.json', '../escape.json', 'cache.dart']) {
+        await call([...fetch.take(3), output, '--dry-run'], 2);
+      }
+      await call(['upgrade', 'fetch-archive', 'other', 'out.json'], 2);
+
       const releases = [
         'upgrade',
         'releases',
