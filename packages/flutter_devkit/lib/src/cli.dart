@@ -65,6 +65,7 @@ Commands
   profile validate [ID VERSION]            Check the active or an installed profile
   profile import FILE                       Import a local versioned profile
   profile diff ID BEFORE AFTER              Compare two exact installed versions
+  profile use ID VERSION --dry-run          Preview explicit local profile selection
   make list | TYPE NAME [--var KEY=VALUE]   List or run local generators
                         [--journal]        Record evidence for a generated create
   generator list                            List available generator types
@@ -416,8 +417,7 @@ final class DevKitCli {
                 command[5] == '--snapshot' ||
             verb == 'config' && command.elementAtOrNull(1) == 'edit' ||
             verb == 'profile' &&
-                command.length > 1 &&
-                command[1] == 'import')) {
+                const {'import', 'use'}.contains(command.elementAtOrNull(1)))) {
       throw const FormatException(
         '--dry-run requires a supported write command.',
       );
@@ -1566,12 +1566,23 @@ final class DevKitCli {
     bool dryRun,
   ) async {
     const syntax =
-        'profile list | inspect [ID VERSION] | validate [ID VERSION] | import FILE | diff ID BEFORE AFTER';
+        'profile list | inspect [ID VERSION] | validate [ID VERSION] | import FILE | diff ID BEFORE AFTER | use ID VERSION --dry-run';
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
     final catalog = ProfileCatalog(project);
     if (arguments.first == 'diff') {
       _requireCount(arguments, 4, 'profile diff ID BEFORE AFTER');
       return _Result.ok(catalog.diff(arguments[1], arguments[2], arguments[3]));
+    }
+    if (arguments.first == 'use') {
+      _requireCount(arguments, 3, 'profile use ID VERSION --dry-run');
+      if (!dryRun) {
+        return _Result.error(
+          7,
+          'approval_required',
+          'Preview explicit profile selection with --dry-run.',
+        );
+      }
+      return _previewProfileSelection(project, arguments[1], arguments[2]);
     }
     if (arguments.first == 'validate') {
       if (arguments.length == 3) {
@@ -1625,6 +1636,40 @@ final class DevKitCli {
       default:
         throw const FormatException('Usage: devkit $syntax');
     }
+  }
+
+  _Result _previewProfileSelection(Project project, String id, String version) {
+    final active = project.configCandidate(configurationFile);
+    final before = _checkedCandidateConfiguration(project, active);
+    final candidate = {...active, 'profile': id, 'profile_version': version};
+    final after = _checkedCandidateConfiguration(project, candidate);
+    final unchanged =
+        active['profile'] == id && active['profile_version'] == version;
+    if (!unchanged &&
+        ConfigEditWriter.overlapsProtectedPaths(_protectedPaths(before))) {
+      throw const FormatException(
+        'Profile selection or its recovery storage overlaps a protected path.',
+      );
+    }
+
+    Map<String, Object?> summarize(Map<String, dynamic> config) => {
+      'id': config['profile'] ?? 'minimal',
+      'version': config['profile_version'],
+      'generators': GenerationService(project.root, config).types,
+      'rules': [
+        for (final rule in GuidanceService(project.root, config).listRules())
+          rule['id'],
+      ],
+      'protected_paths': _protectedPaths(config).toSet().toList()..sort(),
+    };
+
+    return _Result.ok({
+      'dry_run': true,
+      'status': unchanged ? 'unchanged' : 'proposed',
+      'path': configurationFile,
+      'before': summarize(before),
+      'after': summarize(after),
+    });
   }
 
   Map<String, List<String>> _initializationResources(Project project) {

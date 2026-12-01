@@ -455,19 +455,23 @@ final class ConfigEditWriter {
     }
   }
 
-  static void _checkProtections(List<String> protected) {
-    for (final path in protected) {
-      final key = path.toLowerCase();
-      if ([configurationFile, storagePath].any(
-        (target) =>
-            key == target ||
-            key.startsWith('$target/') ||
-            target.startsWith('$key/'),
-      )) {
-        throw const ConfigEditWriteFailure(
-          'Configuration edit or its private storage overlaps a protected path.',
+  /// Whether a replacement or its recovery storage overlaps protected scope.
+  static bool overlapsProtectedPaths(Iterable<String> protected) =>
+      protected.any((path) {
+        final key = path.toLowerCase();
+        return [configurationFile, storagePath].any(
+          (target) =>
+              key == target ||
+              key.startsWith('$target/') ||
+              target.startsWith('$key/'),
         );
-      }
+      });
+
+  static void _checkProtections(List<String> protected) {
+    if (overlapsProtectedPaths(protected)) {
+      throw const ConfigEditWriteFailure(
+        'Configuration edit or its private storage overlaps a protected path.',
+      );
     }
   }
 

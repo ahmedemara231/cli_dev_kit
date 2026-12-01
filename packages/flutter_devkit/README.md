@@ -81,7 +81,8 @@ readiness unverified.
 credential values redacted. Environment reference names stay visible.
 Use `profile diff ID BEFORE AFTER` to see which fields, generators and rules
 changed between exact local versions. The comparison leaves the active profile
-and project files intact.
+and project files intact. Use `profile use ID VERSION --dry-run` to preview
+that exact pin and the effective generator, rule and protection changes.
 
 Initialization can observe explicit local Pub workspace members and bounded
 `prefix/*` declarations. This evidence does not select a workspace root or

@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-002l, C02.1 (phase 1).** Preview explicit local profile selection. Reuse validated exact versions, effective settings and write protections. Verify proposed pins and unchanged project files.
+1. **T-002m, C02.1 (phase 1).** Bind candidate profile pin bytes to explicit digests, preserve existing configuration values and verify guarded application and private backup.
 2. Check the newer initialization matrix against the source revision of each checkpoint.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).

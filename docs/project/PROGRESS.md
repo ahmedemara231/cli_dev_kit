@@ -12,9 +12,9 @@ Capability completion is **0/88 (0%)**. T-001na verified reviewed configuration 
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 347 |
-| Implemented | 124 |
-| Verified | 124 |
+| Identified | 348 |
+| Implemented | 125 |
+| Verified | 125 |
 | Implemented, verification outstanding | 0 |
 | Partially implemented | 5 |
 | Remaining | 223 |
@@ -23,7 +23,7 @@ Capability completion is **0/88 (0%)**. T-001na verified reviewed configuration 
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 132 actionable slices. Of these, 131 are completed within their documented scope and one is queued. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 133 actionable slices. Of these, 132 are completed within their documented scope and one is queued. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -286,3 +286,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-001w.** Linux terminal verification exercised actual Ctrl+C with empty and pending input. Both produced shell status 130 and no configuration. Explicit Enter still created configuration. The path uses the host terminal’s normal signal delivery; native macOS and Windows terminal control tests remain open.
 
 **T-002k.** `profile diff ID BEFORE AFTER` compares two independently validated local installed versions. It reports changed fields and named generator and rule deltas. Equivalent object mappings compare independently of field order. Active configuration and manifest bodies remain outside the diff.
+
+**T-002l.** `profile use ID VERSION --dry-run` previews an exact local pin and compares effective generators, rules and project protections. Existing protected configuration or recovery storage blocks a changed proposal. Direct profile selection apply remains open.

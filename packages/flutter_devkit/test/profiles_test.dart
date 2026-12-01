@@ -143,6 +143,71 @@ void main() {
     );
   });
 
+  test(
+    'previews an exact profile pin and its effective settings without writing',
+    () async {
+      install(_manifest);
+      const initial = '''
+schema_version: 1
+profile: minimal
+protected_paths: [lib/project]
+unknown: keep_this_project_field
+''';
+      final config = write(configurationFile, initial);
+      final app = write('lib/project/existing.dart', 'class Existing {}');
+      Future<Map> run(List<String> arguments, int expected) async {
+        final output = StringBuffer();
+        final errors = StringBuffer();
+        final code = await DevKitCli(stdout: output, stderr: errors).run([
+          '--project',
+          project.path,
+          '--json',
+          'profile',
+          'use',
+          ...arguments,
+        ]);
+        expect(code, expected, reason: '$output\n$errors');
+        return jsonDecode(output.toString()) as Map;
+      }
+
+      final preview =
+          (await run(['app', '1.2.3', '--dry-run'], 0))['data'] as Map;
+      expect(preview['status'], 'proposed');
+      expect(preview['dry_run'], isTrue);
+      expect(preview['path'], configurationFile);
+      expect(preview['before']['id'], 'minimal');
+      expect(preview['before']['protected_paths'], ['lib/project']);
+      expect(preview['after'], {
+        'id': 'app',
+        'version': '1.2.3',
+        'generators': ['inherited', 'receipt'],
+        'rules': ['REVIEW', 'PROFILE_ONLY'],
+        'protected_paths': ['lib/project', 'lib/shared'],
+      });
+      expect((await run(['app', '1.2.3'], 7))['status'], 'approval_required');
+      expect(
+        (await run(['app', '1.2.99', '--dry-run'], 2))['status'],
+        'invalid_input',
+      );
+      expect(config.readAsStringSync(), initial);
+      expect(app.readAsStringSync(), 'class Existing {}');
+
+      config.writeAsStringSync(initial.replaceFirst('lib/project', '.devkit'));
+      final protected = config.readAsStringSync();
+      final blocked = await run(['app', '1.2.3', '--dry-run'], 2);
+      expect(blocked['message'], contains('protected path'));
+      expect(config.readAsStringSync(), protected);
+
+      config.writeAsStringSync(
+        'schema_version: 1\nprofile: app\nprofile_version: 1.2.3\n',
+      );
+      final same = (await run(['app', '1.2.3', '--dry-run'], 0))['data'] as Map;
+      expect(same['status'], 'unchanged');
+      expect(same['before'], same['after']);
+      expect(app.readAsStringSync(), 'class Existing {}');
+    },
+  );
+
   test('leaves unpinned inline config alone even for an installed profile', () {
     install(_manifest);
     final inline = <String, dynamic>{
