@@ -105,3 +105,4 @@
 - T-005ak previews an incremental dependency graph with per-unit provenance.
 - T-005al saves eligible incremental dependency graphs and supports exact historical inspection.
 - T-005am binds opt-in graph captures to exact source baselines.
+- T-005an verifies a saved graph against a candidate next source baseline.

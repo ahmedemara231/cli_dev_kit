@@ -173,11 +173,15 @@ class State { int count = 0; }
       git(['commit', '-qm', 'Change state and retire unrelated library']);
       final head = git(['rev-parse', 'HEAD']);
       await cli(['index', 'refresh', 'base', '--snapshot', 'refresh']);
+      await cli(['index', '--snapshot', 'next', '--include-git']);
+      const refreshPath = '.devkit/registry/index-refresh/refresh.json';
+      const nextPath = '.devkit/registry/index/next.json';
       final records = {
         for (final path in [
           '.devkit/registry/index/base.json',
           graphRecord,
-          '.devkit/registry/index-refresh/refresh.json',
+          refreshPath,
+          nextPath,
         ])
           path: file(path).readAsBytesSync(),
       };
@@ -381,6 +385,67 @@ class State { int count = 0; }
       const brokenMarker = 'unshared_historical_current_config';
       config.writeAsStringSync('profile: [$brokenMarker\n');
       expect(await cli(inspectCommand, hiddenMarker: brokenMarker), historical);
+
+      List<String> compareBaseline(String id) => [
+        ...inspectCommand,
+        '--check-baseline',
+        id,
+      ];
+      final matched = await cli(
+        compareBaseline('next'),
+        hiddenMarker: brokenMarker,
+      );
+      final comparison = matched.remove('baseline_comparison') as Map;
+      expect(matched, historical);
+      expect(comparison['status'], 'compatible');
+      expect(comparison['blocked_reasons'], isEmpty);
+      const deltaFields = [
+        'missing_paths',
+        'unexpected_paths',
+        'changed_paths',
+      ];
+      for (final field in deltaFields) {
+        expect(comparison[field], isEmpty, reason: field);
+      }
+      final candidate = comparison['candidate'] as Map;
+      expect(candidate['id'], 'next');
+      expect(
+        candidate['sha256'],
+        sha256.convert(records[nextPath]!).toString(),
+      );
+      expect(candidate['git'], {'status': 'clean', 'head': head});
+
+      final old = await cli(compareBaseline('base'), exitCode: 4);
+      expect(old['graph'], historical['graph']);
+      final wrongHead = old['baseline_comparison'] as Map;
+      expect(wrongHead['status'], 'incompatible');
+      expect(
+        wrongHead['blocked_reasons'],
+        contains('baseline_revision_mismatch'),
+      );
+      for (final field in deltaFields) {
+        expect(wrongHead, isNot(contains(field)));
+      }
+
+      final refreshFile = file(refreshPath);
+      final refreshBytes = records[refreshPath]!;
+      refreshFile.writeAsBytesSync([...refreshBytes, 10]);
+      try {
+        final replaced = await cli(compareBaseline('next'), exitCode: 4);
+        expect(replaced['graph'], historical['graph']);
+        final invalid = replaced['baseline_comparison'] as Map;
+        expect(invalid['status'], 'unavailable');
+        expect(
+          invalid['blocked_reasons'],
+          contains('source_refresh_digest_mismatch'),
+        );
+        for (final field in deltaFields) {
+          expect(invalid, isNot(contains(field)));
+        }
+      } finally {
+        refreshFile.writeAsBytesSync(refreshBytes);
+      }
+
       config.writeAsStringSync(baseConfig);
       git(['checkout', '--detach', '-q', head]);
 

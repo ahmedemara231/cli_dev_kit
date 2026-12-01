@@ -98,6 +98,8 @@ the graph, with per-unit provenance for carried and currently resolved entries.
 Use `--snapshot ID` to save an eligible result, or use `--dry-run` with
 that option to preview its digest. Read a saved result with
 `index inspect-resolved-refresh ID`.
+Add `--check-baseline BASE` to check whether a recorded source baseline
+matches the graph’s captured source refresh for a subsequent cycle.
 
 Use `index --rebuild --snapshot ID --source-baseline BASE` to link a new
 resolved graph to a complete source baseline at the same clean Git revision.

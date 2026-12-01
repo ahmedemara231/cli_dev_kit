@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005an, C13.30 (phase 4).** Verify an explicit saved resolved refresh against its referenced source refresh and a candidate source baseline for the next cycle. Check exact refresh digest, clean target revision, roots, complete graph membership and source fingerprints. Keep exact historical reads independent of current configuration and source.
+1. **T-005ao, C13.31 (phase 4).** Accept an explicit compatible saved incremental graph as the base for the next resolved refresh plan. Verify its linked source refresh digest and equivalence to the new plan’s exact source baseline. Retain known affected library candidates, source and graph provenance, legacy core capture behavior and live-source independence.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

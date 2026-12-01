@@ -6,6 +6,7 @@ import 'project.dart';
 import 'snapshot_reader.dart';
 import 'source_baseline_reference.dart';
 import 'source_fingerprints.dart';
+import 'source_snapshots.dart';
 
 typedef _Row = Map<String, Object?>;
 
@@ -82,6 +83,122 @@ final class ResolvedGraphSnapshots {
       ],
     };
   }
+
+  /// Checks a saved graph against a candidate baseline for another refresh.
+  Map<String, Object?> compareBaseline(String id, String baselineId) {
+    final recorded = inspect(id);
+    final reference = _row(recorded['refresh']);
+    final snapshots = SourceSnapshots(project);
+    final refresh = _readEvidence(
+      () => snapshots.inspectRefresh(reference['id'] as String),
+    );
+    final baseline = _readEvidence(() => snapshots.inspect(baselineId));
+    final candidate = baseline?['snapshot'] as _Row?;
+    final candidateGit = candidate?['git'] as _Row?;
+    final compared = <String, Object?>{
+      'status': refresh == null || baseline == null
+          ? 'unavailable'
+          : 'incompatible',
+      if (candidate != null) 'candidate': candidate,
+      'limitations': [
+        'The comparison uses saved source fingerprints, graph membership and Git provenance.',
+        'Live source, current configuration and analyzer inputs have separate verification requirements.',
+      ],
+    };
+    final reasons = [
+      if (refresh == null) 'source_refresh_unavailable',
+      if (baseline == null) 'candidate_baseline_unavailable',
+    ];
+    Map<String, Object?> result() => {
+      ...recorded,
+      'status': compared['status'] == 'compatible' ? 'available' : 'partial',
+      'baseline_comparison': {...compared, 'blocked_reasons': reasons},
+    };
+    if (refresh == null || baseline == null) return result();
+
+    final observedReference = _row(refresh['refresh']);
+    if (observedReference['sha256'] != reference['sha256']) {
+      compared['status'] = 'unavailable';
+      reasons.add('source_refresh_digest_mismatch');
+    }
+    final recordedBase = _row(recorded['base_snapshot']);
+    final refreshBase = _row(refresh['base_snapshot']);
+    if (refresh['head'] != recorded['head'] ||
+        !_sameRoots(refresh['roots'], recorded['roots']) ||
+        recordedBase.entries.any(
+          (entry) => refreshBase[entry.key] != entry.value,
+        )) {
+      reasons.add('source_refresh_reference_mismatch');
+    }
+    if (candidateGit?['status'] != 'clean' ||
+        candidateGit?['head'] != recorded['head']) {
+      reasons.add('baseline_revision_mismatch');
+    }
+    if (!_sameRoots(baseline['roots'], recorded['roots'])) {
+      reasons.add('baseline_scope_mismatch');
+    }
+    if (!const {'clean', 'available'}.contains(baseline['status'])) {
+      reasons.add('baseline_fingerprints_incomplete');
+    }
+    if (reasons.isNotEmpty) return result();
+
+    final expected = _fingerprints(refresh);
+    final actual = _fingerprints(baseline);
+    final graphSources = {
+      for (final unit in _rows(recorded['unit_evidence']))
+        unit['source'] as String,
+    };
+    if (graphSources.length != expected.length ||
+        !graphSources.containsAll(expected.keys)) {
+      reasons.add('saved_graph_membership_mismatch');
+      return result();
+    }
+    final missing = [
+      for (final path in expected.keys)
+        if (!actual.containsKey(path)) path,
+    ];
+    final unexpected = [
+      for (final path in actual.keys)
+        if (!expected.containsKey(path)) path,
+    ];
+    final changed = [
+      for (final path in actual.keys)
+        if (expected.containsKey(path) && actual[path] != expected[path]) path,
+    ];
+    if (missing.isNotEmpty || unexpected.isNotEmpty) {
+      reasons.add('baseline_membership_mismatch');
+    }
+    if (changed.isNotEmpty) reasons.add('baseline_fingerprint_mismatch');
+    compared.addAll({
+      if (reasons.isEmpty) 'status': 'compatible',
+      'missing_paths': missing,
+      'unexpected_paths': unexpected,
+      'changed_paths': changed,
+    });
+    return result();
+  }
+
+  static _Row? _readEvidence(_Row Function() load) {
+    try {
+      return load();
+    } on FormatException {
+      return null;
+    } on StackOverflowError {
+      return null;
+    }
+  }
+
+  static bool _sameRoots(Object? left, Object? right) {
+    final roots = _strings(left);
+    final other = _strings(right);
+    return roots.length == other.length &&
+        roots.indexed.every((entry) => entry.$2 == other[entry.$1]);
+  }
+
+  static Map<String, (String, int)> _fingerprints(_Row report) => {
+    for (final path in _rows(report['paths']))
+      path['path'] as String: (path['sha256'] as String, path['bytes'] as int),
+  };
 
   static String _path(String id) {
     if (!_identifier.hasMatch(id)) {

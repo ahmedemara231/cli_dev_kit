@@ -1,8 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_devkit/src/project.dart';
 import 'package:flutter_devkit/src/resolved_graph_snapshots.dart';
+import 'package:flutter_devkit/src/source_fingerprints.dart';
+import 'package:flutter_devkit/src/source_snapshots.dart';
 import 'package:test/test.dart';
 
 typedef _Row = Map<String, Object?>;
@@ -56,6 +59,81 @@ void main() {
     project = Project.find(path: root.path);
     snapshots = ResolvedGraphSnapshots(project);
     addTearDown(() => root.deleteSync(recursive: true));
+  });
+
+  test('compares distinct path membership and content mismatches', () async {
+    const absent = 'lib/core/absent.dart';
+    const unexpected = 'lib/core/unexpected.dart';
+    final head = '2' * 40;
+    final sources = SourceSnapshots(project);
+    File save(String path, String contents) => File(project.resolve(path))
+      ..createSync(recursive: true)
+      ..writeAsStringSync(contents);
+    void saveRecord(Map<String, String> record) {
+      final entry = record.entries.single;
+      save(entry.key, entry.value);
+    }
+
+    save(source, 'class Edited {}\n');
+    save(unexpected, 'class Unexpected {}\n');
+    saveRecord(
+      sources.create(
+        'candidate',
+        await SourceFingerprints(project).initial(['lib/core']),
+        git: {'status': 'clean', 'head': head},
+      ),
+    );
+    final report = preview(
+      units: [
+        unit(library),
+        {
+          ...unit('package:fixture/core/absent.dart'),
+          'source': absent,
+          'evidence': 'carried',
+        },
+      ],
+    );
+    final plan = report['plan'] as _Row;
+    final refresh = sources.createRefresh('refresh', {
+      'status': 'available',
+      'comparison': <String, Object?>{
+        'snapshot': plan['base_snapshot'],
+        'change_set': <String, Object?>{'base': baseline, 'head': head},
+        'current_roots': ['lib/core'],
+      },
+      'proposed_paths': [
+        {'path': absent, 'sha256': 'b' * 64, 'bytes': 5, 'evidence': 'carried'},
+        {
+          'path': source,
+          'sha256': 'c' * 64,
+          'bytes': 7,
+          'evidence': 'observed',
+        },
+      ],
+    });
+    saveRecord(refresh);
+    plan['refresh'] = {
+      'id': 'refresh',
+      'schema_version': 1,
+      'sha256': sha256.convert(utf8.encode(refresh.values.single)).toString(),
+    };
+    saveRecord(snapshots.create('saved', report));
+
+    final inspected = snapshots.compareBaseline('saved', 'candidate');
+    expect(inspected['status'], 'partial');
+    final differences = inspected['baseline_comparison'] as Map;
+    expect(differences['status'], 'incompatible');
+    expect(differences['blocked_reasons'], [
+      'baseline_membership_mismatch',
+      'baseline_fingerprint_mismatch',
+    ]);
+    expect(differences['missing_paths'], [absent]);
+    expect(differences['unexpected_paths'], [unexpected]);
+    expect(differences['changed_paths'], [source]);
+    expect(
+      snapshots.compareBaseline('saved', 'missing')['baseline_comparison'],
+      containsPair('blocked_reasons', ['candidate_baseline_unavailable']),
+    );
   });
 
   test('prepares exact graph bytes and normalizes recorded identities', () {

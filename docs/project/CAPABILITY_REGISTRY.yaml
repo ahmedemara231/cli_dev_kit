@@ -969,6 +969,11 @@ capabilities:
     requirement: Verify a saved incremental graph against its exact source refresh and a candidate
       source baseline to establish evidence for a subsequent refresh cycle.
     specification_section: 25
+    status: verified
+  - id: C13.31
+    requirement: Use an explicitly selected compatible saved incremental graph as the base for
+      planning the next resolved refresh, preserving exact independent record provenance.
+    specification_section: 25
     status: not_started
   acceptance_criteria:
   - Incrementally index resolved project entities with staleness, provenance and query support.
@@ -1005,7 +1010,7 @@ capabilities:
   - index inspect-refresh ID
   - index plan-resolved-refresh REFRESH_ID GRAPH_ID
   - index reanalyze REFRESH_ID GRAPH_ID [--preview-graph | --snapshot ID]
-  - index inspect-resolved-refresh ID
+  - index inspect-resolved-refresh ID [--check-baseline BASE]
   - inspect project
   - inspect feature NAME_OR_SCOPE/NAME
   - inspect symbol NAME_OR_ID
@@ -1057,7 +1062,8 @@ capabilities:
     - T-005ak/Incremental dependency graph preview
     - T-005al/Persisted incremental dependency graph
     - T-005am/Exact source baseline graph binding
-    source_revision: T-005am
+    - T-005an/Next source baseline compatibility
+    source_revision: T-005an
   limitations:
   - Graph snapshots cover configured resolved units and observed local Git state. Incremental invalidation,
     tooling-input freshness and application-wide project entity queries remain open.
@@ -1069,7 +1075,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Incrementally index resolved project entities with staleness, provenance and query support.
-  next_action: Verify saved incremental graph compatibility with an exact next source baseline.
+  next_action: Plan a subsequent resolved refresh using an explicit compatible saved graph.
 - id: C14
   name: Smart Context
   specification_refs:

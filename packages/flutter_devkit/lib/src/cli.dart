@@ -110,7 +110,8 @@ Commands
                                            Plan scoped reanalysis from saved evidence
   index reanalyze REFRESH_ID GRAPH_ID [--preview-graph | --snapshot ID]
                                            Analyze affected sources and preview or save their graph
-  index inspect-resolved-refresh ID        Read a saved incremental graph
+  index inspect-resolved-refresh ID [--check-baseline BASE]
+                                           Read a saved graph and optionally check baseline compatibility
   core find SYMBOL                          Find contracts by exact symbol name
   core index ID [--include-graph]            Save a core snapshot with optional graph evidence
   core snapshots | diff OLD NEW [--include-graph]
@@ -927,6 +928,17 @@ final class DevKitCli {
         );
       case ['inspect-resolved-refresh', final id]:
         return _indexResult(ResolvedGraphSnapshots(project).inspect(id));
+      case [
+        'inspect-resolved-refresh',
+        final id,
+        '--check-baseline',
+        final base,
+      ]:
+        return _indexResult(
+          ResolvedGraphSnapshots(project).compareBaseline(id, base),
+          partialMessage:
+              'The saved graph and candidate baseline need matching evidence.',
+        );
       case ['reanalyze', final refresh, final graph, '--snapshot', final id]:
         return _saveResolvedRefresh(project, refresh, graph, id, dryRun);
       case ['reanalyze', final refresh, final graph] ||
@@ -1018,7 +1030,7 @@ final class DevKitCli {
         );
       default:
         throw const FormatException(
-          'Usage: devkit index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed] | --rebuild [--snapshot ID [--source-baseline BASE]] | refresh BASE [--snapshot ID] | inspect-refresh ID | plan-resolved-refresh REFRESH_ID GRAPH_ID | reanalyze REFRESH_ID GRAPH_ID [--preview-graph | --snapshot ID] | inspect-resolved-refresh ID',
+          'Usage: devkit index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed] | --rebuild [--snapshot ID [--source-baseline BASE]] | refresh BASE [--snapshot ID] | inspect-refresh ID | plan-resolved-refresh REFRESH_ID GRAPH_ID | reanalyze REFRESH_ID GRAPH_ID [--preview-graph | --snapshot ID] | inspect-resolved-refresh ID [--check-baseline BASE]',
         );
     }
   }
