@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-001w, C01.9 (phase 1).** Handle terminal interruption while awaiting an init selection. Verify exit 130, no write and restoration of default signal behavior after the prompt.
+1. **T-002k, C02 (phase 1).** Implement read-only diff for exact installed profile versions. Compare validated fields and named generators and rules without exposing contents or changing active configuration.
 2. Check the newer initialization matrix against the source revision of each checkpoint.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).

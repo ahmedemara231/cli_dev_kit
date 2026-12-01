@@ -19,6 +19,8 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 | T-011 | C27, C49, C51–C53, T-006 | Compatible shared services, supported extensions and local/Git distribution. | Planned |
 | T-012 | §90–§99, T-004 through T-011 | Test scenario matrix, cross-platform CI, activation outside checkout, distribution review and per-ID reconciliation. | Planned |
 
+| T-002k | C02, §11, T-002a | Compare two exact installed versions of one local profile. Use its validated manifests, report field and named generator and rule deltas without content, and preserve active configuration. | Queued |
+
 | T-002a | C02, T-001 | Validate active and exact installed profiles using the existing catalog. | Local verified |
 
 | T-004a | C16, T-001 | Respect operation override and local-reference semantics in API contract diffing. | Local verified |
@@ -235,7 +237,7 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-001q | C01, §10, T-001g | Observe explicit local Pub workspace member manifests during init using bounded, project-scoped reads. Verify advisory output, unsupported declarations and unchanged writes. | Local verified |
 
-| T-001w | C01.9, §§9 and 89, T-001j | Treat terminal interrupt during the init prompt as explicit cancellation. Verify exit 130, no configuration write, and restored signal subscription after exit. | Queued |
+| T-001w | C01.9, §§9 and 89, T-001j | Treat terminal interrupt during the init prompt as explicit cancellation. Verify shell exit 130 and no configuration write with a real terminal interrupt. Preserve the host terminal’s normal signal handling. | Linux native verified |
 
 | T-001v | C01.2, §10, T-001g | Share strict platform-directory observations between init and doctor. Verify linked targets and wrong entry types do not become platform evidence. | Local verified |
 

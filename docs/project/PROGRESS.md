@@ -23,7 +23,7 @@ Capability completion is **0/88 (0%)**. T-001na verified reviewed configuration 
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 130 actionable slices. Of these, 129 are completed within their documented scope and one is queued. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 131 actionable slices. Of these, 130 are completed within their documented scope and one is queued. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -282,3 +282,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-001u.** Init shows bounded available exact local profile identities through the existing catalog validation. Invalid records yield partial evidence without their contents or changes to the explicit profile choice.
 
 **T-001v.** Doctor and init share the same strict observation of actual local platform directories. Linked targets and files with a platform name are omitted.
+
+**T-001w.** Linux terminal verification exercised actual Ctrl+C with empty and pending input. Both produced shell status 130 and no configuration. Explicit Enter still created configuration. The path uses the host terminal’s normal signal delivery; native macOS and Windows terminal control tests remain open.
