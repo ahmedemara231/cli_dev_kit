@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-001k, C01.10 (phase 1).** Release CLI-owned subprocess pipes on Git timeout, retaining the existing unavailable diagnostics. Verify normal Git evidence, a child retaining inherited output handles, and prompt exit of an isolated process.
+1. **T-001l, C01.11 (phase 1).** Reuse active configuration validation for an explicitly selected local candidate with `config validate --file PATH`. Check schema and effective profiles and rules. Verify redacted invalid or unsafe paths, active config independence and no writes. This prepares the validation step for config editing.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

@@ -671,16 +671,20 @@ final class MaintenanceService {
       },
     );
     final stdout = BytesBuilder(copy: false);
+    final output = process.stdout.listen(stdout.add);
+    final errors = process.stderr.listen((_) {});
+    process.stdin.close().ignore();
     try {
       await Future.wait<void>([
-        process.stdout.forEach(stdout.add),
-        process.stderr.drain<void>(),
+        output.asFuture<void>(),
+        errors.asFuture<void>(),
         process.exitCode.then<void>((_) {}),
       ]).timeout(timeout);
     } on TimeoutException {
       process.kill(
         Platform.isWindows ? ProcessSignal.sigterm : ProcessSignal.sigkill,
       );
+      await Future.wait<void>([output.cancel(), errors.cancel()]);
       rethrow;
     }
     return (code: await process.exitCode, stdout: stdout.takeBytes());
