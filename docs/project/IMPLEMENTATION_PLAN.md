@@ -235,7 +235,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-001q | C01, §10, T-001g | Observe explicit local Pub workspace member manifests during init using bounded, project-scoped reads. Verify advisory output, unsupported declarations and unchanged writes. | Local verified |
 
-| T-001s | C01.2, §10, T-001g | Observe existing built-in skill, managed rule, API contract, design and localization locations without loading their contents. Verify scoped paths, link refusal and unchanged initialization choices. | Queued |
+| T-001t | C01.2, §10, T-001g | Observe a valid local Dart SDK constraint against the running Dart SDK before init, without executing launchers or selecting tooling. Verify allowed, mismatched and unavailable evidence. | Queued |
+
+| T-001s | C01.2, §10, T-001g | Observe existing built-in skill, managed rule, API contract, design and localization locations without loading their contents. Verify scoped paths, link refusal and unchanged initialization choices. | Local verified |
 
 | T-001r | C01, §10, T-001q | Expand a bounded immediate-child Pub workspace wildcard below a literal in-project ancestor. Verify deterministic member order, excluded links, caps and unchanged init selections. | Local verified |
 

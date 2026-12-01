@@ -83,6 +83,59 @@ void main() {
     },
   );
 
+  test(
+    'observes local resource locations without parsing or adopting them',
+    () async {
+      for (final path in [
+        'skills',
+        '.devkit/skills',
+        '.devkit/skill-versions',
+        '.devkit/rule-versions',
+        '.devkit/contracts',
+        '.devkit/design',
+        'lib/l10n',
+      ]) {
+        directory(path);
+      }
+      final l10n = File(p.join(root.path, 'l10n.yaml'))
+        ..writeAsStringSync('invalid: [fixture');
+      final result = await run(['init', '--json']);
+      expect(result.code, 0, reason: result.errors);
+      final data = (jsonDecode(result.output) as Map)['data'] as Map;
+      expect((data['discovery'] as Map)['resource_locations'], {
+        'skills': ['skills', '.devkit/skills', '.devkit/skill-versions'],
+        'rules': ['.devkit/rule-versions'],
+        'api_contracts': ['.devkit/contracts'],
+        'design': ['.devkit/design'],
+        'localization': ['l10n.yaml', 'lib/l10n'],
+      });
+      final config = Project.find(path: root.path).config();
+      expect(config, {
+        'schema_version': 1,
+        'profile': 'minimal',
+        'infrastructure_roots': [],
+        'protected_paths': [],
+      });
+      expect(l10n.readAsStringSync(), 'invalid: [fixture');
+    },
+  );
+
+  test('omits linked resources and paths with the wrong entry type', () async {
+    final outside = Directory.systemTemp.createTempSync('devkit init outside ');
+    addTearDown(() => outside.deleteSync(recursive: true));
+    Directory(p.join(outside.path, 'contracts')).createSync();
+    Link(p.join(root.path, '.devkit')).createSync(outside.path);
+    directory('lib');
+    Link(p.join(root.path, 'lib', 'l10n')).createSync(outside.path);
+    directory('l10n.yaml');
+    File(p.join(root.path, 'skills')).writeAsStringSync('regular file');
+    final result = await run(['init', '--dry-run', '--json']);
+    expect(result.code, 0, reason: result.errors);
+    final data = (jsonDecode(result.output) as Map)['data'] as Map;
+    expect(data['discovery'], isNot(contains('resource_locations')));
+    expect(File(p.join(root.path, configurationFile)).existsSync(), isFalse);
+  }, skip: Platform.isWindows);
+
   test('skips confirmation for JSON and dry runs', () async {
     const manifest = '''
 name: fixture_app

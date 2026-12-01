@@ -81,7 +81,8 @@ readiness unverified.
 credential values redacted. Environment reference names stay visible.
 Initialization can observe explicit local Pub workspace members and bounded
 `prefix/*` declarations. This evidence does not select a workspace root or
-alter the generated configuration.
+alter the generated configuration. It also reports existing local skill, rule,
+API contract, design and localization locations without reading their contents.
 
 Slow asynchronous commands report activity on terminal stderr. JSON, quiet and
 non-interactive invocations omit these updates.

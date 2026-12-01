@@ -16,7 +16,8 @@ final class RuleCatalog {
 
   final Project project;
 
-  static const _directory = '.devkit/rule-versions';
+  static const storageDirectory = '.devkit/rule-versions';
+  static const _directory = storageDirectory;
   static final _recordName = RegExp(r'^[a-f0-9]{64}\.yaml$');
   static const _fields = [
     'id',

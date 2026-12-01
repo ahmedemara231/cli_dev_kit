@@ -12,7 +12,8 @@ import 'security.dart';
 final class ContractCatalog {
   ContractCatalog(this._project);
 
-  static const _directory = '.devkit/contracts';
+  static const storageDirectory = '.devkit/contracts';
+  static const _directory = storageDirectory;
   static final _validId = RegExp(r'^[a-z][a-z0-9_]*$');
 
   final Project _project;

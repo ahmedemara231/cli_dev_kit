@@ -208,3 +208,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C01.14 | §§9, 89 | T-001o adds terminal stderr activity for slow asynchronous dispatch and verifies clean JSON, noninteractive, quiet, prompt and redirected streams in Linux. |
 | C01.15 | §§9, 88 | T-001p distinguishes missing approval from malformed, incomplete or stale review evidence and verifies no writes. |
 | C01.16 | §10 | T-001q reports bounded explicit workspace member manifests and the selected package’s resolution declaration. T-001r verifies bounded immediate-child patterns. Other patterns and ancestor lookup remain open. |
+| C01.17 | §10 | T-001s observes fixed resource locations using scoped entry types, with no manifest loading or configuration adoption. |

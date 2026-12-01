@@ -1622,6 +1622,44 @@ final class DevKitCli {
     }
   }
 
+  Map<String, List<String>> _initializationResources(Project project) {
+    const directory = FileSystemEntityType.directory;
+    final locations = {
+      'skills': [
+        for (final path in GuidanceService.discoveryDirectories)
+          (path, directory),
+      ],
+      'rules': [(RuleCatalog.storageDirectory, directory)],
+      'api_contracts': [(ContractCatalog.storageDirectory, directory)],
+      'design': [('.devkit/design', directory)],
+      'localization': [
+        ('l10n.yaml', FileSystemEntityType.file),
+        ('lib/l10n', directory),
+      ],
+    };
+    final resources = <String, List<String>>{};
+    for (final category in locations.entries) {
+      final observed = <String>[];
+      for (final (path, type) in category.value) {
+        try {
+          if (FileSystemEntity.typeSync(
+                project.resolve(path),
+                followLinks: false,
+              ) ==
+              type) {
+            observed.add(path);
+          }
+        } on FormatException {
+          // Linked and otherwise unsafe locations do not count as evidence.
+        } on FileSystemException {
+          // Discovery is advisory and must not block explicit initialization.
+        }
+      }
+      if (observed.isNotEmpty) resources[category.key] = observed;
+    }
+    return resources;
+  }
+
   Future<_Result> _init(
     Project project,
     List<String> arguments,
@@ -1646,9 +1684,11 @@ final class DevKitCli {
     final changes = CreateFiles(project);
     final dryRun = options.flag('dry-run');
     final sdk = MaintenanceService(project).flutterSdkEvidence();
+    final resources = _initializationResources(project);
     final discovery = {
       ...await project.initializationEvidence(),
       'flutter_sdk': sdk,
+      if (resources.isNotEmpty) 'resource_locations': resources,
     };
     final stream = input;
     if (roots.isEmpty &&
@@ -1685,6 +1725,14 @@ final class DevKitCli {
         stderr.writeln('Flutter SDK cache reports $version');
       } else {
         stderr.writeln('Flutter SDK version evidence is unavailable.');
+      }
+      if (resources.isNotEmpty) {
+        stderr.writeln('Existing project resource locations');
+        for (final paths in resources.values) {
+          for (final path in paths) {
+            stderr.writeln('  $path');
+          }
+        }
       }
       if (candidates.isNotEmpty) {
         stderr.writeln('Possible infrastructure directories');

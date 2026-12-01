@@ -25,6 +25,7 @@ class GuidanceService {
   final Map<String, dynamic> config;
 
   static const _defaultSkillRoots = ['skills', '.devkit/skills'];
+  static const discoveryDirectories = [..._defaultSkillRoots, _managedStorage];
 
   /// Discovers SKILL.md files directly inside skills/ and .devkit/skills/ or
   /// one child directory below them. The project can supply exact project-
