@@ -2645,6 +2645,11 @@ capabilities:
       Flutter release, match archive revisions and attach verified sources to detected Apple targets.
     specification_section: 68
     status: verified
+  - id: C38.15
+    requirement: Capture exact CocoaPods requirements and recommendations in the reviewed Flutter range,
+      attach matching target evidence and report present, absent or unavailable Podfile declarations.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2655,6 +2660,7 @@ capabilities:
   - packages/flutter_devkit/lib/src/sdk_guidance_capture.dart
   - packages/flutter_devkit/lib/src/android_release_guidance.dart
   - packages/flutter_devkit/lib/src/xcode_release_guidance.dart
+  - packages/flutter_devkit/lib/src/cocoapods_release_guidance.dart
   - packages/flutter_devkit/lib/src/package_release_guidance.dart
   - packages/flutter_devkit/lib/src/android_upgrade_assessment.dart
   - packages/flutter_devkit/lib/src/sdk_changelog_sections.dart
@@ -2682,7 +2688,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009e5
+    source_revision: T-009e6
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2697,6 +2703,7 @@ capabilities:
     - T-009e3/Official Flutter 3.50 migration guides
     - T-009e4/Exact Flutter 3.47.8 supplemental changelog
     - T-009e5/Exact Xcode guidance and Apple target planning
+    - T-009e6/Exact CocoaPods guidance and declaration evidence
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2711,7 +2718,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Capture revision-pinned CocoaPods policy for the reviewed exact Flutter range under T-009e6.
+  next_action: Reconcile remaining applicable dependency and native source gaps for the combined T-009e gate.
 - id: C39
   name: Code Modernization
   specification_refs:

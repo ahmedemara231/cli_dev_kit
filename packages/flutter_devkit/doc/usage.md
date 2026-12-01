@@ -261,6 +261,8 @@ Use `devkit upgrade fetch-guidance flutter-android 3.50.1 android-3.50.1.json` t
 
 Use `devkit upgrade fetch-guidance flutter-xcode 3.50.1 xcode-3.50.1.json` for reviewed required and recommended Xcode versions. Select the capture with `--guidance`. Exact matching Flutter archive revisions bind the policy to the range. Plans include the selected target policy for detected Apple targets and leave installed Xcode, Apple SDK, signing and native build checks pending.
 
+Use `devkit upgrade fetch-guidance flutter-cocoapods 3.50.1 pods-3.50.1.json` for reviewed CocoaPods requirements and recommendations. The plan checks whether detected Apple targets have regular Podfile and Podfile.lock entries. Installed versions, effective dependency manager selection and native builds stay pending.
+
 Use `devkit upgrade fetch-guidance package:material_ui 1.1.0 material-ui.json` for a reviewed published package changelog. The current Flutter 3.50 transition catalog also includes `material_ui` 1.0.0 and `cupertino_ui` 1.0.0. Repeated `--guidance` inputs attach exact package versions to that migration range. The plan compares direct declarations with the reviewed versions and leaves dependency resolution pending.
 
 The release report includes exact source coverage and per-version review counts. Dart rows include stable versions observed in the independent archive even when Flutter did not bundle them. A source can be available with an exact section missing, with no publisher-labeled findings, or with unclassified content. Source coverage does not imply project compatibility.

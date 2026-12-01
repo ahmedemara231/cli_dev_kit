@@ -1,6 +1,7 @@
 import 'package:pub_semver/pub_semver.dart';
 
 import 'android_release_guidance.dart';
+import 'cocoapods_release_guidance.dart';
 import 'dart_guidance_data.dart';
 import 'dart_release_inventory.dart';
 import 'flutter_guidance_data.dart';
@@ -34,6 +35,7 @@ Map<String, Object?> sdkReleaseGuidance(
   final flutter = <Map<String, Object?>>[];
   final android = <Map<String, Object?>>[];
   final xcode = <Map<String, Object?>>[];
+  final cocoaPods = <Map<String, Object?>>[];
   final missingFlutter = <String>[];
   final unreviewedDart = <String>{};
   final crossesDesignPackageTransition = releases.any(
@@ -76,6 +78,14 @@ Map<String, Object?> sdkReleaseGuidance(
         sources,
         'flutter-xcode',
         XcodeReleaseGuidance.forVersion(release.version)?.revision,
+      ),
+    );
+    cocoaPods.add(
+      _nativeToolchainRelease(
+        release,
+        sources,
+        'flutter-cocoapods',
+        CocoaPodsReleaseGuidance.forVersion(release.version)?.revision,
       ),
     );
     flutter.add({
@@ -219,6 +229,18 @@ Map<String, Object?> sdkReleaseGuidance(
       'limitations': [
         'Covers required and recommended Xcode versions from reviewed Flutter source.',
         'Installed Xcode, effective SDK, signing and native builds require separate verification.',
+      ],
+    },
+    'cocoapods_toolchain_range': {
+      'status': cocoaPods.every((row) => row['status'] == 'captured')
+          ? 'sources_available'
+          : 'incomplete',
+      'scope': ['cocoapods'],
+      'platforms': ['ios', 'macos'],
+      'releases': cocoaPods,
+      'limitations': [
+        'The reviewed thresholds apply when Flutter uses CocoaPods.',
+        'Effective dependency manager selection, installed tool versions and native builds require separate verification.',
       ],
     },
     'package_range': {

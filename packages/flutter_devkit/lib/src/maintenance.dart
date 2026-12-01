@@ -415,11 +415,16 @@ final class MaintenanceService {
       'xcode_toolchain_range',
       target,
     );
+    final cocoaPodsSource = _targetNativeSource(
+      releaseEvidence,
+      'cocoapods_toolchain_range',
+      target,
+    );
     final applePlatforms = [
       for (final entry in platforms)
         if (const {'ios', 'macos'}.contains(entry['platform']) &&
             entry['status'] != 'path_unverified')
-          entry['platform'],
+          entry['platform'] as String,
     ];
     final assessments = [
       if (_includesDesignPackageDeprecation(releaseEvidence))
@@ -444,6 +449,29 @@ final class MaintenanceService {
             'installed_xcode': 'pending',
             'effective_sdk': 'pending',
             'signing': 'pending',
+            'native_builds': 'pending',
+          },
+        },
+      if (cocoaPodsSource != null && applePlatforms.isNotEmpty)
+        {
+          'id': 'cocoapods_toolchain',
+          'classification': 'toolchain',
+          'status': 'policy_captured',
+          'platforms': applePlatforms,
+          'captured_source': cocoaPodsSource,
+          'declarations': [
+            for (final platform in applePlatforms)
+              {
+                'platform': platform,
+                'podfile': _nativeDeclaration('$platform/Podfile'),
+                'podfile_lock': _nativeDeclaration('$platform/Podfile.lock'),
+              },
+          ],
+          'runtime_status': 'pending',
+          'verification': const {
+            'effective_dependency_manager': 'pending',
+            'installed_cocoapods': 'pending',
+            'swift_package_manager': 'pending',
             'native_builds': 'pending',
           },
         },
@@ -556,6 +584,21 @@ final class MaintenanceService {
       }
     }
     return null;
+  }
+
+  String _nativeDeclaration(String relative) {
+    try {
+      final path = project.resolve(relative);
+      return switch (FileSystemEntity.typeSync(path, followLinks: false)) {
+        FileSystemEntityType.file => 'present',
+        FileSystemEntityType.notFound when _absent(File(path)) => 'absent',
+        _ => 'unavailable',
+      };
+    } on FormatException {
+      return 'unavailable';
+    } on FileSystemException {
+      return 'unavailable';
+    }
   }
 
   Map<String, Object?> _archiveEvidence(

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_devkit/src/android_release_guidance.dart';
 import 'package:flutter_devkit/src/cli.dart';
+import 'package:flutter_devkit/src/cocoapods_release_guidance.dart';
 import 'package:flutter_devkit/src/dart_release_inventory.dart';
 import 'package:flutter_devkit/src/flutter_migration_guidance.dart';
 import 'package:flutter_devkit/src/package_release_guidance.dart';
@@ -13,7 +14,7 @@ import 'package:flutter_devkit/src/sdk_release_guidance.dart';
 import 'package:flutter_devkit/src/xcode_release_guidance.dart';
 import 'package:test/test.dart';
 
-const _xcodeRevisions = {
+const _appleToolchainRevisions = {
   '3.47.7': 'abaf9c523780a608bd46686fd5e53740a07077f8',
   '3.47.8': '737ba8f885dc774b53b442759999a312c9461e4e',
   '3.47.9': 'c197ca5199e9ee5661e865596c9c07294dfab51c',
@@ -21,9 +22,15 @@ const _xcodeRevisions = {
   '3.50.1': 'ae9b586f34a8443573f82ef57c3bf914a908cbf7',
 };
 
-Uri _xcodeSource(String revision) => Uri.https(
+const _appleToolchainSources = {
+  'flutter-xcode': 'xcode.dart',
+  'flutter-cocoapods': 'cocoapods.dart',
+};
+
+Uri _appleToolchainSource(String sdk, String revision) => Uri.https(
   'raw.githubusercontent.com',
-  '/flutter/flutter/$revision/packages/flutter_tools/lib/src/macos/xcode.dart',
+  '/flutter/flutter/$revision/packages/flutter_tools/lib/src/macos/'
+      '${_appleToolchainSources[sdk]}',
 );
 
 void main() {
@@ -234,9 +241,10 @@ void main() {
   });
 
   test(
-    'Xcode previews select exact official sources without using HTTP',
+    'Apple toolchain previews select exact official sources without using HTTP',
     () async {
       Future<(int, Map<String, dynamic>)> run(
+        String sdk,
         String version,
         bool dryRun,
       ) async {
@@ -249,7 +257,7 @@ void main() {
               '--offline',
               'upgrade',
               'fetch-guidance',
-              'flutter-xcode',
+              sdk,
               version,
               'guidance.json',
               if (dryRun) '--dry-run',
@@ -258,46 +266,53 @@ void main() {
       }
 
       await HttpOverrides.runZoned(() async {
-        for (final entry in _xcodeRevisions.entries) {
-          final (code, preview) = await run(entry.key, true);
-          expect(code, 0, reason: '${entry.key}: $preview');
-          expect(preview['data'], {
-            'sdk': 'flutter-xcode',
-            'version': entry.key,
-            'official_url': _xcodeSource(entry.value).toString(),
-            'dry_run': true,
-            'files': ['guidance.json'],
-          });
+        for (final sdk in _appleToolchainSources.keys) {
+          for (final entry in _appleToolchainRevisions.entries) {
+            final (code, preview) = await run(sdk, entry.key, true);
+            expect(code, 0, reason: '$sdk ${entry.key}: $preview');
+            expect(preview['data'], {
+              'sdk': sdk,
+              'version': entry.key,
+              'official_url': _appleToolchainSource(
+                sdk,
+                entry.value,
+              ).toString(),
+              'dry_run': true,
+              'files': ['guidance.json'],
+            });
+          }
+          expect((await run(sdk, '3.50.2', true)).$1, 2);
+          final (code, refused) = await run(sdk, '3.50.1', false);
+          expect(code, 5);
+          expect(refused['status'], 'unavailable');
+          expect(refused['message'], contains('requires network access'));
         }
-        expect((await run('3.50.2', true)).$1, 2);
-        final (code, refused) = await run('3.50.1', false);
-        expect(code, 5);
-        expect(refused['status'], 'unavailable');
-        expect(refused['message'], contains('requires network access'));
       }, createHttpClient: (_) => throw StateError('Unexpected HTTP client'));
       expect(root.listSync(), isEmpty);
     },
   );
 
-  test('Xcode replay refuses a self-consistent cache of unreviewed bytes', () {
-    const sdk = 'flutter-xcode';
+  test('Apple replay refuses a self-consistent cache of unreviewed bytes', () {
     const version = '3.50.1';
-    final record = document(sdk, version, {})..remove('release_notes');
-    record['native_policy'] = source(
-      _xcodeSource(_xcodeRevisions[version]!),
-      'An unreviewed Xcode policy with a self-consistent digest.',
-    );
-    write(record);
-    expect(
-      () => SdkGuidanceCapture.load(project, 'guidance.json'),
-      throwsA(
-        isA<FormatException>().having(
-          (error) => error.message,
-          'message',
-          contains('differs from the reviewed revision'),
+    for (final sdk in _appleToolchainSources.keys) {
+      final record = document(sdk, version, {})..remove('release_notes');
+      record['native_policy'] = source(
+        _appleToolchainSource(sdk, _appleToolchainRevisions[version]!),
+        'An unreviewed Apple toolchain policy with a self-consistent digest.',
+      );
+      write(record);
+      expect(
+        () => SdkGuidanceCapture.load(project, 'guidance.json'),
+        throwsA(
+          isA<FormatException>().having(
+            (error) => error.message,
+            'message',
+            contains('differs from the reviewed revision'),
+          ),
         ),
-      ),
-    );
+        reason: sdk,
+      );
+    }
   });
 
   test(
@@ -307,7 +322,7 @@ void main() {
           'cc2ff95267a71c4552bf71ae7e94f021fe848e4ad0ea5164ae675dd48f285070';
       const digest350 =
           '28fc9a6b5882e48a104e05e3861e27d8d1ce465513ad7852d9400e86d5e28ee4';
-      for (final entry in _xcodeRevisions.entries) {
+      for (final entry in _appleToolchainRevisions.entries) {
         final policy = XcodeReleaseGuidance.forVersion(entry.key)!;
         expect(policy.revision, entry.value, reason: entry.key);
         expect(
@@ -328,6 +343,33 @@ void main() {
       }
     },
   );
+
+  test('CocoaPods pins and thresholds leave project applicability pending', () {
+    const digest347 =
+        'a5f3df4e62e4f04e70bc638b22f3057534c3910c6d56033bf9708270ef314d36';
+    const digest350 =
+        '6f729ca9aff76a02a7e52361ccc219bebb3404f5a46f14c6232eb0c799f3348e';
+    for (final entry in _appleToolchainRevisions.entries) {
+      final policy = CocoaPodsReleaseGuidance.forVersion(entry.key)!;
+      expect(policy.revision, entry.value, reason: entry.key);
+      expect(
+        policy.sha256,
+        entry.key.startsWith('3.47.') ? digest347 : digest350,
+        reason: entry.key,
+      );
+      final report = policy.report();
+      expect(report, containsPair('platforms', ['ios', 'macos']));
+      expect(report, containsPair('project_applicability', 'unverified'));
+      expect(report, containsPair('runtime_status', 'pending'));
+      expect(report['checks'], [
+        {
+          'id': 'cocoapods',
+          'enforced_minimum': '1.10.0',
+          'recommended_version': '1.16.2',
+        },
+      ]);
+    }
+  });
 
   test('published package guidance cannot reuse a different changelog', () {
     const sdk = 'package:material_ui';
@@ -468,7 +510,7 @@ void main() {
     ]);
   });
 
-  test('reports exact Android and Xcode archive revision and capture gaps', () {
+  test('reports exact native toolchain archive revision and capture gaps', () {
     final expected = AndroidReleaseGuidance.forVersion('3.47.7')!.revision;
     final report = sdkReleaseGuidance([
       (
@@ -496,7 +538,11 @@ void main() {
         revisions: {'unreviewed-revision'},
       ),
     ]);
-    for (final key in ['android_toolchain_range', 'xcode_toolchain_range']) {
+    for (final key in [
+      'android_toolchain_range',
+      'xcode_toolchain_range',
+      'cocoapods_toolchain_range',
+    ]) {
       final native = report[key] as Map;
       expect(native['status'], 'incomplete', reason: key);
       expect((native['releases'] as List).map((row) => row['status']), [
@@ -516,6 +562,14 @@ void main() {
     expect(report['xcode_toolchain_range'], containsPair('scope', ['xcode']));
     expect(
       report['xcode_toolchain_range'],
+      containsPair('platforms', ['ios', 'macos']),
+    );
+    expect(
+      report['cocoapods_toolchain_range'],
+      containsPair('scope', ['cocoapods']),
+    );
+    expect(
+      report['cocoapods_toolchain_range'],
       containsPair('platforms', ['ios', 'macos']),
     );
   });

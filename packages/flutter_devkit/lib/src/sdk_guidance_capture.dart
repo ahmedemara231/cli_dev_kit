@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 
 import 'android_release_guidance.dart';
+import 'cocoapods_release_guidance.dart';
 import 'dart_guidance_source.dart';
 import 'dart_release_inventory.dart';
 import 'flutter_archive_download.dart';
@@ -260,6 +261,22 @@ _PinnedGuidance? _pinnedGuidance(String sdk, String version) {
     return (
       recordKey: 'native_policy',
       name: 'Flutter Xcode toolchain source',
+      uri: policy.uri,
+      revision: policy.revision,
+      sha256: policy.sha256,
+      report: (_) => policy.report(),
+    );
+  }
+  if (sdk == 'flutter-cocoapods') {
+    final policy = CocoaPodsReleaseGuidance.forVersion(version);
+    if (policy == null) {
+      throw const FormatException(
+        'Reviewed CocoaPods guidance is unavailable for that Flutter release.',
+      );
+    }
+    return (
+      recordKey: 'native_policy',
+      name: 'Flutter CocoaPods toolchain source',
       uri: policy.uri,
       revision: policy.revision,
       sha256: policy.sha256,

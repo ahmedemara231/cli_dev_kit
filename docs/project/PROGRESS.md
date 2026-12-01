@@ -12,9 +12,9 @@ Capability completion is **1/88 (1.14%)**. T-001na verified reviewed configurati
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 376 |
-| Implemented | 153 (40.69%) |
-| Verified | 153 (40.69%) |
+| Identified | 377 |
+| Implemented | 154 (40.85%) |
+| Verified | 154 (40.85%) |
 | Implemented, verification outstanding | 0 |
 | Partially implemented | 8 |
 | Remaining | 223 |
@@ -23,7 +23,7 @@ Capability completion is **1/88 (1.14%)**. T-001na verified reviewed configurati
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 169 actionable slices. Of these, 157 are completed within their documented scope and 12 are unfinished at varying dependency readiness. There are no recorded blocked actionable slices at this checkpoint. The count excludes 11 parent workstreams requiring further decomposition and two already decomposed parent rows (T-001n and T-001nc). The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 169 actionable slices. Of these, 158 are completed within their documented scope and 11 are unfinished at varying dependency readiness. There are no recorded blocked actionable slices at this checkpoint. The count excludes 11 parent workstreams requiring further decomposition and two already decomposed parent rows (T-001n and T-001nc). The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -338,3 +338,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-009e4.** The later official 3.47.9 changelog supplies a pinned exact Flutter 3.47.8 section. The original tag gap remains visible. All observed SDK releases in the reviewed 3.47.7–3.50.1 window now have exact sections when the captured supplement is selected. Other source coverage stays partial. C38.13 moves the requirement denominator from 374 to 375. T-009e5 increases the task denominator from 166 to 167.
 
 **T-009e5.** The five reviewed Flutter releases attach exact Xcode 15 required and 16 recommended major thresholds to the archive range. The plan includes matching target policy for detected iOS and macOS. Installed Xcode, effective SDK, signing and native builds remain pending.
+
+**T-009e6.** The reviewed releases require CocoaPods 1.10.0 and recommend 1.16.2 when Flutter uses CocoaPods. Offline plans match exact pinned source revisions and report scoped Podfile and lockfile presence or unavailable evidence. Installed tool versions, dependency manager activation and builds remain pending.

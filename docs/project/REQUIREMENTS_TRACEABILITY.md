@@ -237,3 +237,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C22.6–C22.7 | §§39, 49 | T-006f verifies configured strict Flutter ARB syntax, bounded nested expressions, source and translation placeholder evidence, unsupported review states and unchanged ARB bytes. |
 | C38.13 | §68 | T-009e4 verifies the live pinned 3.47.9 changelog as exact supplemental 3.47.8 evidence and preserves the missing original tag heading, with offline selection and scope checks. |
 | C38.14 | §68 | T-009e5 verifies live Flutter Xcode sources and offline replay for the five reviewed releases. Upgrade plans attach target policy only alongside detected Apple platform directories. |
+| C38.15 | §68 | T-009e6 verifies exact CocoaPods thresholds from live pinned Flutter source, offline replay and read-only Podfile path evidence. Effective CocoaPods or Swift Package Manager use and native builds stay pending. |

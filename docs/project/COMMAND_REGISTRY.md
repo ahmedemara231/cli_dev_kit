@@ -151,3 +151,5 @@ Use `upgrade fetch-guidance flutter-guide:ID 3.50.0 OUTPUT` for one of the six i
 Use `upgrade fetch-guidance flutter-supplement 3.47.8 OUTPUT` to capture supplemental exact hotfix notes. Select the original tag and supplemental files independently.
 
 Use `upgrade fetch-guidance flutter-xcode VERSION OUTPUT` to capture reviewed Xcode thresholds. The archive must match the pinned framework revision before `--guidance` applies it to the reported range. Upgrade planning attaches the target policy to detected iOS and macOS targets.
+
+Use `upgrade fetch-guidance flutter-cocoapods VERSION OUTPUT` to capture reviewed CocoaPods thresholds. The matching target plan shows the exact Podfile and Podfile.lock presence evidence. Effective dependency manager selection and installed tools stay pending.
