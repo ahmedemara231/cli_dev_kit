@@ -242,6 +242,28 @@ void main() {
     expect(jsonEncode(evidence), isNot(contains(root.path)));
   });
 
+  test('bounds active and retired membership independently', () {
+    final maxFiles = SourceFingerprints.inventoryLimits['max_files']!;
+    const retired = 'lib/core/retired.dart';
+    Map<String, String> record(int count) {
+      final paths = [for (var i = 0; i < count; i++) 'lib/core/unit_$i.dart'];
+      final report = preview(
+        units: [
+          for (final path in paths)
+            {...unit('package:fixture/${path.substring(4)}'), 'source': path},
+        ],
+        selected: paths,
+      );
+      (report['plan'] as _Row)['removed_paths'] = [retired];
+      return snapshots.create('replacement', report);
+    }
+
+    final result = jsonDecode(record(maxFiles).values.single) as Map;
+    expect(result['library_units'], hasLength(maxFiles));
+    expect(result['removed_paths'], [retired]);
+    expect(() => record(maxFiles + 1), throwsFormatException);
+  });
+
   test('rejects contradictory provenance and aliased duplicate units', () {
     expect(
       () => snapshots.create('eligible', preview(head: baseline)),

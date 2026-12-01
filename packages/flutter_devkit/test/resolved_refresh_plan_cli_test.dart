@@ -254,55 +254,52 @@ void main() {
     expect(Directory(project.resolve('lib')).existsSync(), isFalse);
   });
 
-  test(
-    'retains known candidates with additions, unmapped paths or graph findings',
-    () async {
-      const hidden = 'unshared_graph_finding';
-      saveGraph('complete');
-      saveGraph('unmapped', mapChanged: false);
-      saveGraph(
-        'partial',
-        findings: [
-          {'source': 'lib/core/$hidden.dart', 'status': 'analysis_errors'},
-        ],
-      );
-      saveRefresh('with_addition', includeAdded: true);
+  test('plans observed additions and retains known candidates under partial coverage', () async {
+    const hidden = 'unshared_graph_finding';
+    saveGraph('complete');
+    saveGraph('unmapped', mapChanged: false);
+    saveGraph(
+      'partial',
+      findings: [
+        {'source': 'lib/core/$hidden.dart', 'status': 'analysis_errors'},
+      ],
+    );
+    saveRefresh('with_addition', includeAdded: true);
 
-      final withAddition = await plan(
-        'complete',
-        refresh: 'with_addition',
-        exitCode: 4,
-      );
-      expect(withAddition['added_paths'], [added]);
-      expect(withAddition['unmapped_paths'], isEmpty);
-      expect(withAddition['affected_libraries'], [
-        node('gone'),
-        node('state', paths: ['lib/core/state.dart', changed]),
-      ]);
+    final withAddition = await plan('complete', refresh: 'with_addition');
+    expect(withAddition['status'], 'available');
+    expect(withAddition['blocked_reasons'], isEmpty);
+    expect(withAddition['added_paths'], [added]);
+    expect(withAddition['unmapped_paths'], isEmpty);
+    expect(withAddition['affected_libraries'], [
+      node('gone'),
+      node('state', paths: ['lib/core/state.dart', changed]),
+    ]);
 
-      final unmapped = await plan('unmapped', exitCode: 4);
-      expect(unmapped['unmapped_paths'], [changed]);
-      expect(unmapped['affected_libraries'], [node('gone')]);
+    final unmapped = await plan('unmapped', exitCode: 4);
+    expect(unmapped['unmapped_paths'], [changed]);
+    expect(unmapped['affected_libraries'], [node('gone')]);
 
-      final withFinding = await plan(
-        'partial',
-        exitCode: 4,
-        hiddenMarker: hidden,
-      );
-      expect(
-        withFinding['affected_libraries'],
-        withAddition['affected_libraries'],
-      );
-      for (final result in [withAddition, unmapped, withFinding]) {
-        expect(result['status'], 'partial');
-        expect(result['blocked_reasons'], isNotEmpty);
-        expect(result['changed_paths'], [changed]);
-        expect(result['removed_paths'], [removed]);
-        expect(result['direct_dependents'], [node('barrel')]);
-        expect(result['transitive_dependents'], [node('screen')]);
-      }
-    },
-  );
+    final withFinding = await plan(
+      'partial',
+      exitCode: 4,
+      hiddenMarker: hidden,
+    );
+    expect(
+      withFinding['affected_libraries'],
+      withAddition['affected_libraries'],
+    );
+    for (final result in [unmapped, withFinding]) {
+      expect(result['status'], 'partial');
+      expect(result['blocked_reasons'], isNotEmpty);
+    }
+    for (final result in [withAddition, unmapped, withFinding]) {
+      expect(result['changed_paths'], [changed]);
+      expect(result['removed_paths'], [removed]);
+      expect(result['direct_dependents'], [node('barrel')]);
+      expect(result['transitive_dependents'], [node('screen')]);
+    }
+  });
 
   test(
     'withholds candidates for incompatible provenance, roots and digest',

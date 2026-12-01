@@ -191,4 +191,5 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C13.30 | §§25, 29, 62 | T-005an checks historical graph and baseline compatibility in `resolved_graph_snapshots.dart` and the CLI. Tests cover matching real revisions, mismatched paths and bytes, wrong revision, and changed referenced refresh bytes. |
 | C13.31 | §§25, 29, 62 | T-005ao adds explicit saved incremental base selection to the plan and CLI. The three-commit Git fixture checks exact previous provenance, affected consumers, digest refusal and historical operation. |
 | C13.32 | §§25, 29, 62 | T-005ap adds chained preview and save through the normal CLI and versioned graph storage. Tests verify exact immediate ancestry, active graph parity, carried evidence, historical reads and invalid input refusal. |
-| C13.33 | §§25, 29, 62 | T-005aq is queued for verified incremental resolution of added Dart sources. |
+| C13.33 | §§25, 29, 62 | T-005aq adds eligible observed sources to normal scoped reanalysis and graph persistence. The real Git test verifies added libraries and parts, retired paths, rebuild parity and blocked writes for incomplete analysis. |
+| C13.34 | §§25, 29, 62 | T-005ar is queued for live inventory membership verification during graph refresh. |

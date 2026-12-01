@@ -405,7 +405,6 @@ final class ResolvedRefreshPlan {
         !graphSources.containsAll(before.keys)) {
       blocked.add('base_graph_membership_incomplete');
     }
-    if (added.isNotEmpty) blocked.add('added_paths_require_resolution');
     if (unmapped.isNotEmpty) blocked.add('base_paths_unmapped');
     return (
       report: {
@@ -425,6 +424,7 @@ final class ResolvedRefreshPlan {
   }
 
   static Set<String> _analysisPaths(_Row plan) => {
+    ...(plan['added_paths'] as List).cast<String>(),
     ...(plan['changed_paths'] as List).cast<String>(),
     for (final field in [
       'affected_libraries',

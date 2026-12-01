@@ -120,3 +120,5 @@ Requested commands and flags absent from the current supported grammar remain tr
 - `index plan-resolved-refresh REFRESH_ID --resolved-base ID` selects an exact saved incremental graph and verifies baseline compatibility before mapping known affected libraries.
 
 - `index reanalyze REFRESH_ID --resolved-base ID [--preview-graph | --snapshot OUTPUT]` runs or saves a subsequent refresh against a compatible saved graph. The record carries the immediate predecessor ID, digest and revision.
+
+- A resolved refresh plan includes eligible new Dart source candidates from the recorded committed range. Reanalysis checks those paths with changed sources and known dependents.

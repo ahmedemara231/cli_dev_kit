@@ -984,6 +984,11 @@ capabilities:
     requirement: Include bounded newly added Dart sources in eligible incremental graph resolution
       and guarded persistence while retaining explicit scope and fingerprint evidence.
     specification_section: 25
+    status: verified
+  - id: C13.34
+    requirement: Verify bounded live Dart inventory membership around incremental graph previews
+      so unrecorded scoped additions and unsafe inputs cannot be carried into persisted evidence.
+    specification_section: 25
     status: not_started
   acceptance_criteria:
   - Incrementally index resolved project entities with staleness, provenance and query support.
@@ -1034,6 +1039,7 @@ capabilities:
   - packages/flutter_devkit/test/resolved_file_inspection_cli_test.dart
   - packages/flutter_devkit/test/resolved_refresh_plan_cli_test.dart
   - packages/flutter_devkit/test/resolved_reanalysis_cli_test.dart
+  - packages/flutter_devkit/test/added_source_refresh_cli_test.dart
   - packages/flutter_devkit/test/resolved_graph_snapshots_test.dart
   - packages/flutter_devkit/test/source_baseline_binding_test.dart
   - packages/flutter_devkit/test/bound_graph_capture_cli_test.dart
@@ -1076,7 +1082,8 @@ capabilities:
     - T-005an/Next source baseline compatibility
     - T-005ao/Plan from a saved incremental graph
     - T-005ap/Chained guarded graph refresh
-    source_revision: T-005ap
+    - T-005aq/Incremental added Dart files
+    source_revision: T-005aq
   limitations:
   - Graph snapshots cover configured resolved units and observed local Git state. Incremental invalidation,
     tooling-input freshness and application-wide project entity queries remain open.
@@ -1088,7 +1095,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Incrementally index resolved project entities with staleness, provenance and query support.
-  next_action: Resolve newly added scoped Dart files in eligible incremental refreshes.
+  next_action: Check exact live bounded membership around incremental graph previews and saves.
 - id: C14
   name: Smart Context
   specification_refs:

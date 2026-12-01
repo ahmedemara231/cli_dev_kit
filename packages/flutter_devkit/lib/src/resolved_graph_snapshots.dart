@@ -253,12 +253,13 @@ final class ResolvedGraphSnapshots {
     final removed = _paths(record['removed_paths'], roots: roots);
     final units = _units(record['library_units'], roots, selected.toSet());
     final activeSources = {for (final unit in units) unit['source']};
+    final maxFiles = SourceFingerprints.inventoryLimits['max_files']!;
     if (roots.isEmpty ||
         !activeSources.containsAll(selected) ||
         removed.any(activeSources.contains) ||
         (head == baseHead && (selected.isNotEmpty || removed.isNotEmpty)) ||
-        activeSources.length + removed.length >
-            SourceFingerprints.inventoryLimits['max_files']!) {
+        activeSources.length > maxFiles ||
+        removed.length > maxFiles) {
       throw _invalid;
     }
     final directives = _directives(

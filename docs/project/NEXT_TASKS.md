@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005aq, C13.33 (phase 4).** Resolve verified additions from an eligible saved source refresh alongside changed files and known dependents. Check path membership, expected fingerprints and complete scoped analyzer evidence. Verify combined added and removed paths, graph parity with a full rebuild, and no saved graph for incomplete additions.
+1. **T-005ar, C13.34 (phase 4).** Compare the bounded live scoped inventory with the exact persisted source refresh around graph preview and save. Catch unexpected ignored Dart additions, missing roots, unsafe and incomplete inventory together with changed and reappeared sources. Preserve selected-only analysis when no graph is requested.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 
