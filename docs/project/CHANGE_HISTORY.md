@@ -135,3 +135,4 @@
 | T-001r | Observe bounded immediate-child workspace wildcards before project initialization. |
 | T-001o | Verify terminal activity when hosted Git inventory declines executable filters. |
 | T-001s | Show recognized local guidance, API, design and localization locations before initialization. |
+| T-001t | Report the running Dart SDK and observed local constraint compatibility during initialization. |

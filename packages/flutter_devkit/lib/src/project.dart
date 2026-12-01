@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:pub_semver/pub_semver.dart';
 import 'package:yaml/yaml.dart';
 
 const configurationFile = 'devkit.yaml';
@@ -127,6 +128,8 @@ final class Project {
 
   String get path => root.path;
 
+  static String get runningDartVersion => Platform.version.split(' ').first;
+
   bool get initialized =>
       FileSystemEntity.typeSync(
         p.join(path, configurationFile),
@@ -160,6 +163,7 @@ final class Project {
 
       final flutter = _flutterSdkDeclared(manifest);
       final workspace = manifest['workspace'];
+      final environment = manifest['environment'];
       final declarationValid =
           workspace is List &&
           workspace.every((member) => member is String && member.isNotEmpty);
@@ -167,6 +171,8 @@ final class Project {
         'status': 'available',
         'name': name,
         if (flutter != null) 'flutter_sdk_declared': flutter,
+        if (environment is Map && environment.containsKey('sdk'))
+          'dart_sdk': _declaredDartSdk(environment['sdk']),
         if (!manifest.containsKey('workspace'))
           'workspace_declared': false
         else if (declarationValid)
@@ -295,6 +301,21 @@ final class Project {
       if (member['resolution'] == 'workspace')
         'workspace_resolution_declared': true,
     };
+  }
+
+  static Map<String, Object?> _declaredDartSdk(Object? raw) {
+    const unavailable = {'status': 'unavailable'};
+    if (raw is! String || raw.isEmpty || raw.length > 256) return unavailable;
+    try {
+      final constraint = VersionConstraint.parse(raw);
+      final runtime = Version.parse(runningDartVersion);
+      return {
+        'status': constraint.allows(runtime) ? 'compatible' : 'incompatible',
+        'constraint': constraint.toString(),
+      };
+    } on FormatException {
+      return unavailable;
+    }
   }
 
   static bool? _flutterSdkDeclared(Map<String, dynamic> manifest) {

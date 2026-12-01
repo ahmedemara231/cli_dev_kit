@@ -1688,6 +1688,7 @@ final class DevKitCli {
     final discovery = {
       ...await project.initializationEvidence(),
       'flutter_sdk': sdk,
+      'dart_sdk_version': Project.runningDartVersion,
       if (resources.isNotEmpty) 'resource_locations': resources,
     };
     final stream = input;
@@ -1720,6 +1721,18 @@ final class DevKitCli {
       }
       if (platforms.isNotEmpty) {
         stderr.writeln('Platform directories ${platforms.join(', ')}');
+      }
+      stderr.writeln('Dart SDK ${Project.runningDartVersion}');
+      if (manifest['dart_sdk'] case final Map<String, Object?> evidence) {
+        if (evidence['constraint'] case final String constraint) {
+          stderr.writeln(
+            'Dart SDK constraint $constraint is ${evidence['status']}',
+          );
+        } else {
+          stderr.writeln(
+            'Declared Dart SDK constraint evidence is unavailable.',
+          );
+        }
       }
       if (sdk['flutter_version'] case final String version) {
         stderr.writeln('Flutter SDK cache reports $version');
@@ -3016,7 +3029,7 @@ final class DevKitCli {
     return _Result.ok({
       'project': project.path,
       'initialized': project.initialized,
-      'dart': Platform.version.split(' ').first,
+      'dart': Project.runningDartVersion,
       'host': Platform.operatingSystem,
       'flutter': _executableOnPath('flutter'),
       'flutter_sdk': MaintenanceService(project).flutterSdkEvidence(),

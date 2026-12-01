@@ -12,9 +12,9 @@ Capability completion is **0/88 (0%)**. T-001na verified reviewed configuration 
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 344 |
-| Implemented | 121 |
-| Verified | 121 |
+| Identified | 345 |
+| Implemented | 122 |
+| Verified | 122 |
 | Implemented, verification outstanding | 0 |
 | Partially implemented | 5 |
 | Remaining | 223 |
@@ -23,7 +23,7 @@ Capability completion is **0/88 (0%)**. T-001na verified reviewed configuration 
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 127 actionable slices. Of these, 126 are completed within their documented scope and one is queued. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 128 actionable slices. Of these, 127 are completed within their documented scope and one is queued. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -276,3 +276,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-001nc3 native gate.** The Windows targeted run passed the final staged ACL and native rename, exact output, private backup, lock contention and interrupted retry. The broader regression remains pending. The current C01.13 entry retains partial status for platform and filesystem permission limits.
 
 **T-001s.** Init reports existing conventional skill, managed rule, contract, design and localization locations before prompting. The discovery reports existence and type only and makes no automatic selection.
+
+**T-001t.** Init reports the running Dart SDK and compares a locally declared Dart constraint through Pub semantic-version parsing. Compatible, incompatible and unavailable evidence is advisory. Invalid constraint text is omitted and init choices are unchanged.

@@ -94,6 +94,11 @@ capabilities:
       before initialization without reading their contents or adopting them.
     specification_section: 10
     status: verified
+  - id: C01.18
+    requirement: Compare a bounded local Dart SDK constraint with the running SDK before initialization
+      and report compatibility evidence without invoking a launcher or selecting tooling.
+    specification_section: 10
+    status: verified
   acceptance_criteria:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
     and cancellation.
@@ -145,6 +150,7 @@ capabilities:
     - T-001q/Pub workspace discovery
     - T-001r/Pub workspace child wildcards
     - T-001s/Initialization resource locations
+    - T-001t/Initialization Dart SDK compatibility
     source_revision: T-001na
   limitations:
   - SDK cache and pin observations do not verify launcher behavior, SDK compatibility, or native builds.
@@ -153,7 +159,7 @@ capabilities:
   remaining_tasks:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
     and cancellation.
-  next_action: Compare the declared Dart SDK constraint with the running Dart SDK during initialization.
+  next_action: Observe exact available local profile versions before initialization.
 - id: C02
   name: Custom Architecture Profiles
   specification_refs:

@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-001t, C01.2 (phase 1).** Compare a declared Dart SDK constraint with the running SDK during init. Keep malformed or unavailable evidence advisory and avoid invoking SDK launchers or changing configuration.
+1. **T-001u, C01.2 (phase 1).** Observe available exact local profile versions before init. Reuse the profile catalog with bounded advisory evidence and verify malformed records and unchanged profile selection.
 2. Review the broader matrix after the scoped Windows configuration gate and progress fixture correction. Record the exact job outcomes.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).

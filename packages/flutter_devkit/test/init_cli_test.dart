@@ -195,6 +195,38 @@ workspace: [packages/example]
     );
   });
 
+  test(
+    'reports bounded Dart SDK compatibility without changing init choices',
+    () async {
+      final pubspec = File(p.join(root.path, 'pubspec.yaml'));
+      for (final (input, status, constraint) in [
+        ('any', 'compatible', 'any'),
+        ('>=999.0.0', 'incompatible', '>=999.0.0'),
+        ('unparsed_fixture_constraint', 'unavailable', null),
+      ]) {
+        pubspec.writeAsStringSync(
+          'name: fixture\nenvironment:\n  sdk: "$input"\n',
+        );
+        final result = await run(['init', '--dry-run', '--json']);
+        expect(result.code, 0, reason: result.errors);
+        expect(result.errors, isEmpty);
+        final data = (jsonDecode(result.output) as Map)['data'] as Map;
+        final discovery = data['discovery'] as Map;
+        expect(discovery['dart_sdk_version'], Project.runningDartVersion);
+        expect((discovery['manifest'] as Map)['dart_sdk'], {
+          'status': status,
+          if (constraint != null) 'constraint': constraint,
+        });
+        if (constraint == null) expect(result.output, isNot(contains(input)));
+        expect(data['config']['profile'], 'minimal');
+        expect(
+          File(p.join(root.path, configurationFile)).existsSync(),
+          isFalse,
+        );
+      }
+    },
+  );
+
   test('initializes without surfacing malformed manifest text', () async {
     const hiddenMarker = 'hidden_invalid_manifest_payload';
     const manifest = 'name: [$hiddenMarker\n';
