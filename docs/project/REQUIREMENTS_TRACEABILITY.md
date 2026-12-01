@@ -202,4 +202,5 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C01.8 | §§9, 89 | T-001i verifies quiet human summaries, operation-correlated verbose stderr, ANSI controls, JSON results and MCP protocol separation. |
 | C01.9 | §§9, 10, 89 | T-001j returns exit 130 for terminal EOF before a confirmed selection and creates no configuration. Normal Enter and unattended modes remain verified. |
 | C01.10 | §§9, 89 | T-001k closes the Git stdin and cancels owned output streams on timeout. An isolated POSIX caller exits despite inherited handles held by a fixture child. |
-| C01.11 | §§9, 62, 86, 89 | T-001l is queued for read-only explicit configuration candidate validation. |
+| C01.11 | §§9, 62, 86, 89 | T-001l validates a bounded explicit local candidate and exact profile and rule references without requiring or changing the active configuration. |
+| C01.12 | §§9, 62, 86, 88 | T-001m is queued for guarded configuration edit preview. |

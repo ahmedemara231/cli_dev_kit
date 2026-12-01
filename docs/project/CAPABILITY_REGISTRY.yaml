@@ -63,6 +63,11 @@ capabilities:
     requirement: Validate an explicit project-local configuration candidate against the active schema and
       exact profile and rule references independently of devkit.yaml and without changing either file.
     specification_section: 86
+    status: verified
+  - id: C01.12
+    requirement: Preview a proposed configuration replacement using verified active and candidate byte evidence,
+      applicable protections and validated effective settings, without publishing the candidate.
+    specification_section: 9
     status: not_started
   acceptance_criteria:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
@@ -87,6 +92,8 @@ capabilities:
   - packages/flutter_devkit/test/doctor_sdk_cli_test.dart
   - packages/flutter_devkit/test/maintenance_test.dart
   - packages/flutter_devkit/test/git_timeout_cli_test.dart
+  - packages/flutter_devkit/test/config_candidate_cli_test.dart
+  - packages/flutter_devkit/test/project_config_test.dart
   verification:
     status: partial
     evidence:
@@ -96,7 +103,8 @@ capabilities:
     - T-001i/CLI output controls
     - T-001j/Initialization EOF interruption
     - T-001k/Git timeout pipe cleanup
-    source_revision: T-001k
+    - T-001l/Configuration candidate validation
+    source_revision: T-001l
   limitations:
   - SDK cache and pin observations do not verify launcher behavior, SDK compatibility, or native builds.
   - Configuration editing and migration, broader progress display and interruption acceptance remain open.
@@ -104,7 +112,7 @@ capabilities:
   remaining_tasks:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
     and cancellation.
-  next_action: Reuse active configuration validation for an explicitly selected candidate before editing.
+  next_action: Preview exact validated configuration replacement bytes and protection evidence before apply.
 - id: C02
   name: Custom Architecture Profiles
   specification_refs:

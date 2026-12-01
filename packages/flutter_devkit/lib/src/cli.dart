@@ -54,7 +54,7 @@ Commands
   doctor                                    Report local tool and project availability
   status                                    Report project configuration state
   ai status                                 Report optional AI adapters and mode
-  config show | validate                    Read or validate devkit.yaml
+  config show | validate [--file PATH]      Read settings or validate a configuration
   profile list | inspect [ID VERSION]      Show bundled and local profile versions
   profile validate [ID VERSION]            Check the active or an installed profile
   profile import FILE                       Import a local versioned profile
@@ -767,19 +767,43 @@ final class DevKitCli {
       case 'mock':
         return _mock(project, command);
       case 'config':
-        _requireCount(command, 2, 'config show | validate');
-        final config = _effectiveConfig(project);
-        switch (command[1]) {
-          case 'show':
-            return _Result.ok({
-              'project': project.path,
-              'config': redactConfigurationForDisplay(config),
-            });
-          case 'validate':
-            return _validateConfiguration(project, config);
-          default:
-            throw const FormatException('Usage: devkit config show | validate');
+        if (command case ['config', 'validate', ...final configArguments]) {
+          final local = (ArgParser()..addOption('file')).parse(configArguments);
+          _requireCount(local.rest, 0, 'config validate [--file PATH]');
+          final file = local.option('file');
+          if (file == null) {
+            return _validateConfiguration(project, _effectiveConfig(project));
+          }
+          final candidate = project.configCandidate(file);
+          try {
+            return _validateConfiguration(
+              project,
+              ProfileCatalog(project).effectiveConfig(candidate),
+              source: 'candidate',
+            );
+          } on FormatException {
+            throw const FormatException(
+              'Configuration candidate has invalid profile, rule, generator or binding settings.',
+            );
+          } on FileSystemException {
+            throw const FormatException(
+              'Could not read a configuration candidate reference.',
+            );
+          } on StackOverflowError {
+            throw const FormatException(
+              'A configuration candidate reference is nested too deeply.',
+            );
+          }
         }
+        if (command case ['config', 'show']) {
+          return _Result.ok({
+            'project': project.path,
+            'config': redactConfigurationForDisplay(_effectiveConfig(project)),
+          });
+        }
+        throw const FormatException(
+          'Usage: devkit config show | validate [--file PATH]',
+        );
       default:
         throw FormatException('Unknown command: $verb');
     }
@@ -1339,13 +1363,18 @@ final class DevKitCli {
     }
   }
 
-  _Result _validateConfiguration(Project project, Map<String, dynamic> config) {
+  _Result _validateConfiguration(
+    Project project,
+    Map<String, dynamic> config, {
+    String? source,
+  }) {
     CoreBindings(project, config);
     GenerationService(project.root, config).types;
     GuidanceService(project.root, config).listRules();
     return _Result.ok({
       'valid': true,
       'schema_version': config['schema_version'],
+      if (source != null) 'source': source,
     });
   }
 

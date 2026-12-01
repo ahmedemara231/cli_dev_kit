@@ -79,6 +79,8 @@ readiness unverified.
 
 `config show` displays the effective configuration with recognized
 credential values redacted. Environment reference names stay visible.
+Use `config validate --file PATH` to check an explicit project-local candidate
+against the same configuration, profile and rule validation as the active file.
 
 For historical impact, capture a graph with `core index ID --include-graph` while
 the project's Git scope is clean at the intended base. Then run

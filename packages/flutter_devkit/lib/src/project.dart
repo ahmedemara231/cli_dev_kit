@@ -218,7 +218,49 @@ final class Project {
       }
       return {};
     }
-    final config = readYamlObject(file);
+    return _validateConfig(readYamlObject(file));
+  }
+
+  /// Reads one explicitly selected project-local configuration for validation.
+  Map<String, dynamic> configCandidate(String relative) {
+    const invalidPath = FormatException(
+      'Expected a readable, regular project-relative configuration candidate file.',
+    );
+    final String path;
+    try {
+      path = resolve(relative);
+      if (FileSystemEntity.typeSync(path, followLinks: false) !=
+          FileSystemEntityType.file) {
+        throw invalidPath;
+      }
+    } on FormatException {
+      throw invalidPath;
+    } on FileSystemException {
+      throw invalidPath;
+    }
+
+    final Map<String, dynamic> config;
+    const invalidDocument = FormatException(
+      'Configuration candidate must contain a bounded YAML mapping.',
+    );
+    try {
+      config = readYamlObject(File(path), boundExpandedText: true);
+    } on YamlException {
+      throw YamlException('Invalid YAML syntax.', null);
+    } on FormatException {
+      throw invalidDocument;
+    } on FileSystemException {
+      throw invalidPath;
+    } on StackOverflowError {
+      throw invalidDocument;
+    }
+    return _validateConfig(config, redactPaths: true);
+  }
+
+  Map<String, dynamic> _validateConfig(
+    Map<String, dynamic> config, {
+    bool redactPaths = false,
+  }) {
     if (config['schema_version'] != 1) {
       throw const FormatException(
         'Unsupported devkit.yaml schema_version. Expected 1.',
@@ -230,18 +272,24 @@ final class Project {
         'devkit.yaml profile must be a profile identifier.',
       );
     }
-    final roots = config['infrastructure_roots'];
-    if (roots != null) {
-      for (final relative in stringList(roots, 'infrastructure_roots')) {
-        resolve(relative);
+    void checkPaths(String field, void Function(String) validate) {
+      for (final relative in stringList(config[field], field)) {
+        try {
+          validate(relative);
+        } on Exception catch (error) {
+          if (!redactPaths ||
+              (error is! FormatException && error is! FileSystemException)) {
+            rethrow;
+          }
+          throw FormatException(
+            '$field contains an unsafe project-relative path.',
+          );
+        }
       }
     }
-    for (final relative in stringList(
-      config['protected_paths'],
-      'protected_paths',
-    )) {
-      validateRelativePath(relative);
-    }
+
+    checkPaths('infrastructure_roots', resolve);
+    checkPaths('protected_paths', validateRelativePath);
     return config;
   }
 
