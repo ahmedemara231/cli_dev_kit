@@ -235,7 +235,11 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-001nb | T-001n, T-001na | Reuse exact review, protected scope, lock and recovery. Use BSD metadata operations for mode, owner and group. Refuse ACLs and flags that the writer cannot preserve. Verify native apply, conflict, interruption and recovery in GitHub Actions and preserve Linux behavior. | In progress |
 
-| T-001nc | T-001n, T-001na | Apply using a native Windows mechanism with verified permission preservation, serialization, exact bytes and recovery. Verify on a Windows runner. | Queued |
+| T-001nc | T-001n, T-001na | Windows reviewed configuration apply. Native permission preservation, private backup, serialization, exact bytes and recovery are verified by the child tasks. | Parent, decomposed |
+
+| T-001nc1 | T-001nc | Capture Windows file identity, volume and link count from a no-follow handle. Refuse reparse points, type mismatches and hard-linked files. Verify identity across a same-volume rename and refusal cases in Windows CI. | Native CI pending |
+
+| T-001nc2 | T-001nc1 | Build the Windows writer using private native storage and backup ACLs, permission-preserving publication, exact review and OS locking. Integrate in the CLI and verify security, interruption, contention and recovery on Windows. | Queued |
 
 | T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
 | T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |

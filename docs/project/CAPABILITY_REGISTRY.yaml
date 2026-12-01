@@ -83,6 +83,7 @@ capabilities:
   - packages/flutter_devkit/lib/src/build_info.dart
   - packages/flutter_devkit/lib/src/maintenance.dart
   - packages/flutter_devkit/lib/src/config_edit_writer.dart
+  - packages/flutter_devkit/lib/src/windows_file_identity.dart
   commands:
   - init
   - doctor
@@ -101,6 +102,7 @@ capabilities:
   - packages/flutter_devkit/test/config_candidate_cli_test.dart
   - packages/flutter_devkit/test/config_edit_cli_test.dart
   - packages/flutter_devkit/test/config_edit_writer_test.dart
+  - packages/flutter_devkit/test/windows_file_identity_test.dart
   - packages/flutter_devkit/test/project_config_test.dart
   verification:
     status: partial
@@ -122,7 +124,7 @@ capabilities:
   remaining_tasks:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
     and cancellation.
-  next_action: Verify the macOS writer in GitHub Actions, then implement the Windows writer.
+  next_action: Verify the macOS writer and Windows native file identity in GitHub Actions, then integrate the Windows writer.
 - id: C02
   name: Custom Architecture Profiles
   specification_refs:

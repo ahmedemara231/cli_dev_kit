@@ -1,7 +1,8 @@
 # Next tasks
 
 1. **T-001nb, C01.13 (phase 1, native CI pending).** Inspect the macOS runner for BSD metadata, owner/group/mode, atomic replacement, ACL rejection, lock contention, interruption and recovery. Fix and rerun failures before recording native verification.
-2. **T-001nc, C01.13 (phase 1).** Implement and verify Windows replacement and native permission preservation. Reuse exact review and storage guards and test replacement, conflicts, inheritance and recovery on a Windows runner.
+2. **T-001nc1, C01.13 (phase 1, native CI pending).** Verify file ID and volume across rename and refusal for missing entries, type mismatches, hard links and junctions on Windows.
+3. **T-001nc2, C01.13 (phase 1).** Integrate the native identity checks, private backup ACLs, exact review, same-volume publication and OS locking. Test replacement, conflicts, inheritance and recovery on a Windows runner.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

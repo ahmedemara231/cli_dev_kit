@@ -23,7 +23,7 @@ Capability completion is **0/88 (0%)**. T-001na verified reviewed configuration 
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 119 actionable slices. Of these, 117 are completed within their documented scope, one is active pending native verification and one is queued. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 120 actionable slices. Of these, 117 are completed within their documented scope, two are active pending native verification and one is queued. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -258,3 +258,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-001na.** Linux can apply a reviewed configuration candidate with matching active and source digests. It validates protections again under an OS lock, keeps a private original backup, and verifies the single-file replacement and native permission metadata. A real interrupted staging process left the original intact and allowed retry. macOS and Windows remain open.
 
 **T-001nb.** The POSIX transaction now uses native BSD metadata operations on macOS and rejects ACLs and file flags inside the write scope when it cannot preserve them. The Linux regression gate passed, including a real terminated writer and successful retry. macOS CI is pending.
+
+**T-001nc1.** Windows file identity is captured from a no-follow Win32 handle. The primitive distinguishes file and directory entries, rejects reparse points and hard-linked files, and reports the volume and file index. The Windows tests await native CI. Windows CLI apply remains unavailable until T-001nc2.
