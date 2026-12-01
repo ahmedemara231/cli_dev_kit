@@ -104,7 +104,15 @@ void replaceWindowsConfigFile(
                   _permissions(privateSecurity, stageArena).ownerAndGroup !=
                   permissions.ownerAndGroup,
             );
-            final observed = _readPermissions(handle, stageArena);
+            var observed = _readPermissions(handle, stageArena);
+            if (observed.acl != permissions.acl) {
+              // The file security API can recompute inherited ACEs relative
+              // to the private staging directory. Try assigning the original
+              // descriptor directly on the same exclusive handle.
+              if (_setKernelSecurity(handle, _dacl, targetSecurity) != 0) {
+                observed = _readPermissions(handle, stageArena);
+              }
+            }
             if (observed.ownerAndGroup != permissions.ownerAndGroup) {
               throw const WindowsConfigPublishFailure(
                 'Could not reproduce the Windows configuration owner and group before replacement.',
@@ -641,6 +649,12 @@ final _formatDescriptor = _advapi32
         Pointer<Uint32>,
       )
     >('ConvertSecurityDescriptorToStringSecurityDescriptorW');
+
+final _setKernelSecurity = _advapi32
+    .lookupFunction<
+      Int32 Function(Pointer<Void>, Uint32, Pointer<Void>),
+      int Function(Pointer<Void>, int, Pointer<Void>)
+    >('SetKernelObjectSecurity');
 
 final _setSecurityInfo = _advapi32
     .lookupFunction<
