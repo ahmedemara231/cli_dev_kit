@@ -190,43 +190,40 @@ final class ConfigEditWriter {
           throw _unsafe;
         }
 
-        if (readWindowsConfigPermissions(stagedPath).ownerAndGroup !=
-            baselinePermissions.ownerAndGroup) {
-          matchWindowsConfigOwnership(target, stagedPath);
-        }
-        if (storage.verify(
-                  stagedPath,
-                  isDirectory: false,
-                  verifyOwner: false,
-                ) !=
-                stagedId ||
-            readWindowsConfigPermissions(stagedPath).ownerAndGroup !=
-                baselinePermissions.ownerAndGroup) {
+        replaceWindowsConfigFile(
+          target,
+          stagedPath,
+          activeId: active,
+          stagedId: stagedId,
+          permissions: baselinePermissions,
+          publishing: () => attempted = true,
+        );
+        _verifyBytes(configurationFile, candidate);
+        if (readWindowsFileIdentity(target, isDirectory: false) != stagedId) {
           throw const ConfigEditWriteFailure(
-            'Could not verify the Windows replacement owner and group.',
+            'Could not verify the published Windows configuration identity.',
           );
         }
-
-        attempted = true;
-        replaceWindowsConfigFile(target, stagedPath);
-        _verifyBytes(configurationFile, candidate);
-        if (readWindowsFileIdentity(target, isDirectory: false) != stagedId ||
-            readWindowsConfigPermissions(target) != baselinePermissions) {
-          throw _unsafe;
+        if (readWindowsConfigPermissions(target) != baselinePermissions) {
+          throw const ConfigEditWriteFailure(
+            'Could not verify the published Windows configuration permissions.',
+          );
         }
         return backup;
       } on ConfigEditWriteFailure catch (error) {
         if (!attempted) rethrow;
         throw ConfigEditWriteFailure(error.reason, backupPath: backup);
-      } on FileSystemException {
+      } on FileSystemException catch (error) {
         throw ConfigEditWriteFailure(
-          _unavailable.reason,
+          error is WindowsConfigPublishFailure
+              ? error.message
+              : _unavailable.reason,
           backupPath: attempted ? backup : null,
         );
       } finally {
         try {
           if (storage.verify(operationPath, isDirectory: true) == operationId) {
-            _removeWindowsOwned(staged, stagedId, storage, verifyOwner: false);
+            _removeWindowsOwned(staged, stagedId, storage);
             if (!attempted) {
               _removeWindowsOwned(backup, backupId, storage);
               Directory(operationPath).deleteSync();
@@ -259,14 +256,12 @@ final class ConfigEditWriter {
   void _removeWindowsOwned(
     String relative,
     WindowsFileIdentity? entry,
-    WindowsPrivateConfigStorage storage, {
-    bool verifyOwner = true,
-  }) {
+    WindowsPrivateConfigStorage storage,
+  ) {
     if (entry == null) return;
     try {
       final path = _path(relative);
-      if (storage.verify(path, isDirectory: false, verifyOwner: verifyOwner) ==
-          entry) {
+      if (storage.verify(path, isDirectory: false) == entry) {
         File(path).deleteSync();
       }
     } on FileSystemException {

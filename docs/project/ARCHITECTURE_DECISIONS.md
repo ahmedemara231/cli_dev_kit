@@ -50,13 +50,12 @@ Windows recovery directories and files must each have an explicit protected
 current-user-only DACL at creation. A private directory alone cannot establish
 file privacy when a principal has traversal bypass. Verify the owner and DACL
 through a no-follow handle and reject unexpectedly broad grants. The Windows
-CLI uses strict native same-volume NTFS replacement, rechecks owner and group
-before publication. If the staged owner or group differs, a native handle
-updates them while the staging DACL remains private. Verify the final owner,
-group and DACL after publication. The backup
-remains individually private after a successful or uncertain publication.
-Owner or group combinations the staging file cannot reproduce are refused.
-Native verification must confirm these guarantees.
+CLI applies the original owner, group and discretionary ACL to an exclusively
+held staging handle. It verifies the descriptor before the same-volume NTFS
+rename and again after publication. The backup remains individually private
+after a successful or uncertain publication. If permissions cannot be
+reproduced, the writer refuses before publication. Native verification of this
+path is pending.
 
 ## ADR-006 — Separate managed skill versions from active selection
 

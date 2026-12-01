@@ -23,6 +23,11 @@ WindowsFileIdentity readWindowsFileIdentity(
 
 typedef WindowsConfigPermissions = ({String ownerAndGroup, String acl});
 
+/// Path-free native publication diagnostic suitable for CLI output.
+final class WindowsConfigPublishFailure extends FileSystemException {
+  const WindowsConfigPublishFailure(super.message);
+}
+
 /// Requires an NTFS file and captures the owner, group and discretionary ACL.
 WindowsConfigPermissions readWindowsConfigPermissions(String path) {
   return _withExistingEntry(path, false, _readAttributes | _readControl, (
@@ -45,83 +50,193 @@ WindowsConfigPermissions readWindowsConfigPermissions(String path) {
         fileSystem.toDartString() != 'NTFS') {
       throw _unavailable;
     }
-    final descriptor = _readSecurity(handle, arena, _ownerGroupAndDacl);
+    return _readPermissions(handle, arena);
+  });
+}
+
+/// Verifies the staged permissions before a same-volume, handle-based rename.
+///
+/// The exclusively opened stage cannot be opened through its pathname while
+/// its ACL is being changed. Callers retain a verified independent backup.
+void replaceWindowsConfigFile(
+  String target,
+  String staged, {
+  required WindowsFileIdentity activeId,
+  required WindowsFileIdentity stagedId,
+  required WindowsConfigPermissions permissions,
+  required void Function() publishing,
+}) {
+  _withExistingEntry(target, false, _readControl, (targetHandle, arena) {
+    if (_readIdentity(targetHandle, arena, false) != activeId) {
+      throw _unavailable;
+    }
+    final targetSecurity = _readSecurity(
+      targetHandle,
+      arena,
+      _ownerGroupAndDacl,
+    );
     try {
-      return (
-        ownerAndGroup: _descriptorString(descriptor, arena, _ownerAndGroup),
-        acl: _descriptorString(descriptor, arena, _dacl),
+      if (_permissions(targetSecurity, arena) != permissions) {
+        throw _unavailable;
+      }
+      _withExistingEntry(
+        staged,
+        false,
+        _readControl | _writeOwner | _writeDacl | _delete,
+        (handle, stageArena) {
+          if (_readIdentity(handle, stageArena, false) != stagedId ||
+              stagedId.volume != activeId.volume) {
+            throw _unavailable;
+          }
+          final privateSecurity = _readSecurity(
+            handle,
+            stageArena,
+            _ownerGroupAndDacl,
+          );
+          var attempted = false;
+          var published = false;
+          try {
+            _applySecurity(
+              handle,
+              targetSecurity,
+              stageArena,
+              includeOwnership:
+                  _permissions(privateSecurity, stageArena).ownerAndGroup !=
+                  permissions.ownerAndGroup,
+            );
+            if (_readPermissions(handle, stageArena) != permissions) {
+              throw const WindowsConfigPublishFailure(
+                'Could not reproduce the Windows configuration permissions before replacement.',
+              );
+            }
+            publishing();
+            attempted = true;
+            _rename(handle, target, stageArena);
+            published = true;
+          } finally {
+            try {
+              if (!published) {
+                try {
+                  final ownershipChanged =
+                      _readPermissions(handle, stageArena).ownerAndGroup !=
+                      _permissions(privateSecurity, stageArena).ownerAndGroup;
+                  _applySecurity(
+                    handle,
+                    privateSecurity,
+                    stageArena,
+                    includeOwnership: ownershipChanged,
+                  );
+                } on FileSystemException {
+                  // Discard only our exclusively held stage when no rename
+                  // could have occurred and private permissions cannot return.
+                  if (!attempted) {
+                    final disposition = stageArena<Uint8>()..value = 1;
+                    _setFileInformation(
+                      handle,
+                      _dispositionInfoClass,
+                      disposition.cast(),
+                      sizeOf<Uint8>(),
+                    );
+                  }
+                }
+              }
+            } finally {
+              _localFree(privateSecurity);
+            }
+          }
+        },
+        share: 0,
       );
     } finally {
-      _localFree(descriptor);
+      _localFree(targetSecurity);
     }
   });
 }
 
-/// Copies owner and primary group to the staged file while keeping its DACL.
-void matchWindowsConfigOwnership(String target, String staged) {
-  _withExistingEntry(target, false, _readControl, (sourceHandle, arena) {
-    _readIdentity(sourceHandle, arena, false);
-    final owner = arena<Pointer<Void>>();
-    final group = arena<Pointer<Void>>();
-    final descriptor = arena<Pointer<Void>>();
-    if (_getSecurityInfo(
-          sourceHandle,
-          _fileObject,
-          _ownerAndGroup,
-          owner,
-          group,
-          nullptr,
-          nullptr,
-          descriptor,
-        ) !=
-        0) {
-      throw _unavailable;
-    }
-    try {
-      if (owner.value == nullptr || group.value == nullptr) throw _unavailable;
-      _withExistingEntry(staged, false, _writeOwner, (
-        stagedHandle,
-        stageArena,
-      ) {
-        _readIdentity(stagedHandle, stageArena, false);
-        if (_setSecurityInfo(
-              stagedHandle,
-              _fileObject,
-              _ownerAndGroup,
-              owner.value,
-              group.value,
-              nullptr,
-              nullptr,
-            ) !=
-            0) {
-          throw _unavailable;
-        }
-      });
-    } finally {
-      _localFree(descriptor.value);
-    }
-  });
-}
-
-/// Publishes using the native replacement which merges target permissions.
-/// Callers must retain an independent verified backup before calling.
-void replaceWindowsConfigFile(String target, String staged) {
-  if (!Platform.isWindows) {
-    throw UnsupportedError('Native Windows replacement requires Windows.');
+WindowsConfigPermissions _readPermissions(Pointer<Void> handle, Arena arena) {
+  final descriptor = _readSecurity(handle, arena, _ownerGroupAndDacl);
+  try {
+    return _permissions(descriptor, arena);
+  } finally {
+    _localFree(descriptor);
   }
-  using((arena) {
-    if (_replaceFile(
-          target.toNativeUtf16(allocator: arena),
-          staged.toNativeUtf16(allocator: arena),
-          nullptr,
-          0, // Strict ACL and metadata merge.
-          nullptr,
-          nullptr,
-        ) ==
-        0) {
-      throw _unavailable;
-    }
-  });
+}
+
+WindowsConfigPermissions _permissions(Pointer<Void> descriptor, Arena arena) =>
+    (
+      ownerAndGroup: _descriptorString(descriptor, arena, _ownerAndGroup),
+      acl: _descriptorString(descriptor, arena, _dacl),
+    );
+
+void _applySecurity(
+  Pointer<Void> handle,
+  Pointer<Void> descriptor,
+  Arena arena, {
+  required bool includeOwnership,
+}) {
+  final owner = arena<Pointer<Void>>();
+  final group = arena<Pointer<Void>>();
+  final dacl = arena<Pointer<Void>>();
+  final present = arena<Int32>();
+  final defaulted = arena<Int32>();
+  final control = arena<Uint16>();
+  final revision = arena<Uint32>();
+  if (_getDescriptorDacl(descriptor, present, dacl, defaulted) == 0 ||
+      present.value == 0 ||
+      dacl.value == nullptr ||
+      _getDescriptorControl(descriptor, control, revision) == 0) {
+    throw _unavailable;
+  }
+  if (includeOwnership &&
+      (_getDescriptorOwner(descriptor, owner, defaulted) == 0 ||
+          _getDescriptorGroup(descriptor, group, defaulted) == 0 ||
+          owner.value == nullptr ||
+          group.value == nullptr)) {
+    throw _unavailable;
+  }
+  final protection = (control.value & _daclProtected) != 0
+      ? _protectDacl
+      : _unprotectDacl;
+  if (_setSecurityInfo(
+        handle,
+        _fileObject,
+        _dacl | protection | (includeOwnership ? _ownerAndGroup : 0),
+        owner.value,
+        group.value,
+        dacl.value,
+        nullptr,
+      ) !=
+      0) {
+    throw _unavailable;
+  }
+}
+
+void _rename(Pointer<Void> handle, String target, Arena arena) {
+  final targetUnits = target.codeUnits;
+  final nameBytes = targetUnits.length * sizeOf<Uint16>();
+  final bufferSize =
+      sizeOf<_RenameInformation>() + nameBytes + sizeOf<Uint16>();
+  final buffer = arena<Uint8>(bufferSize);
+  final header = buffer.cast<_RenameInformation>().ref;
+  header.replace = 1;
+  header.nameLength = nameBytes;
+  // FILE_RENAME_INFO stores its flexible UTF-16 name directly after the length.
+  final nameOffset = 2 * sizeOf<IntPtr>() + sizeOf<Uint32>();
+  (buffer + nameOffset)
+      .cast<Uint16>()
+      .asTypedList(targetUnits.length)
+      .setAll(0, targetUnits);
+  if (_setFileInformation(
+        handle,
+        _renameInfoClass,
+        buffer.cast(),
+        bufferSize,
+      ) ==
+      0) {
+    throw const WindowsConfigPublishFailure(
+      'Windows could not rename the verified configuration over the active file.',
+    );
+  }
 }
 
 /// Creates and verifies recovery entries with an owner-only, protected DACL.
@@ -158,18 +273,14 @@ final class WindowsPrivateConfigStorage {
     verify(path, isDirectory: false);
   }
 
-  WindowsFileIdentity verify(
-    String path, {
-    required bool isDirectory,
-    bool verifyOwner = true,
-  }) {
+  WindowsFileIdentity verify(String path, {required bool isDirectory}) {
     return _withExistingEntry(
       path,
       isDirectory,
       _readAttributes | _readControl,
       (handle, arena) {
         final identity = _readIdentity(handle, arena, isDirectory);
-        final flags = verifyOwner ? _ownerAndDacl : _dacl;
+        const flags = _ownerAndDacl;
         final security = _readSecurity(handle, arena, flags);
         try {
           final actual = _descriptorString(security, arena, flags);
@@ -220,8 +331,9 @@ T _withExistingEntry<T>(
   String path,
   bool isDirectory,
   int access,
-  T Function(Pointer<Void>, Arena) action,
-) {
+  T Function(Pointer<Void>, Arena) action, {
+  int share = _shareReadWriteDelete,
+}) {
   if (!Platform.isWindows) {
     throw UnsupportedError('Native Windows file metadata requires Windows.');
   }
@@ -229,7 +341,7 @@ T _withExistingEntry<T>(
     final handle = _createFile(
       path.toNativeUtf16(allocator: arena),
       access,
-      _shareReadWriteDelete,
+      share,
       nullptr,
       _openExisting,
       _backupSemantics | _openReparsePoint,
@@ -343,6 +455,13 @@ const _unavailable = FileSystemException(
 
 const _readControl = 0x00020000;
 const _writeOwner = 0x00080000;
+const _writeDacl = 0x00040000;
+const _delete = 0x00010000;
+const _daclProtected = 0x1000;
+const _protectDacl = 0x80000000;
+const _unprotectDacl = 0x20000000;
+const _renameInfoClass = 3;
+const _dispositionInfoClass = 4;
 const _tokenQuery = 0x0008;
 const _tokenUser = 1;
 const _fileObject = 1;
@@ -390,25 +509,53 @@ final _volumeInformation = _kernel32
       )
     >('GetVolumeInformationByHandleW');
 
-final _replaceFile = _kernel32
+final _setFileInformation = _kernel32
+    .lookupFunction<
+      Int32 Function(Pointer<Void>, Uint32, Pointer<Void>, Uint32),
+      int Function(Pointer<Void>, int, Pointer<Void>, int)
+    >('SetFileInformationByHandle');
+
+final _getDescriptorDacl = _advapi32
     .lookupFunction<
       Int32 Function(
-        Pointer<Utf16>,
-        Pointer<Utf16>,
-        Pointer<Utf16>,
-        Uint32,
         Pointer<Void>,
-        Pointer<Void>,
+        Pointer<Int32>,
+        Pointer<Pointer<Void>>,
+        Pointer<Int32>,
       ),
       int Function(
-        Pointer<Utf16>,
-        Pointer<Utf16>,
-        Pointer<Utf16>,
-        int,
         Pointer<Void>,
-        Pointer<Void>,
+        Pointer<Int32>,
+        Pointer<Pointer<Void>>,
+        Pointer<Int32>,
       )
-    >('ReplaceFileW');
+    >('GetSecurityDescriptorDacl');
+
+final _getDescriptorControl = _advapi32
+    .lookupFunction<
+      Int32 Function(Pointer<Void>, Pointer<Uint16>, Pointer<Uint32>),
+      int Function(Pointer<Void>, Pointer<Uint16>, Pointer<Uint32>)
+    >('GetSecurityDescriptorControl');
+
+typedef _DescriptorSidNative = Int32 Function(
+  Pointer<Void>,
+  Pointer<Pointer<Void>>,
+  Pointer<Int32>,
+);
+typedef _DescriptorSidDart = int Function(
+  Pointer<Void>,
+  Pointer<Pointer<Void>>,
+  Pointer<Int32>,
+);
+
+final _getDescriptorOwner = _advapi32
+    .lookupFunction<_DescriptorSidNative, _DescriptorSidDart>(
+      'GetSecurityDescriptorOwner',
+    );
+final _getDescriptorGroup = _advapi32
+    .lookupFunction<_DescriptorSidNative, _DescriptorSidDart>(
+      'GetSecurityDescriptorGroup',
+    );
 
 final _createDirectory = _kernel32
     .lookupFunction<
@@ -553,6 +700,16 @@ final _closeHandle = _kernel32
     .lookupFunction<Int32 Function(Pointer<Void>), int Function(Pointer<Void>)>(
       'CloseHandle',
     );
+
+final class _RenameInformation extends Struct {
+  @Uint32()
+  external int replace;
+
+  external Pointer<Void> rootDirectory;
+
+  @Uint32()
+  external int nameLength;
+}
 
 final class _SecurityAttributes extends Struct {
   @Uint32()
