@@ -73,6 +73,9 @@ Write commands are create-only and refuse an existing target. For make, feature 
 The check runs offline and leaves runtime compatibility and native build
 readiness unverified.
 
+`config show` displays the effective configuration with recognized
+credential values redacted. Environment reference names stay visible.
+
 For historical impact, capture a graph with `core index ID --include-graph` while
 the project's Git scope is clean at the intended base. Then run
 `impact --git-diff --base SHA --base-snapshot ID` after committing the changes to

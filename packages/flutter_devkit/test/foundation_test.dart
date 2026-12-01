@@ -14,17 +14,22 @@ void main() {
   );
   tearDown(() => directory.deleteSync(recursive: true));
 
-  Future<(int, Map<String, dynamic>)> cli(List<String> args) async {
+  Future<(int, Map<String, dynamic>)> cli(
+    List<String> args, {
+    bool json = true,
+  }) async {
     final output = StringBuffer();
     final errors = StringBuffer();
     final code = await DevKitCli(
       stdout: output,
       stderr: errors,
-    ).run(['--project', directory.path, '--json', ...args]);
+    ).run(['--project', directory.path, if (json) '--json', ...args]);
     expect(errors.toString(), isEmpty);
     final result = jsonDecode(output.toString()) as Map<String, dynamic>;
-    expect(result['exit_code'], code);
-    expect(result['operation_id'], isNotEmpty);
+    if (json) {
+      expect(result['exit_code'], code);
+      expect(result['operation_id'], isNotEmpty);
+    }
     return (code, result);
   }
 
@@ -77,6 +82,73 @@ void main() {
     expect(result.$1, 2);
     expect(result.$2['message'], 'Document numbers must be finite.');
   });
+
+  test(
+    'config show redacts provider credentials in human and JSON output',
+    () async {
+      // The synthetic token shape is legal as a rule ID, while the display
+      // marker is not. Config validation must still see the original ID.
+      final fixtureRuleId = 'ghp_${'x' * 36}';
+      final contents =
+          '''
+schema_version: 1
+profile: minimal
+protected_paths: [lib/shared]
+rules:
+  - id: $fixtureRuleId
+    severity: info
+    enforcement: manual
+ai:
+  enabled: true
+  providers:
+    - id: fixture_provider
+      api_key: fixture_private_key
+      api_key_env: DEVKIT_FIXTURE_API_KEY
+      endpoint: https://fixture-link-user:fixture-link-pass@example.invalid/api
+      headers:
+        authorization: Bearer fixture_private_authorization
+        accept: application/json
+  fallback_endpoint: https://example.invalid/public
+''';
+      final file = File(p.join(directory.path, 'devkit.yaml'))
+        ..writeAsStringSync(contents);
+      for (final json in [false, true]) {
+        final (code, report) = await cli(['config', 'show'], json: json);
+        expect(code, 0);
+        final config = (json ? report['data'] : report)['config'] as Map;
+        expect(config['profile'], 'minimal');
+        expect(config['protected_paths'], ['lib/shared']);
+        expect((config['rules'] as List).single['id'], '<redacted>');
+        final ai = config['ai'] as Map;
+        expect(ai['enabled'], isTrue);
+        expect(ai['fallback_endpoint'], 'https://example.invalid/public');
+        final provider = (ai['providers'] as List).single as Map;
+        expect(provider['id'], 'fixture_provider');
+        expect(provider['api_key'], '<redacted>');
+        expect(provider['api_key_env'], 'DEVKIT_FIXTURE_API_KEY');
+        expect(provider['endpoint'], '<redacted>');
+        expect(provider['headers'], {
+          'authorization': '<redacted>',
+          'accept': 'application/json',
+        });
+        final rendered = jsonEncode(report);
+        for (final secret in [
+          'fixture_private_key',
+          'fixture_private_authorization',
+          'fixture-link-user',
+          'fixture-link-pass',
+          fixtureRuleId,
+        ]) {
+          expect(rendered, isNot(contains(secret)));
+        }
+      }
+
+      final (code, validated) = await cli(['config', 'validate']);
+      expect(code, 0);
+      expect(validated['data'], {'valid': true, 'schema_version': 1});
+      expect(file.readAsStringSync(), contents);
+    },
+  );
 
   test('missing provider fails only when AI is required', () async {
     final doctor = await cli(['doctor', '--offline', '--no-ai']);

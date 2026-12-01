@@ -232,6 +232,8 @@
 
 | T-001f/Read-only Flutter SDK discovery | Linux x64, Dart 3.14.1. Full package format and fatal-info analysis, 25 foundation, init and Android plan tests, 12 maintenance tests, and one compiled CLI fixture. | All 38 scoped tests passed. Verified bounded reads, malformed and unavailable observations, modern and legacy pin precedence, exact shared cache evidence and no launcher execution. Cross-platform CI pending at checkpoint creation. |
 
-| T-005au/CI | [GitHub Actions at 5924733](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/46572018064). | Flutter fallback and Linux and Windows Dart passed. macOS was in progress at the T-001g gate. |
+| T-005au/CI | [GitHub Actions at 5924733](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/46572018064). | All four jobs passed, including Linux, Windows and macOS Dart and Flutter fallback. |
 | T-001f/CI | [GitHub Actions at c63279a](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/46572505760). | Flutter fallback passed. The Dart matrix was in progress at the T-001g gate. |
 | T-001g/Pre-confirmation project discovery | Linux x64, Dart 3.14.1. Full package format and fatal-info analysis plus foundation, init, project discovery, compiled doctor and maintenance suites. | All 37 scoped tests passed. Verified linked, malformed, oversized and missing inputs, available declarations, discovery before prompting, dry-run equivalence, and unchanged explicit infrastructure selection. Cross-platform CI pending at checkpoint creation. |
+
+| T-001h/Configuration display redaction | Linux x64, Dart 3.14.1. Full package format and fatal-info analysis plus security, foundation and handoff suites. | All 26 scoped tests passed. Verified nested redaction, retained environment references, shape and link detection, bounded errors, source preservation and unchanged config validation. Cross-platform CI pending at checkpoint creation. |

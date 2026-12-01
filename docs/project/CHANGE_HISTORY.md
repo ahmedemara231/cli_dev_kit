@@ -115,3 +115,4 @@
 - T-005au adds opt-in live input comparison to historical core and incremental graph inspection.
 - T-001f exposes bounded Flutter cache and pin observations through doctor without launching Flutter.
 - T-001g observes package, platform and cached SDK metadata before initialization confirmation.
+- T-001h redacts recognized credential values and links in config show output.

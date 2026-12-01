@@ -257,6 +257,99 @@ final _patterns = {
   ),
 };
 
+final credentialBearingLink = RegExp(
+  r'''(?:[a-z][a-z0-9+.-]*:)?//[^\s/?#<>()\[\]{}"'@]+@[^\s<>()\[\]{}"']+''',
+  caseSensitive: false,
+);
+
+const _redacted = '<redacted>';
+const _credentialFields = {
+  'accesskey',
+  'accesstoken',
+  'apikey',
+  'apitoken',
+  'authorization',
+  'authtoken',
+  'awsaccesskeyid',
+  'awssecretaccesskey',
+  'awssessiontoken',
+  'bearertoken',
+  'clientsecret',
+  'clienttoken',
+  'credential',
+  'idtoken',
+  'passphrase',
+  'password',
+  'personalaccesstoken',
+  'privatekey',
+  'refreshtoken',
+  'secret',
+  'secretaccesskey',
+  'secretkey',
+  'token',
+};
+final _credentialSeparators = RegExp('[-_]');
+final _configurationLink = RegExp(r'//[^\s<>{}"]+');
+
+/// Returns a bounded display copy without recognized credential material.
+Map<String, Object?> redactConfigurationForDisplay(
+  Map<String, dynamic> config,
+) => _redactMap(normalizeProjectDocument(config, boundExpandedText: true));
+
+Map<String, Object?> _redactMap(Map<String, dynamic> map) => {
+  for (final entry in map.entries)
+    if (!_containsCredential(entry.key))
+      entry.key: _isCredentialField(entry.key)
+          ? _redacted
+          : _redactValue(entry.value),
+};
+
+Object? _redactValue(Object? value) => switch (value) {
+  Map<String, dynamic>() => _redactMap(value),
+  List() => [for (final item in value) _redactValue(item)],
+  String() when _containsCredential(value) => _redacted,
+  _ => value,
+};
+
+bool _isCredentialField(String key) => _credentialFields.contains(
+  key.toLowerCase().replaceAll(_credentialSeparators, ''),
+);
+
+bool _containsCredential(String text) {
+  if (_patterns.values.any((pattern) => pattern.hasMatch(text))) return true;
+  // The optional scheme in the shared pattern need not be scanned before //.
+  for (
+    var start = text.indexOf('//');
+    start >= 0;
+    start = text.indexOf('//', start + 1)
+  ) {
+    if (credentialBearingLink.matchAsPrefix(text, start) != null) return true;
+  }
+  if (!text.contains('?') && !text.contains('@')) return false;
+  for (final link in _configurationLink.allMatches(text)) {
+    final uri = Uri.tryParse(text, link.start, link.end);
+    if (uri == null || uri.host.isEmpty) continue;
+    if (uri.userInfo.isNotEmpty) return true;
+    if (!uri.hasQuery) continue;
+    for (final field in uri.query.split('&')) {
+      final separator = field.indexOf('=');
+      if (separator <= 0 || separator == field.length - 1) continue;
+      try {
+        if (_isCredentialField(
+          Uri.decodeQueryComponent(field.substring(0, separator)),
+        )) {
+          return true;
+        }
+      } on FormatException {
+        // Continue checking independently decodable parameter names.
+      } on ArgumentError {
+        // Continue checking independently decodable parameter names.
+      }
+    }
+  }
+  return false;
+}
+
 List<Map<String, Object?>> secretFindings(String text, String path) {
   final findings = <Map<String, Object?>>[];
   var lineNumber = 0;

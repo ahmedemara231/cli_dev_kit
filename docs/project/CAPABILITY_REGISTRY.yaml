@@ -44,6 +44,11 @@ capabilities:
       without auto-selecting architecture paths or requiring an existing Flutter project.
     specification_section: 10
     status: verified
+  - id: C01.8
+    requirement: Provide applicable quiet, verbose and color controls with separate diagnostic and result
+      streams, stable machine output and unchanged configured writes.
+    specification_section: 9
+    status: not_started
   acceptance_criteria:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
     and cancellation.
@@ -79,7 +84,7 @@ capabilities:
   remaining_tasks:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
     and cancellation.
-  next_action: Decompose terminal output controls, config editing and interruption acceptance.
+  next_action: Verify quiet, verbose and color controls while preserving JSON and protocol output.
 - id: C02
   name: Custom Architecture Profiles
   specification_refs:
@@ -2079,7 +2084,7 @@ capabilities:
     requirement: Redact recognized literal credential fields, known credential shapes and credential-bearing
       links in config show output while retaining environment references and leaving source data intact.
     specification_section: 62
-    status: not_started
+    status: verified
   acceptance_criteria:
   - Protect local trust boundaries, redact secrets and verify hostile inputs, paths, symlinks and output
     handling.
@@ -2106,8 +2111,9 @@ capabilities:
     evidence:
     - T-003b/Portable-file-plan
     - T-003c/Create-journal
+    - T-001h/Configuration display redaction
     - docs/project/VERIFICATION_REPORT.md#verification-report
-    source_revision: T-003f
+    source_revision: T-001h
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Same-handle reads strengthen byte consistency. File ownership and conditional deletion remain unverified,

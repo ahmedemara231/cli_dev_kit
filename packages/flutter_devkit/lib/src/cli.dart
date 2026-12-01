@@ -757,7 +757,10 @@ final class DevKitCli {
         final config = _effectiveConfig(project);
         switch (command[1]) {
           case 'show':
-            return _Result.ok({'project': project.path, 'config': config});
+            return _Result.ok({
+              'project': project.path,
+              'config': redactConfigurationForDisplay(config),
+            });
           case 'validate':
             return _validateConfiguration(project, config);
           default:

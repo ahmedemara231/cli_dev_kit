@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'decisions.dart';
 import 'features.dart';
 import 'project.dart';
+import 'security.dart';
 
 /// Builds a portable, read-only handoff from one recorded feature specification.
 final class HandoffService {
@@ -17,11 +18,6 @@ final class HandoffService {
 
   static final _figmaLink = RegExp(
     r'''(?<![a-z0-9.-])(?:(?:https?:)?//)?(?:[a-z0-9-]+\.)*figma\.(?:com|site)(?![a-z0-9.-])(?:[/#?][^\s<>()\[\]{}"']*)?''',
-    caseSensitive: false,
-  );
-
-  static final _urlWithCredentials = RegExp(
-    r'''(?:[a-z][a-z0-9+.-]*:)?//[^\s/?#<>()\[\]{}"'@]+@[^\s<>()\[\]{}"']+''',
     caseSensitive: false,
   );
 
@@ -77,7 +73,7 @@ final class HandoffService {
     var redactedFigmaLinks = 0;
     var redactedCredentialLinks = 0;
     String portableText(String text) => text
-        .replaceAllMapped(_urlWithCredentials, (_) {
+        .replaceAllMapped(credentialBearingLink, (_) {
           redactedCredentialLinks++;
           return '[Credential-bearing link omitted]';
         })

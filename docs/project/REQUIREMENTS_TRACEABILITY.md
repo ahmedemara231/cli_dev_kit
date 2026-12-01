@@ -198,4 +198,5 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C13.37 | §§25, 29, 62 | T-005au compares historical core or incremental graph analyzer inputs with bounded live observations. Git cleanliness and input differences remain independent, and historical-only reads stay available. |
 | C01.6 | §§9, 10, 89 | T-001f reports bounded SDK cache and FVM pin evidence through doctor and reuses it for upgrade planning. The compiled CLI fixture verifies no Flutter invocation. |
 | C01.7 | §§9, 10, 62, 89 | T-001g observes package identity, platform directories, infrastructure candidates and cached SDK evidence before confirmation. Init remains create-only and suggestions never select paths. |
-| C32.7 | §§9, 62 | T-001h is queued to redact recognized credentials from config show output. |
+| C32.7 | §§9, 62 | T-001h redacts recognized configuration fields, credential shapes and links in human and machine output. Environment references remain visible and validation still uses effective source data. |
+| C01.8 | §§9, 89 | T-001i is queued for applicable CLI output controls. |

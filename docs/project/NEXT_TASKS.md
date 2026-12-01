@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-001h, C32.7 (phase 1).** Close the config show disclosure gap. Redact recognized credential fields, known credential shapes and credential-bearing links from human and JSON output while retaining environment references and normal configuration fields. Verify nested values, read-only behavior and unmodified command validation.
+1. **T-001i, C01.8 (phase 1).** Implement applicable quiet, verbose and color controls. Keep JSON results parseable and stdio protocol traffic separate, preserve mandatory prompts and errors, and verify control behavior on terminals and redirected streams.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 
