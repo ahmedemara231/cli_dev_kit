@@ -7,7 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 void main() {
-  group('Linux configuration writer', () {
+  group('POSIX configuration writer', () {
     late Directory root;
     late Project project;
     late File active;
@@ -17,7 +17,7 @@ void main() {
     );
 
     setUp(() {
-      root = Directory.systemTemp.createTempSync('devkit-config-writer-');
+      root = Directory.systemTemp.createTempSync('devkit config café-');
       project = Project.find(path: root.path);
       active = File(project.resolve(configurationFile))
         ..writeAsBytesSync(original);
@@ -35,7 +35,7 @@ void main() {
     test(
       'publishes exact bytes and retains a private original with metadata',
       () async {
-        final metadata = _stat(active.path, '%a:%u:%g');
+        final metadata = _permissions(active.path);
         var checks = 0;
         final relative = await replace(() {
           checks++;
@@ -46,10 +46,10 @@ void main() {
         expect(checks, 3);
         expect(active.readAsBytesSync(), replacement);
         expect(backup.readAsBytesSync(), original);
-        expect(_stat(active.path, '%a:%u:%g'), metadata);
-        expect(_stat(backup.path, '%a:%u:%g'), metadata);
-        expect(_stat(storage, '%a'), '700');
-        expect(_stat(backup.parent.path, '%a'), '700');
+        expect(_permissions(active.path), metadata);
+        expect(_permissions(backup.path), metadata);
+        expect(Directory(storage).statSync().mode & 0xfff, 0x1c0);
+        expect(backup.parent.statSync().mode & 0xfff, 0x1c0);
         expect(
           backup.parent.listSync().map((entry) => p.basename(entry.path)),
           ['backup.yaml'],
@@ -114,6 +114,92 @@ void main() {
       },
     );
 
+    test(
+      'macOS refuses extended permissions on the active file or storage',
+      () async {
+        final projectStorage = Directory(
+          project.resolve(ConfigEditWriter.storagePath),
+        );
+        final addAcl = Process.runSync('/bin/chmod', [
+          '+a',
+          'everyone allow read',
+          active.path,
+        ]);
+        expect(addAcl.exitCode, 0, reason: addAcl.stderr as String);
+        await expectLater(replace(), throwsA(isA<ConfigEditWriteFailure>()));
+        expect(active.readAsBytesSync(), original);
+
+        final removeAcl = Process.runSync('/bin/chmod', ['-N', active.path]);
+        expect(removeAcl.exitCode, 0, reason: removeAcl.stderr as String);
+        final storageAcl = Process.runSync('/bin/chmod', [
+          '+a',
+          'everyone allow list',
+          projectStorage.path,
+        ]);
+        expect(storageAcl.exitCode, 0, reason: storageAcl.stderr as String);
+        await expectLater(replace(), throwsA(isA<ConfigEditWriteFailure>()));
+        expect(active.readAsBytesSync(), original);
+        expect(
+          projectStorage.listSync().map((entry) => p.basename(entry.path)),
+          unorderedEquals(['.gitignore', 'edit.lock']),
+        );
+      },
+      skip: !Platform.isMacOS,
+    );
+
+    test(
+      'interruption before rename preserves the original and allows retry',
+      () async {
+        final script = File(p.join(root.path, 'interrupted_writer.dart'))
+          ..writeAsStringSync(r'''
+import 'dart:io';
+import 'package:flutter_devkit/src/config_edit_writer.dart';
+import 'package:flutter_devkit/src/project.dart';
+
+Future<void> main(List<String> args) async {
+  final project = Project.find(path: args.single);
+  var checks = 0;
+  await ConfigEditWriter(project).replace(
+    originalBytes: File(project.resolve(configurationFile)).readAsBytesSync(),
+    candidateBytes: 'schema_version: 1\nprofile: interrupted\n'.codeUnits,
+    recheck: () {
+      if (++checks == 3) {
+        stdout.writeln('staged');
+        stdin.readByteSync();
+      }
+      return const [];
+    },
+  );
+}
+''');
+        final child = await Process.start(Platform.resolvedExecutable, [
+          '--packages=${p.absolute('.dart_tool/package_config.json')}',
+          script.path,
+          root.path,
+        ]);
+        addTearDown(() => child.kill(ProcessSignal.sigkill));
+        final stderr = child.stderr.transform(utf8.decoder).join();
+        final ready = await child.stdout
+            .transform(utf8.decoder)
+            .transform(const LineSplitter())
+            .first
+            .timeout(const Duration(seconds: 15));
+        expect(ready, 'staged');
+        expect(child.kill(ProcessSignal.sigkill), isTrue);
+        expect(
+          await child.exitCode.timeout(const Duration(seconds: 15)),
+          isNot(0),
+        );
+        expect(await stderr, isEmpty);
+        await child.stdin.close();
+
+        expect(active.readAsBytesSync(), original);
+        final backup = File(project.resolve(await replace()));
+        expect(active.readAsBytesSync(), replacement);
+        expect(backup.readAsBytesSync(), original);
+      },
+    );
+
     test('an OS-locked project refuses a second cooperating edit', () async {
       final storage = Directory(project.resolve(ConfigEditWriter.storagePath))
         ..createSync(recursive: true);
@@ -165,11 +251,16 @@ Future<void> main(List<String> arguments) async {
         reason: await stderr,
       );
     });
-  }, skip: !Platform.isLinux);
+  }, skip: !(Platform.isLinux || Platform.isMacOS));
 }
 
-String _stat(String path, String format) {
-  final result = Process.runSync('stat', ['--format=$format', '--', path]);
+String _permissions(String path) {
+  final result = Process.runSync(
+    '/usr/bin/stat',
+    Platform.isMacOS
+        ? ['-f', '%Lp:%u:%g', path]
+        : ['--format=%a:%u:%g', '--', path],
+  );
   expect(result.exitCode, 0);
   return (result.stdout as String).trim();
 }

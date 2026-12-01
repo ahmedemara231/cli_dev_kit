@@ -8,7 +8,7 @@ Phase 0 is captured by T-000. The existing package contains CLI and configuratio
 | Not started | 38 |
 | Verified complete | 0 |
 
-Capability completion is **0/88 (0%)**. T-001na verified reviewed configuration replacement on Linux in phase 1. Next is T-001nb, verifying the macOS writer. Windows replacement remains queued. Phase 4 workspace and indirect analyzer input work remains open. Unfinished earlier phases remain open. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified later slices.
+Capability completion is **0/88 (0%)**. T-001na verified reviewed configuration replacement on Linux in phase 1. T-001nb implements the macOS writer and awaits native verification. Windows replacement remains queued. Phase 4 workspace and indirect analyzer input work remains open. Unfinished earlier phases remain open. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified later slices.
 
 | Requirement status | Registry entries |
 | --- | ---: |
@@ -23,7 +23,7 @@ Capability completion is **0/88 (0%)**. T-001na verified reviewed configuration 
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 119 actionable slices. Of these, 117 are completed within their documented scope and two are queued. There are no recorded active or blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 119 actionable slices. Of these, 117 are completed within their documented scope, one is active pending native verification and one is queued. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -256,3 +256,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-001m.** Config edit preview validates and fingerprints exact active and candidate YAML bytes, rejects changed protected targets, and reports unchanged or proposed replacement. Applying reviewed bytes remains open.
 
 **T-001na.** Linux can apply a reviewed configuration candidate with matching active and source digests. It validates protections again under an OS lock, keeps a private original backup, and verifies the single-file replacement and native permission metadata. A real interrupted staging process left the original intact and allowed retry. macOS and Windows remain open.
+
+**T-001nb.** The POSIX transaction now uses native BSD metadata operations on macOS and rejects ACLs and file flags inside the write scope when it cannot preserve them. The Linux regression gate passed, including a real terminated writer and successful retry. macOS CI is pending.

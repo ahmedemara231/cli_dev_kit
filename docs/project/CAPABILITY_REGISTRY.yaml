@@ -117,12 +117,12 @@ capabilities:
     source_revision: T-001na
   limitations:
   - SDK cache and pin observations do not verify launcher behavior, SDK compatibility, or native builds.
-  - Reviewed replacement is locally verified on Linux. macOS and Windows writers, config migration, broader progress display and interruption acceptance remain open.
+  - Reviewed replacement is locally verified on Linux. The macOS writer awaits native CI and rejects extended ACLs and file flags. Windows apply, config migration, and broader progress display and interruption acceptance remain open.
   blockers: []
   remaining_tasks:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
     and cancellation.
-  next_action: Verify macOS platform metadata preservation before enabling reviewed replacement there.
+  next_action: Verify the macOS writer in GitHub Actions, then implement the Windows writer.
 - id: C02
   name: Custom Architecture Profiles
   specification_refs:

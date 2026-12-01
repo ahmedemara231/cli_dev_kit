@@ -41,6 +41,11 @@ the backup if publication or verification becomes uncertain. The lock
 serializes cooperating DevKit processes. Arbitrary external writes after
 the final check and power-loss durability remain outside the verified scope.
 
+On macOS the shared transaction uses BSD metadata tools to verify and
+reproduce owner, group and mode. It refuses nontrivial ACLs or BSD flags
+on checked entries. The private directories must pass the same checks.
+Other extended attributes are outside the preserved metadata contract.
+
 ## ADR-006 — Separate managed skill versions from active selection
 
 An explicit versioned install derives its identity from the validated skill name and exact Semantic Versioning label in `metadata.version`. Store records under `.devkit/skill-versions/VERSION/NAME/`. Lowercase the version directory for portable collision handling and retain the exact label in the manifest. Create resource files before publishing the manifest, retain create-only conflict checks, and validate identity on load. The existing `skills` paths remain the source of active selection. An install does not change project configuration.

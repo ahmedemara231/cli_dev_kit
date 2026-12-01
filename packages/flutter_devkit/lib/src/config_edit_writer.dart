@@ -25,11 +25,13 @@ final class ConfigEditWriteFailure implements Exception {
   String toString() => reason;
 }
 
-/// Replaces an existing configuration using a Linux atomic rename and backup.
+/// Replaces an existing configuration using a POSIX atomic rename and backup.
 final class ConfigEditWriter {
   ConfigEditWriter(this.project);
 
   final Project project;
+
+  static bool get isSupported => Platform.isLinux || Platform.isMacOS;
 
   static const storagePath = '.devkit/config-edits';
   static const lockPath = '$storagePath/edit.lock';
@@ -54,9 +56,9 @@ final class ConfigEditWriter {
     required List<int> candidateBytes,
     required List<String> Function() recheck,
   }) async {
-    if (!Platform.isLinux) {
+    if (!isSupported) {
       throw const ConfigEditWriteFailure(
-        'Configuration replacement requires the Linux writer.',
+        'Configuration replacement requires Linux or macOS.',
       );
     }
     final original = _boundedCopy(originalBytes);
@@ -86,7 +88,7 @@ final class ConfigEditWriter {
         try {
           handle?.closeSync();
         } on FileSystemException {
-          // Linux releases the descriptor lock on close or process exit.
+          // The OS releases the descriptor lock on close or process exit.
         } finally {
           _held.remove(lock);
         }
@@ -111,7 +113,10 @@ final class ConfigEditWriter {
     final storage = _path(storagePath);
     if (_type(storage) == FileSystemEntityType.notFound) {
       try {
-        _utility('mkdir', ['--mode=0700', '--', storage]);
+        _utility('mkdir', [
+          if (Platform.isMacOS) ...['-m', '0700'] else ...['--mode=0700', '--'],
+          storage,
+        ]);
       } on ConfigEditWriteFailure {
         // A cooperating process may have reserved the directory first.
         if (_type(storage) != FileSystemEntityType.directory) rethrow;
@@ -200,15 +205,24 @@ final class ConfigEditWriter {
         _entry(configurationFile, _regularType) != active) {
       throw _unsafe;
     }
-    _utility('cp', [
-      '--attributes-only',
-      '--preserve=mode,ownership',
-      '--no-dereference',
-      '--no-target-directory',
-      '--',
-      _path(configurationFile),
-      _path(relative),
-    ]);
+    final destination = _path(relative);
+    if (Platform.isMacOS) {
+      if (created.owner != active.owner || created.group != active.group) {
+        _utility('chown', ['${active.owner}:${active.group}', destination]);
+      }
+      // Changing ownership can clear special permission bits.
+      _utility('chmod', [(active.mode & 0xfff).toRadixString(8), destination]);
+    } else {
+      _utility('cp', [
+        '--attributes-only',
+        '--preserve=mode,ownership',
+        '--no-dereference',
+        '--no-target-directory',
+        '--',
+        _path(configurationFile),
+        destination,
+      ]);
+    }
     final result = _entry(relative, _regularType);
     if (!_sameEntry(created, result) ||
         result.mode != active.mode ||
@@ -319,15 +333,32 @@ final class ConfigEditWriter {
 
   _Entry _entry(String relative, int type) {
     final path = _path(relative);
-    final result = _utility('stat', ['--format=%d:%i:%f:%u:%g:%h', '--', path]);
+    final macOS = Platform.isMacOS;
+    final result = _utility(
+      'stat',
+      macOS
+          ? ['-f', '%d:%i:%Op:%u:%g:%l:%f', path]
+          : ['--format=%d:%i:%f:%u:%g:%h', '--', path],
+    );
     final fields = result.trim().split(':');
-    if (fields.length != 6) throw _unavailable;
+    if (fields.length != (macOS ? 7 : 6)) throw _unavailable;
     final parsed = [
       for (var i = 0; i < fields.length; i++)
-        int.tryParse(fields[i], radix: i == 2 ? 16 : 10),
+        int.tryParse(fields[i], radix: i == 2 ? (macOS ? 8 : 16) : 10),
     ];
     if (parsed.any((field) => field == null) || (parsed[2]! & 0xf000) != type) {
       throw _unsafe;
+    }
+    if (macOS) {
+      // BSD mode bits exclude ACLs and file flags. Refuse entries with
+      // either instead of losing permissions or treating storage as private.
+      if (parsed[6] != 0) throw _unsafe;
+      final listing = _utility('ls', ['-ldbe', path]);
+      if (listing.trimRight().contains('\n') ||
+          listing.length < 11 ||
+          listing[10] == '+') {
+        throw _unsafe;
+      }
     }
     return (
       device: parsed[0]!,
@@ -360,7 +391,10 @@ final class ConfigEditWriter {
       } on ProcessException {
         throw _unavailable;
       }
-      if (result.exitCode != 0) throw _unavailable;
+      if (result.exitCode != 0 ||
+          (Platform.isMacOS && (result.stderr as String).isNotEmpty)) {
+        throw _unavailable;
+      }
       return result.stdout as String;
     }
     throw _unavailable;

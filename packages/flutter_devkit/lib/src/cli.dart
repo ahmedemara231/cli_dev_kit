@@ -1460,11 +1460,11 @@ final class DevKitCli {
         'status': unchanged ? 'unchanged' : 'proposed',
       });
     }
-    if (!Platform.isLinux) {
+    if (!ConfigEditWriter.isSupported) {
       return _Result.error(
         5,
         'unavailable',
-        'Configuration replacement is supported on Linux.',
+        'Configuration replacement is supported on Linux and macOS.',
         evidence,
       );
     }

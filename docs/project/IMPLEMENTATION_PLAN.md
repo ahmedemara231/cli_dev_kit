@@ -233,7 +233,7 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-001na | T-001n, T-001m | Linux apply from exact reviewed digests with a private backup, verified metadata, cooperating lock, same-filesystem rename and real process interruption checks. | Local verified |
 
-| T-001nb | T-001n, T-001na | Apply with the same metadata and recovery guarantees on macOS. Verify native behavior in GitHub Actions and preserve Linux behavior. | Queued |
+| T-001nb | T-001n, T-001na | Reuse exact review, protected scope, lock and recovery. Use BSD metadata operations for mode, owner and group. Refuse ACLs and flags that the writer cannot preserve. Verify native apply, conflict, interruption and recovery in GitHub Actions and preserve Linux behavior. | In progress |
 
 | T-001nc | T-001n, T-001na | Apply using a native Windows mechanism with verified permission preservation, serialization, exact bytes and recovery. Verify on a Windows runner. | Queued |
 

@@ -145,7 +145,7 @@ protected_paths: [DevKit.YAML]
   });
 
   test(
-    'applies exact reviewed bytes with a backup and preserves Linux mode',
+    'applies exact reviewed bytes with a backup and preserves POSIX mode',
     () async {
       const baseline = '$minimal# synthetic_original_comment\n';
       const replacement =
@@ -180,9 +180,7 @@ protected_paths: [DevKit.YAML]
       expect(output, isNot(contains('synthetic_original_comment')));
       expect(output, isNot(contains('synthetic_replacement_comment')));
     },
-    skip: Platform.isLinux
-        ? false
-        : 'Configuration apply is verified on Linux.',
+    skip: !(Platform.isLinux || Platform.isMacOS),
   );
 
   test('identical reviewed bytes need no backup or platform writer', () async {
@@ -197,21 +195,15 @@ protected_paths: [DevKit.YAML]
     expect(snapshot(), identical);
   });
 
-  test(
-    'changed apply reports unsupported platforms without writing',
-    () async {
-      write(activePath, minimal);
-      write(candidatePath, '$minimal# reviewed change\n');
-      final before = snapshot();
-      final review = (await edit(candidatePath))['data'] as Map;
-      final refused = await apply(candidatePath, review, code: 5);
-      expect(refused['status'], contains('unavailable'));
-      expect(snapshot(), before);
-    },
-    skip: Platform.isLinux
-        ? 'This fixture exercises platforms outside Linux.'
-        : false,
-  );
+  test('changed apply reports unsupported platforms without writing', () async {
+    write(activePath, minimal);
+    write(candidatePath, '$minimal# reviewed change\n');
+    final before = snapshot();
+    final review = (await edit(candidatePath))['data'] as Map;
+    final refused = await apply(candidatePath, review, code: 5);
+    expect(refused['status'], contains('unavailable'));
+    expect(snapshot(), before);
+  }, skip: Platform.isLinux || Platform.isMacOS);
 
   test(
     'refuses stale approval for either file without creating artifacts',
