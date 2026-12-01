@@ -211,7 +211,7 @@ capabilities:
     requirement: Apply an exact reviewed profile pin using guarded configuration replacement, preserving unrelated
       settings and application bytes and retaining a private original backup.
     specification_section: 11
-    status: implemented_unverified
+    status: verified
   - id: C02.8
     requirement: Preview a newer exact installed version of the same active pinned profile with comparison
       and approval evidence, preserving project files and refusing equal semantic precedence.
@@ -221,10 +221,15 @@ capabilities:
     requirement: Apply an explicitly reviewed newer exact profile version after rechecking the active pin and
       approval preconditions under the write lock, with private recovery and unchanged application source.
     specification_section: 11
-    status: implemented_unverified
+    status: verified
   - id: C02.10
     requirement: Validate optional local profile Dart SDK constraints and report advisory evidence during exact and
       active validation, comparison and profile selection.
+    specification_section: 11
+    status: verified
+  - id: C02.11
+    requirement: Validate optional local profile Flutter SDK constraints and report advisory compatibility
+      against bounded observed SDK versions during profile validation and selection.
     specification_section: 11
     status: verified
   acceptance_criteria:
@@ -259,14 +264,16 @@ capabilities:
     - T-002n/Exact local profile update preview
     - T-002o/Linux reviewed profile update
     - T-002p/Local profile Dart SDK constraints
-    source_revision: T-002p checkpoint
+    - T-002q/Local profile Flutter SDK constraints
+    - T-002o/Cross-platform reviewed profile gates
+    source_revision: T-002q checkpoint
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   blockers: []
   remaining_tasks:
   - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
     sources.
-  next_action: Verify reviewed profile pin and update on native runners and add local profile Flutter SDK compatibility.
+  next_action: Support explicit create-only local profile manifests and verify the catalog accepts them.
 - id: C03
   name: Skill Management
   specification_refs:

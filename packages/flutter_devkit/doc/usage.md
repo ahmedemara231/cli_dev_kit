@@ -35,7 +35,9 @@ Run `profile validate` to check the active profile with project overrides, or `p
 Local profile manifests can declare `dart_sdk` as a semantic version
 constraint, such as `">=3.13.0 <4.0.0"`. Profile validation and selection
 report whether the running Dart SDK satisfies it. Compatibility evidence
-is advisory and the profile remains explicitly selected.
+is advisory and the profile remains explicitly selected. An optional
+`flutter_sdk` constraint uses the observed Flutter SDK cache. When only a
+project pin is available, compatibility is reported as unavailable.
 
 ## Skills, rules and evidence
 

@@ -6,6 +6,7 @@ import 'package:yaml/yaml.dart';
 
 import 'generation.dart';
 import 'guidance.dart';
+import 'maintenance.dart';
 import 'project.dart';
 import 'rule_catalog.dart';
 import 'semantic_version.dart';
@@ -185,6 +186,7 @@ final class ProfileCatalog {
         for (final key in [
           'description',
           'dart_sdk',
+          'flutter_sdk',
           'generators',
           'rules',
           'protected_paths',
@@ -260,11 +262,22 @@ final class ProfileCatalog {
     };
   }
 
-  Map<String, Object?>? dartSdkEvidence(String id, String version) {
-    final constraint = load(id, version)['dart_sdk'];
-    return constraint == null
+  Map<String, Object?> sdkEvidence(String id, String version) {
+    final manifest = load(id, version);
+    final dart = manifest['dart_sdk'];
+    final flutter = manifest['flutter_sdk'];
+    final flutterVersion = flutter == null
         ? null
-        : Project.dartSdkConstraintEvidence(constraint);
+        : MaintenanceService(project).flutterSdkEvidence()['flutter_version']
+              as String?;
+    return {
+      if (dart != null) 'dart_sdk': Project.dartSdkConstraintEvidence(dart),
+      if (flutter != null)
+        'flutter_sdk': {
+          ...Project.sdkConstraintEvidence(flutter, flutterVersion),
+          if (flutterVersion != null) 'cached_version': flutterVersion,
+        },
+    };
   }
 
   /// Validates the active profile or an exact installed profile in place.
@@ -278,13 +291,13 @@ final class ProfileCatalog {
           'Supply both a profile identifier and an exact version.',
         );
       }
-      final sdk = dartSdkEvidence(id, version);
+      final sdk = sdkEvidence(id, version);
       return {
         'valid': true,
         'id': id,
         'version': version,
         'source': 'catalog',
-        if (sdk != null) 'dart_sdk': sdk,
+        ...sdk,
       };
     }
 
@@ -296,8 +309,8 @@ final class ProfileCatalog {
       final active = config['profile'] ?? 'minimal';
       final pin = config['profile_version'];
       final sdk = pin is String
-          ? dartSdkEvidence(_profileId(active), pin)
-          : null;
+          ? sdkEvidence(_profileId(active), pin)
+          : const <String, Object?>{};
       return {
         'valid': true,
         'id': active,
@@ -307,7 +320,7 @@ final class ProfileCatalog {
             : active == 'minimal'
             ? 'built-in'
             : 'project',
-        if (sdk != null) 'dart_sdk': sdk,
+        ...sdk,
       };
     } on YamlException {
       throw const FormatException('Invalid YAML syntax in $configurationFile.');
@@ -385,6 +398,7 @@ final class ProfileCatalog {
       'version',
       'description',
       'dart_sdk',
+      'flutter_sdk',
       'generators',
       'rules',
       'protected_paths',
@@ -403,13 +417,17 @@ final class ProfileCatalog {
       );
     }
 
-    final sdk = document.containsKey('dart_sdk')
-        ? Project.dartSdkConstraintEvidence(document['dart_sdk'])
-        : null;
-    if (sdk != null && sdk['status'] == 'unavailable') {
-      throw const FormatException(
-        'Expected a valid Dart SDK constraint in dart_sdk.',
-      );
+    final constraints = <String, Object?>{};
+    for (final field in ['dart_sdk', 'flutter_sdk']) {
+      if (!document.containsKey(field)) continue;
+      final normalized = Project.sdkConstraintEvidence(
+        document[field],
+        null,
+      )['constraint'];
+      if (normalized == null) {
+        throw FormatException('Expected a valid SDK constraint in $field.');
+      }
+      constraints[field] = normalized;
     }
 
     final generators = _generatorMap(document['generators']);
@@ -436,7 +454,7 @@ final class ProfileCatalog {
       'id': id,
       'version': version,
       if (description != null) 'description': description,
-      if (sdk != null) 'dart_sdk': sdk['constraint'],
+      ...constraints,
       'generators': generators,
       'rules': rules,
       'protected_paths': _protectedPaths(document['protected_paths']),

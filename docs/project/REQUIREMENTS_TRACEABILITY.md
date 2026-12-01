@@ -213,7 +213,8 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C01.19 | §§10, 11 | T-001u observes bounded verified catalog identities and preserves default and explicitly pinned selections. |
 | C02.5 | §§11, 86 | T-002k compares exact installed versions using validated manifests without loading or editing active configuration. |
 | C02.6 | §§11, 86, 88 | T-002l previews an explicit local profile pin with effective generator, rule and protection evidence. T-002m implements reviewed apply and awaits macOS and Windows runner evidence. |
-| C02.7 | §§11, 86, 88 | T-002m applies exact reviewed profile pins through native configuration transactions. Linux passed. Native CI remains pending. |
+| C02.7 | §§11, 86, 88 | T-002m applies exact reviewed profile pins through native configuration transactions. The native configuration suite passed on Ubuntu, macOS and Windows at 31b1e8e. |
 | C02.8 | §§11, 86 | T-002n previews semantic upgrades of an active exact installed profile and reports candidate and comparison evidence. |
-| C02.9 | §§11, 86, 88 | T-002o applies an exact newer reviewed profile update through the configuration lock and retained original. Linux verified. Native CI pending. |
+| C02.9 | §§11, 86, 88 | T-002o applies an exact newer reviewed profile update through the configuration lock and retained original. The native configuration suite passed on Ubuntu, macOS and Windows at 31b1e8e. |
 | C02.10 | §§11, 86 | T-002p validates optional Dart SDK constraints and reports compatibility in profile validation and selection. Profile diff reports changes to the field. |
+| C02.11 | §§11, 86 | T-002q validates profile Flutter SDK constraints against bounded observed cache evidence and keeps unavailable versions explicit. |

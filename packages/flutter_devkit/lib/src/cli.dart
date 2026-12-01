@@ -1791,7 +1791,7 @@ final class DevKitCli {
       );
     }
     final after = _checkedCandidateConfiguration(project, candidate);
-    final sdk = catalog.dartSdkEvidence(id, version);
+    final sdk = catalog.sdkEvidence(id, version);
     if (readSnapshotRecord(
           project,
           catalog.exactRecordPath(id, version),
@@ -1825,7 +1825,7 @@ final class DevKitCli {
       protectedPaths: protected,
       evidence: {
         'profile_sha256': profile.sha256,
-        if (sdk != null) 'dart_sdk': sdk,
+        ...sdk,
         'before': summarize(before),
         'after': summarize(after),
       },

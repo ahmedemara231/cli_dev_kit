@@ -325,18 +325,34 @@ final class Project {
     };
   }
 
-  static Map<String, Object?> dartSdkConstraintEvidence(Object? raw) {
+  static Map<String, Object?> dartSdkConstraintEvidence(Object? raw) =>
+      sdkConstraintEvidence(raw, runningDartVersion);
+
+  static Map<String, Object?> sdkConstraintEvidence(
+    Object? raw,
+    String? version,
+  ) {
     const unavailable = {'status': 'unavailable'};
     if (raw is! String || raw.isEmpty || raw.length > 256) return unavailable;
+    final VersionConstraint constraint;
     try {
-      final constraint = VersionConstraint.parse(raw);
-      final runtime = Version.parse(runningDartVersion);
-      return {
-        'status': constraint.allows(runtime) ? 'compatible' : 'incompatible',
-        'constraint': constraint.toString(),
-      };
+      constraint = VersionConstraint.parse(raw);
     } on FormatException {
       return unavailable;
+    }
+    final evidence = {'constraint': constraint.toString()};
+    try {
+      final runtime = version == null ? null : Version.parse(version);
+      return {
+        ...evidence,
+        'status': runtime == null
+            ? 'unavailable'
+            : constraint.allows(runtime)
+            ? 'compatible'
+            : 'incompatible',
+      };
+    } on FormatException {
+      return {...evidence, ...unavailable};
     }
   }
 
