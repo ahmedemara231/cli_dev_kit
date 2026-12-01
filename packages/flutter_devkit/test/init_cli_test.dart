@@ -19,7 +19,7 @@ void main() {
 
   Future<({int code, String output, String errors, bool readInput})> run(
     List<String> args, {
-    String input = '',
+    List<String> input = const [],
     bool terminal = true,
   }) async {
     final output = StringBuffer();
@@ -27,7 +27,9 @@ void main() {
     var readInput = false;
     final stream = Stream<List<int>>.multi((controller) {
       readInput = true;
-      controller.add(utf8.encode(input));
+      for (final chunk in input) {
+        controller.add(utf8.encode(chunk));
+      }
       controller.close();
     });
     final code = await DevKitCli(
@@ -53,11 +55,10 @@ void main() {
       directory('lib/core');
       directory('lib/src/shared');
       directory('modules/reusable widgets');
-      final result = await run([
-        'init',
-        '--protect',
-        'lib/other',
-      ], input: 'lib/src/shared, modules/reusable widgets\r\n');
+      final result = await run(
+        ['init', '--protect', 'lib/other'],
+        input: ['lib/src/shared, modules/reusable ', 'widgets', '\r', '\n'],
+      );
       expect(result.code, 0, reason: result.errors);
       expect(result.readInput, isTrue);
       final prompt = result.errors.indexOf('Enter project-relative');
@@ -148,12 +149,10 @@ workspace: [packages/example]
   test('explicit roots bypass prompting in noninteractive mode', () async {
     directory('lib/core');
     directory('lib/shared');
-    final result = await run([
-      'init',
-      '--non-interactive',
-      '--core-root',
-      'lib/shared',
-    ], input: 'lib/core\n');
+    final result = await run(
+      ['init', '--non-interactive', '--core-root', 'lib/shared'],
+      input: ['lib/core\n'],
+    );
     expect(result.code, 0, reason: result.errors);
     expect(result.readInput, isFalse);
     expect(Project.find(path: root.path).config()['protected_paths'], [
@@ -165,7 +164,11 @@ workspace: [packages/example]
     'unattended input does not silently opt in to suggested roots',
     () async {
       directory('lib/core');
-      final result = await run(['init'], terminal: false, input: 'lib/core\n');
+      final result = await run(
+        ['init'],
+        terminal: false,
+        input: ['lib/core\n'],
+      );
       expect(result.code, 0, reason: result.errors);
       expect(result.readInput, isFalse);
       expect(
@@ -177,10 +180,10 @@ workspace: [packages/example]
 
   test('noninteractive flag keeps the terminal prompts off', () async {
     directory('lib/core');
-    final result = await run([
-      'init',
-      '--non-interactive',
-    ], input: 'lib/core\n');
+    final result = await run(
+      ['init', '--non-interactive'],
+      input: ['lib/core\n'],
+    );
     expect(result.code, 0, reason: result.errors);
     expect(result.readInput, isFalse);
     expect(result.errors, isEmpty);
@@ -188,14 +191,40 @@ workspace: [packages/example]
 
   test('blank and invalid selections never auto-apply suggestions', () async {
     directory('lib/core');
-    final invalid = await run(['init'], input: '../outside\n');
+    final invalid = await run(['init'], input: ['../outside\n']);
     expect(invalid.code, 2);
     expect(File(p.join(root.path, 'devkit.yaml')).existsSync(), isFalse);
-    final skipped = await run(['init'], input: '\n');
+    final skipped = await run(['init'], input: ['\n']);
     expect(skipped.code, 0, reason: skipped.errors);
     expect(
       Project.find(path: root.path).config()['infrastructure_roots'],
       isEmpty,
     );
   });
+
+  test(
+    'EOF cannot confirm a selection without a complete line ending',
+    () async {
+      directory('lib/core');
+      final config = File(p.join(root.path, 'devkit.yaml'));
+      for (final input in const <List<String>>[
+        [],
+        ['lib/co', 're'],
+        ['lib/core', '\r'],
+      ]) {
+        final result = await run(['init'], input: input);
+        expect(result.code, 130, reason: result.errors);
+        expect(result.readInput, isTrue);
+        expect(result.output, isEmpty);
+        expect(result.errors, contains('selection was confirmed'));
+        expect(config.existsSync(), isFalse);
+      }
+
+      final confirmed = await run(['init'], input: ['lib/co', 're', '\n']);
+      expect(confirmed.code, 0, reason: confirmed.errors);
+      expect(Project.find(path: root.path).config()['infrastructure_roots'], [
+        'lib/core',
+      ]);
+    },
+  );
 }

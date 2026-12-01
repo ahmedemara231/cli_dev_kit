@@ -117,3 +117,4 @@
 - T-001g observes package, platform and cached SDK metadata before initialization confirmation.
 - T-001h redacts recognized credential values and links in config show output.
 - T-001i adds quiet, verbose and color controls with independent diagnostic and protocol streams.
+- T-001j treats unconfirmed terminal EOF as an init interruption.

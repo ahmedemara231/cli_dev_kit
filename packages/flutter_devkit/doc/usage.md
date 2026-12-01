@@ -115,7 +115,7 @@ Use `related` to link other ADR IDs and `supersedes` on an accepted ADR to repla
 
 ## Infrastructure
 
-On a terminal, `init` shows possible infrastructure directories and prompts for exact project-relative paths. Enter your paths or press Enter to skip. Only the paths you confirm become tracked and protected. For scripts, use `--non-interactive` and pass each root with `--core-root PATH`. JSON mode and dry runs also skip prompting. You can edit the roots in `devkit.yaml` later.
+On a terminal, `init` shows possible infrastructure directories and prompts for exact project-relative paths. Enter your paths or press Enter to skip. Only the paths you confirm become tracked and protected. If input ends before you confirm a line, `init` exits with code 130 and creates no configuration. For scripts, use `--non-interactive` and pass each root with `--core-root PATH`. JSON mode and dry runs also skip prompting. You can edit the roots in `devkit.yaml` later.
 
 With the project's package configuration resolved, `core discover` reports declarations, resolved signatures, importable package URIs, and role matches. Set a role with `infrastructure_roles: {request_client: {symbol: AppClient, library_uri: 'package:my_app/my_app.dart'}}`. A same-named declaration in multiple libraries stays ambiguous without a qualifier. A declaration under `lib/src/` is eligible when a public top-level library actually exports it. Discovery reports limits around dependency metadata, current SDK, external packages and usage. Automatic component matching remains open.
 

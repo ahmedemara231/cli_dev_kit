@@ -9,6 +9,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C01.7 | `init` reports bounded pre-confirmation project discovery with separate advisory candidates | `test/init_cli_test.dart`, `test/project_discovery_test.dart` |
 | C32.7 | `config show` redacts recognized credentials in human and JSON output | `test/foundation_test.dart`, `test/security_test.dart` |
 | C01.8 | `--quiet`, `--verbose`, `--no-color` | `test/cli_output_test.dart`, Linux executable PTY check |
+| C01.9 | Terminal `init` returns exit 130 for unconfirmed input | `test/init_cli_test.dart`, Linux executable PTY check |
 | C02, C11, E01, E02 | `profile list`, `profile inspect`, `profile import`, `generator list`, `make list`, `make TYPE NAME` | profile and generation tests |
 | E04–E06, E08 | `core discover`, `core validate`, `core find`, `core index`, `core snapshots`, `core diff` | infrastructure and core snapshot tests |
 | C03, C04, C28, E34 | `skill list`, `rule list`, `rule validate`, `validate` | guidance and CLI workflow tests |

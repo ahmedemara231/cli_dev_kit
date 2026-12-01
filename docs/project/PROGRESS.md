@@ -8,13 +8,13 @@ Phase 0 is captured by T-000. The existing package contains CLI and configuratio
 | Not started | 38 |
 | Verified complete | 0 |
 
-Capability completion is **0/88 (0%)**. T-001i completed quiet, verbose and color controls in phase 1. Next is T-001j, distinguishing terminal input interruption from explicit initialization confirmation. Phase 4 workspace and indirect analyzer input work remains open. Unfinished earlier phases remain open. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified later slices.
+Capability completion is **0/88 (0%)**. T-001j completed interactive EOF handling for init in phase 1. Next is T-001k, releasing CLI-owned Git pipes on timeout. Phase 4 workspace and indirect analyzer input work remains open. Unfinished earlier phases remain open. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified later slices.
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 336 |
-| Implemented | 113 |
-| Verified | 113 |
+| Identified | 337 |
+| Implemented | 114 |
+| Verified | 114 |
 | Implemented, verification outstanding | 0 |
 | Partially implemented | 4 |
 | Remaining | 223 |
@@ -23,7 +23,7 @@ Capability completion is **0/88 (0%)**. T-001i completed quiet, verbose and colo
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 113 actionable slices. Of these, 112 are completed within their documented scope and one is queued. There are no recorded active or blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 114 actionable slices. Of these, 113 are completed within their documented scope and one is queued. There are no recorded active or blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -246,3 +246,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-001h.** Config show applies bounded display redaction for recognized credential fields, shapes and links, including nested structures. Source files, validation and effective resolution retain the original data. Handoff continues to use the same credential-link pattern.
 
 **T-001i.** Quiet mode suppresses successful human summaries while retaining explicit help and version output. Verbose operation diagnostics use stderr. Human errors honor terminal ANSI support and color suppression, and machine results and MCP frames keep their output streams.
+
+**T-001j.** Terminal initialization requires a confirmed LF or CRLF line. EOF before confirmation returns exit 130 without creating configuration. Native terminal input reads recognize EOF, and explicit blank Enter still skips root selection.

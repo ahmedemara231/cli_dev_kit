@@ -53,6 +53,11 @@ capabilities:
     requirement: Treat end of interactive initialization input before an explicit confirmation as interruption
       with a documented exit and no created configuration.
     specification_section: 9
+    status: verified
+  - id: C01.10
+    requirement: Close CLI-owned Git pipes on timeout and retain unavailable evidence without waiting on
+      inherited output handles.
+    specification_section: 9
     status: not_started
   acceptance_criteria:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
@@ -83,7 +88,8 @@ capabilities:
     - T-001f/Read-only Flutter SDK discovery
     - T-001g/Pre-confirmation project discovery
     - T-001i/CLI output controls
-    source_revision: T-001i
+    - T-001j/Initialization EOF interruption
+    source_revision: T-001j
   limitations:
   - SDK cache and pin observations do not verify launcher behavior, SDK compatibility, or native builds.
   - Configuration editing and migration, broader progress display and interruption acceptance remain open.
@@ -91,7 +97,7 @@ capabilities:
   remaining_tasks:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
     and cancellation.
-  next_action: Refuse unconfirmed writes when interactive initialization input closes.
+  next_action: Release Git process pipes on timeout and verify process-exit behavior.
 - id: C02
   name: Custom Architecture Profiles
   specification_refs:

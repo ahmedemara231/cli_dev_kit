@@ -200,4 +200,5 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C01.7 | §§9, 10, 62, 89 | T-001g observes package identity, platform directories, infrastructure candidates and cached SDK evidence before confirmation. Init remains create-only and suggestions never select paths. |
 | C32.7 | §§9, 62 | T-001h redacts recognized configuration fields, credential shapes and links in human and machine output. Environment references remain visible and validation still uses effective source data. |
 | C01.8 | §§9, 89 | T-001i verifies quiet human summaries, operation-correlated verbose stderr, ANSI controls, JSON results and MCP protocol separation. |
-| C01.9 | §§9, 10, 89 | T-001j is queued for explicit interactive interruption handling before initialization writes. |
+| C01.9 | §§9, 10, 89 | T-001j returns exit 130 for terminal EOF before a confirmed selection and creates no configuration. Normal Enter and unattended modes remain verified. |
+| C01.10 | §§9, 89 | T-001k is queued for Git subprocess timeout cleanup. |

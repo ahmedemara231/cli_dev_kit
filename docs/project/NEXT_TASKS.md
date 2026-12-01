@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-001j, C01.9 (phase 1).** Treat EOF before a confirmed line in terminal initialization as interruption. Leave configuration untouched, retain explicit Enter-to-skip behavior, and verify empty and partial EOF, split line terminators and unattended execution.
+1. **T-001k, C01.10 (phase 1).** Release CLI-owned subprocess pipes on Git timeout, retaining the existing unavailable diagnostics. Verify normal Git evidence, a child retaining inherited output handles, and prompt exit of an isolated process.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

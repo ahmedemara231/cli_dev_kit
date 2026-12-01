@@ -1470,16 +1470,20 @@ final class DevKitCli {
         'Enter project-relative directories separated by commas, or press '
         'Enter to skip. DevKit protects the directories you select.',
       );
-      await for (final line
-          in stream.transform(utf8.decoder).transform(const LineSplitter())) {
-        roots.addAll(
-          line
-              .split(',')
-              .map((path) => path.trim())
-              .where((path) => path.isNotEmpty),
+      final selection = await _readInitSelection(stream);
+      if (selection == null) {
+        return _Result.error(
+          130,
+          'interrupted',
+          'Initialization ended before a selection was confirmed.',
         );
-        break;
       }
+      roots.addAll(
+        selection
+            .split(',')
+            .map((path) => path.trim())
+            .where((path) => path.isNotEmpty),
+      );
     }
     for (final root in roots) {
       if (!Directory(project.resolve(root)).existsSync()) {
@@ -1512,6 +1516,40 @@ final class DevKitCli {
       'config': config,
       'discovery': discovery,
     });
+  }
+
+  Future<String?> _readInitSelection(Stream<List<int>> input) async {
+    final chunks = input is Stdin
+        ? Stream<List<int>>.fromIterable(_terminalInitChunks(input))
+        : input;
+    final selection = StringBuffer();
+    await for (final chunk in chunks.transform(utf8.decoder)) {
+      final delimiter = chunk.indexOf('\n');
+      final text = delimiter < 0 ? chunk : chunk.substring(0, delimiter);
+      if (selection.length + text.length > maxProjectDocumentBytes) {
+        throw const FormatException(
+          'Initialization selection exceeds its limit.',
+        );
+      }
+      selection.write(text);
+      if (delimiter >= 0) return selection.toString();
+    }
+    return null;
+  }
+
+  Iterable<List<int>> _terminalInitChunks(Stdin terminal) sync* {
+    // A terminal EOF may supply no bytes to the asynchronous stdin stream.
+    var chunk = <int>[];
+    int byte;
+    while ((byte = terminal.readByteSync()) >= 0) {
+      chunk.add(byte);
+      if (byte == 10) break;
+      if (chunk.length == 4096) {
+        yield chunk;
+        chunk = <int>[];
+      }
+    }
+    if (chunk.isNotEmpty) yield chunk;
   }
 
   _Result _generatorList(Project project) {
