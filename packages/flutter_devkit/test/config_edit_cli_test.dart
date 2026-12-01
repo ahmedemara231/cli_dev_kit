@@ -51,6 +51,18 @@ void main() {
     bool preview = true,
   }) => run(['config', 'edit', '--from', path, if (preview) '--dry-run'], code);
 
+  Future<Map<String, dynamic>> apply(String path, Map review, {int code = 0}) =>
+      run([
+        'config',
+        'edit',
+        '--from',
+        path,
+        '--expect-baseline',
+        review['baseline_sha256'] as String,
+        '--expect-candidate',
+        review['candidate_sha256'] as String,
+      ], code);
+
   const activePath = 'devkit.yaml';
   const candidatePath = 'draft options/updated configuration.yaml';
   const minimal = 'schema_version: 1\nprofile: minimal\n';
@@ -130,6 +142,144 @@ protected_paths: [DevKit.YAML]
     final addsProtection = snapshot();
     expect((await edit(candidatePath))['data']['status'], 'proposed');
     expect(snapshot(), addsProtection);
+  });
+
+  test(
+    'applies exact reviewed bytes with a backup and preserves Linux mode',
+    () async {
+      const baseline = '$minimal# synthetic_original_comment\n';
+      const replacement =
+          'schema_version: 1\r\nprofile: minimal\r\n'
+          '# synthetic_replacement_comment with café\r\n';
+      final active = write(activePath, baseline);
+      final candidate = write(candidatePath, replacement);
+      final chmod = await Process.run('chmod', ['0600', active.path]);
+      expect(chmod.exitCode, 0, reason: chmod.stderr as String);
+      final review = (await edit(candidatePath))['data'] as Map;
+
+      final report = await apply(candidatePath, review);
+      final applied = report['data'] as Map;
+      final backup = applied['backup'] as String;
+      expect(backup, isNotEmpty);
+      expect(p.posix.isAbsolute(backup), isFalse);
+      expect(p.windows.isAbsolute(backup), isFalse);
+      expect(backup.split('/'), isNot(contains('..')));
+      expect(applied, {
+        ...review,
+        'status': 'applied',
+        'dry_run': false,
+        'backup': backup,
+      });
+      expect(active.readAsBytesSync(), utf8.encode(replacement));
+      expect(candidate.readAsBytesSync(), utf8.encode(replacement));
+      final previous = File(p.joinAll([root.path, ...backup.split('/')]));
+      expect(previous.readAsBytesSync(), utf8.encode(baseline));
+      expect(active.statSync().mode & 0x1ff, 0x180);
+      expect(previous.statSync().mode & 0x1ff, 0x180);
+      final output = jsonEncode(report);
+      expect(output, isNot(contains('synthetic_original_comment')));
+      expect(output, isNot(contains('synthetic_replacement_comment')));
+    },
+    skip: Platform.isLinux
+        ? false
+        : 'Configuration apply is verified on Linux.',
+  );
+
+  test('identical reviewed bytes need no backup or platform writer', () async {
+    write(activePath, minimal);
+    write(candidatePath, minimal);
+    final identical = snapshot();
+    final review = (await edit(candidatePath))['data'] as Map;
+    expect(review['status'], 'unchanged');
+    final noOp = (await apply(candidatePath, review))['data'] as Map;
+    expect(noOp, {...review, 'dry_run': false});
+    expect(noOp, isNot(contains('backup')));
+    expect(snapshot(), identical);
+  });
+
+  test(
+    'changed apply reports unsupported platforms without writing',
+    () async {
+      write(activePath, minimal);
+      write(candidatePath, '$minimal# reviewed change\n');
+      final before = snapshot();
+      final review = (await edit(candidatePath))['data'] as Map;
+      final refused = await apply(candidatePath, review, code: 5);
+      expect(refused['status'], contains('unavailable'));
+      expect(snapshot(), before);
+    },
+    skip: Platform.isLinux
+        ? 'This fixture exercises platforms outside Linux.'
+        : false,
+  );
+
+  test(
+    'refuses stale approval for either file without creating artifacts',
+    () async {
+      final active = write(activePath, minimal);
+      const replacement = '$minimal# reviewed candidate\n';
+      final candidate = write(candidatePath, replacement);
+      final review = (await edit(candidatePath))['data'] as Map;
+      final before = snapshot();
+      expect(
+        (await run([
+          'config',
+          'edit',
+          '--from',
+          candidatePath,
+          '--expect-baseline',
+          review['baseline_sha256'] as String,
+        ], 2))['status'],
+        'invalid_input',
+      );
+      expect(snapshot(), before);
+
+      active.writeAsStringSync('$minimal# edited active configuration\n');
+      final activeChanged = snapshot();
+      expect(
+        (await apply(candidatePath, review, code: 2))['status'],
+        'invalid_input',
+      );
+      expect(snapshot(), activeChanged);
+
+      active.writeAsStringSync(minimal);
+      candidate.writeAsStringSync('$replacement# edited candidate\n');
+      final candidateChanged = snapshot();
+      expect(
+        (await apply(candidatePath, review, code: 2))['status'],
+        'invalid_input',
+      );
+      expect(snapshot(), candidateChanged);
+    },
+  );
+
+  test('checks effective protection changes made after review', () async {
+    final active = write(activePath, minimal);
+    write('profile.yaml', '''
+schema_version: 1
+id: evolving-profile
+version: 1.0.0
+''');
+    final installed = (await run([
+      'profile',
+      'import',
+      'profile.yaml',
+    ], 0))['data'];
+    final relativeRecord = (installed['files'] as List).single as String;
+    final record = File(p.joinAll([root.path, ...relativeRecord.split('/')]));
+    active.writeAsStringSync(
+      'schema_version: 1\nprofile: evolving-profile\nprofile_version: 1.0.0\n',
+    );
+    write(candidatePath, minimal);
+    final review = (await edit(candidatePath))['data'] as Map;
+    final profile = jsonDecode(record.readAsStringSync()) as Map;
+    profile['protected_paths'] = ['DevKit.YAML'];
+    record.writeAsStringSync(jsonEncode(profile));
+
+    final protected = snapshot();
+    final refused = await apply(candidatePath, review, code: 2);
+    expect(refused['message'], contains('protected'));
+    expect(snapshot(), protected);
   });
 
   test(

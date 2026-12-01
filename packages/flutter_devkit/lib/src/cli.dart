@@ -12,6 +12,7 @@ import 'api_models.dart';
 import 'architecture.dart';
 import 'build_info.dart';
 import 'changes.dart';
+import 'config_edit_writer.dart';
 import 'contract_catalog.dart';
 import 'contracts.dart';
 import 'core_bindings.dart';
@@ -57,6 +58,8 @@ Commands
   ai status                                 Report optional AI adapters and mode
   config show | validate [--file PATH]      Read settings or validate a configuration
   config edit --from PATH --dry-run          Preview a validated configuration replacement
+  config edit --from PATH --expect-baseline SHA --expect-candidate SHA
+                                            Apply an explicitly reviewed configuration replacement
   profile list | inspect [ID VERSION]      Show bundled and local profile versions
   profile validate [ID VERSION]            Check the active or an installed profile
   profile import FILE                       Import a local versioned profile
@@ -787,14 +790,26 @@ final class DevKitCli {
           });
         }
         if (command case ['config', 'edit', ...final configArguments]) {
-          const syntax = 'config edit --from PATH --dry-run';
-          final local = (ArgParser()..addOption('from')).parse(configArguments);
+          const syntax =
+              'config edit --from PATH (--dry-run | --expect-baseline SHA --expect-candidate SHA)';
+          final local =
+              (ArgParser()
+                    ..addOption('from')
+                    ..addOption('expect-baseline')
+                    ..addOption('expect-candidate'))
+                  .parse(configArguments);
           _requireCount(local.rest, 0, syntax);
           final source = local.option('from');
-          if (source == null || !options.flag('dry-run')) {
+          if (source == null) {
             throw const FormatException('Usage: devkit $syntax');
           }
-          return _previewConfigurationEdit(project, source);
+          return _editConfiguration(
+            project,
+            source,
+            dryRun: options.flag('dry-run'),
+            expectedBaseline: local.option('expect-baseline'),
+            expectedCandidate: local.option('expect-candidate'),
+          );
         }
         if (command case ['config', 'show']) {
           return _Result.ok({
@@ -803,7 +818,7 @@ final class DevKitCli {
           });
         }
         throw const FormatException(
-          'Usage: devkit config show | validate [--file PATH] | edit --from PATH --dry-run',
+          'Usage: devkit config show | validate [--file PATH] | edit --from PATH (--dry-run | --expect-baseline SHA --expect-candidate SHA)',
         );
       default:
         throw FormatException('Unknown command: $verb');
@@ -1403,7 +1418,75 @@ final class DevKitCli {
     }
   }
 
-  _Result _previewConfigurationEdit(Project project, String source) {
+  Future<_Result> _editConfiguration(
+    Project project,
+    String source, {
+    required bool dryRun,
+    String? expectedBaseline,
+    String? expectedCandidate,
+  }) async {
+    final checksDigests =
+        !dryRun || expectedBaseline != null || expectedCandidate != null;
+    final digest = RegExp(r'^[0-9a-f]{64}(?![\s\S])');
+    if (checksDigests &&
+        (!digest.hasMatch(expectedBaseline ?? '') ||
+            !digest.hasMatch(expectedCandidate ?? ''))) {
+      throw const FormatException('Supply both reviewed SHA-256 digests.');
+    }
+
+    _ConfigEdit captureReviewedEdit() {
+      final edit = _captureConfigurationEdit(project, source);
+      if (checksDigests &&
+          (edit.baselineSha256 != expectedBaseline ||
+              edit.candidateSha256 != expectedCandidate)) {
+        throw const FormatException(
+          'Configuration edit no longer matches the reviewed digests.',
+        );
+      }
+      return edit;
+    }
+
+    final edit = captureReviewedEdit();
+    final unchanged = edit.baselineSha256 == edit.candidateSha256;
+    final evidence = {
+      'dry_run': dryRun,
+      'path': configurationFile,
+      'baseline_sha256': edit.baselineSha256,
+      'candidate_sha256': edit.candidateSha256,
+    };
+    if (dryRun || unchanged) {
+      return _Result.ok({
+        ...evidence,
+        'status': unchanged ? 'unchanged' : 'proposed',
+      });
+    }
+    if (!Platform.isLinux) {
+      return _Result.error(
+        5,
+        'unavailable',
+        'Configuration replacement is supported on Linux.',
+        evidence,
+      );
+    }
+    try {
+      final backup = await ConfigEditWriter(project).replace(
+        originalBytes: edit.baselineBytes,
+        candidateBytes: edit.candidateBytes,
+        recheck: () => captureReviewedEdit().protectedPaths,
+      );
+      return _Result.ok({...evidence, 'status': 'applied', 'backup': backup});
+    } on ConfigEditWriteFailure catch (error) {
+      final backup = error.backupPath;
+      return _Result.error(
+        backup == null ? 6 : 4,
+        'configuration_edit_failed',
+        error.reason,
+        {...evidence, if (backup != null) 'backup': backup},
+      );
+    }
+  }
+
+  _ConfigEdit _captureConfigurationEdit(Project project, String source) {
     final active = readSnapshotRecord(
       project,
       configurationFile,
@@ -1416,27 +1499,28 @@ final class DevKitCli {
       (bytes) => {'bytes': bytes},
       const FormatException('Could not capture the configuration candidate.'),
     );
+    final baselineBytes = active.record['bytes'] as List<int>;
+    final candidateBytes = candidate.record['bytes'] as List<int>;
     final activeConfig = _checkedCandidateConfiguration(
       project,
-      project.configCandidateBytes(active.record['bytes'] as List<int>),
+      project.configCandidateBytes(baselineBytes),
     );
     _checkedCandidateConfiguration(
       project,
-      project.configCandidateBytes(candidate.record['bytes'] as List<int>),
+      project.configCandidateBytes(candidateBytes),
     );
-    final unchanged = active.sha256 == candidate.sha256;
-    if (!unchanged &&
-        _protectedPaths(activeConfig)
-            .any((path) => path.toLowerCase() == configurationFile)) {
+    final protectedPaths = _protectedPaths(activeConfig);
+    if (active.sha256 != candidate.sha256 &&
+        protectedPaths.any((path) => path.toLowerCase() == configurationFile)) {
       throw const FormatException('The active configuration is protected.');
     }
-    return _Result.ok({
-      'status': unchanged ? 'unchanged' : 'proposed',
-      'dry_run': true,
-      'path': configurationFile,
-      'baseline_sha256': active.sha256,
-      'candidate_sha256': candidate.sha256,
-    });
+    return (
+      baselineBytes: baselineBytes,
+      candidateBytes: candidateBytes,
+      baselineSha256: active.sha256,
+      candidateSha256: candidate.sha256,
+      protectedPaths: protectedPaths,
+    );
   }
 
   Future<_Result> _profile(
@@ -2945,6 +3029,14 @@ _Invocation _parse(List<String> arguments) {
 void _requireCount(List<String> command, int count, String syntax) {
   if (command.length != count) throw FormatException('Usage: devkit $syntax');
 }
+
+typedef _ConfigEdit = ({
+  List<int> baselineBytes,
+  List<int> candidateBytes,
+  String baselineSha256,
+  String candidateSha256,
+  List<String> protectedPaths,
+});
 
 final class _Invocation {
   _Invocation(this.options, this.command);

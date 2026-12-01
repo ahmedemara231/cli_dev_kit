@@ -8,7 +8,7 @@ Phase 0 is captured by T-000. The existing package contains CLI and configuratio
 | Not started | 38 |
 | Verified complete | 0 |
 
-Capability completion is **0/88 (0%)**. T-001m completed guarded configuration edit preview in phase 1. Next is T-001n, applying approved replacements with exact preconditions and recoverable publication. Phase 4 workspace and indirect analyzer input work remains open. Unfinished earlier phases remain open. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified later slices.
+Capability completion is **0/88 (0%)**. T-001na verified reviewed configuration replacement on Linux in phase 1. Next is T-001nb, verifying the macOS writer. Windows replacement remains queued. Phase 4 workspace and indirect analyzer input work remains open. Unfinished earlier phases remain open. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified later slices.
 
 | Requirement status | Registry entries |
 | --- | ---: |
@@ -16,14 +16,14 @@ Capability completion is **0/88 (0%)**. T-001m completed guarded configuration e
 | Implemented | 117 |
 | Verified | 117 |
 | Implemented, verification outstanding | 0 |
-| Partially implemented | 4 |
+| Partially implemented | 5 |
 | Remaining | 223 |
-| Of remaining, recorded as not started | 219 |
+| Of remaining, recorded as not started | 218 |
 | Individually assigned blocked or live verification pending status | 0 |
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 117 actionable slices. Of these, 116 are completed within their documented scope and one is queued. There are no recorded active or blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 119 actionable slices. Of these, 117 are completed within their documented scope and two are queued. There are no recorded active or blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -254,3 +254,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-001l.** Config validation can explicitly select a project-local candidate without loading the active configuration. It reuses schema and effective profile, rule, generator and binding checks while preserving candidate content and redacting unsafe inputs.
 
 **T-001m.** Config edit preview validates and fingerprints exact active and candidate YAML bytes, rejects changed protected targets, and reports unchanged or proposed replacement. Applying reviewed bytes remains open.
+
+**T-001na.** Linux can apply a reviewed configuration candidate with matching active and source digests. It validates protections again under an OS lock, keeps a private original backup, and verifies the single-file replacement and native permission metadata. A real interrupted staging process left the original intact and allowed retry. macOS and Windows remain open.

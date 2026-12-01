@@ -229,7 +229,13 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-001m | C01.12, T-001l, T-003b | Preview a configuration edit from one exact local candidate with matching parsed and fingerprinted bytes. Compare the active baseline, check protections and report unchanged or proposed replacement. Verify redaction, conflicts, scope and no writes. Complete when project and CLI gates pass. | Local verified |
 
-| T-001n | C01.13, T-001m, T-003c, T-003e | Add reviewed configuration apply with exact preconditions, serialized ownership, bounded staging and preserved permissions and recovery. Split the platform writer from shared validation and locking. Complete only with stale-review, protection, conflict, interruption and actual platform verification. | Queued |
+| T-001n | C01.13, T-001m, T-003c, T-003e | Reviewed configuration apply across supported platforms. Completion requires permission preservation, conflicts, interruption and actual native verification for all child tasks. | Parent, decomposed |
+
+| T-001na | T-001n, T-001m | Linux apply from exact reviewed digests with a private backup, verified metadata, cooperating lock, same-filesystem rename and real process interruption checks. | Local verified |
+
+| T-001nb | T-001n, T-001na | Apply with the same metadata and recovery guarantees on macOS. Verify native behavior in GitHub Actions and preserve Linux behavior. | Queued |
+
+| T-001nc | T-001n, T-001na | Apply using a native Windows mechanism with verified permission preservation, serialization, exact bytes and recovery. Verify on a Windows runner. | Queued |
 
 | T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
 | T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |

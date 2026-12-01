@@ -1,0 +1,368 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:path/path.dart' as p;
+
+import 'project.dart';
+
+typedef _Entry = ({
+  int device,
+  int inode,
+  int mode,
+  int owner,
+  int group,
+  int links,
+});
+
+/// A failed local replacement with optional private recovery evidence.
+final class ConfigEditWriteFailure implements Exception {
+  const ConfigEditWriteFailure(this.reason, {this.backupPath});
+
+  final String reason;
+  final String? backupPath;
+
+  @override
+  String toString() => reason;
+}
+
+/// Replaces an existing configuration using a Linux atomic rename and backup.
+final class ConfigEditWriter {
+  ConfigEditWriter(this.project);
+
+  final Project project;
+
+  static const storagePath = '.devkit/config-edits';
+  static const lockPath = '$storagePath/edit.lock';
+  static const _ignorePath = '$storagePath/.gitignore';
+  static const _ignoreBytes = [42, 10];
+  static const _regularType = 0x8000;
+  static const _directoryType = 0x4000;
+  static const _ownerOnlyDirectory = 0x1c0; // POSIX 0700.
+  static const _unsafe = ConfigEditWriteFailure(
+    'Configuration edit storage or file metadata is unsafe.',
+  );
+  static const _unavailable = ConfigEditWriteFailure(
+    'Could not prepare or verify the configuration replacement.',
+  );
+  static const _busy = ConfigEditWriteFailure(
+    'Another configuration edit holds the project lock, or locking is unavailable.',
+  );
+  static final _held = <String>{};
+
+  Future<String> replace({
+    required List<int> originalBytes,
+    required List<int> candidateBytes,
+    required List<String> Function() recheck,
+  }) async {
+    if (!Platform.isLinux) {
+      throw const ConfigEditWriteFailure(
+        'Configuration replacement requires the Linux writer.',
+      );
+    }
+    final original = _boundedCopy(originalBytes);
+    final candidate = _boundedCopy(candidateBytes);
+    _checkProtections(recheck());
+
+    try {
+      final owner = int.tryParse(_utility('id', ['-u']).trim());
+      if (owner == null) throw _unavailable;
+      _prepareStorage(owner);
+      final lock = _path(lockPath);
+      if (!_held.add(lock)) throw _busy;
+      RandomAccessFile? handle;
+      try {
+        final entry = _reserve(lockPath, owner).entry;
+        handle = File(lock).openSync(mode: FileMode.append);
+        try {
+          handle.lockSync(FileLock.exclusive);
+        } on FileSystemException {
+          throw _busy;
+        }
+        if (!_sameEntry(entry, _entry(lockPath, _regularType))) throw _unsafe;
+        _checkProtections(recheck());
+        _ensureIgnore(owner);
+        return _publish(original, candidate, owner, recheck);
+      } finally {
+        try {
+          handle?.closeSync();
+        } on FileSystemException {
+          // Linux releases the descriptor lock on close or process exit.
+        } finally {
+          _held.remove(lock);
+        }
+      }
+    } on FileSystemException {
+      throw _unavailable;
+    }
+  }
+
+  static Uint8List _boundedCopy(List<int> bytes) {
+    if (bytes.length > maxProjectDocumentBytes ||
+        bytes.any((value) => value < 0 || value > 255)) {
+      throw const ConfigEditWriteFailure(
+        'Configuration replacement exceeds its byte limit or contains invalid bytes.',
+      );
+    }
+    return Uint8List.fromList(bytes);
+  }
+
+  void _prepareStorage(int owner) {
+    Directory(_path('.devkit')).createSync();
+    final storage = _path(storagePath);
+    if (_type(storage) == FileSystemEntityType.notFound) {
+      try {
+        _utility('mkdir', ['--mode=0700', '--', storage]);
+      } on ConfigEditWriteFailure {
+        // A cooperating process may have reserved the directory first.
+        if (_type(storage) != FileSystemEntityType.directory) rethrow;
+      }
+    }
+    _privateDirectory(storagePath, owner);
+  }
+
+  void _ensureIgnore(int owner) {
+    final (entry: entry, created: created) = _reserve(_ignorePath, owner);
+    if (created) _write(_ignorePath, _ignoreBytes);
+    _verify(_ignorePath, _ignoreBytes, entry);
+  }
+
+  String _publish(
+    List<int> original,
+    List<int> candidate,
+    int owner,
+    List<String> Function() recheck,
+  ) {
+    final active = _entry(configurationFile, _regularType);
+    _verify(configurationFile, original, active);
+    _privateDirectory(storagePath, owner);
+    final directory = Directory(_path(storagePath)).createTempSync('edit-');
+    final relative = '$storagePath/${p.basename(directory.path)}';
+    final operation = _privateDirectory(relative, owner);
+    final backup = '$relative/backup.yaml';
+    final staged = '$relative/replacement.yaml';
+    _Entry? backupEntry;
+    _Entry? stagedEntry;
+    var attempted = false;
+    try {
+      if (operation.device != active.device) throw _unsafe;
+      backupEntry = _createStagingFile(backup);
+      _write(backup, original);
+      final backupMetadata = _preserveMetadata(backup, backupEntry, active);
+      stagedEntry = _createStagingFile(staged);
+      _write(staged, candidate);
+      final stagedMetadata = _preserveMetadata(staged, stagedEntry, active);
+
+      final target = _path(configurationFile);
+      final replacement = _path(staged);
+      _checkProtections(recheck());
+      if (_entry(configurationFile, _regularType) != active) throw _unsafe;
+      if (_privateDirectory(relative, owner) != operation) throw _unsafe;
+      if (stagedMetadata.device != active.device) throw _unsafe;
+      _verify(backup, original, backupMetadata);
+      _verify(staged, candidate, stagedMetadata);
+
+      attempted = true;
+      File(replacement).renameSync(target);
+      _verify(configurationFile, candidate, stagedMetadata);
+      return backup;
+    } on ConfigEditWriteFailure catch (error) {
+      if (!attempted) rethrow;
+      throw ConfigEditWriteFailure(error.reason, backupPath: backup);
+    } on FileSystemException {
+      throw ConfigEditWriteFailure(
+        _unavailable.reason,
+        backupPath: attempted ? backup : null,
+      );
+    } finally {
+      if (_ownsDirectory(relative, operation)) {
+        _removeOwned(staged, stagedEntry);
+        if (!attempted) {
+          _removeOwned(backup, backupEntry);
+          try {
+            Directory(_path(relative)).deleteSync();
+          } on FileSystemException {
+            // Keep anything whose ownership could not be established.
+          } on ConfigEditWriteFailure {
+            // The original directory is no longer available by its safe path.
+          }
+        }
+      }
+    }
+  }
+
+  _Entry _createStagingFile(String relative) {
+    File(_path(relative)).createSync(exclusive: true);
+    return _entry(relative, _regularType);
+  }
+
+  _Entry _preserveMetadata(String relative, _Entry created, _Entry active) {
+    if (_entry(relative, _regularType) != created ||
+        _entry(configurationFile, _regularType) != active) {
+      throw _unsafe;
+    }
+    _utility('cp', [
+      '--attributes-only',
+      '--preserve=mode,ownership',
+      '--no-dereference',
+      '--no-target-directory',
+      '--',
+      _path(configurationFile),
+      _path(relative),
+    ]);
+    final result = _entry(relative, _regularType);
+    if (!_sameEntry(created, result) ||
+        result.mode != active.mode ||
+        result.owner != active.owner ||
+        result.group != active.group ||
+        result.links != 1) {
+      throw _unsafe;
+    }
+    return result;
+  }
+
+  ({_Entry entry, bool created}) _reserve(String relative, int owner) {
+    final path = _path(relative);
+    var created = false;
+    if (_type(path) == FileSystemEntityType.notFound) {
+      try {
+        File(path).createSync(exclusive: true);
+        created = true;
+      } on FileSystemException {
+        if (_type(path) != FileSystemEntityType.file) rethrow;
+      }
+    }
+    final entry = _entry(relative, _regularType);
+    if (entry.owner != owner || entry.links != 1) throw _unsafe;
+    return (entry: entry, created: created);
+  }
+
+  void _write(String relative, List<int> bytes) {
+    File(_path(relative)).writeAsBytesSync(bytes, flush: true);
+  }
+
+  void _verify(String relative, List<int> expected, _Entry entry) {
+    if (_entry(relative, _regularType) != entry) throw _unsafe;
+    final input = File(_path(relative)).openSync();
+    try {
+      if (input.lengthSync() != expected.length) throw _unavailable;
+      final observed = input.readSync(expected.length);
+      if (observed.length != expected.length ||
+          input.readByteSync() != -1 ||
+          input.lengthSync() != expected.length) {
+        throw _unavailable;
+      }
+      for (var i = 0; i < observed.length; i++) {
+        if (observed[i] != expected[i]) throw _unavailable;
+      }
+    } finally {
+      input.closeSync();
+    }
+    if (_entry(relative, _regularType) != entry) throw _unsafe;
+  }
+
+  static void _checkProtections(List<String> protected) {
+    for (final path in protected) {
+      final key = path.toLowerCase();
+      if ([configurationFile, storagePath].any(
+        (target) =>
+            key == target ||
+            key.startsWith('$target/') ||
+            target.startsWith('$key/'),
+      )) {
+        throw const ConfigEditWriteFailure(
+          'Configuration edit or its private storage overlaps a protected path.',
+        );
+      }
+    }
+  }
+
+  _Entry _privateDirectory(String relative, int owner) {
+    final observed = _entry(relative, _directoryType);
+    if (observed.owner != owner ||
+        (observed.mode & 0xfff) != _ownerOnlyDirectory) {
+      throw _unsafe;
+    }
+    return observed;
+  }
+
+  bool _ownsDirectory(String relative, _Entry entry) {
+    try {
+      return _sameEntry(entry, _privateDirectory(relative, entry.owner));
+    } on ConfigEditWriteFailure {
+      return false;
+    } on FileSystemException {
+      return false;
+    }
+  }
+
+  void _removeOwned(String relative, _Entry? entry) {
+    if (entry == null) return;
+    try {
+      final current = _entry(relative, _regularType);
+      if (_sameEntry(entry, current) && current.links == 1) {
+        File(_path(relative)).deleteSync();
+      }
+    } on ConfigEditWriteFailure {
+      // Keep entries whose identity cannot be verified.
+    } on FileSystemException {
+      // Cleanup cannot replace the operation outcome.
+    }
+  }
+
+  String _path(String relative) {
+    try {
+      return project.resolve(relative);
+    } on FormatException {
+      throw _unsafe;
+    }
+  }
+
+  _Entry _entry(String relative, int type) {
+    final path = _path(relative);
+    final result = _utility('stat', ['--format=%d:%i:%f:%u:%g:%h', '--', path]);
+    final fields = result.trim().split(':');
+    if (fields.length != 6) throw _unavailable;
+    final parsed = [
+      for (var i = 0; i < fields.length; i++)
+        int.tryParse(fields[i], radix: i == 2 ? 16 : 10),
+    ];
+    if (parsed.any((field) => field == null) || (parsed[2]! & 0xf000) != type) {
+      throw _unsafe;
+    }
+    return (
+      device: parsed[0]!,
+      inode: parsed[1]!,
+      mode: parsed[2]!,
+      owner: parsed[3]!,
+      group: parsed[4]!,
+      links: parsed[5]!,
+    );
+  }
+
+  static bool _sameEntry(_Entry left, _Entry right) =>
+      left.device == right.device && left.inode == right.inode;
+
+  static FileSystemEntityType _type(String path) =>
+      FileSystemEntity.typeSync(path, followLinks: false);
+
+  static String _utility(String name, List<String> arguments) {
+    for (final directory in ['/usr/bin', '/bin']) {
+      final executable = '$directory/$name';
+      if (!File(executable).existsSync()) continue;
+      final ProcessResult result;
+      try {
+        result = Process.runSync(
+          executable,
+          arguments,
+          environment: const {'LC_ALL': 'C'},
+          includeParentEnvironment: false,
+        );
+      } on ProcessException {
+        throw _unavailable;
+      }
+      if (result.exitCode != 0) throw _unavailable;
+      return result.stdout as String;
+    }
+    throw _unavailable;
+  }
+}

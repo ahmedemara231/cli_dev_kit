@@ -84,6 +84,10 @@ against the same configuration, profile and rule validation as the active file.
 Use `config edit --from PATH --dry-run` to preview replacing an existing
 configuration. It checks the exact captured files and current protections,
 then reports both SHA-256 digests and whether the bytes differ.
+On Linux with GNU `cp` and `stat`, use `config edit --from PATH
+--expect-baseline SHA --expect-candidate SHA` with the two reviewed digests to
+apply the edit. The result reports the retained prior file in local backup
+storage. Keep that backup private.
 
 For historical impact, capture a graph with `core index ID --include-graph` while
 the project's Git scope is clean at the intended base. Then run

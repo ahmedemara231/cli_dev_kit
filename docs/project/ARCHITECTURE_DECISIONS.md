@@ -33,6 +33,14 @@ effective protections from the live baseline configuration. Applying a
 preview requires fresh digest and protection checks, serialization and
 file replacement that preserves permission and recovery guarantees.
 
+The Linux writer acquires an OS lock in private, Git-ignored configuration
+edit storage. It stages the approved bytes and a byte-exact original backup,
+checks same-filesystem placement and native mode, owner and group, then
+rechecks the live inputs and performs a single atomic rename. It retains
+the backup if publication or verification becomes uncertain. The lock
+serializes cooperating DevKit processes. Arbitrary external writes after
+the final check and power-loss durability remain outside the verified scope.
+
 ## ADR-006 — Separate managed skill versions from active selection
 
 An explicit versioned install derives its identity from the validated skill name and exact Semantic Versioning label in `metadata.version`. Store records under `.devkit/skill-versions/VERSION/NAME/`. Lowercase the version directory for portable collision handling and retain the exact label in the manifest. Create resource files before publishing the manifest, retain create-only conflict checks, and validate identity on load. The existing `skills` paths remain the source of active selection. An install does not change project configuration.

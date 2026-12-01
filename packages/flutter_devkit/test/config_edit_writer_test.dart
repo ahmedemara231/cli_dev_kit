@@ -1,0 +1,215 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_devkit/src/config_edit_writer.dart';
+import 'package:flutter_devkit/src/project.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+void main() {
+  group('Linux configuration writer', () {
+    late Directory root;
+    late Project project;
+    late File active;
+    final original = utf8.encode('schema_version: 1\r\nprofile: original\r\n');
+    final replacement = utf8.encode(
+      'schema_version: 1\nprofile: replacement\n',
+    );
+
+    setUp(() {
+      root = Directory.systemTemp.createTempSync('devkit-config-writer-');
+      project = Project.find(path: root.path);
+      active = File(project.resolve(configurationFile))
+        ..writeAsBytesSync(original);
+      expect(Process.runSync('chmod', ['0640', active.path]).exitCode, 0);
+    });
+    tearDown(() => root.deleteSync(recursive: true));
+
+    Future<String> replace([List<String> Function()? recheck]) =>
+        ConfigEditWriter(project).replace(
+          originalBytes: original,
+          candidateBytes: replacement,
+          recheck: recheck ?? () => const [],
+        );
+
+    test(
+      'publishes exact bytes and retains a private original with metadata',
+      () async {
+        final metadata = _stat(active.path, '%a:%u:%g');
+        var checks = 0;
+        final relative = await replace(() {
+          checks++;
+          return const [];
+        });
+        final backup = File(project.resolve(relative));
+        final storage = project.resolve(ConfigEditWriter.storagePath);
+        expect(checks, 3);
+        expect(active.readAsBytesSync(), replacement);
+        expect(backup.readAsBytesSync(), original);
+        expect(_stat(active.path, '%a:%u:%g'), metadata);
+        expect(_stat(backup.path, '%a:%u:%g'), metadata);
+        expect(_stat(storage, '%a'), '700');
+        expect(_stat(backup.parent.path, '%a'), '700');
+        expect(
+          backup.parent.listSync().map((entry) => p.basename(entry.path)),
+          ['backup.yaml'],
+        );
+        expect(File(p.join(storage, '.gitignore')).readAsStringSync(), '*\n');
+      },
+    );
+
+    test(
+      'protected storage stops the edit before any artifact is created',
+      () async {
+        await expectLater(
+          replace(() => const ['.DEVKIT/config-edits/previous']),
+          throwsA(
+            isA<ConfigEditWriteFailure>().having(
+              (error) => error.backupPath,
+              'backupPath',
+              isNull,
+            ),
+          ),
+        );
+        expect(active.readAsBytesSync(), original);
+        expect(Directory(project.resolve('.devkit')).existsSync(), isFalse);
+      },
+    );
+
+    test('a failed final recheck preserves the active file and cleans owned staging', () async {
+      const stale = FormatException('Approval became stale.');
+      var checks = 0;
+      await expectLater(
+        replace(() {
+          if (++checks == 3) throw stale;
+          return const [];
+        }),
+        throwsA(same(stale)),
+      );
+      expect(active.readAsBytesSync(), original);
+      final storage = Directory(project.resolve(ConfigEditWriter.storagePath));
+      expect(
+        storage.listSync().map((entry) => p.basename(entry.path)),
+        unorderedEquals(['.gitignore', 'edit.lock']),
+      );
+    });
+
+    test(
+      'provides the verified backup when publication reports uncertainty',
+      () async {
+        ConfigEditWriteFailure? failure;
+        try {
+          await IOOverrides.runWithIOOverrides(
+            replace,
+            _UncertainPublication(),
+          );
+        } on ConfigEditWriteFailure catch (error) {
+          failure = error;
+        }
+        expect(failure?.backupPath, isNotNull);
+        expect(active.readAsBytesSync(), replacement);
+        final backup = File(project.resolve(failure!.backupPath!));
+        expect(backup.readAsBytesSync(), original);
+        expect(failure.reason, isNot(contains(root.path)));
+      },
+    );
+
+    test('an OS-locked project refuses a second cooperating edit', () async {
+      final storage = Directory(project.resolve(ConfigEditWriter.storagePath))
+        ..createSync(recursive: true);
+      expect(Process.runSync('chmod', ['0700', storage.path]).exitCode, 0);
+      final lock = File(project.resolve(ConfigEditWriter.lockPath))
+        ..createSync();
+      final script = File(p.join(root.path, 'hold_lock.dart'))
+        ..writeAsStringSync('''
+import 'dart:io';
+Future<void> main(List<String> arguments) async {
+  final handle = File(arguments.single).openSync(mode: FileMode.append);
+  handle.lockSync(FileLock.exclusive);
+  stdout.writeln('locked');
+  await stdout.flush();
+  await stdin.first;
+  handle.closeSync();
+}
+''');
+      final child = await Process.start(Platform.resolvedExecutable, [
+        script.path,
+        lock.path,
+      ]);
+      addTearDown(child.kill);
+      final stderr = child.stderr.transform(utf8.decoder).join();
+      final ready = await child.stdout
+          .transform(utf8.decoder)
+          .transform(const LineSplitter())
+          .first
+          .timeout(const Duration(seconds: 15));
+      expect(ready, 'locked');
+
+      await expectLater(
+        replace(),
+        throwsA(
+          isA<ConfigEditWriteFailure>().having(
+            (error) => error.reason,
+            'reason',
+            contains('holds the project lock'),
+          ),
+        ),
+      );
+      expect(active.readAsBytesSync(), original);
+      expect(storage.listSync().map((entry) => entry.path), [lock.path]);
+      child.stdin.writeln('release');
+      await child.stdin.close();
+      expect(
+        await child.exitCode.timeout(const Duration(seconds: 15)),
+        0,
+        reason: await stderr,
+      );
+    });
+  }, skip: !Platform.isLinux);
+}
+
+String _stat(String path, String format) {
+  final result = Process.runSync('stat', ['--format=$format', '--', path]);
+  expect(result.exitCode, 0);
+  return (result.stdout as String).trim();
+}
+
+final class _UncertainPublication extends IOOverrides {
+  @override
+  File createFile(String path) {
+    final file = super.createFile(path);
+    return p.basename(path) == 'replacement.yaml'
+        ? _UncertainRename(file)
+        : file;
+  }
+}
+
+final class _UncertainRename implements File {
+  _UncertainRename(this.file);
+
+  final File file;
+
+  @override
+  void createSync({bool recursive = false, bool exclusive = false}) =>
+      file.createSync(recursive: recursive, exclusive: exclusive);
+
+  @override
+  RandomAccessFile openSync({FileMode mode = FileMode.read}) =>
+      file.openSync(mode: mode);
+
+  @override
+  void writeAsBytesSync(
+    List<int> bytes, {
+    FileMode mode = FileMode.write,
+    bool flush = false,
+  }) => file.writeAsBytesSync(bytes, mode: mode, flush: flush);
+
+  @override
+  File renameSync(String newPath) {
+    file.renameSync(newPath);
+    throw const FileSystemException('Simulated error after atomic rename.');
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
