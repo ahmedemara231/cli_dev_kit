@@ -20,6 +20,24 @@ final class ProfileCatalog {
   static const _directory = '.devkit/profiles';
   static final _id = RegExp(r'^[a-z][a-z0-9_-]*$');
 
+  /// Plans an explicitly named local profile manifest for later import.
+  Map<String, String> createManifest(String id, String version, String output) {
+    const extensions = {'.yaml', '.yml', '.json'};
+    if (!extensions.contains(p.posix.extension(output).toLowerCase())) {
+      throw const FormatException(
+        'Choose a YAML or JSON profile manifest output.',
+      );
+    }
+    project.resolve(output);
+    final manifest = _parse({
+      'schema_version': 1,
+      'id': id,
+      'version': version,
+    });
+    final content = '${const JsonEncoder.withIndent('  ').convert(manifest)}\n';
+    return {output: content};
+  }
+
   /// Validates a local YAML or JSON manifest and plans an immutable record.
   Map<String, String> importProfile(String relativeSource) {
     final source = _regularFile(relativeSource);

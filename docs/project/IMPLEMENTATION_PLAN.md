@@ -54,7 +54,7 @@ These tasks extend decomposition of the 11 parent workstreams. Readiness follows
 | T-011 | C27, C49, C51–C53, T-006 | Compatible shared services, supported extensions and local/Git distribution. | Planned |
 | T-012 | §90–§99, T-004 through T-011 | Test scenario matrix, cross-platform CI, activation outside checkout, distribution review and per-ID reconciliation. | Planned |
 
-| T-002r | C02.1, §11, T-002a | Create explicitly requested local profile manifests through the project create-only pipeline. Verify the normal profile catalog accepts the generated manifest, dry-run matches, and protected and existing files are refused. | Queued |
+| T-002r | C02.1, §11, T-002a | Create explicitly requested local profile manifests through the project create-only pipeline. Verify the normal profile catalog accepts the generated manifest, dry-run matches, and protected and existing files are refused. | Local verified |
 
 | T-002q | C02.1, C02.2, §§11 and 86, T-002p, T-001f | Validate optional profile Flutter SDK compatibility constraints and compare against bounded observed SDK evidence. Verify compatible, incompatible and unavailable cases and preserve explicit pin behavior. | Local verified |
 

@@ -30,6 +30,10 @@ Use `devkit template create templates/receipt.dart.txt --from-skills receipts --
 
 To reuse a local profile manifest, use `profile import profile.yaml`, then pin it in a new project with `init --profile ID --profile-version VERSION`. Existing projects can explicitly set `profile` and `profile_version` in `devkit.yaml`. A manifest requires `schema_version: 1`, `id` and an exact semantic `version`. It can supply inline generators, rules, and protected paths. The project can override named definitions and add protected paths. Imported protection and existing project protection both apply. Catalog entries are immutable. A profile version is selected only when explicitly pinned.
 
+Use `profile create ID VERSION OUTPUT` to write an editable local manifest
+with an exact version. Choose a YAML or JSON output and use `--dry-run` to
+preview the target and digest. Use `profile import OUTPUT` to install it.
+
 Run `profile validate` to check the active profile with project overrides, or `profile validate ID VERSION` to check one installed record independently of project settings. Both modes validate definitions without writing files, rendering templates, or evaluating rules against application code.
 
 Local profile manifests can declare `dart_sdk` as a semantic version

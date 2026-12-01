@@ -221,3 +221,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C06.10–C06.12 | §§61, 87 | T-003aa verifies logical template resolution. T-003ab and T-003ac cover canonical discrepancy planning and concurrent publication. |
 | C06.11 | §§61, 87 | T-003ab reports canonical scoped link discrepancies in feature planning and requires review for recorded rejections, independent of portable export. |
 | C06.12 | §§61, 87, 88, 89 | T-003ac implements cooperating locking and native create-only publication. Linux passed. macOS and Windows runner evidence is pending. |
+| C02.12 | §§11, 86 | T-002r verifies local profile manifest creation, dry-run, protected destinations and separate exact catalog import. |

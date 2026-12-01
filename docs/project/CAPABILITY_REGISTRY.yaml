@@ -232,6 +232,11 @@ capabilities:
       against bounded observed SDK versions during profile validation and selection.
     specification_section: 11
     status: verified
+  - id: C02.12
+    requirement: Create a valid explicit local profile manifest through a protected create-only pipeline
+      with matching dry-run evidence and independent catalog import.
+    specification_section: 11
+    status: verified
   acceptance_criteria:
   - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
     sources.
@@ -241,6 +246,7 @@ capabilities:
   commands:
   - profile list
   - profile inspect
+  - profile create ID VERSION OUTPUT
   - profile import
   - generator list
   - make list
@@ -266,14 +272,15 @@ capabilities:
     - T-002p/Local profile Dart SDK constraints
     - T-002q/Local profile Flutter SDK constraints
     - T-002o/Cross-platform reviewed profile gates
-    source_revision: T-002q checkpoint
+    - T-002r/Local profile manifest creation
+    source_revision: T-002r checkpoint
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   blockers: []
   remaining_tasks:
   - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
     sources.
-  next_action: Support explicit create-only local profile manifests and verify the catalog accepts them.
+  next_action: Export an exact installed local profile and verify catalog round-trip.
 - id: C03
   name: Skill Management
   specification_refs:

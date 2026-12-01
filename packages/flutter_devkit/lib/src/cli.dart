@@ -65,6 +65,7 @@ Commands
                                             Apply an explicitly reviewed configuration replacement
   profile list | inspect [ID VERSION]      Show bundled and local profile versions
   profile validate [ID VERSION]            Check the active or an installed profile
+  profile create ID VERSION OUTPUT          Create a local profile manifest
   profile import FILE                       Import a local versioned profile
   profile diff ID BEFORE AFTER              Compare two exact installed versions
   profile use ID VERSION --dry-run          Preview explicit local profile selection
@@ -425,6 +426,7 @@ final class DevKitCli {
             verb == 'config' && command.elementAtOrNull(1) == 'edit' ||
             verb == 'profile' &&
                 const {
+                  'create',
                   'import',
                   'use',
                   'update',
@@ -1614,7 +1616,7 @@ final class DevKitCli {
     bool dryRun,
   ) async {
     const syntax =
-        'profile list | inspect [ID VERSION] | validate [ID VERSION] | import FILE | diff ID BEFORE AFTER | use ID VERSION | update ID VERSION --dry-run';
+        'profile list | inspect [ID VERSION] | validate [ID VERSION] | create ID VERSION OUTPUT | import FILE | diff ID BEFORE AFTER | use ID VERSION | update ID VERSION --dry-run';
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
     final catalog = ProfileCatalog(project);
     if (arguments.first == 'diff') {
@@ -1704,6 +1706,14 @@ final class DevKitCli {
               : 'project',
           'generators': GenerationService(project.root, effective).types,
         });
+      case 'create':
+        _requireCount(arguments, 4, 'profile create ID VERSION OUTPUT');
+        return _apply(
+          project,
+          catalog.effectiveConfig(config),
+          catalog.createManifest(arguments[1], arguments[2], arguments[3]),
+          dryRun,
+        );
       case 'import':
         _requireCount(arguments, 2, 'profile import FILE');
         return _apply(

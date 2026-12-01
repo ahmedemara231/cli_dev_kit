@@ -485,6 +485,58 @@ unknown: keep_this_project_field
     },
   );
 
+  test(
+    'creates an explicit importable manifest with matching dry-run evidence',
+    () async {
+      const relative = 'profiles/sample.yaml';
+      final destination = File(project.resolve(relative));
+      final cli = ['profile', 'create', 'sample', '2.1.0', relative];
+      Future<Map> run(List<String> args, int expected) async {
+        final output = StringBuffer();
+        final errors = StringBuffer();
+        final code = await DevKitCli(
+          stdout: output,
+          stderr: errors,
+        ).run(['--project', project.path, '--json', ...args]);
+        expect(code, expected, reason: '$output\n$errors');
+        return jsonDecode(output.toString()) as Map;
+      }
+
+      final preview = (await run([...cli, '--dry-run'], 0))['data'] as Map;
+      expect(preview['files'], [relative]);
+      expect(destination.existsSync(), isFalse);
+      final actual = (await run(cli, 0))['data'] as Map;
+      final bytes = destination.readAsBytesSync();
+      expect(actual['sha256'], preview['sha256']);
+      expect(
+        (actual['sha256'] as Map)[relative],
+        sha256.convert(bytes).toString(),
+      );
+      expect((jsonDecode(utf8.decode(bytes)) as Map)['id'], 'sample');
+      expect(catalog.list(), isEmpty);
+      await run(['profile', 'import', relative], 0);
+      expect(catalog.load('sample', '2.1.0')['version'], '2.1.0');
+      expect(File(project.resolve(configurationFile)).existsSync(), isFalse);
+
+      await run(cli, 2);
+      expect(destination.readAsBytesSync(), bytes);
+      write(
+        configurationFile,
+        'schema_version: 1\nprofile: minimal\nprotected_paths: [profiles]\n',
+      );
+      await run([
+        'profile',
+        'create',
+        'sample',
+        '2.2.0',
+        'profiles/new.json',
+      ], 2);
+      expect(File(project.resolve('profiles/new.json')).existsSync(), isFalse);
+      await run(['profile', 'create', 'sample', '^2.2.0', 'other.json'], 2);
+      await run(['profile', 'create', 'sample', '2.2.0', '../other.json'], 2);
+    },
+  );
+
   test('leaves unpinned inline config alone even for an installed profile', () {
     install(_manifest);
     final inline = <String, dynamic>{
