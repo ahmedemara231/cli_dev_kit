@@ -1,6 +1,7 @@
 # Next tasks
 
-1. **T-001nc3, C01.13 (phase 1, Windows regression).** Verify the corrected native NTFS rename after its destination verification handles have closed. Verify strict NTFS replacement, equivalent owner/group/DACL, private recovery, lock contention and interruption before changing the requirement status.
+1. **T-001s, C01.2 (phase 1).** Observe recognized local skill, managed rule, API contract, design and localization paths before init without parsing or adopting them. Keep scope and generated configuration explicit.
+2. Review the broader matrix after the scoped Windows configuration gate and progress fixture correction. Record the exact job outcomes.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

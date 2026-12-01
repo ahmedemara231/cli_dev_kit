@@ -134,6 +134,7 @@ capabilities:
     - T-001nb/Native macOS configuration apply
     - T-001nc1/Native Windows file identity
     - T-001nc2/Native Windows private recovery storage
+    - T-001nc3/Native Windows configuration apply
     - T-001o/Terminal activity feedback
     - T-001p/Approval-required exit
     - T-001q/Pub workspace discovery
@@ -141,12 +142,12 @@ capabilities:
     source_revision: T-001na
   limitations:
   - SDK cache and pin observations do not verify launcher behavior, SDK compatibility, or native builds.
-  - Reviewed replacement is verified on Linux and macOS. macOS rejects extended ACLs and file flags. The NTFS Windows writer remains under native regression review. Config migration, progress during synchronous or phase-aware operations, and broader interruption acceptance remain open.
+  - Reviewed replacement is verified on Linux and macOS. macOS rejects extended ACLs and file flags. The NTFS Windows writer passed scoped native CI. Other filesystem or security metadata remains unsupported. Config migration, progress during synchronous or phase-aware operations, and broader interruption acceptance remain open.
   blockers: []
   remaining_tasks:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
     and cancellation.
-  next_action: Verify the macOS and Windows writers in GitHub Actions, including native permissions and interrupted recovery.
+  next_action: Observe existing local guidance, contract, design and localization locations before initialization.
 - id: C02
   name: Custom Architecture Profiles
   specification_refs:

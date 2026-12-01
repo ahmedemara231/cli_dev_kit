@@ -133,3 +133,4 @@
 | T-001q | Observe explicit local Pub workspace manifests during initialization without widening write scope. |
 | T-001nc3 | Apply and verify the DACL on an exclusive Windows staging handle before native rename. |
 | T-001r | Observe bounded immediate-child workspace wildcards before project initialization. |
+| T-001o | Verify terminal activity when hosted Git inventory declines executable filters. |

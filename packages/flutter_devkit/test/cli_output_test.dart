@@ -122,11 +122,16 @@ void main() {
         },
       ),
     );
-    expect(result.code, 0, reason: result.errors);
-    expect(
-      result.errors,
-      matches(r'^Operation [a-z0-9-]+ is still running.\n$'),
-    );
+    // Hosted Git can have executable filters such as Git LFS. The
+    // progress message precedes either supported report.
+    expect(result.code, anyOf(0, 5), reason: result.errors);
+    final lines = const LineSplitter().convert(result.errors);
+    expect(lines.first, matches(r'^Operation [a-z0-9-]+ is still running\.$'));
+    if (result.code == 5) {
+      expect(lines[1], 'Git change evidence is unavailable.');
+    } else {
+      expect(lines, hasLength(1));
+    }
     expect(result.output, isNot(contains('still running')));
   });
 

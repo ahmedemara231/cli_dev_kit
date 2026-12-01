@@ -235,6 +235,8 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-001q | C01, §10, T-001g | Observe explicit local Pub workspace member manifests during init using bounded, project-scoped reads. Verify advisory output, unsupported declarations and unchanged writes. | Local verified |
 
+| T-001s | C01.2, §10, T-001g | Observe existing built-in skill, managed rule, API contract, design and localization locations without loading their contents. Verify scoped paths, link refusal and unchanged initialization choices. | Queued |
+
 | T-001r | C01, §10, T-001q | Expand a bounded immediate-child Pub workspace wildcard below a literal in-project ancestor. Verify deterministic member order, excluded links, caps and unchanged init selections. | Local verified |
 
 | T-001n | C01.13, T-001m, T-003c, T-003e | Reviewed configuration apply across supported platforms. Completion requires permission preservation, conflicts, interruption and actual native verification for all child tasks. | Parent, decomposed |
@@ -249,7 +251,7 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-001nc2 | T-001nc | Create Windows recovery directories and files with a protected current-user-only DACL at creation. Verify the actual DACL from a no-follow handle and reject widened permissions. | Native verified |
 
-| T-001nc3 | T-001nc1, T-001nc2 | Integrate the Windows CLI writer, permission-preserving publication, exact review and OS locking. Verify security, interruption, contention and recovery on Windows. | Native CI pending |
+| T-001nc3 | T-001nc1, T-001nc2 | Integrate the Windows CLI writer, permission-preserving publication, exact review and OS locking. Verify security, interruption, contention and recovery on Windows. | Native scoped verified |
 
 | T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
 | T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |

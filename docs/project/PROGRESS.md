@@ -8,7 +8,7 @@ Phase 0 is captured by T-000. The existing package contains CLI and configuratio
 | Not started | 38 |
 | Verified complete | 0 |
 
-Capability completion is **0/88 (0%)**. T-001na verified reviewed configuration replacement on Linux in phase 1. T-001nb verified macOS replacement and T-001nc1 and T-001nc2 passed the native Windows prerequisite gates. Windows CLI apply failed its first native test run and remains in progress. Phase 4 workspace and indirect analyzer input work remains open. Unfinished earlier phases remain open. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified later slices.
+Capability completion is **0/88 (0%)**. T-001na verified reviewed configuration replacement on Linux in phase 1. T-001nb verified macOS replacement and T-001nc1 and T-001nc2 passed the native Windows prerequisite gates. T-001nc3 passed the scoped native Windows apply gate after correcting ACL assignment and destination handle ownership. The broader integrated regression is pending. Phase 4 workspace and indirect analyzer input work remains open. Unfinished earlier phases remain open. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified later slices.
 
 | Requirement status | Registry entries |
 | --- | ---: |
@@ -23,7 +23,7 @@ Capability completion is **0/88 (0%)**. T-001na verified reviewed configuration 
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 125 actionable slices. Of these, 124 are completed within their documented scope and one is active. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 126 actionable slices. Of these, 125 are completed within their documented scope and one is queued. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -272,3 +272,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-001q.** Initialization observes up to 64 explicitly declared local Pub workspace member manifests and notes an explicit member resolution declaration. Evidence is advisory and never changes the root, profile or selected infrastructure. Glob expansion and ancestor workspace resolution remain open.
 
 **T-001r.** Initialization expands bounded `prefix/*` workspace declarations to sorted direct directory children. Other patterns remain unresolved. Enumeration skips links and stops on oversized directories without presenting a partial prefix as complete.
+
+**T-001nc3 native gate.** The Windows targeted run passed the final staged ACL and native rename, exact output, private backup, lock contention and interrupted retry. The broader regression remains pending. The current C01.13 entry retains partial status for platform and filesystem permission limits.

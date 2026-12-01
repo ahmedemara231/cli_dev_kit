@@ -54,8 +54,8 @@ CLI applies the original owner, group and discretionary ACL to an exclusively
 held staging handle. It verifies the descriptor before the same-volume NTFS
 rename and again after publication. The backup remains individually private
 after a successful or uncertain publication. If permissions cannot be
-reproduced, the writer refuses before publication. Native verification of this
-path is pending.
+reproduced, the writer refuses before publication. The scoped native Windows
+gate verified this path on NTFS.
 
 ## ADR-006 — Separate managed skill versions from active selection
 
