@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-009c2b, C38.4 (ready).** Acquire and replay exact official Flutter and Dart change sources for explicit versions. Use T-009b transport, T-009c1 finding types and T-009c2a inventory. Verify exact Dart VERSION and SDK changelog evidence, Flutter release source handling, and explicit missing or unreviewed changes. T-009d follows for applicable native and package sources.
+1. **T-009d, C38.5 (ready).** Attach version-relevant package changelogs and official native toolchain compatibility material with dated digests, classification and exact gaps. Use the release capture and replay boundaries from T-009c2b and the existing target project constraint observations. Verify complete and incomplete source range paths. T-009e is the combined §68 acceptance gate.
 2. **T-002s, C02 (ready).** Export an exact local profile as an importable manifest and verify protected destinations, deterministic content and no active pin changes.
 3. Follow the full matrix for the recent profile updates and SDK constraint checkpoints.
 

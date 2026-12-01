@@ -3,6 +3,7 @@ import 'package:pub_semver/pub_semver.dart';
 import 'dart_guidance_data.dart';
 import 'dart_release_inventory.dart';
 import 'flutter_guidance_data.dart';
+import 'sdk_guidance_capture.dart';
 
 typedef FlutterGuidanceInput = ({
   String version,
@@ -13,7 +14,18 @@ typedef FlutterGuidanceInput = ({
 Map<String, Object?> sdkReleaseGuidance(
   List<FlutterGuidanceInput> releases, {
   DartReleaseInventory? dartInventory,
+  List<SdkGuidanceCapture> captures = const [],
 }) {
+  final sources = <(String, String), SdkGuidanceCapture>{};
+  for (final capture in captures) {
+    final key = (capture.sdk, capture.version);
+    if (sources.containsKey(key)) {
+      throw const FormatException(
+        'Select at most one SDK guidance capture per SDK version.',
+      );
+    }
+    sources[key] = capture;
+  }
   final flutter = <Map<String, Object?>>[];
   final missingFlutter = <String>[];
   final unreviewedDart = <String>{};
@@ -24,10 +36,12 @@ Map<String, Object?> sdkReleaseGuidance(
     unreviewedDart.addAll(
       bundled.where((version) => !dartGuidanceData.containsKey(version)),
     );
+    final capture = sources.remove(('flutter', release.version));
     flutter.add({
       'version': release.version,
       'role': release.rangeRole,
       'status': findings == null ? 'review_unavailable' : 'reviewed_findings',
+      if (capture != null) 'captured_source': capture.report,
       'findings': [
         if (findings != null)
           for (final finding in findings) finding.report(),
@@ -60,18 +74,38 @@ Map<String, Object?> sdkReleaseGuidance(
         if (!indexedVersions.contains(endpoint)) endpoint,
   ];
   final dart =
-      dartGuidanceData.entries.where((entry) {
-        if (bundled.contains(entry.key)) return true;
-        if (!hasRange) return false;
-        final version = Version.parse(entry.key);
-        return version >= from && version <= to;
-      }).toList()..sort(
-        (left, right) =>
-            Version.parse(left.key).compareTo(Version.parse(right.key)),
-      );
+      {
+          ...dartGuidanceData.keys,
+          for (final (sdk, version) in sources.keys)
+            if (sdk == 'dart') version,
+        }.where((key) {
+          if (bundled.contains(key)) return true;
+          if (!hasRange) return false;
+          final version = Version.parse(key);
+          return version >= from && version <= to;
+        }).toList()
+        ..sort(
+          (left, right) => Version.parse(left).compareTo(Version.parse(right)),
+        );
+  final dartRows = [
+    for (final version in dart)
+      {
+        'version': version,
+        'reported_in_flutter_archives': bundled.contains(version),
+        'findings': [
+          for (final finding in dartGuidanceData[version] ?? const [])
+            finding.report(),
+        ],
+        if (sources.remove(('dart', version)) case final source?)
+          'captured_source': source.report,
+      },
+  ];
 
   return {
-    'status': flutter.length == missingFlutter.length && dart.isEmpty
+    'status':
+        flutter.length == missingFlutter.length &&
+            dart.isEmpty &&
+            captures.length == sources.length
         ? 'unknown'
         : 'partial',
     'flutter': flutter,
@@ -97,17 +131,15 @@ Map<String, Object?> sdkReleaseGuidance(
             .where((version) => !dartGuidanceData.containsKey(version))
             .toList(),
       },
-      'versions': [
-        for (final entry in dart)
-          {
-            'version': entry.key,
-            'reported_in_flutter_archives': bundled.contains(entry.key),
-            'findings': entry.value.map((finding) => finding.report()).toList(),
-          },
-      ],
+      'versions': dartRows,
       'bundled_versions_without_reviewed_findings': unreviewedDart.toList()
         ..sort(),
     },
+    if (sources.isNotEmpty)
+      'unused_captures': [
+        for (final capture in sources.values)
+          {'sdk': capture.sdk, 'version': capture.version},
+      ],
     'limitations': [
       'The catalog includes reviewed official findings and source evidence.',
       'Complete Flutter and independent Dart guidance coverage needs review.',

@@ -43,6 +43,7 @@ import 'project_inspection.dart';
 import 'resolved_graph_snapshots.dart';
 import 'resolved_refresh_plan.dart';
 import 'rule_catalog.dart';
+import 'sdk_guidance_capture.dart';
 import 'security.dart';
 import 'snapshot_reader.dart';
 import 'source_fingerprints.dart';
@@ -146,14 +147,17 @@ Commands
   transaction plan-recovery ID              Review interrupted create evidence
   mcp serve                                 Start a scoped read-only MCP stdio server
   upgrade flutter [--mode MODE] [--to VERSION]
-      [--release-archive FILE [--from VERSION] [--arch ARCH] [--archive-platform HOST] [--dart-archive FILE]]
+      [--release-archive FILE [--from VERSION] [--arch ARCH] [--archive-platform HOST]
+       [--dart-archive FILE] [--guidance FILE ...]]
                                             Produce a read-only upgrade plan
   upgrade fetch-archive HOST OUTPUT [--dry-run]
                                             Capture an official host release index
   upgrade fetch-dart-archive OUTPUT [--dry-run]
                                             Capture the official Dart stable inventory
+  upgrade fetch-guidance flutter|dart VERSION OUTPUT [--dry-run]
+                                            Capture exact official SDK change notes
   upgrade releases FILE --from VERSION --to VERSION [--arch ARCH] [--platform HOST]
-      [--dart-archive FILE]
+      [--dart-archive FILE] [--guidance FILE ...]
                                             Inspect a local Flutter release archive
   api import FILE [--name NAME]             Import a local OpenAPI contract
   api list | operations CONTRACT            List imported contracts or operations
@@ -435,6 +439,7 @@ final class DevKitCli {
                 const {
                   'fetch-archive',
                   'fetch-dart-archive',
+                  'fetch-guidance',
                 }.contains(command.elementAtOrNull(1)) ||
             verb == 'profile' &&
                 const {
@@ -3036,6 +3041,29 @@ final class DevKitCli {
     required bool offline,
     required bool dryRun,
   }) async {
+    if (arguments.firstOrNull == 'fetch-guidance') {
+      _requireCount(
+        arguments,
+        4,
+        'upgrade fetch-guidance flutter|dart VERSION OUTPUT [--dry-run]',
+      );
+      final sdk = arguments[1];
+      final version = arguments[2];
+      final uri = SdkGuidanceCapture.initialSource(sdk, version);
+      return _captureUpgradeEvidence(
+        project,
+        arguments[3],
+        sourceName: 'SDK release guidance',
+        evidence: {
+          'sdk': sdk,
+          'version': version,
+          'official_url': uri.toString(),
+        },
+        offline: offline,
+        dryRun: dryRun,
+        acquire: () => SdkGuidanceCapture.capture(sdk, version),
+      );
+    }
     if (arguments.firstOrNull == 'fetch-dart-archive') {
       _requireCount(
         arguments,
@@ -3068,12 +3096,13 @@ final class DevKitCli {
     }
     if (arguments.firstOrNull == 'releases') {
       const syntax =
-          'upgrade releases FILE --from VERSION --to VERSION [--arch ARCH] [--platform HOST] [--dart-archive FILE]';
+          'upgrade releases FILE --from VERSION --to VERSION [--arch ARCH] [--platform HOST] [--dart-archive FILE] [--guidance FILE ...]';
       final local =
           (ArgParser()
                 ..addOption('from')
                 ..addOption('to')
                 ..addOption('dart-archive')
+                ..addMultiOption('guidance', splitCommas: false)
                 ..addOption(
                   'platform',
                   allowed: FlutterReleaseCatalog.supportedPlatforms,
@@ -3098,6 +3127,7 @@ final class DevKitCli {
         architecture: local.option('arch')!,
         platform: local.option('platform')!,
         dartArchive: local.option('dart-archive'),
+        guidance: local.multiOption('guidance'),
       );
       if (data['status'] == 'partial') {
         return _Result.error(
@@ -3111,7 +3141,7 @@ final class DevKitCli {
     }
     const syntax =
         'upgrade flutter [--mode safe|modernize|full] [--to VERSION] '
-        '[--release-archive FILE [--from VERSION] [--arch ARCH] [--archive-platform HOST] [--dart-archive FILE]]';
+        '[--release-archive FILE [--from VERSION] [--arch ARCH] [--archive-platform HOST] [--dart-archive FILE] [--guidance FILE ...]]';
     if (arguments.isEmpty || arguments.first != 'flutter') {
       throw const FormatException('Usage: devkit $syntax');
     }
@@ -3125,6 +3155,7 @@ final class DevKitCli {
               ..addOption('to')
               ..addOption('release-archive')
               ..addOption('dart-archive')
+              ..addMultiOption('guidance', splitCommas: false)
               ..addOption(
                 'archive-platform',
                 allowed: FlutterReleaseCatalog.supportedPlatforms,
@@ -3139,9 +3170,10 @@ final class DevKitCli {
         (local.wasParsed('from') ||
             local.wasParsed('arch') ||
             local.wasParsed('dart-archive') ||
+            local.wasParsed('guidance') ||
             local.wasParsed('archive-platform'))) {
       throw const FormatException(
-        '--from, --arch, --archive-platform and --dart-archive require --release-archive.',
+        '--from, --arch, --archive-platform, --dart-archive and --guidance require --release-archive.',
       );
     }
     final data = await MaintenanceService(project).upgradePlan(
@@ -3152,6 +3184,7 @@ final class DevKitCli {
       releaseArchitecture: local.option('arch')!,
       releasePlatform: local.option('archive-platform')!,
       dartArchive: local.option('dart-archive'),
+      sdkGuidance: local.multiOption('guidance'),
     );
     return _Result.error(
       4,

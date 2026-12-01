@@ -154,3 +154,4 @@
 | T-009b | Capture explicit bounded official archive indexes and replay original bytes and dated provenance offline. |
 | T-009c1 | Classify reviewed Flutter and Dart guidance by release and distinguish independently published Dart patches and missing review. |
 | T-009c2a | Capture paginated stable Dart inventory and attach the exact independently published version range to offline release reports. |
+| T-009c2b | Capture exact Flutter and Dart release note sources with dated digests and replay only matching sections and explicit publisher labels. |

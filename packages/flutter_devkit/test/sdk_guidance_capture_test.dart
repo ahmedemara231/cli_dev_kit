@@ -1,0 +1,166 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter_devkit/src/cli.dart';
+import 'package:flutter_devkit/src/project.dart';
+import 'package:flutter_devkit/src/sdk_guidance_capture.dart';
+import 'package:test/test.dart';
+
+void main() {
+  late Directory root;
+  late Project project;
+
+  setUp(() {
+    root = Directory.systemTemp.createTempSync('devkit-guidance-');
+    project = Project.find(path: root.path);
+  });
+  tearDown(() => root.deleteSync(recursive: true));
+
+  Map<String, String> source(Uri uri, String text) {
+    final bytes = utf8.encode(text);
+    return {
+      'url': uri.toString(),
+      'base64': base64.encode(bytes),
+      'sha256': sha256.convert(bytes).toString(),
+    };
+  }
+
+  Map<String, Object?> document(
+    String sdk,
+    String version,
+    Map<String, String> releaseNotes, {
+    Map<String, String>? metadata,
+  }) => {
+    'schema_version': 1,
+    'kind': 'sdk_release_guidance',
+    'sdk': sdk,
+    'version': version,
+    'retrieved_at': '2026-12-01T17:00:00.000Z',
+    'release_notes': releaseNotes,
+    if (metadata != null) 'metadata': metadata,
+  };
+
+  void write(Map<String, Object?> cache) =>
+      File(project.resolve('guidance.json'))
+          .writeAsStringSync(jsonEncode(cache));
+
+  test('replays Flutter notes and preserves the exact-version section gap', () {
+    const flutterVersion = '3.44.0';
+    final uri = SdkGuidanceCapture.initialSource('flutter', flutterVersion);
+    expect(
+      uri.toString(),
+      'https://docs.flutter.dev/release/release-notes/release-notes-3.44.0.md',
+    );
+    final notes = source(uri, '# Flutter 3.44.0 release notes\n\n## Changes\n');
+    write(document('flutter', flutterVersion, notes));
+    final loaded = SdkGuidanceCapture.load(project, 'guidance.json');
+    expect(loaded.sdk, 'flutter');
+    expect(loaded.version, flutterVersion);
+    expect(loaded.report['status'], 'version_section_available');
+    expect(loaded.report['path'], 'guidance.json');
+    expect(loaded.report['retrieved_at'], '2026-12-01T17:00:00.000Z');
+    expect((loaded.report['release_notes'] as Map)['sha256'], notes['sha256']);
+
+    write(
+      document(
+        'flutter',
+        flutterVersion,
+        source(uri, '# Flutter 3.44.1 release notes\n'),
+      ),
+    );
+    expect(
+      SdkGuidanceCapture.load(project, 'guidance.json').report['status'],
+      'version_section_unavailable',
+    );
+    write(document('flutter', flutterVersion, {...notes, 'sha256': '0' * 64}));
+    expect(
+      () => SdkGuidanceCapture.load(project, 'guidance.json'),
+      throwsFormatException,
+    );
+  });
+
+  test('binds Dart notes to validated exact VERSION bytes and revision', () {
+    const version = '3.14.0';
+    const revision = 'fa8c1270c374c1346931583a17c3b7f278d3822d';
+    final metadata = source(
+      SdkGuidanceCapture.initialSource('dart', version),
+      jsonEncode({
+        'version': version,
+        'revision': revision,
+        'date': '2026-11-04',
+      }),
+    );
+    final notes = source(
+      Uri.parse(
+        'https://raw.githubusercontent.com/dart-lang/sdk/$revision/CHANGELOG.md',
+      ),
+      '## 3.14.0\n\n- **Breaking change:** Example is gone.\n',
+    );
+    write(document('dart', version, notes, metadata: metadata));
+    final report = SdkGuidanceCapture.load(project, 'guidance.json').report;
+    final stable = report['stable_release'] as Map;
+    expect(stable['revision'], revision);
+    expect(stable['released_on'], '2026-11-04');
+    expect(stable['sha256'], metadata['sha256']);
+
+    write(
+      document('dart', version, {
+        ...notes,
+        'url': 'https://example.invalid',
+      }, metadata: metadata),
+    );
+    expect(
+      () => SdkGuidanceCapture.load(project, 'guidance.json'),
+      throwsFormatException,
+    );
+    expect(
+      () => SdkGuidanceCapture.load(project, '../guidance.json'),
+      throwsFormatException,
+    );
+  });
+
+  test(
+    'CLI previews exact sources offline and refuses implicit acquisition',
+    () async {
+      Future<(int, Map<String, dynamic>)> run(List<String> command) async {
+        final output = StringBuffer();
+        final code = await DevKitCli(
+          stdout: output,
+          stderr: StringBuffer(),
+        ).run(['--project', root.path, '--json', '--offline', ...command]);
+        return (code, jsonDecode(output.toString()) as Map<String, dynamic>);
+      }
+
+      const command = [
+        'upgrade',
+        'fetch-guidance',
+        'dart',
+        '3.14.0',
+        'guidance.json',
+      ];
+      final (previewCode, preview) = await run([...command, '--dry-run']);
+      expect(previewCode, 0);
+      expect(
+        (preview['data'] as Map)['official_url'],
+        SdkGuidanceCapture.initialSource('dart', '3.14.0').toString(),
+      );
+      expect((await run(command)).$1, 5);
+      expect(
+        (await run([
+          'upgrade',
+          'fetch-guidance',
+          'flutter',
+          '3.14',
+          'out.json',
+        ])).$1,
+        2,
+      );
+      expect(
+        (await run(['upgrade', 'flutter', '--guidance', 'guidance.json'])).$1,
+        2,
+      );
+      expect(root.listSync(), isEmpty);
+    },
+  );
+}

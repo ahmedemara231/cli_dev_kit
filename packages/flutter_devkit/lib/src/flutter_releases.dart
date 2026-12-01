@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 
 import 'dart_release_inventory.dart';
 import 'project.dart';
+import 'sdk_guidance_capture.dart';
 import 'sdk_release_guidance.dart';
 
 /// Examines an existing project-local copy of an official Flutter archive index.
@@ -61,7 +62,11 @@ final class FlutterReleaseCatalog {
     required String architecture,
     String platform = 'linux',
     String? dartArchive,
+    List<String> guidance = const [],
   }) {
+    if (guidance.length > 64) {
+      throw const FormatException('Select up to 64 SDK guidance captures.');
+    }
     if (architecture != 'x64' && architecture != 'arm64') {
       throw const FormatException(
         'Flutter release architecture must be x64 or arm64.',
@@ -165,6 +170,9 @@ final class FlutterReleaseCatalog {
         dartInventory: dartArchive == null
             ? null
             : DartReleaseInventory.load(_project, dartArchive),
+        captures: [
+          for (final path in guidance) SdkGuidanceCapture.load(_project, path),
+        ],
       ),
       'project_compatibility': {
         'status': 'unknown',

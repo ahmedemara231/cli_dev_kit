@@ -2569,6 +2569,11 @@ capabilities:
       with bounded pagination, dated source digests and explicit version and guidance gaps.
     specification_section: 68
     status: verified
+  - id: C38.7
+    requirement: Acquire explicit exact Flutter or Dart release note sources with dated evidence and verified
+      digests, replay matched release sections offline and classify formally labeled publisher changes.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2576,6 +2581,9 @@ capabilities:
   - packages/flutter_devkit/lib/src/flutter_archive_download.dart
   - packages/flutter_devkit/lib/src/dart_release_inventory.dart
   - packages/flutter_devkit/lib/src/sdk_release_guidance.dart
+  - packages/flutter_devkit/lib/src/sdk_guidance_capture.dart
+  - packages/flutter_devkit/lib/src/sdk_changelog_sections.dart
+  - packages/flutter_devkit/lib/src/dart_guidance_source.dart
   - packages/flutter_devkit/lib/src/flutter_guidance_data.dart
   - packages/flutter_devkit/lib/src/dart_guidance_data.dart
   - packages/flutter_devkit/lib/src/cli.dart
@@ -2585,28 +2593,33 @@ capabilities:
   - upgrade releases
   - upgrade fetch-archive
   - upgrade fetch-dart-archive
+  - upgrade fetch-guidance
   - upgrade flutter --release-archive
   tests:
   - packages/flutter_devkit/test/flutter_releases_test.dart
   - packages/flutter_devkit/test/flutter_archive_download_test.dart
   - packages/flutter_devkit/test/dart_release_inventory_test.dart
+  - packages/flutter_devkit/test/sdk_guidance_capture_test.dart
+  - packages/flutter_devkit/test/sdk_changelog_sections_test.dart
+  - packages/flutter_devkit/test/dart_guidance_source_test.dart
   - packages/flutter_devkit/test/flutter_releases_cli_test.dart
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009c2a
+    source_revision: T-009c2b
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
     - T-009b/Live metadata capture and offline replay
     - T-009c1/Reviewed exact SDK findings
     - T-009c2a/Independent live Dart inventory
+    - T-009c2b/Live exact SDK note sources
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
   - T-009c1 reports exact reviewed findings for Flutter 3.47.7–3.50.1 and Dart 3.13.5–3.14.0.
-    The independent Dart inventory reads stable archive directories. Exact VERSION metadata and broader
-    change sources require separate acquisition. Project applicability remains pending.
+    Exact note capture supports explicit Flutter and Dart versions. Unlabeled changes, range coverage,
+    package and native sources, and project applicability remain pending.
   - Flutter 3.50 assessment locates parsed legacy design-library directives and observes direct package
     declarations. Migration execution, dependency resolution, and compatibility remain pending.
   blockers: []
