@@ -87,6 +87,7 @@ Apply with the reviewed `--expect-baseline`, `--expect-candidate` and
 `--expect-profile` SHA-256 values. The edit preserves unrelated configuration
 values and reports a local backup. Use `profile update ID VERSION --dry-run`
 to compare a newer exact installed version of the active pinned profile.
+Apply that update with its three reviewed digests.
 
 Initialization can observe explicit local Pub workspace members and bounded
 `prefix/*` declarations. This evidence does not select a workspace root or

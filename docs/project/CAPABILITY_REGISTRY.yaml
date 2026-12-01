@@ -217,6 +217,11 @@ capabilities:
       and approval evidence, preserving project files and refusing equal semantic precedence.
     specification_section: 11
     status: verified
+  - id: C02.9
+    requirement: Apply an explicitly reviewed newer exact profile version after rechecking the active pin and
+      approval preconditions under the write lock, with private recovery and unchanged application source.
+    specification_section: 11
+    status: implemented_unverified
   acceptance_criteria:
   - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
     sources.
@@ -235,6 +240,7 @@ capabilities:
   - profile use ID VERSION --dry-run
   - profile use ID VERSION --expect-baseline SHA --expect-candidate SHA --expect-profile SHA
   - profile update ID VERSION --dry-run
+  - profile update ID VERSION --expect-baseline SHA --expect-candidate SHA --expect-profile SHA
   tests:
   - packages/flutter_devkit/test/profiles_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
@@ -246,14 +252,15 @@ capabilities:
     - T-002l/Exact profile selection preview
     - T-002m/Linux reviewed profile pin
     - T-002n/Exact local profile update preview
-    source_revision: T-002n checkpoint
+    - T-002o/Linux reviewed profile update
+    source_revision: T-002o checkpoint
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   blockers: []
   remaining_tasks:
   - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
     sources.
-  next_action: Verify reviewed profile apply on macOS and Windows, then add reviewed direct update.
+  next_action: Verify reviewed profile pin and update on macOS and Windows, and develop local profile SDK constraints.
 - id: C03
   name: Skill Management
   specification_refs:

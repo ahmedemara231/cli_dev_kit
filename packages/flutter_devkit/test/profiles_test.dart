@@ -370,6 +370,67 @@ unknown: keep_this_project_field
     },
   );
 
+  test(
+    'applies an exact reviewed update and rechecks stale active configuration',
+    () async {
+      install(_manifest);
+      install({..._manifest, 'version': '1.2.4'});
+      const original =
+          'schema_version: 1\nprofile: app # retain\nprofile_version: 1.2.3\n';
+      final config = write(configurationFile, original);
+      final source = write('lib/fixture.dart', 'class Fixture {}');
+      Future<Map> run(List<String> arguments, int expected) async {
+        final output = StringBuffer();
+        final errors = StringBuffer();
+        final code = await DevKitCli(stdout: output, stderr: errors).run([
+          '--project',
+          project.path,
+          '--json',
+          'profile',
+          'update',
+          'app',
+          '1.2.4',
+          ...arguments,
+        ]);
+        expect(code, expected, reason: '$output\n$errors');
+        return jsonDecode(output.toString()) as Map;
+      }
+
+      final review = (await run(['--dry-run'], 0))['data'] as Map;
+      final approved = [
+        '--expect-baseline',
+        review['baseline_sha256'] as String,
+        '--expect-candidate',
+        review['candidate_sha256'] as String,
+        '--expect-profile',
+        review['profile_sha256'] as String,
+      ];
+      config.writeAsStringSync('$original# pending edit\n');
+      expect((await run(approved, 2))['message'], contains('reviewed digests'));
+      expect(
+        Directory(project.resolve('.devkit/config-edits')).existsSync(),
+        isFalse,
+      );
+      config.writeAsStringSync(original);
+
+      final report = (await run(approved, 0))['data'] as Map;
+      expect(report['status'], 'applied');
+      expect(report['candidate_sha256'], review['candidate_sha256']);
+      expect(project.config()['profile_version'], '1.2.4');
+      expect(config.readAsStringSync(), contains('profile: app # retain'));
+      expect(
+        File(project.resolve(report['backup'] as String)).readAsStringSync(),
+        original,
+      );
+      expect(source.readAsStringSync(), 'class Fixture {}');
+      expect(
+        (await run(approved, 2))['message'],
+        contains('newer semantic version'),
+      );
+    },
+    skip: !ConfigEditWriter.isSupported,
+  );
+
   test('leaves unpinned inline config alone even for an installed profile', () {
     install(_manifest);
     final inline = <String, dynamic>{

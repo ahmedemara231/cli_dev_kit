@@ -71,6 +71,8 @@ Commands
   profile use ID VERSION --expect-baseline SHA --expect-candidate SHA --expect-profile SHA
                                             Apply an explicitly reviewed profile pin
   profile update ID VERSION --dry-run       Preview a newer exact version of the active profile
+  profile update ID VERSION --expect-baseline SHA --expect-candidate SHA --expect-profile SHA
+                                            Apply an explicitly reviewed profile update
   make list | TYPE NAME [--var KEY=VALUE]   List or run local generators
                         [--journal]        Record evidence for a generated create
   generator list                            List available generator types
@@ -1604,30 +1606,19 @@ final class DevKitCli {
       _requireCount(arguments, 4, 'profile diff ID BEFORE AFTER');
       return _Result.ok(catalog.diff(arguments[1], arguments[2], arguments[3]));
     }
-    if (arguments.first == 'update') {
-      _requireCount(arguments, 3, 'profile update ID VERSION --dry-run');
-      if (!dryRun) {
-        return _Result.error(
-          7,
-          'approval_required',
-          'Preview the update with --dry-run, then apply with reviewed profile selection.',
-        );
-      }
-      return _previewProfileUpdate(
-        project,
-        catalog,
-        arguments[1],
-        arguments[2],
-      );
-    }
-    if (arguments.first == 'use') {
+    if (const {'use', 'update'}.contains(arguments.first)) {
+      final updating = arguments.first == 'update';
       final options =
           (ArgParser()
                 ..addOption('expect-baseline')
                 ..addOption('expect-candidate')
                 ..addOption('expect-profile'))
               .parse(arguments.skip(1));
-      _requireCount(options.rest, 2, 'profile use ID VERSION --dry-run');
+      _requireCount(
+        options.rest,
+        2,
+        'profile ${arguments.first} ID VERSION --dry-run',
+      );
       final [id, version] = options.rest;
       final baseline = options.option('expect-baseline');
       final candidate = options.option('expect-candidate');
@@ -1636,7 +1627,7 @@ final class DevKitCli {
         return _Result.error(
           7,
           'approval_required',
-          'Preview profile selection with --dry-run, then supply all reviewed SHA-256 digests.',
+          'Preview the profile change with --dry-run, then supply all reviewed SHA-256 digests.',
         );
       }
       if ((baseline != null || candidate != null || profile != null) &&
@@ -1649,7 +1640,9 @@ final class DevKitCli {
       }
       return _reviewConfigurationEdit(
         project,
-        () => _captureProfileSelection(project, catalog, id, version, profile),
+        () => updating
+            ? _captureProfileUpdate(project, catalog, id, version, profile)
+            : _captureProfileSelection(project, catalog, id, version, profile),
         dryRun: dryRun,
         expectedBaseline: baseline,
         expectedCandidate: candidate,
@@ -1709,13 +1702,20 @@ final class DevKitCli {
     }
   }
 
-  _Result _previewProfileUpdate(
+  _ConfigEdit _captureProfileUpdate(
     Project project,
     ProfileCatalog catalog,
     String id,
     String version,
+    String? expectedProfile,
   ) {
-    final edit = _captureProfileSelection(project, catalog, id, version, null);
+    final edit = _captureProfileSelection(
+      project,
+      catalog,
+      id,
+      version,
+      expectedProfile,
+    );
     final before = edit.evidence['before'] as Map<String, Object?>;
     final current = before['version'];
     if (before['id'] != id || current is! String) {
@@ -1732,11 +1732,17 @@ final class DevKitCli {
       );
     }
 
-    return _Result.ok({
-      ..._configurationReviewEvidence(edit, true),
-      'status': 'proposed',
-      'comparison': catalog.diff(id, current, version),
-    });
+    return (
+      baselineBytes: edit.baselineBytes,
+      candidateBytes: edit.candidateBytes,
+      baselineSha256: edit.baselineSha256,
+      candidateSha256: edit.candidateSha256,
+      protectedPaths: edit.protectedPaths,
+      evidence: {
+        ...edit.evidence,
+        'comparison': catalog.diff(id, current, version),
+      },
+    );
   }
 
   _ConfigEdit _captureProfileSelection(
