@@ -104,3 +104,4 @@
 - T-005aj adds guarded analyzer resolution of affected source paths.
 - T-005ak previews an incremental dependency graph with per-unit provenance.
 - T-005al saves eligible incremental dependency graphs and supports exact historical inspection.
+- T-005am binds opt-in graph captures to exact source baselines.

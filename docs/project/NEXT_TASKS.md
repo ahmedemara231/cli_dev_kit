@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005am, C13.29 (phase 4).** Add an opt-in source baseline binding to a new resolved graph capture. Check the exact clean Git revision, configured roots, complete source membership and recorded bytes around analysis. Persist the baseline ID and digest with compatible snapshot reads. Verify refused captures on drift and unchanged default behavior.
+1. **T-005an, C13.30 (phase 4).** Verify an explicit saved resolved refresh against its referenced source refresh and a candidate source baseline for the next cycle. Check exact refresh digest, clean target revision, roots, complete graph membership and source fingerprints. Keep exact historical reads independent of current configuration and source.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

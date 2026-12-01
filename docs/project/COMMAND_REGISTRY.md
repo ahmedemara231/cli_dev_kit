@@ -112,3 +112,5 @@ Requested commands and flags absent from the current supported grammar remain tr
 - `index reanalyze REFRESH_ID GRAPH_ID [--preview-graph]` resolves selected affected Dart files from an eligible plan. The optional graph preview checks all recorded source fingerprints, retains per-unit provenance and removes retired evidence.
 
 - `index reanalyze REFRESH_ID GRAPH_ID --snapshot ID` saves an eligible preview through a guarded create and supports `--dry-run`. `index inspect-resolved-refresh ID` validates and reads the exact saved graph independently of active configuration.
+
+- `index --rebuild --snapshot ID --source-baseline BASE` binds a graph capture to the exact complete source baseline after checking current Git, membership and scoped fingerprints. `core graph --snapshot ID` reports the recorded binding.

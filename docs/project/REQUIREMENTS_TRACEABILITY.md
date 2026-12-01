@@ -187,4 +187,5 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C13.26 | §§25, 29, 62 | T-005aj adds scoped analyzer discovery and guarded reanalysis through `infrastructure.dart`, `resolved_refresh_plan.dart` and the CLI. Service and CLI tests verify selected paths, findings and worktree and fingerprint guards. |
 | C13.27 | §§25, 29, 62 | T-005ak adds an incremental graph preview to the resolved refresh service. The real Git CLI fixture verifies parity with a full rebuild, conditional and removed evidence, legacy gaps, carried drift and identity conflicts. |
 | C13.28 | §§25, 29, 62 | T-005al persists and inspects exact graph refresh records in `resolved_graph_snapshots.dart`. The real CLI fixture verifies dry-run digests, guarded and immutable writes, invalid data refusal and independence from current configuration. |
-| C13.29 | §§25, 62 | T-005am is queued for binding a captured core graph to an exact source baseline. |
+| C13.29 | §§25, 62 | T-005am verifies scoped fingerprints, Git revision and analyzer membership around capture. Unit and compiled Git tests cover baseline provenance, refusal on drift, legacy compatibility and use in refresh planning. |
+| C13.30 | §§25, 29, 62 | T-005an is queued for verifying saved graph compatibility with a next source baseline. |

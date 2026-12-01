@@ -102,7 +102,8 @@ Commands
                                            Inspect an exact resolved file
   inspect feature NAME_OR_SCOPE/NAME       Query compact recorded feature evidence
   index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed]
-  index --rebuild [--snapshot ID]          Rebuild configured resolved index evidence
+  index --rebuild [--snapshot ID [--source-baseline BASE]]
+                                           Rebuild configured resolved index evidence
   index refresh BASE [--snapshot ID] | inspect-refresh ID
                                            Fingerprint Dart sources and compare saved baselines
   index plan-resolved-refresh REFRESH_ID GRAPH_ID
@@ -345,7 +346,8 @@ final class DevKitCli {
                 (command.length == 3 ||
                     command.length == 4 && command[3] == '--include-git') ||
             verb == 'index' &&
-                command.length == 4 &&
+                (command.length == 4 ||
+                    command.length == 6 && command[4] == '--source-baseline') &&
                 command[1] == '--rebuild' &&
                 command[2] == '--snapshot' ||
             verb == 'index' &&
@@ -873,6 +875,14 @@ final class DevKitCli {
           includeGraph: true,
           rebuild: true,
         );
+      case [
+        '--rebuild',
+        '--snapshot',
+        final id,
+        '--source-baseline',
+        final base,
+      ]:
+        return _captureBoundResolvedGraph(project, id, base, dryRun);
       case ['--changed-only']:
         final changes = await MaintenanceService(project).validationChanges();
         return _indexResult(
@@ -1008,7 +1018,7 @@ final class DevKitCli {
         );
       default:
         throw const FormatException(
-          'Usage: devkit index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed] | --rebuild [--snapshot ID] | refresh BASE [--snapshot ID] | inspect-refresh ID | plan-resolved-refresh REFRESH_ID GRAPH_ID | reanalyze REFRESH_ID GRAPH_ID [--preview-graph | --snapshot ID] | inspect-resolved-refresh ID',
+          'Usage: devkit index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed] | --rebuild [--snapshot ID [--source-baseline BASE]] | refresh BASE [--snapshot ID] | inspect-refresh ID | plan-resolved-refresh REFRESH_ID GRAPH_ID | reanalyze REFRESH_ID GRAPH_ID [--preview-graph | --snapshot ID] | inspect-resolved-refresh ID',
         );
     }
   }
@@ -1886,6 +1896,129 @@ final class DevKitCli {
       );
     }
     return _Result.ok(report);
+  }
+
+  Future<_Result> _captureBoundResolvedGraph(
+    Project project,
+    String id,
+    String base,
+    bool dryRun,
+  ) async {
+    final sourceSnapshots = SourceSnapshots(project);
+    final baseline = sourceSnapshots.inspect(base);
+    final source = baseline['snapshot'] as Map<String, Object?>;
+    final sourceGit = source['git'] as Map<String, Object?>?;
+    final roots = (baseline['roots'] as List).cast<String>();
+    Map<String, dynamic>? matchingConfig() =>
+        ResolvedRefreshPlan.matchingConfig(
+          () => _effectiveConfig(project),
+          roots,
+        );
+    _Result blocked(List<String> reasons) => _indexResult({
+      'status': 'partial',
+      'mode': 'resolved_rebuild',
+      'blocked_reasons': reasons,
+    }, partialMessage: 'The graph could not be bound to the source baseline.');
+
+    if (!const {'available', 'clean'}.contains(baseline['status'])) {
+      return blocked(['baseline_fingerprints_incomplete']);
+    }
+    if (sourceGit?['status'] != 'clean') {
+      return blocked(['baseline_revision_unavailable']);
+    }
+    final config = matchingConfig();
+    if (config == null) return blocked(['scope_mismatch']);
+
+    final maintenance = MaintenanceService(project);
+    final before = await maintenance.graphRevision();
+    if (before.status != 'clean' || before.head != sourceGit!['head']) {
+      return blocked(['current_revision_mismatch']);
+    }
+    final fingerprints = SourceFingerprints(project);
+    Future<String?> fingerprintGap() async {
+      final comparison = SourceSnapshots.compare(
+        baseline,
+        await fingerprints.initial(roots),
+      );
+      if (comparison['status'] != 'available') {
+        return 'source_inventory_incomplete';
+      }
+      if ([
+        'added',
+        'removed',
+        'changed',
+      ].any((field) => (comparison[field] as List).isNotEmpty)) {
+        return 'source_fingerprint_mismatch';
+      }
+      return null;
+    }
+
+    final initialGap = await fingerprintGap();
+    if (initialGap != null) return blocked([initialGap]);
+    final Map<String, Object?> report;
+    try {
+      report = await InfrastructureService(project, config).discover();
+    } on FormatException {
+      return blocked(['resolved_evidence_unavailable']);
+    } on FileSystemException {
+      return blocked(['resolved_evidence_unavailable']);
+    }
+    final expected = {
+      for (final row in (baseline['paths'] as List).cast<Map>()) row['path'],
+    };
+    final resolved = {
+      for (final row in (report['library_units'] as List).cast<Map>())
+        row['source'],
+    };
+    final finalGap = await fingerprintGap();
+    bool baselineUnchanged() {
+      try {
+        final latest = sourceSnapshots.inspect(base)['snapshot'] as Map;
+        return latest['sha256'] == source['sha256'];
+      } on FormatException {
+        return false;
+      }
+    }
+
+    final after = await maintenance.graphRevision();
+    final latestConfig = matchingConfig();
+    final gaps = [
+      if ((report['findings'] as List).isNotEmpty)
+        'resolved_evidence_incomplete',
+      if (resolved.length != expected.length || !resolved.containsAll(expected))
+        'resolved_membership_mismatch',
+      if (finalGap != null) finalGap,
+      if (!baselineUnchanged()) 'source_baseline_changed',
+      if (after != before) 'current_revision_changed',
+      if (latestConfig == null) 'scope_changed',
+    ];
+    if (latestConfig == null || gaps.isNotEmpty) return blocked(gaps);
+
+    final binding = {
+      'id': base,
+      'sha256': source['sha256'],
+      'head': before.head,
+    };
+    final result = await _apply(
+      project,
+      latestConfig,
+      CoreSnapshots(project).create(
+        id,
+        report,
+        includeGraph: true,
+        git: capturedGitProvenance(before, after),
+        sourceBaseline: binding,
+      ),
+      dryRun,
+    );
+    return _Result.ok({
+      for (final field in ['dry_run', 'files', 'sha256'])
+        field: result.data[field],
+      'snapshot': id,
+      'mode': 'resolved_rebuild',
+      'source_baseline': binding,
+      'inventory': ProjectInspection.summarize(report),
+    });
   }
 
   Future<_Result> _captureResolvedSnapshot(

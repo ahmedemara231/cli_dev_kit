@@ -265,6 +265,7 @@ final class ResolvedRefreshPlan {
     final baseSnapshot = base['snapshot'] as _Row;
     final graph = _readGraph(project, graphId, includeLibraryUnits);
     final graphSnapshot = graph['snapshot'] as _Row;
+    final graphSource = graphSnapshot['source_baseline'] as _Row?;
     final baseHead = recordedBase['head'];
     final roots = (refresh['roots'] as List).cast<String>();
     final blocked = [
@@ -277,6 +278,13 @@ final class ResolvedRefreshPlan {
         'base_graph_unavailable'
       else if (!_atCleanRevision(graphSnapshot, baseHead))
         'graph_revision_mismatch',
+      if (graphSource != null &&
+          [
+            'id',
+            'sha256',
+            'head',
+          ].any((field) => graphSource[field] != recordedBase[field]))
+        'graph_source_baseline_mismatch',
       if (!_sameRoots(base['roots'], roots) ||
           (graph['status'] != 'unavailable' &&
               !_sameRoots(graph['roots'], roots)))

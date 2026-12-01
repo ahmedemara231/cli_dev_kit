@@ -99,6 +99,10 @@ Use `--snapshot ID` to save an eligible result, or use `--dry-run` with
 that option to preview its digest. Read a saved result with
 `index inspect-resolved-refresh ID`.
 
+Use `index --rebuild --snapshot ID --source-baseline BASE` to link a new
+resolved graph to a complete source baseline at the same clean Git revision.
+Capture verifies scoped source membership and fingerprints around analysis.
+
 Saved graphs report conditional import and export declarations when captured.
 Older graph records report this evidence as unavailable.
 

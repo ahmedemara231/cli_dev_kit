@@ -195,7 +195,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-005al | C13.28, T-005z, T-005ak | Persist approved eligible incremental dependency graph evidence in a separate immutable registry. Verify exact input provenance, bounded validation, guarded create and dry-run digest parity, unavailable preview refusal, and historical reads. Complete when real CLI and graph gates pass. | Local verified |
 
-| T-005am | C13.29, T-005w, T-005ad, T-005ak | Bind an opt-in resolved rebuild graph capture to an exact persisted source baseline. Validate clean Git provenance, matching roots and complete resolved membership. Read guarded fingerprints around analyzer discovery and persist exact source baseline provenance. Complete when byte drift, missed membership, legacy records, dry-run and CLI regression gates pass. | Queued |
+| T-005am | C13.29, T-005w, T-005ad, T-005ak | Bind an opt-in resolved rebuild graph capture to an exact persisted source baseline. Validate clean Git provenance, matching roots and complete resolved membership. Read guarded fingerprints around analyzer discovery and persist exact source baseline provenance. Complete when byte drift, missed membership, legacy records, dry-run and CLI regression gates pass. | Local verified |
+
+| T-005an | C13.30, T-005al, T-005am | Add a read-only compatibility check for a saved resolved graph and candidate baseline. Verify the referenced source refresh digest, exact clean revision, roots, complete graph membership, and fingerprint equality. Complete when exact historical CLI, malformed record and regression gates pass. | Queued |
 
 | T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
 | T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |

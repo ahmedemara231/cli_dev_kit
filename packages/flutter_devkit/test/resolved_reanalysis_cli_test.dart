@@ -155,7 +155,14 @@ class State {}
       final base = git(['rev-parse', 'HEAD']);
 
       await cli(['index', '--snapshot', 'base', '--include-git']);
-      await cli(['index', '--rebuild', '--snapshot', 'graph']);
+      await cli([
+        'index',
+        '--rebuild',
+        '--snapshot',
+        'graph',
+        '--source-baseline',
+        'base',
+      ]);
       const revised = '''
 import 'dart:typed_data' if (devkit.fixture.new_state_alt) 'dart:collection';
 class State { int count = 0; }

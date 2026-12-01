@@ -8,6 +8,7 @@ import 'dependency_graph.dart';
 import 'git_provenance.dart';
 import 'project.dart';
 import 'project_inspection.dart';
+import 'source_baseline_reference.dart';
 
 /// Prepares and compares immutable snapshots of core contracts and graphs.
 final class CoreSnapshots {
@@ -25,11 +26,14 @@ final class CoreSnapshots {
     Map<String, Object?> report, {
     bool includeGraph = false,
     Map<String, Object?>? git,
+    Map<String, Object?>? sourceBaseline,
   }) {
     final path = _path(id);
+    final graphGit = includeGraph && git != null ? _graphGit(git) : null;
     final contractReport = {...report}
       ..remove('library_units')
-      ..remove('conditional_directives');
+      ..remove('conditional_directives')
+      ..remove('source_baseline');
     if (includeGraph && report.containsKey('conditional_directives')) {
       contractReport['conditional_directives'] =
           DependencyGraph.conditionalDeclarations(
@@ -37,13 +41,20 @@ final class CoreSnapshots {
             _strings(report['roots'], 'roots'),
           );
     }
+    if (sourceBaseline != null) {
+      contractReport['source_baseline'] = validateSourceBaselineReference(
+        sourceBaseline,
+        git: graphGit,
+        invalid: _invalidSourceBaseline,
+      );
+    }
     final snapshot = {
       'schema_version': includeGraph ? 2 : 1,
       'report': contractReport,
       if (includeGraph)
         'graph': {
           'library_units': _graphUnits(report['library_units']),
-          if (git != null) 'git': _graphGit(git),
+          if (graphGit != null) 'git': graphGit,
         },
     };
     late final String contents;
@@ -376,6 +387,7 @@ final class _Snapshot {
     required this.graph,
     required this.libraryUnits,
     required this.git,
+    required this.sourceBaseline,
     required this.roots,
     required this.symbols,
     required this.roles,
@@ -388,6 +400,7 @@ final class _Snapshot {
   final Map<String, Object?>? graph;
   final List<_Row>? libraryUnits;
   final Map<String, Object?>? git;
+  final Map<String, Object?>? sourceBaseline;
   final List<String> roots;
   final Map<String, _Row> symbols;
   final Map<String, _Row> roles;
@@ -399,6 +412,7 @@ final class _Snapshot {
     'sha256': sha256,
     'schema_version': schemaVersion,
     if (git != null) 'git': git,
+    if (sourceBaseline != null) 'source_baseline': sourceBaseline,
   };
 
   _Row? capturedDeclarations({String? source}) {
@@ -467,6 +481,9 @@ const _findingStatuses = {
   'out_of_scope_library',
   'unresolved',
 };
+const _invalidSourceBaseline = FormatException(
+  'Invalid core snapshot source baseline binding.',
+);
 
 _Snapshot _decode(List<int> bytes, String id) {
   if (bytes.length > maxProjectDocumentBytes) {
@@ -528,6 +545,7 @@ _Snapshot _decode(List<int> bytes, String id) {
   final findings = _rows(report['findings'], 'findings');
   Map<String, Object?>? graph;
   Map<String, Object?>? git;
+  Map<String, Object?>? sourceBaseline;
   List<_Row>? libraryUnits;
   if (version == 2) {
     final graphData = decoded['graph'];
@@ -536,6 +554,14 @@ _Snapshot _decode(List<int> bytes, String id) {
       throw const FormatException('Invalid core snapshot dependency graph.');
     }
     if (graphData.containsKey('git')) git = _graphGit(graphData['git']);
+    if (report.containsKey('source_baseline')) {
+      if (roots.isEmpty || findings.isNotEmpty) throw _invalidSourceBaseline;
+      sourceBaseline = validateSourceBaselineReference(
+        report['source_baseline'],
+        git: git,
+        invalid: _invalidSourceBaseline,
+      );
+    }
     libraryUnits = _graphUnits(graphData['library_units']);
     final hasDirectives = report.containsKey('conditional_directives');
     graph = {
@@ -557,6 +583,7 @@ _Snapshot _decode(List<int> bytes, String id) {
     graph: graph,
     libraryUnits: libraryUnits,
     git: git,
+    sourceBaseline: sourceBaseline,
     roots: roots,
     symbols: symbols,
     roles: roles,

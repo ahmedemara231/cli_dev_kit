@@ -4,6 +4,7 @@ import 'dependency_graph.dart';
 import 'git_provenance.dart';
 import 'project.dart';
 import 'snapshot_reader.dart';
+import 'source_baseline_reference.dart';
 import 'source_fingerprints.dart';
 
 typedef _Row = Map<String, Object?>;
@@ -110,15 +111,16 @@ final class ResolvedGraphSnapshots {
       throw _invalid;
     }
     final refresh = _row(record['refresh'], {'id', 'schema_version', 'sha256'});
-    final base = _row(record['base_snapshot'], {'id', 'sha256', 'head'});
-    final graph = _row(record['graph_snapshot'], {
+    final graph = _row(record['graph_snapshot']);
+    final hasBinding = graph.containsKey('source_baseline');
+    _row(graph, {
       'id',
       'schema_version',
       'sha256',
       'git',
+      if (hasBinding) 'source_baseline',
     });
     final refreshId = _referenceId(refresh);
-    final baseId = _referenceId(base);
     final graphId = _referenceId(graph, allowDigestId: true);
     if (refresh['schema_version'] is! int ||
         refresh['schema_version'] != 1 ||
@@ -127,13 +129,25 @@ final class ResolvedGraphSnapshots {
       throw _invalid;
     }
     final git = validateGitProvenance(graph['git'], _invalid);
-    final baseHead = _head(base['head']);
-    final head = _head(record['head']);
-    if (git['status'] != 'clean' ||
-        git['head'] != baseHead ||
-        baseHead.length != head.length) {
+    final base = validateSourceBaselineReference(
+      record['base_snapshot'],
+      git: git,
+      invalid: _invalid,
+    );
+    final binding = hasBinding
+        ? validateSourceBaselineReference(
+            graph['source_baseline'],
+            git: git,
+            invalid: _invalid,
+          )
+        : null;
+    if (binding != null &&
+        binding.entries.any((entry) => entry.value != base[entry.key])) {
       throw _invalid;
     }
+    final baseHead = base['head'] as String;
+    final head = _head(record['head']);
+    if (baseHead.length != head.length) throw _invalid;
 
     final roots = _paths(record['roots']);
     final selected = _paths(record['selected_paths'], roots: roots);
@@ -160,16 +174,13 @@ final class ResolvedGraphSnapshots {
         'schema_version': 1,
         'sha256': refresh['sha256'],
       },
-      'base_snapshot': {
-        'id': baseId,
-        'sha256': base['sha256'],
-        'head': baseHead,
-      },
+      'base_snapshot': base,
       'graph_snapshot': {
         'id': graphId,
         'schema_version': 2,
         'sha256': graph['sha256'],
         'git': git,
+        if (binding != null) 'source_baseline': binding,
       },
       'head': head,
       'roots': roots,

@@ -964,6 +964,11 @@ capabilities:
     requirement: Bind a new resolved graph capture to an exact eligible source fingerprint baseline
       by verifying revision, scope, source membership and observed bytes around analysis.
     specification_section: 25
+    status: verified
+  - id: C13.30
+    requirement: Verify a saved incremental graph against its exact source refresh and a candidate
+      source baseline to establish evidence for a subsequent refresh cycle.
+    specification_section: 25
     status: not_started
   acceptance_criteria:
   - Incrementally index resolved project entities with staleness, provenance and query support.
@@ -988,7 +993,7 @@ capabilities:
   - index
   - index --changed-only
   - index --rebuild
-  - index --rebuild --snapshot ID
+  - index --rebuild --snapshot ID [--source-baseline BASE]
   - index --snapshot ID
   - index --snapshot ID --include-git
   - index inspect ID
@@ -1014,6 +1019,8 @@ capabilities:
   - packages/flutter_devkit/test/resolved_refresh_plan_cli_test.dart
   - packages/flutter_devkit/test/resolved_reanalysis_cli_test.dart
   - packages/flutter_devkit/test/resolved_graph_snapshots_test.dart
+  - packages/flutter_devkit/test/source_baseline_binding_test.dart
+  - packages/flutter_devkit/test/bound_graph_capture_cli_test.dart
   - packages/flutter_devkit/test/infrastructure_scoped_discovery_test.dart
   - packages/flutter_devkit/test/captured_conditional_cli_test.dart
   - packages/flutter_devkit/test/core_snapshots_test.dart
@@ -1049,7 +1056,8 @@ capabilities:
     - T-005aj/Guarded scoped reanalysis
     - T-005ak/Incremental dependency graph preview
     - T-005al/Persisted incremental dependency graph
-    source_revision: T-005al
+    - T-005am/Exact source baseline graph binding
+    source_revision: T-005am
   limitations:
   - Graph snapshots cover configured resolved units and observed local Git state. Incremental invalidation,
     tooling-input freshness and application-wide project entity queries remain open.
@@ -1061,7 +1069,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Incrementally index resolved project entities with staleness, provenance and query support.
-  next_action: Bind newly captured base graphs to exact observed source fingerprint baselines.
+  next_action: Verify saved incremental graph compatibility with an exact next source baseline.
 - id: C14
   name: Smart Context
   specification_refs:

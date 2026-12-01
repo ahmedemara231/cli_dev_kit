@@ -104,3 +104,11 @@ refresh and base graph references, the target revision, selected and removed
 paths, and scoped library units with evidence labels. Historical inspection
 normalizes the dependency graph from bounded validated rows. Contract
 signatures and role mappings retain their existing core snapshot format.
+
+An opt-in rebuilt core graph can bind its source inventory through
+`report.source_baseline` in schema v2. The reference contains the baseline
+ID, digest and clean revision. Compare bounded inventories before and after
+analysis and require complete matching resolved membership. Historical
+inspection preserves the reference. Planning checks it when available.
+Ignored analyzer inputs and transient changes between observations need
+separate evidence.

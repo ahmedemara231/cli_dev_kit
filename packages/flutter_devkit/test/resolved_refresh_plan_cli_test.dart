@@ -60,6 +60,7 @@ void main() {
     String gitStatus = 'clean',
     bool mapChanged = true,
     List<Map<String, Object?>> findings = const [],
+    Map<String, Object?>? sourceBaseline,
   }) => save(
     CoreSnapshots(project).create(
       id,
@@ -82,6 +83,7 @@ void main() {
       },
       includeGraph: true,
       git: {'status': gitStatus, 'head': graphHead},
+      sourceBaseline: sourceBaseline,
     ),
   );
 
@@ -183,6 +185,22 @@ void main() {
     'id': '$library/$name.dart',
     'sources': paths ?? ['lib/core/$name.dart'],
   };
+
+  test('requires a bound graph to match the exact recorded baseline', () async {
+    final binding = {
+      'id': 'base',
+      'sha256': sha256.convert(baselineFile.readAsBytesSync()).toString(),
+      'head': base,
+    };
+    saveGraph('bound', sourceBaseline: binding);
+    final matched = await plan('bound');
+    expect((matched['graph_snapshot'] as Map)['source_baseline'], binding);
+    saveGraph('wrong', sourceBaseline: {...binding, 'sha256': 'a' * 64});
+    final blocked = await plan('wrong', exitCode: 4);
+    expect(blocked['status'], 'unavailable');
+    expect(blocked['blocked_reasons'], ['graph_source_baseline_mismatch']);
+    expect(blocked, isNot(contains('affected_libraries')));
+  });
 
   test('plans resolved invalidation from the exact stored revision and source membership', () async {
     final graph = saveGraph('graph');
