@@ -59,6 +59,7 @@ Map<String, Object?> sdkReleaseGuidance(
       bundled.where((version) => !dartGuidanceData.containsKey(version)),
     );
     final capture = sources.remove(('flutter', release.version));
+    final supplement = sources.remove(('flutter-supplement', release.version));
     final policy = AndroidReleaseGuidance.forVersion(release.version);
     final androidKey = ('flutter-android', release.version);
     final androidStatus = switch (policy) {
@@ -81,7 +82,12 @@ Map<String, Object?> sdkReleaseGuidance(
       'role': release.rangeRole,
       'status': findings == null ? 'review_unavailable' : 'reviewed_findings',
       if (capture != null) 'captured_source': capture.report,
-      'source_review': _sourceReview(capture, findings?.length ?? 0),
+      if (supplement != null) 'supplemental_source': supplement.report,
+      'source_review': _sourceReview(
+        capture,
+        findings?.length ?? 0,
+        supplement: supplement,
+      ),
       'findings': [
         if (findings != null)
           for (final finding in findings) finding.report(),
@@ -147,13 +153,13 @@ Map<String, Object?> sdkReleaseGuidance(
   }
   final flutterSourceGaps = _versionsWithReview(
     flutter,
-    'capture_status',
-    (status) => status != 'version_section_available',
+    'exact_section_origin',
+    (origin) => origin == 'unavailable',
   );
   final dartSourceGaps = _versionsWithReview(
     dartRows,
-    'capture_status',
-    (status) => status != 'version_section_available',
+    'exact_section_origin',
+    (origin) => origin == 'unavailable',
   );
   final migration = _flutterMigrationRange(releases, sources);
 
@@ -174,6 +180,11 @@ Map<String, Object?> sdkReleaseGuidance(
           ? 'dart_inventory_unverified'
           : 'sections_available',
       'flutter_without_exact_sections': flutterSourceGaps,
+      'flutter_with_supplemental_sections': _versionsWithReview(
+        flutter,
+        'exact_section_origin',
+        (origin) => origin == 'supplemental',
+      ),
       'dart_without_exact_sections': dartSourceGaps,
       'flutter_with_unclassified_content': _versionsWithReview(
         flutter,
@@ -328,14 +339,20 @@ Map<String, Object?> _flutterMigrationRange(
 
 Map<String, Object?> _sourceReview(
   SdkGuidanceCapture? source,
-  int reviewedCount,
-) {
-  final notes = source?.report['release_notes'] as Map?;
-  final section = notes?['exact_section'] as Map?;
+  int reviewedCount, {
+  SdkGuidanceCapture? supplement,
+}) {
+  final primary = _reviewSection(source);
+  final section = primary ?? _reviewSection(supplement);
   final findings = section?['explicit_findings'] as List?;
   return {
     'capture_status': source?.report['status'] ?? 'not_selected',
     'reviewed_findings_count': reviewedCount,
+    'exact_section_origin': primary != null
+        ? 'primary'
+        : section != null
+        ? 'supplemental'
+        : 'unavailable',
     if (section != null) ...{
       'publisher_classified_count': findings!.length,
       'unclassified_content_observed':
@@ -344,6 +361,15 @@ Map<String, Object?> _sourceReview(
       'summaries_truncated': section['summaries_truncated'] == true,
     },
   };
+}
+
+Map<String, Object?>? _reviewSection(SdkGuidanceCapture? capture) {
+  if (capture?.report case {
+    'release_notes': {'exact_section': final Map<String, Object?> section},
+  }) {
+    return section;
+  }
+  return null;
 }
 
 List<String> _versionsWithReview(

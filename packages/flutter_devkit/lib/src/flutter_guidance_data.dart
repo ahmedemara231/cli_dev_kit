@@ -4,8 +4,11 @@ const _retrievedOn = '2026-12-01';
 const _flutterRaw = 'https://raw.githubusercontent.com/flutter/flutter';
 const _breakingChanges = 'https://docs.flutter.dev/release/breaking-changes';
 
-const _patch347 = SdkGuidanceSource(
-  url: '$_flutterRaw/c197ca5199e9ee5661e865596c9c07294dfab51c/CHANGELOG.md',
+/// Pinned 3.47.9 changelog that also documents earlier 3.47 hotfixes.
+const flutter347HotfixRevision = 'c197ca5199e9ee5661e865596c9c07294dfab51c';
+
+const flutter347HotfixChangelog = SdkGuidanceSource(
+  url: '$_flutterRaw/$flutter347HotfixRevision/CHANGELOG.md',
   retrievedOn: _retrievedOn,
   sha256: '643b3d7dd8a5a2b377b2f4f77ab024034e05cd574c23a7d1ca5f49d569427e09',
 );
@@ -59,7 +62,7 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
       summary:
           'Fixes iOS OverlayPortal accessibility frame placement for VoiceOver '
           'and XCUITest, and fixes VoiceOver focus in ReorderableListView.',
-      source: _patch347,
+      source: flutter347HotfixChangelog,
       section: 'Flutter 3.47 Changes / 3.47.7 (182604, 100946)',
     ),
   ],
@@ -72,7 +75,7 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
           'BoringSSL and the updatable Android 14+ Conscrypt root store. The '
           'advisory recommends upgrading and rebuilding shipped Android, '
           'Windows, and Linux apps.',
-      source: _patch347,
+      source: flutter347HotfixChangelog,
       section: 'Flutter 3.47 Changes / 3.47.8 / Security advisory GHSA-frr6-h895-5pxp',
     ),
     SdkGuidanceFinding(
@@ -81,7 +84,7 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
       summary:
           'Fixes crashes involving existing or broken desktop plugin symlinks '
           'and focus or layer tree dumps during isolate startup or teardown.',
-      source: _patch347,
+      source: flutter347HotfixChangelog,
       section: 'Flutter 3.47 Changes / 3.47.8 (190235, 192934)',
     ),
   ],
@@ -92,7 +95,7 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
       summary:
           'Reports Windows path and command length errors as actionable tool '
           'failures instead of uncaught exceptions.',
-      source: _patch347,
+      source: flutter347HotfixChangelog,
       section: 'Flutter 3.47 Changes / 3.47.9 (194570)',
     ),
     SdkGuidanceFinding(
@@ -101,7 +104,7 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
       summary:
           'Fixes native asset compilation during flutter test in Pub '
           'workspaces, monorepos, or symlinked directories on all platforms.',
-      source: _patch347,
+      source: flutter347HotfixChangelog,
       section: 'Flutter 3.47 Changes / 3.47.9 (192933)',
     ),
     SdkGuidanceFinding(
@@ -111,7 +114,7 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
           'Adds extensible ContextMenuButtonKind for custom text selection '
           'menu actions, where exhaustive switches on ContextMenuButtonType '
           'otherwise make new actions difficult to support.',
-      source: _patch347,
+      source: flutter347HotfixChangelog,
       section: 'Flutter 3.47 Changes / 3.47.9 (193527)',
     ),
   ],

@@ -311,6 +311,31 @@ void main() {
     );
   });
 
+  test('supplemental hotfix guidance requires the reviewed exact version and bytes', () {
+    const sdk = 'flutter-supplement';
+    const version = '3.47.8';
+    final uri = SdkGuidanceCapture.initialSource(sdk, version);
+    expect(
+      uri.path,
+      '/flutter/flutter/c197ca5199e9ee5661e865596c9c07294dfab51c/CHANGELOG.md',
+    );
+    expect(
+      () => SdkGuidanceCapture.initialSource(sdk, '3.47.9'),
+      throwsFormatException,
+    );
+    final record = document(sdk, version, {});
+    record['supplemental_release_notes'] = source(
+      uri,
+      '### 3.47.8\n- Incorrect source copy.',
+    );
+    record.remove('release_notes');
+    write(record);
+    expect(
+      () => SdkGuidanceCapture.load(project, 'guidance.json'),
+      throwsFormatException,
+    );
+  });
+
   test('reports reviewed package gaps only for a relevant transition', () {
     Map range(String role) =>
         sdkReleaseGuidance([

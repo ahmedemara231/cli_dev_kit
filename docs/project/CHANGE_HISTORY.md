@@ -163,3 +163,4 @@
 | T-009e2 | Replay the pinned Flutter breaking-change index and exact 3.50.0 announcement findings alongside release evidence. |
 | T-009e3 | Capture and replay all six indexed official Flutter 3.50 SDK migration guides. |
 | T-006f | Validate supported strict Flutter ARB message syntax and source-to-target placeholder compatibility without changing translations. |
+| T-009e4 | Replay the pinned supplemental Flutter 3.47.8 notes while preserving the original tagged changelog gap. |

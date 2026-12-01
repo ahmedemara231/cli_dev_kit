@@ -2635,6 +2635,11 @@ capabilities:
       with individual provenance, timeline, exact release matching and explicit missing guide evidence.
     specification_section: 68
     status: verified
+  - id: C38.13
+    requirement: Attach the precise Flutter 3.47.8 section from the later official 3.47.9 pinned
+      changelog, with separate original-tag gap evidence, date and digest and exact offline selection.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2671,7 +2676,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009e3
+    source_revision: T-009e4
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2684,6 +2689,7 @@ capabilities:
     - T-009e1/Exact SDK source reconciliation
     - T-009e2/Official Flutter breaking index and announcement
     - T-009e3/Official Flutter 3.50 migration guides
+    - T-009e4/Exact Flutter 3.47.8 supplemental changelog
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2698,7 +2704,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Attach the exact supplemental Flutter 3.47.8 note section under T-009e4.
+  next_action: Capture revision-pinned Xcode policy for the reviewed exact Flutter range under T-009e5.
 - id: C39
   name: Code Modernization
   specification_refs:

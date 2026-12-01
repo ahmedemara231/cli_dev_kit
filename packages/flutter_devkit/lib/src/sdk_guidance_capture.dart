@@ -7,6 +7,7 @@ import 'android_release_guidance.dart';
 import 'dart_guidance_source.dart';
 import 'dart_release_inventory.dart';
 import 'flutter_archive_download.dart';
+import 'flutter_guidance_data.dart';
 import 'flutter_migration_guidance.dart';
 import 'package_release_guidance.dart';
 import 'project.dart';
@@ -14,7 +15,7 @@ import 'sdk_changelog_sections.dart';
 
 const _kind = 'sdk_release_guidance';
 const _maxNotesBytes = 2 * 1024 * 1024;
-const _maxPinnedSourceBytes = 64 * 1024;
+const _maxPinnedSourceBytes = 128 * 1024;
 const _maxCacheBytes =
     4 * ((_maxNotesBytes + maxDartVersionMetadataBytes + 6) ~/ 3) + 4096;
 const _invalid = FormatException('Invalid SDK release guidance cache.');
@@ -176,10 +177,44 @@ typedef _PinnedGuidance = ({
   Uri uri,
   String revision,
   String sha256,
-  Map<String, Object?> Function() report,
+  Map<String, Object?> Function(List<int>) report,
 });
 
 _PinnedGuidance? _pinnedGuidance(String sdk, String version) {
+  if (sdk == 'flutter-supplement') {
+    if (version != '3.47.8') {
+      throw const FormatException(
+        'No reviewed supplemental changelog is available for that Flutter release.',
+      );
+    }
+    const changelog = flutter347HotfixChangelog;
+    final uri = Uri.parse(changelog.url);
+    return (
+      recordKey: 'supplemental_release_notes',
+      name: 'Supplemental Flutter changelog',
+      uri: uri,
+      revision: flutter347HotfixRevision,
+      sha256: changelog.sha256,
+      report: (notes) {
+        final section = _exactSection(notes, 'flutter', version);
+        if (section == null) {
+          throw const FormatException(
+            'The supplemental changelog lacks the exact reviewed section.',
+          );
+        }
+        return {
+          'status': 'version_section_available',
+          'published_with_flutter': '3.47.9',
+          'project_applicability': 'unverified',
+          'release_notes': {
+            'url': uri.toString(),
+            'sha256': changelog.sha256,
+            'exact_section': section,
+          },
+        };
+      },
+    );
+  }
   if (sdk == 'flutter-breaking-index' ||
       sdk == 'flutter-migration' ||
       sdk.startsWith('flutter-guide:')) {
@@ -195,7 +230,7 @@ _PinnedGuidance? _pinnedGuidance(String sdk, String version) {
       uri: guide.uri,
       revision: guide.revision,
       sha256: guide.sha256,
-      report: guide.report,
+      report: (_) => guide.report(),
     );
   }
   if (sdk == 'flutter-android') {
@@ -211,7 +246,7 @@ _PinnedGuidance? _pinnedGuidance(String sdk, String version) {
       uri: policy.uri,
       revision: policy.revision,
       sha256: policy.sha256,
-      report: policy.report,
+      report: (_) => policy.report(),
     );
   }
   const prefix = 'package:';
@@ -231,7 +266,7 @@ _PinnedGuidance? _pinnedGuidance(String sdk, String version) {
       uri: package.uri,
       revision: package.revision,
       sha256: package.sha256,
-      report: package.report,
+      report: (_) => package.report(),
     );
   }
   return null;
@@ -253,7 +288,7 @@ Map<String, Object?> _pinnedReport(
       'sha256': source.sha256,
       'revision': source.revision,
     },
-    ...source.report(),
+    ...source.report(bytes),
   };
 }
 
@@ -297,17 +332,7 @@ Map<String, Object?> _report(
   metadata,
   required List<int>? metadataBytes,
 }) {
-  final String markdown;
-  try {
-    markdown = utf8.decode(notes);
-  } on FormatException {
-    throw const FormatException('SDK release notes must be valid UTF-8.');
-  }
-  final section = exactSdkChangelogSection(
-    markdown,
-    sdk: sdk,
-    version: version,
-  );
+  final section = _exactSection(notes, sdk, version);
   return {
     'status': section == null
         ? 'version_section_unavailable'
@@ -328,4 +353,18 @@ Map<String, Object?> _report(
         'sha256': sha256.convert(metadataBytes!).toString(),
       },
   };
+}
+
+Map<String, Object?>? _exactSection(
+  List<int> notes,
+  String sdk,
+  String version,
+) {
+  final String markdown;
+  try {
+    markdown = utf8.decode(notes);
+  } on FormatException {
+    throw const FormatException('SDK release notes must be valid UTF-8.');
+  }
+  return exactSdkChangelogSection(markdown, sdk: sdk, version: version);
 }

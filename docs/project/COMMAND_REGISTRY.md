@@ -147,3 +147,5 @@ Use `upgrade fetch-guidance flutter-guide:ID 3.50.0 OUTPUT` for one of the six i
 | Requirement | Command | Verification |
 | --- | --- | --- |
 | C22.6–C22.7 | `l10n validate` | Configured ARB grammar and placeholder checks in localization_test.dart |
+
+Use `upgrade fetch-guidance flutter-supplement 3.47.8 OUTPUT` to capture supplemental exact hotfix notes. Select the original tag and supplemental files independently.

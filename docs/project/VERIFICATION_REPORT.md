@@ -330,3 +330,9 @@ Run 46708870442 at afc6d03 passed Flutter fallback. The three Dart jobs stopped 
 
 The isolated T-009e1 source passed 542 Dart tests with eight platform-specific skips on Linux. GitHub run 46707923718 at 82a6777 passed the Ubuntu, macOS, Windows and Flutter fallback jobs.
 | T-006f/Flutter ARB syntax and placeholder compatibility | Linux x64, Dart 3.14.1. Fatal-info analysis, formatting and all 18 localization tests against the isolated source. | Configured commands checked nested plural, select, ordinary, date and time arguments, escaping, duplicate and missing choices, malformed or bounded input and source/target type compatibility. Unsupported conditions require review. Diagnostics omitted message values and fixture file bytes were unchanged. Runtime generation and RTL remain pending. |
+
+| Gate | Environment and commands | Result |
+| --- | --- | --- |
+| T-009e4/Exact Flutter 3.47.8 supplemental changelog | Linux x64, Dart 3.14.1. Full format check, fatal-info analysis, 50 scoped tests and compiled CLI over official Flutter and Dart captures. | Live pinned publisher bytes matched the reviewed digest. Both offline CLI paths found the exact supplemental 3.47.8 section while showing the original tag gap. The reviewed range reached exact sections available for all observed SDK rows. Out-of-range capture and mismatched digest were rejected or left unused as appropriate. Project and cache bytes were unchanged. |
+
+All four jobs passed at ff2d024 (run 46710049949) and 69994fb (run 46709611010). Flutter 3.50.1 was also installed on the Cloud Linux host from the official x64 archive verified against its SHA-256. The local Flutter tool uses bundled Dart 3.14.0. Pure Dart source verification uses Dart 3.14.1.
