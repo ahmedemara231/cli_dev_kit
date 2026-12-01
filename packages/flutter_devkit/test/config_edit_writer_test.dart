@@ -296,6 +296,10 @@ final class _UncertainRename implements File {
   }) => file.writeAsBytesSync(bytes, mode: mode, flush: flush);
 
   @override
+  void deleteSync({bool recursive = false}) =>
+      file.deleteSync(recursive: recursive);
+
+  @override
   File renameSync(String newPath) {
     file.renameSync(newPath);
     throw const FileSystemException('Simulated error after atomic rename.');

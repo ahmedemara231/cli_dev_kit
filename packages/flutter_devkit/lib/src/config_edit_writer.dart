@@ -161,7 +161,11 @@ final class ConfigEditWriter {
       final replacement = _path(staged);
       _checkProtections(recheck());
       if (_entry(configurationFile, _regularType) != active) throw _unsafe;
-      if (_privateDirectory(relative, owner) != operation) throw _unsafe;
+      final currentOperation = _privateDirectory(relative, owner);
+      if (!_sameEntry(currentOperation, operation) ||
+          currentOperation.group != operation.group) {
+        throw _unsafe;
+      }
       if (stagedMetadata.device != active.device) throw _unsafe;
       _verify(backup, original, backupMetadata);
       _verify(staged, candidate, stagedMetadata);
