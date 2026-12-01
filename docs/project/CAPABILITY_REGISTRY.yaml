@@ -1782,28 +1782,41 @@ capabilities:
       and nested metadata evidence, while excluding message values.
     specification_section: 39
     status: verified
+  - id: C22.6
+    requirement: Validate the supported strict Flutter ARB subset for ordinary arguments, plural,
+      select, date and time, escaping, malformed choices and nesting, with explicit review gaps.
+    specification_section: 39
+    status: verified
+  - id: C22.7
+    requirement: Compare Flutter ARB source and translation placeholder names, inferred roles and
+      declared types without editing or exposing message values.
+    specification_section: 39
+    status: verified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
   implementation_paths:
   - packages/flutter_devkit/lib/src/localization.dart
+  - packages/flutter_devkit/lib/src/arb_message_syntax.dart
   commands:
   - l10n audit
   - l10n missing
   - l10n duplicates
+  - l10n validate
   tests:
   - packages/flutter_devkit/test/localization_test.dart
   verification:
     status: partial
     evidence:
     - T-006e/Configured Flutter ARB inventory and diagnostics
-    source_revision: T-006e
+    - T-006f/Flutter ARB syntax and placeholder compatibility
+    source_revision: T-006f
   limitations:
-  - Bounded Flutter ARB only. Duplicate values, usage analysis, ICU validation, other adapters,
-    safe editing and runtime localization and RTL verification remain open.
+  - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
+    Duplicate values, usage analysis, other adapters, safe editing and runtime locale and RTL evidence remain open.
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Validate configured ARB message and placeholder syntax and compatibility under T-006f.
+  next_action: Exercise actual Flutter generation and runtime locale and RTL behavior under T-006g.
 - id: C23
   name: AI Agent Integration
   specification_refs:

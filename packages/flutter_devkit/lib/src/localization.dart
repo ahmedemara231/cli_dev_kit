@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
+import 'arb_message_syntax.dart';
 import 'project.dart';
 
 /// Audits Flutter ARB catalogs without changing translations.
@@ -23,15 +24,19 @@ final class LocalizationService {
 
   /// Reports missing message keys in a configured Flutter ARB project.
   Future<Map<String, Object?>> missing() =>
-      _inspectConfigured(duplicates: false);
+      _inspectConfigured(_ConfiguredCheck.missing);
 
   /// Reports repeated decoded JSON keys in configured Flutter ARB catalogs.
   Future<Map<String, Object?>> duplicates() =>
-      _inspectConfigured(duplicates: true);
+      _inspectConfigured(_ConfiguredCheck.duplicates);
 
-  Future<Map<String, Object?>> _inspectConfigured({
-    required bool duplicates,
-  }) async {
+  /// Validates supported message syntax and source placeholder compatibility.
+  Future<Map<String, Object?>> validate() =>
+      _inspectConfigured(_ConfiguredCheck.validate);
+
+  Future<Map<String, Object?>> _inspectConfigured(
+    _ConfiguredCheck check,
+  ) async {
     final inventory = await _discover();
     if (inventory == null) {
       return {
@@ -44,7 +49,13 @@ final class LocalizationService {
       };
     }
 
+    final duplicates = check == _ConfiguredCheck.duplicates;
+    final validates = check == _ConfiguredCheck.validate;
+    final escaping =
+        validates && _boolOption(inventory.options, 'use-escaping');
+    final relaxed = validates && _boolOption(inventory.options, 'relax-syntax');
     final gaps = inventory.gaps;
+    if (relaxed) gaps.add({'kind': 'relaxed_icu_syntax_unverified'});
     final source = _inspectCatalog(inventory.source, duplicates: duplicates);
     if (!duplicates && source.catalog?.messages.isEmpty == true) {
       source.report['status'] = 'failed';
@@ -58,6 +69,10 @@ final class LocalizationService {
         ? source.catalog?.messages.keys.toList()
         : null;
     sourceMessages?.sort();
+    final sourceCatalog = source.catalog;
+    final sourceArguments = validates && !relaxed && sourceCatalog != null
+        ? _validateMessages(sourceCatalog, source.report, useEscaping: escaping)
+        : null;
     final targets = <Map<String, Object?>>[];
     for (final path in inventory.targets) {
       final target = _inspectCatalog(path, duplicates: duplicates);
@@ -79,21 +94,177 @@ final class LocalizationService {
               'keys_omitted': missingCount - keys.length,
           });
         }
+        if (validates && !relaxed) {
+          _validateMessages(
+            catalog,
+            target.report,
+            useEscaping: escaping,
+            template: sourceCatalog,
+            templateArguments: sourceArguments,
+          );
+        }
       }
       targets.add(target.report);
     }
 
+    final reports = [source.report, ...targets];
     return {
-      'status':
-          [source.report, ...targets].any((row) => row['status'] == 'failed')
+      'status': reports.any((row) => row['status'] == 'failed')
           ? 'failed'
-          : _status(0, gaps.length),
+          : _status(
+              0,
+              gaps.length +
+                  reports
+                      .where((row) => row['status'] == 'review_required')
+                      .length,
+            ),
       'configuration': inventory.configuration,
       'source': source.report,
       'targets': targets,
       'gaps': gaps,
+      if (validates)
+        'message_validation': {
+          'status': relaxed ? 'configuration_unsupported' : 'static_subset',
+          'use_escaping': escaping,
+        },
     };
   }
+
+  static bool _boolOption(Map<String, dynamic> options, String key) {
+    if (!options.containsKey(key)) return false;
+    final value = options[key];
+    if (value is! bool) throw FormatException('Expected a boolean for $key.');
+    return value;
+  }
+
+  static _CatalogArguments _validateMessages(
+    _Catalog catalog,
+    Map<String, Object?> report, {
+    required bool useEscaping,
+    _Catalog? template,
+    _CatalogArguments? templateArguments,
+  }) {
+    final arguments = <String, Map<String, Set<ArbArgumentRole>>>{};
+    final findings = <Map<String, Object?>>[];
+    var failures = 0;
+    var pending = 0;
+    var compared = 0;
+
+    void record(
+      String key,
+      String kind, {
+      bool review = false,
+      Map<String, Object?> details = const {},
+    }) {
+      if (review) {
+        pending++;
+      } else {
+        failures++;
+      }
+      if (findings.length < _maxReportedKeys &&
+          key.length <= _maxReportedKeyLength) {
+        findings.add({..._finding(kind, key, error: !review), ...details});
+      }
+    }
+
+    for (final key in catalog.messages.keys.toList()..sort()) {
+      final Map<String, Set<ArbArgumentRole>> message;
+      try {
+        message = readArbArguments(
+          catalog.messages[key]!,
+          useEscaping: useEscaping,
+        );
+      } on ArbSyntaxIssue catch (issue) {
+        record(
+          key,
+          'icu_syntax',
+          review: issue.pending,
+          details: {'reason': issue.reason, 'offset': issue.offset},
+        );
+        continue;
+      }
+      arguments[key] = message;
+      final declared = catalog.placeholders[key];
+      final templateDeclared = template?.placeholders[key];
+      final expected = templateArguments?[key];
+      if (expected != null) {
+        compared++;
+        final missing = expected.keys.where(
+          (name) => !message.containsKey(name),
+        );
+        final added = message.keys.where(
+          (name) =>
+              !expected.containsKey(name) &&
+              !(templateDeclared?.containsKey(name) ?? false),
+        );
+        if (missing.isNotEmpty || added.isNotEmpty) {
+          record(
+            key,
+            'placeholder_usage_changed',
+            review: true,
+            details: {
+              'missing_count': missing.length,
+              'missing_placeholders': _reportedKeys(missing.toList()..sort()),
+              'added_count': added.length,
+              'added_placeholders': _reportedKeys(added.toList()..sort()),
+            },
+          );
+        }
+      }
+      for (final name in message.keys.toList()..sort()) {
+        final typedRoles = _typedRoles(message[name])
+            .union(_typedRoles(expected?[name]));
+        final actualType = declared?[name]?['type'];
+        final expectedType = templateDeclared?[name]?['type'];
+        if (typedRoles.length > 1 ||
+            (actualType != null &&
+                expectedType != null &&
+                actualType != expectedType) ||
+            !_matchesDeclaredType(typedRoles, actualType ?? expectedType)) {
+          record(
+            key,
+            'placeholder_type_conflict',
+            details: {
+              if (name.length <= _maxReportedKeyLength) 'placeholder': name,
+            },
+          );
+        }
+      }
+    }
+
+    final syntaxStatus = _status(failures, pending);
+    if (report['status'] != 'failed' && syntaxStatus != 'passed') {
+      report['status'] = syntaxStatus;
+    }
+    report['message_validation'] = {
+      'status': syntaxStatus,
+      'messages_parsed': arguments.length,
+      if (template != null) 'placeholder_comparisons': compared,
+      'errors': failures,
+      'review_items': pending,
+      'findings': findings,
+      if (findings.length < failures + pending)
+        'findings_omitted': failures + pending - findings.length,
+    };
+    return arguments;
+  }
+
+  static Set<ArbArgumentRole> _typedRoles(Set<ArbArgumentRole>? roles) => {
+    if (roles != null)
+      for (final role in roles)
+        if (role != ArbArgumentRole.value) role,
+  };
+
+  static bool _matchesDeclaredType(Set<ArbArgumentRole> roles, String? type) =>
+      type == null ||
+      roles.every(
+        (role) => switch (role) {
+          ArbArgumentRole.plural => type == 'int' || type == 'num',
+          ArbArgumentRole.select => type == 'String',
+          ArbArgumentRole.dateTime => type == 'DateTime',
+          ArbArgumentRole.value => true,
+        },
+      );
 
   Future<_ArbInventory?> _discover() async {
     const configuration = 'l10n.yaml';
@@ -191,6 +362,7 @@ final class LocalizationService {
         'source': configurationSource,
         'arb_directory': directory,
       },
+      options: options,
       source: source,
       targets: targets,
       gaps: gaps,
@@ -636,10 +808,15 @@ final class LocalizationService {
 
 typedef _ArbInventory = ({
   Map<String, String> configuration,
+  Map<String, dynamic> options,
   String source,
   List<String> targets,
   List<Map<String, String>> gaps,
 });
+
+enum _ConfiguredCheck { missing, duplicates, validate }
+
+typedef _CatalogArguments = Map<String, Map<String, Set<ArbArgumentRole>>>;
 
 typedef _CatalogInspection = ({_Catalog? catalog, Map<String, Object?> report});
 

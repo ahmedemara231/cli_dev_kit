@@ -49,6 +49,184 @@ void main() {
   tearDown(() => root.deleteSync(recursive: true));
 
   test(
+    'validates nested Flutter message choices, dates and escaped text',
+    () async {
+      final config = write('l10n.yaml', 'use-escaping: true\n');
+      final source = write(
+        'lib/l10n/app_en.arb',
+        jsonEncode({
+          'summary':
+              "'{example}' It''s {count, plural, =0 {Nothing} one {{name} "
+              "arrives {day, date, ::yMd}} other {{count} "
+              "{direction, select, left {{name} leaves {day, time, ::Hm}} other {entries}}}}",
+          '@summary': {
+            'placeholders': {
+              'count': {'type': 'int'},
+              'direction': {'type': 'String'},
+              'day': {'type': 'DateTime'},
+            },
+          },
+        }),
+      );
+      final target = write(
+        'lib/l10n/app_fr.arb',
+        jsonEncode({
+          'summary':
+              "'{exemple}' {count, plural, =0 {Rien} one {{day, date, ::yMd} "
+              "{name} arrive} other {{direction, select, left {{name} part} other "
+              "{{day, time, ::Hm}}} {count}}}",
+        }),
+      );
+      final before = {
+        for (final file in [config, source, target])
+          file: file.readAsBytesSync(),
+      };
+
+      final result = await runL10n(['validate'], 0);
+      final data = result['data'] as Map;
+      expect(data['message_validation'], {
+        'status': 'static_subset',
+        'use_escaping': true,
+      });
+      expect(
+        (data['source'] as Map)['message_validation'],
+        containsPair('messages_parsed', 1),
+      );
+      expect(
+        ((data['targets'] as List).single as Map)['message_validation'],
+        containsPair('placeholder_comparisons', 1),
+      );
+      expect(jsonEncode(result), isNot(contains('exemple')));
+      for (final entry in before.entries) {
+        expect(entry.key.readAsBytesSync(), entry.value);
+      }
+    },
+  );
+
+  test(
+    'reports malformed choices and nesting without echoing translations',
+    () async {
+      write('l10n.yaml', 'use-escaping: true\n');
+      const messages = {
+        'duplicates': '{n, plural, other {One private wording} other {Another private wording}}',
+        'duplicatesExact': '{n, plural, one {First} =1 {Second} other {Many}}',
+        'missingOther': '{g, select, male {He}}',
+        'badNesting': '{n, plural, other {{name}}',
+        'outerClose': 'Missing opening brace }',
+        'unmatchedQuote': "A private quote 'unmatched",
+        'invalidPlural': '{n, plural, =99 {Unknown} other {Rest}}',
+      };
+      catalog('lib/l10n/app_en.arb', {
+        for (final key in messages.keys) key: 'Template',
+      });
+      catalog('lib/l10n/app_fr.arb', messages);
+      final result = await runL10n(['validate'], 3);
+      final target =
+          (((result['data'] as Map)['targets'] as List).single
+                  as Map)['message_validation']
+              as Map;
+      expect(target['errors'], messages.length);
+      expect(
+        {
+          for (final finding in (target['findings'] as List).cast<Map>())
+            finding['key']: finding['reason'],
+        },
+        {
+          'badNesting': 'missing_closing_brace',
+          'duplicates': 'duplicate_choice',
+          'duplicatesExact': 'duplicate_choice',
+          'invalidPlural': 'unsupported_exact_plural_choice',
+          'missingOther': 'missing_other_choice',
+          'outerClose': 'unexpected_closing_brace',
+          'unmatchedQuote': 'unmatched_quote',
+        },
+      );
+      expect(jsonEncode(result), isNot(contains('private')));
+    },
+  );
+
+  test(
+    'checks typed placeholder compatibility and flags usage for review',
+    () async {
+      write('l10n.yaml', '');
+      catalog('lib/l10n/app_en.arb', {
+        'greeting': 'Hello {name}',
+        'counter': '{count, plural, other {{count} flags}}',
+        'inferred': '{quantity, plural, other {Items}}',
+        'date': '{stamp, date, ::yMd}',
+        '@date': {
+          'placeholders': {
+            'stamp': {'type': 'DateTime'},
+          },
+        },
+      });
+      catalog('lib/l10n/app_fr.arb', {
+        'greeting': 'Bonjour {person}',
+        'counter': '{count, select, other {Des drapeaux}}',
+        'inferred': '{quantity}',
+        '@inferred': {
+          'placeholders': {
+            'quantity': {'type': 'String'},
+          },
+        },
+        'date': '{stamp}',
+        '@date': {
+          'placeholders': {
+            'stamp': {'type': 'String'},
+          },
+        },
+      });
+      final result = await runL10n(['validate'], 3);
+      final syntax =
+          (((result['data'] as Map)['targets'] as List).single
+                  as Map)['message_validation']
+              as Map;
+      expect(syntax['placeholder_comparisons'], 4);
+      expect(syntax['errors'], 3);
+      expect(syntax['review_items'], 1);
+      final findings = (syntax['findings'] as List).cast<Map>();
+      expect(findings.map((finding) => finding['kind']), [
+        'placeholder_type_conflict',
+        'placeholder_type_conflict',
+        'placeholder_usage_changed',
+        'placeholder_type_conflict',
+      ]);
+      expect(findings[2], containsPair('missing_placeholders', ['name']));
+      expect(findings[2], containsPair('added_placeholders', ['person']));
+    },
+  );
+
+  test('keeps unsupported message grammar and relaxed syntax pending', () async {
+    final config = write('l10n.yaml', '');
+    final deep =
+        '${List.filled(35, '{n, plural, other {').join()}text${List.filled(35, '}}').join()}';
+    catalog('lib/l10n/app_en.arb', {'rank': 'Position', 'deep': 'Depth'});
+    catalog('lib/l10n/app_fr.arb', {
+      'rank': '{n, selectordinal, one {First} other {Else}}',
+      'deep': deep,
+    });
+    final pending = await runL10n(['validate'], 4);
+    final syntax =
+        (((pending['data'] as Map)['targets'] as List).single
+                as Map)['message_validation']
+            as Map;
+    expect(syntax['review_items'], 2);
+    expect(
+      (syntax['findings'] as List).cast<Map>().map(
+        (finding) => finding['reason'],
+      ),
+      ['nesting_limit', 'selectordinal_unavailable'],
+    );
+    config.writeAsStringSync('relax-syntax: true\n');
+    final relaxed = await runL10n(['validate'], 4);
+    expect((relaxed['data'] as Map)['gaps'], [
+      {'kind': 'relaxed_icu_syntax_unverified'},
+    ]);
+    config.writeAsStringSync('use-escaping: "true"\n');
+    await runL10n(['validate'], 2);
+  });
+
+  test(
     'checks missing keys from exact Flutter options and preserves bytes',
     () async {
       final configured = write(

@@ -143,3 +143,7 @@ Requested commands and flags absent from the current supported grammar remain tr
 The guidance source selector also supports `flutter-breaking-index 2026-11-30` and `flutter-migration 3.50.0`. Attach the pinned captures to the same read-only range with `--guidance`.
 
 Use `upgrade fetch-guidance flutter-guide:ID 3.50.0 OUTPUT` for one of the six indexed Flutter SDK guide bodies. Guide evidence attaches to the exact reviewed release only.
+
+| Requirement | Command | Verification |
+| --- | --- | --- |
+| C22.6–C22.7 | `l10n validate` | Configured ARB grammar and placeholder checks in localization_test.dart |

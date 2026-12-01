@@ -167,7 +167,7 @@ Commands
   api diff OLD NEW                          Compare stored contract operations
   api model CONTRACT COMPONENT NAME         Generate a typed Dart JSON model
   l10n audit SOURCE TARGET [TARGET...]      Check Flutter ARB catalog coverage
-  l10n missing | duplicates                 Check configured Flutter ARB catalogs
+  l10n missing | duplicates | validate      Check configured Flutter ARB catalogs
   api generate KIND NAME --contract CONTRACT --operation ID
                                             Generate a Flutter list or form
   mock generate FILE [--seed N] [--scenario success|empty]
@@ -2283,12 +2283,13 @@ final class DevKitCli {
     final data = switch (arguments) {
       ['missing'] => await service.missing(),
       ['duplicates'] => await service.duplicates(),
+      ['validate'] => await service.validate(),
       ['audit', final source, final target, ...final others] => service.audit(
         source,
         [target, ...others],
       ),
       _ => throw const FormatException(
-        'Usage: devkit l10n missing | duplicates | audit SOURCE TARGET [TARGET...]',
+        'Usage: devkit l10n missing | duplicates | validate | audit SOURCE TARGET [TARGET...]',
       ),
     };
     return switch (data['status']) {

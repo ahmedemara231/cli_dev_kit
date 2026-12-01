@@ -232,6 +232,11 @@ defaults. Reports include read or inventory gaps. Duplicate results identify
 repeated decoded keys and count nested duplicates. Both commands preserve
 translation and source files.
 
+Use `devkit l10n validate` to check the supported strict Flutter ARB message
+syntax and source-to-target placeholder compatibility. Unsupported forms and
+incomplete catalog evidence require review. This command does not invoke
+Flutter generation or change translations.
+
 An MCP client can launch `devkit --project /path/to/project mcp serve` over stdio. This server supports protocol version 2025-11-25 and advertises `inspect_project`, `get_feature_spec` and `get_pending_tasks`. Choose the project boundary when launching the process. Connect clients you trust with the app's scoped requirements. The feature tools use the same sanitized data as the portable handoff. The client controls any subsequent use or sharing of returned data.
 
 ## Upgrade planning and exits
