@@ -1678,9 +1678,11 @@ final class DevKitCli {
     if (!RegExp(r'^[a-z][a-z0-9_-]*$').hasMatch(profile)) {
       throw const FormatException('Profile must be a profile identifier.');
     }
+    final catalog = ProfileCatalog(project);
     if (profileVersion != null) {
-      ProfileCatalog(project).load(profile, profileVersion);
+      catalog.load(profile, profileVersion);
     }
+    final choices = await catalog.initializationEvidence();
     final changes = CreateFiles(project);
     final dryRun = options.flag('dry-run');
     final sdk = MaintenanceService(project).flutterSdkEvidence();
@@ -1690,6 +1692,7 @@ final class DevKitCli {
       'flutter_sdk': sdk,
       'dart_sdk_version': Project.runningDartVersion,
       if (resources.isNotEmpty) 'resource_locations': resources,
+      if (choices['status'] != 'missing') 'installed_profiles': choices,
     };
     final stream = input;
     if (roots.isEmpty &&
@@ -1738,6 +1741,14 @@ final class DevKitCli {
         stderr.writeln('Flutter SDK cache reports $version');
       } else {
         stderr.writeln('Flutter SDK version evidence is unavailable.');
+      }
+      if (choices['profiles'] case final List<Map<String, String>> profiles) {
+        if (profiles.isNotEmpty) {
+          stderr.writeln('Installed profile versions');
+          for (final profile in profiles) {
+            stderr.writeln('  ${profile['id']}@${profile['version']}');
+          }
+        }
       }
       if (resources.isNotEmpty) {
         stderr.writeln('Existing project resource locations');

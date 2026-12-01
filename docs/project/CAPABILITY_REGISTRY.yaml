@@ -99,6 +99,11 @@ capabilities:
       and report compatibility evidence without invoking a launcher or selecting tooling.
     specification_section: 10
     status: verified
+  - id: C01.19
+    requirement: Observe bounded available exact local profile versions before initialization
+      without publishing diagnostics with manifest content or changing explicit profile selection.
+    specification_section: 10
+    status: verified
   acceptance_criteria:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
     and cancellation.
@@ -151,6 +156,7 @@ capabilities:
     - T-001r/Pub workspace child wildcards
     - T-001s/Initialization resource locations
     - T-001t/Initialization Dart SDK compatibility
+    - T-001u/Initialization exact profile inventory
     source_revision: T-001na
   limitations:
   - SDK cache and pin observations do not verify launcher behavior, SDK compatibility, or native builds.
@@ -159,7 +165,7 @@ capabilities:
   remaining_tasks:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
     and cancellation.
-  next_action: Observe exact available local profile versions before initialization.
+  next_action: Share existing platform directory evidence between init and doctor.
 - id: C02
   name: Custom Architecture Profiles
   specification_refs:

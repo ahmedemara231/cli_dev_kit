@@ -61,13 +61,95 @@ final class ProfileCatalog {
     return entries;
   }
 
+  /// Observes exact installed identities for init without choosing a profile.
+  Future<Map<String, Object?>> initializationEvidence() async {
+    const limit = 128;
+    const unavailable = {'status': 'unavailable'};
+    const limited = {
+      'status': 'unavailable',
+      'reason': 'catalog_limit',
+      'limit': limit,
+    };
+    final profiles = <Map<String, String>>[];
+    var remaining = limit;
+    var skipped = 0;
+
+    Future<List<FileSystemEntity>?> entries(String relative) async {
+      final directory = Directory(project.resolve(relative));
+      final found = await directory
+          .list(followLinks: false)
+          .take(remaining + 1)
+          .toList();
+      if (found.length > remaining) return null;
+      remaining -= found.length;
+      return found..sort((a, b) => a.path.compareTo(b.path));
+    }
+
+    try {
+      final root = project.resolve(_directory);
+      if (FileSystemEntity.typeSync(root, followLinks: false) ==
+          FileSystemEntityType.notFound) {
+        return const {'status': 'missing'};
+      }
+      final identifiers = await entries(_directory);
+      if (identifiers == null) return limited;
+      for (final entry in identifiers) {
+        final id = p.basename(entry.path);
+        if (id.length > 64 || !_id.hasMatch(id)) continue;
+        if (entry is! Directory) {
+          skipped++;
+          continue;
+        }
+        final List<FileSystemEntity>? records;
+        try {
+          records = await entries('$_directory/$id');
+        } on FormatException {
+          skipped++;
+          continue;
+        } on FileSystemException {
+          skipped++;
+          continue;
+        }
+        if (records == null) return limited;
+        for (final record in records) {
+          if (!record.path.endsWith('.json')) continue;
+          final version = p.basenameWithoutExtension(record.path);
+          if (version.length > 128 || !isExactSemanticVersion(version)) {
+            continue;
+          }
+          try {
+            _load(id, version, maxBytes: 64 * 1024);
+            profiles.add({'id': id, 'version': version});
+          } on FormatException {
+            skipped++;
+          } on FileSystemException {
+            skipped++;
+          } on StackOverflowError {
+            skipped++;
+          }
+        }
+      }
+    } on FormatException {
+      return unavailable;
+    } on FileSystemException {
+      return unavailable;
+    }
+    return {
+      'status': skipped == 0 ? 'available' : 'partial',
+      'profiles': profiles,
+      'skipped': skipped,
+    };
+  }
+
   /// Loads and validates a record at the exact requested identifier and version.
-  Map<String, dynamic> load(String id, String version) {
+  Map<String, dynamic> load(String id, String version) => _load(id, version);
+
+  Map<String, dynamic> _load(String id, String version, {int? maxBytes}) {
     final path = _path(_profileId(id), _version(version));
     final file = _regularFile(path);
     final Map<String, dynamic> manifest;
     try {
-      manifest = _parse(_readRecord(file));
+      manifest = _parse(_readRecord(file, maxBytes: maxBytes));
     } on FormatException catch (error) {
       throw FormatException('Invalid profile at $path. ${error.message}');
     }
@@ -339,13 +421,29 @@ final class ProfileCatalog {
     return File(absolute);
   }
 
-  static Map<String, dynamic> _readRecord(File file) {
+  static Map<String, dynamic> _readRecord(File file, {int? maxBytes}) {
+    final List<int> bytes;
+    if (maxBytes == null) {
+      bytes = file.readAsBytesSync();
+    } else {
+      final handle = file.openSync();
+      try {
+        bytes = handle.readSync(maxBytes + 1);
+      } finally {
+        handle.closeSync();
+      }
+      if (bytes.length > maxBytes) {
+        throw const FormatException(
+          'Profile record exceeds the discovery limit.',
+        );
+      }
+    }
     // The reviver sees each property before duplicate keys are collapsed.
     var lostProperties = 0;
     final Object? decoded;
     try {
       decoded = jsonDecode(
-        utf8.decode(file.readAsBytesSync()),
+        utf8.decode(bytes),
         reviver: (key, value) {
           if (key is String) lostProperties++;
           if (value is Map<String, dynamic>) lostProperties -= value.length;

@@ -84,7 +84,8 @@ Initialization can observe explicit local Pub workspace members and bounded
 alter the generated configuration. It also reports existing local skill, rule,
 API contract, design and localization locations without reading their contents.
 The running Dart version and any valid local Dart SDK constraint are reported
-as advisory compatibility evidence.
+as advisory compatibility evidence. Init also shows available exact local
+profile versions and keeps the profile choice explicit.
 
 Slow asynchronous commands report activity on terminal stderr. JSON, quiet and
 non-interactive invocations omit these updates.

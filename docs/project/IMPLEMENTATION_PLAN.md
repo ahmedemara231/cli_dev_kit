@@ -235,7 +235,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-001q | C01, §10, T-001g | Observe explicit local Pub workspace member manifests during init using bounded, project-scoped reads. Verify advisory output, unsupported declarations and unchanged writes. | Local verified |
 
-| T-001u | C01.2, §10, T-001s | Observe available exact local profile versions before init through the profile catalog. Verify bounded advisory evidence, invalid-record handling and unchanged explicit profile selection. | Queued |
+| T-001v | C01.2, §10, T-001g | Share strict platform-directory observations between init and doctor. Verify linked targets and wrong entry types do not become platform evidence. | Queued |
+
+| T-001u | C01.2, §10, T-001s | Observe available exact local profile versions before init through the profile catalog. Verify bounded advisory evidence, invalid-record handling and unchanged explicit profile selection. | Local verified |
 
 | T-001t | C01.2, §10, T-001g | Observe a valid local Dart SDK constraint against the running Dart SDK before init, without executing launchers or selecting tooling. Verify allowed, mismatched and unavailable evidence. | Local verified |
 

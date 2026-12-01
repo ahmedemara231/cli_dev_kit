@@ -136,6 +136,61 @@ void main() {
     expect(File(p.join(root.path, configurationFile)).existsSync(), isFalse);
   }, skip: Platform.isWindows);
 
+  test(
+    'observes installed profile identities without choosing a profile',
+    () async {
+      final source = File(p.join(root.path, 'profile.yaml'))
+        ..writeAsStringSync('''
+schema_version: 1
+id: sample
+version: 1.0.0
+description: synthetic profile description
+''');
+      expect((await run(['profile', 'import', 'profile.yaml'])).code, 0);
+      final bad = File(
+        p.join(root.path, '.devkit', 'profiles', 'sample', '2.0.0.json'),
+      )..writeAsStringSync('{"private_fixture":');
+      for (final options in [
+        <String>[],
+        ['--profile', 'sample', '--profile-version', '1.0.0'],
+      ]) {
+        final result = await run(['init', '--dry-run', '--json', ...options]);
+        expect(result.code, 0, reason: result.errors);
+        final data = (jsonDecode(result.output) as Map)['data'] as Map;
+        expect((data['discovery'] as Map)['installed_profiles'], {
+          'status': 'partial',
+          'profiles': [
+            {'id': 'sample', 'version': '1.0.0'},
+          ],
+          'skipped': 1,
+        });
+        final config = data['config'] as Map;
+        expect(config['profile'], options.isEmpty ? 'minimal' : 'sample');
+        expect(config['profile_version'], options.isEmpty ? null : '1.0.0');
+        expect(result.output, isNot(contains('synthetic profile description')));
+        expect(result.output, isNot(contains('private_fixture')));
+      }
+      expect(source.existsSync(), isTrue);
+      expect(bad.readAsStringSync(), '{"private_fixture":');
+      expect(File(p.join(root.path, configurationFile)).existsSync(), isFalse);
+    },
+  );
+
+  test('bounds installed profile discovery before summarizing it', () async {
+    directory('.devkit/profiles');
+    for (var index = 0; index < 129; index++) {
+      directory('.devkit/profiles/sample_$index');
+    }
+    final result = await run(['init', '--dry-run', '--json']);
+    expect(result.code, 0, reason: result.errors);
+    final data = (jsonDecode(result.output) as Map)['data'] as Map;
+    expect((data['discovery'] as Map)['installed_profiles'], {
+      'status': 'unavailable',
+      'reason': 'catalog_limit',
+      'limit': 128,
+    });
+  });
+
   test('skips confirmation for JSON and dry runs', () async {
     const manifest = '''
 name: fixture_app

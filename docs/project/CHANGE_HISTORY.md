@@ -136,3 +136,4 @@
 | T-001o | Verify terminal activity when hosted Git inventory declines executable filters. |
 | T-001s | Show recognized local guidance, API, design and localization locations before initialization. |
 | T-001t | Report the running Dart SDK and observed local constraint compatibility during initialization. |
+| T-001u | Observe exact installed local profile versions before initialization. |
