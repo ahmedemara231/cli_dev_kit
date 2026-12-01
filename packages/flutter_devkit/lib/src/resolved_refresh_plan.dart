@@ -7,6 +7,7 @@ import 'infrastructure.dart';
 import 'maintenance.dart';
 import 'project.dart';
 import 'project_inspection.dart';
+import 'resolved_graph_snapshots.dart';
 import 'source_fingerprints.dart';
 import 'source_snapshots.dart';
 
@@ -18,8 +19,14 @@ final class ResolvedRefreshPlan {
   static Map<String, Object?> build(
     Project project,
     String refreshId,
-    String graphId,
-  ) => _build(project, refreshId, graphId).report;
+    String graphId, {
+    bool useResolvedBase = false,
+  }) => _build(
+    project,
+    refreshId,
+    graphId,
+    useResolvedBase: useResolvedBase,
+  ).report;
 
   static Future<Map<String, Object?>> reanalyze(
     Project project,
@@ -257,13 +264,30 @@ final class ResolvedRefreshPlan {
     String refreshId,
     String graphId, {
     bool includeLibraryUnits = false,
+    bool useResolvedBase = false,
   }) {
     final sources = SourceSnapshots(project);
     final refresh = sources.inspectRefresh(refreshId);
     final recordedBase = refresh['base_snapshot'] as _Row;
     final base = sources.inspect(recordedBase['id'] as String);
     final baseSnapshot = base['snapshot'] as _Row;
-    final graph = _readGraph(project, graphId, includeLibraryUnits);
+    final savedGraph = useResolvedBase
+        ? ResolvedGraphSnapshots(project)
+              .compareBaseline(graphId, recordedBase['id'] as String)
+        : null;
+    final baseCompatibility = savedGraph?['baseline_comparison'] as _Row?;
+    final comparedBaseline = baseCompatibility?['candidate'] as _Row?;
+    final graph = savedGraph == null
+        ? _readGraph(project, graphId, includeLibraryUnits)
+        : {
+            ...savedGraph['graph'] as _Row,
+            'status': 'available',
+            'snapshot': {
+              ...savedGraph['snapshot'] as _Row,
+              'kind': 'resolved_refresh',
+              'head': savedGraph['head'],
+            },
+          };
     final graphSnapshot = graph['snapshot'] as _Row;
     final graphSource = graphSnapshot['source_baseline'] as _Row?;
     final baseHead = recordedBase['head'];
@@ -274,7 +298,11 @@ final class ResolvedRefreshPlan {
       if (!_atCleanRevision(baseSnapshot, baseHead)) 'base_revision_mismatch',
       if (base['status'] != 'available' && base['status'] != 'clean')
         'base_fingerprints_incomplete',
-      if (graph['status'] == 'unavailable')
+      if (savedGraph != null) ...[
+        if (baseCompatibility?['status'] != 'compatible' ||
+            comparedBaseline?['sha256'] != baseSnapshot['sha256'])
+          'resolved_base_incompatible',
+      ] else if (graph['status'] == 'unavailable')
         'base_graph_unavailable'
       else if (!_atCleanRevision(graphSnapshot, baseHead))
         'graph_revision_mismatch',
@@ -295,6 +323,7 @@ final class ResolvedRefreshPlan {
       'refresh': refresh['refresh'],
       'base_snapshot': recordedBase,
       'graph_snapshot': graphSnapshot,
+      if (baseCompatibility != null) 'base_compatibility': baseCompatibility,
       'base_head': baseHead,
       'head': refresh['head'],
       'roots': roots,

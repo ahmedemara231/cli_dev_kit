@@ -106,3 +106,4 @@
 - T-005al saves eligible incremental dependency graphs and supports exact historical inspection.
 - T-005am binds opt-in graph captures to exact source baselines.
 - T-005an verifies a saved graph against a candidate next source baseline.
+- T-005ao plans a subsequent refresh from a compatible saved incremental graph.

@@ -199,7 +199,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-005an | C13.30, T-005al, T-005am | Add a read-only compatibility check for a saved resolved graph and candidate baseline. Verify the referenced source refresh digest, exact clean revision, roots, complete graph membership, and fingerprint equality. Complete when exact historical CLI, malformed record and regression gates pass. | Local verified |
 
-| T-005ao | C13.31, T-005ai, T-005al, T-005an | Extend resolved refresh planning to an explicit compatible saved incremental graph. Verify exact previous record provenance, candidate baseline compatibility, affected and removed source mapping, degraded evidence and default core graph behavior. Complete when compiled Git and graph gates pass. | Queued |
+| T-005ao | C13.31, T-005ai, T-005al, T-005an | Extend resolved refresh planning to an explicit compatible saved incremental graph. Verify exact previous record provenance, candidate baseline compatibility, affected and removed source mapping, degraded evidence and default core graph behavior. Complete when compiled Git and graph gates pass. | Local verified |
+
+| T-005ap | C13.32, T-005aj, T-005al, T-005ao | Extend guarded reanalysis, graph preview and persistence to explicit compatible saved incremental inputs. Validate resource and source evidence through each iteration. Verify typed immediate provenance, graph parity in a real subsequent cycle, guarded save and historical reads. Complete when compiled Git and storage gates pass. | Queued |
 
 | T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
 | T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |

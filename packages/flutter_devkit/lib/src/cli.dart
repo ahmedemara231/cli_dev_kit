@@ -106,7 +106,7 @@ Commands
                                            Rebuild configured resolved index evidence
   index refresh BASE [--snapshot ID] | inspect-refresh ID
                                            Fingerprint Dart sources and compare saved baselines
-  index plan-resolved-refresh REFRESH_ID GRAPH_ID
+  index plan-resolved-refresh REFRESH_ID GRAPH_ID | REFRESH_ID --resolved-base ID
                                            Plan scoped reanalysis from saved evidence
   index reanalyze REFRESH_ID GRAPH_ID [--preview-graph | --snapshot ID]
                                            Analyze affected sources and preview or save their graph
@@ -926,6 +926,21 @@ final class DevKitCli {
           ResolvedRefreshPlan.build(project, refresh, graph),
           partialMessage: 'The resolved refresh plan needs broader evidence.',
         );
+      case [
+        'plan-resolved-refresh',
+        final refresh,
+        '--resolved-base',
+        final id,
+      ]:
+        return _indexResult(
+          ResolvedRefreshPlan.build(
+            project,
+            refresh,
+            id,
+            useResolvedBase: true,
+          ),
+          partialMessage: 'The resolved refresh plan needs broader evidence.',
+        );
       case ['inspect-resolved-refresh', final id]:
         return _indexResult(ResolvedGraphSnapshots(project).inspect(id));
       case [
@@ -1030,7 +1045,7 @@ final class DevKitCli {
         );
       default:
         throw const FormatException(
-          'Usage: devkit index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed] | --rebuild [--snapshot ID [--source-baseline BASE]] | refresh BASE [--snapshot ID] | inspect-refresh ID | plan-resolved-refresh REFRESH_ID GRAPH_ID | reanalyze REFRESH_ID GRAPH_ID [--preview-graph | --snapshot ID] | inspect-resolved-refresh ID [--check-baseline BASE]',
+          'Usage: devkit index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed] | --rebuild [--snapshot ID [--source-baseline BASE]] | refresh BASE [--snapshot ID] | inspect-refresh ID | plan-resolved-refresh REFRESH_ID (GRAPH_ID | --resolved-base ID) | reanalyze REFRESH_ID GRAPH_ID [--preview-graph | --snapshot ID] | inspect-resolved-refresh ID [--check-baseline BASE]',
         );
     }
   }

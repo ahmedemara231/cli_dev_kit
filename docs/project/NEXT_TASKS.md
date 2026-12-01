@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005ao, C13.31 (phase 4).** Accept an explicit compatible saved incremental graph as the base for the next resolved refresh plan. Verify its linked source refresh digest and equivalence to the new plan’s exact source baseline. Retain known affected library candidates, source and graph provenance, legacy core capture behavior and live-source independence.
+1. **T-005ap, C13.32 (phase 4).** Accept a compatible saved incremental graph for guarded reanalysis, graph preview and persistence. Verify next-cycle graph parity, immediate input provenance, exact bounded historical inspection and unchanged default core capture paths.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

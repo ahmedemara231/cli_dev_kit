@@ -116,3 +116,5 @@ Requested commands and flags absent from the current supported grammar remain tr
 - `index --rebuild --snapshot ID --source-baseline BASE` binds a graph capture to the exact complete source baseline after checking current Git, membership and scoped fingerprints. `core graph --snapshot ID` reports the recorded binding.
 
 - `index inspect-resolved-refresh ID --check-baseline BASE` verifies a candidate baseline against the saved graph and exact referenced source refresh. It reports availability, scope, revision and fingerprint differences.
+
+- `index plan-resolved-refresh REFRESH_ID --resolved-base ID` selects an exact saved incremental graph and verifies baseline compatibility before mapping known affected libraries.

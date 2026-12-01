@@ -476,6 +476,85 @@ class State { int count = 0; }
       expect(coldFile.readAsStringSync(), originalCold);
       expect(barrelFile.readAsStringSync(), modifiedBarrel);
       expect(retiredFile.readAsStringSync(), restoredRetired);
+
+      barrelFile.writeAsStringSync(barrelText);
+      retiredFile.deleteSync();
+      stateFile.writeAsStringSync(
+        revised.replaceFirst('count = 0', 'count = 1'),
+      );
+      git(['add', '--', state]);
+      git(['commit', '-qm', 'Update state from the resolved refresh baseline']);
+      final third = git(['rev-parse', 'HEAD']);
+      await cli(['index', 'refresh', 'next', '--snapshot', 'later']);
+      const laterPath = '.devkit/registry/index-refresh/later.json';
+      records[laterPath] = file(laterPath).readAsBytesSync();
+
+      const chainedPlanCommand = [
+        'index',
+        'plan-resolved-refresh',
+        'later',
+        '--resolved-base',
+        'merged',
+      ];
+      config.writeAsStringSync('profile: [$brokenMarker\n');
+      List<String> registryEntries() =>
+          Directory(file('.devkit/registry').path)
+              .listSync(recursive: true, followLinks: false)
+              .map((entry) => entry.path)
+              .toList()
+            ..sort();
+      final beforePlanning = registryEntries();
+      final chained = await cli(chainedPlanCommand, hiddenMarker: brokenMarker);
+      expect(chained['status'], 'available');
+      expect(chained['blocked_reasons'], isEmpty);
+      expect(chained['base_head'], head);
+      expect(chained['head'], third);
+      expect(chained['graph_snapshot'], {
+        'id': 'merged',
+        'sha256': mergedDigest,
+        'schema_version': 1,
+        'kind': 'resolved_refresh',
+        'head': head,
+      });
+      expect(chained['base_compatibility'], comparison);
+      expect(chained['changed_paths'], [state]);
+      expect(chained['added_paths'], isEmpty);
+      expect(chained['removed_paths'], isEmpty);
+      Map<String, Object?> node(String source) => {
+        'id':
+            'package:reanalysis_fixture/${p.posix.relative(source, from: 'lib')}',
+        'sources': [source],
+      };
+      expect(chained['affected_libraries'], [node(state)]);
+      expect(chained['direct_dependents'], [node(barrel)]);
+      expect(chained['transitive_dependents'], [node(screen)]);
+
+      refreshFile.writeAsBytesSync([...refreshBytes, 10]);
+      try {
+        final blocked = await cli(chainedPlanCommand, exitCode: 4);
+        expect(
+          blocked['blocked_reasons'],
+          contains('resolved_base_incompatible'),
+        );
+        final incompatible = blocked['base_compatibility'] as Map;
+        expect(incompatible['status'], 'unavailable');
+        expect(
+          incompatible['blocked_reasons'],
+          contains('source_refresh_digest_mismatch'),
+        );
+        for (final field in [
+          'affected_libraries',
+          'direct_dependents',
+          'transitive_dependents',
+        ]) {
+          expect(blocked, isNot(contains(field)));
+        }
+      } finally {
+        refreshFile.writeAsBytesSync(refreshBytes);
+      }
+      expect(git(['rev-parse', 'HEAD']), third);
+      expect(git(['status', '--porcelain']), isEmpty);
+      expect(registryEntries(), beforePlanning);
       for (final entry in records.entries) {
         expect(file(entry.key).readAsBytesSync(), entry.value);
       }
