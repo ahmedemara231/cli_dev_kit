@@ -107,6 +107,12 @@ void main() {
       expect(evidence['baseline_source'], 'explicit');
       expect(evidence['status'], 'available');
       expect((evidence['releases'] as List), hasLength(2));
+      expect(evidence['release_guidance'], result['release_guidance']);
+      expect(
+        (evidence['release_guidance']
+            as Map)['flutter_without_reviewed_findings'],
+        ['3.44.0', '3.44.1'],
+      );
       expect(
         (plan['steps'] as List).any(
           (step) =>

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 
 import 'project.dart';
+import 'sdk_release_guidance.dart';
 
 /// Examines an existing project-local copy of an official Flutter archive index.
 final class FlutterReleaseCatalog {
@@ -91,6 +92,7 @@ final class FlutterReleaseCatalog {
     }).toList()..sort((a, b) => a.first.version!.compareTo(b.first.version!));
 
     final releases = <Map<String, Object?>>[];
+    final guidanceInputs = <FlutterGuidanceInput>[];
     final gaps = <String>[];
     final unspecified = <String>[];
     final ambiguous = <String>[];
@@ -102,6 +104,17 @@ final class FlutterReleaseCatalog {
       final candidates = explicit.isNotEmpty
           ? explicit
           : records.where((row) => row.architecture == null).toList();
+      final role = switch ((version == baseline.text, version == target.text)) {
+        (true, true) => 'baseline_and_target',
+        (true, false) => 'baseline',
+        (false, true) => 'target',
+        (false, false) => 'intervening',
+      };
+      guidanceInputs.add((
+        version: version,
+        rangeRole: role,
+        bundledDart: candidates.map((row) => row.dartVersion).toSet(),
+      ));
       if (candidates.isEmpty) {
         gaps.add(version);
         continue;
@@ -116,12 +129,6 @@ final class FlutterReleaseCatalog {
               return date == 0 ? a.revision.compareTo(b.revision) : date;
             });
       if (distinct.length > 1) ambiguous.add(version);
-      final role = switch ((version == baseline.text, version == target.text)) {
-        (true, true) => 'baseline_and_target',
-        (true, false) => 'baseline',
-        (false, true) => 'target',
-        (false, false) => 'intervening',
-      };
       releases.addAll(distinct.map((row) => row.report(role, _baseUrl)));
     }
 
@@ -151,6 +158,7 @@ final class FlutterReleaseCatalog {
       'release_notes': _guidanceReferences(
         entries.map((records) => records.first.version!),
       ),
+      'release_guidance': sdkReleaseGuidance(guidanceInputs),
       'project_compatibility': {
         'status': 'unknown',
         'reason': 'The index does not verify project, dependency, or platform compatibility.',

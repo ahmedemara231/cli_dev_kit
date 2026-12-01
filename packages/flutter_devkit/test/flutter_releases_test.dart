@@ -72,6 +72,87 @@ void main() {
 
   tearDown(() => root.deleteSync(recursive: true));
 
+  test('classifies reviewed Flutter and independent Dart range findings', () {
+    save(
+      _snapshot([
+        _row('3.50.1', 'a', dart: '3.14.0'),
+        _row('3.50.0', 'b', dart: '3.14.0'),
+        _row('3.47.9', 'c', dart: '3.13.7'),
+        _row('3.47.8', 'd', dart: '3.13.7'),
+        _row('3.47.7', 'e', dart: '3.13.5'),
+      ]),
+    );
+    final guidance = inspect('3.47.7', '3.50.1')['release_guidance'] as Map;
+    expect(guidance['status'], 'partial');
+    expect(guidance['flutter_without_reviewed_findings'], isEmpty);
+    final flutter = (guidance['flutter'] as List).cast<Map>();
+    expect(flutter.map((entry) => entry['version']), [
+      '3.47.7',
+      '3.47.8',
+      '3.47.9',
+      '3.50.0',
+      '3.50.1',
+    ]);
+    expect(flutter.first['role'], 'baseline');
+    expect(flutter.last['role'], 'target');
+    expect(
+      (flutter[3]['findings'] as List).map((entry) => entry['category']),
+      containsAll(['deprecation', 'required_compatibility']),
+    );
+    final dart = guidance['dart_range'] as Map;
+    expect(dart['status'], 'reviewed_entries_only');
+    expect(dart['from'], '3.13.5');
+    expect(dart['to'], '3.14.0');
+    final versions = (dart['versions'] as List).cast<Map>();
+    expect(versions.map((entry) => entry['version']), [
+      '3.13.5',
+      '3.13.6',
+      '3.13.7',
+      '3.14.0',
+    ]);
+    expect(versions[1]['reported_in_flutter_archives'], isFalse);
+    final finding = (versions[1]['findings'] as List).single as Map;
+    expect(finding['id'], 'dart-64410');
+    expect(finding['category'], 'compatibility_fix');
+    expect(finding['project_applicability'], 'unverified');
+    final source = finding['source'] as Map;
+    expect(source['section'], '3.13.6');
+    expect(source['retrieved_on'], '2026-12-01');
+    expect(
+      source['url'],
+      'https://raw.githubusercontent.com/dart-lang/sdk/'
+      '0edc81df4fa2060ca4ca80bf2f91c4b5a2616004/CHANGELOG.md',
+    );
+    expect(
+      source['sha256'],
+      '0e521d64d901d3dedce8f77b1ec7bdf15073e36c492b715918251cc22ed789af',
+    );
+  });
+
+  test('distinguishes unknown guidance from unresolved Dart endpoints', () {
+    save(
+      _snapshot([
+        _row('3.50.2', 'a', dart: '3.14.1'),
+        _row('3.50.1', 'b', dart: '3.14.0', architecture: 'arm64'),
+        _row('3.47.9', 'c', dart: '3.13.7'),
+        _row('3.47.9', 'd', dart: null),
+      ]),
+    );
+    final guidance = inspect('3.47.9', '3.50.2')['release_guidance'] as Map;
+    expect(guidance['flutter_without_reviewed_findings'], ['3.50.2']);
+    final flutter = (guidance['flutter'] as List).cast<Map>();
+    expect(flutter[0]['bundled_dart_status'], 'incomplete');
+    expect(flutter[1]['bundled_dart_status'], 'unavailable');
+    expect(flutter[1]['status'], 'reviewed_findings');
+    expect(flutter[2]['status'], 'review_unavailable');
+    final dart = guidance['dart_range'] as Map;
+    expect(dart['status'], 'endpoints_unresolved');
+    expect(dart['from'], isNull);
+    expect(dart['to'], '3.14.1');
+    expect(dart['bundled_versions_without_reviewed_findings'], ['3.14.1']);
+    expect((dart['versions'] as List).single['version'], '3.13.7');
+  });
+
   test('replays captured bytes with a source, timestamp and checked hash', () {
     final original = utf8.encode(
       '${jsonEncode(_snapshot([_row('3.50.1', 'a', platform: 'macos')]))}\n',

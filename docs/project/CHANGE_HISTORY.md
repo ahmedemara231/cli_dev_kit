@@ -152,3 +152,4 @@
 | T-003ad | Close C06 after scoped requirement reconciliation and all four cross-platform CI jobs passed. |
 | T-009a | Inspect exact local Flutter release evidence across Linux, macOS and Windows archive hosts. |
 | T-009b | Capture explicit bounded official archive indexes and replay original bytes and dated provenance offline. |
+| T-009c1 | Classify reviewed Flutter and Dart guidance by release and distinguish independently published Dart patches and missing review. |

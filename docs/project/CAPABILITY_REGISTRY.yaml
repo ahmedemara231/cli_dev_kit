@@ -2558,7 +2558,7 @@ capabilities:
     requirement: Resolve relevant intervening Flutter and Dart official release guidance and classify each verified
       change and unresolved coverage gap.
     specification_section: 68
-    status: not_started
+    status: partially_implemented
   - id: C38.5
     requirement: Integrate applicable package and native toolchain sources with versioned provenance, compatibility
       classification and explicit incomplete evidence across the requested range.
@@ -2569,6 +2569,9 @@ capabilities:
   implementation_paths:
   - packages/flutter_devkit/lib/src/flutter_releases.dart
   - packages/flutter_devkit/lib/src/flutter_archive_download.dart
+  - packages/flutter_devkit/lib/src/sdk_release_guidance.dart
+  - packages/flutter_devkit/lib/src/flutter_guidance_data.dart
+  - packages/flutter_devkit/lib/src/dart_guidance_data.dart
   - packages/flutter_devkit/lib/src/cli.dart
   - packages/flutter_devkit/lib/src/maintenance.dart
   - packages/flutter_devkit/lib/src/security.dart
@@ -2583,16 +2586,17 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009b
+    source_revision: T-009c1
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
     - T-009b/Live metadata capture and offline replay
+    - T-009c1/Reviewed exact SDK findings
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
-  - Flutter 3.44, 3.47 and 3.50 note references have dated or pinned provenance. Project applicability,
-    full coverage, and execution remain pending.
+  - T-009c1 reports exact reviewed findings for Flutter 3.47.7–3.50.1 and Dart 3.13.5–3.14.0.
+    Independent release inventory, broader official coverage, and project applicability remain pending.
   - Flutter 3.50 assessment locates parsed legacy design-library directives and observes direct package
     declarations. Migration execution, dependency resolution, and compatibility remain pending.
   blockers: []

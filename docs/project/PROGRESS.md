@@ -8,22 +8,22 @@ Phase 0 is captured by T-000. The existing package contains CLI and configuratio
 | Not started | 38 |
 | Verified complete | 1 |
 
-Capability completion is **1/88 (1.14%)**. T-001na verified reviewed configuration replacement on Linux in phase 1. T-001nb verified macOS replacement and T-001nc1 and T-001nc2 passed the native Windows prerequisite gates. T-001nc3 passed the scoped native Windows apply gate after correcting ACL assignment and destination handle ownership. All four integrated CI jobs passed at b5f8ff4. CI for later initialization changes must be checked separately. Phase 4 workspace and indirect analyzer input work remains open. Unfinished earlier phases remain open. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified later slices.
+Capability completion is **1/88 (1.14%)**. T-001na verified reviewed configuration replacement on Linux in phase 1. T-001nb verified macOS replacement and T-001nc1 and T-001nc2 passed the native Windows prerequisite gates. T-001nc3 passed the scoped native Windows apply gate after correcting ACL assignment and destination handle ownership. All four integrated CI jobs passed at b5f8ff4. CI for later initialization changes must be checked separately. Phase 4 workspace and indirect analyzer input work remains open. Unfinished earlier phases remain open. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified later slices. The active closure batch is Release Intelligence in canonical phase 8, SDK evolution.
 
 | Requirement status | Registry entries |
 | --- | ---: |
 | Identified | 361 |
-| Implemented | 138 |
-| Verified | 138 |
+| Implemented | 138 (38.23%) |
+| Verified | 138 (38.23%) |
 | Implemented, verification outstanding | 0 |
-| Partially implemented | 5 |
+| Partially implemented | 6 |
 | Remaining | 223 |
-| Of remaining, recorded as not started | 218 |
+| Of remaining, recorded as not started | 217 |
 | Individually assigned blocked or live verification pending status | 0 |
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 156 actionable slices. Of these, 144 are completed within their documented scope and 12 remain queued at varying dependency readiness. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 157 actionable slices. Of these, 145 are completed within their documented scope and 12 remain queued at varying dependency readiness. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -312,3 +312,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-009a.** The C38 batch can inspect explicit Linux, macOS and Windows archive snapshots and use them in read-only SDK plans. Actual official data verified stable ranges, historical ambiguity and ARM64 gaps. Four tracked acceptance entries moved the denominator from 357 to 361, with one new verification.
 
 **T-009b.** The CLI acquires official host indexes on explicit request, records the original bytes and provenance, and replays verified digests offline. All three live index captures and their offline replays passed. C38.3 is verified and the requirement denominator stays at 361.
+
+**T-009c1.** Read-only release inspection and upgrade planning return classified reviewed sources for Flutter 3.47.7–3.50.1 and Dart 3.13.5–3.14.0. C38.4 is partial. The complete Flutter and Dart source inventory remains open. The requirement denominator stays at 361. T-009c was split into two actionable slices, which increased the task denominator from 156 to 157.
