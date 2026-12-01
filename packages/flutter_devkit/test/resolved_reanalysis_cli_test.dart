@@ -163,6 +163,7 @@ class State {}
         '--source-baseline',
         'base',
       ]);
+      await cli(['index', '--rebuild', '--snapshot', 'unbound']);
       const revised = '''
 import 'dart:typed_data' if (devkit.fixture.new_state_alt) 'dart:collection';
 class State { int count = 0; }
@@ -242,7 +243,20 @@ class State { int count = 0; }
         '$baseConfig'
         'protected_paths: [$protectedPath]\n',
       );
-      await cli([...command, '--snapshot', 'protected'], exitCode: 2);
+      final changedConfig = await cli([
+        ...command,
+        '--snapshot',
+        'protected',
+      ], exitCode: 4);
+      expect(changedConfig['blocked_reasons'], ['analyzer_inputs_changed']);
+      await cli([
+        'index',
+        'reanalyze',
+        'refresh',
+        'unbound',
+        '--snapshot',
+        'protected',
+      ], exitCode: 2);
       expect(file(protectedPath).existsSync(), isFalse);
       config.writeAsStringSync(baseConfig);
 
