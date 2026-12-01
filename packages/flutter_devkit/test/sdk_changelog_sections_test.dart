@@ -21,7 +21,7 @@ void main() {
         'status': 'section_found',
         'heading': '3.14.0',
         'section_line': 3,
-      'unclassified_lines_observed': 2,
+        'unclassified_lines_observed': 2,
         'explicit_findings': [
           {
             'id': 'dart-3.14.0-L5',
