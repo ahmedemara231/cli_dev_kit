@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_devkit/src/changes.dart';
+import 'package:flutter_devkit/src/cli.dart';
 import 'package:flutter_devkit/src/generation.dart';
 import 'package:flutter_devkit/src/profiles.dart';
 import 'package:flutter_devkit/src/project.dart';
@@ -57,6 +58,88 @@ void main() {
     expect(
       () => CreateFiles(project).apply(plan),
       throwsA(isA<FormatException>()),
+    );
+  });
+
+  test('diff compares exact versions and omits manifest content', () async {
+    install(_manifest);
+    install({
+      ..._manifest,
+      'version': '1.2.4',
+      'description': 'private fixture profile detail',
+      'generators': {
+        'receipt': _generator('lib/revised'),
+        'added': _generator('lib/added'),
+      },
+      'rules': [_manualRule('REVIEW', severity: 'error'), _manualRule('ADDED')],
+      'protected_paths': ['lib/next'],
+    });
+    final config = write(configurationFile, 'invalid YAML: [');
+    final output = StringBuffer();
+    final errors = StringBuffer();
+    final exit = await DevKitCli(stdout: output, stderr: errors).run([
+      '--project',
+      project.path,
+      '--json',
+      'profile',
+      'diff',
+      'app',
+      '1.2.3',
+      '1.2.4',
+    ]);
+    expect(exit, 0, reason: errors.toString());
+    final report = jsonDecode(output.toString()) as Map;
+    expect(report['data'], {
+      'id': 'app',
+      'before': {'version': '1.2.3', 'path': '.devkit/profiles/app/1.2.3.json'},
+      'after': {'version': '1.2.4', 'path': '.devkit/profiles/app/1.2.4.json'},
+      'status': 'changed',
+      'fields': {
+        'description': 'added',
+        'generators': 'changed',
+        'rules': 'changed',
+        'protected_paths': 'changed',
+      },
+      'generators': {
+        'added': ['added'],
+        'removed': ['inherited'],
+        'changed': ['receipt'],
+      },
+      'rules': {
+        'added': ['ADDED'],
+        'removed': ['PROFILE_ONLY'],
+        'changed': ['REVIEW'],
+      },
+    });
+    expect(
+      output.toString(),
+      isNot(contains('private fixture profile detail')),
+    );
+    expect(output.toString(), isNot(contains('lib/next')));
+    expect(config.readAsStringSync(), 'invalid YAML: [');
+  });
+
+  test('diff ignores mapping order and rejects mismatched record identity', () {
+    install(_manifest);
+    install({
+      ..._manifest,
+      'version': '1.2.4',
+      'generators': {
+        'inherited': _generator('lib/inherited'),
+        'receipt': _generator('lib/profile_templates'),
+      },
+    });
+    expect(catalog.diff('app', '1.2.3', '1.2.4')['status'], 'equivalent');
+    write('.devkit/profiles/app/1.2.4.json', jsonEncode(_manifest));
+    expect(
+      () => catalog.diff('app', '1.2.3', '1.2.4'),
+      throwsA(
+        isA<FormatException>().having(
+          (error) => error.message,
+          'message',
+          'Could not compare the exact installed profile records.',
+        ),
+      ),
     );
   });
 

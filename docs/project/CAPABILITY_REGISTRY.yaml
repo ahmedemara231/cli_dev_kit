@@ -197,6 +197,11 @@ capabilities:
       writes.
     specification_section: 11
     status: verified
+  - id: C02.5
+    requirement: Compare independently validated exact installed versions of a local profile and report changed fields
+      and named generator and rule deltas without including manifest bodies or modifying active configuration.
+    specification_section: 11
+    status: verified
   acceptance_criteria:
   - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
     sources.
@@ -211,6 +216,7 @@ capabilities:
   - make list
   - make TYPE NAME
   - profile validate [ID VERSION]
+  - profile diff ID BEFORE AFTER
   tests:
   - packages/flutter_devkit/test/profiles_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
@@ -218,15 +224,15 @@ capabilities:
     status: partial
     evidence:
     - T-002a/Profile-validation
-    source_revision: T-002a checkpoint
+    - T-002k/Exact profile comparison
+    source_revision: T-002k checkpoint
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   blockers: []
   remaining_tasks:
   - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
     sources.
-  next_action: Define a safe explicit profile selection/update operation and retain compatibility and protection
-    checks.
+  next_action: Preview safe explicit local profile selection with effective compatibility and protection checks.
 - id: C03
   name: Skill Management
   specification_refs:

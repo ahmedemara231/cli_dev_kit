@@ -211,3 +211,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C01.17 | §10 | T-001s observes fixed resource locations using scoped entry types, with no manifest loading or configuration adoption. |
 | C01.18 | §10 | T-001t checks the selected manifest’s Dart SDK constraint against the running runtime and reports advisory compatibility with no tooling changes. |
 | C01.19 | §§10, 11 | T-001u observes bounded verified catalog identities and preserves default and explicitly pinned selections. |
+| C02.5 | §§11, 86 | T-002k compares exact installed versions using validated manifests without loading or editing active configuration. |

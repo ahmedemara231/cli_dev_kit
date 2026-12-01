@@ -79,6 +79,10 @@ readiness unverified.
 
 `config show` displays the effective configuration with recognized
 credential values redacted. Environment reference names stay visible.
+Use `profile diff ID BEFORE AFTER` to see which fields, generators and rules
+changed between exact local versions. The comparison leaves the active profile
+and project files intact.
+
 Initialization can observe explicit local Pub workspace members and bounded
 `prefix/*` declarations. This evidence does not select a workspace root or
 alter the generated configuration. It also reports existing local skill, rule,

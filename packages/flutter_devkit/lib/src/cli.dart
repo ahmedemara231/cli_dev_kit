@@ -64,6 +64,7 @@ Commands
   profile list | inspect [ID VERSION]      Show bundled and local profile versions
   profile validate [ID VERSION]            Check the active or an installed profile
   profile import FILE                       Import a local versioned profile
+  profile diff ID BEFORE AFTER              Compare two exact installed versions
   make list | TYPE NAME [--var KEY=VALUE]   List or run local generators
                         [--journal]        Record evidence for a generated create
   generator list                            List available generator types
@@ -1565,9 +1566,13 @@ final class DevKitCli {
     bool dryRun,
   ) async {
     const syntax =
-        'profile list | inspect [ID VERSION] | validate [ID VERSION] | import FILE';
+        'profile list | inspect [ID VERSION] | validate [ID VERSION] | import FILE | diff ID BEFORE AFTER';
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
     final catalog = ProfileCatalog(project);
+    if (arguments.first == 'diff') {
+      _requireCount(arguments, 4, 'profile diff ID BEFORE AFTER');
+      return _Result.ok(catalog.diff(arguments[1], arguments[2], arguments[3]));
+    }
     if (arguments.first == 'validate') {
       if (arguments.length == 3) {
         return _Result.ok(

@@ -19,7 +19,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 | T-011 | C27, C49, C51–C53, T-006 | Compatible shared services, supported extensions and local/Git distribution. | Planned |
 | T-012 | §90–§99, T-004 through T-011 | Test scenario matrix, cross-platform CI, activation outside checkout, distribution review and per-ID reconciliation. | Planned |
 
-| T-002k | C02, §11, T-002a | Compare two exact installed versions of one local profile. Use its validated manifests, report field and named generator and rule deltas without content, and preserve active configuration. | Queued |
+| T-002l | C02.1, §§11 and 86, T-002k, T-001m | Preview explicit local profile selection after validating the exact target and its effective rules, generators and protections. Report proposed pin and override effects without writing configuration or application code. | Queued |
+
+| T-002k | C02, §11, T-002a | Compare two exact installed versions of one local profile. Use its validated manifests, report field and named generator and rule deltas without content, and preserve active configuration. | Local verified |
 
 | T-002a | C02, T-001 | Validate active and exact installed profiles using the existing catalog. | Local verified |
 

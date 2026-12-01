@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-002k, C02 (phase 1).** Implement read-only diff for exact installed profile versions. Compare validated fields and named generators and rules without exposing contents or changing active configuration.
+1. **T-002l, C02.1 (phase 1).** Preview explicit local profile selection. Reuse validated exact versions, effective settings and write protections. Verify proposed pins and unchanged project files.
 2. Check the newer initialization matrix against the source revision of each checkpoint.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).

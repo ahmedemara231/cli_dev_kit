@@ -162,6 +162,119 @@ final class ProfileCatalog {
     return manifest;
   }
 
+  /// Compares two exact versions without exposing manifest contents.
+  Map<String, Object?> diff(String id, String before, String after) {
+    final profileId = _profileId(id);
+    final beforeVersion = _version(before);
+    final afterVersion = _version(after);
+    try {
+      final baseline = _load(
+        profileId,
+        beforeVersion,
+        maxBytes: maxProjectDocumentBytes,
+      );
+      final candidate = _load(
+        profileId,
+        afterVersion,
+        maxBytes: maxProjectDocumentBytes,
+      );
+      final fields = <String, Object?>{
+        for (final key in [
+          'description',
+          'generators',
+          'rules',
+          'protected_paths',
+        ])
+          if (!_sameValue(baseline[key], candidate[key]))
+            key: !baseline.containsKey(key)
+                ? 'added'
+                : !candidate.containsKey(key)
+                ? 'removed'
+                : 'changed',
+      };
+      return {
+        'id': profileId,
+        'before': {
+          'version': beforeVersion,
+          'path': _path(profileId, beforeVersion),
+        },
+        'after': {
+          'version': afterVersion,
+          'path': _path(profileId, afterVersion),
+        },
+        'status': fields.isEmpty ? 'equivalent' : 'changed',
+        'fields': fields,
+        if (fields.containsKey('generators'))
+          'generators': _diffNames(
+            _generatorMap(baseline['generators']),
+            _generatorMap(candidate['generators']),
+          ),
+        if (fields.containsKey('rules'))
+          'rules': _diffNames(
+            _groupRules(baseline['rules']),
+            _groupRules(candidate['rules']),
+          ),
+      };
+    } on FormatException {
+      throw const FormatException(
+        'Could not compare the exact installed profile records.',
+      );
+    } on FileSystemException {
+      throw const FormatException(
+        'Could not read the exact installed profile records.',
+      );
+    } on StackOverflowError {
+      throw const FormatException(
+        'An installed profile record is nested too deeply.',
+      );
+    }
+  }
+
+  Map<String, List<Map<String, dynamic>>> _groupRules(Object? value) {
+    final groups = <String, List<Map<String, dynamic>>>{};
+    for (final rule in _ruleList(value)) {
+      groups.putIfAbsent(rule['id'] as String, () => []).add(rule);
+    }
+    return groups;
+  }
+
+  static Map<String, List<String>> _diffNames(
+    Map<String, Object?> before,
+    Map<String, Object?> after,
+  ) {
+    final names = {...before.keys, ...after.keys}.toList()..sort();
+    return {
+      'added': names.where((name) => !before.containsKey(name)).toList(),
+      'removed': names.where((name) => !after.containsKey(name)).toList(),
+      'changed': [
+        for (final name in names)
+          if (before.containsKey(name) &&
+              after.containsKey(name) &&
+              !_sameValue(before[name], after[name]))
+            name,
+      ],
+    };
+  }
+
+  static bool _sameValue(Object? before, Object? after) {
+    if (before is Map && after is Map) {
+      return before.length == after.length &&
+          before.entries.every(
+            (entry) =>
+                after.containsKey(entry.key) &&
+                _sameValue(entry.value, after[entry.key]),
+          );
+    }
+    if (before is List && after is List) {
+      if (before.length != after.length) return false;
+      for (var index = 0; index < before.length; index++) {
+        if (!_sameValue(before[index], after[index])) return false;
+      }
+      return true;
+    }
+    return before == after;
+  }
+
   /// Validates the active profile or an exact installed profile in place.
   ///
   /// The active profile includes project overrides. When an [id] and [version]
