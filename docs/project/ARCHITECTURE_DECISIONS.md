@@ -161,3 +161,7 @@ require matching observations around scoped reanalysis. Save repeats the check
 before publication. The derived record preserves the matched evidence for the
 next cycle. Earlier graphs without captured input evidence remain readable and
 usable with their original coverage limits.
+
+### SDK toolchain guidance sources
+
+A reviewed Android toolchain capture selects an exact Flutter version and fixed upstream commit. Acquisition and replay both check the original source bytes against the reviewed digest. An archive range attaches the policy only with an unambiguous matching revision. These observations describe source policy and local declarations. Effective toolchains and builds require independent evidence.

@@ -121,6 +121,7 @@ final class FlutterReleaseCatalog {
         version: version,
         rangeRole: role,
         bundledDart: candidates.map((row) => row.dartVersion).toSet(),
+        revisions: candidates.map((row) => row.revision).toSet(),
       ));
       if (candidates.isEmpty) {
         gaps.add(version);

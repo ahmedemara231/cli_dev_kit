@@ -1,5 +1,6 @@
 import 'package:pub_semver/pub_semver.dart';
 
+import 'android_release_guidance.dart';
 import 'dart_guidance_data.dart';
 import 'dart_release_inventory.dart';
 import 'flutter_guidance_data.dart';
@@ -9,6 +10,7 @@ typedef FlutterGuidanceInput = ({
   String version,
   String rangeRole,
   Set<String?> bundledDart,
+  Set<String> revisions,
 });
 
 Map<String, Object?> sdkReleaseGuidance(
@@ -21,12 +23,13 @@ Map<String, Object?> sdkReleaseGuidance(
     final key = (capture.sdk, capture.version);
     if (sources.containsKey(key)) {
       throw const FormatException(
-        'Select at most one SDK guidance capture per SDK version.',
+        'Select at most one SDK guidance capture per source kind and version.',
       );
     }
     sources[key] = capture;
   }
   final flutter = <Map<String, Object?>>[];
+  final android = <Map<String, Object?>>[];
   final missingFlutter = <String>[];
   final unreviewedDart = <String>{};
   for (final release in releases) {
@@ -37,6 +40,23 @@ Map<String, Object?> sdkReleaseGuidance(
       bundled.where((version) => !dartGuidanceData.containsKey(version)),
     );
     final capture = sources.remove(('flutter', release.version));
+    final policy = AndroidReleaseGuidance.forVersion(release.version);
+    final androidKey = ('flutter-android', release.version);
+    final androidStatus = switch (policy) {
+      null => 'review_unavailable',
+      _ when release.revisions.length != 1 => 'archive_revision_unresolved',
+      _ when !release.revisions.contains(policy.revision) =>
+        'archive_revision_mismatch',
+      _ when !sources.containsKey(androidKey) => 'not_captured',
+      _ => 'captured',
+    };
+    android.add({
+      'flutter_version': release.version,
+      'role': release.rangeRole,
+      'status': androidStatus,
+      if (androidStatus == 'captured')
+        'captured_source': sources.remove(androidKey)!.report,
+    });
     flutter.add({
       'version': release.version,
       'role': release.rangeRole,
@@ -110,6 +130,17 @@ Map<String, Object?> sdkReleaseGuidance(
         : 'partial',
     'flutter': flutter,
     'flutter_without_reviewed_findings': missingFlutter,
+    'android_toolchain_range': {
+      'status': android.every((row) => row['status'] == 'captured')
+          ? 'sources_available'
+          : 'incomplete',
+      'scope': ['gradle', 'agp'],
+      'releases': android,
+      'limitations': [
+        'Covers reviewed Android Gradle and AGP limits only.',
+        'Other toolchains and actual native builds require separate evidence.',
+      ],
+    },
     'dart_range': {
       'status': switch ((
         hasRange,

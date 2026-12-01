@@ -3,23 +3,36 @@ import 'dart:io';
 
 import 'package:pub_semver/pub_semver.dart';
 
+import 'android_release_guidance.dart';
 import 'project.dart';
 
-/// Reviews a bounded subset of Android declarations against the checker
-/// shipped with the exact Flutter 3.50.1 release.
-Map<String, Object?> flutter3501AndroidAssessment(Project project) {
+/// Reviews local declarations against the checker for the exact target.
+Map<String, Object?> flutterAndroidAssessment(
+  Project project,
+  AndroidReleaseGuidance policy, {
+  Map<String, Object?>? capturedSource,
+}) {
   final checks = [
-    _check('gradle', _gradle(project), '9.3.1', '9.5.0'),
-    _check('agp', _agp(project), '9.1.1', '9.3.1', unsupportedMajor: 10),
+    _check(
+      'gradle',
+      _gradle(project),
+      policy.gradleMinimum,
+      policy.gradleWarning,
+    ),
+    _check(
+      'agp',
+      _agp(project),
+      policy.agpMinimum,
+      policy.agpWarning,
+      unsupportedMajor: policy.agpFirstUnsupportedMajor,
+    ),
   ];
   final statuses = checks.map((check) => check['status']);
   return {
-    'id': 'flutter_3_50_1_android_toolchain',
+    'id': 'flutter_${policy.version.replaceAll('.', '_')}_android_toolchain',
     'classification': 'review_declared_toolchain_versions',
-    'source_url':
-        'https://github.com/flutter/flutter/blob/'
-        'ae9b586f34a8443573f82ef57c3bf914a908cbf7/packages/flutter_tools/'
-        'gradle/src/main/kotlin/DependencyVersionChecker.kt#L87-L110',
+    'source_url': policy.uri.toString(),
+    if (capturedSource != null) 'captured_source': capturedSource,
     'status': statuses.any(_requiresReview.contains)
         ? 'review_required'
         : checks.every((check) => check['declared_version'] != null)

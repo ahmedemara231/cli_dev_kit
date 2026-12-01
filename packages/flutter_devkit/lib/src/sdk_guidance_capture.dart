@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 
+import 'android_release_guidance.dart';
 import 'dart_guidance_source.dart';
 import 'dart_release_inventory.dart';
 import 'flutter_archive_download.dart';
@@ -11,6 +12,7 @@ import 'sdk_changelog_sections.dart';
 
 const _kind = 'sdk_release_guidance';
 const _maxNotesBytes = 2 * 1024 * 1024;
+const _maxAndroidPolicyBytes = 64 * 1024;
 const _maxCacheBytes =
     4 * ((_maxNotesBytes + maxDartVersionMetadataBytes + 6) ~/ 3) + 4096;
 const _invalid = FormatException('Invalid SDK release guidance cache.');
@@ -23,6 +25,12 @@ final class SdkGuidanceCapture {
   final Map<String, Object?> report;
 
   static Uri initialSource(String sdk, String version) {
+    if (sdk == 'flutter-android') {
+      return AndroidReleaseGuidance.forVersion(version)?.uri ??
+          (throw const FormatException(
+            'Reviewed Android toolchain guidance is unavailable for that Flutter release.',
+          ));
+    }
     final stable = parseStableDartVersion(version);
     if (stable == null || !const {'flutter', 'dart'}.contains(sdk)) {
       throw const FormatException(
@@ -47,6 +55,8 @@ final class SdkGuidanceCapture {
   ) async {
     final source = initialSource(sdk, version);
     final isDart = sdk == 'dart';
+    final android = AndroidReleaseGuidance.forVersion(version);
+    final isAndroid = sdk == 'flutter-android';
     final metadata = isDart
         ? await downloadDartStableVersionMetadata(version)
         : null;
@@ -56,8 +66,10 @@ final class SdkGuidanceCapture {
     final notesUri = parsedMetadata?.changelogUri ?? source;
     final notes = await downloadSdkReleaseEvidence(
       notesUri,
-      maxBytes: _maxNotesBytes,
-      sourceName: '$sdk release notes',
+      maxBytes: isAndroid ? _maxAndroidPolicyBytes : _maxNotesBytes,
+      sourceName: isAndroid
+          ? 'Flutter Android toolchain policy'
+          : '$sdk release notes',
     );
     final retrievedAt = DateTime.now().toUtc().toIso8601String();
     final record = _pack(notes, notesUri);
@@ -68,22 +80,25 @@ final class SdkGuidanceCapture {
       'version': version,
       'retrieved_at': retrievedAt,
       if (metadata != null) 'metadata': _pack(metadata, source),
-      'release_notes': record,
+      if (isAndroid) 'native_policy': record else 'release_notes': record,
     };
     return (
       content: '${jsonEncode(document)}\n',
       report: {
         'sdk': sdk,
         'version': version,
-        ..._report(
-          sdk,
-          version,
-          notes,
-          notesUri,
-          retrievedAt,
-          metadata: parsedMetadata,
-          metadataBytes: metadata,
-        ),
+        if (isAndroid)
+          ..._androidReport(android!, notes, retrievedAt)
+        else
+          ..._report(
+            sdk,
+            version,
+            notes,
+            notesUri,
+            retrievedAt,
+            metadata: parsedMetadata,
+            metadataBytes: metadata,
+          ),
       },
     );
   }
@@ -127,6 +142,18 @@ final class SdkGuidanceCapture {
       throw _invalid;
     }
     final source = initialSource(sdk, version);
+    if (sdk == 'flutter-android') {
+      final policy = AndroidReleaseGuidance.forVersion(version)!;
+      final bytes = _unpack(
+        decoded['native_policy'],
+        source,
+        _maxAndroidPolicyBytes,
+      );
+      return SdkGuidanceCapture._(sdk, version, {
+        'path': path,
+        ..._androidReport(policy, bytes, date),
+      });
+    }
     final metadata = sdk == 'dart'
         ? _unpack(decoded['metadata'], source, maxDartVersionMetadataBytes)
         : null;
@@ -148,6 +175,28 @@ final class SdkGuidanceCapture {
       ),
     });
   }
+}
+
+Map<String, Object?> _androidReport(
+  AndroidReleaseGuidance policy,
+  List<int> bytes,
+  String retrievedAt,
+) {
+  if (sha256.convert(bytes).toString() != policy.sha256) {
+    throw const FormatException(
+      'Flutter Android toolchain source differs from the reviewed revision.',
+    );
+  }
+  return {
+    'retrieved_at': retrievedAt,
+    'authenticity': 'verified_pinned_source',
+    'source': {
+      'url': policy.uri.toString(),
+      'sha256': policy.sha256,
+      'revision': policy.revision,
+    },
+    ...policy.report(),
+  };
 }
 
 Map<String, String> _pack(List<int> bytes, Uri uri) => {

@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:path/path.dart' as p;
 import 'package:pub_semver/pub_semver.dart';
 
+import 'android_release_guidance.dart';
 import 'android_upgrade_assessment.dart';
 import 'flutter_releases.dart';
 import 'project.dart';
@@ -401,12 +402,21 @@ final class MaintenanceService {
             cachedVersion: sdk['flutter_version'] as String?,
           );
     final platforms = _platforms();
+    final androidPolicy = target == null
+        ? null
+        : AndroidReleaseGuidance.forVersion(target);
+    final androidSource = _targetAndroidSource(releaseEvidence, target);
     final assessments = [
       if (_includesDesignPackageDeprecation(releaseEvidence))
         _designPackageAssessment(pubspec?['dependencies']),
-      if (target == '3.50.1' &&
+      if (androidPolicy != null &&
+          (target == '3.50.1' || androidSource != null) &&
           platforms.any((entry) => entry['platform'] == 'android'))
-        flutter3501AndroidAssessment(project),
+        flutterAndroidAssessment(
+          project,
+          androidPolicy,
+          capturedSource: androidSource,
+        ),
     ];
     final git = await changes();
     return {
@@ -494,6 +504,29 @@ final class MaintenanceService {
         ),
       ],
     };
+  }
+
+  Map<String, Object?>? _targetAndroidSource(
+    Map<String, Object?>? archive,
+    String? target,
+  ) {
+    if (archive case {
+      'release_guidance': {
+        'android_toolchain_range': {'releases': final List rows},
+      },
+    }) {
+      for (final row in rows) {
+        if (row
+            case {
+              'flutter_version': final String version,
+              'captured_source': final Map<String, Object?> source,
+            }
+            when version == target) {
+          return source;
+        }
+      }
+    }
+    return null;
   }
 
   Map<String, Object?> _archiveEvidence(

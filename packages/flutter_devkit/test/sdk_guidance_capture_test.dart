@@ -2,9 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter_devkit/src/android_release_guidance.dart';
 import 'package:flutter_devkit/src/cli.dart';
 import 'package:flutter_devkit/src/project.dart';
 import 'package:flutter_devkit/src/sdk_guidance_capture.dart';
+import 'package:flutter_devkit/src/sdk_release_guidance.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -146,6 +148,17 @@ void main() {
         SdkGuidanceCapture.initialSource('dart', '3.14.0').toString(),
       );
       expect((await run(command)).$1, 5);
+      final native = [...command]
+        ..replaceRange(2, 4, ['flutter-android', '3.50.1']);
+      final (nativeCode, nativePreview) = await run([...native, '--dry-run']);
+      expect(nativeCode, 0);
+      expect(
+        (nativePreview['data'] as Map)['official_url'],
+        AndroidReleaseGuidance.forVersion('3.50.1')!.uri.toString(),
+      );
+      expect((await run(native)).$1, 5);
+      native[3] = '3.50.2';
+      expect((await run([...native, '--dry-run'])).$1, 2);
       expect(
         (await run([
           'upgrade',
@@ -163,4 +176,64 @@ void main() {
       expect(root.listSync(), isEmpty);
     },
   );
+
+  test('Android replay requires the independently pinned source digest', () {
+    const version = '3.50.1';
+    final uri = SdkGuidanceCapture.initialSource('flutter-android', version);
+    final record = document('flutter-android', version, {});
+    record['native_policy'] = source(
+      uri,
+      'A different policy with its own digest.',
+    );
+    record.remove('release_notes');
+    write(record);
+    expect(
+      () => SdkGuidanceCapture.load(project, 'guidance.json'),
+      throwsA(
+        isA<FormatException>().having(
+          (error) => error.message,
+          'message',
+          contains('differs from the reviewed revision'),
+        ),
+      ),
+    );
+  });
+
+  test('reports exact Android archive revision and capture gaps', () {
+    final expected = AndroidReleaseGuidance.forVersion('3.47.7')!.revision;
+    final report = sdkReleaseGuidance([
+      (
+        version: '3.47.7',
+        rangeRole: 'baseline',
+        bundledDart: {'3.13.5'},
+        revisions: {expected},
+      ),
+      (
+        version: '3.47.8',
+        rangeRole: 'intervening',
+        bundledDart: {'3.13.6'},
+        revisions: {},
+      ),
+      (
+        version: '3.50.1',
+        rangeRole: 'intervening',
+        bundledDart: {'3.14.0'},
+        revisions: {'another-revision'},
+      ),
+      (
+        version: '3.50.2',
+        rangeRole: 'target',
+        bundledDart: {'3.14.1'},
+        revisions: {'unreviewed-revision'},
+      ),
+    ]);
+    final native = report['android_toolchain_range'] as Map;
+    expect(native['status'], 'incomplete');
+    expect((native['releases'] as List).map((row) => row['status']), [
+      'not_captured',
+      'archive_revision_unresolved',
+      'archive_revision_mismatch',
+      'review_unavailable',
+    ]);
+  });
 }
