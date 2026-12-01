@@ -266,7 +266,7 @@ capabilities:
   remaining_tasks:
   - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
     sources.
-  next_action: Verify reviewed profile pin and update on macOS and Windows, and develop local profile SDK constraints.
+  next_action: Verify reviewed profile pin and update on native runners and add local profile Flutter SDK compatibility.
 - id: C03
   name: Skill Management
   specification_refs:

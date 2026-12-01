@@ -216,3 +216,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C02.7 | §§11, 86, 88 | T-002m applies exact reviewed profile pins through native configuration transactions. Linux passed. Native CI remains pending. |
 | C02.8 | §§11, 86 | T-002n previews semantic upgrades of an active exact installed profile and reports candidate and comparison evidence. |
 | C02.9 | §§11, 86, 88 | T-002o applies an exact newer reviewed profile update through the configuration lock and retained original. Linux verified. Native CI pending. |
+| C02.10 | §§11, 86 | T-002p validates optional Dart SDK constraints and reports compatibility in profile validation and selection. Profile diff reports changes to the field. |

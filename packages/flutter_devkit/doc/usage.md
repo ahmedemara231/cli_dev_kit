@@ -32,6 +32,11 @@ To reuse a local profile manifest, use `profile import profile.yaml`, then pin i
 
 Run `profile validate` to check the active profile with project overrides, or `profile validate ID VERSION` to check one installed record independently of project settings. Both modes validate definitions without writing files, rendering templates, or evaluating rules against application code.
 
+Local profile manifests can declare `dart_sdk` as a semantic version
+constraint, such as `">=3.13.0 <4.0.0"`. Profile validation and selection
+report whether the running Dart SDK satisfies it. Compatibility evidence
+is advisory and the profile remains explicitly selected.
+
 ## Skills, rules and evidence
 
 Skill manifests can be in `skills/`, `.devkit/skills/`, or explicitly selected with `skills: [path/to/SKILL.md]`. DevKit inventories metadata and does not run scripts. Rules support deterministic `file_name_pattern`, `required_paths`, and `forbidden_paths` checks with scopes and exceptions. A naming rule accepts a pattern with `{name}` or a Dart regex. A path rule takes `config.paths`. Protected-path rules depend on change evidence and currently remain pending. Use `infrastructure_roots` and `protected_paths` for actual write prevention. All paths are project-relative, use forward slashes, and cannot traverse links.

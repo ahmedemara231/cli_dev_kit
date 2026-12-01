@@ -143,3 +143,4 @@
 | T-002m | Apply a profile pin only after explicit digest review, preserving unrelated YAML and retaining private recovery. |
 | T-002n | Preview exact newer versions of the active pinned profile and report comparison and review evidence. |
 | T-002o | Apply a reviewed exact profile update through the shared configuration transaction. |
+| T-002p | Support validated optional Dart SDK constraints on exact local profiles. |
