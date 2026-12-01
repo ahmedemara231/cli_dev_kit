@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -12,6 +13,7 @@ void main() {
   const state = 'lib/core/state.dart';
   const selected = [barrel, screen, state];
   const graphRecord = '.devkit/registry/core/graph.json';
+  const resolvedRegistry = '.devkit/registry/index-resolved';
   const baseConfig = '''
 schema_version: 1
 profile: minimal
@@ -19,9 +21,11 @@ infrastructure_roots: [lib/core]
 ''';
   const command = ['index', 'reanalyze', 'refresh', 'graph'];
   const previewCommand = [...command, '--preview-graph'];
+  const saveCommand = [...command, '--snapshot', 'merged'];
+  const inspectCommand = ['index', 'inspect-resolved-refresh', 'merged'];
 
   test(
-    'reanalyzes affected files and previews the merged graph at the clean revision',
+    'reanalyzes affected files and saves the merged graph at the clean revision',
     () async {
       final scratch = Directory.systemTemp.createTempSync('devkit-reanalysis-');
       addTearDown(() => scratch.deleteSync(recursive: true));
@@ -71,6 +75,7 @@ infrastructure_roots: [lib/core]
       Future<Map<String, dynamic>> cli(
         List<String> arguments, {
         int exitCode = 0,
+        String? hiddenMarker,
       }) async {
         final result = await Process.run(
           Platform.resolvedExecutable,
@@ -91,6 +96,9 @@ infrastructure_roots: [lib/core]
         final document =
             jsonDecode(result.stdout as String) as Map<String, dynamic>;
         expect(document['exit_code'], exitCode);
+        if (hiddenMarker != null) {
+          expect(result.stdout, isNot(contains(hiddenMarker)));
+        }
         return document['data'] as Map<String, dynamic>;
       }
 
@@ -196,6 +204,70 @@ class State { int count = 0; }
         },
       ]);
 
+      const mergedPath = '$resolvedRegistry/merged.json';
+      final merged = file(mergedPath);
+      final dryRun = await cli(['--dry-run', ...saveCommand]);
+      expect(dryRun['snapshot'], 'merged');
+      expect(dryRun['dry_run'], isTrue);
+      expect(dryRun['files'], [mergedPath]);
+      expect(dryRun['proposal'], proposal);
+      expect(merged.existsSync(), isFalse);
+
+      final saved = await cli(saveCommand);
+      final mergedBytes = merged.readAsBytesSync();
+      final mergedDigest = sha256.convert(mergedBytes).toString();
+      expect(saved['dry_run'], isFalse);
+      expect(saved['snapshot'], 'merged');
+      expect(saved['files'], dryRun['files']);
+      expect(saved['sha256'], {mergedPath: mergedDigest});
+      expect(saved['sha256'], dryRun['sha256']);
+      expect(saved['proposal'], proposal);
+      await cli(saveCommand, exitCode: 2);
+      expect(merged.readAsBytesSync(), mergedBytes);
+      records[mergedPath] = mergedBytes;
+
+      const protectedPath = '$resolvedRegistry/protected.json';
+      config.writeAsStringSync(
+        '$baseConfig'
+        'protected_paths: [$protectedPath]\n',
+      );
+      await cli([...command, '--snapshot', 'protected'], exitCode: 2);
+      expect(file(protectedPath).existsSync(), isFalse);
+      config.writeAsStringSync(baseConfig);
+
+      final historical = await cli(inspectCommand);
+      expect(historical['status'], 'available');
+      expect(historical['snapshot'], {
+        'id': 'merged',
+        'schema_version': 1,
+        'sha256': mergedDigest,
+      });
+      final sourcePlan = preview['plan'] as Map;
+      for (final key in [
+        'refresh',
+        'base_snapshot',
+        'graph_snapshot',
+        'head',
+        'roots',
+        'removed_paths',
+      ]) {
+        expect(historical[key], sourcePlan[key], reason: key);
+      }
+      expect(historical['selected_paths'], selected);
+      expect(historical['graph'], rebuilt);
+      expect(historical['unit_evidence'], proposal['unit_evidence']);
+
+      const rejectedMarker = 'unshared_malformed_resolved_snapshot';
+      final malformed = jsonDecode(utf8.decode(mergedBytes)) as Map;
+      final malformedUnit = (malformed['library_units'] as List).first as Map;
+      malformedUnit['source'] = '../$rejectedMarker.dart';
+      write('$resolvedRegistry/malformed.json', jsonEncode(malformed));
+      await cli(
+        ['index', 'inspect-resolved-refresh', 'malformed'],
+        exitCode: 2,
+        hiddenMarker: rejectedMarker,
+      );
+
       final legacyRecord =
           jsonDecode(utf8.decode(records[graphRecord]!)) as Map;
       expect(legacyRecord['schema_version'], 2);
@@ -284,6 +356,12 @@ class State { int count = 0; }
         {'path': cold, 'status': 'changed'},
       ]);
       expect(staleCarry, isNot(contains('proposal')));
+      final blockedSave = await expectBlocked(
+        'source_fingerprint_mismatch',
+        arguments: [...command, '--snapshot', 'blocked'],
+      );
+      expect(blockedSave, isNot(contains('proposal')));
+      expect(file('$resolvedRegistry/blocked.json').existsSync(), isFalse);
 
       config.writeAsStringSync(baseConfig.replaceFirst('[lib/core]', '[lib]'));
       expect(git(['status', '--porcelain']), isEmpty);
@@ -293,6 +371,10 @@ class State { int count = 0; }
       git(['checkout', '--detach', '-q', base]);
       expect(git(['status', '--porcelain']), isEmpty);
       await expectBlocked('current_revision_mismatch');
+      const brokenMarker = 'unshared_historical_current_config';
+      config.writeAsStringSync('profile: [$brokenMarker\n');
+      expect(await cli(inspectCommand, hiddenMarker: brokenMarker), historical);
+      config.writeAsStringSync(baseConfig);
       git(['checkout', '--detach', '-q', head]);
 
       const modifiedBarrel = '$barrelText// Change ignored dependency\n';

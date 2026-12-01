@@ -33,6 +33,7 @@ import 'mock_data.dart';
 import 'profiles.dart';
 import 'project.dart';
 import 'project_inspection.dart';
+import 'resolved_graph_snapshots.dart';
 import 'resolved_refresh_plan.dart';
 import 'rule_catalog.dart';
 import 'security.dart';
@@ -106,8 +107,9 @@ Commands
                                            Fingerprint Dart sources and compare saved baselines
   index plan-resolved-refresh REFRESH_ID GRAPH_ID
                                            Plan scoped reanalysis from saved evidence
-  index reanalyze REFRESH_ID GRAPH_ID [--preview-graph]
-                                           Analyze affected sources and preview their graph
+  index reanalyze REFRESH_ID GRAPH_ID [--preview-graph | --snapshot ID]
+                                           Analyze affected sources and preview or save their graph
+  index inspect-resolved-refresh ID        Read a saved incremental graph
   core find SYMBOL                          Find contracts by exact symbol name
   core index ID [--include-graph]            Save a core snapshot with optional graph evidence
   core snapshots | diff OLD NEW [--include-graph]
@@ -350,6 +352,10 @@ final class DevKitCli {
                 command.length == 5 &&
                 command[1] == 'refresh' &&
                 command[3] == '--snapshot' ||
+            verb == 'index' &&
+                command.length == 6 &&
+                command[1] == 'reanalyze' &&
+                command[4] == '--snapshot' ||
             verb == 'profile' &&
                 command.length > 1 &&
                 command[1] == 'import')) {
@@ -909,6 +915,10 @@ final class DevKitCli {
           ResolvedRefreshPlan.build(project, refresh, graph),
           partialMessage: 'The resolved refresh plan needs broader evidence.',
         );
+      case ['inspect-resolved-refresh', final id]:
+        return _indexResult(ResolvedGraphSnapshots(project).inspect(id));
+      case ['reanalyze', final refresh, final graph, '--snapshot', final id]:
+        return _saveResolvedRefresh(project, refresh, graph, id, dryRun);
       case ['reanalyze', final refresh, final graph] ||
           ['reanalyze', final refresh, final graph, '--preview-graph']:
         return _indexResult(
@@ -998,9 +1008,62 @@ final class DevKitCli {
         );
       default:
         throw const FormatException(
-          'Usage: devkit index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed] | --rebuild [--snapshot ID] | refresh BASE [--snapshot ID] | inspect-refresh ID | plan-resolved-refresh REFRESH_ID GRAPH_ID | reanalyze REFRESH_ID GRAPH_ID [--preview-graph]',
+          'Usage: devkit index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed] | --rebuild [--snapshot ID] | refresh BASE [--snapshot ID] | inspect-refresh ID | plan-resolved-refresh REFRESH_ID GRAPH_ID | reanalyze REFRESH_ID GRAPH_ID [--preview-graph | --snapshot ID] | inspect-resolved-refresh ID',
         );
     }
+  }
+
+  Future<_Result> _saveResolvedRefresh(
+    Project project,
+    String refresh,
+    String graph,
+    String id,
+    bool dryRun,
+  ) async {
+    final preview = await ResolvedRefreshPlan.reanalyze(
+      project,
+      refresh,
+      graph,
+      () => _effectiveConfig(project),
+      previewGraph: true,
+      includeUnits: true,
+    );
+    if (preview['status'] != 'available') {
+      return _indexResult(
+        preview,
+        partialMessage: 'The incremental graph needs broader evidence.',
+      );
+    }
+    final files = ResolvedGraphSnapshots(project).create(id, preview);
+    final plan = preview['plan'] as Map<String, Object?>;
+    final config = ResolvedRefreshPlan.matchingConfig(
+      () => _effectiveConfig(project),
+      (plan['roots'] as List).cast<String>(),
+    );
+    final current = await MaintenanceService(project).graphRevision();
+    final blocked = [
+      if (current.status != 'clean' || current.head != plan['head'])
+        'current_revision_changed',
+      if (config == null) 'current_scope_changed',
+    ];
+    if (config == null || blocked.isNotEmpty) {
+      return _indexResult(
+        {...preview, 'status': 'partial', 'blocked_reasons': blocked}
+          ..remove('proposal'),
+        partialMessage: 'Graph evidence changed before saving.',
+      );
+    }
+
+    final result = await _apply(project, config, files, dryRun);
+    final proposal = {...preview['proposal'] as Map<String, Object?>}
+      ..remove('library_units');
+    return _indexResult({
+      ...preview,
+      'proposal': proposal,
+      'snapshot': id,
+      for (final field in ['dry_run', 'files', 'sha256'])
+        field: result.data[field],
+    });
   }
 
   _Result _indexResult(

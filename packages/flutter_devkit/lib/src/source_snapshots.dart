@@ -1,10 +1,8 @@
 import 'dart:convert';
-import 'dart:io';
-
-import 'package:crypto/crypto.dart';
 
 import 'git_provenance.dart';
 import 'project.dart';
+import 'snapshot_reader.dart';
 import 'source_fingerprints.dart';
 
 /// Prepares and inspects immutable source fingerprint baselines.
@@ -50,7 +48,7 @@ final class SourceSnapshots {
   }
 
   Map<String, Object?> inspect(String id) {
-    final result = _loadRecord(_path(id), _decode, _invalid);
+    final result = readSnapshotRecord(project, _path(id), _decode, _invalid);
     final record = result.record;
     return {
       'snapshot': {
@@ -86,7 +84,8 @@ final class SourceSnapshots {
   }
 
   Map<String, Object?> inspectRefresh(String id) {
-    final result = _loadRecord(
+    final result = readSnapshotRecord(
+      project,
       _path(id, refresh: true),
       _decodeRefresh,
       _invalidRefresh,
@@ -102,48 +101,6 @@ final class SourceSnapshots {
       for (final key in ['base_snapshot', 'head', 'roots', 'paths'])
         key: record[key],
     };
-  }
-
-  ({Map<String, Object?> record, String sha256}) _loadRecord(
-    String relative,
-    Map<String, Object?> Function(List<int>) decode,
-    FormatException invalid,
-  ) {
-    try {
-      final path = project.resolve(relative);
-      if (FileSystemEntity.typeSync(path, followLinks: false) !=
-          FileSystemEntityType.file) {
-        throw invalid;
-      }
-      final before = FileStat.statSync(path);
-      if (before.type != FileSystemEntityType.file ||
-          before.size > maxProjectDocumentBytes) {
-        throw invalid;
-      }
-      final input = File(path).openSync();
-      final List<int> bytes;
-      try {
-        bytes = input.readSync(maxProjectDocumentBytes + 1);
-        if (before.size != bytes.length || input.lengthSync() != bytes.length) {
-          throw invalid;
-        }
-      } finally {
-        input.closeSync();
-      }
-      final after = FileStat.statSync(project.resolve(relative));
-      if (after.type != FileSystemEntityType.file ||
-          after.size != before.size ||
-          after.mode != before.mode ||
-          after.modified != before.modified ||
-          after.changed != before.changed) {
-        throw invalid;
-      }
-      return (record: decode(bytes), sha256: sha256.convert(bytes).toString());
-    } on FormatException {
-      throw invalid;
-    } on FileSystemException {
-      throw invalid;
-    }
   }
 
   /// Compares a validated baseline with the current initial source inventory.

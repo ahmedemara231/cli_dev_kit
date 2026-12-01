@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005al, C13.28 (phase 4).** Persist eligible incremental graph previews as exact immutable evidence and expose bounded historical inspection. Reuse protected create planning and preserve the base graph, source refresh and carry provenance. Verify dry-run digest parity, blocked writes, malformed records and independence from current configuration.
+1. **T-005am, C13.29 (phase 4).** Add an opt-in source baseline binding to a new resolved graph capture. Check the exact clean Git revision, configured roots, complete source membership and recorded bytes around analysis. Persist the baseline ID and digest with compatible snapshot reads. Verify refused captures on drift and unchanged default behavior.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

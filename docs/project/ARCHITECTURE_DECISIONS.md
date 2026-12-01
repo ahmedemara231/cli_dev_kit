@@ -97,3 +97,10 @@ the bounded refresh inventory bytes and retired paths around analysis. Carry
 the original dependency and conditional directive evidence for unselected files.
 A graph matched to a source baseline by scope and revision leaves ignored
 analyzer inputs and historical input-byte binding outside the observation.
+
+Store explicit incremental dependency graph records under
+`.devkit/registry/index-resolved/ID.json`. Version 1 preserves exact source
+refresh and base graph references, the target revision, selected and removed
+paths, and scoped library units with evidence labels. Historical inspection
+normalizes the dependency graph from bounded validated rows. Contract
+signatures and role mappings retain their existing core snapshot format.

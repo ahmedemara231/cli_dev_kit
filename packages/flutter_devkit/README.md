@@ -95,6 +95,9 @@ paths and report scoped coverage after verifying the current revision and
 source fingerprints.
 Add `--preview-graph` to check all recorded source fingerprints and preview
 the graph, with per-unit provenance for carried and currently resolved entries.
+Use `--snapshot ID` to save an eligible result, or use `--dry-run` with
+that option to preview its digest. Read a saved result with
+`index inspect-resolved-refresh ID`.
 
 Saved graphs report conditional import and export declarations when captured.
 Older graph records report this evidence as unavailable.

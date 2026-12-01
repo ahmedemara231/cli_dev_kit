@@ -27,6 +27,7 @@ final class ResolvedRefreshPlan {
     String graphId,
     Map<String, dynamic> Function() loadConfig, {
     bool previewGraph = false,
+    bool includeUnits = false,
   }) async {
     final evidence = _build(
       project,
@@ -65,7 +66,7 @@ final class ResolvedRefreshPlan {
     final fingerprints = SourceFingerprints(project);
     result['selected_paths'] = selected.toList()..sort();
 
-    final config = _matchingConfig(loadConfig, roots);
+    final config = matchingConfig(loadConfig, roots);
     if (config == null) {
       return {
         ...result,
@@ -119,7 +120,7 @@ final class ResolvedRefreshPlan {
     final after = await maintenance.graphRevision();
     final drift = [
       if (after != before) 'current_revision_changed',
-      if (_matchingConfig(loadConfig, roots) == null) 'current_scope_changed',
+      if (matchingConfig(loadConfig, roots) == null) 'current_scope_changed',
       if (finalMismatches.isNotEmpty) 'source_fingerprint_changed',
     ];
     if (drift.isNotEmpty) {
@@ -151,15 +152,19 @@ final class ResolvedRefreshPlan {
     if (!previewGraph || !complete) return analyzed;
     return {
       ...analyzed,
-      ..._graphPreview(evidence, discovery, {...selected, ...removed}),
+      ..._graphPreview(evidence, discovery, {
+        ...selected,
+        ...removed,
+      }, includeUnits: includeUnits),
     };
   }
 
   static _Row _graphPreview(
     _PlanEvidence evidence,
     _Row discovery,
-    Set<String> replaced,
-  ) {
+    Set<String> replaced, {
+    required bool includeUnits,
+  }) {
     final baseGraph = evidence.graph;
     ({_Row row, String source, String library, String evidence}) unit(
       _Row row,
@@ -226,6 +231,15 @@ final class ResolvedRefreshPlan {
     return {
       'proposal': {
         'graph': graph,
+        if (includeUnits)
+          'library_units': [
+            for (final entry in units)
+              {
+                ...entry.row,
+                'library_uri': entry.library,
+                'evidence': entry.evidence,
+              },
+          ],
         'unit_evidence': [
           for (final entry in units)
             {
@@ -376,7 +390,7 @@ final class ResolvedRefreshPlan {
         ...(node['sources'] as List).cast<String>(),
   }..removeAll((plan['removed_paths'] as List).cast<String>());
 
-  static Map<String, dynamic>? _matchingConfig(
+  static Map<String, dynamic>? matchingConfig(
     Map<String, dynamic> Function() loadConfig,
     List<String> roots,
   ) {
