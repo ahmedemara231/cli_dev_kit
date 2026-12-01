@@ -568,16 +568,16 @@ capabilities:
   phase: 5
   dependencies:
   - C01
-  status: partially_implemented
+  status: verified
   subrequirements:
   - id: C06.1
     requirement: Apply section 61 (Architecture decision records) to Architecture Decision Records.
     specification_section: 61
-    status: not_started
+    status: verified
   - id: C06.2
     requirement: Apply section 87 (Sources of truth and conflicts) to Architecture Decision Records.
     specification_section: 87
-    status: not_started
+    status: verified
   - id: C06.3
     requirement: Record immutable project-local ADR versions and query effective status, supersession and rationale.
     specification_section: 61
@@ -625,7 +625,7 @@ capabilities:
     requirement: Serialize cooperating decision publications and revalidate supersession at publication so competing
       accepted successors cannot both be recorded through the supported writer.
     specification_section: 61
-    status: implemented_unverified
+    status: verified
   acceptance_criteria:
   - Persist and query decisions with lifecycle, provenance, supersession and reference links.
   implementation_paths:
@@ -645,7 +645,7 @@ capabilities:
   - packages/flutter_devkit/test/handoff_test.dart
   - packages/flutter_devkit/test/feature_plan_cli_test.dart
   verification:
-    status: partial
+    status: verified
     evidence:
     - T-003a/Decision-records
     - T-003d/Decision-context
@@ -657,16 +657,15 @@ capabilities:
     - T-003aa/Logical ADR templates
     - T-003ab/Decision planning authority evidence
     - T-003ac/Linux ADR publication
-    source_revision: T-003ac
+    - T-003ad/ADR capability closure
+    source_revision: 2cfb617
   limitations:
   - Plans use exact recorded links and recorded acceptance status. Local link evidence covers feature,
     rule, active skill, configured template files and related ADR records. Logical template IDs, authority
     conflicts and competing successor serialization remain open.
   blockers: []
-  remaining_tasks:
-  - Verify logical template links when a canonical registry supplies exact identities.
-  - Report discrepancies across authoritative sources and address competing successor serialization.
-  next_action: Verify native publication on CI and reconcile complete C06 acceptance.
+  remaining_tasks: []
+  next_action: Maintain the verified ADR contract and reopen affected requirements if evidence changes.
 - id: C07
   name: Architecture Versioning and Migration
   specification_refs:

@@ -16,6 +16,19 @@ Ranked by remaining acceptance gaps, executable dependencies and access to requi
 
 T-002r remains dependency-ready for C02. C02 needs distribution, inheritance, explicit migration and three materially different reference profiles for full acceptance. The first batch goes to C06 because its remaining locally executable gate is narrower. Independent work can proceed while a required gate runs.
 
+## C06 closure decision
+
+T-003ad closed C06 after the integrated matrix at 2cfb617 passed. Use [verification evidence](VERIFICATION_REPORT.md) to inspect the exact jobs and scoped fixtures.
+
+| Canonical requirement | Implementation and verification |
+| --- | --- |
+| §61 record and query decisions with all declared fields and recorded lifecycle | Decision service validates normalized immutable records, derives supersession and exposes add, list, search and inspect through the CLI. Decision and CLI suites establish exact identity, provenance, history preservation and invalid or competing history refusal. |
+| §61 load applicable decisions and distinguish approval and rejected patterns | Feature planning selects unsuperseded accepted decisions from exact feature links. Tests verify proposed and off-feature records do not become authority, recorded rejections are preserved, and the plan explicitly requires new approval to revisit them. |
+| §§61 and 87 resolve links and identify affected resources when authority disagrees | Effective rule, active skill, feature, related decision, registered file and logical generator links have scoped evidence. Plan fixtures demonstrate expected sources, discrepancies, resolution steps, and cleared discrepancies after the canonical records resolve. Recorded profile provenance supplies a separate mismatch check. |
+| §§87, 88 and 89 preserve source and respect write authorization | The normal ADR writer preflights effective protections, rechecks the input and supersession under an OS lock, and exposes only a complete create-only record. Native tests prove one accepted successor among competing processes and verify existing entries cannot be replaced. Planning, preview and handoff fixtures preserve files. |
+
+The next closure candidate is C38. The remaining four ranked candidates and the baseline audit below retain their original scope.
+
 ## Baseline evidence for all 50 partial capabilities
 
 The dependency column includes catalog dependencies and cross-cutting prerequisites. A locally possible closure requires every named acceptance and verification gate.

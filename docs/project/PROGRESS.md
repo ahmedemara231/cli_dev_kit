@@ -4,26 +4,26 @@ Phase 0 is captured by T-000. The existing package contains CLI and configuratio
 
 | Registry status | Count |
 | --- | ---: |
-| Partially implemented | 50 |
+| Partially implemented | 49 |
 | Not started | 38 |
-| Verified complete | 0 |
+| Verified complete | 1 |
 
-Capability completion is **0/88 (0%)**. T-001na verified reviewed configuration replacement on Linux in phase 1. T-001nb verified macOS replacement and T-001nc1 and T-001nc2 passed the native Windows prerequisite gates. T-001nc3 passed the scoped native Windows apply gate after correcting ACL assignment and destination handle ownership. All four integrated CI jobs passed at b5f8ff4. CI for later initialization changes must be checked separately. Phase 4 workspace and indirect analyzer input work remains open. Unfinished earlier phases remain open. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified later slices.
+Capability completion is **1/88 (1.14%)**. T-001na verified reviewed configuration replacement on Linux in phase 1. T-001nb verified macOS replacement and T-001nc1 and T-001nc2 passed the native Windows prerequisite gates. T-001nc3 passed the scoped native Windows apply gate after correcting ACL assignment and destination handle ownership. All four integrated CI jobs passed at b5f8ff4. CI for later initialization changes must be checked separately. Phase 4 workspace and indirect analyzer input work remains open. Unfinished earlier phases remain open. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified later slices.
 
 | Requirement status | Registry entries |
 | --- | ---: |
 | Identified | 357 |
-| Implemented | 134 |
-| Verified | 133 |
-| Implemented, verification outstanding | 1 |
+| Implemented | 136 |
+| Verified | 136 |
+| Implemented, verification outstanding | 0 |
 | Partially implemented | 5 |
-| Remaining | 223 |
-| Of remaining, recorded as not started | 218 |
+| Remaining | 221 |
+| Of remaining, recorded as not started | 216 |
 | Individually assigned blocked or live verification pending status | 0 |
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 153 actionable slices. Of these, 140 are completed within their documented scope, one is active pending native CI and 12 remain queued at varying dependency readiness. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 153 actionable slices. Of these, 142 are completed within their documented scope and 11 remain queued at varying dependency readiness at varying dependency readiness. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -306,3 +306,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-003ac.** ADR add now acquires a project lock and rechecks the proposed decision, protections and supersession before atomic create-only publication. Linux passed the process and conflict tests. macOS and Windows checks remain pending. The denominator stays at 356.
 
 **T-002r.** The ready, independent profile task completed while the C06 native matrix ran. A normalized local YAML or JSON profile manifest can be created through the explicit create-only CLI pipeline and imported separately. The tracked denominator moved from 356 to 357.
+
+**T-003ad.** C06 is fully verified. Reviewed ADR lifecycle, links, conflict evidence and rejected-pattern approval gates against §§61 and 87, with the supported native publication behavior from CI at 2cfb617. The denominator stays at 357.

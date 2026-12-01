@@ -260,3 +260,8 @@ Run `devkit ai status --json` to read the versioned adapter inventory and active
 An architecture decision can link an effective generator template with
 `generator:ID` under `links.templates`. `decision inspect ID --verify-links`
 reports logical inline, file-backed and compatible built-in template evidence.
+
+Decision publication uses a project-local lock and stages a complete record before
+creating its catalog entry. The publication filesystem must support hard links.
+Keep the local lock and interrupted stages out of Git with the specific patterns
+`.devkit/locks/decision-add.lock` and `.devkit/decisions/.publish-*` as appropriate.

@@ -8,14 +8,14 @@ Use the [closure audit](CAPABILITY_CLOSURE_AUDIT.md) to select a batch. Rank par
 
 For each batch, record stable task and requirement IDs, dependencies, outputs, acceptance tests, and the gate for fully verified status. Expand section-wide placeholders into independently traceable requirements as their acceptance becomes concrete. Retain canonical section links and record denominator changes with each checkpoint. Keep parent workstreams outside actionable task totals. When native, live, or approval evidence is unavailable, record the exact limitation and take a dependency-ready batch using the required evidence sources.
 
-The initial closure batch is C06. Run its catalog lookup, conflict handling, planning and cross-platform publication gates before deciding whether the complete capability can close. T-002r remains queued for C02 and proceeds when the C06 batch needs verification or has closed.
+The first closure batch verified C06 after the catalog lookup, conflict handling, planning and cross-platform publication gates passed. T-002r completed independently during CI. The next ranked batch is C38, starting with T-009a.
 
 | ID | Scope and prerequisite | Deliverable and acceptance | Status |
 | --- | --- | --- | --- |
 | T-003aa | C06, T-003k | Resolve explicit logical generator template IDs and existing file links in the same effective catalog. Verify inline and file-backed definitions, compatible built-ins, missing definitions, unsafe paths, and inactive catalog behavior. | Local verified |
 | T-003ab | C06, T-003g, T-003aa | Connect scoped catalog discrepancies and recorded rejected alternatives to pending review in normal feature planning. Test missing, unavailable, and resolved links and preserve portable export contracts. | Local verified |
-| T-003ac | C06, T-003a, C01.13 | Serialize durable ADR publication and recheck the recorded supersession graph in the write boundary. Verify actual competing processes, protected paths and dry-run behavior on CI. | Native CI pending |
-| T-003ad | C06, T-003aa–ac | Reconcile every applicable requirement in §§61 and 87, test end-to-end planning and provenance, and close C06 only when the complete acceptance gate passes. | Queued |
+| T-003ac | C06, T-003a, C01.13 | Serialize durable ADR publication and recheck the recorded supersession graph in the write boundary. Verify actual competing processes, protected paths and dry-run behavior on CI. | Native verified |
+| T-003ad | C06, T-003aa–ac | Reconcile every applicable requirement in §§61 and 87, test end-to-end planning and provenance, and close C06 only when the complete acceptance gate passes. | Verified |
 
 ## Next actionable slices for parent workstreams
 

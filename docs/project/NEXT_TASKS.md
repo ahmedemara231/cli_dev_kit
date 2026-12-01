@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-003ac, C06.12 (native CI pending).** Inspect native atomic publication and concurrent CLI evidence. Then run the T-003ad acceptance review. T-002r can run while the native gate is pending.
+1. **T-009a, C38 (ready).** Compare authoritative archive snapshots across supported hosts. Verify exact release provenance and unavailable host or architecture evidence before expanding the release acquisition batch.
 2. **T-002s, C02 (ready).** Export an exact local profile as an importable manifest and verify protected destinations, deterministic content and no active pin changes.
 3. Follow the full matrix for the recent profile updates and SDK constraint checkpoints.
 

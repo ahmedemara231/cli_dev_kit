@@ -149,3 +149,4 @@
 | T-003ab | Report unresolved decision authority links and pending rejected-pattern review in feature plans. |
 | T-003ac | Serialize ADR publication and atomically create complete catalog records without overwriting existing destinations. |
 | T-002r | Create explicit importable local profile manifests through protected create-only writes. |
+| T-003ad | Close C06 after scoped requirement reconciliation and all four cross-platform CI jobs passed. |
