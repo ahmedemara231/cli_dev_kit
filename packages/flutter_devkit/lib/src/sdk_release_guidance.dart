@@ -4,6 +4,7 @@ import 'android_release_guidance.dart';
 import 'dart_guidance_data.dart';
 import 'dart_release_inventory.dart';
 import 'flutter_guidance_data.dart';
+import 'package_release_guidance.dart';
 import 'sdk_guidance_capture.dart';
 
 typedef FlutterGuidanceInput = ({
@@ -32,6 +33,23 @@ Map<String, Object?> sdkReleaseGuidance(
   final android = <Map<String, Object?>>[];
   final missingFlutter = <String>[];
   final unreviewedDart = <String>{};
+  final crossesDesignPackageTransition = releases.any(
+    (release) =>
+        release.version == '3.50.0' &&
+        const {'target', 'intervening'}.contains(release.rangeRole),
+  );
+  final packages = <Map<String, Object?>>[];
+  if (crossesDesignPackageTransition) {
+    for (final package in PackageReleaseGuidance.flutter350Packages) {
+      final capture = sources.remove((package.sourceKind, package.version));
+      packages.add({
+        'package': package.name,
+        'version': package.version,
+        'status': capture == null ? 'not_captured' : 'captured',
+        if (capture != null) 'captured_source': capture.report,
+      });
+    }
+  }
   for (final release in releases) {
     final findings = flutterGuidanceData[release.version];
     if (findings == null) missingFlutter.add(release.version);
@@ -139,6 +157,19 @@ Map<String, Object?> sdkReleaseGuidance(
       'limitations': [
         'Covers reviewed Android Gradle and AGP limits only.',
         'Other toolchains and actual native builds require separate evidence.',
+      ],
+    },
+    'package_range': {
+      'status': !crossesDesignPackageTransition
+          ? 'review_unavailable_for_range'
+          : packages.every((row) => row['status'] == 'captured')
+          ? 'reviewed_sources_available'
+          : 'incomplete',
+      if (crossesDesignPackageTransition) 'flutter_transition': '3.50.0',
+      'releases': packages,
+      'limitations': [
+        'Covers reviewed standalone Material and Cupertino changes around the Flutter 3.50 transition.',
+        'Full project package ranges, dependency resolution and compatibility require separate evidence.',
       ],
     },
     'dart_range': {

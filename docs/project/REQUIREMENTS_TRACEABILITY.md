@@ -228,3 +228,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C38.7 | §68 | T-009c2b verifies exact official Flutter notes, Dart stable VERSION and pinned changelogs, source digests, explicit publisher labels and offline release matching. |
 | C02.13 | §§11, 86 | T-002s verifies explicit exact export, deterministic digest, independent import, protected destinations and unchanged active selection. |
 | C38.8 | §§67, 68 | T-009d1 verifies five live Android checker captures, exact offline revision-bound replay, missing and mismatched captures, and read-only target declaration review. |
+| C38.9 | §§67, 68 | T-009d2 verifies source digests and offline replay for exact reviewed design packages, range applicability, declared dependency constraints and unresolved alternate sources. |

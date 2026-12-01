@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_devkit/src/android_release_guidance.dart';
 import 'package:flutter_devkit/src/cli.dart';
+import 'package:flutter_devkit/src/package_release_guidance.dart';
 import 'package:flutter_devkit/src/project.dart';
 import 'package:flutter_devkit/src/sdk_guidance_capture.dart';
 import 'package:flutter_devkit/src/sdk_release_guidance.dart';
@@ -159,6 +160,23 @@ void main() {
       expect((await run(native)).$1, 5);
       native[3] = '3.50.2';
       expect((await run([...native, '--dry-run'])).$1, 2);
+      final package = [...command]
+        ..replaceRange(2, 4, ['package:material_ui', '1.1.0']);
+      final (packageCode, packagePreview) = await run([
+        ...package,
+        '--dry-run',
+      ]);
+      expect(packageCode, 0);
+      expect(
+        (packagePreview['data'] as Map)['official_url'],
+        PackageReleaseGuidance.forVersion(
+          'material_ui',
+          '1.1.0',
+        )!.uri.toString(),
+      );
+      expect((await run(package)).$1, 5);
+      package[3] = '1.0.1';
+      expect((await run([...package, '--dry-run'])).$1, 2);
       expect(
         (await run([
           'upgrade',
@@ -197,6 +215,42 @@ void main() {
         ),
       ),
     );
+  });
+
+  test('published package guidance cannot reuse a different changelog', () {
+    const sdk = 'package:material_ui';
+    const version = '1.0.0';
+    final uri = SdkGuidanceCapture.initialSource(sdk, version);
+    final record = document(sdk, version, {});
+    record['package_changelog'] = source(uri, '## 1.0.0\nCounterfeit');
+    record.remove('release_notes');
+    write(record);
+    expect(
+      () => SdkGuidanceCapture.load(project, 'guidance.json'),
+      throwsFormatException,
+    );
+  });
+
+  test('reports reviewed package gaps only for a relevant transition', () {
+    Map range(String role) =>
+        sdkReleaseGuidance([
+              (
+                version: '3.50.0',
+                rangeRole: role,
+                bundledDart: {'3.14.0'},
+                revisions: <String>{},
+              ),
+            ])['package_range']
+            as Map;
+    expect(range('baseline')['status'], 'review_unavailable_for_range');
+    final transition = range('target');
+    expect(transition['status'], 'incomplete');
+    expect(transition['flutter_transition'], '3.50.0');
+    expect((transition['releases'] as List).map((row) => row['status']), [
+      'not_captured',
+      'not_captured',
+      'not_captured',
+    ]);
   });
 
   test('reports exact Android archive revision and capture gaps', () {

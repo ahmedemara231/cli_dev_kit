@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-009d2, C38.5 (ready).** Attach pinned `material_ui` and `cupertino_ui` published changelogs to exact Flutter 3.50 release-range evidence and the read-only upgrade plan. Separate source review from observed project dependency and resolution evidence. T-009d1 verified the Android Gradle and AGP slice. T-009e is the combined §68 acceptance gate.
+1. **T-009e1, C38.4 (ready).** Reconcile each observed Flutter and Dart release with reviewed findings and captured sources. Show inventory-only Dart rows, absent sources, unavailable exact sections and unclassified or truncated content. Preserve existing archive availability semantics. T-009d1 verified scoped Android policy. T-009d2 verified reviewed standalone package sources. The combined T-009e gate still needs broader official breaking and migration sources and applicable package and native coverage.
 2. **T-011a, C52 (next independent bundle slice).** Inspect an explicitly selected normalized local profile bundle before installation. Verify version, digest, scope and collisions. T-002s is complete.
 3. Follow the full matrix for the recent profile updates and SDK constraint checkpoints.
 

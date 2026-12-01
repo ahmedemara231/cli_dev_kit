@@ -408,7 +408,7 @@ final class MaintenanceService {
     final androidSource = _targetAndroidSource(releaseEvidence, target);
     final assessments = [
       if (_includesDesignPackageDeprecation(releaseEvidence))
-        _designPackageAssessment(pubspec?['dependencies']),
+        _designPackageAssessment(pubspec, releaseEvidence!),
       if (androidPolicy != null &&
           (target == '3.50.1' || androidSource != null) &&
           platforms.any((entry) => entry['platform'] == 'android'))
@@ -663,7 +663,10 @@ final class MaintenanceService {
     );
   }
 
-  Map<String, Object?> _designPackageAssessment(Object? dependencies) {
+  Map<String, Object?> _designPackageAssessment(
+    Map<String, dynamic>? pubspec,
+    Map<String, Object?> releaseEvidence,
+  ) {
     const packages = {
       'material_ui': (
         legacy: 'package:flutter/material.dart',
@@ -676,6 +679,11 @@ final class MaintenanceService {
     };
     final observed = ProjectChecks(project)
         .dartPackageImports({for (final pair in packages.values) pair.legacy});
+    final dependencies = pubspec?['dependencies'];
+    final overrides = pubspec?['dependency_overrides'];
+    final guidance = releaseEvidence['release_guidance'] as Map;
+    final packageRange = guidance['package_range'] as Map;
+    final releases = (packageRange['releases'] as List).cast<Map>();
     return {
       'id': 'flutter_3_50_design_packages',
       'classification': 'review_deprecated_imports',
@@ -691,12 +699,47 @@ final class MaintenanceService {
             'standalone_uri': entry.value.replacement,
             'runtime_dependency_declared':
                 dependencies is Map && dependencies.containsKey(entry.key),
+            'released_version_checks': [
+              for (final row in releases.where(
+                (row) => row['package'] == entry.key,
+              ))
+                _checkPackageRelease(entry.key, row, dependencies, overrides),
+            ],
           },
       ],
       'limitations': [
         'Evidence covers parsed directives in lib, test and integration_test.',
         'Deprecation is a migration review item. Project compatibility and public API boundary checks require further evidence.',
       ],
+    };
+  }
+
+  Map<String, Object?> _checkPackageRelease(
+    String name,
+    Map release,
+    Object? dependencies,
+    Object? overrides,
+  ) {
+    final version = release['version'] as String;
+    final declaration = dependencies is Map ? dependencies[name] : null;
+    final status = switch (declaration) {
+      _ when overrides is Map && overrides.containsKey(name) =>
+        'override_pending',
+      String constraint => _constraintCheck(
+        name,
+        constraint,
+        version,
+        'reviewed_changelog',
+      )['status'],
+      _ when dependencies is Map && dependencies.containsKey(name) =>
+        'source_or_constraint_unresolved',
+      _ => 'no_runtime_declaration',
+    };
+    return {
+      'version': version,
+      'changelog_status': release['status'],
+      'declared_constraint_status': status,
+      'dependency_resolution': 'pending',
     };
   }
 

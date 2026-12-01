@@ -155,7 +155,7 @@ Commands
                                             Capture an official host release index
   upgrade fetch-dart-archive OUTPUT [--dry-run]
                                             Capture the official Dart stable inventory
-  upgrade fetch-guidance flutter|dart|flutter-android VERSION OUTPUT [--dry-run]
+  upgrade fetch-guidance flutter|dart|flutter-android|package:NAME VERSION OUTPUT [--dry-run]
                                             Capture exact official release guidance
   upgrade releases FILE --from VERSION --to VERSION [--arch ARCH] [--platform HOST]
       [--dart-archive FILE] [--guidance FILE ...]
@@ -3055,7 +3055,7 @@ final class DevKitCli {
       _requireCount(
         arguments,
         4,
-        'upgrade fetch-guidance flutter|dart|flutter-android VERSION OUTPUT [--dry-run]',
+        'upgrade fetch-guidance flutter|dart|flutter-android|package:NAME VERSION OUTPUT [--dry-run]',
       );
       final sdk = arguments[1];
       final version = arguments[2];
