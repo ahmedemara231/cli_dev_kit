@@ -29,7 +29,7 @@ void main() {
 
   test(
     'observes package and platform evidence without changing the project',
-    () {
+    () async {
       for (final name in [
         'windows',
         'web',
@@ -55,7 +55,7 @@ dev_dependencies:
       final before = tree();
       final manifestBefore = manifest.readAsBytesSync();
 
-      expect(project.initializationEvidence(), {
+      expect(await project.initializationEvidence(), {
         'manifest': {
           'status': 'available',
           'name': 'fixture_app',
@@ -85,7 +85,7 @@ dev_dependencies:
     },
   );
 
-  test('observes scoped explicit workspace members and counts unresolved declarations', () {
+  test('observes scoped explicit workspace members and counts unresolved declarations', () async {
     File(local('pubspec.yaml')).writeAsStringSync('''
 name: fixture_root
 workspace:
@@ -93,7 +93,7 @@ workspace:
   - packages/missing
   - packages/local
   - ../outside
-  - packages/*
+  - packages/**
   - packages/invalid
 ''');
     mkdir('packages/local');
@@ -106,7 +106,8 @@ description: internal child content
     File(local('packages/invalid/pubspec.yaml'))
         .writeAsStringSync('name: [untrusted');
     final before = tree();
-    final manifest = project.initializationEvidence()['manifest'] as Map;
+    final manifest =
+        (await project.initializationEvidence())['manifest'] as Map;
     expect(manifest['workspace'], {
       'status': 'partial',
       'members': [
@@ -122,7 +123,7 @@ description: internal child content
     });
     expect(tree(), before);
     final member = Project.find(path: local('packages/local'));
-    expect(member.initializationEvidence()['manifest'], {
+    expect((await member.initializationEvidence())['manifest'], {
       'status': 'available',
       'name': 'local_child',
       'flutter_sdk_declared': false,
@@ -131,13 +132,105 @@ description: internal child content
     });
   });
 
-  test('bounds workspace members and candidate manifest reads', () {
+  test('expands direct child wildcards in stable declaration order', () async {
+    File(local('pubspec.yaml')).writeAsStringSync('''
+name: fixture_root
+workspace:
+  - existing
+  - packages/*
+''');
+    for (final (path, name) in [
+      ('existing', 'existing_member'),
+      ('packages/zeta', 'zeta_member'),
+      ('packages/alpha', 'alpha_member'),
+      ('packages/alpha/nested', 'nested_member'),
+    ]) {
+      mkdir(path);
+      File(local('$path/pubspec.yaml'))
+          .writeAsStringSync('name: $name\nresolution: workspace\n');
+    }
+    File(local('packages/README.md')).writeAsStringSync('ordinary file');
+    final before = tree();
+    final manifest =
+        (await project.initializationEvidence())['manifest'] as Map;
+    final workspace = manifest['workspace'] as Map;
+    expect(workspace['status'], 'available');
+    expect(workspace['unresolved_count'], 0);
+    expect((workspace['members'] as List).map((row) => row['path']), [
+      'existing',
+      'packages/alpha',
+      'packages/zeta',
+    ]);
+    expect((workspace['members'] as List).map((row) => row['name']), [
+      'existing_member',
+      'alpha_member',
+      'zeta_member',
+    ]);
+    expect(tree(), before);
+  });
+
+  test('keeps empty or oversized wildcard observation partial', () async {
+    File(local('pubspec.yaml')).writeAsStringSync('''
+name: fixture_root
+workspace:
+  - empty/*
+  - oversized/*
+''');
+    mkdir('empty');
+    mkdir('oversized/member');
+    File(local('oversized/member/pubspec.yaml'))
+        .writeAsStringSync('name: bounded_member\nresolution: workspace\n');
+    for (var index = 0; index < 64; index++) {
+      File(local('oversized/entry_$index')).writeAsStringSync('');
+    }
+    final manifest =
+        (await project.initializationEvidence())['manifest'] as Map;
+    expect(manifest['workspace'], {
+      'status': 'partial',
+      'members': <Map<String, Object?>>[],
+      'unresolved_count': 2,
+    });
+  });
+
+  test('skips linked wildcard children and refuses linked prefixes', () async {
+    final outside = Directory.systemTemp.createTempSync(
+      'devkit wildcard outside ',
+    );
+    addTearDown(() => outside.deleteSync(recursive: true));
+    Directory(p.join(outside.path, 'external')).createSync();
+    File(p.join(outside.path, 'external', 'pubspec.yaml'))
+        .writeAsStringSync('name: outside_member\nresolution: workspace\n');
+    File(local('pubspec.yaml')).writeAsStringSync('''
+name: fixture_root
+workspace:
+  - packages/*
+  - linked/*
+''');
+    mkdir('packages/legitimate');
+    File(local('packages/legitimate/pubspec.yaml'))
+        .writeAsStringSync('name: local_member\nresolution: workspace\n');
+    Link(local('linked')).createSync(outside.path);
+    Link(local('packages/external'))
+        .createSync(p.join(outside.path, 'external'));
+
+    final manifest =
+        (await project.initializationEvidence())['manifest'] as Map;
+    final workspace = manifest['workspace'] as Map;
+    expect(workspace['status'], 'partial');
+    expect(workspace['unresolved_count'], greaterThanOrEqualTo(1));
+    expect((workspace['members'] as List).map((row) => row['path']), [
+      'packages/legitimate',
+    ]);
+    expect(workspace.toString(), isNot(contains('outside_member')));
+  }, skip: Platform.isWindows);
+
+  test('bounds workspace members and candidate manifest reads', () async {
     final manifestFile = File(local('pubspec.yaml'));
     manifestFile.writeAsStringSync(
       'name: fixture_root\nworkspace:\n'
       '${List.generate(65, (i) => '  - packages/member_$i').join('\n')}\n',
     );
-    final limited = project.initializationEvidence()['manifest'] as Map;
+    final limited = (await project.initializationEvidence())['manifest'] as Map;
     expect(limited['workspace'], {
       'status': 'unavailable',
       'reason': 'member_limit',
@@ -153,7 +246,8 @@ description: internal child content
     } finally {
       input.closeSync();
     }
-    final oversized = project.initializationEvidence()['manifest'] as Map;
+    final oversized =
+        (await project.initializationEvidence())['manifest'] as Map;
     expect(oversized['workspace'], {
       'status': 'partial',
       'members': <Map<String, Object?>>[],
@@ -161,64 +255,73 @@ description: internal child content
     });
   });
 
-  test('recognizes declaration shapes independently of package identity', () {
-    final manifest = File(local('pubspec.yaml'))
-      ..writeAsStringSync('''
+  test(
+    'recognizes declaration shapes independently of package identity',
+    () async {
+      final manifest = File(local('pubspec.yaml'))
+        ..writeAsStringSync('''
 name: fixture
 environment:
   flutter: '>=3.0.0'
 dependencies:
   flutter: any
 ''');
-    expect(project.initializationEvidence()['manifest'], {
-      'status': 'available',
-      'name': 'fixture',
-      'flutter_sdk_declared': false,
-      'workspace_declared': false,
-    });
+      expect((await project.initializationEvidence())['manifest'], {
+        'status': 'available',
+        'name': 'fixture',
+        'flutter_sdk_declared': false,
+        'workspace_declared': false,
+      });
 
-    manifest.writeAsStringSync('''
+      manifest.writeAsStringSync('''
 name: fixture
 dependencies: invalid
 workspace: invalid
 ''');
-    expect(project.initializationEvidence()['manifest'], {
-      'status': 'available',
-      'name': 'fixture',
-    });
-  });
+      expect((await project.initializationEvidence())['manifest'], {
+        'status': 'available',
+        'name': 'fixture',
+      });
+    },
+  );
 
-  test('keeps missing, malformed and oversized manifests unavailable', () {
-    File(local('windows')).writeAsStringSync('regular file');
-    mkdir('example/ios');
-    const unavailable = {'status': 'unavailable'};
-    expect(project.initializationEvidence(), {
-      'manifest': unavailable,
-      'platform_directories': <String>[],
-      'infrastructure_candidates': <String>[],
-    });
+  test(
+    'keeps missing, malformed and oversized manifests unavailable',
+    () async {
+      File(local('windows')).writeAsStringSync('regular file');
+      mkdir('example/ios');
+      const unavailable = {'status': 'unavailable'};
+      expect(await project.initializationEvidence(), {
+        'manifest': unavailable,
+        'platform_directories': <String>[],
+        'infrastructure_candidates': <String>[],
+      });
 
-    final manifest = File(local('pubspec.yaml'));
-    for (final contents in [
-      'name: [private malformed text',
-      'name: ../untrusted',
-      'name: |\n  unsafe_trailing_newline\n',
-      'version: 1.0.0',
-    ]) {
-      manifest.writeAsStringSync(contents);
-      expect(project.initializationEvidence()['manifest'], unavailable);
-    }
+      final manifest = File(local('pubspec.yaml'));
+      for (final contents in [
+        'name: [private malformed text',
+        'name: ../untrusted',
+        'name: |\n  unsafe_trailing_newline\n',
+        'version: 1.0.0',
+      ]) {
+        manifest.writeAsStringSync(contents);
+        expect(
+          (await project.initializationEvidence())['manifest'],
+          unavailable,
+        );
+      }
 
-    final handle = manifest.openSync(mode: FileMode.write);
-    try {
-      handle.truncateSync(maxProjectDocumentBytes + 1);
-    } finally {
-      handle.closeSync();
-    }
-    expect(project.initializationEvidence()['manifest'], unavailable);
-  });
+      final handle = manifest.openSync(mode: FileMode.write);
+      try {
+        handle.truncateSync(maxProjectDocumentBytes + 1);
+      } finally {
+        handle.closeSync();
+      }
+      expect((await project.initializationEvidence())['manifest'], unavailable);
+    },
+  );
 
-  test('ignores a linked manifest and linked platform directory', () {
+  test('ignores a linked manifest and linked platform directory', () async {
     final outside = Directory.systemTemp.createTempSync('devkit outside ');
     addTearDown(() => outside.deleteSync(recursive: true));
     final manifest = File(p.join(outside.path, 'pubspec.yaml'))
@@ -227,7 +330,7 @@ workspace: invalid
     Link(local('android')).createSync(outside.path);
     mkdir('web');
 
-    expect(project.initializationEvidence(), {
+    expect(await project.initializationEvidence(), {
       'manifest': {'status': 'unavailable'},
       'platform_directories': ['web'],
       'infrastructure_candidates': <String>[],

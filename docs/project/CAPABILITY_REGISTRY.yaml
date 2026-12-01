@@ -85,8 +85,8 @@ capabilities:
     specification_section: 9
     status: verified
   - id: C01.16
-    requirement: Observe bounded explicit local Pub workspace members and member resolution declarations
-      before initialization without changing project scope or generated configuration.
+    requirement: Observe bounded local Pub workspace members from explicit paths and immediate-child patterns
+      plus member resolution declarations before initialization without changing project scope or generated configuration.
     specification_section: 10
     status: verified
   acceptance_criteria:
@@ -137,6 +137,7 @@ capabilities:
     - T-001o/Terminal activity feedback
     - T-001p/Approval-required exit
     - T-001q/Pub workspace discovery
+    - T-001r/Pub workspace child wildcards
     source_revision: T-001na
   limitations:
   - SDK cache and pin observations do not verify launcher behavior, SDK compatibility, or native builds.

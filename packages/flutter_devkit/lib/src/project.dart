@@ -135,8 +135,8 @@ final class Project {
       FileSystemEntityType.file;
 
   /// Observes package identity and existing directories for init's review.
-  Map<String, Object?> initializationEvidence() => {
-    'manifest': _initializationManifest(),
+  Future<Map<String, Object?>> initializationEvidence() async => {
+    'manifest': await _initializationManifest(),
     'platform_directories': [
       for (final name in ['android', 'ios', 'linux', 'macos', 'web', 'windows'])
         if (FileSystemEntity.typeSync(p.join(path, name), followLinks: false) ==
@@ -148,7 +148,7 @@ final class Project {
 
   static final _packageName = RegExp(r'^[a-z_][a-z0-9_]{0,63}(?![\s\S])');
 
-  Map<String, Object?> _initializationManifest() {
+  Future<Map<String, Object?>> _initializationManifest() async {
     const unavailable = {'status': 'unavailable'};
     try {
       final manifest = readYamlObject(
@@ -171,7 +171,7 @@ final class Project {
           'workspace_declared': false
         else if (declarationValid)
           'workspace_declared': true,
-        if (declarationValid) 'workspace': _workspaceEvidence(workspace),
+        if (declarationValid) 'workspace': await _workspaceEvidence(workspace),
         if (manifest['resolution'] == 'workspace')
           'workspace_resolution_declared': true,
       };
@@ -184,60 +184,60 @@ final class Project {
     }
   }
 
-  Map<String, Object?> _workspaceEvidence(List<Object?> declarations) {
-    const maxMembers = 64;
-    if (declarations.length > maxMembers) {
-      return {
-        'status': 'unavailable',
-        'reason': 'member_limit',
-        'limit': maxMembers,
-      };
-    }
+  static const _maxWorkspaceMembers = 64;
+  static final _workspaceWildcard = RegExp(r'[*?\[\]{}]');
+  static const _workspaceLimit = {
+    'status': 'unavailable',
+    'reason': 'member_limit',
+    'limit': _maxWorkspaceMembers,
+  };
+
+  Future<Map<String, Object?>> _workspaceEvidence(
+    List<Object?> declarations,
+  ) async {
+    if (declarations.length > _maxWorkspaceMembers) return _workspaceLimit;
     final members = <Map<String, Object?>>[];
     final seen = <String>{};
+    final expanded = <String>{};
     var unresolved = 0;
+    var count = 0;
     for (final declaration in declarations.cast<String>()) {
+      List<String> paths;
       try {
         if (declaration.length > 240 ||
             declaration.split('/').length > 16 ||
-            declaration.contains(RegExp(r'[*?\[\]{}]'))) {
+            !expanded.add(declaration.toLowerCase())) {
           unresolved++;
           continue;
         }
-        final directory = resolve(declaration);
-        if (!seen.add(declaration.toLowerCase())) {
-          unresolved++;
-          continue;
-        }
-        final memberFile = File(resolve('$declaration/pubspec.yaml'));
-        if (FileSystemEntity.typeSync(directory, followLinks: false) !=
-                FileSystemEntityType.directory ||
-            FileSystemEntity.typeSync(memberFile.path, followLinks: false) !=
-                FileSystemEntityType.file) {
-          members.add({'path': declaration, 'status': 'unavailable'});
-          continue;
-        }
-        final member = readYamlObject(
-          memberFile,
-          boundExpandedText: true,
-          maxBytes: 64 * 1024,
-        );
-        final name = member['name'];
-        members.add({
-          'path': declaration,
-          'status': name is String && _packageName.hasMatch(name)
-              ? 'observed'
-              : 'unavailable',
-          if (name is String && _packageName.hasMatch(name)) 'name': name,
-          if (member['resolution'] == 'workspace')
-            'workspace_resolution_declared': true,
-        });
+        paths = await _workspacePaths(declaration);
       } on FormatException {
         unresolved++;
+        continue;
       } on FileSystemException {
         unresolved++;
-      } on StackOverflowError {
+        continue;
+      }
+      if (paths.isEmpty) {
         unresolved++;
+        continue;
+      }
+      count += paths.length;
+      if (count > _maxWorkspaceMembers) return _workspaceLimit;
+      for (final path in paths) {
+        if (!seen.add(path.toLowerCase())) {
+          unresolved++;
+          continue;
+        }
+        try {
+          members.add(_workspaceMember(path));
+        } on FormatException {
+          unresolved++;
+        } on FileSystemException {
+          unresolved++;
+        } on StackOverflowError {
+          unresolved++;
+        }
       }
     }
     return {
@@ -248,6 +248,52 @@ final class Project {
           : 'available',
       'members': members,
       'unresolved_count': unresolved,
+    };
+  }
+
+  Future<List<String>> _workspacePaths(String declaration) async {
+    if (!_workspaceWildcard.hasMatch(declaration)) return [declaration];
+    if (!declaration.endsWith('/*')) return [];
+    final prefix = declaration.substring(0, declaration.length - 2);
+    if (_workspaceWildcard.hasMatch(prefix)) return [];
+    final parent = Directory(resolve(prefix));
+    final entries = await parent
+        .list(followLinks: false)
+        .take(_maxWorkspaceMembers + 1)
+        .toList();
+    if (entries.length > _maxWorkspaceMembers) return [];
+    return [
+      for (final directory in entries.whereType<Directory>())
+        '$prefix/${p.basename(directory.path)}',
+    ]..sort();
+  }
+
+  Map<String, Object?> _workspaceMember(String relative) {
+    if (relative.length > 240) {
+      throw const FormatException('Workspace member path exceeds its limit.');
+    }
+    final directory = resolve(relative);
+    final file = File(resolve('$relative/pubspec.yaml'));
+    if (FileSystemEntity.typeSync(directory, followLinks: false) !=
+            FileSystemEntityType.directory ||
+        FileSystemEntity.typeSync(file.path, followLinks: false) !=
+            FileSystemEntityType.file) {
+      return {'path': relative, 'status': 'unavailable'};
+    }
+    final member = readYamlObject(
+      file,
+      boundExpandedText: true,
+      maxBytes: 64 * 1024,
+    );
+    final name = member['name'];
+    return {
+      'path': relative,
+      'status': name is String && _packageName.hasMatch(name)
+          ? 'observed'
+          : 'unavailable',
+      if (name is String && _packageName.hasMatch(name)) 'name': name,
+      if (member['resolution'] == 'workspace')
+        'workspace_resolution_declared': true,
     };
   }
 

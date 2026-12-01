@@ -79,8 +79,9 @@ readiness unverified.
 
 `config show` displays the effective configuration with recognized
 credential values redacted. Environment reference names stay visible.
-Initialization can observe explicit local Pub workspace members. This evidence
-does not select a workspace root or alter the generated configuration.
+Initialization can observe explicit local Pub workspace members and bounded
+`prefix/*` declarations. This evidence does not select a workspace root or
+alter the generated configuration.
 
 Slow asynchronous commands report activity on terminal stderr. JSON, quiet and
 non-interactive invocations omit these updates.

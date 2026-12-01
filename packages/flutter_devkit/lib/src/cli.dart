@@ -1646,7 +1646,10 @@ final class DevKitCli {
     final changes = CreateFiles(project);
     final dryRun = options.flag('dry-run');
     final sdk = MaintenanceService(project).flutterSdkEvidence();
-    final discovery = {...project.initializationEvidence(), 'flutter_sdk': sdk};
+    final discovery = {
+      ...await project.initializationEvidence(),
+      'flutter_sdk': sdk,
+    };
     final stream = input;
     if (roots.isEmpty &&
         stream != null &&
