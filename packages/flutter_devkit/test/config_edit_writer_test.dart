@@ -3,11 +3,12 @@ import 'dart:io';
 
 import 'package:flutter_devkit/src/config_edit_writer.dart';
 import 'package:flutter_devkit/src/project.dart';
+import 'package:flutter_devkit/src/windows_file_identity.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 void main() {
-  group('POSIX configuration writer', () {
+  group('native configuration writer', () {
     late Directory root;
     late Project project;
     late File active;
@@ -21,7 +22,9 @@ void main() {
       project = Project.find(path: root.path);
       active = File(project.resolve(configurationFile))
         ..writeAsBytesSync(original);
-      expect(Process.runSync('chmod', ['0640', active.path]).exitCode, 0);
+      if (!Platform.isWindows) {
+        expect(Process.runSync('chmod', ['0640', active.path]).exitCode, 0);
+      }
     });
     tearDown(() => root.deleteSync(recursive: true));
 
@@ -56,6 +59,7 @@ void main() {
         );
         expect(File(p.join(storage, '.gitignore')).readAsStringSync(), '*\n');
       },
+      skip: Platform.isWindows,
     );
 
     test(
@@ -112,6 +116,7 @@ void main() {
         expect(backup.readAsBytesSync(), original);
         expect(failure.reason, isNot(contains(root.path)));
       },
+      skip: Platform.isWindows,
     );
 
     test(
@@ -201,11 +206,18 @@ Future<void> main(List<String> args) async {
     );
 
     test('an OS-locked project refuses a second cooperating edit', () async {
-      final storage = Directory(project.resolve(ConfigEditWriter.storagePath))
-        ..createSync(recursive: true);
-      expect(Process.runSync('chmod', ['0700', storage.path]).exitCode, 0);
-      final lock = File(project.resolve(ConfigEditWriter.lockPath))
-        ..createSync();
+      final storage = Directory(project.resolve(ConfigEditWriter.storagePath));
+      final lock = File(project.resolve(ConfigEditWriter.lockPath));
+      if (Platform.isWindows) {
+        storage.parent.createSync();
+        final native = WindowsPrivateConfigStorage();
+        native.createDirectory(storage.path);
+        native.createFile(lock.path);
+      } else {
+        storage.createSync(recursive: true);
+        expect(Process.runSync('chmod', ['0700', storage.path]).exitCode, 0);
+        lock.createSync();
+      }
       final script = File(p.join(root.path, 'hold_lock.dart'))
         ..writeAsStringSync('''
 import 'dart:io';
@@ -251,7 +263,7 @@ Future<void> main(List<String> arguments) async {
         reason: await stderr,
       );
     });
-  }, skip: !(Platform.isLinux || Platform.isMacOS));
+  }, skip: !ConfigEditWriter.isSupported);
 }
 
 String _permissions(String path) {

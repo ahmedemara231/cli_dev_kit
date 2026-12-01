@@ -1464,7 +1464,7 @@ final class DevKitCli {
       return _Result.error(
         5,
         'unavailable',
-        'Configuration replacement is supported on Linux and macOS.',
+        'Configuration replacement is supported on Linux, macOS and Windows.',
         evidence,
       );
     }

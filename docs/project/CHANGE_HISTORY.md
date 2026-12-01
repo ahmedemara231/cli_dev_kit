@@ -126,3 +126,4 @@
 | T-001nc1 | Add native Windows file identity and refusal checks for the upcoming guarded configuration writer. |
 | T-001nc2 | Create and verify individually private Windows recovery files and directories. |
 | T-001nb | Correct macOS staging verification to compare stable directory identity and permission evidence after adding files. |
+| T-001nc3 | Integrate guarded NTFS configuration replacement with native owner, group and DACL verification and private backup recovery. |

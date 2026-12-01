@@ -1,9 +1,11 @@
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
 import 'project.dart';
+import 'windows_file_identity.dart';
 
 typedef _Entry = ({
   int device,
@@ -25,13 +27,14 @@ final class ConfigEditWriteFailure implements Exception {
   String toString() => reason;
 }
 
-/// Replaces an existing configuration using a POSIX atomic rename and backup.
+/// Replaces an existing configuration using a native single-file replacement and backup.
 final class ConfigEditWriter {
   ConfigEditWriter(this.project);
 
   final Project project;
 
-  static bool get isSupported => Platform.isLinux || Platform.isMacOS;
+  static bool get isSupported =>
+      Platform.isLinux || Platform.isMacOS || Platform.isWindows;
 
   static const storagePath = '.devkit/config-edits';
   static const lockPath = '$storagePath/edit.lock';
@@ -58,7 +61,7 @@ final class ConfigEditWriter {
   }) async {
     if (!isSupported) {
       throw const ConfigEditWriteFailure(
-        'Configuration replacement requires Linux or macOS.',
+        'Configuration replacement requires Linux, macOS or Windows.',
       );
     }
     final original = _boundedCopy(originalBytes);
@@ -66,35 +69,192 @@ final class ConfigEditWriter {
     _checkProtections(recheck());
 
     try {
+      if (Platform.isWindows) {
+        return _replaceOnWindows(original, candidate, recheck);
+      }
       final owner = int.tryParse(_utility('id', ['-u']).trim());
       if (owner == null) throw _unavailable;
       _prepareStorage(owner);
-      final lock = _path(lockPath);
-      if (!_held.add(lock)) throw _busy;
-      RandomAccessFile? handle;
-      try {
-        final entry = _reserve(lockPath, owner).entry;
-        handle = File(lock).openSync(mode: FileMode.append);
-        try {
-          handle.lockSync(FileLock.exclusive);
-        } on FileSystemException {
-          throw _busy;
-        }
+      final entry = _reserve(lockPath, owner).entry;
+      return _withLock(() {
         if (!_sameEntry(entry, _entry(lockPath, _regularType))) throw _unsafe;
         _checkProtections(recheck());
         _ensureIgnore(owner);
         return _publish(original, candidate, owner, recheck);
-      } finally {
-        try {
-          handle?.closeSync();
-        } on FileSystemException {
-          // The OS releases the descriptor lock on close or process exit.
-        } finally {
-          _held.remove(lock);
-        }
-      }
+      });
     } on FileSystemException {
       throw _unavailable;
+    }
+  }
+
+  String _withLock(String Function() publish) {
+    final lock = _path(lockPath);
+    if (!_held.add(lock)) throw _busy;
+    RandomAccessFile? handle;
+    try {
+      handle = File(lock).openSync(mode: FileMode.append);
+      try {
+        handle.lockSync(FileLock.exclusive);
+      } on FileSystemException {
+        throw _busy;
+      }
+      return publish();
+    } finally {
+      try {
+        handle?.closeSync();
+      } on FileSystemException {
+        // The OS releases the descriptor lock on close or process exit.
+      } finally {
+        _held.remove(lock);
+      }
+    }
+  }
+
+  String _replaceOnWindows(
+    List<int> original,
+    List<int> candidate,
+    List<String> Function() recheck,
+  ) {
+    final target = _path(configurationFile);
+    final baselinePermissions = readWindowsConfigPermissions(target);
+    final storage = WindowsPrivateConfigStorage();
+    final state = _path('.devkit');
+    Directory(state).createSync();
+    final stateId = readWindowsFileIdentity(state, isDirectory: true);
+    final privatePath = _path(storagePath);
+    if (_type(privatePath) == FileSystemEntityType.notFound) {
+      try {
+        storage.createDirectory(privatePath);
+      } on FileSystemException {
+        // Another writer may have created the directory first.
+        if (_type(privatePath) != FileSystemEntityType.directory) rethrow;
+      }
+    }
+    final storageId = storage.verify(privatePath, isDirectory: true);
+    final (entry: lockId, created: _) = _reserveWindows(lockPath, storage);
+    return _withLock(() {
+      if (storage.verify(_path(lockPath), isDirectory: false) != lockId) {
+        throw _unsafe;
+      }
+      _checkProtections(recheck());
+      final (entry: ignoreId, created: created) = _reserveWindows(
+        _ignorePath,
+        storage,
+      );
+      if (created) _write(_ignorePath, _ignoreBytes);
+      _verifyBytes(_ignorePath, _ignoreBytes);
+      if (storage.verify(_path(_ignorePath), isDirectory: false) != ignoreId) {
+        throw _unsafe;
+      }
+
+      final active = readWindowsFileIdentity(target, isDirectory: false);
+      if (active.volume != storageId.volume) throw _unsafe;
+      _verifyBytes(configurationFile, original);
+      final generator = Random.secure();
+      final suffix = List.generate(
+        16,
+        (_) => generator.nextInt(256).toRadixString(16).padLeft(2, '0'),
+      ).join();
+      final operation = '$storagePath/edit-$suffix';
+      final operationPath = _path(operation);
+      storage.createDirectory(operationPath);
+      final operationId = storage.verify(operationPath, isDirectory: true);
+      final backup = '$operation/backup.yaml';
+      final staged = '$operation/replacement.yaml';
+      WindowsFileIdentity? backupId;
+      WindowsFileIdentity? stagedId;
+      var attempted = false;
+      try {
+        storage.createFile(_path(backup));
+        backupId = storage.verify(_path(backup), isDirectory: false);
+        _write(backup, original);
+        storage.createFile(_path(staged));
+        stagedId = storage.verify(_path(staged), isDirectory: false);
+        _write(staged, candidate);
+        _checkProtections(recheck());
+        if (readWindowsFileIdentity(state, isDirectory: true) != stateId ||
+            storage.verify(privatePath, isDirectory: true) != storageId ||
+            storage.verify(operationPath, isDirectory: true) != operationId ||
+            storage.verify(_path(lockPath), isDirectory: false) != lockId ||
+            readWindowsFileIdentity(target, isDirectory: false) != active ||
+            readWindowsConfigPermissions(target) != baselinePermissions ||
+            readWindowsConfigPermissions(_path(staged)).ownerAndGroup !=
+                baselinePermissions.ownerAndGroup) {
+          throw _unsafe;
+        }
+        _verifyBytes(configurationFile, original);
+        _verifyBytes(backup, original);
+        _verifyBytes(staged, candidate);
+        if (storage.verify(_path(backup), isDirectory: false) != backupId ||
+            storage.verify(_path(staged), isDirectory: false) != stagedId ||
+            stagedId.volume != active.volume) {
+          throw _unsafe;
+        }
+
+        attempted = true;
+        replaceWindowsConfigFile(target, _path(staged));
+        _verifyBytes(configurationFile, candidate);
+        if (readWindowsFileIdentity(target, isDirectory: false) != stagedId ||
+            readWindowsConfigPermissions(target) != baselinePermissions) {
+          throw _unsafe;
+        }
+        return backup;
+      } on ConfigEditWriteFailure catch (error) {
+        if (!attempted) rethrow;
+        throw ConfigEditWriteFailure(error.reason, backupPath: backup);
+      } on FileSystemException {
+        throw ConfigEditWriteFailure(
+          _unavailable.reason,
+          backupPath: attempted ? backup : null,
+        );
+      } finally {
+        try {
+          if (storage.verify(operationPath, isDirectory: true) == operationId) {
+            _removeWindowsOwned(staged, stagedId, storage);
+            if (!attempted) {
+              _removeWindowsOwned(backup, backupId, storage);
+              Directory(operationPath).deleteSync();
+            }
+          }
+        } on FileSystemException {
+          // Retain anything whose ownership or ACL cannot be established.
+        }
+      }
+    });
+  }
+
+  ({WindowsFileIdentity entry, bool created}) _reserveWindows(
+    String relative,
+    WindowsPrivateConfigStorage storage,
+  ) {
+    final path = _path(relative);
+    var created = false;
+    if (_type(path) == FileSystemEntityType.notFound) {
+      try {
+        storage.createFile(path);
+        created = true;
+      } on FileSystemException {
+        if (_type(path) != FileSystemEntityType.file) rethrow;
+      }
+    }
+    return (entry: storage.verify(path, isDirectory: false), created: created);
+  }
+
+  void _removeWindowsOwned(
+    String relative,
+    WindowsFileIdentity? entry,
+    WindowsPrivateConfigStorage storage,
+  ) {
+    if (entry == null) return;
+    try {
+      final path = _path(relative);
+      if (storage.verify(path, isDirectory: false) == entry) {
+        File(path).deleteSync();
+      }
+    } on FileSystemException {
+      // Never delete an entry whose identity or privacy is uncertain.
+    } on ConfigEditWriteFailure {
+      // The entry no longer resolves within its expected scope.
     }
   }
 
@@ -260,6 +420,11 @@ final class ConfigEditWriter {
 
   void _verify(String relative, List<int> expected, _Entry entry) {
     if (_entry(relative, _regularType) != entry) throw _unsafe;
+    _verifyBytes(relative, expected);
+    if (_entry(relative, _regularType) != entry) throw _unsafe;
+  }
+
+  void _verifyBytes(String relative, List<int> expected) {
     final input = File(_path(relative)).openSync();
     try {
       if (input.lengthSync() != expected.length) throw _unavailable;
@@ -275,7 +440,6 @@ final class ConfigEditWriter {
     } finally {
       input.closeSync();
     }
-    if (_entry(relative, _regularType) != entry) throw _unsafe;
   }
 
   static void _checkProtections(List<String> protected) {

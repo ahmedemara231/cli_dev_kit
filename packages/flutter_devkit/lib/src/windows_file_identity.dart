@@ -21,6 +21,63 @@ WindowsFileIdentity readWindowsFileIdentity(
   });
 }
 
+typedef WindowsConfigPermissions = ({String ownerAndGroup, String acl});
+
+/// Requires an NTFS file and captures the owner, group and discretionary ACL.
+WindowsConfigPermissions readWindowsConfigPermissions(String path) {
+  return _withExistingEntry(path, false, _readAttributes | _readControl, (
+    handle,
+    arena,
+  ) {
+    _readIdentity(handle, arena, false);
+    final fileSystem = arena<Uint16>(32).cast<Utf16>();
+    if (_volumeInformation(
+              handle,
+              nullptr,
+              0,
+              nullptr,
+              nullptr,
+              nullptr,
+              fileSystem,
+              32,
+            ) ==
+            0 ||
+        fileSystem.toDartString() != 'NTFS') {
+      throw _unavailable;
+    }
+    final descriptor = _readSecurity(handle, arena, _ownerGroupAndDacl);
+    try {
+      return (
+        ownerAndGroup: _descriptorString(descriptor, arena, _ownerAndGroup),
+        acl: _descriptorString(descriptor, arena, _dacl),
+      );
+    } finally {
+      _localFree(descriptor);
+    }
+  });
+}
+
+/// Publishes using the native replacement which merges target permissions.
+/// Callers must retain an independent verified backup before calling.
+void replaceWindowsConfigFile(String target, String staged) {
+  if (!Platform.isWindows) {
+    throw UnsupportedError('Native Windows replacement requires Windows.');
+  }
+  using((arena) {
+    if (_replaceFile(
+          target.toNativeUtf16(allocator: arena),
+          staged.toNativeUtf16(allocator: arena),
+          nullptr,
+          0, // Strict ACL and metadata merge.
+          nullptr,
+          nullptr,
+        ) ==
+        0) {
+      throw _unavailable;
+    }
+  });
+}
+
 /// Creates and verifies recovery entries with an owner-only, protected DACL.
 ///
 /// Create directories and files individually so file privacy is independent of
@@ -62,26 +119,14 @@ final class WindowsPrivateConfigStorage {
       _readAttributes | _readControl,
       (handle, arena) {
         final identity = _readIdentity(handle, arena, isDirectory);
-        final security = arena<Pointer<Void>>();
-        if (_getSecurityInfo(
-              handle,
-              _fileObject,
-              _ownerAndDacl,
-              nullptr,
-              nullptr,
-              nullptr,
-              nullptr,
-              security,
-            ) !=
-            0) {
-          throw _unavailable;
-        }
+        final security = _readSecurity(handle, arena, _ownerAndDacl);
         try {
-          final actual = _descriptorString(security.value, arena);
+          final actual = _descriptorString(security, arena, _ownerAndDacl);
           _withPrivateAttributes((attributes, innerArena) {
             final expected = _descriptorString(
               attributes.ref.descriptor,
               innerArena,
+              _ownerAndDacl,
             );
             // The filesystem can mark a protected DACL auto-inherited
             // even though its explicit ACE is unchanged.
@@ -91,7 +136,7 @@ final class WindowsPrivateConfigStorage {
           });
           return identity;
         } finally {
-          _localFree(security.value);
+          _localFree(security);
         }
       },
     );
@@ -211,9 +256,27 @@ String _currentUserSid() {
   });
 }
 
-String _descriptorString(Pointer<Void> descriptor, Arena arena) {
+Pointer<Void> _readSecurity(Pointer<Void> handle, Arena arena, int flags) {
+  final descriptor = arena<Pointer<Void>>();
+  if (_getSecurityInfo(
+        handle,
+        _fileObject,
+        flags,
+        nullptr,
+        nullptr,
+        nullptr,
+        nullptr,
+        descriptor,
+      ) !=
+      0) {
+    throw _unavailable;
+  }
+  return descriptor.value;
+}
+
+String _descriptorString(Pointer<Void> descriptor, Arena arena, int flags) {
   final output = arena<Pointer<Utf16>>();
-  if (_formatDescriptor(descriptor, 1, _ownerAndDacl, output, nullptr) == 0) {
+  if (_formatDescriptor(descriptor, 1, flags, output, nullptr) == 0) {
     throw _unavailable;
   }
   try {
@@ -231,7 +294,10 @@ const _readControl = 0x00020000;
 const _tokenQuery = 0x0008;
 const _tokenUser = 1;
 const _fileObject = 1;
+const _dacl = 0x4;
 const _ownerAndDacl = 0x5;
+const _ownerAndGroup = 0x3;
+const _ownerGroupAndDacl = 0x7;
 const _createNew = 1;
 const _normalAttribute = 0x80;
 
@@ -247,6 +313,50 @@ const _reparsePointAttribute = 0x400;
 
 final _kernel32 = DynamicLibrary.open('kernel32.dll');
 final _advapi32 = DynamicLibrary.open('advapi32.dll');
+
+final _volumeInformation = _kernel32
+    .lookupFunction<
+      Int32 Function(
+        Pointer<Void>,
+        Pointer<Utf16>,
+        Uint32,
+        Pointer<Uint32>,
+        Pointer<Uint32>,
+        Pointer<Uint32>,
+        Pointer<Utf16>,
+        Uint32,
+      ),
+      int Function(
+        Pointer<Void>,
+        Pointer<Utf16>,
+        int,
+        Pointer<Uint32>,
+        Pointer<Uint32>,
+        Pointer<Uint32>,
+        Pointer<Utf16>,
+        int,
+      )
+    >('GetVolumeInformationByHandleW');
+
+final _replaceFile = _kernel32
+    .lookupFunction<
+      Int32 Function(
+        Pointer<Utf16>,
+        Pointer<Utf16>,
+        Pointer<Utf16>,
+        Uint32,
+        Pointer<Void>,
+        Pointer<Void>,
+      ),
+      int Function(
+        Pointer<Utf16>,
+        Pointer<Utf16>,
+        Pointer<Utf16>,
+        int,
+        Pointer<Void>,
+        Pointer<Void>,
+      )
+    >('ReplaceFileW');
 
 final _createDirectory = _kernel32
     .lookupFunction<

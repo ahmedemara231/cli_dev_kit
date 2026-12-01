@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_devkit/src/config_edit_writer.dart';
+import 'package:flutter_devkit/src/windows_file_identity.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_devkit/src/cli.dart';
 import 'package:path/path.dart' as p;
@@ -145,7 +147,7 @@ protected_paths: [DevKit.YAML]
   });
 
   test(
-    'applies exact reviewed bytes with a backup and preserves POSIX mode',
+    'applies exact reviewed bytes and retains native permissions and recovery',
     () async {
       const baseline = '$minimal# synthetic_original_comment\n';
       const replacement =
@@ -153,8 +155,20 @@ protected_paths: [DevKit.YAML]
           '# synthetic_replacement_comment with café\r\n';
       final active = write(activePath, baseline);
       final candidate = write(candidatePath, replacement);
-      final chmod = await Process.run('chmod', ['0600', active.path]);
-      expect(chmod.exitCode, 0, reason: chmod.stderr as String);
+      WindowsConfigPermissions? windowsPermissions;
+      if (Platform.isWindows) {
+        final grant = Process.runSync('icacls.exe', [
+          active.path,
+          '/grant',
+          '*S-1-1-0:(R)',
+        ]);
+        expect(grant.exitCode, 0, reason: '${grant.stdout}${grant.stderr}');
+        windowsPermissions = readWindowsConfigPermissions(active.path);
+        expect(windowsPermissions.acl, contains(';;;WD)'));
+      } else {
+        final chmod = await Process.run('chmod', ['0600', active.path]);
+        expect(chmod.exitCode, 0, reason: chmod.stderr as String);
+      }
       final review = (await edit(candidatePath))['data'] as Map;
 
       final report = await apply(candidatePath, review);
@@ -174,13 +188,25 @@ protected_paths: [DevKit.YAML]
       expect(candidate.readAsBytesSync(), utf8.encode(replacement));
       final previous = File(p.joinAll([root.path, ...backup.split('/')]));
       expect(previous.readAsBytesSync(), utf8.encode(baseline));
-      expect(active.statSync().mode & 0x1ff, 0x180);
-      expect(previous.statSync().mode & 0x1ff, 0x180);
+      if (Platform.isWindows) {
+        expect(readWindowsConfigPermissions(active.path), windowsPermissions);
+        final identity = WindowsPrivateConfigStorage().verify(
+          previous.path,
+          isDirectory: false,
+        );
+        expect(
+          identity.volume,
+          readWindowsFileIdentity(active.path, isDirectory: false).volume,
+        );
+      } else {
+        expect(active.statSync().mode & 0x1ff, 0x180);
+        expect(previous.statSync().mode & 0x1ff, 0x180);
+      }
       final output = jsonEncode(report);
       expect(output, isNot(contains('synthetic_original_comment')));
       expect(output, isNot(contains('synthetic_replacement_comment')));
     },
-    skip: !(Platform.isLinux || Platform.isMacOS),
+    skip: !ConfigEditWriter.isSupported,
   );
 
   test('identical reviewed bytes need no backup or platform writer', () async {

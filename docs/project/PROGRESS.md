@@ -8,7 +8,7 @@ Phase 0 is captured by T-000. The existing package contains CLI and configuratio
 | Not started | 38 |
 | Verified complete | 0 |
 
-Capability completion is **0/88 (0%)**. T-001na verified reviewed configuration replacement on Linux in phase 1. T-001nb implements the macOS writer and awaits native verification. Windows replacement remains queued. Phase 4 workspace and indirect analyzer input work remains open. Unfinished earlier phases remain open. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified later slices.
+Capability completion is **0/88 (0%)**. T-001na verified reviewed configuration replacement on Linux in phase 1. T-001nb and T-001nc3 implement macOS and Windows replacement, with native verification pending. Phase 4 workspace and indirect analyzer input work remains open. Unfinished earlier phases remain open. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified later slices.
 
 | Requirement status | Registry entries |
 | --- | ---: |
@@ -23,7 +23,7 @@ Capability completion is **0/88 (0%)**. T-001na verified reviewed configuration 
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 121 actionable slices. Of these, 117 are completed within their documented scope, three are active pending native verification and one is queued. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 121 actionable slices. Of these, 117 are completed within their documented scope, four are active pending native verification. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -262,3 +262,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-001nc1.** Windows file identity is captured from a no-follow Win32 handle. The primitive distinguishes file and directory entries, rejects reparse points and hard-linked files, and reports the volume and file index. The Windows tests await native CI. Windows CLI apply remains unavailable until T-001nc3.
 
 **T-001nc2.** Windows recovery entries have a native creation path with an explicit protected current-user-only DACL. Verification examines the owner and DACL through a no-follow handle. Native recovery privacy tests are pending.
+
+**T-001nc3.** Windows CLI apply uses strict native NTFS replacement, rechecks the exact reviewed bytes and permissions under an OS lock, and retains a separately private original backup. Linux analysis and scoped regressions passed. Native Windows permission, interruption and recovery evidence is pending.

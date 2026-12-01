@@ -241,7 +241,7 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-001nc2 | T-001nc | Create Windows recovery directories and files with a protected current-user-only DACL at creation. Verify the actual DACL from a no-follow handle and reject widened permissions. | Native CI pending |
 
-| T-001nc3 | T-001nc1, T-001nc2 | Integrate the Windows CLI writer, permission-preserving publication, exact review and OS locking. Verify security, interruption, contention and recovery on Windows. | Queued |
+| T-001nc3 | T-001nc1, T-001nc2 | Integrate the Windows CLI writer, permission-preserving publication, exact review and OS locking. Verify security, interruption, contention and recovery on Windows. | Native CI pending |
 
 | T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
 | T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |
