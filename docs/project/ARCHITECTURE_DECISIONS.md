@@ -112,3 +112,9 @@ analysis and require complete matching resolved membership. Historical
 inspection preserves the reference. Planning checks it when available.
 Ignored analyzer inputs and transient changes between observations need
 separate evidence.
+
+A saved graph can serve as the next resolved base after compatibility
+verification. The next graph stores the immediate predecessor as a typed
+`resolved_refresh` reference with its exact ID, digest and target revision.
+Historical inspection reads one normalized record. Compatibility checks
+its own referenced source refresh without needing the entire graph ancestry.

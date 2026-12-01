@@ -31,18 +31,21 @@ void main() {
     String? head,
     List<_Row>? units,
     List<String> selected = const [source],
+    _Row? graphSnapshot,
   }) => {
     'status': 'available',
     'mode': 'resolved_graph_preview',
     'plan': {
       'refresh': {'id': 'refresh', 'schema_version': 1, 'sha256': digest},
       'base_snapshot': {'id': 'base', 'sha256': digest, 'head': baseline},
-      'graph_snapshot': {
-        'id': 'base_graph',
-        'schema_version': 2,
-        'sha256': digest,
-        'git': {'status': 'clean', 'head': baseline},
-      },
+      'graph_snapshot':
+          graphSnapshot ??
+          {
+            'id': 'base_graph',
+            'schema_version': 2,
+            'sha256': digest,
+            'git': {'status': 'clean', 'head': baseline},
+          },
       'head': head ?? '2' * 40,
       'roots': ['lib/core'],
       'removed_paths': <String>[],
@@ -52,6 +55,14 @@ void main() {
       'library_units': units ?? [unit(library)],
       'graph': {'conditional_directives': <_Row>[]},
     },
+  };
+
+  _Row predecessor() => {
+    'id': 'prior_refresh',
+    'schema_version': 1,
+    'sha256': digest,
+    'kind': 'resolved_refresh',
+    'head': baseline,
   };
 
   setUp(() {
@@ -130,10 +141,73 @@ void main() {
     expect(differences['missing_paths'], [absent]);
     expect(differences['unexpected_paths'], [unexpected]);
     expect(differences['changed_paths'], [source]);
+    final withUnits = snapshots.compareBaseline(
+      'saved',
+      'candidate',
+      includeLibraryUnits: true,
+    );
+    expect(
+      withUnits.remove('library_units'),
+      unorderedEquals((report['proposal'] as Map)['library_units'] as List),
+    );
+    expect(withUnits, inspected);
     expect(
       snapshots.compareBaseline('saved', 'missing')['baseline_comparison'],
       containsPair('blocked_reasons', ['candidate_baseline_unavailable']),
     );
+  });
+
+  test('reads a derived graph reference without following its predecessor', () {
+    final reference = predecessor();
+    final entry = snapshots
+        .create('next', preview(graphSnapshot: reference))
+        .entries
+        .single;
+    File(project.resolve(entry.key))
+      ..createSync(recursive: true)
+      ..writeAsStringSync(entry.value);
+
+    final report = snapshots.inspect('next', includeLibraryUnits: true);
+    expect(report['graph_snapshot'], reference);
+    expect(report.remove('library_units'), [unit(library)]);
+    expect(report, snapshots.inspect('next'));
+  });
+
+  test('rejects malformed saved graph predecessor descriptors', () {
+    final reference = predecessor();
+    final invalid = isA<FormatException>().having(
+      (error) => error.message,
+      'message',
+      'Invalid or unavailable resolved graph snapshot.',
+    );
+    for (final descriptor in [
+      {...reference, 'schema_version': 1.0},
+      {...reference, 'kind': 'unknown_source'},
+      {
+        ...reference,
+        'git': {'status': 'clean', 'head': baseline},
+      },
+      {...reference, 'id': '../private'},
+      {...reference, 'id': 'con'},
+      {...reference, 'sha256': 'A' * 64},
+      {...reference, 'head': '2' * 40},
+      {...reference, 'head': 'f' * 39},
+    ]) {
+      expect(
+        () => snapshots.create('next', preview(graphSnapshot: descriptor)),
+        throwsA(invalid),
+      );
+    }
+    final entry = snapshots
+        .create('next', preview(graphSnapshot: reference))
+        .entries
+        .single;
+    final stored = jsonDecode(entry.value) as Map;
+    (stored['graph_snapshot'] as Map).remove('head');
+    File(project.resolve(entry.key))
+      ..createSync(recursive: true)
+      ..writeAsStringSync(jsonEncode(stored));
+    expect(() => snapshots.inspect('next'), throwsA(invalid));
   });
 
   test('prepares exact graph bytes and normalizes recorded identities', () {

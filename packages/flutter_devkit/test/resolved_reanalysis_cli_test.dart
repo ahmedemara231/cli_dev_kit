@@ -480,7 +480,7 @@ class State { int count = 0; }
       barrelFile.writeAsStringSync(barrelText);
       retiredFile.deleteSync();
       stateFile.writeAsStringSync(
-        revised.replaceFirst('count = 0', 'count = 1'),
+        revised.replaceFirst("'dart:typed_data'", "'dart:async'"),
       );
       git(['add', '--', state]);
       git(['commit', '-qm', 'Update state from the resolved refresh baseline']);
@@ -528,6 +528,57 @@ class State { int count = 0; }
       expect(chained['affected_libraries'], [node(state)]);
       expect(chained['direct_dependents'], [node(barrel)]);
       expect(chained['transitive_dependents'], [node(screen)]);
+      expect(registryEntries(), beforePlanning);
+
+      config.writeAsStringSync(baseConfig);
+      const chainedReanalysis = [
+        'index',
+        'reanalyze',
+        'later',
+        '--resolved-base',
+        'merged',
+      ];
+      const chainedPath = '$resolvedRegistry/chained.json';
+      final fullThirdGraph = await cli(['core', 'graph']);
+      expect(fullThirdGraph, isNot(equals(rebuilt)));
+      final chainedPreview = await cli([
+        ...chainedReanalysis,
+        '--preview-graph',
+      ]);
+      expect(chainedPreview['status'], 'available');
+      expect(chainedPreview['plan'], chained);
+      expect(chainedPreview['selected_paths'], selected);
+      final chainedProposal = chainedPreview['proposal'] as Map;
+      expect(chainedProposal['graph'], fullThirdGraph);
+      expect(chainedProposal['unit_evidence'], proposal['unit_evidence']);
+      expect(registryEntries(), beforePlanning);
+
+      final chainedSave = await cli([
+        ...chainedReanalysis,
+        '--snapshot',
+        'chained',
+      ]);
+      final chainedBytes = file(chainedPath).readAsBytesSync();
+      final chainedDigest = sha256.convert(chainedBytes).toString();
+      records[chainedPath] = chainedBytes;
+      expect(chainedSave['files'], [chainedPath]);
+      expect(chainedSave['sha256'], {chainedPath: chainedDigest});
+      expect(chainedSave['proposal'], chainedProposal);
+      final savedChain = await cli([
+        'index',
+        'inspect-resolved-refresh',
+        'chained',
+      ]);
+      final chainSnapshot = savedChain['snapshot'] as Map;
+      expect(chainSnapshot['id'], 'chained');
+      expect(chainSnapshot['sha256'], chainedDigest);
+      expect(savedChain['graph_snapshot'], chained['graph_snapshot']);
+      expect(savedChain['base_snapshot'], chained['base_snapshot']);
+      expect(savedChain['head'], third);
+      expect(savedChain['graph'], fullThirdGraph);
+      expect(savedChain['unit_evidence'], chainedProposal['unit_evidence']);
+      expect(file(mergedPath).readAsBytesSync(), mergedBytes);
+      final beforeRefusal = registryEntries();
 
       refreshFile.writeAsBytesSync([...refreshBytes, 10]);
       try {
@@ -549,12 +600,27 @@ class State { int count = 0; }
         ]) {
           expect(blocked, isNot(contains(field)));
         }
+        final blockedChainedSave = await cli([
+          ...chainedReanalysis,
+          '--snapshot',
+          'blocked_chained',
+        ], exitCode: 4);
+        expect(blockedChainedSave, isNot(contains('proposal')));
+        final blockedChainedPlan = blockedChainedSave['plan'] as Map;
+        expect(
+          blockedChainedPlan['blocked_reasons'],
+          contains('resolved_base_incompatible'),
+        );
+        expect(
+          file('$resolvedRegistry/blocked_chained.json').existsSync(),
+          isFalse,
+        );
       } finally {
         refreshFile.writeAsBytesSync(refreshBytes);
       }
       expect(git(['rev-parse', 'HEAD']), third);
       expect(git(['status', '--porcelain']), isEmpty);
-      expect(registryEntries(), beforePlanning);
+      expect(registryEntries(), beforeRefusal);
       for (final entry in records.entries) {
         expect(file(entry.key).readAsBytesSync(), entry.value);
       }

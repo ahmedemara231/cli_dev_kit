@@ -54,7 +54,7 @@ final class ResolvedGraphSnapshots {
     return {path: contents};
   }
 
-  Map<String, Object?> inspect(String id) {
+  Map<String, Object?> inspect(String id, {bool includeLibraryUnits = false}) {
     final result = readSnapshotRecord(project, _path(id), _decode, _invalid);
     final record = result.record;
     final units = _rows(record['library_units']);
@@ -73,6 +73,7 @@ final class ResolvedGraphSnapshots {
       },
       for (final field in _provenanceFields) field: record[field],
       'graph': graph,
+      if (includeLibraryUnits) 'library_units': units,
       'unit_evidence': [
         for (final row in units)
           {
@@ -85,8 +86,12 @@ final class ResolvedGraphSnapshots {
   }
 
   /// Checks a saved graph against a candidate baseline for another refresh.
-  Map<String, Object?> compareBaseline(String id, String baselineId) {
-    final recorded = inspect(id);
+  Map<String, Object?> compareBaseline(
+    String id,
+    String baselineId, {
+    bool includeLibraryUnits = false,
+  }) {
+    final recorded = inspect(id, includeLibraryUnits: includeLibraryUnits);
     final reference = _row(recorded['refresh']);
     final snapshots = SourceSnapshots(project);
     final refresh = _readEvidence(
@@ -228,41 +233,18 @@ final class ResolvedGraphSnapshots {
       throw _invalid;
     }
     final refresh = _row(record['refresh'], {'id', 'schema_version', 'sha256'});
-    final graph = _row(record['graph_snapshot']);
-    final hasBinding = graph.containsKey('source_baseline');
-    _row(graph, {
-      'id',
-      'schema_version',
-      'sha256',
-      'git',
-      if (hasBinding) 'source_baseline',
-    });
     final refreshId = _referenceId(refresh);
-    final graphId = _referenceId(graph, allowDigestId: true);
-    if (refresh['schema_version'] is! int ||
-        refresh['schema_version'] != 1 ||
-        graph['schema_version'] is! int ||
-        graph['schema_version'] != 2) {
+    if (refresh['schema_version'] is! int || refresh['schema_version'] != 1) {
       throw _invalid;
     }
-    final git = validateGitProvenance(graph['git'], _invalid);
-    final base = validateSourceBaselineReference(
-      record['base_snapshot'],
-      git: git,
-      invalid: _invalid,
-    );
-    final binding = hasBinding
-        ? validateSourceBaselineReference(
-            graph['source_baseline'],
-            git: git,
-            invalid: _invalid,
-          )
-        : null;
-    if (binding != null &&
-        binding.entries.any((entry) => entry.value != base[entry.key])) {
-      throw _invalid;
-    }
-    final baseHead = base['head'] as String;
+    final rawBase = _row(record['base_snapshot'], {'id', 'sha256', 'head'});
+    final baseHead = _head(rawBase['head']);
+    final base = {
+      'id': _referenceId(rawBase),
+      'sha256': rawBase['sha256'],
+      'head': baseHead,
+    };
+    final graph = _graphReference(record['graph_snapshot'], base);
     final head = _head(record['head']);
     if (baseHead.length != head.length) throw _invalid;
 
@@ -292,19 +274,65 @@ final class ResolvedGraphSnapshots {
         'sha256': refresh['sha256'],
       },
       'base_snapshot': base,
-      'graph_snapshot': {
-        'id': graphId,
-        'schema_version': 2,
-        'sha256': graph['sha256'],
-        'git': git,
-        if (binding != null) 'source_baseline': binding,
-      },
+      'graph_snapshot': graph,
       'head': head,
       'roots': roots,
       'selected_paths': selected,
       'removed_paths': removed,
       'library_units': units,
       'conditional_directives': directives,
+    };
+  }
+
+  static _Row _graphReference(Object? value, _Row base) {
+    final graph = _row(value);
+    final version = graph['schema_version'];
+    if (version is! int) throw _invalid;
+    if (version == 1) {
+      _row(graph, {'id', 'sha256', 'schema_version', 'kind', 'head'});
+      final id = _referenceId(graph);
+      _path(id);
+      final head = _head(graph['head']);
+      if (graph['kind'] != 'resolved_refresh' || head != base['head']) {
+        throw _invalid;
+      }
+      return {
+        'id': id,
+        'schema_version': 1,
+        'sha256': graph['sha256'],
+        'kind': 'resolved_refresh',
+        'head': head,
+      };
+    }
+    if (version != 2) throw _invalid;
+    final hasBinding = graph.containsKey('source_baseline');
+    _row(graph, {
+      'id',
+      'schema_version',
+      'sha256',
+      'git',
+      if (hasBinding) 'source_baseline',
+    });
+    final id = _referenceId(graph, allowDigestId: true);
+    final git = validateGitProvenance(graph['git'], _invalid);
+    if (git['status'] != 'clean' || git['head'] != base['head']) throw _invalid;
+    final binding = hasBinding
+        ? validateSourceBaselineReference(
+            graph['source_baseline'],
+            git: git,
+            invalid: _invalid,
+          )
+        : null;
+    if (binding != null &&
+        binding.entries.any((entry) => entry.value != base[entry.key])) {
+      throw _invalid;
+    }
+    return {
+      'id': id,
+      'schema_version': 2,
+      'sha256': graph['sha256'],
+      'git': git,
+      if (binding != null) 'source_baseline': binding,
     };
   }
 

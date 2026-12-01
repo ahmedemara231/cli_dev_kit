@@ -108,7 +108,7 @@ Commands
                                            Fingerprint Dart sources and compare saved baselines
   index plan-resolved-refresh REFRESH_ID GRAPH_ID | REFRESH_ID --resolved-base ID
                                            Plan scoped reanalysis from saved evidence
-  index reanalyze REFRESH_ID GRAPH_ID [--preview-graph | --snapshot ID]
+  index reanalyze REFRESH_ID (GRAPH_ID | --resolved-base ID) [--preview-graph | --snapshot ID]
                                            Analyze affected sources and preview or save their graph
   index inspect-resolved-refresh ID [--check-baseline BASE]
                                            Read a saved graph and optionally check baseline compatibility
@@ -359,6 +359,11 @@ final class DevKitCli {
                 command.length == 6 &&
                 command[1] == 'reanalyze' &&
                 command[4] == '--snapshot' ||
+            verb == 'index' &&
+                command.length == 7 &&
+                command[1] == 'reanalyze' &&
+                command[3] == '--resolved-base' &&
+                command[5] == '--snapshot' ||
             verb == 'profile' &&
                 command.length > 1 &&
                 command[1] == 'import')) {
@@ -954,17 +959,41 @@ final class DevKitCli {
           partialMessage:
               'The saved graph and candidate baseline need matching evidence.',
         );
-      case ['reanalyze', final refresh, final graph, '--snapshot', final id]:
-        return _saveResolvedRefresh(project, refresh, graph, id, dryRun);
+      case ['reanalyze', final refresh, final graph, '--snapshot', final id] ||
+          [
+            'reanalyze',
+            final refresh,
+            '--resolved-base',
+            final graph,
+            '--snapshot',
+            final id,
+          ]:
+        return _saveResolvedRefresh(
+          project,
+          refresh,
+          graph,
+          id,
+          dryRun,
+          useResolvedBase: arguments.length == 6,
+        );
       case ['reanalyze', final refresh, final graph] ||
-          ['reanalyze', final refresh, final graph, '--preview-graph']:
+          ['reanalyze', final refresh, final graph, '--preview-graph'] ||
+          ['reanalyze', final refresh, '--resolved-base', final graph] ||
+          [
+            'reanalyze',
+            final refresh,
+            '--resolved-base',
+            final graph,
+            '--preview-graph',
+          ]:
         return _indexResult(
           await ResolvedRefreshPlan.reanalyze(
             project,
             refresh,
             graph,
             () => _effectiveConfig(project),
-            previewGraph: arguments.length == 4,
+            previewGraph: arguments.last == '--preview-graph',
+            useResolvedBase: arguments[2] == '--resolved-base',
           ),
           partialMessage: 'Some scoped reanalysis evidence is unavailable.',
         );
@@ -1045,7 +1074,7 @@ final class DevKitCli {
         );
       default:
         throw const FormatException(
-          'Usage: devkit index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed] | --rebuild [--snapshot ID [--source-baseline BASE]] | refresh BASE [--snapshot ID] | inspect-refresh ID | plan-resolved-refresh REFRESH_ID (GRAPH_ID | --resolved-base ID) | reanalyze REFRESH_ID GRAPH_ID [--preview-graph | --snapshot ID] | inspect-resolved-refresh ID [--check-baseline BASE]',
+          'Usage: devkit index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed] | --rebuild [--snapshot ID [--source-baseline BASE]] | refresh BASE [--snapshot ID] | inspect-refresh ID | plan-resolved-refresh REFRESH_ID (GRAPH_ID | --resolved-base ID) | reanalyze REFRESH_ID (GRAPH_ID | --resolved-base ID) [--preview-graph | --snapshot ID] | inspect-resolved-refresh ID [--check-baseline BASE]',
         );
     }
   }
@@ -1055,8 +1084,9 @@ final class DevKitCli {
     String refresh,
     String graph,
     String id,
-    bool dryRun,
-  ) async {
+    bool dryRun, {
+    bool useResolvedBase = false,
+  }) async {
     final preview = await ResolvedRefreshPlan.reanalyze(
       project,
       refresh,
@@ -1064,6 +1094,7 @@ final class DevKitCli {
       () => _effectiveConfig(project),
       previewGraph: true,
       includeUnits: true,
+      useResolvedBase: useResolvedBase,
     );
     if (preview['status'] != 'available') {
       return _indexResult(

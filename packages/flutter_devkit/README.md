@@ -102,6 +102,8 @@ Add `--check-baseline BASE` to check whether a recorded source baseline
 matches the graph’s captured source refresh for a subsequent cycle.
 Use `index plan-resolved-refresh REFRESH_ID --resolved-base ID` to plan that
 cycle from the compatible saved graph.
+The same `--resolved-base ID` selector works with `index reanalyze` for
+guarded analysis, preview and save.
 
 Use `index --rebuild --snapshot ID --source-baseline BASE` to link a new
 resolved graph to a complete source baseline at the same clean Git revision.

@@ -107,3 +107,4 @@
 - T-005am binds opt-in graph captures to exact source baselines.
 - T-005an verifies a saved graph against a candidate next source baseline.
 - T-005ao plans a subsequent refresh from a compatible saved incremental graph.
+- T-005ap reanalyzes and records subsequent graph refreshes from a compatible saved graph.

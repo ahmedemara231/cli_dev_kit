@@ -979,6 +979,11 @@ capabilities:
     requirement: Reanalyze and persist a subsequent resolved refresh from an explicitly selected
       compatible saved graph with verifiable immediate provenance.
     specification_section: 25
+    status: verified
+  - id: C13.33
+    requirement: Include bounded newly added Dart sources in eligible incremental graph resolution
+      and guarded persistence while retaining explicit scope and fingerprint evidence.
+    specification_section: 25
     status: not_started
   acceptance_criteria:
   - Incrementally index resolved project entities with staleness, provenance and query support.
@@ -1015,7 +1020,7 @@ capabilities:
   - index inspect-refresh ID
   - index plan-resolved-refresh REFRESH_ID GRAPH_ID
   - index plan-resolved-refresh REFRESH_ID --resolved-base ID
-  - index reanalyze REFRESH_ID GRAPH_ID [--preview-graph | --snapshot ID]
+  - index reanalyze REFRESH_ID (GRAPH_ID | --resolved-base ID) [--preview-graph | --snapshot ID]
   - index inspect-resolved-refresh ID [--check-baseline BASE]
   - inspect project
   - inspect feature NAME_OR_SCOPE/NAME
@@ -1070,7 +1075,8 @@ capabilities:
     - T-005am/Exact source baseline graph binding
     - T-005an/Next source baseline compatibility
     - T-005ao/Plan from a saved incremental graph
-    source_revision: T-005ao
+    - T-005ap/Chained guarded graph refresh
+    source_revision: T-005ap
   limitations:
   - Graph snapshots cover configured resolved units and observed local Git state. Incremental invalidation,
     tooling-input freshness and application-wide project entity queries remain open.
@@ -1082,7 +1088,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Incrementally index resolved project entities with staleness, provenance and query support.
-  next_action: Reanalyze and persist a subsequent refresh from a compatible saved graph.
+  next_action: Resolve newly added scoped Dart files in eligible incremental refreshes.
 - id: C14
   name: Smart Context
   specification_refs:

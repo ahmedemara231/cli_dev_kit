@@ -35,12 +35,14 @@ final class ResolvedRefreshPlan {
     Map<String, dynamic> Function() loadConfig, {
     bool previewGraph = false,
     bool includeUnits = false,
+    bool useResolvedBase = false,
   }) async {
     final evidence = _build(
       project,
       refreshId,
       graphId,
       includeLibraryUnits: previewGraph,
+      useResolvedBase: useResolvedBase,
     );
     final plan = evidence.report;
     final result = <String, Object?>{
@@ -272,8 +274,11 @@ final class ResolvedRefreshPlan {
     final base = sources.inspect(recordedBase['id'] as String);
     final baseSnapshot = base['snapshot'] as _Row;
     final savedGraph = useResolvedBase
-        ? ResolvedGraphSnapshots(project)
-              .compareBaseline(graphId, recordedBase['id'] as String)
+        ? ResolvedGraphSnapshots(project).compareBaseline(
+            graphId,
+            recordedBase['id'] as String,
+            includeLibraryUnits: includeLibraryUnits,
+          )
         : null;
     final baseCompatibility = savedGraph?['baseline_comparison'] as _Row?;
     final comparedBaseline = baseCompatibility?['candidate'] as _Row?;
@@ -282,6 +287,9 @@ final class ResolvedRefreshPlan {
         : {
             ...savedGraph['graph'] as _Row,
             'status': 'available',
+            'conditional_evidence': 'captured',
+            if (includeLibraryUnits)
+              'library_units': savedGraph['library_units'],
             'snapshot': {
               ...savedGraph['snapshot'] as _Row,
               'kind': 'resolved_refresh',
