@@ -104,9 +104,20 @@ void replaceWindowsConfigFile(
                   _permissions(privateSecurity, stageArena).ownerAndGroup !=
                   permissions.ownerAndGroup,
             );
-            if (_readPermissions(handle, stageArena) != permissions) {
+            final observed = _readPermissions(handle, stageArena);
+            if (observed.ownerAndGroup != permissions.ownerAndGroup) {
               throw const WindowsConfigPublishFailure(
-                'Could not reproduce the Windows configuration permissions before replacement.',
+                'Could not reproduce the Windows configuration owner and group before replacement.',
+              );
+            }
+            if (observed.acl != permissions.acl) {
+              final inheritedAcesMatch =
+                  observed.acl.replaceAll('ID;', ';') ==
+                  permissions.acl.replaceAll('ID;', ';');
+              throw WindowsConfigPublishFailure(
+                inheritedAcesMatch
+                    ? 'Windows changed ACE inheritance while staging the configuration.'
+                    : 'Could not reproduce the Windows configuration ACL entries before replacement.',
               );
             }
             publishing();
@@ -165,8 +176,17 @@ WindowsConfigPermissions _readPermissions(Pointer<Void> handle, Arena arena) {
 WindowsConfigPermissions _permissions(Pointer<Void> descriptor, Arena arena) =>
     (
       ownerAndGroup: _descriptorString(descriptor, arena, _ownerAndGroup),
-      acl: _descriptorString(descriptor, arena, _dacl),
+      acl: _accessDacl(_descriptorString(descriptor, arena, _dacl)),
     );
+
+String _accessDacl(String sddl) {
+  final ace = sddl.indexOf('(');
+  if (ace == -1) return sddl;
+  // AR and AI are auto-inheritance bookkeeping on the descriptor. Preserve
+  // protection and the order, inheritance flags and content of every ACE.
+  final prefix = sddl.substring(0, ace).replaceAll(RegExp('AR|AI'), '');
+  return prefix + sddl.substring(ace);
+}
 
 void _applySecurity(
   Pointer<Void> handle,
