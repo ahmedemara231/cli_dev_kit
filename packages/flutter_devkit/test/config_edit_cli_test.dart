@@ -229,7 +229,7 @@ protected_paths: [DevKit.YAML]
     final refused = await apply(candidatePath, review, code: 5);
     expect(refused['status'], contains('unavailable'));
     expect(snapshot(), before);
-  }, skip: Platform.isLinux || Platform.isMacOS);
+  }, skip: ConfigEditWriter.isSupported);
 
   test(
     'requires review evidence before loading files or applying an edit',

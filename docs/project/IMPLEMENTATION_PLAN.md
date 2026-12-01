@@ -237,13 +237,13 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-001na | T-001n, T-001m | Linux apply from exact reviewed digests with a private backup, verified metadata, cooperating lock, same-filesystem rename and real process interruption checks. | Local verified |
 
-| T-001nb | T-001n, T-001na | Reuse exact review, protected scope, lock and recovery. Use BSD metadata operations for mode, owner and group. Refuse ACLs and flags that the writer cannot preserve. Verify native apply, conflict, interruption and recovery in GitHub Actions and preserve Linux behavior. | In progress |
+| T-001nb | T-001n, T-001na | Reuse exact review, protected scope, lock and recovery. Use BSD metadata operations for mode, owner and group. Refuse ACLs and flags that the writer cannot preserve. Verify native apply, conflict, interruption and recovery in GitHub Actions and preserve Linux behavior. | Native verified |
 
 | T-001nc | T-001n, T-001na | Windows reviewed configuration apply. Native permission preservation, private backup, serialization, exact bytes and recovery are verified by the child tasks. | Parent, decomposed |
 
-| T-001nc1 | T-001nc | Capture Windows file identity, volume and link count from a no-follow handle. Refuse reparse points, type mismatches and hard-linked files. Verify identity across a same-volume rename and refusal cases in Windows CI. | Native CI pending |
+| T-001nc1 | T-001nc | Capture Windows file identity, volume and link count from a no-follow handle. Refuse reparse points, type mismatches and hard-linked files. Verify identity across a same-volume rename and refusal cases in Windows CI. | Native verified |
 
-| T-001nc2 | T-001nc | Create Windows recovery directories and files with a protected current-user-only DACL at creation. Verify the actual DACL from a no-follow handle and reject widened permissions. | Native CI pending |
+| T-001nc2 | T-001nc | Create Windows recovery directories and files with a protected current-user-only DACL at creation. Verify the actual DACL from a no-follow handle and reject widened permissions. | Native verified |
 
 | T-001nc3 | T-001nc1, T-001nc2 | Integrate the Windows CLI writer, permission-preserving publication, exact review and OS locking. Verify security, interruption, contention and recovery on Windows. | Native CI pending |
 

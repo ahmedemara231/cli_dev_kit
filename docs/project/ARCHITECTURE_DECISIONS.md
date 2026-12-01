@@ -51,7 +51,9 @@ current-user-only DACL at creation. A private directory alone cannot establish
 file privacy when a principal has traversal bypass. Verify the owner and DACL
 through a no-follow handle and reject unexpectedly broad grants. The Windows
 CLI uses strict native same-volume NTFS replacement, rechecks owner and group
-before publication, and verifies the final owner, group and DACL. The backup
+before publication. If the staged owner or group differs, a native handle
+updates them while the staging DACL remains private. Verify the final owner,
+group and DACL after publication. The backup
 remains individually private after a successful or uncertain publication.
 Owner or group combinations the staging file cannot reproduce are refused.
 Native verification must confirm these guarantees.

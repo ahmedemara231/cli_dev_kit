@@ -168,8 +168,9 @@ final class ConfigEditWriter {
         storage.createFile(_path(backup));
         backupId = storage.verify(_path(backup), isDirectory: false);
         _write(backup, original);
-        storage.createFile(_path(staged));
-        stagedId = storage.verify(_path(staged), isDirectory: false);
+        final stagedPath = _path(staged);
+        storage.createFile(stagedPath);
+        stagedId = storage.verify(stagedPath, isDirectory: false);
         _write(staged, candidate);
         _checkProtections(recheck());
         if (readWindowsFileIdentity(state, isDirectory: true) != stateId ||
@@ -177,9 +178,7 @@ final class ConfigEditWriter {
             storage.verify(operationPath, isDirectory: true) != operationId ||
             storage.verify(_path(lockPath), isDirectory: false) != lockId ||
             readWindowsFileIdentity(target, isDirectory: false) != active ||
-            readWindowsConfigPermissions(target) != baselinePermissions ||
-            readWindowsConfigPermissions(_path(staged)).ownerAndGroup !=
-                baselinePermissions.ownerAndGroup) {
+            readWindowsConfigPermissions(target) != baselinePermissions) {
           throw _unsafe;
         }
         _verifyBytes(configurationFile, original);
@@ -191,8 +190,25 @@ final class ConfigEditWriter {
           throw _unsafe;
         }
 
+        if (readWindowsConfigPermissions(stagedPath).ownerAndGroup !=
+            baselinePermissions.ownerAndGroup) {
+          matchWindowsConfigOwnership(target, stagedPath);
+        }
+        if (storage.verify(
+                  stagedPath,
+                  isDirectory: false,
+                  verifyOwner: false,
+                ) !=
+                stagedId ||
+            readWindowsConfigPermissions(stagedPath).ownerAndGroup !=
+                baselinePermissions.ownerAndGroup) {
+          throw const ConfigEditWriteFailure(
+            'Could not verify the Windows replacement owner and group.',
+          );
+        }
+
         attempted = true;
-        replaceWindowsConfigFile(target, _path(staged));
+        replaceWindowsConfigFile(target, stagedPath);
         _verifyBytes(configurationFile, candidate);
         if (readWindowsFileIdentity(target, isDirectory: false) != stagedId ||
             readWindowsConfigPermissions(target) != baselinePermissions) {
@@ -210,7 +226,7 @@ final class ConfigEditWriter {
       } finally {
         try {
           if (storage.verify(operationPath, isDirectory: true) == operationId) {
-            _removeWindowsOwned(staged, stagedId, storage);
+            _removeWindowsOwned(staged, stagedId, storage, verifyOwner: false);
             if (!attempted) {
               _removeWindowsOwned(backup, backupId, storage);
               Directory(operationPath).deleteSync();
@@ -243,12 +259,14 @@ final class ConfigEditWriter {
   void _removeWindowsOwned(
     String relative,
     WindowsFileIdentity? entry,
-    WindowsPrivateConfigStorage storage,
-  ) {
+    WindowsPrivateConfigStorage storage, {
+    bool verifyOwner = true,
+  }) {
     if (entry == null) return;
     try {
       final path = _path(relative);
-      if (storage.verify(path, isDirectory: false) == entry) {
+      if (storage.verify(path, isDirectory: false, verifyOwner: verifyOwner) ==
+          entry) {
         File(path).deleteSync();
       }
     } on FileSystemException {

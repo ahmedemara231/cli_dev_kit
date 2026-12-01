@@ -57,6 +57,52 @@ WindowsConfigPermissions readWindowsConfigPermissions(String path) {
   });
 }
 
+/// Copies owner and primary group to the staged file while keeping its DACL.
+void matchWindowsConfigOwnership(String target, String staged) {
+  _withExistingEntry(target, false, _readControl, (sourceHandle, arena) {
+    _readIdentity(sourceHandle, arena, false);
+    final owner = arena<Pointer<Void>>();
+    final group = arena<Pointer<Void>>();
+    final descriptor = arena<Pointer<Void>>();
+    if (_getSecurityInfo(
+          sourceHandle,
+          _fileObject,
+          _ownerAndGroup,
+          owner,
+          group,
+          nullptr,
+          nullptr,
+          descriptor,
+        ) !=
+        0) {
+      throw _unavailable;
+    }
+    try {
+      if (owner.value == nullptr || group.value == nullptr) throw _unavailable;
+      _withExistingEntry(staged, false, _writeOwner, (
+        stagedHandle,
+        stageArena,
+      ) {
+        _readIdentity(stagedHandle, stageArena, false);
+        if (_setSecurityInfo(
+              stagedHandle,
+              _fileObject,
+              _ownerAndGroup,
+              owner.value,
+              group.value,
+              nullptr,
+              nullptr,
+            ) !=
+            0) {
+          throw _unavailable;
+        }
+      });
+    } finally {
+      _localFree(descriptor.value);
+    }
+  });
+}
+
 /// Publishes using the native replacement which merges target permissions.
 /// Callers must retain an independent verified backup before calling.
 void replaceWindowsConfigFile(String target, String staged) {
@@ -112,21 +158,26 @@ final class WindowsPrivateConfigStorage {
     verify(path, isDirectory: false);
   }
 
-  WindowsFileIdentity verify(String path, {required bool isDirectory}) {
+  WindowsFileIdentity verify(
+    String path, {
+    required bool isDirectory,
+    bool verifyOwner = true,
+  }) {
     return _withExistingEntry(
       path,
       isDirectory,
       _readAttributes | _readControl,
       (handle, arena) {
         final identity = _readIdentity(handle, arena, isDirectory);
-        final security = _readSecurity(handle, arena, _ownerAndDacl);
+        final flags = verifyOwner ? _ownerAndDacl : _dacl;
+        final security = _readSecurity(handle, arena, flags);
         try {
-          final actual = _descriptorString(security, arena, _ownerAndDacl);
+          final actual = _descriptorString(security, arena, flags);
           _withPrivateAttributes((attributes, innerArena) {
             final expected = _descriptorString(
               attributes.ref.descriptor,
               innerArena,
-              _ownerAndDacl,
+              flags,
             );
             // The filesystem can mark a protected DACL auto-inherited
             // even though its explicit ACE is unchanged.
@@ -291,6 +342,7 @@ const _unavailable = FileSystemException(
 );
 
 const _readControl = 0x00020000;
+const _writeOwner = 0x00080000;
 const _tokenQuery = 0x0008;
 const _tokenUser = 1;
 const _fileObject = 1;
@@ -422,6 +474,28 @@ final _formatDescriptor = _advapi32
         Pointer<Uint32>,
       )
     >('ConvertSecurityDescriptorToStringSecurityDescriptorW');
+
+final _setSecurityInfo = _advapi32
+    .lookupFunction<
+      Uint32 Function(
+        Pointer<Void>,
+        Uint32,
+        Uint32,
+        Pointer<Void>,
+        Pointer<Void>,
+        Pointer<Void>,
+        Pointer<Void>,
+      ),
+      int Function(
+        Pointer<Void>,
+        int,
+        int,
+        Pointer<Void>,
+        Pointer<Void>,
+        Pointer<Void>,
+        Pointer<Void>,
+      )
+    >('SetSecurityInfo');
 
 final _getSecurityInfo = _advapi32
     .lookupFunction<
