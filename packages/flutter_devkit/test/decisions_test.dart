@@ -97,6 +97,65 @@ links:
     );
   });
 
+  test('resolves explicit generator links beside legacy template paths', () {
+    write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+generators:
+  receipt:
+    content: 'class {{class_name}} {}'
+    output: lib/receipts
+    naming: '{{name}}.dart'
+  invoice:
+    template: templates/invoice.txt
+    output: lib/invoices
+    naming: '{{name}}.dart'
+''');
+    write('templates/invoice.txt', 'contents are outside link evidence');
+    add({
+      ..._record('ADR-001'),
+      'links': {
+        'templates': [
+          'generator:receipt',
+          'generator:invoice',
+          'generator:unknown',
+          'templates/invoice.txt',
+        ],
+      },
+    });
+    final inspection = decisions.inspect('ADR-001', verifyLinks: true);
+    final verification = inspection['link_verification'] as Map;
+    final references = verification['references'] as List;
+    expect(verification['status'], 'partial');
+    expect(references.map((row) => row['status']), [
+      'resolved',
+      'resolved',
+      'unregistered',
+      'resolved',
+    ]);
+    expect(references[0]['generator'], 'receipt');
+    expect(references[0]['template_source'], 'inline');
+    expect(references[1]['path'], 'templates/invoice.txt');
+    expect(references[3], {
+      'kind': 'templates',
+      'reference': 'templates/invoice.txt',
+      'status': 'resolved',
+      'source': 'effective_generator_catalog',
+    });
+    expect(jsonEncode(verification), isNot(contains('contents are outside')));
+    expect(decisions.inspect('ADR-001'), isNot(contains('link_verification')));
+
+    expect(
+      () => plan({
+        ..._record('ADR-002'),
+        'links': {
+          'templates': ['generator:../receipt'],
+        },
+      }),
+      throwsFormatException,
+    );
+  });
+
   test('searches decision text and links and reports results in ID order', () {
     add({..._record('ADR-1000'), 'context': 'Use shared CACHE adapters.'});
     add({

@@ -252,3 +252,7 @@ For `config edit --from PATH`, an apply with neither reviewed digest returns
 incomplete, or stale evidence returns exit 2.
 
 Run `devkit ai status --json` to read the versioned adapter inventory and active no-AI and offline flags. This build has an empty inventory. The status command reads no provider configuration, starts no processes and makes no requests. Use `--ai-required` when the absence of an available AI adapter should return exit 5.
+
+An architecture decision can link an effective generator template with
+`generator:ID` under `links.templates`. `decision inspect ID --verify-links`
+reports logical inline, file-backed and compatible built-in template evidence.

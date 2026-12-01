@@ -2,6 +2,41 @@
 
 The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_REGISTRY.yaml) contains per-capability dependencies. Use [next tasks](NEXT_TASKS.md) for the current executable order and split each subsequent unit against the actual source and baseline.
 
+## Capability closure
+
+Use the [closure audit](CAPABILITY_CLOSURE_AUDIT.md) to select a batch. Rank partial capabilities by remaining acceptance gaps, executable dependencies, and access to required verification. Scoped test counts and the number of verified slices are supporting evidence. Reconcile the audit against implementation, the registry and authoritative specifications after each batch before marking any capability verified.
+
+For each batch, record stable task and requirement IDs, dependencies, outputs, acceptance tests, and the gate for fully verified status. Expand section-wide placeholders into independently traceable requirements as their acceptance becomes concrete. Retain canonical section links and record denominator changes with each checkpoint. Keep parent workstreams outside actionable task totals. When native, live, or approval evidence is unavailable, record the exact limitation and take a dependency-ready batch using the required evidence sources.
+
+The initial closure batch is C06. Run its catalog lookup, conflict handling, planning and cross-platform publication gates before deciding whether the complete capability can close. T-002r remains queued for C02 and proceeds when the C06 batch needs verification or has closed.
+
+| ID | Scope and prerequisite | Deliverable and acceptance | Status |
+| --- | --- | --- | --- |
+| T-003aa | C06, T-003k | Resolve explicit logical generator template IDs and existing file links in the same effective catalog. Verify inline and file-backed definitions, compatible built-ins, missing definitions, unsafe paths, and inactive catalog behavior. | Local verified |
+| T-003ab | C06, T-003g, T-003aa | Connect scoped catalog discrepancies and recorded rejected alternatives to pending review in normal feature planning. Test missing, unavailable, and resolved links and preserve portable export contracts. | Queued |
+| T-003ac | C06, T-003a, C01.13 | Serialize durable ADR publication and recheck the recorded supersession graph in the write boundary. Verify actual competing processes, protected paths and dry-run behavior on CI. | Queued |
+| T-003ad | C06, T-003aa–ac | Reconcile every applicable requirement in §§61 and 87, test end-to-end planning and provenance, and close C06 only when the complete acceptance gate passes. | Queued |
+
+## Next actionable slices for parent workstreams
+
+These tasks extend decomposition of the 11 parent workstreams. Readiness follows the listed prerequisites and the closure ranking. The parent workstreams still contain additional scope.
+
+| ID | Parent and prerequisite | Deliverable and acceptance | Status |
+| --- | --- | --- | --- |
+| T-002s | T-002, C02, T-002r | Preview and export an exact local profile as an importable declarative manifest. Verify deterministic round-trip, protected destination refusal, and explicit selection. | Queued |
+| T-003ae | T-003, C10, T-003r | Add typed feature navigation and permission requirements through validation, migration and plan evidence. Verify explicit unknowns and roundtrip. | Queued |
+| T-004f | T-004, C16, T-004e | Normalize an explicit Swagger 2 local contract into bounded operation inventory. Verify source provenance and unsupported or malformed constructs. | Queued |
+| T-005av | T-005, C13, T-005au | Capture bounded in-project analyzer options includes in graph evidence. Verify indirect drift, unsafe links and absent or cyclic includes. | Queued |
+| T-006e | T-006, C22, T-001 | Detect existing ARB localization configuration and report missing and duplicate keys. Verify scoped catalogs and preserved translations. | Queued |
+| T-007c | T-007, C23, T-007b | Validate selected provider configuration against a scoped adapter contract. Verify unavailable behavior and controlled authentication fixtures. | Queued |
+| T-008g | T-008, C18, C10 | Inspect an explicit local design fixture and its node identities. Verify bounded input and unavailable live evidence. | Queued |
+| T-009a | T-009, C38, T-008d | Compare reviewed official Flutter archive metadata across host snapshots. Verify source fingerprint, exact range and unavailable architecture distinctions. | Queued |
+| T-010a | T-010, C36, T-003e | Export a read-only ownership and conflict report for interrupted journal operations. Verify competing receipts and current protections. | Queued |
+| T-011a | T-011, C52, T-002s | Inspect a normalized local profile bundle before installation. Verify version, digest, scope and collisions. | Queued |
+| T-012c | T-012, §90 B, C02, E06 | Run a synthetic no-AI profile through real shared contract reuse, generation and validation. Record executed and unresolved acceptance evidence. | Queued |
+
+## Roadmap and implementation slices
+
 | ID | Scope and prerequisite | Deliverable and acceptance | Status |
 | --- | --- | --- | --- |
 | T-000 | Continuity, existing branch and owner publication approval | Exact source specification, owner execution instructions, 88 IDs, clean scoped commit and verified remote branch | Verified on branch |

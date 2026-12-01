@@ -12,18 +12,18 @@ Capability completion is **0/88 (0%)**. T-001na verified reviewed configuration 
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 353 |
-| Implemented | 130 |
-| Verified | 130 |
+| Identified | 356 |
+| Implemented | 131 |
+| Verified | 131 |
 | Implemented, verification outstanding | 0 |
 | Partially implemented | 5 |
-| Remaining | 223 |
-| Of remaining, recorded as not started | 218 |
+| Remaining | 225 |
+| Of remaining, recorded as not started | 220 |
 | Individually assigned blocked or live verification pending status | 0 |
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 138 actionable slices. Of these, 137 are completed within their documented scope and one is queued. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 153 actionable slices. Of these, 138 are completed within their documented scope and 15 remain queued at varying dependency readiness. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -298,3 +298,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-002p.** An optional exact local profile `dart_sdk` constraint is validated and appears as advisory evidence during profile validation, comparison and selection. Existing profiles without the field retain their behavior.
 
 **T-002q.** An optional local profile `flutter_sdk` constraint is compared with bounded cached SDK evidence, without using project pins as observed versions. The same native suite passed for reviewed profile selection and update on Ubuntu, macOS and Windows at 31b1e8e.
+
+**T-003aa.** The closure audit covers all 50 baseline partial capabilities. ADR inspection resolves exact logical generator template IDs as well as legacy file paths. Three requirement entries for the C06 closure batch move the denominator from 353 to 356, with one newly verified.

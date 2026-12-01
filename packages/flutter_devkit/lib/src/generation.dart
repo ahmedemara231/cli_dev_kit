@@ -283,6 +283,59 @@ final class GenerationService {
     return results;
   }
 
+  /// Parses an exact generator reference separately from a legacy file path.
+  static String? logicalTemplateId(String reference) {
+    const prefix = 'generator:';
+    if (!reference.startsWith(prefix)) return null;
+    final id = reference.substring(prefix.length);
+    if (_identifier.stringMatch(id) != id || id == 'list') {
+      throw const FormatException(
+        'Expected generator: followed by an exact generator ID.',
+      );
+    }
+    return id;
+  }
+
+  /// Reports which template the effective generator selects without rendering it.
+  Map<String, String> logicalTemplateReferenceEvidence(String id) {
+    final evidence = {'source': 'effective_generator_catalog', 'generator': id};
+    if (_custom[id] case final definition?) {
+      final reference = definition.template;
+      if (reference == null) {
+        return {...evidence, 'template_source': 'inline', 'status': 'resolved'};
+      }
+      final status = templateReferenceStatuses([reference])[reference]!;
+      return {
+        ...evidence,
+        'template_source': 'file',
+        'status': status,
+        if (status == 'resolved' || status == 'missing') 'path': reference,
+      };
+    }
+    final builtIn = _builtIn[id];
+    if (builtIn == null) return {...evidence, 'status': 'unregistered'};
+    return {
+      ...evidence,
+      'template_source': 'built-in',
+      'status': _availableBuiltInTemplate(builtIn) ? 'resolved' : 'unavailable',
+    };
+  }
+
+  bool _availableBuiltInTemplate(_BuiltIn builtIn) {
+    if (profile != 'minimal') return false;
+    try {
+      return builtIn.isCompatible(
+        builtIn.requiresDependencies
+            ? _dependencies()
+            : _ProjectDependencies.none,
+      );
+    } on FormatException {
+      return false;
+    } on FileSystemException {
+      return false;
+    }
+  }
+
   /// Renders a generator for a snake_case [name].
   ///
   /// A custom definition can supply inline `content` or a project-relative

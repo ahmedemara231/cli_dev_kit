@@ -145,3 +145,4 @@
 | T-002o | Apply a reviewed exact profile update through the shared configuration transaction. |
 | T-002p | Support validated optional Dart SDK constraints on exact local profiles. |
 | T-002q | Report advisory Flutter SDK compatibility for exact local profiles using cache evidence. |
+| T-003aa | Audit the 50 partial capability groups and resolve exact logical ADR template IDs. |

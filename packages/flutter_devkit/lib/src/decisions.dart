@@ -97,7 +97,7 @@ final class DecisionService {
     late final skillStatuses = guidance?.skillReferenceStatuses(
       decision.links['skills']!,
     );
-    late final templateStatuses = _templateReferenceStatuses(
+    late final templateEvidence = _templateReferenceEvidence(
       config,
       decision.links['templates']!,
     );
@@ -128,8 +128,12 @@ final class DecisionService {
               'status': skillStatuses?[reference] ?? 'unavailable_catalog',
               'source': 'active_skill_catalog',
             } else if (entry.key == 'templates') ...{
-              'status': templateStatuses?[reference] ?? 'unavailable_catalog',
-              'source': 'effective_generator_catalog',
+              if (templateEvidence?[reference] case final evidence?)
+                ...evidence
+              else ...{
+                'status': 'unavailable_catalog',
+                'source': 'effective_generator_catalog',
+              },
             } else
               'status': 'unsupported',
           },
@@ -152,16 +156,32 @@ final class DecisionService {
     }
   }
 
-  Map<String, String>? _templateReferenceStatuses(
+  Map<String, Map<String, String>>? _templateReferenceEvidence(
     Map<String, dynamic>? config,
     List<String> references,
   ) {
     if (config == null) return null;
     try {
-      return GenerationService(
-        project.root,
-        config,
-      ).templateReferenceStatuses(references);
+      final catalog = GenerationService(project.root, config);
+      final generatorIds = {
+        for (final reference in references)
+          if (GenerationService.logicalTemplateId(reference) case final id?)
+            reference: id,
+      };
+      final statuses = catalog.templateReferenceStatuses([
+        for (final reference in references)
+          if (!generatorIds.containsKey(reference)) reference,
+      ]);
+      return {
+        for (final reference in references)
+          reference: switch (generatorIds[reference]) {
+            final id? => catalog.logicalTemplateReferenceEvidence(id),
+            null => {
+              'status': statuses[reference]!,
+              'source': 'effective_generator_catalog',
+            },
+          },
+      };
     } on FormatException {
       return null;
     }
@@ -488,15 +508,19 @@ final class _Decision {
     return {
       for (final kind in kinds)
         if (input.containsKey(kind))
-          kind: _references(
-            input[kind],
-            'links.$kind',
-            // A stored file link identifies a catalog entry. The catalog is
-            // responsible for reporting a target that later becomes unsafe.
-            stored && (kind == 'skills' || kind == 'templates')
-                ? validateRelativePath
-                : project.resolve,
-          ),
+          kind: _references(input[kind], 'links.$kind', (reference) {
+            if (kind == 'templates' &&
+                GenerationService.logicalTemplateId(reference) != null) {
+              return;
+            }
+            // Stored paths identify catalog entries even when the target
+            // later becomes unsafe. The catalog reports that evidence.
+            if (stored && (kind == 'skills' || kind == 'templates')) {
+              validateRelativePath(reference);
+            } else {
+              project.resolve(reference);
+            }
+          }),
     };
   }
 

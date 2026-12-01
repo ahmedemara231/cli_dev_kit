@@ -83,6 +83,106 @@ dev_dependencies:
     expect(test, contains('skip: '));
   });
 
+  test(
+    'resolves exact logical generator identities without reading templates',
+    () {
+      const location = 'templates/receipt.dart.tmpl';
+      final file = writeFixture(location, '')..writeAsBytesSync([0xff]);
+      final generator = GenerationService(root, {
+        'generators': {
+          'model': {
+            'content': '{{missing}}',
+            'output': 'lib',
+            'naming': '{{name}}.dart',
+          },
+          'receipt': {
+            'template': location,
+            'output': 'lib',
+            'naming': '{{name}}.dart',
+          },
+        },
+      });
+      expect(
+        GenerationService.logicalTemplateId('generator:receipt'),
+        'receipt',
+      );
+      expect(GenerationService.logicalTemplateId(location), isNull);
+      for (final reference in [
+        'generator:',
+        'generator:Receipt',
+        'generator:list',
+        'generator:../receipt',
+        'generator:receipt\n',
+      ]) {
+        expect(
+          () => GenerationService.logicalTemplateId(reference),
+          throwsFormatException,
+        );
+      }
+      expect(generator.logicalTemplateReferenceEvidence('model'), {
+        'source': 'effective_generator_catalog',
+        'generator': 'model',
+        'template_source': 'inline',
+        'status': 'resolved',
+      });
+      expect(generator.logicalTemplateReferenceEvidence('receipt'), {
+        'source': 'effective_generator_catalog',
+        'generator': 'receipt',
+        'template_source': 'file',
+        'status': 'resolved',
+        'path': location,
+      });
+      expect(
+        generator.templateReferenceStatuses(['generator:receipt', location]),
+        {'generator:receipt': 'invalid_scope', location: 'resolved'},
+      );
+      expect(file.readAsBytesSync(), [0xff]);
+      file.deleteSync();
+      expect(
+        generator.logicalTemplateReferenceEvidence('receipt')['status'],
+        'missing',
+      );
+      expect(
+        generator.logicalTemplateReferenceEvidence('receipts')['status'],
+        'unregistered',
+      );
+    },
+  );
+
+  test('reports only compatible built-in generator identities as resolved', () {
+    final generator = GenerationService(root, {});
+    expect(generator.logicalTemplateReferenceEvidence('model'), {
+      'source': 'effective_generator_catalog',
+      'generator': 'model',
+      'template_source': 'built-in',
+      'status': 'resolved',
+    });
+    expect(
+      generator.logicalTemplateReferenceEvidence('screen')['status'],
+      'unavailable',
+    );
+    final pubspec = writeFixture('pubspec.yaml', '''
+name: fixture
+dependencies:
+  flutter:
+    sdk: flutter
+''');
+    expect(
+      generator.logicalTemplateReferenceEvidence('screen')['status'],
+      'resolved',
+    );
+    final custom = GenerationService(root, {'profile': 'custom'});
+    expect(
+      custom.logicalTemplateReferenceEvidence('screen')['status'],
+      'unavailable',
+    );
+    pubspec.writeAsStringSync('name: [invalid');
+    expect(
+      generator.logicalTemplateReferenceEvidence('screen')['status'],
+      'unavailable',
+    );
+  });
+
   test('requires explicit enum business values and validates identifiers', () {
     final generator = GenerationService(root, {});
 
@@ -272,6 +372,9 @@ final class {{ class_name }}Receipt {
         () => generator.render('custom', 'safe'),
         throwsA(isA<FormatException>()),
       );
+      final evidence = generator.logicalTemplateReferenceEvidence('custom');
+      expect(evidence['status'], 'invalid_record');
+      expect(evidence, isNot(contains('path')));
     },
     skip: Platform.isWindows
         ? 'Windows link creation needs a developer-mode or privileged runner.'
