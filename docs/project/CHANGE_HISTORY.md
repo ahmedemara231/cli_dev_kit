@@ -128,3 +128,4 @@
 | T-001nb | Correct macOS staging verification to compare stable directory identity and permission evidence after adding files. |
 | T-001nc3 | Integrate guarded NTFS configuration replacement with native owner, group and DACL verification and private backup recovery. |
 | T-001o | Report delayed activity for slow human terminal commands and verify clean unattended output. |
+| T-001p | Return and document a stable approval-required result for unreviewed configuration apply. |

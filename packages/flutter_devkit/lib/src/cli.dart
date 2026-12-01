@@ -1454,6 +1454,13 @@ final class DevKitCli {
     String? expectedBaseline,
     String? expectedCandidate,
   }) async {
+    if (!dryRun && expectedBaseline == null && expectedCandidate == null) {
+      return _Result.error(
+        7,
+        'approval_required',
+        'Preview the edit with --dry-run, then supply both reviewed SHA-256 digests.',
+      );
+    }
     final checksDigests =
         !dryRun || expectedBaseline != null || expectedCandidate != null;
     final digest = RegExp(r'^[0-9a-f]{64}(?![\s\S])');

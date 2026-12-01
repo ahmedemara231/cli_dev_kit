@@ -98,8 +98,8 @@ void main() {
       ),
     );
     expect(
-      (await edit(candidatePath, preview: false, code: 2))['status'],
-      'invalid_input',
+      (await edit(candidatePath, preview: false, code: 7))['status'],
+      'approval_required',
     );
     expect(snapshot(), before);
 
@@ -230,6 +230,23 @@ protected_paths: [DevKit.YAML]
     expect(refused['status'], contains('unavailable'));
     expect(snapshot(), before);
   }, skip: Platform.isLinux || Platform.isMacOS);
+
+  test(
+    'requires review evidence before loading files or applying an edit',
+    () async {
+      write(activePath, minimal);
+      final before = snapshot();
+      final missingReview = await run([
+        'config',
+        'edit',
+        '--from',
+        candidatePath,
+      ], 7);
+      expect(missingReview['status'], 'approval_required');
+      expect(missingReview['message'], contains('--dry-run'));
+      expect(snapshot(), before);
+    },
+  );
 
   test(
     'refuses stale approval for either file without creating artifacts',

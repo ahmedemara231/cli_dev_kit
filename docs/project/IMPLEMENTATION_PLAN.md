@@ -231,6 +231,8 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-001o | C01, §9, T-001i | Show bounded activity feedback for slow human terminal operations on stderr. Verify suppression for JSON, redirected output, quiet mode and prompting, with cancellation at dispatch completion. | Local verified |
 
+| T-001p | C01, §§9 and 88, T-001m | Expose and document an approval-required exit for a configuration apply attempted without review evidence. Verify stable JSON, no writes and existing invalid-evidence behavior. | Local verified |
+
 | T-001n | C01.13, T-001m, T-003c, T-003e | Reviewed configuration apply across supported platforms. Completion requires permission preservation, conflicts, interruption and actual native verification for all child tasks. | Parent, decomposed |
 
 | T-001na | T-001n, T-001m | Linux apply from exact reviewed digests with a private backup, verified metadata, cooperating lock, same-filesystem rename and real process interruption checks. | Local verified |

@@ -237,5 +237,11 @@ To attach the snapshot to a plan, run `devkit upgrade flutter --to 3.50.1 --rele
 | 4 | Partial results or required evidence pending. |
 | 5 | Requested capability or source unavailable. |
 | 6 | Filesystem or process failure. |
+| 7 | Explicit review or approval evidence is required. |
+| 130 | The operation was interrupted before completion. |
+
+For `config edit --from PATH`, an apply with neither reviewed digest returns
+`approval_required`. Use `--dry-run` to obtain the digests. Malformed,
+incomplete, or stale evidence returns exit 2.
 
 Run `devkit ai status --json` to read the versioned adapter inventory and active no-AI and offline flags. This build has an empty inventory. The status command reads no provider configuration, starts no processes and makes no requests. Use `--ai-required` when the absence of an available AI adapter should return exit 5.

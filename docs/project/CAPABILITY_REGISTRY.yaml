@@ -79,6 +79,11 @@ capabilities:
       machine or unattended streams, and cancel the activity timer when dispatch completes.
     specification_section: 9
     status: verified
+  - id: C01.15
+    requirement: Give unreviewed configuration apply a stable approval-required exit and machine status without
+      reading or writing configuration files, and document approval and interruption exits.
+    specification_section: 9
+    status: verified
   acceptance_criteria:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
     and cancellation.
@@ -122,6 +127,7 @@ capabilities:
     - T-001m/Guarded configuration edit preview
     - T-001na/Native Linux configuration apply
     - T-001o/Terminal activity feedback
+    - T-001p/Approval-required exit
     source_revision: T-001na
   limitations:
   - SDK cache and pin observations do not verify launcher behavior, SDK compatibility, or native builds.

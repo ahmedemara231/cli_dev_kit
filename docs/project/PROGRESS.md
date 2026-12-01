@@ -12,9 +12,9 @@ Capability completion is **0/88 (0%)**. T-001na verified reviewed configuration 
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 341 |
-| Implemented | 118 |
-| Verified | 118 |
+| Identified | 342 |
+| Implemented | 119 |
+| Verified | 119 |
 | Implemented, verification outstanding | 0 |
 | Partially implemented | 5 |
 | Remaining | 223 |
@@ -23,7 +23,7 @@ Capability completion is **0/88 (0%)**. T-001na verified reviewed configuration 
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 122 actionable slices. Of these, 118 are completed within their documented scope and four are active pending native verification. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 123 actionable slices. Of these, 119 are completed within their documented scope and four are active pending native verification. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -266,3 +266,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-001nc3.** Windows CLI apply uses strict native NTFS replacement, rechecks the exact reviewed bytes and permissions under an OS lock, and retains a separately private original backup. Linux analysis and scoped regressions passed. Native Windows permission, interruption and recovery evidence is pending.
 
 **T-001o.** Human commands in a terminal report activity on stderr after one second and at 15-second intervals while asynchronous work continues. Progress is suppressed for prompts and machine, quiet and unattended output. Scope-specific Linux tests passed.
+
+**T-001p.** Configuration apply without either reviewed digest returns exit 7 and `approval_required` before reading source files or creating artifacts. Incomplete, malformed and stale digest pairs retain exit 2. The published exit table also records interruption at 130.
