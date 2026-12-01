@@ -66,15 +66,16 @@ void replaceWindowsConfigFile(
   required WindowsConfigPermissions permissions,
   required void Function() publishing,
 }) {
-  _withExistingEntry(target, false, _readControl, (targetHandle, arena) {
-    if (_readIdentity(targetHandle, arena, false) != activeId) {
-      throw _unavailable;
-    }
-    final targetSecurity = _readSecurity(
+  using((arena) {
+    final targetSecurity = _withExistingEntry(target, false, _readControl, (
       targetHandle,
-      arena,
-      _ownerGroupAndDacl,
-    );
+      targetArena,
+    ) {
+      if (_readIdentity(targetHandle, targetArena, false) != activeId) {
+        throw _unavailable;
+      }
+      return _readSecurity(targetHandle, targetArena, _ownerGroupAndDacl);
+    });
     try {
       if (_permissions(targetSecurity, arena) != permissions) {
         throw _unavailable;
@@ -127,6 +128,13 @@ void replaceWindowsConfigFile(
                     ? 'Windows changed ACE inheritance while staging the configuration.'
                     : 'Could not reproduce the Windows configuration ACL entries before replacement.',
               );
+            }
+            // Close the verification handles before replacing the destination.
+            // Windows can refuse replacement with a live handle to the target.
+            if (readWindowsFileIdentity(target, isDirectory: false) !=
+                    activeId ||
+                readWindowsConfigPermissions(target) != permissions) {
+              throw _unavailable;
             }
             publishing();
             attempted = true;
@@ -254,6 +262,7 @@ void _rename(Pointer<Void> handle, String target, Arena arena) {
       .cast<Uint16>()
       .asTypedList(targetUnits.length)
       .setAll(0, targetUnits);
+  final getLastError = _getLastError;
   if (_setFileInformation(
         handle,
         _renameInfoClass,
@@ -261,8 +270,9 @@ void _rename(Pointer<Void> handle, String target, Arena arena) {
         bufferSize,
       ) ==
       0) {
-    throw const WindowsConfigPublishFailure(
-      'Windows could not rename the verified configuration over the active file.',
+    final code = getLastError();
+    throw WindowsConfigPublishFailure(
+      'Windows could not rename the verified configuration over the active file (error $code).',
     );
   }
 }
@@ -536,6 +546,9 @@ final _volumeInformation = _kernel32
         int,
       )
     >('GetVolumeInformationByHandleW');
+
+final _getLastError = _kernel32
+    .lookupFunction<Uint32 Function(), int Function()>('GetLastError');
 
 final _setFileInformation = _kernel32
     .lookupFunction<
