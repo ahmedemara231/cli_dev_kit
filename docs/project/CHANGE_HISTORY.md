@@ -141,3 +141,4 @@
 | T-002k | Compare two exact local profile versions without changing active configuration. |
 | T-002l | Preview an exact local profile pin and its effective settings before any configuration changes. |
 | T-002m | Apply a profile pin only after explicit digest review, preserving unrelated YAML and retaining private recovery. |
+| T-002n | Preview exact newer versions of the active pinned profile and report comparison and review evidence. |

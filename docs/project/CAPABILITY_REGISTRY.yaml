@@ -212,6 +212,11 @@ capabilities:
       settings and application bytes and retaining a private original backup.
     specification_section: 11
     status: implemented_unverified
+  - id: C02.8
+    requirement: Preview a newer exact installed version of the same active pinned profile with comparison
+      and approval evidence, preserving project files and refusing equal semantic precedence.
+    specification_section: 11
+    status: verified
   acceptance_criteria:
   - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
     sources.
@@ -229,6 +234,7 @@ capabilities:
   - profile diff ID BEFORE AFTER
   - profile use ID VERSION --dry-run
   - profile use ID VERSION --expect-baseline SHA --expect-candidate SHA --expect-profile SHA
+  - profile update ID VERSION --dry-run
   tests:
   - packages/flutter_devkit/test/profiles_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
@@ -239,14 +245,15 @@ capabilities:
     - T-002k/Exact profile comparison
     - T-002l/Exact profile selection preview
     - T-002m/Linux reviewed profile pin
-    source_revision: T-002m checkpoint
+    - T-002n/Exact local profile update preview
+    source_revision: T-002n checkpoint
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   blockers: []
   remaining_tasks:
   - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
     sources.
-  next_action: Verify reviewed profile apply on macOS and Windows, then preview an explicit update.
+  next_action: Verify reviewed profile apply on macOS and Windows, then add reviewed direct update.
 - id: C03
   name: Skill Management
   specification_refs:

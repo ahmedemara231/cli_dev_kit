@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:args/args.dart';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
+import 'package:pub_semver/pub_semver.dart';
 import 'package:yaml/yaml.dart';
 import 'package:yaml_edit/yaml_edit.dart';
 
@@ -69,6 +70,7 @@ Commands
   profile use ID VERSION --dry-run          Preview explicit local profile selection
   profile use ID VERSION --expect-baseline SHA --expect-candidate SHA --expect-profile SHA
                                             Apply an explicitly reviewed profile pin
+  profile update ID VERSION --dry-run       Preview a newer exact version of the active profile
   make list | TYPE NAME [--var KEY=VALUE]   List or run local generators
                         [--journal]        Record evidence for a generated create
   generator list                            List available generator types
@@ -420,7 +422,11 @@ final class DevKitCli {
                 command[5] == '--snapshot' ||
             verb == 'config' && command.elementAtOrNull(1) == 'edit' ||
             verb == 'profile' &&
-                const {'import', 'use'}.contains(command.elementAtOrNull(1)))) {
+                const {
+                  'import',
+                  'use',
+                  'update',
+                }.contains(command.elementAtOrNull(1)))) {
       throw const FormatException(
         '--dry-run requires a supported write command.',
       );
@@ -1503,13 +1509,7 @@ final class DevKitCli {
 
     final edit = captureReviewedEdit();
     final unchanged = edit.baselineSha256 == edit.candidateSha256;
-    final evidence = {
-      'dry_run': dryRun,
-      'path': configurationFile,
-      'baseline_sha256': edit.baselineSha256,
-      'candidate_sha256': edit.candidateSha256,
-      ...edit.evidence,
-    };
+    final evidence = _configurationReviewEvidence(edit, dryRun);
     if (dryRun || unchanged) {
       return _Result.ok({
         ...evidence,
@@ -1541,6 +1541,17 @@ final class DevKitCli {
       );
     }
   }
+
+  static Map<String, Object?> _configurationReviewEvidence(
+    _ConfigEdit edit,
+    bool dryRun,
+  ) => {
+    'dry_run': dryRun,
+    'path': configurationFile,
+    'baseline_sha256': edit.baselineSha256,
+    'candidate_sha256': edit.candidateSha256,
+    ...edit.evidence,
+  };
 
   _ConfigEdit _captureConfigurationEdit(Project project, String source) {
     final active = readSnapshotRecord(
@@ -1586,12 +1597,28 @@ final class DevKitCli {
     bool dryRun,
   ) async {
     const syntax =
-        'profile list | inspect [ID VERSION] | validate [ID VERSION] | import FILE | diff ID BEFORE AFTER | use ID VERSION --dry-run';
+        'profile list | inspect [ID VERSION] | validate [ID VERSION] | import FILE | diff ID BEFORE AFTER | use ID VERSION | update ID VERSION --dry-run';
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
     final catalog = ProfileCatalog(project);
     if (arguments.first == 'diff') {
       _requireCount(arguments, 4, 'profile diff ID BEFORE AFTER');
       return _Result.ok(catalog.diff(arguments[1], arguments[2], arguments[3]));
+    }
+    if (arguments.first == 'update') {
+      _requireCount(arguments, 3, 'profile update ID VERSION --dry-run');
+      if (!dryRun) {
+        return _Result.error(
+          7,
+          'approval_required',
+          'Preview the update with --dry-run, then apply with reviewed profile selection.',
+        );
+      }
+      return _previewProfileUpdate(
+        project,
+        catalog,
+        arguments[1],
+        arguments[2],
+      );
     }
     if (arguments.first == 'use') {
       final options =
@@ -1680,6 +1707,36 @@ final class DevKitCli {
       default:
         throw const FormatException('Usage: devkit $syntax');
     }
+  }
+
+  _Result _previewProfileUpdate(
+    Project project,
+    ProfileCatalog catalog,
+    String id,
+    String version,
+  ) {
+    final edit = _captureProfileSelection(project, catalog, id, version, null);
+    final before = edit.evidence['before'] as Map<String, Object?>;
+    final current = before['version'];
+    if (before['id'] != id || current is! String) {
+      throw const FormatException(
+        'Profile update requires the active exact pinned profile.',
+      );
+    }
+    // Semantic precedence excludes build metadata from a version comparison.
+    final from = Version.parse(current.split('+').first);
+    final to = Version.parse(version.split('+').first);
+    if (to <= from) {
+      throw const FormatException(
+        'Profile update requires a newer semantic version.',
+      );
+    }
+
+    return _Result.ok({
+      ..._configurationReviewEvidence(edit, true),
+      'status': 'proposed',
+      'comparison': catalog.diff(id, current, version),
+    });
   }
 
   _ConfigEdit _captureProfileSelection(

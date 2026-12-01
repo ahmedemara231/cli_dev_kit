@@ -306,6 +306,70 @@ unknown: keep_this_project_field
     skip: !ConfigEditWriter.isSupported,
   );
 
+  test(
+    'previews only newer installed versions of the active exact profile',
+    () async {
+      for (final version in ['1.2.2', '1.2.3', '1.2.3+rebuild', '1.2.4']) {
+        install({
+          ..._manifest,
+          'version': version,
+          if (version == '1.2.4') 'protected_paths': ['lib/future'],
+        });
+      }
+      const original =
+          'schema_version: 1\nprofile: app\nprofile_version: 1.2.3\n';
+      final config = write(configurationFile, original);
+      Future<Map> run(
+        String version,
+        int expected, {
+        bool dryRun = true,
+      }) async {
+        final output = StringBuffer();
+        final errors = StringBuffer();
+        final code = await DevKitCli(stdout: output, stderr: errors).run([
+          '--project',
+          project.path,
+          '--json',
+          'profile',
+          'update',
+          'app',
+          version,
+          if (dryRun) '--dry-run',
+        ]);
+        expect(code, expected, reason: '$output\n$errors');
+        return jsonDecode(output.toString()) as Map;
+      }
+
+      final data = (await run('1.2.4', 0))['data'] as Map;
+      expect(data['status'], 'proposed');
+      expect(data['after']['version'], '1.2.4');
+      expect(data['comparison']['fields'], {'protected_paths': 'changed'});
+      expect(
+        data['baseline_sha256'],
+        sha256.convert(utf8.encode(original)).toString(),
+      );
+      expect(data['candidate_sha256'], isNot(data['baseline_sha256']));
+      expect(
+        (await run('1.2.4', 7, dryRun: false))['status'],
+        'approval_required',
+      );
+      for (final version in ['1.2.2', '1.2.3', '1.2.3+rebuild']) {
+        expect(
+          (await run(version, 2))['message'],
+          contains('newer semantic version'),
+        );
+      }
+      expect(config.readAsStringSync(), original);
+
+      config.writeAsStringSync('schema_version: 1\nprofile: app\n');
+      expect(
+        (await run('1.2.4', 2))['message'],
+        contains('active exact pinned profile'),
+      );
+      expect(config.readAsStringSync(), 'schema_version: 1\nprofile: app\n');
+    },
+  );
+
   test('leaves unpinned inline config alone even for an installed profile', () {
     install(_manifest);
     final inline = <String, dynamic>{
