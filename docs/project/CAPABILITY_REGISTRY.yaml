@@ -41,7 +41,7 @@ capabilities:
     status: verified
   - id: C01.7
     requirement: Observe project identity, platform directories and local SDK evidence before init confirmation
-      without auto-selecting architecture paths or requiring an existing Flutter project.
+      without auto-selecting architecture paths or requiring an existing Flutter project. Doctor shares the platform directory check.
     specification_section: 10
     status: verified
   - id: C01.8
@@ -157,6 +157,7 @@ capabilities:
     - T-001s/Initialization resource locations
     - T-001t/Initialization Dart SDK compatibility
     - T-001u/Initialization exact profile inventory
+    - T-001v/Shared platform directory observation
     source_revision: T-001na
   limitations:
   - SDK cache and pin observations do not verify launcher behavior, SDK compatibility, or native builds.
@@ -165,7 +166,7 @@ capabilities:
   remaining_tasks:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
     and cancellation.
-  next_action: Share existing platform directory evidence between init and doctor.
+  next_action: Verify explicit terminal interruption while awaiting an init selection.
 - id: C02
   name: Custom Architecture Profiles
   specification_refs:

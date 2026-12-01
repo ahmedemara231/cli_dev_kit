@@ -140,14 +140,17 @@ final class Project {
   /// Observes package identity and existing directories for init's review.
   Future<Map<String, Object?>> initializationEvidence() async => {
     'manifest': await _initializationManifest(),
-    'platform_directories': [
-      for (final name in ['android', 'ios', 'linux', 'macos', 'web', 'windows'])
-        if (FileSystemEntity.typeSync(p.join(path, name), followLinks: false) ==
-            FileSystemEntityType.directory)
-          name,
-    ],
+    'platform_directories': platformDirectories(),
     'infrastructure_candidates': infrastructureCandidates(),
   };
+
+  /// Reports observed local platform directories, excluding linked targets.
+  List<String> platformDirectories() => [
+    for (final name in ['android', 'ios', 'linux', 'macos', 'web', 'windows'])
+      if (FileSystemEntity.typeSync(p.join(path, name), followLinks: false) ==
+          FileSystemEntityType.directory)
+        name,
+  ];
 
   static final _packageName = RegExp(r'^[a-z_][a-z0-9_]{0,63}(?![\s\S])');
 

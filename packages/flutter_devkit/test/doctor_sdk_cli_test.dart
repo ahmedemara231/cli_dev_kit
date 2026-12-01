@@ -52,6 +52,13 @@ void main() {
       for (final platform in ['android', 'web']) {
         Directory(p.join(project.path, platform)).createSync();
       }
+      File(p.join(project.path, 'windows'))
+          .writeAsStringSync('not a directory');
+      if (!Platform.isWindows) {
+        final outside = Directory(p.join(scratch.path, 'outside'))
+          ..createSync();
+        Link(p.join(project.path, 'ios')).createSync(outside.path);
+      }
       final environment = {
         for (final entry in Platform.environment.entries)
           if (!const {'PATH', 'FLUTTER_ROOT'}.contains(entry.key.toUpperCase()))
@@ -95,6 +102,11 @@ void main() {
       expect(doctor['dart'], Platform.version.split(' ').first);
       expect(doctor['host'], Platform.operatingSystem);
       expect(doctor['platform_directories'], ['android', 'web']);
+      final init = await cli(['init', '--dry-run'], 0);
+      expect(
+        (init['discovery'] as Map)['platform_directories'],
+        doctor['platform_directories'],
+      );
       final evidence = doctor['flutter_sdk'] as Map;
       expect(evidence['status'], 'cached');
       expect(evidence['source'], 'FLUTTER_ROOT');

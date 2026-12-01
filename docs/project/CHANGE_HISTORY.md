@@ -137,3 +137,4 @@
 | T-001s | Show recognized local guidance, API, design and localization locations before initialization. |
 | T-001t | Report the running Dart SDK and observed local constraint compatibility during initialization. |
 | T-001u | Observe exact installed local profile versions before initialization. |
+| T-001v | Reuse strict local platform directory evidence in both doctor and init. |

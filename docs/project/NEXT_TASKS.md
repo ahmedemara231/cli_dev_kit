@@ -1,7 +1,7 @@
 # Next tasks
 
-1. **T-001v, C01.2 (phase 1).** Share strict platform-directory observations between init and doctor. Verify linked targets and wrong entry types do not become platform evidence.
-2. Review the broader matrix after the scoped Windows configuration gate and progress fixture correction. Record the exact job outcomes.
+1. **T-001w, C01.9 (phase 1).** Handle terminal interruption while awaiting an init selection. Verify exit 130, no write and restoration of default signal behavior after the prompt.
+2. Check the newer initialization matrix against the source revision of each checkpoint.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

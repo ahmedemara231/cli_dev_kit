@@ -3046,17 +3046,7 @@ final class DevKitCli {
       'flutter_sdk': MaintenanceService(project).flutterSdkEvidence(),
       'git': _executableOnPath('git'),
       'ai': 'unavailable',
-      'platform_directories': [
-        for (final name in [
-          'android',
-          'ios',
-          'linux',
-          'macos',
-          'web',
-          'windows',
-        ])
-          if (Directory(p.join(project.path, name)).existsSync()) name,
-      ],
+      'platform_directories': project.platformDirectories(),
       'infrastructure_candidates': project.infrastructureCandidates(),
     });
   }
