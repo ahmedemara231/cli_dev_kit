@@ -81,6 +81,9 @@ readiness unverified.
 credential values redacted. Environment reference names stay visible.
 Use `config validate --file PATH` to check an explicit project-local candidate
 against the same configuration, profile and rule validation as the active file.
+Use `config edit --from PATH --dry-run` to preview replacing an existing
+configuration. It checks the exact captured files and current protections,
+then reports both SHA-256 digests and whether the bytes differ.
 
 For historical impact, capture a graph with `core index ID --include-graph` while
 the project's Git scope is clean at the intended base. Then run

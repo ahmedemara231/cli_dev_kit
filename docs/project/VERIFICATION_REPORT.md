@@ -247,6 +247,8 @@
 
 | T-001k/Git timeout pipe cleanup | Linux x64, Dart 3.14.1. Full package format and fatal-info analysis, 40 maintenance, planning and Git impact tests, and an isolated POSIX process fixture. | All 41 scoped tests passed. The fixture observed stdin EOF, an unavailable timeout report, and caller exit while the known child retained both inherited output pipes. Windows runs the ordinary Git regression tests. |
 
-| T-001j/CI | [GitHub Actions at 3485e8f](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/46609921247). | Linux and Windows Dart and Flutter fallback passed. macOS was running at the T-001l gate. |
-| T-001k/CI | [GitHub Actions at e799969](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/46610507063). | Flutter fallback passed. The Dart matrix was running at the T-001l gate. |
+| T-001j/CI | [GitHub Actions at 3485e8f](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/46609921247). | All four jobs passed, including Linux, Windows and macOS Dart and Flutter fallback. |
+| T-001k/CI | [GitHub Actions at e799969](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/46610507063). | All four jobs passed, including Linux, Windows and macOS Dart and Flutter fallback. |
 | T-001l/Configuration candidate validation | Linux x64, Dart 3.14.1. Full package format and fatal-info analysis plus 46 candidate, project, profile, rule and foundation tests. | All 46 passed. Verified exact references and missing versions, no active config dependency, bounded YAML reads, redacted unsafe diagnostics, and byte-preserved source files. |
+
+| T-001m/Guarded configuration edit preview | Linux x64, Dart 3.14.1. Full package format and fatal-info analysis plus 50 project, CLI, profile and rule tests. | All 50 passed. Verified comments and CRLF in exact digests, current profile protection, unchanged candidates, invalid or unsafe file refusal, and read-only behavior. |

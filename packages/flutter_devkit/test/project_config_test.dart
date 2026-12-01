@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_devkit/src/project.dart';
 import 'package:path/path.dart' as p;
@@ -67,23 +68,44 @@ extension_settings:
     },
   );
 
+  test('validates captured bytes after the source file changes', () {
+    const source =
+        '\uFEFFschema_version: 1\r\nprofile: minimal\r\nextension: value\r\n';
+    const replacement = 'other document: [';
+    final draft = write('draft.yaml', source);
+    final captured = draft.readAsBytesSync();
+    final original = List<int>.of(captured);
+    draft.writeAsStringSync(replacement);
+
+    expect(project.configCandidateBytes(captured), {
+      'schema_version': 1,
+      'profile': 'minimal',
+      'extension': 'value',
+    });
+    expect(captured, original);
+    expect(draft.readAsStringSync(), replacement);
+    expect(project.initialized, isFalse);
+  });
+
   test('shares schema checks and redacts candidate diagnostics', () {
     const path = 'hidden-candidate.yaml';
     final file = write(
       path,
       'schema_version: invalid_value\nprofile: minimal\n',
     );
-    expect(
-      () => project.configCandidate(path),
-      throwsA(
-        diagnostic('Unsupported devkit.yaml schema_version. Expected 1.'),
-      ),
+    void expectRejected(Matcher error) {
+      final bytes = file.readAsBytesSync();
+      expect(() => project.configCandidate(path), throwsA(error));
+      expect(() => project.configCandidateBytes(bytes), throwsA(error));
+    }
+
+    expectRejected(
+      diagnostic('Unsupported devkit.yaml schema_version. Expected 1.'),
     );
 
     file.writeAsStringSync('schema_version: 1\nprofile: ../private-value\n');
-    expect(
-      () => project.configCandidate(path),
-      throwsA(diagnostic('devkit.yaml profile must be a profile identifier.')),
+    expectRejected(
+      diagnostic('devkit.yaml profile must be a profile identifier.'),
     );
 
     for (final field in ['infrastructure_roots', 'protected_paths']) {
@@ -92,21 +114,17 @@ schema_version: 1
 profile: minimal
 $field: [../private-value]
 ''');
-      expect(
-        () => project.configCandidate(path),
-        throwsA(diagnostic('$field contains an unsafe project-relative path.')),
+      expectRejected(
+        diagnostic('$field contains an unsafe project-relative path.'),
       );
     }
 
     file.writeAsStringSync('schema_version: [private-parser-excerpt');
-    expect(
-      () => project.configCandidate(path),
-      throwsA(
-        isA<YamlException>().having(
-          (error) => error.toString(),
-          'safe diagnostic',
-          'Invalid YAML syntax.',
-        ),
+    expectRejected(
+      isA<YamlException>().having(
+        (error) => error.toString(),
+        'safe diagnostic',
+        'Invalid YAML syntax.',
       ),
     );
   });
@@ -157,6 +175,12 @@ $field: [../private-value]
       ),
     );
     expect(() => project.configCandidate(path), unavailable);
+    expect(
+      () =>
+          project.configCandidateBytes(Uint8List(maxProjectDocumentBytes + 1)),
+      unavailable,
+    );
+    expect(() => project.configCandidateBytes([0xff]), unavailable);
 
     final content = 'x' * (1024 * 1024);
     file.writeAsStringSync('''
@@ -167,5 +191,7 @@ extra: [${List.filled(16, '*text').join(', ')}]
 ''');
     expect(file.lengthSync(), lessThan(maxProjectDocumentBytes));
     expect(() => project.configCandidate(path), unavailable);
+    final bytes = file.readAsBytesSync();
+    expect(() => project.configCandidateBytes(bytes), unavailable);
   });
 }

@@ -38,6 +38,7 @@ import 'resolved_graph_snapshots.dart';
 import 'resolved_refresh_plan.dart';
 import 'rule_catalog.dart';
 import 'security.dart';
+import 'snapshot_reader.dart';
 import 'source_fingerprints.dart';
 import 'source_snapshots.dart';
 import 'workflows.dart';
@@ -55,6 +56,7 @@ Commands
   status                                    Report project configuration state
   ai status                                 Report optional AI adapters and mode
   config show | validate [--file PATH]      Read settings or validate a configuration
+  config edit --from PATH --dry-run          Preview a validated configuration replacement
   profile list | inspect [ID VERSION]      Show bundled and local profile versions
   profile validate [ID VERSION]            Check the active or an installed profile
   profile import FILE                       Import a local versioned profile
@@ -379,6 +381,7 @@ final class DevKitCli {
                 command[1] == 'reanalyze' &&
                 command[3] == '--resolved-base' &&
                 command[5] == '--snapshot' ||
+            verb == 'config' && command.elementAtOrNull(1) == 'edit' ||
             verb == 'profile' &&
                 command.length > 1 &&
                 command[1] == 'import')) {
@@ -774,26 +777,24 @@ final class DevKitCli {
           if (file == null) {
             return _validateConfiguration(project, _effectiveConfig(project));
           }
-          final candidate = project.configCandidate(file);
-          try {
-            return _validateConfiguration(
-              project,
-              ProfileCatalog(project).effectiveConfig(candidate),
-              source: 'candidate',
-            );
-          } on FormatException {
-            throw const FormatException(
-              'Configuration candidate has invalid profile, rule, generator or binding settings.',
-            );
-          } on FileSystemException {
-            throw const FormatException(
-              'Could not read a configuration candidate reference.',
-            );
-          } on StackOverflowError {
-            throw const FormatException(
-              'A configuration candidate reference is nested too deeply.',
-            );
+          final candidate = _checkedCandidateConfiguration(
+            project,
+            project.configCandidate(file),
+          );
+          return _Result.ok({
+            ..._configurationEvidence(candidate),
+            'source': 'candidate',
+          });
+        }
+        if (command case ['config', 'edit', ...final configArguments]) {
+          const syntax = 'config edit --from PATH --dry-run';
+          final local = (ArgParser()..addOption('from')).parse(configArguments);
+          _requireCount(local.rest, 0, syntax);
+          final source = local.option('from');
+          if (source == null || !options.flag('dry-run')) {
+            throw const FormatException('Usage: devkit $syntax');
           }
+          return _previewConfigurationEdit(project, source);
         }
         if (command case ['config', 'show']) {
           return _Result.ok({
@@ -802,7 +803,7 @@ final class DevKitCli {
           });
         }
         throw const FormatException(
-          'Usage: devkit config show | validate [--file PATH]',
+          'Usage: devkit config show | validate [--file PATH] | edit --from PATH --dry-run',
         );
       default:
         throw FormatException('Unknown command: $verb');
@@ -1363,18 +1364,78 @@ final class DevKitCli {
     }
   }
 
-  _Result _validateConfiguration(
-    Project project,
-    Map<String, dynamic> config, {
-    String? source,
-  }) {
+  _Result _validateConfiguration(Project project, Map<String, dynamic> config) {
+    _checkConfiguration(project, config);
+    return _Result.ok(_configurationEvidence(config));
+  }
+
+  void _checkConfiguration(Project project, Map<String, dynamic> config) {
     CoreBindings(project, config);
     GenerationService(project.root, config).types;
     GuidanceService(project.root, config).listRules();
+  }
+
+  Map<String, Object?> _configurationEvidence(Map<String, dynamic> config) => {
+    'valid': true,
+    'schema_version': config['schema_version'],
+  };
+
+  Map<String, dynamic> _checkedCandidateConfiguration(
+    Project project,
+    Map<String, dynamic> document,
+  ) {
+    try {
+      final effective = ProfileCatalog(project).effectiveConfig(document);
+      _checkConfiguration(project, effective);
+      return effective;
+    } on FormatException {
+      throw const FormatException(
+        'Configuration candidate has invalid profile, rule, generator or binding settings.',
+      );
+    } on FileSystemException {
+      throw const FormatException(
+        'Could not read a configuration candidate reference.',
+      );
+    } on StackOverflowError {
+      throw const FormatException(
+        'A configuration candidate reference is nested too deeply.',
+      );
+    }
+  }
+
+  _Result _previewConfigurationEdit(Project project, String source) {
+    final active = readSnapshotRecord(
+      project,
+      configurationFile,
+      (bytes) => {'bytes': bytes},
+      const FormatException('Could not capture the active configuration.'),
+    );
+    final candidate = readSnapshotRecord(
+      project,
+      source,
+      (bytes) => {'bytes': bytes},
+      const FormatException('Could not capture the configuration candidate.'),
+    );
+    final activeConfig = _checkedCandidateConfiguration(
+      project,
+      project.configCandidateBytes(active.record['bytes'] as List<int>),
+    );
+    _checkedCandidateConfiguration(
+      project,
+      project.configCandidateBytes(candidate.record['bytes'] as List<int>),
+    );
+    final unchanged = active.sha256 == candidate.sha256;
+    if (!unchanged &&
+        _protectedPaths(activeConfig)
+            .any((path) => path.toLowerCase() == configurationFile)) {
+      throw const FormatException('The active configuration is protected.');
+    }
     return _Result.ok({
-      'valid': true,
-      'schema_version': config['schema_version'],
-      if (source != null) 'source': source,
+      'status': unchanged ? 'unchanged' : 'proposed',
+      'dry_run': true,
+      'path': configurationFile,
+      'baseline_sha256': active.sha256,
+      'candidate_sha256': candidate.sha256,
     });
   }
 

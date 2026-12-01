@@ -23,6 +23,14 @@ Map<String, dynamic> readYamlObject(
   } finally {
     input.closeSync();
   }
+  return _decodeYamlObject(bytes, name, boundExpandedText: boundExpandedText);
+}
+
+Map<String, dynamic> _decodeYamlObject(
+  List<int> bytes,
+  String name, {
+  required bool boundExpandedText,
+}) {
   if (bytes.length > maxProjectDocumentBytes) {
     throw FormatException('$name exceeds the document size limit.');
   }
@@ -221,36 +229,54 @@ final class Project {
     return _validateConfig(readYamlObject(file));
   }
 
+  static const _invalidCandidatePath = FormatException(
+    'Expected a readable, regular project-relative configuration candidate file.',
+  );
+
   /// Reads one explicitly selected project-local configuration for validation.
   Map<String, dynamic> configCandidate(String relative) {
-    const invalidPath = FormatException(
-      'Expected a readable, regular project-relative configuration candidate file.',
-    );
     final String path;
     try {
       path = resolve(relative);
       if (FileSystemEntity.typeSync(path, followLinks: false) !=
           FileSystemEntityType.file) {
-        throw invalidPath;
+        throw _invalidCandidatePath;
       }
     } on FormatException {
-      throw invalidPath;
+      throw _invalidCandidatePath;
     } on FileSystemException {
-      throw invalidPath;
+      throw _invalidCandidatePath;
     }
+    return _parseConfigCandidate(
+      () => readYamlObject(File(path), boundExpandedText: true),
+    );
+  }
 
+  /// Validates the exact candidate bytes already captured for review.
+  Map<String, dynamic> configCandidateBytes(List<int> bytes) =>
+      _parseConfigCandidate(
+        () => _decodeYamlObject(
+          bytes,
+          'Configuration candidate',
+          boundExpandedText: true,
+        ),
+      );
+
+  Map<String, dynamic> _parseConfigCandidate(
+    Map<String, dynamic> Function() decode,
+  ) {
     final Map<String, dynamic> config;
     const invalidDocument = FormatException(
       'Configuration candidate must contain a bounded YAML mapping.',
     );
     try {
-      config = readYamlObject(File(path), boundExpandedText: true);
+      config = decode();
     } on YamlException {
       throw YamlException('Invalid YAML syntax.', null);
     } on FormatException {
       throw invalidDocument;
     } on FileSystemException {
-      throw invalidPath;
+      throw _invalidCandidatePath;
     } on StackOverflowError {
       throw invalidDocument;
     }

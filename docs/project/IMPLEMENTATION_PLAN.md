@@ -227,7 +227,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-001l | C01.11, T-001, T-002a, T-001h | Validate an explicit scoped configuration file through the existing schema, profile and rule checks. Preserve default validation and configurations. Verify compatibility errors, valid and unavailable references, unsafe file rejection, and independence from active config. Complete when foundation and profile gates pass. | Local verified |
 
-| T-001m | C01.12, T-001l, T-003b | Preview a configuration edit from one exact local candidate with matching parsed and fingerprinted bytes. Compare the active baseline, check protections and report unchanged or proposed replacement. Verify redaction, conflicts, scope and no writes. Complete when project and CLI gates pass. | Queued |
+| T-001m | C01.12, T-001l, T-003b | Preview a configuration edit from one exact local candidate with matching parsed and fingerprinted bytes. Compare the active baseline, check protections and report unchanged or proposed replacement. Verify redaction, conflicts, scope and no writes. Complete when project and CLI gates pass. | Local verified |
+
+| T-001n | C01.13, T-001m, T-003c, T-003e | Add reviewed configuration apply with exact preconditions, serialized ownership, bounded staging and preserved permissions and recovery. Split the platform writer from shared validation and locking. Complete only with stale-review, protection, conflict, interruption and actual platform verification. | Queued |
 
 | T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
 | T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |

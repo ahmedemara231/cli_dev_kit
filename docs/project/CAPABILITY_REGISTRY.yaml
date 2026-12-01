@@ -68,6 +68,11 @@ capabilities:
     requirement: Preview a proposed configuration replacement using verified active and candidate byte evidence,
       applicable protections and validated effective settings, without publishing the candidate.
     specification_section: 9
+    status: verified
+  - id: C01.13
+    requirement: Apply an explicitly approved configuration replacement with exact review preconditions,
+      effective protections, serialized CLI writes, preserved permissions and recoverable original bytes.
+    specification_section: 9
     status: not_started
   acceptance_criteria:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
@@ -93,6 +98,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   - packages/flutter_devkit/test/git_timeout_cli_test.dart
   - packages/flutter_devkit/test/config_candidate_cli_test.dart
+  - packages/flutter_devkit/test/config_edit_cli_test.dart
   - packages/flutter_devkit/test/project_config_test.dart
   verification:
     status: partial
@@ -104,7 +110,8 @@ capabilities:
     - T-001j/Initialization EOF interruption
     - T-001k/Git timeout pipe cleanup
     - T-001l/Configuration candidate validation
-    source_revision: T-001l
+    - T-001m/Guarded configuration edit preview
+    source_revision: T-001m
   limitations:
   - SDK cache and pin observations do not verify launcher behavior, SDK compatibility, or native builds.
   - Configuration editing and migration, broader progress display and interruption acceptance remain open.
@@ -112,7 +119,7 @@ capabilities:
   remaining_tasks:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
     and cancellation.
-  next_action: Preview exact validated configuration replacement bytes and protection evidence before apply.
+  next_action: Add exact review preconditions and a recoverable apply path for a validated config edit.
 - id: C02
   name: Custom Architecture Profiles
   specification_refs:

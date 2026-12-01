@@ -120,3 +120,4 @@
 - T-001j treats unconfirmed terminal EOF as an init interruption.
 - T-001k closes owned Git pipes when a probe times out.
 - T-001l validates explicit project-local configuration candidates independently of the active file.
+- T-001m previews validated configuration replacements with exact byte digests and effective protections.
