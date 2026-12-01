@@ -994,10 +994,16 @@ capabilities:
     requirement: Capture bounded exact known analyzer input fingerprints with an explicitly bound
       graph snapshot, including unavailable or absent project inputs and historical provenance.
     specification_section: 25
+    status: verified
+  - id: C13.36
+    requirement: Compare captured known analyzer input fingerprints around guarded incremental graph
+      resolution and persistence, propagating the matched observations through saved refreshes.
+    specification_section: 25
     status: not_started
   acceptance_criteria:
   - Incrementally index resolved project entities with staleness, provenance and query support.
   implementation_paths:
+  - packages/flutter_devkit/lib/src/analyzer_inputs.dart
   - packages/flutter_devkit/lib/src/source_fingerprints.dart
   - packages/flutter_devkit/lib/src/resolved_refresh_plan.dart
   - packages/flutter_devkit/lib/src/resolved_graph_snapshots.dart
@@ -1040,6 +1046,7 @@ capabilities:
   - inspect class NAME_OR_ID --snapshot ID
   - inspect file PROJECT_RELATIVE_PATH [--snapshot ID]
   tests:
+  - packages/flutter_devkit/test/analyzer_inputs_test.dart
   - packages/flutter_devkit/test/captured_inspection_cli_test.dart
   - packages/flutter_devkit/test/resolved_file_inspection_cli_test.dart
   - packages/flutter_devkit/test/resolved_refresh_plan_cli_test.dart
@@ -1089,10 +1096,13 @@ capabilities:
     - T-005ap/Chained guarded graph refresh
     - T-005aq/Incremental added Dart files
     - T-005ar/Live scope membership for graph refresh
-    source_revision: T-005ar
+    - T-005as/Known analyzer input evidence
+    source_revision: T-005as
   limitations:
   - Graph snapshots cover configured resolved units and observed local Git state. Incremental invalidation,
-    tooling-input freshness and application-wide project entity queries remain open.
+    indirect analyzer-input freshness and application-wide project entity queries remain open.
+  - Bound rebuilds record five exact known analyzer inputs. Incremental comparison and indirect
+    analyzer or workspace inputs remain open.
   - A matching observed Git revision and clean scope leave ignored files, analyzer inputs and graph
     freshness unverified.
   - Changed-only fingerprints cover Git-visible Dart candidates in configured roots and bounded worktree
@@ -1101,7 +1111,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Incrementally index resolved project entities with staleness, provenance and query support.
-  next_action: Capture scoped known analyzer input fingerprints with explicitly bound graph snapshots.
+  next_action: Guard incremental graph preview and persistence against drift of captured analyzer inputs.
 - id: C14
   name: Smart Context
   specification_refs:

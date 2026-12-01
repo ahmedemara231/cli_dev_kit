@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
+import 'analyzer_inputs.dart';
 import 'dependency_graph.dart';
 import 'git_provenance.dart';
 import 'project.dart';
@@ -27,13 +28,15 @@ final class CoreSnapshots {
     bool includeGraph = false,
     Map<String, Object?>? git,
     Map<String, Object?>? sourceBaseline,
+    Map<String, Object?>? analyzerInputs,
   }) {
     final path = _path(id);
     final graphGit = includeGraph && git != null ? _graphGit(git) : null;
     final contractReport = {...report}
       ..remove('library_units')
       ..remove('conditional_directives')
-      ..remove('source_baseline');
+      ..remove('source_baseline')
+      ..remove('analyzer_inputs');
     if (includeGraph && report.containsKey('conditional_directives')) {
       contractReport['conditional_directives'] =
           DependencyGraph.conditionalDeclarations(
@@ -46,6 +49,11 @@ final class CoreSnapshots {
         sourceBaseline,
         git: graphGit,
         invalid: _invalidSourceBaseline,
+      );
+    }
+    if (analyzerInputs != null) {
+      contractReport['analyzer_inputs'] = AnalyzerInputs.validate(
+        analyzerInputs,
       );
     }
     final snapshot = {
@@ -87,6 +95,8 @@ final class CoreSnapshots {
           ? 'available'
           : 'partial',
       if (graph != null) ...graph,
+      if (snapshot.analyzerInputs != null)
+        'analyzer_inputs': snapshot.analyzerInputs,
       if (includeLibraryUnits && snapshot.libraryUnits != null)
         'library_units': snapshot.libraryUnits,
       if (graph == null) 'conditional_evidence': 'unavailable',
@@ -388,6 +398,7 @@ final class _Snapshot {
     required this.libraryUnits,
     required this.git,
     required this.sourceBaseline,
+    required this.analyzerInputs,
     required this.roots,
     required this.symbols,
     required this.roles,
@@ -401,6 +412,7 @@ final class _Snapshot {
   final List<_Row>? libraryUnits;
   final Map<String, Object?>? git;
   final Map<String, Object?>? sourceBaseline;
+  final Map<String, Object?>? analyzerInputs;
   final List<String> roots;
   final Map<String, _Row> symbols;
   final Map<String, _Row> roles;
@@ -577,6 +589,15 @@ _Snapshot _decode(List<int> bytes, String id) {
   } else {
     graph = null;
   }
+  Map<String, Object?>? analyzerInputs;
+  if (report.containsKey('analyzer_inputs')) {
+    if (sourceBaseline == null) {
+      throw const FormatException(
+        'Core snapshot analyzer input evidence requires a source baseline.',
+      );
+    }
+    analyzerInputs = AnalyzerInputs.validate(report['analyzer_inputs']);
+  }
   return _Snapshot(
     sha256: sha256.convert(bytes).toString(),
     schemaVersion: version,
@@ -584,6 +605,7 @@ _Snapshot _decode(List<int> bytes, String id) {
     libraryUnits: libraryUnits,
     git: git,
     sourceBaseline: sourceBaseline,
+    analyzerInputs: analyzerInputs,
     roots: roots,
     symbols: symbols,
     roles: roles,

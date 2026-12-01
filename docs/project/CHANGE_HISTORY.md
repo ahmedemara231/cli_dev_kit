@@ -110,3 +110,4 @@
 - T-005ap reanalyzes and records subsequent graph refreshes from a compatible saved graph.
 - T-005aq includes verified added Dart files in scoped incremental graphs.
 - T-005ar verifies live scoped Dart membership before graph preview and save.
+- T-005as records bounded fingerprints and absence for exact known analyzer inputs in bound graph rebuilds.

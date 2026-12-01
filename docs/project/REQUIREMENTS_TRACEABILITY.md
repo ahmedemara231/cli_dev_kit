@@ -193,4 +193,5 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C13.32 | §§25, 29, 62 | T-005ap adds chained preview and save through the normal CLI and versioned graph storage. Tests verify exact immediate ancestry, active graph parity, carried evidence, historical reads and invalid input refusal. |
 | C13.33 | §§25, 29, 62 | T-005aq adds eligible observed sources to normal scoped reanalysis and graph persistence. The real Git test verifies added libraries and parts, retired paths, rebuild parity and blocked writes for incomplete analysis. |
 | C13.34 | §§25, 29, 62 | T-005ar verifies bounded live graph refresh membership through the existing source inventory. Compiled CLI tests cover ignored additions, unsafe entries, unchanged selected-only behavior and blocked writes. |
-| C13.35 | §§25, 29, 62 | T-005as is queued for exact known analyzer input capture. |
+| C13.35 | §§25, 29, 62 | T-005as captures exact known analyzer inputs before and after a bound rebuild, refuses unavailable or changed inputs, and preserves validated historical evidence. |
+| C13.36 | §§25, 29, 62 | T-005at is queued to guard and propagate analyzer input evidence through incremental graph refreshes. |

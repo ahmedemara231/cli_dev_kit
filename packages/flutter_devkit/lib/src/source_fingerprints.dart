@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
+import 'analyzer_inputs.dart';
 import 'maintenance.dart';
 import 'project.dart';
 
@@ -20,19 +21,11 @@ final class SourceFingerprints {
     'max_bytes_per_file': _maxBytes,
     'max_traversal_entries': _maxTraversalEntries,
   };
-  static const _invalidationInputs = {
-    '.dart_tool/package_config.json': 'package_configuration',
-    'analysis_options.yaml': 'analysis_options',
-    'devkit.yaml': 'devkit_configuration',
-    'pubspec.lock': 'dependency_lock',
-    'pubspec.yaml': 'package_manifest',
-  };
-
   Map<String, Object?> changed(GitChangeSet changes, List<String>? roots) {
     final scopedRoots = (roots ?? const <String>[]).toSet().toList()..sort();
     final sourceScope = _scopeStatus(roots);
     final inputs = [
-      for (final entry in _invalidationInputs.entries)
+      for (final entry in AnalyzerInputs.knownPaths.entries)
         if (changes.paths.contains(entry.key))
           {
             'path': entry.key,

@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
 import 'ai_capabilities.dart';
+import 'analyzer_inputs.dart';
 import 'api_models.dart';
 import 'architecture.dart';
 import 'build_info.dart';
@@ -1972,10 +1973,14 @@ final class DevKitCli {
           () => _effectiveConfig(project),
           roots,
         );
-    _Result blocked(List<String> reasons) => _indexResult({
+    _Result blocked(
+      List<String> reasons, {
+      Map<String, Object?>? inputs,
+    }) => _indexResult({
       'status': 'partial',
       'mode': 'resolved_rebuild',
       'blocked_reasons': reasons,
+      if (inputs != null) 'analyzer_inputs': inputs,
     }, partialMessage: 'The graph could not be bound to the source baseline.');
 
     if (!const {'available', 'clean'}.contains(baseline['status'])) {
@@ -1983,6 +1988,11 @@ final class DevKitCli {
     }
     if (sourceGit?['status'] != 'clean') {
       return blocked(['baseline_revision_unavailable']);
+    }
+    final analyzerInputs = AnalyzerInputs(project);
+    final inputsBefore = analyzerInputs.observe();
+    if (inputsBefore['status'] != 'available') {
+      return blocked(['analyzer_inputs_unavailable'], inputs: inputsBefore);
     }
     final config = matchingConfig();
     if (config == null) return blocked(['scope_mismatch']);
@@ -2040,6 +2050,7 @@ final class DevKitCli {
 
     final after = await maintenance.graphRevision();
     final latestConfig = matchingConfig();
+    final inputsAfter = analyzerInputs.observe();
     final gaps = [
       if ((report['findings'] as List).isNotEmpty)
         'resolved_evidence_incomplete',
@@ -2049,8 +2060,14 @@ final class DevKitCli {
       if (!baselineUnchanged()) 'source_baseline_changed',
       if (after != before) 'current_revision_changed',
       if (latestConfig == null) 'scope_changed',
+      if (inputsAfter['status'] != 'available')
+        'analyzer_inputs_unavailable'
+      else if (jsonEncode(inputsAfter) != jsonEncode(inputsBefore))
+        'analyzer_inputs_changed',
     ];
-    if (latestConfig == null || gaps.isNotEmpty) return blocked(gaps);
+    if (latestConfig == null || gaps.isNotEmpty) {
+      return blocked(gaps, inputs: inputsAfter);
+    }
 
     final binding = {
       'id': base,
@@ -2066,6 +2083,7 @@ final class DevKitCli {
         includeGraph: true,
         git: capturedGitProvenance(before, after),
         sourceBaseline: binding,
+        analyzerInputs: inputsAfter,
       ),
       dryRun,
     );
@@ -2075,6 +2093,7 @@ final class DevKitCli {
       'snapshot': id,
       'mode': 'resolved_rebuild',
       'source_baseline': binding,
+      'analyzer_inputs': inputsAfter,
       'inventory': ProjectInspection.summarize(report),
     });
   }

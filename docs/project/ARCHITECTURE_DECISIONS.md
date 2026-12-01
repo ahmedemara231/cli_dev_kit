@@ -110,8 +110,13 @@ An opt-in rebuilt core graph can bind its source inventory through
 ID, digest and clean revision. Compare bounded inventories before and after
 analysis and require complete matching resolved membership. Historical
 inspection preserves the reference. Planning checks it when available.
-Ignored analyzer inputs and transient changes between observations need
-separate evidence.
+Bound rebuilds record matching before and after observations of the exact
+known root analyzer inputs in `report.analyzer_inputs`. Each path records
+absence or a bounded byte count and SHA-256. An unavailable or changed
+observation blocks publication. Historical graph inspection reads the saved
+observations independently of the worktree. Included options, workspace
+ancestors, external package files, SDK inputs and transient changes between
+observations remain outside this evidence.
 
 A saved graph can serve as the next resolved base after compatibility
 verification. The next graph stores the immediate predecessor as a typed

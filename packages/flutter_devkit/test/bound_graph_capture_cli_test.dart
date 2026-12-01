@@ -7,7 +7,7 @@ import 'package:test/test.dart';
 
 void main() {
   test(
-    'binds a graph capture to exact source bytes and a clean Git revision',
+    'binds a graph capture to source bytes, Git revision and analyzer inputs',
     () async {
       final scratch = Directory.systemTemp.createTempSync(
         'devkit-bound-graph-',
@@ -59,6 +59,7 @@ void main() {
       Future<Map<String, dynamic>> cli(
         List<String> arguments, {
         int exitCode = 0,
+        Map<String, String> extraEnvironment = const {},
       }) async {
         final result = await Process.run(
           Platform.resolvedExecutable,
@@ -71,7 +72,7 @@ void main() {
             '--no-ai',
             ...arguments,
           ],
-          environment: gitEnvironment,
+          environment: {...gitEnvironment, ...extraEnvironment},
           includeParentEnvironment: false,
         );
         expect(result.stderr, isEmpty);
@@ -82,6 +83,8 @@ void main() {
       }
 
       const coreRegistry = '.devkit/registry/core';
+      const packageConfig = '.dart_tool/package_config.json';
+      const lockfile = 'pubspec.lock';
       const trackedPath = 'lib/core/tracked.dart';
       const ignoredPath = 'lib/core/local.dart';
       const trackedText = 'class Tracked {}\n';
@@ -93,7 +96,7 @@ infrastructure_roots: [lib/core]
 ''';
       write(
         '.gitignore',
-        '/.dart_tool/\n/.devkit/\n/devkit.yaml\n/$ignoredPath\n'
+        '/.dart_tool/\n/.devkit/\n/devkit.yaml\n/$lockfile\n/$ignoredPath\n'
             '/lib/core/added.dart\n',
       );
       final config = write('devkit.yaml', baseConfig);
@@ -102,7 +105,7 @@ infrastructure_roots: [lib/core]
         'name: bound_graph_fixture\nenvironment:\n  sdk: ^3.13.0\n',
       );
       write(
-        '.dart_tool/package_config.json',
+        packageConfig,
         jsonEncode({
           'configVersion': 2,
           'packages': [
@@ -159,7 +162,37 @@ infrastructure_roots: [lib/core]
         boundPath: sha256.convert(boundBytes).toString(),
       });
       expect(applied['sha256'], preview['sha256']);
+      Map<String, Object?> present(String path, String kind) {
+        final bytes = file(path).readAsBytesSync();
+        return {
+          'path': path,
+          'kind': kind,
+          'status': 'present',
+          'sha256': sha256.convert(bytes).toString(),
+          'bytes': bytes.length,
+        };
+      }
+
+      final analyzerInputs = {
+        'status': 'available',
+        'paths': [
+          present(packageConfig, 'package_configuration'),
+          {
+            'path': 'analysis_options.yaml',
+            'kind': 'analysis_options',
+            'status': 'absent',
+          },
+          present('devkit.yaml', 'devkit_configuration'),
+          {'path': lockfile, 'kind': 'dependency_lock', 'status': 'absent'},
+          present('pubspec.yaml', 'package_manifest'),
+        ],
+      };
+      expect(preview['analyzer_inputs'], analyzerInputs);
+      expect(applied['analyzer_inputs'], analyzerInputs);
+      final stored = jsonDecode(utf8.decode(boundBytes)) as Map;
+      expect((stored['report'] as Map)['analyzer_inputs'], analyzerInputs);
       final capturedGraph = await graph('bound');
+      expect(capturedGraph['analyzer_inputs'], analyzerInputs);
       final metadata = capturedGraph['snapshot'] as Map;
       expect(metadata['schema_version'], 2);
       expect(metadata['source_baseline'], binding);
@@ -168,6 +201,7 @@ infrastructure_roots: [lib/core]
       await cli(['index', '--rebuild', '--snapshot', 'unbound']);
       final unboundGraph = await graph('unbound');
       expect(unboundGraph['snapshot'], isNot(contains('source_baseline')));
+      expect(unboundGraph, isNot(contains('analyzer_inputs')));
       for (final field in [
         'roots',
         'nodes',
@@ -181,8 +215,13 @@ infrastructure_roots: [lib/core]
         String id,
         String reason, {
         String source = 'baseline',
+        Map<String, String> extraEnvironment = const {},
       }) async {
-        final result = await cli(capture(id, source), exitCode: 4);
+        final result = await cli(
+          capture(id, source),
+          exitCode: 4,
+          extraEnvironment: extraEnvironment,
+        );
         expect(result['blocked_reasons'], contains(reason));
         expect(file('$coreRegistry/$id.json').existsSync(), isFalse);
       }
@@ -192,6 +231,42 @@ infrastructure_roots: [lib/core]
         'baseline_revision_unavailable',
         source: 'without_git',
       );
+      final unsafeLock = Directory(file(lockfile).path)..createSync();
+      expect(git(['status', '--porcelain']), isEmpty);
+      await expectBlocked(
+        'unsafe_analyzer_input',
+        'analyzer_inputs_unavailable',
+      );
+      unsafeLock.deleteSync();
+
+      if (Platform.isLinux || Platform.isMacOS) {
+        // Mutate an ignored input at the Git guard between observations.
+        // This avoids timing a concurrent edit against analyzer resolution.
+        final gitPath = await Process.run('sh', ['-c', 'command -v git']);
+        expect(gitPath.exitCode, 0);
+        final shimDir = Directory(p.join(scratch.path, 'shim'))..createSync();
+        final shim = File(p.join(shimDir.path, 'git'))
+          ..writeAsStringSync(r'''#!/bin/sh
+if [ "$4" = status ] && [ ! -e pubspec.lock ]; then
+  printf 'packages: {}\n' > pubspec.lock
+fi
+exec "$DEVKIT_TEST_REAL_GIT" "$@"
+''');
+        final chmod = await Process.run('chmod', ['+x', shim.path]);
+        expect(chmod.exitCode, 0, reason: chmod.stderr as String);
+        await expectBlocked(
+          'changed_analyzer_input',
+          'analyzer_inputs_changed',
+          extraEnvironment: {
+            'PATH': '${shimDir.path}:${gitEnvironment['PATH']}',
+            'DEVKIT_TEST_REAL_GIT': (gitPath.stdout as String).trim(),
+          },
+        );
+        expect(file(lockfile).readAsStringSync(), 'packages: {}\n');
+        expect(git(['status', '--porcelain']), isEmpty);
+        file(lockfile).deleteSync();
+      }
+
       ignored.writeAsStringSync('class ChangedLocal {}\n');
       expect(git(['status', '--porcelain']), isEmpty);
       await expectBlocked('changed_bytes', 'source_fingerprint_mismatch');
@@ -215,6 +290,7 @@ infrastructure_roots: [lib/core]
       await expectBlocked('different_revision', 'current_revision_mismatch');
 
       config.writeAsStringSync('invalid: [\n');
+      file(packageConfig).writeAsStringSync('ignored package config changed\n');
       ignored.deleteSync();
       expect(await graph('bound'), capturedGraph);
       expect(bound.readAsBytesSync(), boundBytes);

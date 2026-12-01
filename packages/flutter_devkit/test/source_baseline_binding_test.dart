@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_devkit/src/analyzer_inputs.dart';
 import 'package:flutter_devkit/src/core_snapshots.dart';
 import 'package:flutter_devkit/src/project.dart';
 import 'package:flutter_devkit/src/resolved_graph_snapshots.dart';
@@ -73,6 +74,7 @@ void main() {
           {
             ...report,
             'source_baseline': {'arbitrary': 'value'},
+            'analyzer_inputs': {'arbitrary': 'value'},
           },
           includeGraph: includeGraph,
           git: git,
@@ -84,6 +86,7 @@ void main() {
         core.graph('legacy')['snapshot'],
         isNot(contains('source_baseline')),
       );
+      expect(core.graph('legacy'), isNot(contains('analyzer_inputs')));
     }
 
     final file = save(bound('bound'));
@@ -95,6 +98,44 @@ void main() {
     expect(graph['snapshot'], containsPair('source_baseline', reference));
     expect(core.file('bound', source)['snapshot'], graph['snapshot']);
     expect(core.lookup('bound', 'missing')['snapshot'], graph['snapshot']);
+  });
+
+  test('requires exact source binding and valid captured analyzer inputs', () {
+    final evidence = AnalyzerInputs(project).observe();
+    for (final includeGraph in [false, true]) {
+      expect(
+        () => core.create(
+          'unbound',
+          report,
+          includeGraph: includeGraph,
+          git: git,
+          analyzerInputs: evidence,
+        ),
+        throwsFormatException,
+      );
+    }
+
+    final file = save(
+      core.create(
+        'with_inputs',
+        report,
+        includeGraph: true,
+        git: git,
+        sourceBaseline: reference,
+        analyzerInputs: evidence,
+      ),
+    );
+    expect(core.graph('with_inputs')['analyzer_inputs'], evidence);
+    final stored = jsonDecode(file.readAsStringSync()) as Map;
+    final graphReport = stored['report'] as Map;
+    graphReport['analyzer_inputs'] = {...evidence, 'paths': []};
+    file.writeAsStringSync(jsonEncode(stored));
+    expect(() => core.graph('with_inputs'), throwsFormatException);
+
+    graphReport['analyzer_inputs'] = evidence;
+    graphReport.remove('source_baseline');
+    file.writeAsStringSync(jsonEncode(stored));
+    expect(() => core.graph('with_inputs'), throwsFormatException);
   });
 
   test('refuses malformed and contradictory binding evidence', () {

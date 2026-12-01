@@ -109,6 +109,13 @@ guarded analysis, preview and save.
 Use `index --rebuild --snapshot ID --source-baseline BASE` to link a new
 resolved graph to a complete source baseline at the same clean Git revision.
 Capture verifies scoped source membership and fingerprints around analysis.
+It checks matching observations of five project paths before and after
+analysis: `.dart_tool/package_config.json`, `analysis_options.yaml`,
+`devkit.yaml`, `pubspec.lock`, and `pubspec.yaml`. Capture refuses to save
+if these observations change or any of the paths cannot be safely read.
+`core graph --snapshot ID` reports recorded absence or the observed byte
+count and SHA-256 for each input. Included options, workspace ancestors,
+external packages, and SDK inputs are outside this check.
 
 Saved graphs report conditional import and export declarations when captured.
 Older graph records report this evidence as unavailable.
