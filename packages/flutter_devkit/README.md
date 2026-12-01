@@ -68,6 +68,10 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 
 Write commands are create-only and refuse an existing target. For make, feature import, and API writes, the dry-run result records paths and SHA-256 of the formatted bytes. Use `--json` to receive one structured result, including on errors. Use `--offline --no-ai` to make these local modes explicit.
 
+Use `--quiet` to suppress successful human summaries and `--verbose` to report
+operation start and completion on stderr. `--no-color` disables ANSI error
+coloring on supported terminals. JSON results and required prompts remain available.
+
 `doctor` reports the Flutter launcher found on the path separately from
 `flutter_sdk`, which describes bounded local SDK cache and project pin evidence.
 The check runs offline and leaves runtime compatibility and native build

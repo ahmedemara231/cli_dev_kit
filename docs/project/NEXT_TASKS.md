@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-001i, C01.8 (phase 1).** Implement applicable quiet, verbose and color controls. Keep JSON results parseable and stdio protocol traffic separate, preserve mandatory prompts and errors, and verify control behavior on terminals and redirected streams.
+1. **T-001j, C01.9 (phase 1).** Treat EOF before a confirmed line in terminal initialization as interruption. Leave configuration untouched, retain explicit Enter-to-skip behavior, and verify empty and partial EOF, split line terminators and unattended execution.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

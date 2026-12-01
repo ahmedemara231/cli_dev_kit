@@ -8,5 +8,6 @@ Future<void> main(List<String> arguments) async {
     stderr: stderr,
     input: stdin,
     terminalInput: stdin.hasTerminal,
+    terminalErrorAnsi: stderr.hasTerminal && stderr.supportsAnsiEscapes,
   ).run(arguments);
 }

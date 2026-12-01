@@ -48,6 +48,11 @@ capabilities:
     requirement: Provide applicable quiet, verbose and color controls with separate diagnostic and result
       streams, stable machine output and unchanged configured writes.
     specification_section: 9
+    status: verified
+  - id: C01.9
+    requirement: Treat end of interactive initialization input before an explicit confirmation as interruption
+      with a documented exit and no created configuration.
+    specification_section: 9
     status: not_started
   acceptance_criteria:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
@@ -68,6 +73,7 @@ capabilities:
   - packages/flutter_devkit/test/cli_workflow_test.dart
   - packages/flutter_devkit/test/init_cli_test.dart
   - packages/flutter_devkit/test/project_discovery_test.dart
+  - packages/flutter_devkit/test/cli_output_test.dart
   - packages/flutter_devkit/test/doctor_sdk_cli_test.dart
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
@@ -76,15 +82,16 @@ capabilities:
     - T-002d/Interactive-init
     - T-001f/Read-only Flutter SDK discovery
     - T-001g/Pre-confirmation project discovery
-    source_revision: T-001g
+    - T-001i/CLI output controls
+    source_revision: T-001i
   limitations:
   - SDK cache and pin observations do not verify launcher behavior, SDK compatibility, or native builds.
-  - Terminal output controls, configuration editing and migration, and interruption acceptance remain open.
+  - Configuration editing and migration, broader progress display and interruption acceptance remain open.
   blockers: []
   remaining_tasks:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
     and cancellation.
-  next_action: Verify quiet, verbose and color controls while preserving JSON and protocol output.
+  next_action: Refuse unconfirmed writes when interactive initialization input closes.
 - id: C02
   name: Custom Architecture Profiles
   specification_refs:

@@ -219,7 +219,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-001h | C32.7, T-001, existing config show | Apply bounded output redaction in config show using the existing security detectors. Retain safe settings and environment references, preserve config and effective resolution, and cover nested values and credential links in human and JSON modes. Complete when security and foundation gates pass. | Local verified |
 
-| T-001i | C01.8, T-001, T-002d | Implement quiet human summaries, verbose diagnostics and explicit color controls. Preserve help, version, errors, required input prompts, JSON and protocol streams. Verify terminal and redirected output and conflicting flags. Complete when CLI output and foundation gates pass. | Queued |
+| T-001i | C01.8, T-001, T-002d | Implement quiet human summaries, verbose diagnostics and explicit color controls. Preserve help, version, errors, required input prompts, JSON and protocol streams. Verify terminal and redirected output and conflicting flags. Complete when CLI output and foundation gates pass. | Local verified |
+
+| T-001j | C01.9, T-002d, T-001g, T-001i | Detect interactive EOF before confirmation and return a documented interruption exit before writes. Verify terminated input and empty or partial EOF, normal flags, and real terminal behavior. Complete when init and foundation gates pass. | Queued |
 
 | T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
 | T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |

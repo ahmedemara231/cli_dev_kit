@@ -145,6 +145,9 @@ Commands
 Options
   --project PATH                            Use this project root
   --json                                    Write one JSON result to stdout
+  --quiet                                   Suppress successful human command output
+  --verbose                                 Write operation diagnostics to stderr
+  --no-color                                Disable ANSI error coloring
   --dry-run                                 Preview a supported write
   --non-interactive                         Use command arguments and defaults
   --no-ai                                   Use deterministic operations only
@@ -158,6 +161,9 @@ final _globalFlags = {
   'help',
   'version',
   'json',
+  'quiet',
+  'verbose',
+  'no-color',
   'dry-run',
   'non-interactive',
   'no-ai',
@@ -171,43 +177,61 @@ final class DevKitCli {
     required this.stderr,
     this.input,
     this.terminalInput = false,
+    this.terminalErrorAnsi = false,
   });
 
   final StringSink stdout;
   final StringSink stderr;
   final Stream<List<int>>? input;
   final bool terminalInput;
+  final bool terminalErrorAnsi;
 
   Future<int> run(List<String> arguments) async {
-    final json = arguments
-        .takeWhile((argument) => argument != '--')
-        .contains('--json');
+    final flags = arguments.takeWhile((argument) => argument != '--');
+    final json = flags.contains('--json');
+    final color =
+        terminalErrorAnsi &&
+        !flags.contains('--no-color') &&
+        !Platform.environment.containsKey('NO_COLOR');
     final operationId =
         '${pid.toRadixString(36)}-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
+    var verbose = false;
+    var quiet = false;
+    void finishTrace(int code) {
+      if (verbose) {
+        stderr.writeln('Operation $operationId finished with exit code $code.');
+      }
+    }
+
+    int finish(_Result result) {
+      finishTrace(result.code);
+      return _write(result, json, operationId, quiet: quiet, color: color);
+    }
+
     late final _Result result;
     try {
       final invocation = _parse(arguments);
+      final options = invocation.options;
+      verbose = options.flag('verbose');
+      quiet =
+          options.flag('quiet') &&
+          !options.flag('help') &&
+          !options.flag('version');
+      if (verbose) stderr.writeln('Operation $operationId started.');
       if (invocation.command.firstOrNull == 'mcp' &&
-          !invocation.options.flag('help') &&
-          !invocation.options.flag('version')) {
+          !options.flag('help') &&
+          !options.flag('version')) {
         await _serveMcp(invocation);
+        finishTrace(0);
         return 0;
       }
       result = await _dispatch(invocation);
     } on YamlException {
-      return _write(
-        _Result.error(2, 'invalid_yaml', 'Invalid YAML syntax.'),
-        json,
-        operationId,
-      );
+      return finish(_Result.error(2, 'invalid_yaml', 'Invalid YAML syntax.'));
     } on FormatException catch (error) {
-      return _write(
-        _Result.error(2, 'invalid_input', error.message),
-        json,
-        operationId,
-      );
+      return finish(_Result.error(2, 'invalid_input', error.message));
     } on WriteFailure catch (error) {
-      return _write(
+      return finish(
         _Result.error(
           error.created.isEmpty ? 6 : 4,
           'write_failed',
@@ -220,23 +244,13 @@ final class DevKitCli {
               'transaction_id': error.transactionId,
           },
         ),
-        json,
-        operationId,
       );
     } on FileSystemException catch (error) {
-      return _write(
-        _Result.error(6, 'filesystem_error', error.message),
-        json,
-        operationId,
-      );
+      return finish(_Result.error(6, 'filesystem_error', error.message));
     } on ProcessException catch (error) {
-      return _write(
-        _Result.error(6, 'process_error', error.message),
-        json,
-        operationId,
-      );
+      return finish(_Result.error(6, 'process_error', error.message));
     }
-    return _write(result, json, operationId);
+    return finish(result);
   }
 
   Future<void> _serveMcp(_Invocation invocation) async {
@@ -2711,7 +2725,13 @@ final class DevKitCli {
     });
   }
 
-  int _write(_Result result, bool json, String operationId) {
+  int _write(
+    _Result result,
+    bool json,
+    String operationId, {
+    required bool quiet,
+    required bool color,
+  }) {
     if (json) {
       stdout.writeln(
         jsonEncode({
@@ -2723,11 +2743,12 @@ final class DevKitCli {
         }),
       );
     } else if (result.code != 0) {
-      stderr.writeln(result.message ?? result.status);
+      final message = result.message ?? result.status;
+      stderr.writeln(color ? '\x1b[31m$message\x1b[0m' : message);
       if (result.data.isNotEmpty) {
         stderr.writeln(const JsonEncoder.withIndent('  ').convert(result.data));
       }
-    } else {
+    } else if (!quiet) {
       stdout.writeln(
         result.message ??
             const JsonEncoder.withIndent('  ').convert(result.data),
@@ -2783,6 +2804,11 @@ _Invocation _parse(List<String> arguments) {
   if (options.flag('ai-required') && options.flag('no-ai')) {
     throw const FormatException(
       '--ai-required and --no-ai are mutually exclusive.',
+    );
+  }
+  if (options.flag('quiet') && options.flag('verbose')) {
+    throw const FormatException(
+      '--quiet and --verbose are mutually exclusive.',
     );
   }
   return _Invocation(options, command);

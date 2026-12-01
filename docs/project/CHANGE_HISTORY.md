@@ -116,3 +116,4 @@
 - T-001f exposes bounded Flutter cache and pin observations through doctor without launching Flutter.
 - T-001g observes package, platform and cached SDK metadata before initialization confirmation.
 - T-001h redacts recognized credential values and links in config show output.
+- T-001i adds quiet, verbose and color controls with independent diagnostic and protocol streams.
