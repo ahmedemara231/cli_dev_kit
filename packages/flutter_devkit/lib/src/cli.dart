@@ -144,9 +144,9 @@ Commands
   transaction plan-recovery ID              Review interrupted create evidence
   mcp serve                                 Start a scoped read-only MCP stdio server
   upgrade flutter [--mode MODE] [--to VERSION]
-      [--release-archive FILE [--from VERSION] [--arch ARCH]]
+      [--release-archive FILE [--from VERSION] [--arch ARCH] [--archive-platform HOST]]
                                             Produce a read-only upgrade plan
-  upgrade releases FILE --from VERSION --to VERSION [--arch ARCH]
+  upgrade releases FILE --from VERSION --to VERSION [--arch ARCH] [--platform HOST]
                                             Inspect a local Flutter release archive
   api import FILE [--name NAME]             Import a local OpenAPI contract
   api list | operations CONTRACT            List imported contracts or operations
@@ -3016,11 +3016,16 @@ final class DevKitCli {
   Future<_Result> _upgrade(Project project, List<String> arguments) async {
     if (arguments.firstOrNull == 'releases') {
       const syntax =
-          'upgrade releases FILE --from VERSION --to VERSION [--arch ARCH]';
+          'upgrade releases FILE --from VERSION --to VERSION [--arch ARCH] [--platform HOST]';
       final local =
           (ArgParser()
                 ..addOption('from')
                 ..addOption('to')
+                ..addOption(
+                  'platform',
+                  allowed: FlutterReleaseCatalog.supportedPlatforms,
+                  defaultsTo: 'linux',
+                )
                 ..addOption(
                   'arch',
                   allowed: ['x64', 'arm64'],
@@ -3038,6 +3043,7 @@ final class DevKitCli {
         from: from,
         to: to,
         architecture: local.option('arch')!,
+        platform: local.option('platform')!,
       );
       if (data['status'] == 'partial') {
         return _Result.error(
@@ -3051,7 +3057,7 @@ final class DevKitCli {
     }
     const syntax =
         'upgrade flutter [--mode safe|modernize|full] [--to VERSION] '
-        '[--release-archive FILE [--from VERSION] [--arch ARCH]]';
+        '[--release-archive FILE [--from VERSION] [--arch ARCH] [--archive-platform HOST]]';
     if (arguments.isEmpty || arguments.first != 'flutter') {
       throw const FormatException('Usage: devkit $syntax');
     }
@@ -3064,15 +3070,22 @@ final class DevKitCli {
               )
               ..addOption('to')
               ..addOption('release-archive')
+              ..addOption(
+                'archive-platform',
+                allowed: FlutterReleaseCatalog.supportedPlatforms,
+                defaultsTo: 'linux',
+              )
               ..addOption('from')
               ..addOption('arch', allowed: ['x64', 'arm64'], defaultsTo: 'x64'))
             .parse(arguments.skip(1).toList());
     _requireCount(local.rest, 0, syntax);
     final archive = local.option('release-archive');
     if (archive == null &&
-        (local.wasParsed('from') || local.wasParsed('arch'))) {
+        (local.wasParsed('from') ||
+            local.wasParsed('arch') ||
+            local.wasParsed('archive-platform'))) {
       throw const FormatException(
-        '--from and --arch require --release-archive.',
+        '--from, --arch and --archive-platform require --release-archive.',
       );
     }
     final data = await MaintenanceService(project).upgradePlan(
@@ -3081,6 +3094,7 @@ final class DevKitCli {
       releaseArchive: archive,
       releaseBaseline: local.option('from'),
       releaseArchitecture: local.option('arch')!,
+      releasePlatform: local.option('archive-platform')!,
     );
     return _Result.error(
       4,

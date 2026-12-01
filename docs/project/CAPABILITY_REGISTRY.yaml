@@ -2544,6 +2544,26 @@ capabilities:
     requirement: Apply section 68 (Release intelligence) to Release Intelligence.
     specification_section: 68
     status: partially_implemented
+  - id: C38.2
+    requirement: Inspect bounded official-format local Linux, macOS and Windows archive indexes over an exact
+      inclusive stable range with host, architecture, digest, ambiguity and gap evidence.
+    specification_section: 68
+    status: verified
+  - id: C38.3
+    requirement: Explicitly acquire authoritative host archive metadata with bounded transport, dated provenance,
+      integrity evidence and offline cache replay.
+    specification_section: 68
+    status: not_started
+  - id: C38.4
+    requirement: Resolve relevant intervening Flutter and Dart official release guidance and classify each verified
+      change and unresolved coverage gap.
+    specification_section: 68
+    status: not_started
+  - id: C38.5
+    requirement: Integrate applicable package and native toolchain sources with versioned provenance, compatibility
+      classification and explicit incomplete evidence across the requested range.
+    specification_section: 68
+    status: not_started
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2560,9 +2580,10 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-008d
+    source_revision: T-009a
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
+    - T-009a/Official host archive smoke
   limitations:
   - The release catalog reads project-local Linux metadata. Downloaded archives, release notes, project
     compatibility, and migration execution require separate verification.
@@ -2574,8 +2595,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Add reviewed static checks for independently verified migration guidance and verify target
-    compatibility in an isolated project.
+  next_action: Capture bounded official host index provenance for replay and verify offline and source policy.
 - id: C39
   name: Code Modernization
   specification_refs:

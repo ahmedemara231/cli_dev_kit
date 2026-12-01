@@ -5,10 +5,11 @@ import 'package:crypto/crypto.dart';
 
 import 'project.dart';
 
-/// Examines an existing project-local copy of the Flutter Linux archive index.
+/// Examines an existing project-local copy of an official Flutter archive index.
 final class FlutterReleaseCatalog {
   FlutterReleaseCatalog(this._project);
 
+  static const supportedPlatforms = ['linux', 'macos', 'windows'];
   static const linuxSnapshotUrl = '$_baseUrl/releases_linux.json';
   static const _baseUrl =
       'https://storage.googleapis.com/flutter_infra_release/releases';
@@ -18,7 +19,7 @@ final class FlutterReleaseCatalog {
 
   /// Reports the inclusive stable version range without downloading archives.
   ///
-  /// A Linux catalog can contain multiple records for the same release and
+  /// A host catalog can contain multiple records for the same release and
   /// historical records without architecture metadata. Ambiguities and gaps
   /// are reported separately from the version and archive metadata.
   Map<String, Object?> inspect(
@@ -26,7 +27,13 @@ final class FlutterReleaseCatalog {
     required String from,
     required String to,
     required String architecture,
+    String platform = 'linux',
   }) {
+    if (!supportedPlatforms.contains(platform)) {
+      throw const FormatException(
+        'Flutter archive platform must be linux, macos or windows.',
+      );
+    }
     if (architecture != 'x64' && architecture != 'arm64') {
       throw const FormatException(
         'Flutter release architecture must be x64 or arm64.',
@@ -89,7 +96,7 @@ final class FlutterReleaseCatalog {
     final published = <String, Set<String>>{};
     final stable = <String, List<_Release>>{};
     for (var rowIndex = 0; rowIndex < records.length; rowIndex++) {
-      final release = _Release.parse(records[rowIndex], rowIndex);
+      final release = _Release.parse(records[rowIndex], rowIndex, platform);
       published.putIfAbsent(release.channel, () => {}).add(release.revision);
       if (release.version case final version?) {
         stable.putIfAbsent(version.text, () => []).add(release);
@@ -161,9 +168,12 @@ final class FlutterReleaseCatalog {
       'from': baseline.text,
       'to': target.text,
       'architecture': architecture,
+      'archive_platform': platform,
       'source': {
         'path': relativeSnapshot,
-        'official_url': linuxSnapshotUrl,
+        'official_url': platform == 'linux'
+            ? linuxSnapshotUrl
+            : '$_baseUrl/releases_$platform.json',
         'archive_base_url': _baseUrl,
         'snapshot_sha256': sha256.convert(bytes).toString(),
         'current_stable_revision': current['stable'],
@@ -269,9 +279,11 @@ final _architecturePattern = RegExp(r'^[a-z0-9_]+$');
 final _datePattern = RegExp(
   r'^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?Z$',
 );
-final _archiveNamePattern = RegExp(
-  r'^flutter_linux_[A-Za-z0-9_.+-]+\.tar\.xz$',
-);
+final _archiveNames = {
+  'linux': RegExp(r'^flutter_linux_[A-Za-z0-9_.+-]+\.tar\.xz$'),
+  'macos': RegExp(r'^flutter_macos_[A-Za-z0-9_.+-]+\.zip$'),
+  'windows': RegExp(r'^flutter_windows_[A-Za-z0-9_.+-]+\.zip$'),
+};
 final _controlPattern = RegExp(r'[\x00-\x1f\x7f]');
 
 Map<String, dynamic> _mapping(Object? value, String label) {
@@ -302,7 +314,7 @@ final class _Release {
     required this.dartVersion,
   });
 
-  factory _Release.parse(Object? value, int index) {
+  factory _Release.parse(Object? value, int index, String platform) {
     final label = 'release row $index';
     final row = _mapping(value, label);
     final channel = _formatString(
@@ -317,11 +329,13 @@ final class _Release {
       throw FormatException('Invalid $label version.');
     }
     final archive = row['archive'];
-    final prefix = '$channel/linux/';
-    if (archive is! String ||
-        !archive.startsWith(prefix) ||
-        !_archiveNamePattern.hasMatch(archive.substring(prefix.length))) {
-      throw FormatException('Invalid Linux archive path in $label.');
+    final prefix = '$channel/$platform/';
+    if (archive is! String || !archive.startsWith(prefix)) {
+      throw FormatException('Invalid archive path in $label for $platform.');
+    }
+    final file = archive.substring(prefix.length);
+    if (_archiveNames[platform]!.stringMatch(file) != file) {
+      throw FormatException('Invalid archive path in $label for $platform.');
     }
     final date = _formatString(
       row['release_date'],

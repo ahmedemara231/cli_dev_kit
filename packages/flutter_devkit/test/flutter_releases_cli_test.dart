@@ -107,10 +107,46 @@ void main() {
         '--release-archive',
         'archive.json',
       ], 2);
+      final macArchive = File(p.join(fixture.path, 'macos.json'));
+      final macBytes = original
+          .replaceAll(
+            'stable/linux/flutter_linux_',
+            'stable/macos/flutter_macos_',
+          )
+          .replaceAll('.tar.xz', '.zip');
+      macArchive.writeAsStringSync(macBytes);
+      final macReport = await call([
+        'upgrade',
+        'releases',
+        'macos.json',
+        '--platform',
+        'macos',
+        '--from',
+        '3.44.0',
+        '--to',
+        '3.44.1',
+      ], 0);
+      expect(macReport['archive_platform'], 'macos');
+      final macPlan = await call([
+        'upgrade',
+        'flutter',
+        '--release-archive',
+        'macos.json',
+        '--archive-platform',
+        'macos',
+        '--from',
+        '3.44.0',
+        '--to',
+        '3.44.1',
+      ], 4);
+      expect((macPlan['release_archive'] as Map)['archive_platform'], 'macos');
+      await call(['upgrade', 'flutter', '--archive-platform', 'macos'], 2);
+      expect(macArchive.readAsStringSync(), macBytes);
       expect(archive.readAsStringSync(), original);
-      expect(fixture.listSync().map((file) => p.basename(file.path)), [
-        'archive.json',
-      ]);
+      expect(
+        fixture.listSync().map((file) => p.basename(file.path)),
+        unorderedEquals(['archive.json', 'macos.json']),
+      );
     },
   );
 }

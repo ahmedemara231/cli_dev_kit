@@ -335,6 +335,7 @@ final class MaintenanceService {
     String? releaseArchive,
     String? releaseBaseline,
     String releaseArchitecture = 'x64',
+    String releasePlatform = 'linux',
   }) async {
     if (!const {'safe', 'modernize', 'full'}.contains(mode)) {
       throw const FormatException(
@@ -347,9 +348,11 @@ final class MaintenanceService {
       );
     }
     if (releaseArchive == null &&
-        (releaseBaseline != null || releaseArchitecture != 'x64')) {
+        (releaseBaseline != null ||
+            releaseArchitecture != 'x64' ||
+            releasePlatform != 'linux')) {
       throw const FormatException(
-        'Archive baseline and architecture require a release archive.',
+        'Archive baseline, architecture and platform require a release archive.',
       );
     }
     if (releaseArchive != null && target == null) {
@@ -388,6 +391,7 @@ final class MaintenanceService {
             target!,
             releaseBaseline: releaseBaseline,
             releaseArchitecture: releaseArchitecture,
+            releasePlatform: releasePlatform,
             cachedVersion: sdk['flutter_version'] as String?,
           );
     final platforms = _platforms();
@@ -491,6 +495,7 @@ final class MaintenanceService {
     String target, {
     required String? releaseBaseline,
     required String releaseArchitecture,
+    required String releasePlatform,
     required String? cachedVersion,
   }) {
     final baseline = releaseBaseline ?? cachedVersion;
@@ -507,6 +512,7 @@ final class MaintenanceService {
       from: baseline,
       to: target,
       architecture: releaseArchitecture,
+      platform: releasePlatform,
     );
     return {
       ...evidence,

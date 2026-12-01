@@ -14,6 +14,7 @@ Map<String, Object?> _row(
   String version,
   String marker, {
   String channel = 'stable',
+  String platform = 'linux',
   String? architecture = 'x64',
   String date = '2026-02-01T03:04:05.123456Z',
   String? dart = '3.14.0',
@@ -24,7 +25,7 @@ Map<String, Object?> _row(
   'hash': marker * 40,
   'sha256': marker * 64,
   'archive':
-      '$channel/linux/flutter_linux_${architecture == 'arm64' ? 'arm64_' : ''}$version-$channel.tar.xz',
+      '$channel/$platform/flutter_${platform}_${architecture == 'arm64' ? 'arm64_' : ''}$version-$channel.${platform == 'linux' ? 'tar.xz' : 'zip'}',
   'release_date': date,
   if (dart != null) 'dart_sdk_version': dart,
 };
@@ -54,7 +55,14 @@ void main() {
     String to, {
     String architecture = 'x64',
     String path = 'releases.json',
-  }) => catalog.inspect(path, from: from, to: to, architecture: architecture);
+    String platform = 'linux',
+  }) => catalog.inspect(
+    path,
+    from: from,
+    to: to,
+    architecture: architecture,
+    platform: platform,
+  );
 
   setUp(() {
     root = Directory.systemTemp.createTempSync('devkit_releases_');
@@ -111,6 +119,54 @@ void main() {
     expect((result['project_compatibility'] as Map)['status'], 'unknown');
     expect(snapshot.readAsBytesSync(), originalBytes);
   });
+
+  test(
+    'validates exact archive host, package type and architecture coverage',
+    () {
+      for (final host in ['macos', 'windows']) {
+        save(
+          _snapshot(
+            [
+              _row('3.50.1', 'a', platform: host, architecture: 'arm64'),
+              _row('3.50.0', 'b', platform: host),
+              _row('3.51.0', 'c', platform: host, channel: 'beta'),
+            ],
+            current: {'stable': 'a' * 40, 'beta': 'c' * 40},
+          ),
+        );
+        final report = inspect(
+          '3.50.0',
+          '3.50.1',
+          platform: host,
+          architecture: 'arm64',
+        );
+        expect(report['archive_platform'], host);
+        expect(report['status'], 'partial');
+        expect(report['architecture_gaps'], ['3.50.0']);
+        expect(
+          (report['source'] as Map)['official_url'],
+          '$_baseUrl/releases_$host.json',
+        );
+        expect(
+          _releases(report).single['archive_url'],
+          '$_baseUrl/stable/$host/flutter_${host}_arm64_3.50.1-stable.zip',
+        );
+        expect(() => inspect('3.50.0', '3.50.1'), throwsFormatException);
+        final version = _row('3.50.1', 'a', platform: host);
+        version['archive'] =
+            'stable/$host/flutter_${host}_3.50.1-stable.tar.xz';
+        save(_snapshot([version]));
+        expect(
+          () => inspect('3.50.1', '3.50.1', platform: host),
+          throwsFormatException,
+        );
+      }
+      expect(
+        () => inspect('3.50.1', '3.50.1', platform: 'android'),
+        throwsFormatException,
+      );
+    },
+  );
 
   test('links verified series and patches without filling guidance gaps', () {
     save(

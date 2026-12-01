@@ -30,7 +30,10 @@ These tasks extend decomposition of the 11 parent workstreams. Readiness follows
 | T-006e | T-006, C22, T-001 | Detect existing ARB localization configuration and report missing and duplicate keys. Verify scoped catalogs and preserved translations. | Queued |
 | T-007c | T-007, C23, T-007b | Validate selected provider configuration against a scoped adapter contract. Verify unavailable behavior and controlled authentication fixtures. | Queued |
 | T-008g | T-008, C18, C10 | Inspect an explicit local design fixture and its node identities. Verify bounded input and unavailable live evidence. | Queued |
-| T-009a | T-009, C38, T-008d | Compare reviewed official Flutter archive metadata across host snapshots. Verify source fingerprint, exact range and unavailable architecture distinctions. | Queued |
+| T-009a | T-009, C38, T-008d | Compare reviewed official Flutter archive metadata across host snapshots. Verify source fingerprint, exact range and unavailable architecture distinctions. | Local verified |
+| T-009b | C38.3, T-009a | Explicitly retrieve a bounded official host archive and store replayable local evidence with source, retrieval time and verified digest. Exercise offline refusal, malformed content, retries and create-only scope. | Queued |
+| T-009c | C38.4, T-009b | Associate intervening Flutter and Dart releases with exact official guidance, classify verified changes and preserve per-version gaps. Verify known changes and separately record unavailable source evidence. | Queued |
+| T-009d | C38.5, T-009c | Attach version-relevant package and native toolchain evidence with source provenance and classification, and verify the combined complete and partial range paths. | Queued |
 | T-010a | T-010, C36, T-003e | Export a read-only ownership and conflict report for interrupted journal operations. Verify competing receipts and current protections. | Queued |
 | T-011a | T-011, C52, T-002s | Inspect a normalized local profile bundle before installation. Verify version, digest, scope and collisions. | Queued |
 | T-012c | T-012, §90 B, C02, E06 | Run a synthetic no-AI profile through real shared contract reuse, generation and validation. Record executed and unresolved acceptance evidence. | Queued |

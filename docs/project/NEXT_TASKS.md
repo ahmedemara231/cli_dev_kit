@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-009a, C38 (ready).** Compare authoritative archive snapshots across supported hosts. Verify exact release provenance and unavailable host or architecture evidence before expanding the release acquisition batch.
+1. **T-009b, C38.3 (ready).** Explicitly acquire a bounded official host archive and persist replayable provenance. Verify offline refusal, malformed sources and safe create-only cache behavior.
 2. **T-002s, C02 (ready).** Export an exact local profile as an importable manifest and verify protected destinations, deterministic content and no active pin changes.
 3. Follow the full matrix for the recent profile updates and SDK constraint checkpoints.
 

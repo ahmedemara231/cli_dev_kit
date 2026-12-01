@@ -223,3 +223,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C06.12 | §§61, 87, 88, 89 | T-003ac implements cooperating locking and native create-only publication. Linux passed. The native suite passed on Linux, macOS and Windows at 2cfb617. |
 | C02.12 | §§11, 86 | T-002r verifies local profile manifest creation, dry-run, protected destinations and separate exact catalog import. |
 | C06.1–C06.12 | §§61, 87, 88, 89 | T-003ad reconciles lifecycle and provenance, related and scoped catalog links, applicable feature planning, explicit rejection review and concurrent create-only publication. All relevant native and regression checks passed. |
+| C38.2–C38.5 | §68 | T-009a verifies explicit local host archives and read-only upgrade attachment. T-009b–d cover bounded acquisition, classified guidance and native/package provenance. |
