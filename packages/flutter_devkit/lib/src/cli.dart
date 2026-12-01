@@ -1662,6 +1662,19 @@ final class DevKitCli {
       if (manifest['name'] case final String name) {
         stderr.writeln('Package $name');
       }
+      if (manifest['workspace'] case final Map<String, Object?> workspace) {
+        if (workspace['members']
+            case final List<Map<String, Object?>> members) {
+          final observed = members
+              .where((member) => member['status'] == 'observed')
+              .length;
+          stderr.writeln('Workspace member manifests observed: $observed');
+        } else {
+          stderr.writeln('Workspace member evidence is unavailable.');
+        }
+      } else if (manifest['workspace_resolution_declared'] == true) {
+        stderr.writeln('Package declares Pub workspace resolution.');
+      }
       if (platforms.isNotEmpty) {
         stderr.writeln('Platform directories ${platforms.join(', ')}');
       }

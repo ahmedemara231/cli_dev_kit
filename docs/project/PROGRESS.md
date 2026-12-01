@@ -12,9 +12,9 @@ Capability completion is **0/88 (0%)**. T-001na verified reviewed configuration 
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 342 |
-| Implemented | 119 |
-| Verified | 119 |
+| Identified | 343 |
+| Implemented | 120 |
+| Verified | 120 |
 | Implemented, verification outstanding | 0 |
 | Partially implemented | 5 |
 | Remaining | 223 |
@@ -23,7 +23,7 @@ Capability completion is **0/88 (0%)**. T-001na verified reviewed configuration 
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 123 actionable slices. Of these, 122 are completed within their documented scope and one is active. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 124 actionable slices. Of these, 123 are completed within their documented scope and one is active. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -268,3 +268,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-001o.** Human commands in a terminal report activity on stderr after one second and at 15-second intervals while asynchronous work continues. Progress is suppressed for prompts and machine, quiet and unattended output. Scope-specific Linux tests passed.
 
 **T-001p.** Configuration apply without either reviewed digest returns exit 7 and `approval_required` before reading source files or creating artifacts. Incomplete, malformed and stale digest pairs retain exit 2. The published exit table also records interruption at 130.
+
+**T-001q.** Initialization observes up to 64 explicitly declared local Pub workspace member manifests and notes an explicit member resolution declaration. Evidence is advisory and never changes the root, profile or selected infrastructure. Glob expansion and ancestor workspace resolution remain open.

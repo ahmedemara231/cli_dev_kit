@@ -95,6 +95,9 @@ workspace: [packages/example]
     File(p.join(root.path, 'ios')).writeAsStringSync('Not a directory');
     directory('web');
     directory('lib/core');
+    directory('packages/example');
+    File(p.join(root.path, 'packages', 'example', 'pubspec.yaml'))
+        .writeAsStringSync('name: example_member\nresolution: workspace\n');
     final preview = await run(['init', '--dry-run']);
     expect(preview.code, 0, reason: preview.errors);
     expect(preview.readInput, isFalse);
@@ -117,6 +120,18 @@ workspace: [packages/example]
       'name': 'fixture_app',
       'flutter_sdk_declared': true,
       'workspace_declared': true,
+      'workspace': {
+        'status': 'available',
+        'members': [
+          {
+            'path': 'packages/example',
+            'status': 'observed',
+            'name': 'example_member',
+            'workspace_resolution_declared': true,
+          },
+        ],
+        'unresolved_count': 0,
+      },
     });
     expect(discovery['platform_directories'], ['web']);
     expect(discovery['infrastructure_candidates'], ['lib/core']);

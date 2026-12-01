@@ -207,3 +207,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C01.13 | §§9, 62, 86, 88, 89 | Partial. T-001na verifies Linux reviewed apply, owner/group/mode, private recovery, lock contention and process interruption. T-001nb verifies macOS apply. T-001nc1 and T-001nc2 passed Windows runner checks for native file identity and protected recovery ACLs. T-001nc3 implements permission-preserving NTFS replacement through Windows CLI apply, with native CI pending. |
 | C01.14 | §§9, 89 | T-001o adds terminal stderr activity for slow asynchronous dispatch and verifies clean JSON, noninteractive, quiet, prompt and redirected streams in Linux. |
 | C01.15 | §§9, 88 | T-001p distinguishes missing approval from malformed, incomplete or stale review evidence and verifies no writes. |
+| C01.16 | §10 | T-001q reports bounded explicit workspace member manifests and the selected package’s resolution declaration. Globs and ancestor lookup remain open. |

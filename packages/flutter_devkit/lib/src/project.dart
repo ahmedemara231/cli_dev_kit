@@ -10,6 +10,7 @@ const maxProjectDocumentBytes = 16 * 1024 * 1024;
 Map<String, dynamic> readYamlObject(
   File file, {
   bool boundExpandedText = false,
+  int maxBytes = maxProjectDocumentBytes,
 }) {
   final name = p.basename(file.path);
   if (FileSystemEntity.typeSync(file.path, followLinks: false) !=
@@ -19,9 +20,12 @@ Map<String, dynamic> readYamlObject(
   final input = file.openSync();
   final List<int> bytes;
   try {
-    bytes = input.readSync(maxProjectDocumentBytes + 1);
+    bytes = input.readSync(maxBytes + 1);
   } finally {
     input.closeSync();
+  }
+  if (bytes.length > maxBytes) {
+    throw FormatException('$name exceeds the document size limit.');
   }
   return _decodeYamlObject(bytes, name, boundExpandedText: boundExpandedText);
 }
@@ -156,15 +160,20 @@ final class Project {
 
       final flutter = _flutterSdkDeclared(manifest);
       final workspace = manifest['workspace'];
+      final declarationValid =
+          workspace is List &&
+          workspace.every((member) => member is String && member.isNotEmpty);
       return {
         'status': 'available',
         'name': name,
         if (flutter != null) 'flutter_sdk_declared': flutter,
         if (!manifest.containsKey('workspace'))
           'workspace_declared': false
-        else if (workspace is List &&
-            workspace.every((member) => member is String && member.isNotEmpty))
+        else if (declarationValid)
           'workspace_declared': true,
+        if (declarationValid) 'workspace': _workspaceEvidence(workspace),
+        if (manifest['resolution'] == 'workspace')
+          'workspace_resolution_declared': true,
       };
     } on FormatException {
       return unavailable;
@@ -173,6 +182,73 @@ final class Project {
     } on StackOverflowError {
       return unavailable;
     }
+  }
+
+  Map<String, Object?> _workspaceEvidence(List<Object?> declarations) {
+    const maxMembers = 64;
+    if (declarations.length > maxMembers) {
+      return {
+        'status': 'unavailable',
+        'reason': 'member_limit',
+        'limit': maxMembers,
+      };
+    }
+    final members = <Map<String, Object?>>[];
+    final seen = <String>{};
+    var unresolved = 0;
+    for (final declaration in declarations.cast<String>()) {
+      try {
+        if (declaration.length > 240 ||
+            declaration.split('/').length > 16 ||
+            declaration.contains(RegExp(r'[*?\[\]{}]'))) {
+          unresolved++;
+          continue;
+        }
+        final directory = resolve(declaration);
+        if (!seen.add(declaration.toLowerCase())) {
+          unresolved++;
+          continue;
+        }
+        final memberFile = File(resolve('$declaration/pubspec.yaml'));
+        if (FileSystemEntity.typeSync(directory, followLinks: false) !=
+                FileSystemEntityType.directory ||
+            FileSystemEntity.typeSync(memberFile.path, followLinks: false) !=
+                FileSystemEntityType.file) {
+          members.add({'path': declaration, 'status': 'unavailable'});
+          continue;
+        }
+        final member = readYamlObject(
+          memberFile,
+          boundExpandedText: true,
+          maxBytes: 64 * 1024,
+        );
+        final name = member['name'];
+        members.add({
+          'path': declaration,
+          'status': name is String && _packageName.hasMatch(name)
+              ? 'observed'
+              : 'unavailable',
+          if (name is String && _packageName.hasMatch(name)) 'name': name,
+          if (member['resolution'] == 'workspace')
+            'workspace_resolution_declared': true,
+        });
+      } on FormatException {
+        unresolved++;
+      } on FileSystemException {
+        unresolved++;
+      } on StackOverflowError {
+        unresolved++;
+      }
+    }
+    return {
+      'status':
+          unresolved != 0 ||
+              members.any((row) => row['status'] == 'unavailable')
+          ? 'partial'
+          : 'available',
+      'members': members,
+      'unresolved_count': unresolved,
+    };
   }
 
   static bool? _flutterSdkDeclared(Map<String, dynamic> manifest) {

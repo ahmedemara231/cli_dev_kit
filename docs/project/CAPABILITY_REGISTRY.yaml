@@ -84,6 +84,11 @@ capabilities:
       reading or writing configuration files, and document approval and interruption exits.
     specification_section: 9
     status: verified
+  - id: C01.16
+    requirement: Observe bounded explicit local Pub workspace members and member resolution declarations
+      before initialization without changing project scope or generated configuration.
+    specification_section: 10
+    status: verified
   acceptance_criteria:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
     and cancellation.
@@ -131,6 +136,7 @@ capabilities:
     - T-001nc2/Native Windows private recovery storage
     - T-001o/Terminal activity feedback
     - T-001p/Approval-required exit
+    - T-001q/Pub workspace discovery
     source_revision: T-001na
   limitations:
   - SDK cache and pin observations do not verify launcher behavior, SDK compatibility, or native builds.

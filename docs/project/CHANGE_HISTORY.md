@@ -130,3 +130,4 @@
 | T-001o | Report delayed activity for slow human terminal commands and verify clean unattended output. |
 | T-001p | Return and document a stable approval-required result for unreviewed configuration apply. |
 | T-001nc3 | Apply original owner and group to a private Windows staging file and verify the native metadata before replacement. |
+| T-001q | Observe explicit local Pub workspace manifests during initialization without widening write scope. |

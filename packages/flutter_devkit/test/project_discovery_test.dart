@@ -61,6 +61,13 @@ dev_dependencies:
           'name': 'fixture_app',
           'flutter_sdk_declared': true,
           'workspace_declared': true,
+          'workspace': {
+            'status': 'partial',
+            'members': [
+              {'path': 'packages/child', 'status': 'unavailable'},
+            ],
+            'unresolved_count': 0,
+          },
         },
         'platform_directories': [
           'android',
@@ -77,6 +84,82 @@ dev_dependencies:
       expect(project.initialized, isFalse);
     },
   );
+
+  test('observes scoped explicit workspace members and counts unresolved declarations', () {
+    File(local('pubspec.yaml')).writeAsStringSync('''
+name: fixture_root
+workspace:
+  - packages/local
+  - packages/missing
+  - packages/local
+  - ../outside
+  - packages/*
+  - packages/invalid
+''');
+    mkdir('packages/local');
+    File(local('packages/local/pubspec.yaml')).writeAsStringSync('''
+name: local_child
+resolution: workspace
+description: internal child content
+''');
+    mkdir('packages/invalid');
+    File(local('packages/invalid/pubspec.yaml'))
+        .writeAsStringSync('name: [untrusted');
+    final before = tree();
+    final manifest = project.initializationEvidence()['manifest'] as Map;
+    expect(manifest['workspace'], {
+      'status': 'partial',
+      'members': [
+        {
+          'path': 'packages/local',
+          'status': 'observed',
+          'name': 'local_child',
+          'workspace_resolution_declared': true,
+        },
+        {'path': 'packages/missing', 'status': 'unavailable'},
+      ],
+      'unresolved_count': 4,
+    });
+    expect(tree(), before);
+    final member = Project.find(path: local('packages/local'));
+    expect(member.initializationEvidence()['manifest'], {
+      'status': 'available',
+      'name': 'local_child',
+      'flutter_sdk_declared': false,
+      'workspace_declared': false,
+      'workspace_resolution_declared': true,
+    });
+  });
+
+  test('bounds workspace members and candidate manifest reads', () {
+    final manifestFile = File(local('pubspec.yaml'));
+    manifestFile.writeAsStringSync(
+      'name: fixture_root\nworkspace:\n'
+      '${List.generate(65, (i) => '  - packages/member_$i').join('\n')}\n',
+    );
+    final limited = project.initializationEvidence()['manifest'] as Map;
+    expect(limited['workspace'], {
+      'status': 'unavailable',
+      'reason': 'member_limit',
+      'limit': 64,
+    });
+
+    manifestFile.writeAsStringSync('name: fixture_root\nworkspace: [member]\n');
+    mkdir('member');
+    final input = File(local('member/pubspec.yaml'))
+        .openSync(mode: FileMode.write);
+    try {
+      input.truncateSync(64 * 1024 + 1);
+    } finally {
+      input.closeSync();
+    }
+    final oversized = project.initializationEvidence()['manifest'] as Map;
+    expect(oversized['workspace'], {
+      'status': 'partial',
+      'members': <Map<String, Object?>>[],
+      'unresolved_count': 1,
+    });
+  });
 
   test('recognizes declaration shapes independently of package identity', () {
     final manifest = File(local('pubspec.yaml'))
