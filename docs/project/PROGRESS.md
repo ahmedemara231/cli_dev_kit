@@ -12,9 +12,9 @@ Capability completion is **0/88 (0%)**. T-001na verified reviewed configuration 
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 351 |
-| Implemented | 128 |
-| Verified | 126 |
+| Identified | 352 |
+| Implemented | 129 |
+| Verified | 127 |
 | Implemented, verification outstanding | 2 |
 | Partially implemented | 5 |
 | Remaining | 223 |
@@ -23,7 +23,7 @@ Capability completion is **0/88 (0%)**. T-001na verified reviewed configuration 
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 136 actionable slices. Of these, 133 are completed within their documented scope, two are active pending native verification and one is queued. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 137 actionable slices. Of these, 134 are completed within their documented scope, two are active pending native verification and one is queued. There are no recorded blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -294,3 +294,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-002n.** `profile update ID VERSION --dry-run` previews a newer exact installed version of the selected profile. It reports configuration digests, effective pin consequences and profile comparison. Lower, equal-precedence and unpinned selections are refused.
 
 **T-002o.** The reviewed profile update command repeats exact active pin and newer-version checks inside the shared guarded configuration transaction. Linux applied the update and retained the original. macOS and Windows profile update gates remain pending.
+
+**T-002p.** An optional exact local profile `dart_sdk` constraint is validated and appears as advisory evidence during profile validation, comparison and selection. Existing profiles without the field retain their behavior.

@@ -184,6 +184,7 @@ final class ProfileCatalog {
       final fields = <String, Object?>{
         for (final key in [
           'description',
+          'dart_sdk',
           'generators',
           'rules',
           'protected_paths',
@@ -259,6 +260,13 @@ final class ProfileCatalog {
     };
   }
 
+  Map<String, Object?>? dartSdkEvidence(String id, String version) {
+    final constraint = load(id, version)['dart_sdk'];
+    return constraint == null
+        ? null
+        : Project.dartSdkConstraintEvidence(constraint);
+  }
+
   /// Validates the active profile or an exact installed profile in place.
   ///
   /// The active profile includes project overrides. When an [id] and [version]
@@ -270,8 +278,14 @@ final class ProfileCatalog {
           'Supply both a profile identifier and an exact version.',
         );
       }
-      load(id, version);
-      return {'valid': true, 'id': id, 'version': version, 'source': 'catalog'};
+      final sdk = dartSdkEvidence(id, version);
+      return {
+        'valid': true,
+        'id': id,
+        'version': version,
+        'source': 'catalog',
+        if (sdk != null) 'dart_sdk': sdk,
+      };
     }
 
     try {
@@ -281,6 +295,9 @@ final class ProfileCatalog {
       GuidanceService(project.root, effective).listRules();
       final active = config['profile'] ?? 'minimal';
       final pin = config['profile_version'];
+      final sdk = pin is String
+          ? dartSdkEvidence(_profileId(active), pin)
+          : null;
       return {
         'valid': true,
         'id': active,
@@ -290,6 +307,7 @@ final class ProfileCatalog {
             : active == 'minimal'
             ? 'built-in'
             : 'project',
+        if (sdk != null) 'dart_sdk': sdk,
       };
     } on YamlException {
       throw const FormatException('Invalid YAML syntax in $configurationFile.');
@@ -366,6 +384,7 @@ final class ProfileCatalog {
       'id',
       'version',
       'description',
+      'dart_sdk',
       'generators',
       'rules',
       'protected_paths',
@@ -381,6 +400,15 @@ final class ProfileCatalog {
         (description is! String || description.trim().isEmpty)) {
       throw const FormatException(
         'Profile description must be a nonempty string.',
+      );
+    }
+
+    final sdk = document.containsKey('dart_sdk')
+        ? Project.dartSdkConstraintEvidence(document['dart_sdk'])
+        : null;
+    if (sdk != null && sdk['status'] == 'unavailable') {
+      throw const FormatException(
+        'Expected a valid Dart SDK constraint in dart_sdk.',
       );
     }
 
@@ -408,6 +436,7 @@ final class ProfileCatalog {
       'id': id,
       'version': version,
       if (description != null) 'description': description,
+      if (sdk != null) 'dart_sdk': sdk['constraint'],
       'generators': generators,
       'rules': rules,
       'protected_paths': _protectedPaths(document['protected_paths']),

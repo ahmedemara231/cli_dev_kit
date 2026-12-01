@@ -431,6 +431,60 @@ unknown: keep_this_project_field
     skip: !ConfigEditWriter.isSupported,
   );
 
+  test(
+    'validates optional profile Dart SDK constraints as advisory evidence',
+    () async {
+      install({..._manifest, 'dart_sdk': 'any'});
+      install({..._manifest, 'version': '1.2.4', 'dart_sdk': '>=999.0.0'});
+      expect(catalog.validate(id: 'app', version: '1.2.3')['dart_sdk'], {
+        'status': 'compatible',
+        'constraint': 'any',
+      });
+      expect(catalog.validate(id: 'app', version: '1.2.4')['dart_sdk'], {
+        'status': 'incompatible',
+        'constraint': '>=999.0.0',
+      });
+      expect(catalog.diff('app', '1.2.3', '1.2.4')['fields'], {
+        'dart_sdk': 'changed',
+      });
+      expect(
+        () => install({
+          ..._manifest,
+          'version': '1.2.5',
+          'dart_sdk': 'invalid_fixture',
+        }),
+        throwsA(isA<FormatException>()),
+      );
+      final config = write(
+        configurationFile,
+        'schema_version: 1\nprofile: app\nprofile_version: 1.2.3\n',
+      );
+      expect(catalog.validate()['dart_sdk'], {
+        'status': 'compatible',
+        'constraint': 'any',
+      });
+      final output = StringBuffer();
+      final errors = StringBuffer();
+      final exit = await DevKitCli(stdout: output, stderr: errors).run([
+        '--project',
+        project.path,
+        '--json',
+        'profile',
+        'use',
+        'app',
+        '1.2.4',
+        '--dry-run',
+      ]);
+      expect(exit, 0, reason: errors.toString());
+      final report = jsonDecode(output.toString()) as Map;
+      expect(report['data']['dart_sdk'], {
+        'status': 'incompatible',
+        'constraint': '>=999.0.0',
+      });
+      expect(config.readAsStringSync(), contains('profile_version: 1.2.3'));
+    },
+  );
+
   test('leaves unpinned inline config alone even for an installed profile', () {
     install(_manifest);
     final inline = <String, dynamic>{

@@ -222,6 +222,11 @@ capabilities:
       approval preconditions under the write lock, with private recovery and unchanged application source.
     specification_section: 11
     status: implemented_unverified
+  - id: C02.10
+    requirement: Validate optional local profile Dart SDK constraints and report advisory evidence during exact and
+      active validation, comparison and profile selection.
+    specification_section: 11
+    status: verified
   acceptance_criteria:
   - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
     sources.
@@ -253,7 +258,8 @@ capabilities:
     - T-002m/Linux reviewed profile pin
     - T-002n/Exact local profile update preview
     - T-002o/Linux reviewed profile update
-    source_revision: T-002o checkpoint
+    - T-002p/Local profile Dart SDK constraints
+    source_revision: T-002p checkpoint
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   blockers: []

@@ -194,7 +194,7 @@ final class Project {
         'name': name,
         if (flutter != null) 'flutter_sdk_declared': flutter,
         if (environment is Map && environment.containsKey('sdk'))
-          'dart_sdk': _declaredDartSdk(environment['sdk']),
+          'dart_sdk': dartSdkConstraintEvidence(environment['sdk']),
         if (!manifest.containsKey('workspace'))
           'workspace_declared': false
         else if (declarationValid)
@@ -325,7 +325,7 @@ final class Project {
     };
   }
 
-  static Map<String, Object?> _declaredDartSdk(Object? raw) {
+  static Map<String, Object?> dartSdkConstraintEvidence(Object? raw) {
     const unavailable = {'status': 'unavailable'};
     if (raw is! String || raw.isEmpty || raw.length > 256) return unavailable;
     try {
