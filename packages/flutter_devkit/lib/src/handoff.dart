@@ -114,7 +114,7 @@ final class HandoffService {
       ],
     };
     final selection = includeDecisions
-        ? _decisions.forFeature('$scope/$name')
+        ? _decisions.forFeature('$scope/$name', planning: planning)
         : null;
     final decisions = <Map<String, Object?>>[
       for (final decision in selection?.decisions ?? <Map<String, Object?>>[])
@@ -133,6 +133,37 @@ final class HandoffService {
           },
         },
     ];
+    final rejectedDecisions = [
+      for (final decision in selection?.rejectedDecisions ?? const [])
+        {
+          'id': decision['id'],
+          'path': decision['path'],
+          'title': portableText(decision['title'] as String),
+          'decision': portableText(decision['decision'] as String),
+          'status': 'rejected',
+        },
+    ];
+    final linkDiscrepancies = <Map<String, String>>[
+      if (planning)
+        for (final decision in selection!.decisions)
+          for (final row
+              in (decision['link_verification'] as Map)['references']
+                  as List<Map<String, String>>)
+            if (row['status'] != 'resolved')
+              {
+                'decision_id': decision['id'] as String,
+                'kind': row['kind']!,
+                'reference': portableText(row['reference']!),
+                'status': row['status']!,
+                if (row['source'] case final source?) 'source': source,
+              },
+    ];
+    final rejectedIds = [
+      for (final decision in decisions)
+        if ((decision['rejected_alternatives'] as List?)?.isNotEmpty == true)
+          decision['id'],
+      for (final decision in rejectedDecisions) decision['id'],
+    ];
     final fingerprint = sha256.convert(utf8.encode(jsonEncode(feature)));
     final budget = <String, Object?>{
       'limit_bytes': maxBytes,
@@ -148,6 +179,15 @@ final class HandoffService {
         'planning': {
           'status': 'review_required',
           'decision_authority': 'recorded_status_only',
+          if (decisions.isNotEmpty)
+            'decision_link_evidence': {
+              'status': linkDiscrepancies.isEmpty
+                  ? 'no_discrepancies'
+                  : 'resolution_required',
+              'discrepancies': linkDiscrepancies,
+            },
+          if (rejectedDecisions.isNotEmpty)
+            'rejected_decisions': rejectedDecisions,
           if (profileComparison != null)
             'profile_comparison': profileComparison,
           'steps': [
@@ -169,6 +209,19 @@ final class HandoffService {
                 'action': 'review_recorded_decisions',
                 'status': 'pending',
                 'decision_ids': [for (final item in decisions) item['id']],
+              },
+            if (linkDiscrepancies.isNotEmpty)
+              {
+                'action': 'resolve_decision_links',
+                'status': 'pending',
+                'source': 'planning.decision_link_evidence',
+              },
+            if (rejectedIds.isNotEmpty)
+              {
+                'action': 'review_rejected_patterns',
+                'status': 'pending',
+                'decision_ids': rejectedIds,
+                'approval_required_to_revisit': true,
               },
             for (final enhancement in pending)
               {
@@ -197,7 +250,7 @@ final class HandoffService {
               'value': fingerprint.toString(),
             },
           },
-          for (final decision in decisions)
+          for (final decision in [...decisions, ...rejectedDecisions])
             {
               'path': decision['path'],
               'kind': 'architecture_decision',
@@ -212,6 +265,9 @@ final class HandoffService {
               },
             },
         ],
+        if (planning && decisions.isNotEmpty)
+          'files_read_scope':
+              'feature and decision records; linked catalog probes excluded',
         'excluded': const [
           {
             'resource': 'Figma references',

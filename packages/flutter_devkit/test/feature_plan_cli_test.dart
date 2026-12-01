@@ -53,6 +53,7 @@ void main() {
         String status = 'accepted',
         List<String> supersedes = const [],
         List<String> alternatives = const [],
+        Map<String, List<String>> additionalLinks = const {},
       }) {
         write(
           '.devkit/decisions/$id.yaml',
@@ -67,6 +68,7 @@ void main() {
             'rationale': 'The application owns the needed data source.',
             'links': {
               'features': [feature],
+              ...additionalLinks,
             },
             'alternatives': alternatives,
             'supersedes': supersedes,
@@ -98,12 +100,23 @@ pending_enhancements:
         'ADR-003',
         'Accepted decision',
         supersedes: ['ADR-001'],
+        additionalLinks: {
+          'rules': ['not-selected'],
+          'templates': ['generator:model', 'generator:retired_template'],
+        },
         alternatives: [
           'Use [prototype](https://www.figma.com/design/local-fixture).',
           'Use [mirror](https://fixture_handle@mirror.example.invalid/asset).',
         ],
       );
       decision('ADR-004', 'Proposed decision', status: 'proposed');
+      decision('ADR-005', 'Rejected decision', status: 'rejected');
+      decision(
+        'ADR-006',
+        'Off-feature rejected decision',
+        status: 'rejected',
+        feature: 'catalog/inventory_history',
+      );
       final before = files();
 
       const command = ['feature', 'plan', 'catalog', 'inventory'];
@@ -124,6 +137,28 @@ pending_enhancements:
       final planning = report['planning'] as Map;
       expect(planning['status'], 'review_required');
       expect(planning['decision_authority'], 'recorded_status_only');
+      expect(planning['decision_link_evidence'], {
+        'status': 'resolution_required',
+        'discrepancies': [
+          {
+            'decision_id': 'ADR-003',
+            'kind': 'rules',
+            'reference': 'not-selected',
+            'status': 'missing',
+            'source': 'effective_rule_catalog',
+          },
+          {
+            'decision_id': 'ADR-003',
+            'kind': 'templates',
+            'reference': 'generator:retired_template',
+            'status': 'unregistered',
+            'source': 'effective_generator_catalog',
+          },
+        ],
+      });
+      expect((planning['rejected_decisions'] as List).single['id'], 'ADR-005');
+      expect(rendered, isNot(contains('Off-feature rejected decision')));
+      expect(rendered, isNot(contains('Proposed decision')));
       expect(planning, isNot(contains('profile_comparison')));
       final steps = (planning['steps'] as List).cast<Map>();
       expect(steps, everyElement(containsPair('status', 'pending')));
@@ -138,6 +173,16 @@ pending_enhancements:
         containsPair('decision_ids', ['ADR-003']),
       );
       expect(
+        actions['resolve_decision_links'],
+        containsPair('status', 'pending'),
+      );
+      expect(actions['review_rejected_patterns'], {
+        'action': 'review_rejected_patterns',
+        'status': 'pending',
+        'decision_ids': ['ADR-003', 'ADR-005'],
+        'approval_required_to_revisit': true,
+      });
+      expect(
         actions['review_enhancement'],
         containsPair('enhancement_id', 'design_review'),
       );
@@ -148,11 +193,15 @@ pending_enhancements:
 
       final context = report['context_manifest'] as Map;
       final resources = (context['resources'] as List).cast<Map>();
-      expect(resources.last['path'], '.devkit/decisions/ADR-003.yaml');
+      final acceptedResource = resources.singleWhere(
+        (resource) => resource['path'] == '.devkit/decisions/ADR-003.yaml',
+      );
       expect(
-        resources.last['included_fields'],
+        acceptedResource['included_fields'],
         contains('rejected_alternatives'),
       );
+      expect(resources.last['path'], '.devkit/decisions/ADR-005.yaml');
+
       expect(
         (context['budget'] as Map)['payload_bytes'],
         utf8.encode(rendered).length,
@@ -168,6 +217,43 @@ pending_enhancements:
       expect(exportedDecision, isNot(contains('rejected_alternatives')));
       expect(exported, isNot(contains('planning')));
       expect(files(), before);
+
+      write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+generators: invalid
+''');
+      final unavailablePlan = (await cli(command, 0))['planning'] as Map;
+      final unavailable = unavailablePlan['decision_link_evidence'] as Map;
+      expect(
+        (unavailable['discrepancies'] as List)
+            .where((item) => item['kind'] == 'templates')
+            .map((item) => item['status']),
+        everyElement('unavailable_catalog'),
+      );
+
+      write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+rules:
+  - id: not-selected
+    severity: warning
+    enforcement: manual
+generators:
+  retired_template:
+    content: 'class {{class_name}} {}'
+    output: lib
+    naming: '{{name}}.dart'
+''');
+      final resolvedPlan = (await cli(command, 0))['planning'] as Map;
+      expect(resolvedPlan['decision_link_evidence'], {
+        'status': 'no_discrepancies',
+        'discrepancies': [],
+      });
+      expect(
+        (resolvedPlan['steps'] as List).map((step) => step['action']),
+        isNot(contains('resolve_decision_links')),
+      );
     },
   );
 

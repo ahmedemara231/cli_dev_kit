@@ -188,9 +188,12 @@ final class DecisionService {
   }
 
   /// Selects effective accepted decisions with an exact feature reference.
-  ({int recordsRead, List<Map<String, Object?>> decisions}) forFeature(
-    String feature,
-  ) {
+  ({
+    int recordsRead,
+    List<Map<String, Object?>> decisions,
+    List<Map<String, Object?>> rejectedDecisions,
+  })
+  forFeature(String feature, {bool planning = false}) {
     if (validateRelativePath(feature).length != 2) {
       throw const FormatException('A feature reference must use scope/name.');
     }
@@ -203,7 +206,18 @@ final class DecisionService {
           if (decision.status == 'accepted' &&
               !successors.containsKey(decision.id) &&
               decision.linksFeature(feature))
-            {...decision.document, ...decision.summary(null)},
+            {
+              ...decision.document,
+              ...decision.summary(null),
+              if (planning)
+                'link_verification': _verifyLinks(decision, records),
+            },
+      ],
+      rejectedDecisions: [
+        if (planning)
+          for (final decision in records.values)
+            if (decision.status == 'rejected' && decision.linksFeature(feature))
+              {...decision.document, ...decision.summary(null)},
       ],
     );
   }

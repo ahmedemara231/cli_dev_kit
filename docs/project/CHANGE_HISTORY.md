@@ -146,3 +146,4 @@
 | T-002p | Support validated optional Dart SDK constraints on exact local profiles. |
 | T-002q | Report advisory Flutter SDK compatibility for exact local profiles using cache evidence. |
 | T-003aa | Audit the 50 partial capability groups and resolve exact logical ADR template IDs. |
+| T-003ab | Report unresolved decision authority links and pending rejected-pattern review in feature plans. |

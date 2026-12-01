@@ -613,7 +613,7 @@ capabilities:
     requirement: Identify affected ADR-linked resources when canonical evidence disagrees, preserve code, and require
       resolution or explicit new approval when a plan would revisit a recorded rejected alternative.
     specification_section: 87
-    status: not_started
+    status: verified
   - id: C06.12
     requirement: Serialize cooperating decision publications and revalidate supersession at publication so competing
       accepted successors cannot both be recorded through the supported writer.
@@ -648,7 +648,8 @@ capabilities:
     - T-003j/Decision skill links
     - T-003k/Decision template links
     - T-003aa/Logical ADR templates
-    source_revision: T-003aa
+    - T-003ab/Decision planning authority evidence
+    source_revision: T-003ab
   limitations:
   - Plans use exact recorded links and recorded acceptance status. Local link evidence covers feature,
     rule, active skill, configured template files and related ADR records. Logical template IDs, authority
@@ -657,7 +658,7 @@ capabilities:
   remaining_tasks:
   - Verify logical template links when a canonical registry supplies exact identities.
   - Report discrepancies across authoritative sources and address competing successor serialization.
-  next_action: Propagate canonical linked-resource discrepancies into normal feature planning.
+  next_action: Serialize and verify competing decision publications.
 - id: C07
   name: Architecture Versioning and Migration
   specification_refs:

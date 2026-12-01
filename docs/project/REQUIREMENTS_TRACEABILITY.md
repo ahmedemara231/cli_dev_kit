@@ -219,3 +219,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C02.10 | §§11, 86 | T-002p validates optional Dart SDK constraints and reports compatibility in profile validation and selection. Profile diff reports changes to the field. |
 | C02.11 | §§11, 86 | T-002q validates profile Flutter SDK constraints against bounded observed cache evidence and keeps unavailable versions explicit. |
 | C06.10–C06.12 | §§61, 87 | T-003aa verifies logical template resolution. T-003ab and T-003ac cover canonical discrepancy planning and concurrent publication. |
+| C06.11 | §§61, 87 | T-003ab reports canonical scoped link discrepancies in feature planning and requires review for recorded rejections, independent of portable export. |
