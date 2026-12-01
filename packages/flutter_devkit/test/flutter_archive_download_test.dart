@@ -11,7 +11,11 @@ final _archive = Uri.parse(
 void main() {
   Future<List<int>> download(_TestClient client, {int maxBytes = 4}) =>
       HttpOverrides.runZoned(
-        () => downloadFlutterArchive(_archive, maxBytes: maxBytes),
+        () => downloadSdkReleaseEvidence(
+          _archive,
+          maxBytes: maxBytes,
+          sourceName: 'Flutter archive index',
+        ),
         createHttpClient: (_) => client,
       );
 
@@ -26,7 +30,11 @@ void main() {
           ),
         ]) {
           await expectLater(
-            downloadFlutterArchive(uri, maxBytes: 4),
+            downloadSdkReleaseEvidence(
+              uri,
+              maxBytes: 4,
+              sourceName: 'Flutter archive index',
+            ),
             throwsA(
               isA<FormatException>().having(
                 (error) => error.message,

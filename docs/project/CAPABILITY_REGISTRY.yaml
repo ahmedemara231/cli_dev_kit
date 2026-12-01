@@ -2564,11 +2564,17 @@ capabilities:
       classification and explicit incomplete evidence across the requested range.
     specification_section: 68
     status: not_started
+  - id: C38.6
+    requirement: Capture and replay the official independent stable Dart archive inventory across an exact range
+      with bounded pagination, dated source digests and explicit version and guidance gaps.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
   - packages/flutter_devkit/lib/src/flutter_releases.dart
   - packages/flutter_devkit/lib/src/flutter_archive_download.dart
+  - packages/flutter_devkit/lib/src/dart_release_inventory.dart
   - packages/flutter_devkit/lib/src/sdk_release_guidance.dart
   - packages/flutter_devkit/lib/src/flutter_guidance_data.dart
   - packages/flutter_devkit/lib/src/dart_guidance_data.dart
@@ -2578,25 +2584,29 @@ capabilities:
   commands:
   - upgrade releases
   - upgrade fetch-archive
+  - upgrade fetch-dart-archive
   - upgrade flutter --release-archive
   tests:
   - packages/flutter_devkit/test/flutter_releases_test.dart
   - packages/flutter_devkit/test/flutter_archive_download_test.dart
+  - packages/flutter_devkit/test/dart_release_inventory_test.dart
   - packages/flutter_devkit/test/flutter_releases_cli_test.dart
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009c1
+    source_revision: T-009c2a
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
     - T-009b/Live metadata capture and offline replay
     - T-009c1/Reviewed exact SDK findings
+    - T-009c2a/Independent live Dart inventory
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
   - T-009c1 reports exact reviewed findings for Flutter 3.47.7–3.50.1 and Dart 3.13.5–3.14.0.
-    Independent release inventory, broader official coverage, and project applicability remain pending.
+    The independent Dart inventory reads stable archive directories. Exact VERSION metadata and broader
+    change sources require separate acquisition. Project applicability remains pending.
   - Flutter 3.50 assessment locates parsed legacy design-library directives and observes direct package
     declarations. Migration execution, dependency resolution, and compatibility remain pending.
   blockers: []

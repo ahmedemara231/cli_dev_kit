@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_devkit/src/cli.dart';
+import 'package:flutter_devkit/src/dart_release_inventory.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -73,6 +75,12 @@ void main() {
         await call([...fetch.take(3), output, '--dry-run'], 2);
       }
       await call(['upgrade', 'fetch-archive', 'other', 'out.json'], 2);
+      const fetchDart = ['upgrade', 'fetch-dart-archive', 'dart.json'];
+      final dartPreview = await call([...fetchDart, '--dry-run'], 0);
+      expect(dartPreview['official_url'], DartReleaseInventory.officialUrl);
+      await call(fetchDart, 5);
+      final dartCache = File(p.join(fixture.path, 'dart.json'));
+      expect(dartCache.existsSync(), isFalse);
 
       const releases = [
         'upgrade',
@@ -88,6 +96,62 @@ void main() {
         (result['releases'] as List).map((row) => (row as Map)['version']),
         ['3.44.0', '3.44.1'],
       );
+      final page = utf8.encode(
+        jsonEncode({
+          'prefixes': [
+            'channels/stable/release/3.12.0/',
+            'channels/stable/release/3.12.1/',
+          ],
+        }),
+      );
+      dartCache.writeAsStringSync(
+        jsonEncode({
+          'schema_version': 1,
+          'kind': 'dart_stable_release_inventory',
+          'source_url': DartReleaseInventory.officialUrl,
+          'retrieved_at': '2026-12-01T16:00:00.000Z',
+          'pages': [
+            {
+              'base64': base64.encode(page),
+              'sha256': '${sha256.convert(page)}',
+            },
+          ],
+        }),
+      );
+      final withInventory = await call([
+        ...releases,
+        '--dart-archive',
+        'dart.json',
+      ], 0);
+      final range =
+          (withInventory['release_guidance'] as Map)['dart_range'] as Map;
+      expect(range['status'], 'inventory_available');
+      expect(range['inventory_versions'], ['3.12.0', '3.12.1']);
+      expect(range['inventory_versions_without_reviewed_findings'], [
+        '3.12.0',
+        '3.12.1',
+      ]);
+      expect((range['inventory_source'] as Map)['path'], 'dart.json');
+      final inventoryBytes = dartCache.readAsBytesSync();
+      final withInventoryPlan = await call([
+        'upgrade',
+        'flutter',
+        '--release-archive',
+        'archive.json',
+        '--from',
+        '3.44.0',
+        '--to',
+        '3.44.1',
+        '--dart-archive',
+        'dart.json',
+      ], 4);
+      expect(
+        (withInventoryPlan['release_archive'] as Map)['release_guidance'],
+        withInventory['release_guidance'],
+      );
+      expect(dartCache.readAsBytesSync(), inventoryBytes);
+      await call([...fetchDart, '--dry-run'], 2);
+      await call(['upgrade', 'flutter', '--dart-archive', 'dart.json'], 2);
       expect(
         (await call([...releases, '--arch', 'arm64'], 4))['status'],
         'partial',
@@ -166,7 +230,7 @@ void main() {
       expect(archive.readAsStringSync(), original);
       expect(
         fixture.listSync().map((file) => p.basename(file.path)),
-        unorderedEquals(['archive.json', 'macos.json']),
+        unorderedEquals(['archive.json', 'macos.json', 'dart.json']),
       );
     },
   );

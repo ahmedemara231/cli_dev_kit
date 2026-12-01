@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 
+import 'dart_release_inventory.dart';
 import 'project.dart';
 import 'sdk_release_guidance.dart';
 
@@ -59,6 +60,7 @@ final class FlutterReleaseCatalog {
     required String to,
     required String architecture,
     String platform = 'linux',
+    String? dartArchive,
   }) {
     if (architecture != 'x64' && architecture != 'arm64') {
       throw const FormatException(
@@ -158,7 +160,12 @@ final class FlutterReleaseCatalog {
       'release_notes': _guidanceReferences(
         entries.map((records) => records.first.version!),
       ),
-      'release_guidance': sdkReleaseGuidance(guidanceInputs),
+      'release_guidance': sdkReleaseGuidance(
+        guidanceInputs,
+        dartInventory: dartArchive == null
+            ? null
+            : DartReleaseInventory.load(_project, dartArchive),
+      ),
       'project_compatibility': {
         'status': 'unknown',
         'reason': 'The index does not verify project, dependency, or platform compatibility.',

@@ -1,6 +1,7 @@
 import 'package:pub_semver/pub_semver.dart';
 
 import 'dart_guidance_data.dart';
+import 'dart_release_inventory.dart';
 import 'flutter_guidance_data.dart';
 
 typedef FlutterGuidanceInput = ({
@@ -9,7 +10,10 @@ typedef FlutterGuidanceInput = ({
   Set<String?> bundledDart,
 });
 
-Map<String, Object?> sdkReleaseGuidance(List<FlutterGuidanceInput> releases) {
+Map<String, Object?> sdkReleaseGuidance(
+  List<FlutterGuidanceInput> releases, {
+  DartReleaseInventory? dartInventory,
+}) {
   final flutter = <Map<String, Object?>>[];
   final missingFlutter = <String>[];
   final unreviewedDart = <String>{};
@@ -45,6 +49,16 @@ Map<String, Object?> sdkReleaseGuidance(List<FlutterGuidanceInput> releases) {
   final to = _exactDartEndpoint(releases.last.bundledDart);
   final hasRange = from != null && to != null && from <= to;
   final bundled = releases.expand((row) => row.bundledDart.nonNulls).toSet();
+  final indexedVersions = <String>[
+    if (dartInventory != null && hasRange)
+      for (final version in dartInventory.versions)
+        if (version >= from && version <= to) version.toString(),
+  ];
+  final endpointGaps = <String>[
+    if (dartInventory != null && hasRange)
+      for (final endpoint in {from.toString(), to.toString()})
+        if (!indexedVersions.contains(endpoint)) endpoint,
+  ];
   final dart =
       dartGuidanceData.entries.where((entry) {
         if (bundled.contains(entry.key)) return true;
@@ -63,9 +77,26 @@ Map<String, Object?> sdkReleaseGuidance(List<FlutterGuidanceInput> releases) {
     'flutter': flutter,
     'flutter_without_reviewed_findings': missingFlutter,
     'dart_range': {
-      'status': hasRange ? 'reviewed_entries_only' : 'endpoints_unresolved',
+      'status': switch ((
+        hasRange,
+        dartInventory != null,
+        endpointGaps.isEmpty,
+      )) {
+        (false, _, _) => 'endpoints_unresolved',
+        (true, false, _) => 'reviewed_entries_only',
+        (true, true, false) => 'inventory_endpoint_gaps',
+        (true, true, true) => 'inventory_available',
+      },
       'from': from?.toString(),
       'to': to?.toString(),
+      if (dartInventory != null) ...{
+        'inventory_source': dartInventory.source,
+        'inventory_versions': indexedVersions,
+        'inventory_endpoint_gaps': endpointGaps,
+        'inventory_versions_without_reviewed_findings': indexedVersions
+            .where((version) => !dartGuidanceData.containsKey(version))
+            .toList(),
+      },
       'versions': [
         for (final entry in dart)
           {
@@ -88,16 +119,5 @@ Map<String, Object?> sdkReleaseGuidance(List<FlutterGuidanceInput> releases) {
 Version? _exactDartEndpoint(Set<String?> versions) {
   if (versions.length != 1) return null;
   final version = versions.single;
-  if (version == null || _stableDartVersion.stringMatch(version) != version) {
-    return null;
-  }
-  try {
-    return Version.parse(version);
-  } on FormatException {
-    return null;
-  }
+  return version == null ? null : parseStableDartVersion(version);
 }
-
-final _stableDartVersion = RegExp(
-  r'^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$',
-);

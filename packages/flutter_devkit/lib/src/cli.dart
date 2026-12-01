@@ -21,6 +21,7 @@ import 'contracts.dart';
 import 'core_bindings.dart';
 import 'core_snapshots.dart';
 import 'create_journal.dart';
+import 'dart_release_inventory.dart';
 import 'decisions.dart';
 import 'dependency_graph.dart';
 import 'dependency_impact.dart';
@@ -145,11 +146,14 @@ Commands
   transaction plan-recovery ID              Review interrupted create evidence
   mcp serve                                 Start a scoped read-only MCP stdio server
   upgrade flutter [--mode MODE] [--to VERSION]
-      [--release-archive FILE [--from VERSION] [--arch ARCH] [--archive-platform HOST]]
+      [--release-archive FILE [--from VERSION] [--arch ARCH] [--archive-platform HOST] [--dart-archive FILE]]
                                             Produce a read-only upgrade plan
   upgrade fetch-archive HOST OUTPUT [--dry-run]
                                             Capture an official host release index
+  upgrade fetch-dart-archive OUTPUT [--dry-run]
+                                            Capture the official Dart stable inventory
   upgrade releases FILE --from VERSION --to VERSION [--arch ARCH] [--platform HOST]
+      [--dart-archive FILE]
                                             Inspect a local Flutter release archive
   api import FILE [--name NAME]             Import a local OpenAPI contract
   api list | operations CONTRACT            List imported contracts or operations
@@ -428,7 +432,10 @@ final class DevKitCli {
                 command[5] == '--snapshot' ||
             verb == 'config' && command.elementAtOrNull(1) == 'edit' ||
             verb == 'upgrade' &&
-                command.elementAtOrNull(1) == 'fetch-archive' ||
+                const {
+                  'fetch-archive',
+                  'fetch-dart-archive',
+                }.contains(command.elementAtOrNull(1)) ||
             verb == 'profile' &&
                 const {
                   'create',
@@ -3029,6 +3036,22 @@ final class DevKitCli {
     required bool offline,
     required bool dryRun,
   }) async {
+    if (arguments.firstOrNull == 'fetch-dart-archive') {
+      _requireCount(
+        arguments,
+        2,
+        'upgrade fetch-dart-archive OUTPUT [--dry-run]',
+      );
+      return _captureUpgradeEvidence(
+        project,
+        arguments[1],
+        sourceName: 'Dart stable release inventory',
+        evidence: {'official_url': DartReleaseInventory.officialUrl},
+        offline: offline,
+        dryRun: dryRun,
+        acquire: DartReleaseInventory.capture,
+      );
+    }
     if (arguments.firstOrNull == 'fetch-archive') {
       _requireCount(
         arguments,
@@ -3045,11 +3068,12 @@ final class DevKitCli {
     }
     if (arguments.firstOrNull == 'releases') {
       const syntax =
-          'upgrade releases FILE --from VERSION --to VERSION [--arch ARCH] [--platform HOST]';
+          'upgrade releases FILE --from VERSION --to VERSION [--arch ARCH] [--platform HOST] [--dart-archive FILE]';
       final local =
           (ArgParser()
                 ..addOption('from')
                 ..addOption('to')
+                ..addOption('dart-archive')
                 ..addOption(
                   'platform',
                   allowed: FlutterReleaseCatalog.supportedPlatforms,
@@ -3073,6 +3097,7 @@ final class DevKitCli {
         to: to,
         architecture: local.option('arch')!,
         platform: local.option('platform')!,
+        dartArchive: local.option('dart-archive'),
       );
       if (data['status'] == 'partial') {
         return _Result.error(
@@ -3086,7 +3111,7 @@ final class DevKitCli {
     }
     const syntax =
         'upgrade flutter [--mode safe|modernize|full] [--to VERSION] '
-        '[--release-archive FILE [--from VERSION] [--arch ARCH] [--archive-platform HOST]]';
+        '[--release-archive FILE [--from VERSION] [--arch ARCH] [--archive-platform HOST] [--dart-archive FILE]]';
     if (arguments.isEmpty || arguments.first != 'flutter') {
       throw const FormatException('Usage: devkit $syntax');
     }
@@ -3099,6 +3124,7 @@ final class DevKitCli {
               )
               ..addOption('to')
               ..addOption('release-archive')
+              ..addOption('dart-archive')
               ..addOption(
                 'archive-platform',
                 allowed: FlutterReleaseCatalog.supportedPlatforms,
@@ -3112,9 +3138,10 @@ final class DevKitCli {
     if (archive == null &&
         (local.wasParsed('from') ||
             local.wasParsed('arch') ||
+            local.wasParsed('dart-archive') ||
             local.wasParsed('archive-platform'))) {
       throw const FormatException(
-        '--from, --arch and --archive-platform require --release-archive.',
+        '--from, --arch, --archive-platform and --dart-archive require --release-archive.',
       );
     }
     final data = await MaintenanceService(project).upgradePlan(
@@ -3124,6 +3151,7 @@ final class DevKitCli {
       releaseBaseline: local.option('from'),
       releaseArchitecture: local.option('arch')!,
       releasePlatform: local.option('archive-platform')!,
+      dartArchive: local.option('dart-archive'),
     );
     return _Result.error(
       4,
@@ -3141,8 +3169,48 @@ final class DevKitCli {
     required bool dryRun,
   }) async {
     final uri = FlutterReleaseCatalog.snapshotUri(platform);
+    return _captureUpgradeEvidence(
+      project,
+      destination,
+      sourceName: 'Flutter archive',
+      evidence: {'archive_platform': platform, 'official_url': uri.toString()},
+      offline: offline,
+      dryRun: dryRun,
+      acquire: () async {
+        final bytes = await downloadSdkReleaseEvidence(
+          uri,
+          maxBytes: FlutterReleaseCatalog.maxSnapshotBytes,
+          sourceName: 'Flutter archive index',
+        );
+        final retrievedAt = DateTime.now().toUtc();
+        final captured = FlutterReleaseCatalog.captureCache(
+          bytes,
+          platform: platform,
+          retrievedAt: retrievedAt,
+        );
+        return (
+          content: captured.content,
+          report: {
+            'retrieved_at': retrievedAt.toIso8601String(),
+            'snapshot_sha256': captured.sha256,
+          },
+        );
+      },
+    );
+  }
+
+  Future<_Result> _captureUpgradeEvidence(
+    Project project,
+    String destination, {
+    required String sourceName,
+    required Map<String, Object?> evidence,
+    required bool offline,
+    required bool dryRun,
+    required Future<({String content, Map<String, Object?> report})> Function()
+    acquire,
+  }) async {
     if (p.extension(destination).toLowerCase() != '.json') {
-      throw const FormatException('Flutter archive cache output must be JSON.');
+      throw FormatException('$sourceName cache output must be JSON.');
     }
     final catalog = ProfileCatalog(project);
     Map<String, dynamic> effective() =>
@@ -3151,10 +3219,6 @@ final class DevKitCli {
       project,
       protectedPaths: _protectedPaths(effective()),
     ).preflight([destination]);
-    final evidence = {
-      'archive_platform': platform,
-      'official_url': uri.toString(),
-    };
     if (dryRun) {
       return _Result.ok({...evidence, 'dry_run': true, 'files': paths});
     }
@@ -3162,35 +3226,21 @@ final class DevKitCli {
       return _Result.error(
         5,
         'unavailable',
-        'Flutter archive acquisition requires network access.',
+        '$sourceName acquisition requires network access.',
         evidence,
       );
     }
 
-    final List<int> bytes;
+    final ({String content, Map<String, Object?> report}) captured;
     try {
-      bytes = await downloadFlutterArchive(
-        uri,
-        maxBytes: FlutterReleaseCatalog.maxSnapshotBytes,
-      );
+      captured = await acquire();
     } on FormatException catch (error) {
       return _Result.error(5, 'unavailable', error.message, evidence);
     }
-    final retrievedAt = DateTime.now().toUtc();
-    final captured = FlutterReleaseCatalog.captureCache(
-      bytes,
-      platform: platform,
-      retrievedAt: retrievedAt,
-    );
     final result = await _apply(project, effective(), {
       destination: captured.content,
     }, false);
-    return _Result.ok({
-      ...result.data,
-      ...evidence,
-      'retrieved_at': retrievedAt.toIso8601String(),
-      'snapshot_sha256': captured.sha256,
-    });
+    return _Result.ok({...result.data, ...evidence, ...captured.report});
   }
 
   Future<_Result> _api(
