@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-001g, C01.7 (phase 1).** Observe package identity, platform directories and Flutter SDK evidence before initialization prompts. Preserve unattended and dry-run behavior and require explicit infrastructure selections. Verify bounded malformed or missing manifest handling and scope-safe directory evidence.
+1. **T-001h, C32.7 (phase 1).** Close the config show disclosure gap. Redact recognized credential fields, known credential shapes and credential-bearing links from human and JSON output while retaining environment references and normal configuration fields. Verify nested values, read-only behavior and unmodified command validation.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

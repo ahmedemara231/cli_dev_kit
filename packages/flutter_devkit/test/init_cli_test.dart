@@ -47,6 +47,9 @@ void main() {
   test(
     'suggests candidates and protects only explicitly selected roots',
     () async {
+      File(p.join(root.path, 'pubspec.yaml'))
+          .writeAsStringSync('name: fixture_app\n');
+      directory('android');
       directory('lib/core');
       directory('lib/src/shared');
       directory('modules/reusable widgets');
@@ -57,7 +60,14 @@ void main() {
       ], input: 'lib/src/shared, modules/reusable widgets\r\n');
       expect(result.code, 0, reason: result.errors);
       expect(result.readInput, isTrue);
-      expect(result.errors, contains('lib/core'));
+      final prompt = result.errors.indexOf('Enter project-relative');
+      final suggestions = result.errors.indexOf('lib/core');
+      expect(suggestions, greaterThanOrEqualTo(0));
+      expect(prompt, greaterThan(suggestions));
+      final discovery = result.errors.substring(0, suggestions);
+      expect(discovery, contains('fixture_app'));
+      expect(discovery, contains('android'));
+      expect(discovery, contains('Flutter SDK'));
       expect(result.errors, contains('lib/src/shared'));
       final config = Project.find(path: root.path).config();
       expect(config['infrastructure_roots'], [
@@ -73,18 +83,66 @@ void main() {
   );
 
   test('skips confirmation for JSON and dry runs', () async {
+    const manifest = '''
+name: fixture_app
+dependencies:
+  flutter:
+    sdk: flutter
+workspace: [packages/example]
+''';
+    File(p.join(root.path, 'pubspec.yaml')).writeAsStringSync(manifest);
+    File(p.join(root.path, 'ios')).writeAsStringSync('Not a directory');
+    directory('web');
     directory('lib/core');
     final preview = await run(['init', '--dry-run']);
     expect(preview.code, 0, reason: preview.errors);
     expect(preview.readInput, isFalse);
+    expect(preview.errors, isEmpty);
     expect(File(p.join(root.path, 'devkit.yaml')).existsSync(), isFalse);
+    final previewData = jsonDecode(preview.output) as Map;
 
     final machine = await run(['init', '--json']);
     expect(machine.code, 0, reason: machine.errors);
     expect(machine.readInput, isFalse);
     expect(machine.errors, isEmpty);
-    final decoded = jsonDecode(machine.output) as Map;
-    expect(decoded['data']['config']['infrastructure_roots'], isEmpty);
+    final applied = (jsonDecode(machine.output) as Map)['data'] as Map;
+    expect(applied['config'], previewData['config']);
+    expect(applied['config']['infrastructure_roots'], isEmpty);
+    expect(applied['config'], isNot(contains('discovery')));
+    final discovery = applied['discovery'] as Map;
+    expect(discovery, previewData['discovery']);
+    expect(discovery['manifest'], {
+      'status': 'available',
+      'name': 'fixture_app',
+      'flutter_sdk_declared': true,
+      'workspace_declared': true,
+    });
+    expect(discovery['platform_directories'], ['web']);
+    expect(discovery['infrastructure_candidates'], ['lib/core']);
+    expect(discovery['flutter_sdk'], contains('status'));
+    expect(
+      File(p.join(root.path, 'pubspec.yaml')).readAsStringSync(),
+      manifest,
+    );
+  });
+
+  test('initializes without surfacing malformed manifest text', () async {
+    const hiddenMarker = 'hidden_invalid_manifest_payload';
+    const manifest = 'name: [$hiddenMarker\n';
+    final pubspec = File(p.join(root.path, 'pubspec.yaml'))
+      ..writeAsStringSync(manifest);
+    final result = await run(['init', '--json']);
+    expect(result.code, 0, reason: result.errors);
+    expect(result.readInput, isFalse);
+    expect(result.errors, isEmpty);
+    expect(result.output, isNot(contains(hiddenMarker)));
+    final data = (jsonDecode(result.output) as Map)['data'] as Map;
+    expect(
+      data['discovery']['manifest'],
+      containsPair('status', 'unavailable'),
+    );
+    expect(data['discovery']['manifest'], isNot(contains('name')));
+    expect(pubspec.readAsStringSync(), manifest);
   });
 
   test('explicit roots bypass prompting in noninteractive mode', () async {

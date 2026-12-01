@@ -8,13 +8,13 @@ Phase 0 is captured by T-000. The existing package contains CLI and configuratio
 | Not started | 38 |
 | Verified complete | 0 |
 
-Capability completion is **0/88 (0%)**. T-001f added bounded SDK evidence for doctor in phase 1. Next is T-001g, observing project identity, platform directories and SDK evidence before init confirmation. Phase 4 workspace and indirect analyzer input work remains open. Unfinished earlier phases remain open. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified later slices.
+Capability completion is **0/88 (0%)**. T-001g added bounded project discovery to initialization in phase 1. Next is T-001h, redacting credential values in config show. Phase 4 workspace and indirect analyzer input work remains open. Unfinished earlier phases remain open. The canonical roadmap has 12 phases numbered 0–11, with outstanding foundation work and independently verified later slices.
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 333 |
-| Implemented | 110 |
-| Verified | 110 |
+| Identified | 334 |
+| Implemented | 111 |
+| Verified | 111 |
 | Implemented, verification outstanding | 0 |
 | Partially implemented | 4 |
 | Remaining | 223 |
@@ -23,7 +23,7 @@ Capability completion is **0/88 (0%)**. T-001f added bounded SDK evidence for do
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 110 actionable slices. Of these, 109 are completed within their documented scope and one is queued. There are no recorded active or blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 111 actionable slices. Of these, 110 are completed within their documented scope and one is queued. There are no recorded active or blocked actionable slices at this checkpoint. There are 11 parent workstreams requiring further decomposition. The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -240,3 +240,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-005au.** Explicit historical checks classify added, removed, changed and unavailable analyzer input paths for core and incremental graph records. An ignored input can differ despite matching clean Git evidence. The default inspection continues to read saved evidence only.
 
 **T-001f.** Doctor now distinguishes the Flutter launcher from bounded local SDK cache and pin evidence. Upgrade planning consumes the same read-only observations. Cache evidence leaves live toolchain compatibility and native builds pending.
+
+**T-001g.** Init reports observed package identity, platform directories, infrastructure candidates and cached SDK evidence. The interactive path displays discovery before confirmation. Invalid or unavailable manifest evidence leaves initialization available, and path selection remains explicit.

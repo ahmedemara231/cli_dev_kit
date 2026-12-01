@@ -6,6 +6,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | --- | --- | --- |
 | C01, E03, E21, E22 | `init`, `doctor`, `status`, `config show`, `config validate` | foundation and CLI workflow tests |
 | C01.6 | `doctor` reports local Flutter SDK cache and project pin evidence alongside launcher discovery | `test/doctor_sdk_cli_test.dart`, `test/maintenance_test.dart` |
+| C01.7 | `init` reports bounded pre-confirmation project discovery with separate advisory candidates | `test/init_cli_test.dart`, `test/project_discovery_test.dart` |
 | C02, C11, E01, E02 | `profile list`, `profile inspect`, `profile import`, `generator list`, `make list`, `make TYPE NAME` | profile and generation tests |
 | E04–E06, E08 | `core discover`, `core validate`, `core find`, `core index`, `core snapshots`, `core diff` | infrastructure and core snapshot tests |
 | C03, C04, C28, E34 | `skill list`, `rule list`, `rule validate`, `validate` | guidance and CLI workflow tests |

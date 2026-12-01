@@ -215,7 +215,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-001f | C01.6, T-001, T-008b | Reuse bounded local Flutter SDK cache and project pin discovery in doctor. Keep existing launcher and host fields, distinguish cached from unavailable evidence, and avoid executing the tool. Verify successful cached evidence, invalid, oversized and unavailable inputs, and upgrade compatibility. Complete when foundation, maintenance and CLI tests pass. | Local verified |
 
-| T-001g | C01.7, T-002d, T-001f | Observe bounded package identity, platform directory and SDK evidence before init prompts and include it with initialization results. Preserve unattended operation, create-only output and explicit selections. Verify available, malformed, linked and missing inputs and equivalent dry-run config. Complete when discovery and init gates pass. | Queued |
+| T-001g | C01.7, T-002d, T-001f | Observe bounded package identity, platform directory and SDK evidence before init prompts and include it with initialization results. Preserve unattended operation, create-only output and explicit selections. Verify available, malformed, linked and missing inputs and equivalent dry-run config. Complete when discovery and init gates pass. | Local verified |
+
+| T-001h | C32.7, T-001, existing config show | Apply bounded output redaction in config show using the existing security detectors. Retain safe settings and environment references, preserve config and effective resolution, and cover nested values and credential links in human and JSON modes. Complete when security and foundation gates pass. | Queued |
 
 | T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
 | T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |

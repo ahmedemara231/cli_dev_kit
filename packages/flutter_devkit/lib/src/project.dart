@@ -122,6 +122,70 @@ final class Project {
       ) ==
       FileSystemEntityType.file;
 
+  /// Observes package identity and existing directories for init's review.
+  Map<String, Object?> initializationEvidence() => {
+    'manifest': _initializationManifest(),
+    'platform_directories': [
+      for (final name in ['android', 'ios', 'linux', 'macos', 'web', 'windows'])
+        if (FileSystemEntity.typeSync(p.join(path, name), followLinks: false) ==
+            FileSystemEntityType.directory)
+          name,
+    ],
+    'infrastructure_candidates': infrastructureCandidates(),
+  };
+
+  static final _packageName = RegExp(r'^[a-z_][a-z0-9_]{0,63}(?![\s\S])');
+
+  Map<String, Object?> _initializationManifest() {
+    const unavailable = {'status': 'unavailable'};
+    try {
+      final manifest = readYamlObject(
+        File(resolve('pubspec.yaml')),
+        boundExpandedText: true,
+      );
+      final name = manifest['name'];
+      if (name is! String || !_packageName.hasMatch(name)) return unavailable;
+
+      final flutter = _flutterSdkDeclared(manifest);
+      final workspace = manifest['workspace'];
+      return {
+        'status': 'available',
+        'name': name,
+        if (flutter != null) 'flutter_sdk_declared': flutter,
+        if (!manifest.containsKey('workspace'))
+          'workspace_declared': false
+        else if (workspace is List &&
+            workspace.every((member) => member is String && member.isNotEmpty))
+          'workspace_declared': true,
+      };
+    } on FormatException {
+      return unavailable;
+    } on FileSystemException {
+      return unavailable;
+    } on StackOverflowError {
+      return unavailable;
+    }
+  }
+
+  static bool? _flutterSdkDeclared(Map<String, dynamic> manifest) {
+    var identifiable = true;
+    for (final field in ['dependencies', 'dev_dependencies']) {
+      if (!manifest.containsKey(field)) continue;
+      final dependencies = manifest[field];
+      if (dependencies is! Map) {
+        identifiable = false;
+        continue;
+      }
+      for (final dependency in dependencies.values.whereType<Map>()) {
+        if (!dependency.containsKey('sdk')) continue;
+        final sdk = dependency['sdk'];
+        if (sdk == 'flutter') return true;
+        if (sdk is! String) identifiable = false;
+      }
+    }
+    return identifiable ? false : null;
+  }
+
   /// Suggests existing project-relative infrastructure directories for review.
   /// Checks the types of common paths under `lib` and `lib/src`.
   List<String> infrastructureCandidates() {

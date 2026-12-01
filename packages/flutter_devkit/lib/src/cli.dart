@@ -1418,6 +1418,8 @@ final class DevKitCli {
     }
     final changes = CreateFiles(project);
     final dryRun = options.flag('dry-run');
+    final sdk = MaintenanceService(project).flutterSdkEvidence();
+    final discovery = {...project.initializationEvidence(), 'flutter_sdk': sdk};
     final stream = input;
     if (roots.isEmpty &&
         stream != null &&
@@ -1426,7 +1428,21 @@ final class DevKitCli {
         !options.flag('json') &&
         !dryRun) {
       changes.preflight([configurationFile]);
-      final candidates = project.infrastructureCandidates();
+      final manifest = discovery['manifest'] as Map<String, Object?>;
+      final platforms = discovery['platform_directories'] as List<String>;
+      final candidates = discovery['infrastructure_candidates'] as List<String>;
+      stderr.writeln('Project ${jsonEncode(project.path)}');
+      if (manifest['name'] case final String name) {
+        stderr.writeln('Package $name');
+      }
+      if (platforms.isNotEmpty) {
+        stderr.writeln('Platform directories ${platforms.join(', ')}');
+      }
+      if (sdk['flutter_version'] case final String version) {
+        stderr.writeln('Flutter SDK cache reports $version');
+      } else {
+        stderr.writeln('Flutter SDK version evidence is unavailable.');
+      }
       if (candidates.isNotEmpty) {
         stderr.writeln('Possible infrastructure directories');
         for (final path in candidates) {
@@ -1477,6 +1493,7 @@ final class DevKitCli {
       'dry_run': dryRun,
       'files': paths,
       'config': config,
+      'discovery': discovery,
     });
   }
 

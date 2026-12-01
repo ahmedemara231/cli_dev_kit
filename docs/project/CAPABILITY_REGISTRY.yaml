@@ -43,7 +43,7 @@ capabilities:
     requirement: Observe project identity, platform directories and local SDK evidence before init confirmation
       without auto-selecting architecture paths or requiring an existing Flutter project.
     specification_section: 10
-    status: not_started
+    status: verified
   acceptance_criteria:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
     and cancellation.
@@ -62,6 +62,7 @@ capabilities:
   - packages/flutter_devkit/test/foundation_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
   - packages/flutter_devkit/test/init_cli_test.dart
+  - packages/flutter_devkit/test/project_discovery_test.dart
   - packages/flutter_devkit/test/doctor_sdk_cli_test.dart
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
@@ -69,7 +70,8 @@ capabilities:
     evidence:
     - T-002d/Interactive-init
     - T-001f/Read-only Flutter SDK discovery
-    source_revision: T-001f
+    - T-001g/Pre-confirmation project discovery
+    source_revision: T-001g
   limitations:
   - SDK cache and pin observations do not verify launcher behavior, SDK compatibility, or native builds.
   - Terminal output controls, configuration editing and migration, and interruption acceptance remain open.
@@ -77,7 +79,7 @@ capabilities:
   remaining_tasks:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
     and cancellation.
-  next_action: Report observed package identity, platform directories and local SDK evidence during initialization.
+  next_action: Decompose terminal output controls, config editing and interruption acceptance.
 - id: C02
   name: Custom Architecture Profiles
   specification_refs:
@@ -2073,6 +2075,11 @@ capabilities:
       journal evidence.
     specification_section: 62
     status: verified
+  - id: C32.7
+    requirement: Redact recognized literal credential fields, known credential shapes and credential-bearing
+      links in config show output while retaining environment references and leaving source data intact.
+    specification_section: 62
+    status: not_started
   acceptance_criteria:
   - Protect local trust boundaries, redact secrets and verify hostile inputs, paths, symlinks and output
     handling.

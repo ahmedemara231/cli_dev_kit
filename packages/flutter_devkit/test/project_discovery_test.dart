@@ -27,6 +27,130 @@ void main() {
           .toList()
         ..sort();
 
+  test(
+    'observes package and platform evidence without changing the project',
+    () {
+      for (final name in [
+        'windows',
+        'web',
+        'linux',
+        'ios',
+        'android',
+        'macos',
+      ]) {
+        mkdir(name);
+      }
+      mkdir('lib/core');
+      mkdir('example/other');
+      final manifest = File(local('pubspec.yaml'))
+        ..writeAsStringSync('''
+name: fixture_app
+description: internal text outside the evidence
+workspace:
+  - packages/child
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+''');
+      final before = tree();
+      final manifestBefore = manifest.readAsBytesSync();
+
+      expect(project.initializationEvidence(), {
+        'manifest': {
+          'status': 'available',
+          'name': 'fixture_app',
+          'flutter_sdk_declared': true,
+          'workspace_declared': true,
+        },
+        'platform_directories': [
+          'android',
+          'ios',
+          'linux',
+          'macos',
+          'web',
+          'windows',
+        ],
+        'infrastructure_candidates': ['lib/core'],
+      });
+      expect(tree(), before);
+      expect(manifest.readAsBytesSync(), manifestBefore);
+      expect(project.initialized, isFalse);
+    },
+  );
+
+  test('recognizes declaration shapes independently of package identity', () {
+    final manifest = File(local('pubspec.yaml'))
+      ..writeAsStringSync('''
+name: fixture
+environment:
+  flutter: '>=3.0.0'
+dependencies:
+  flutter: any
+''');
+    expect(project.initializationEvidence()['manifest'], {
+      'status': 'available',
+      'name': 'fixture',
+      'flutter_sdk_declared': false,
+      'workspace_declared': false,
+    });
+
+    manifest.writeAsStringSync('''
+name: fixture
+dependencies: invalid
+workspace: invalid
+''');
+    expect(project.initializationEvidence()['manifest'], {
+      'status': 'available',
+      'name': 'fixture',
+    });
+  });
+
+  test('keeps missing, malformed and oversized manifests unavailable', () {
+    File(local('windows')).writeAsStringSync('regular file');
+    mkdir('example/ios');
+    const unavailable = {'status': 'unavailable'};
+    expect(project.initializationEvidence(), {
+      'manifest': unavailable,
+      'platform_directories': <String>[],
+      'infrastructure_candidates': <String>[],
+    });
+
+    final manifest = File(local('pubspec.yaml'));
+    for (final contents in [
+      'name: [private malformed text',
+      'name: ../untrusted',
+      'name: |\n  unsafe_trailing_newline\n',
+      'version: 1.0.0',
+    ]) {
+      manifest.writeAsStringSync(contents);
+      expect(project.initializationEvidence()['manifest'], unavailable);
+    }
+
+    final handle = manifest.openSync(mode: FileMode.write);
+    try {
+      handle.truncateSync(maxProjectDocumentBytes + 1);
+    } finally {
+      handle.closeSync();
+    }
+    expect(project.initializationEvidence()['manifest'], unavailable);
+  });
+
+  test('ignores a linked manifest and linked platform directory', () {
+    final outside = Directory.systemTemp.createTempSync('devkit outside ');
+    addTearDown(() => outside.deleteSync(recursive: true));
+    final manifest = File(p.join(outside.path, 'pubspec.yaml'))
+      ..writeAsStringSync('name: private_fixture');
+    Link(local('pubspec.yaml')).createSync(manifest.path);
+    Link(local('android')).createSync(outside.path);
+    mkdir('web');
+
+    expect(project.initializationEvidence(), {
+      'manifest': {'status': 'unavailable'},
+      'platform_directories': ['web'],
+      'infrastructure_candidates': <String>[],
+    });
+  }, skip: Platform.isWindows);
+
   test('suggests common directories in sorted order without writing', () {
     for (final path in [
       'lib/src/shared_widgets',
