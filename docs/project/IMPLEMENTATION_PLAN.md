@@ -29,7 +29,7 @@ These tasks extend decomposition of the 11 parent workstreams. Readiness follows
 | T-005av | T-005, C13, T-005au | Capture bounded in-project analyzer options includes in graph evidence. Verify indirect drift, unsafe links and absent or cyclic includes. | Queued |
 | T-006e | T-006, C22, T-001 | Detect existing ARB localization configuration and report missing and duplicate keys. Verify scoped catalogs and preserved translations. | Local verified |
 | T-006f | C22.1, C22.3–.4, T-006e | Validate configured Flutter ARB message syntax and placeholder compatibility via the local adapter. Verify ICU plural/select shapes, malformed inputs and intact translations. | Local verified |
-| T-006g | §§39, 49, C22, T-006f | Run the configured l10n CLI against a public synthetic Flutter fixture and verify actual localization generation, locale formatting, placeholders and LTR/RTL widget behavior with unchanged ARB files. | Queued |
+| T-006g | §§39, 49, C22, T-006f | Run the configured l10n CLI against a public synthetic Flutter fixture and verify actual localization generation, locale formatting, placeholders and LTR/RTL widget behavior with unchanged ARB files. | Compiled CLI fixture verified, Flutter runtime gate pending |
 | T-007c | T-007, C23, T-007b | Validate selected provider configuration against a scoped adapter contract. Verify unavailable behavior and controlled authentication fixtures. | Queued |
 | T-008g | T-008, C18, C10 | Inspect an explicit local design fixture and its node identities. Verify bounded input and unavailable live evidence. | Queued |
 | T-009a | T-009, C38, T-008d | Compare reviewed official Flutter archive metadata across host snapshots. Verify source fingerprint, exact range and unavailable architecture distinctions. | Local verified |
@@ -319,7 +319,7 @@ These tasks extend decomposition of the 11 parent workstreams. Readiness follows
 
 | T-001nb | T-001n, T-001na | Reuse exact review, protected scope, lock and recovery. Use BSD metadata operations for mode, owner and group. Refuse ACLs and flags that the writer cannot preserve. Verify native apply, conflict, interruption and recovery in GitHub Actions and preserve Linux behavior. | Native verified |
 
-| T-001nb1 | C01.13, T-001nb | Retain the macOS read-only config fixture from the paused implementation and verify refusal of active ACLs with extended attributes and ACL-bearing private storage. Native Actions evidence is required. | Linux regression verified, native CI pending |
+| T-001nb1 | C01.13, T-001nb | Retain the macOS read-only config fixture from the paused implementation and verify refusal of active ACLs with extended attributes and ACL-bearing private storage. Native Actions evidence is required. | Native verified |
 
 | T-001nc | T-001n, T-001na | Windows reviewed configuration apply. Native permission preservation, private backup, serialization, exact bytes and recovery are verified by the child tasks. | Parent, decomposed |
 

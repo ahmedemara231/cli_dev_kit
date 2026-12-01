@@ -1,0 +1,53 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart' show DateFormat;
+import 'package:localization_smoke_fixture/strings/app_localizations.dart';
+
+void main() {
+  final issued = DateTime(2026, 12, 1);
+  for (final (language, direction, greeting, datePrefix) in [
+    ('en', TextDirection.ltr, 'Hello, Sam!', 'Issued on '),
+    ('ar', TextDirection.rtl, 'مرحبًا، Sam!', 'بتاريخ '),
+  ]) {
+    testWidgets('$language renders typed messages and $direction', (
+      tester,
+    ) async {
+      final locale = Locale(language);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) {
+              final strings = AppLocalizations.of(context)!;
+              return Scaffold(
+                body: Column(
+                  children: [
+                    Text(strings.greeting('Sam')),
+                    Text(strings.issuedOn(issued)),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final greetingWidget = find.text(greeting);
+      expect(greetingWidget, findsOneWidget);
+      final context = tester.element(greetingWidget);
+      expect(Localizations.localeOf(context), locale);
+      expect(Directionality.of(context), direction);
+
+      final date = DateFormat.yMMMMd(language).format(issued);
+      expect(find.text('$datePrefix$date'), findsOneWidget);
+      if (language == 'ar') {
+        final englishDate = DateFormat.yMMMMd('en').format(issued);
+        expect(date, isNot(englishDate));
+        expect(find.text('$datePrefix$englishDate'), findsNothing);
+      }
+    });
+  }
+}

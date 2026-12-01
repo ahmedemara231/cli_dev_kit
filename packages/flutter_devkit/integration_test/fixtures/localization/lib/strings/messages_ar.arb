@@ -1,0 +1,5 @@
+{
+  "@@locale": "ar",
+  "greeting": "مرحبًا، {name}!",
+  "issuedOn": "بتاريخ {date}"
+}

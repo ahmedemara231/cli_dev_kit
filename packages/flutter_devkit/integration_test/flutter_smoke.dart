@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
@@ -27,16 +28,12 @@ Future<void> main(List<String> arguments) async {
         '.',
       ], project);
     }
-    for (final (source, target) in [
+    _copyFixtures(fixtures, project, [
       ('pubspec.yaml.txt', 'pubspec.yaml'),
       ('contract.yaml', 'contract.yaml'),
       ('widget_test.dart.txt', 'test/widget_test.dart'),
       if (buildWeb) ('main.dart.txt', 'lib/main.dart'),
-    ]) {
-      final output = File(p.join(project.path, target));
-      output.parent.createSync(recursive: true);
-      File(p.join(fixtures.path, source)).copySync(output.path);
-    }
+    ]);
     final snapshot = p.join(scratch.path, 'devkit.dill');
     await _run(Platform.resolvedExecutable, [
       'compile',
@@ -45,11 +42,11 @@ Future<void> main(List<String> arguments) async {
       '-o',
       snapshot,
     ], repository);
-    Future<void> devkit(List<String> args) =>
+    Future<String> devkit(List<String> args, {Directory? app}) =>
         _run(Platform.resolvedExecutable, [
           snapshot,
           '--project',
-          project.path,
+          (app ?? project).path,
           '--json',
           '--no-ai',
           '--offline',
@@ -92,12 +89,110 @@ Future<void> main(List<String> arguments) async {
         throw StateError('Flutter did not produce the expected Web output.');
       }
     }
+    final localization = Directory(p.join(scratch.path, 'localization'))
+      ..createSync();
+    await _verifyLocalization(
+      flutter,
+      localization,
+      Directory(p.join(fixtures.parent.path, 'localization')),
+      (args) => devkit(args, app: localization),
+    );
   } finally {
     scratch.deleteSync(recursive: true);
   }
 }
 
-Future<void> _run(
+void _copyFixtures(
+  Directory fixtures,
+  Directory project,
+  List<(String, String)> files,
+) {
+  for (final (source, target) in files) {
+    final output = File(p.join(project.path, target));
+    output.parent.createSync(recursive: true);
+    File(p.join(fixtures.path, source)).copySync(output.path);
+  }
+}
+
+Future<void> _verifyLocalization(
+  String flutter,
+  Directory project,
+  Directory fixtures,
+  Future<String> Function(List<String>) devkit,
+) async {
+  const template = 'lib/strings/messages_en.arb';
+  const translation = 'lib/strings/messages_ar.arb';
+  _copyFixtures(fixtures, project, [
+    ('pubspec.yaml.txt', 'pubspec.yaml'),
+    ('l10n.yaml', 'l10n.yaml'),
+    (template, template),
+    (translation, translation),
+    ('widget_test.dart.txt', 'test/widget_test.dart'),
+  ]);
+  final catalogs = {
+    for (final relative in [template, translation])
+      relative: base64Encode(
+        File(p.join(project.path, relative)).readAsBytesSync(),
+      ),
+  };
+
+  void verifyCatalogBytes() {
+    for (final entry in catalogs.entries) {
+      final file = File(p.join(project.path, entry.key));
+      if (base64Encode(file.readAsBytesSync()) != entry.value) {
+        throw StateError('Localization tooling changed ${entry.key}.');
+      }
+    }
+  }
+
+  for (final command in ['missing', 'duplicates', 'validate']) {
+    final response = jsonDecode(await devkit(['l10n', command])) as Map;
+    final data = response['data'] as Map;
+    final configuration = data['configuration'] as Map;
+    final source = data['source'] as Map;
+    final targets = data['targets'] as List;
+    final target = targets.length == 1 ? targets.single as Map : const {};
+    if (data['status'] != 'passed' ||
+        configuration['source'] != 'l10n.yaml' ||
+        configuration['arb_directory'] != 'lib/strings' ||
+        source['path'] != template ||
+        source['status'] != 'passed' ||
+        source['locale'] != 'en' ||
+        target['path'] != translation ||
+        target['status'] != 'passed' ||
+        target['locale'] != 'ar' ||
+        (data['gaps'] as List).isNotEmpty) {
+      throw StateError(
+        'Unexpected configured localization report for $command.',
+      );
+    }
+    final verified = switch (command) {
+      'missing' => target['missing_count'] == 0,
+      'duplicates' =>
+        source['duplicate_entries'] == 0 && target['duplicate_entries'] == 0,
+      _ =>
+        (target['message_validation'] as Map)['placeholder_comparisons'] == 2,
+    };
+    if (!verified) {
+      throw StateError('Localization report omitted expected $command checks.');
+    }
+    verifyCatalogBytes();
+  }
+
+  await _run(flutter, ['pub', 'get'], project);
+  await _run(flutter, ['gen-l10n'], project);
+  final generated = File(
+    p.join(project.path, 'lib/strings/app_localizations.dart'),
+  );
+  if (!generated.existsSync()) {
+    throw StateError('Flutter did not generate AppLocalizations.');
+  }
+  await _run(flutter, ['analyze', '--no-pub'], project);
+  await _run(flutter, ['test', '--no-pub', '--reporter', 'expanded'], project);
+  verifyCatalogBytes();
+}
+
+Future<String> _run(
   String executable,
   List<String> args,
   Directory directory,
@@ -114,4 +209,5 @@ Future<void> _run(
   if (result.exitCode != 0) {
     throw StateError('Process exited with status ${result.exitCode}.');
   }
+  return result.stdout as String;
 }
