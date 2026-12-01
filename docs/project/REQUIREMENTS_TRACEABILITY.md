@@ -230,3 +230,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C38.8 | §§67, 68 | T-009d1 verifies five live Android checker captures, exact offline revision-bound replay, missing and mismatched captures, and read-only target declaration review. |
 | C38.9 | §§67, 68 | T-009d2 verifies source digests and offline replay for exact reviewed design packages, range applicability, declared dependency constraints and unresolved alternate sources. |
 | C38.10 | §68 | T-009e1 verifies broader exact Flutter and Dart rows, observed inventory-only releases, distinct missing sources and sections, unclassified or truncated content, and identical guidance in offline inspection and planning. |
+| C22.3–C22.5 | §39 | T-006e verifies bounded existing Flutter ARB inventory, missing messages, precise decoded duplicate keys, unsafe catalog and inventory gaps, and unchanged translation bytes. |

@@ -27,7 +27,8 @@ These tasks extend decomposition of the 11 parent workstreams. Readiness follows
 | T-003ae | T-003, C10, T-003r | Add typed feature navigation and permission requirements through validation, migration and plan evidence. Verify explicit unknowns and roundtrip. | Queued |
 | T-004f | T-004, C16, T-004e | Normalize an explicit Swagger 2 local contract into bounded operation inventory. Verify source provenance and unsupported or malformed constructs. | Queued |
 | T-005av | T-005, C13, T-005au | Capture bounded in-project analyzer options includes in graph evidence. Verify indirect drift, unsafe links and absent or cyclic includes. | Queued |
-| T-006e | T-006, C22, T-001 | Detect existing ARB localization configuration and report missing and duplicate keys. Verify scoped catalogs and preserved translations. | Queued |
+| T-006e | T-006, C22, T-001 | Detect existing ARB localization configuration and report missing and duplicate keys. Verify scoped catalogs and preserved translations. | Local verified |
+| T-006f | C22.1, C22.3–.4, T-006e | Validate configured Flutter ARB message syntax and placeholder compatibility via the local adapter. Verify ICU plural/select shapes, malformed inputs and intact translations. | Queued |
 | T-007c | T-007, C23, T-007b | Validate selected provider configuration against a scoped adapter contract. Verify unavailable behavior and controlled authentication fixtures. | Queued |
 | T-008g | T-008, C18, C10 | Inspect an explicit local design fixture and its node identities. Verify bounded input and unavailable live evidence. | Queued |
 | T-009a | T-009, C38, T-008d | Compare reviewed official Flutter archive metadata across host snapshots. Verify source fingerprint, exact range and unavailable architecture distinctions. | Local verified |

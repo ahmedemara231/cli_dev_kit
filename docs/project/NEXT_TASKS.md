@@ -2,7 +2,8 @@
 
 1. **T-009e2, C38.4 (ready).** Capture the official Flutter breaking-change index and applicable migration guides with pinned provenance and offline replay. Distinguish series guidance and exact patch gaps, and keep independently versioned package migrations separate. T-009e1 reconciled SDK source rows and the live Flutter 3.47.8 exact-section gap. The combined T-009e gate still needs broader applicable package and native coverage.
 2. **T-011a, C52 (next independent bundle slice).** Inspect an explicitly selected normalized local profile bundle before installation. Verify version, digest, scope and collisions. T-002s is complete.
-3. Follow the full matrix for the recent profile updates and SDK constraint checkpoints.
+3. **T-006f, C22 (ready).** Reuse the configured Flutter ARB inventory to validate ICU message syntax and source/target placeholder compatibility without writing translations. T-006e completed the inventory, missing and duplicate key gate.
+4. Follow the full matrix for the current source and localization checkpoints.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

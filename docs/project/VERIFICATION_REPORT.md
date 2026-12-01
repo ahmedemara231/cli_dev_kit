@@ -318,3 +318,7 @@ GitHub Actions run 46691239690 at c769692 passed Ubuntu, Windows and the Flutter
 Run 46706589392 at 732aee4 passed Ubuntu, macOS, Windows and the Flutter fallback. A broader local suite attempted in a shared checkout encountered an unrelated concurrent localization edit during kernel compilation. It supplies no clean integration result for T-009d2 or T-009e1.
 
 Run 46708870442 at afc6d03 passed Flutter fallback. The three Dart jobs stopped on formatting of the amended SDK changelog test assertion. The T-009e1 format follow-up corrects that assertion and the next GitHub run will recheck the full matrix.
+
+| Gate | Environment and commands | Result |
+| --- | --- | --- |
+| T-006e/Configured Flutter ARB inventory and diagnostics | Linux x64, Dart 3.14.1, isolated fatal-info analysis and 14 localization tests. | The CLI found configured/default catalogs, missing keys and escaped-equivalent top-level duplicates. Nested duplicates, malformed catalog privacy, path and link boundaries, case variants and unchanged file bytes were verified. |

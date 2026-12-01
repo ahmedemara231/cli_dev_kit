@@ -1762,35 +1762,48 @@ capabilities:
   - id: C22.1
     requirement: Apply section 39 (Localization) to Localization.
     specification_section: 39
-    status: not_started
+    status: partially_implemented
   - id: C22.2
     requirement: Apply section 49 (Mandatory fallback matrix) to Localization.
     specification_section: 49
     status: not_started
+  - id: C22.3
+    requirement: Discover and inventory bounded project-local Flutter ARB catalogs from explicit
+      localization configuration or confirmed Flutter generation defaults.
+    specification_section: 39
+    status: verified
+  - id: C22.4
+    requirement: Report missing message keys across the configured template and targets, preserving
+      every source and translation file and surfacing inventory and validation gaps.
+    specification_section: 39
+    status: verified
+  - id: C22.5
+    requirement: Identify duplicate decoded ARB object keys, including escaped equivalent names
+      and nested metadata evidence, while excluding message values.
+    specification_section: 39
+    status: verified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
   implementation_paths:
   - packages/flutter_devkit/lib/src/localization.dart
   commands:
   - l10n audit
-  - mcp serve
-  - security secrets
-  - changes
-  - upgrade flutter
-  - workflow validate
-  - workflow run
+  - l10n missing
+  - l10n duplicates
   tests:
   - packages/flutter_devkit/test/localization_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
+    status: partial
+    evidence:
+    - T-006e/Configured Flutter ARB inventory and diagnostics
+    source_revision: T-006e
   limitations:
-  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - Bounded Flutter ARB only. Duplicate values, usage analysis, ICU validation, other adapters,
+    safe editing and runtime localization and RTL verification remain open.
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+  next_action: Validate configured ARB message and placeholder syntax and compatibility under T-006f.
 - id: C23
   name: AI Agent Integration
   specification_refs:

@@ -138,3 +138,4 @@ Requested commands and flags absent from the current supported grammar remain tr
 - A resolved refresh plan includes eligible new Dart source candidates from the recorded committed range. Reanalysis checks those paths with changed sources and known dependents.
 | C02.12 | profile create ID VERSION OUTPUT [--dry-run] | profile creation and catalog round-trip in profiles_test.dart |
 | C02.13 | profile export ID VERSION OUTPUT [--dry-run] | exact export and separate-project import in profiles_test.dart |
+| C22.3–C22.5 | l10n missing, l10n duplicates | Configured Flutter ARB discovery and key checks in localization_test.dart |

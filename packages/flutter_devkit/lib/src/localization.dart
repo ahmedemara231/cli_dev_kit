@@ -1,15 +1,221 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+import 'package:yaml/yaml.dart';
+
 import 'project.dart';
 
-/// Audits explicit Flutter ARB catalogs without changing translations.
+/// Audits Flutter ARB catalogs without changing translations.
 final class LocalizationService {
   LocalizationService(this.project);
 
   final Project project;
 
   static final _identifier = RegExp(r'^[a-zA-Z_$][a-zA-Z0-9_$]*$');
+  static final _fileName = RegExp(r'\w+\.arb$');
+  static const _maxConfigurationBytes = 64 * 1024;
+  static const _maxDirectoryEntries = 1024;
+  static const _maxTargets = 64;
+  static const _maxCatalogBytes = 1024 * 1024;
+  static const _maxReportedKeys = 128;
+  static const _maxReportedKeyLength = 256;
+
+  /// Reports missing message keys in a configured Flutter ARB project.
+  Future<Map<String, Object?>> missing() =>
+      _inspectConfigured(duplicates: false);
+
+  /// Reports repeated decoded JSON keys in configured Flutter ARB catalogs.
+  Future<Map<String, Object?>> duplicates() =>
+      _inspectConfigured(duplicates: true);
+
+  Future<Map<String, Object?>> _inspectConfigured({
+    required bool duplicates,
+  }) async {
+    final inventory = await _discover();
+    if (inventory == null) {
+      return {
+        'status': 'review_required',
+        'configuration': null,
+        'targets': const [],
+        'gaps': const [
+          {'kind': 'flutter_arb_configuration_not_detected'},
+        ],
+      };
+    }
+
+    final gaps = inventory.gaps;
+    final source = _inspectCatalog(inventory.source, duplicates: duplicates);
+    if (!duplicates && source.catalog?.messages.isEmpty == true) {
+      source.report['status'] = 'failed';
+      source.report['reason'] = 'source_has_no_messages';
+    }
+    if (!duplicates && inventory.targets.isEmpty && gaps.isEmpty) {
+      gaps.add({'kind': 'target_catalogs_missing'});
+    }
+
+    final sourceMessages = source.report['status'] == 'passed'
+        ? source.catalog?.messages.keys.toList()
+        : null;
+    sourceMessages?.sort();
+    final targets = <Map<String, Object?>>[];
+    for (final path in inventory.targets) {
+      final target = _inspectCatalog(path, duplicates: duplicates);
+      if (target.catalog case final catalog? when !duplicates) {
+        if (sourceMessages == null) {
+          target.report['status'] = 'review_required';
+          target.report['reason'] = 'source_catalog_unavailable';
+        } else {
+          final missing = sourceMessages.where(
+            (key) => !catalog.messages.containsKey(key),
+          );
+          final keys = _reportedKeys(missing);
+          final missingCount = missing.length;
+          target.report.addAll({
+            'status': _status(missingCount, 0),
+            'missing_count': missingCount,
+            'missing_keys': keys,
+            if (missingCount > keys.length)
+              'keys_omitted': missingCount - keys.length,
+          });
+        }
+      }
+      targets.add(target.report);
+    }
+
+    return {
+      'status':
+          [source.report, ...targets].any((row) => row['status'] == 'failed')
+          ? 'failed'
+          : _status(0, gaps.length),
+      'configuration': inventory.configuration,
+      'source': source.report,
+      'targets': targets,
+      'gaps': gaps,
+    };
+  }
+
+  Future<_ArbInventory?> _discover() async {
+    const configuration = 'l10n.yaml';
+    final file = File(project.resolve(configuration));
+    final type = FileSystemEntity.typeSync(file.path, followLinks: false);
+    final Map<String, dynamic> options;
+    final String configurationSource;
+    if (type == FileSystemEntityType.notFound) {
+      final manifest = File(project.resolve('pubspec.yaml'));
+      if (FileSystemEntity.typeSync(manifest.path, followLinks: false) !=
+          FileSystemEntityType.file) {
+        return null;
+      }
+      final flutter = readYamlObject(
+        manifest,
+        boundExpandedText: true,
+      )['flutter'];
+      if (flutter is! Map || flutter['generate'] != true) return null;
+      options = const {};
+      configurationSource = 'pubspec.yaml#flutter.generate';
+    } else {
+      if (type != FileSystemEntityType.file) {
+        throw const FormatException('Expected a regular l10n.yaml file.');
+      }
+      final text = _readText(file, configuration, _maxConfigurationBytes);
+      final yaml = text.trim().isEmpty ? const {} : loadYaml(text);
+      if (yaml is! Map) {
+        throw const FormatException('Expected a mapping in l10n.yaml.');
+      }
+      options = normalizeProjectDocument(yaml, boundExpandedText: true);
+      configurationSource = configuration;
+    }
+
+    final directory = _configuredPath(
+      options,
+      'arb-dir',
+      'lib/l10n',
+      allowRoot: true,
+    );
+    final template = _configuredPath(
+      options,
+      'template-arb-file',
+      'app_en.arb',
+    );
+    if (!_fileName.hasMatch(template)) {
+      throw const FormatException(
+        'Expected an .arb file for template-arb-file.',
+      );
+    }
+    String inDirectory(String name) =>
+        directory == '.' ? name : '$directory/$name';
+    final source = inDirectory(template);
+    project.resolve(source);
+    final absolute = directory == '.'
+        ? project.path
+        : project.resolve(directory);
+    final gaps = <Map<String, String>>[];
+    final targets = <String>[];
+    if (FileSystemEntity.typeSync(absolute, followLinks: false) !=
+        FileSystemEntityType.directory) {
+      gaps.add({'kind': 'catalog_directory_unavailable', 'path': directory});
+    } else {
+      final entries = await Directory(absolute)
+          .list(followLinks: false)
+          .take(_maxDirectoryEntries + 1)
+          .toList();
+      if (entries.length > _maxDirectoryEntries) {
+        gaps.add({'kind': 'directory_entry_limit', 'path': directory});
+      } else {
+        entries.sort((a, b) => a.path.compareTo(b.path));
+        for (final entry in entries) {
+          final name = p.basename(entry.path);
+          if (!_fileName.hasMatch(name)) continue;
+          final relative = inDirectory(name);
+          if (relative == source) continue;
+          if (relative.toLowerCase() == source.toLowerCase()) {
+            gaps.add({
+              'kind': 'template_catalog_case_mismatch',
+              'path': relative,
+            });
+          } else if (entry is Link) {
+            gaps.add({'kind': 'linked_catalog_skipped', 'path': relative});
+          } else if (entry is File) {
+            targets.add(relative);
+          }
+        }
+        if (targets.length > _maxTargets) {
+          targets.removeRange(_maxTargets, targets.length);
+          gaps.add({'kind': 'target_catalog_limit', 'path': directory});
+        }
+      }
+    }
+    return (
+      configuration: {
+        'source': configurationSource,
+        'arb_directory': directory,
+      },
+      source: source,
+      targets: targets,
+      gaps: gaps,
+    );
+  }
+
+  static String _configuredPath(
+    Map<String, dynamic> options,
+    String key,
+    String fallback, {
+    bool allowRoot = false,
+  }) {
+    if (!options.containsKey(key)) return fallback;
+    final raw = options[key];
+    if (raw is! String || raw.trim().isEmpty || raw.startsWith('/')) {
+      throw FormatException('Expected a project-relative path for $key.');
+    }
+    final path = raw
+        .split('/')
+        .where((part) => part.isNotEmpty && part != '.')
+        .join('/');
+    if (path.isEmpty && allowRoot) return '.';
+    validateRelativePath(path);
+    return path;
+  }
 
   Map<String, Object?> audit(String source, List<String> targets) {
     if (targets.isEmpty) {
@@ -69,6 +275,67 @@ final class LocalizationService {
   }
 
   _Catalog _read(String relative) {
+    final document = _decode(_catalogFile(relative), relative);
+    if (document.duplicateEntries != 0) {
+      throw FormatException('Duplicate JSON object keys in $relative.');
+    }
+    return _parse(relative, document.data);
+  }
+
+  _CatalogInspection _inspectCatalog(
+    String relative, {
+    required bool duplicates,
+  }) {
+    _CatalogInspection unavailable(String reason, [String? message]) => (
+      catalog: null,
+      report: {
+        'path': relative,
+        'status': 'failed',
+        'reason': reason,
+        if (message != null) 'message': message,
+      },
+    );
+
+    try {
+      final document = _decode(
+        _catalogFile(relative),
+        relative,
+        maxBytes: _maxCatalogBytes,
+      );
+      if (document.duplicateEntries != 0) {
+        return (
+          catalog: null,
+          report: {
+            'path': relative,
+            'status': 'failed',
+            'reason': 'duplicate_json_keys',
+            'duplicate_entries': document.duplicateEntries,
+            if (duplicates) ..._reportDuplicateKeys(document),
+          },
+        );
+      }
+      final catalog = _parse(relative, document.data);
+      return (
+        catalog: catalog,
+        report: {
+          'path': relative,
+          'status': 'passed',
+          'locale': catalog.locale,
+          'message_count': catalog.messages.length,
+          if (duplicates) 'duplicate_entries': 0,
+          if (duplicates) 'duplicate_keys': const [],
+        },
+      );
+    } on FormatException catch (error) {
+      return unavailable('invalid_catalog', error.message);
+    } on FileSystemException {
+      return unavailable('catalog_unreadable');
+    } on StackOverflowError {
+      return unavailable('catalog_structure_limit');
+    }
+  }
+
+  File _catalogFile(String relative) {
     if (!relative.toLowerCase().endsWith('.arb')) {
       throw const FormatException('Specify a project-relative .arb catalog.');
     }
@@ -77,7 +344,10 @@ final class LocalizationService {
         FileSystemEntityType.file) {
       throw FormatException('Expected a regular ARB file at $relative.');
     }
-    final data = _decode(File(absolute), relative);
+    return File(absolute);
+  }
+
+  static _Catalog _parse(String relative, Map<String, dynamic> data) {
     final locale = _optionalString(data['@@locale'], '@@locale in $relative');
 
     final messages = <String, String>{};
@@ -119,7 +389,8 @@ final class LocalizationService {
     return _Catalog(relative, locale, messages, metadata);
   }
 
-  static Map<String, dynamic> _decode(File file, String relative) {
+  static _CatalogDocument _decode(File file, String relative, {int? maxBytes}) {
+    final text = _readText(file, relative, maxBytes);
     // The JSON reviver receives every parsed property, while each resulting
     // object keeps one entry per decoded key. Count losses as duplicate keys,
     // including escaped equivalents and duplicates in nested metadata.
@@ -127,7 +398,7 @@ final class LocalizationService {
     final Object? decoded;
     try {
       decoded = jsonDecode(
-        utf8.decode(file.readAsBytesSync()),
+        text,
         reviver: (key, value) {
           if (key is String) lostProperties++;
           if (value is Map<String, dynamic>) lostProperties -= value.length;
@@ -140,11 +411,94 @@ final class LocalizationService {
     if (decoded is! Map<String, dynamic>) {
       throw FormatException('Expected a JSON object in $relative.');
     }
-    if (lostProperties != 0) {
-      throw FormatException('Duplicate JSON object keys in $relative.');
-    }
-    return decoded;
+    return (data: decoded, duplicateEntries: lostProperties, text: text);
   }
+
+  static String _readText(File file, String relative, int? maxBytes) {
+    final List<int> bytes;
+    if (maxBytes == null) {
+      bytes = file.readAsBytesSync();
+    } else {
+      final input = file.openSync();
+      try {
+        bytes = input.readSync(maxBytes + 1);
+      } finally {
+        input.closeSync();
+      }
+      if (bytes.length > maxBytes) {
+        throw FormatException('Document exceeds the read limit at $relative.');
+      }
+    }
+    try {
+      return utf8.decode(bytes);
+    } on FormatException {
+      throw FormatException('Invalid UTF-8 in $relative.');
+    }
+  }
+
+  static Map<String, Object?> _reportDuplicateKeys(_CatalogDocument document) {
+    final properties = _topLevelKeyCounts(document.text);
+    final repeated =
+        properties.keys.where((key) => properties[key]! > 1).toList()..sort();
+    var topLevelDuplicateEntries = 0;
+    for (final key in repeated) {
+      topLevelDuplicateEntries += properties[key]! - 1;
+    }
+    final keys = _reportedKeys(
+      repeated.where((key) {
+        final name = key.startsWith('@@')
+            ? key.substring(2)
+            : key.startsWith('@')
+            ? key.substring(1)
+            : key;
+        return _identifier.stringMatch(name) == name;
+      }),
+    );
+    return {
+      'duplicate_keys': [
+        for (final key in keys) {'key': key, 'occurrences': properties[key]},
+      ],
+      'nested_duplicate_entries':
+          document.duplicateEntries - topLevelDuplicateEntries,
+      if (repeated.length > keys.length)
+        'keys_omitted': repeated.length - keys.length,
+    };
+  }
+
+  /// Counts property names in an already validated JSON object. JSON decoding
+  /// handles escapes in tokens and assures balanced arrays, objects and quotes.
+  static Map<String, int> _topLevelKeyCounts(String text) {
+    final counts = <String, int>{};
+    var depth = 0;
+    for (var index = 0; index < text.length; index++) {
+      switch (text.codeUnitAt(index)) {
+        case 0x7b || 0x5b: // { or [
+          depth++;
+        case 0x7d || 0x5d: // } or ]
+          depth--;
+        case 0x22: // A JSON string.
+          final start = index;
+          while (text.codeUnitAt(++index) != 0x22) {
+            if (text.codeUnitAt(index) == 0x5c) index++;
+          }
+          if (depth != 1) continue;
+          var next = index + 1;
+          while (next < text.length && text.codeUnitAt(next) <= 0x20) {
+            next++;
+          }
+          if (next < text.length && text.codeUnitAt(next) == 0x3a) {
+            final key = jsonDecode(text.substring(start, index + 1)) as String;
+            counts.update(key, (count) => count + 1, ifAbsent: () => 1);
+          }
+      }
+    }
+    return counts;
+  }
+
+  static List<String> _reportedKeys(Iterable<String> keys) => keys
+      .where((key) => key.length <= _maxReportedKeyLength)
+      .take(_maxReportedKeys)
+      .toList();
 
   static Map<String, String> _placeholder(
     String name,
@@ -279,6 +633,21 @@ final class LocalizationService {
     return 'passed';
   }
 }
+
+typedef _ArbInventory = ({
+  Map<String, String> configuration,
+  String source,
+  List<String> targets,
+  List<Map<String, String>> gaps,
+});
+
+typedef _CatalogInspection = ({_Catalog? catalog, Map<String, Object?> report});
+
+typedef _CatalogDocument = ({
+  Map<String, dynamic> data,
+  int duplicateEntries,
+  String text,
+});
 
 final class _Catalog {
   const _Catalog(this.path, this.locale, this.messages, this.placeholders);
