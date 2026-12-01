@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-005ar, C13.34 (phase 4).** Compare the bounded live scoped inventory with the exact persisted source refresh around graph preview and save. Catch unexpected ignored Dart additions, missing roots, unsafe and incomplete inventory together with changed and reappeared sources. Preserve selected-only analysis when no graph is requested.
+1. **T-005as, C13.35 (phase 4).** Capture bounded fingerprints for exact known analyzer inputs around an explicitly baseline-bound graph rebuild. Include project package config, manifests, lockfile, analysis options and DevKit configuration, with explicit absent and unavailable observations. Persist additive provenance, verify guarded input drift and historical reads, and keep default capture compatible.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 

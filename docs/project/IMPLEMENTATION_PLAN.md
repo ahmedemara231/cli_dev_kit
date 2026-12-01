@@ -205,7 +205,9 @@ The maintained package is `packages/flutter_devkit`. The [registry](CAPABILITY_R
 
 | T-005aq | C13.33, T-005z, T-005ak, T-005ap | Reanalyze explicit added Dart candidates in current bounded source refresh scope. Verify candidate fingerprints, new library and part membership, simultaneous removal, graph parity and refusal on incomplete analyzer evidence. Complete when real Git CLI and snapshot gates pass. | Local verified |
 
-| T-005ar | C13.34, T-005s, T-005ak, T-005aq | Reuse bounded source inventory around graph preview and save. Require observed membership and fingerprints to match the saved source refresh. Verify ignored additions, skipped or unsafe scope, and unchanged selected-only behavior. Complete when graph, source inventory and real CLI tests pass. | Queued |
+| T-005ar | C13.34, T-005s, T-005ak, T-005aq | Reuse bounded source inventory around graph preview and save. Require observed membership and fingerprints to match the saved source refresh. Verify ignored additions, skipped or unsafe scope, and unchanged selected-only behavior. Complete when graph, source inventory and real CLI tests pass. | Local verified |
+
+| T-005as | C13.35, T-005r, T-005am, T-005ar | Observe exact known project analyzer inputs around an opt-in bound graph capture and persist guarded provenance. Verify absent, present, unsafe and drift cases, legacy format and historical graph reads. Complete when input, graph and compiled CLI gates pass. | Queued |
 
 | T-R01 | E06, E07, remote recovery baseline | Recover explicit custom generator core bindings while retaining newer remote work. Verify the generated app calls the existing synthetic core contract. | Local verified |
 | T-008a | C37, T-001 | Inspect an exact inclusive Flutter Linux stable release range from a local archive snapshot. Verify known entries, conflicts, architecture gaps and archive provenance. | Local verified |

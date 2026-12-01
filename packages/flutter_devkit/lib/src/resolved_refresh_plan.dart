@@ -53,7 +53,7 @@ final class ResolvedRefreshPlan {
       'limitations': [
         'Analysis describes selected current source paths. Dependencies needed by the resolver may also be read.',
         if (previewGraph)
-          'The preview checks scoped source bytes and carries unselected units from the exact base snapshot. Ignored analyzer inputs require separate evidence.'
+          'The preview checks bounded scoped source membership and bytes. It carries unselected units from the exact base snapshot. Ignored analyzer inputs require separate evidence.'
         else ...[
           'Unselected files and ignored analyzer inputs have separate coverage requirements.',
           'Producing a merged resolved graph requires a separate step.',
@@ -69,7 +69,6 @@ final class ResolvedRefreshPlan {
 
     final roots = (plan['roots'] as List).cast<String>();
     final selected = _analysisPaths(plan);
-    final checked = previewGraph ? evidence.paths.keys.toSet() : selected;
     final removed = (plan['removed_paths'] as List).cast<String>();
     final maintenance = MaintenanceService(project);
     final fingerprints = SourceFingerprints(project);
@@ -89,17 +88,22 @@ final class ResolvedRefreshPlan {
         'blocked_reasons': ['current_revision_mismatch'],
       };
     }
-    final initialMismatches = _fingerprintMismatches(
+    final initial = await _sourceObservation(
       fingerprints,
-      checked,
+      selected,
       removed,
       evidence.paths,
+      inventoryRoots: previewGraph ? roots : null,
     );
-    if (initialMismatches.isNotEmpty) {
+    if (initial.incomplete || initial.mismatches.isNotEmpty) {
       return {
         ...result,
-        'blocked_reasons': ['source_fingerprint_mismatch'],
-        'fingerprint_mismatches': initialMismatches,
+        'blocked_reasons': [
+          if (initial.incomplete) 'source_inventory_incomplete',
+          if (initial.mismatches.isNotEmpty) 'source_fingerprint_mismatch',
+        ],
+        'fingerprint_mismatches': initial.mismatches,
+        if (initial.findings.isNotEmpty) 'scope_findings': initial.findings,
       };
     }
 
@@ -120,23 +124,26 @@ final class ResolvedRefreshPlan {
         'blocked_reasons': ['scoped_analysis_unavailable'],
       };
     }
-    final finalMismatches = _fingerprintMismatches(
+    final observed = await _sourceObservation(
       fingerprints,
-      checked,
+      selected,
       removed,
       evidence.paths,
+      inventoryRoots: previewGraph ? roots : null,
     );
     final after = await maintenance.graphRevision();
     final drift = [
       if (after != before) 'current_revision_changed',
       if (matchingConfig(loadConfig, roots) == null) 'current_scope_changed',
-      if (finalMismatches.isNotEmpty) 'source_fingerprint_changed',
+      if (observed.incomplete) 'source_inventory_changed',
+      if (observed.mismatches.isNotEmpty) 'source_fingerprint_changed',
     ];
     if (drift.isNotEmpty) {
       return {
         ...result,
         'blocked_reasons': drift,
-        'fingerprint_mismatches': finalMismatches,
+        'fingerprint_mismatches': observed.mismatches,
+        if (observed.findings.isNotEmpty) 'scope_findings': observed.findings,
       };
     }
 
@@ -453,25 +460,58 @@ final class ResolvedRefreshPlan {
     }
   }
 
-  static List<_Row> _fingerprintMismatches(
+  static Future<({bool incomplete, List<_Row> mismatches, List<_Row> findings})>
+  _sourceObservation(
     SourceFingerprints fingerprints,
     Set<String> selected,
     List<String> removed,
-    Map<String, _Row> expected,
-  ) => [
-    for (final row in fingerprints.exactPaths(selected))
-      if (row['status'] != 'fingerprinted' ||
-          !_sameFingerprint(expected[row['path']], row))
-        {
-          'path': row['path'],
-          'status': row['status'] == 'fingerprinted'
+    Map<String, _Row> expected, {
+    List<String>? inventoryRoots,
+  }) async {
+    final inventory = inventoryRoots == null
+        ? null
+        : await fingerprints.initial(inventoryRoots);
+    final rows = inventory == null
+        ? fingerprints.exactPaths(selected)
+        : (inventory['paths'] as List).cast<_Row>();
+    final observed = {for (final row in rows) row['path'] as String: row};
+    final removedPaths = removed.toSet();
+    final mismatches = <_Row>[];
+    final checked = (inventory == null ? selected : expected.keys).toList()
+      ..sort();
+    for (final path in checked) {
+      final row = observed[path];
+      final status = row?['status'];
+      if (status != 'fingerprinted' ||
+          !_sameFingerprint(expected[path], row!)) {
+        mismatches.add({
+          'path': path,
+          'status': status == 'fingerprinted'
               ? 'changed'
-              : row['status'],
-        },
-    for (final path in removed)
-      if (!_isAbsent(fingerprints.project, path))
-        {'path': path, 'status': 'expected_removed'},
-  ];
+              : status ?? 'unavailable',
+        });
+      }
+    }
+    if (inventory != null) {
+      for (final path in observed.keys) {
+        if (!expected.containsKey(path) && !removedPaths.contains(path)) {
+          mismatches.add({'path': path, 'status': 'unexpected_source'});
+        }
+      }
+    }
+    for (final path in removed) {
+      if (!_isAbsent(fingerprints.project, path)) {
+        mismatches.add({'path': path, 'status': 'expected_removed'});
+      }
+    }
+    return (
+      incomplete:
+          inventory != null &&
+          !const {'available', 'clean'}.contains(inventory['status']),
+      mismatches: mismatches,
+      findings: (inventory?['scope_findings'] as List?)?.cast<_Row>() ?? [],
+    );
+  }
 
   static bool _isAbsent(Project project, String path) {
     try {

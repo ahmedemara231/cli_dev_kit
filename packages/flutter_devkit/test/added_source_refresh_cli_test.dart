@@ -16,6 +16,8 @@ void main() {
       const part = 'lib/core/reader_part.dart';
       const retired = 'lib/core/retired.dart';
       const screen = 'lib/core/screen.dart';
+      const unexpected = 'lib/core/local_unrecorded.dart';
+      const linkedDirectory = 'lib/core/local_link';
       const selected = [helper, reader, part, screen];
       const registry = '.devkit/registry/index-resolved';
       final scratch = Directory.systemTemp.createTempSync('devkit-add-source-');
@@ -92,7 +94,10 @@ void main() {
         return (document['data'] as Map).cast<String, dynamic>();
       }
 
-      write('.gitignore', '/.dart_tool/\n/.devkit/\n');
+      write(
+        '.gitignore',
+        '/.dart_tool/\n/.devkit/\n/$unexpected\n/$linkedDirectory\n',
+      );
       write('devkit.yaml', '''
 schema_version: 1
 profile: minimal
@@ -191,6 +196,56 @@ infrastructure_roots: [lib/core]
       expect(inspected['graph'], rebuilt);
       expect(inspected['unit_evidence'], units);
       expect(inspected['removed_paths'], [retired]);
+
+      final extraFile = write(unexpected, 'class Unrecorded {}\n');
+      try {
+        expect(git(['status', '--porcelain']), isEmpty);
+        final selectedOnly = await cli(command);
+        expect(selectedOnly['status'], 'available');
+        expect(selectedOnly['selected_paths'], selected);
+        for (final suffix in const [
+          ['--preview-graph'],
+          ['--snapshot', 'blocked_membership'],
+        ]) {
+          final refused = await cli([...command, ...suffix], exitCode: 4);
+          expect(
+            refused['blocked_reasons'],
+            contains('source_fingerprint_mismatch'),
+          );
+          expect(refused['fingerprint_mismatches'], [
+            {'path': unexpected, 'status': 'unexpected_source'},
+          ]);
+          expect(refused, isNot(contains('proposal')));
+        }
+        expect(file('$registry/blocked_membership.json').existsSync(), isFalse);
+      } finally {
+        extraFile.deleteSync();
+      }
+
+      if (Platform.isLinux) {
+        final outside = Directory(p.join(scratch.path, 'external'))
+          ..createSync();
+        final link = Link(file(linkedDirectory).path)..createSync(outside.path);
+        try {
+          expect(git(['status', '--porcelain']), isEmpty);
+          final refused = await cli([
+            ...command,
+            '--snapshot',
+            'blocked_link',
+          ], exitCode: 4);
+          expect(
+            refused['blocked_reasons'],
+            contains('source_inventory_incomplete'),
+          );
+          expect(refused['scope_findings'], [
+            {'path': linkedDirectory, 'status': 'unsafe'},
+          ]);
+          expect(refused, isNot(contains('proposal')));
+          expect(file('$registry/blocked_link.json').existsSync(), isFalse);
+        } finally {
+          link.deleteSync();
+        }
+      }
 
       await cli(['index', '--snapshot', 'next', '--include-git']);
       const malformed = 'lib/core/malformed.dart';
