@@ -111,13 +111,13 @@ Commands
                                            Plan scoped reanalysis from saved evidence
   index reanalyze REFRESH_ID (GRAPH_ID | --resolved-base ID) [--preview-graph | --snapshot ID]
                                            Analyze affected sources and preview or save their graph
-  index inspect-resolved-refresh ID [--check-baseline BASE]
-                                           Read a saved graph and optionally check baseline compatibility
+  index inspect-resolved-refresh ID [--check-baseline BASE | --check-analyzer-inputs]
+                                           Read a saved graph and optionally compare evidence
   core find SYMBOL                          Find contracts by exact symbol name
   core index ID [--include-graph]            Save a core snapshot with optional graph evidence
   core snapshots | diff OLD NEW [--include-graph]
                                            List and compare immutable core snapshots
-  core graph [--snapshot ID [--check-current]]
+  core graph [--snapshot ID [--check-current] [--check-analyzer-inputs]]
                                            Inspect live or captured scoped library dependencies
   graph --all | --cycles                    Inspect scoped dependency graph or cycles
   impact SYMBOL | --git-diff [--base SHA [--base-snapshot ID]]
@@ -949,6 +949,16 @@ final class DevKitCli {
         );
       case ['inspect-resolved-refresh', final id]:
         return _indexResult(ResolvedGraphSnapshots(project).inspect(id));
+      case ['inspect-resolved-refresh', final id, '--check-analyzer-inputs']:
+        final graph = ResolvedGraphSnapshots(project).inspect(id);
+        final comparison = AnalyzerInputs(project)
+            .compareCaptured(graph['analyzer_inputs'] as Map<String, Object?>?);
+        return _indexResult(
+          {...graph, 'analyzer_input_comparison': comparison},
+          status: comparison['status'] == 'matching' ? 'available' : 'partial',
+          partialMessage:
+              'Matching captured analyzer input evidence is unavailable.',
+        );
       case [
         'inspect-resolved-refresh',
         final id,
@@ -1075,7 +1085,7 @@ final class DevKitCli {
         );
       default:
         throw const FormatException(
-          'Usage: devkit index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed] | --rebuild [--snapshot ID [--source-baseline BASE]] | refresh BASE [--snapshot ID] | inspect-refresh ID | plan-resolved-refresh REFRESH_ID (GRAPH_ID | --resolved-base ID) | reanalyze REFRESH_ID (GRAPH_ID | --resolved-base ID) [--preview-graph | --snapshot ID] | inspect-resolved-refresh ID [--check-baseline BASE]',
+          'Usage: devkit index [--changed-only | --snapshot ID [--include-git]] | inspect ID | diff ID [--changed-only | --committed] | --rebuild [--snapshot ID [--source-baseline BASE]] | refresh BASE [--snapshot ID] | inspect-refresh ID | plan-resolved-refresh REFRESH_ID (GRAPH_ID | --resolved-base ID) | reanalyze REFRESH_ID (GRAPH_ID | --resolved-base ID) [--preview-graph | --snapshot ID] | inspect-resolved-refresh ID [--check-baseline BASE | --check-analyzer-inputs]',
         );
     }
   }
@@ -1844,37 +1854,53 @@ final class DevKitCli {
       final local =
           (ArgParser()
                 ..addOption('snapshot')
-                ..addFlag('check-current', negatable: false))
+                ..addFlag('check-current', negatable: false)
+                ..addFlag('check-analyzer-inputs', negatable: false))
               .parse(arguments.skip(1).toList());
       _requireCount(
         local.rest,
         0,
-        'core graph [--snapshot ID [--check-current]]',
+        'core graph [--snapshot ID [--check-current] [--check-analyzer-inputs]]',
       );
       final id = local.option('snapshot');
       final checkCurrent = local.flag('check-current');
+      final checkAnalyzerInputs = local.flag('check-analyzer-inputs');
       if (id == null && checkCurrent) {
         throw const FormatException('--check-current requires --snapshot.');
+      }
+      if (id == null && checkAnalyzerInputs) {
+        throw const FormatException(
+          '--check-analyzer-inputs requires --snapshot.',
+        );
       }
       if (id == null) return _dependencyGraph(project);
       final currentGit = checkCurrent
           ? await MaintenanceService(project).graphRevision()
           : null;
       final graph = snapshots.graph(id, currentGit: currentGit);
-      final comparison = graph['git_comparison'] as Map<String, Object?>?;
-      return graph['status'] == 'available' &&
-              (comparison == null ||
-                  comparison['status'] == 'same_revision_clean')
-          ? _Result.ok(graph)
-          : _Result.error(
-              4,
-              'partial',
-              comparison != null &&
-                      comparison['status'] != 'same_revision_clean'
-                  ? 'The captured graph does not have matching clean Git evidence.'
-                  : 'Some historical graph evidence is unavailable.',
-              graph,
-            );
+      final gitComparison = graph['git_comparison'] as Map<String, Object?>?;
+      final inputComparison = checkAnalyzerInputs
+          ? AnalyzerInputs(
+              project,
+            ).compareCaptured(graph['analyzer_inputs'] as Map<String, Object?>?)
+          : null;
+      if (inputComparison != null) {
+        graph['analyzer_input_comparison'] = inputComparison;
+      }
+      final String message;
+      if (gitComparison != null &&
+          gitComparison['status'] != 'same_revision_clean') {
+        message =
+            'The captured graph does not have matching clean Git evidence.';
+      } else if (inputComparison != null &&
+          inputComparison['status'] != 'matching') {
+        message = 'Matching captured analyzer input evidence is unavailable.';
+      } else if (graph['status'] != 'available') {
+        message = 'Some historical graph evidence is unavailable.';
+      } else {
+        return _Result.ok(graph);
+      }
+      return _Result.error(4, 'partial', message, graph);
     }
     ArgResults? indexOptions;
     switch (verb) {

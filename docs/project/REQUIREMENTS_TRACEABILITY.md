@@ -195,4 +195,5 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C13.34 | §§25, 29, 62 | T-005ar verifies bounded live graph refresh membership through the existing source inventory. Compiled CLI tests cover ignored additions, unsafe entries, unchanged selected-only behavior and blocked writes. |
 | C13.35 | §§25, 29, 62 | T-005as captures exact known analyzer inputs before and after a bound rebuild, refuses unavailable or changed inputs, and preserves validated historical evidence. |
 | C13.36 | §§25, 29, 62 | T-005at verifies the captured inputs around scoped analysis and again before saving. Derived records retain matching observations through chained refreshes. |
-| C13.37 | §§25, 29, 62 | T-005au is queued for explicit comparison of historical analyzer inputs with the live observations. |
+| C13.37 | §§25, 29, 62 | T-005au compares historical core or incremental graph analyzer inputs with bounded live observations. Git cleanliness and input differences remain independent, and historical-only reads stay available. |
+| C01.6 | §§9, 10, 89 | T-001f is queued for bounded local Flutter SDK discovery evidence through doctor. |

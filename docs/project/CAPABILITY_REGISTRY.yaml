@@ -34,6 +34,11 @@ capabilities:
       unattended and JSON output.
     specification_section: 9
     status: verified
+  - id: C01.6
+    requirement: Report bounded, read-only Flutter SDK version and project pin evidence in doctor using the
+      same local observations as upgrade planning, independently of launcher and runtime availability.
+    specification_section: 9
+    status: not_started
   acceptance_criteria:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
     and cancellation.
@@ -62,7 +67,7 @@ capabilities:
   remaining_tasks:
   - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
     and cancellation.
-  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+  next_action: Expose bounded local Flutter SDK and project pin observations through doctor and verify launcher-independent behavior.
 - id: C02
   name: Custom Architecture Profiles
   specification_refs:
@@ -1004,7 +1009,7 @@ capabilities:
     requirement: Compare recorded known analyzer inputs of a historical graph with live project paths,
       identifying presence, byte and availability differences independently of Git state.
     specification_section: 25
-    status: not_started
+    status: verified
   acceptance_criteria:
   - Incrementally index resolved project entities with staleness, provenance and query support.
   implementation_paths:
@@ -1103,7 +1108,8 @@ capabilities:
     - T-005ar/Live scope membership for graph refresh
     - T-005as/Known analyzer input evidence
     - T-005at/Guarded analyzer input propagation
-    source_revision: T-005at
+    - T-005au/Explicit historical analyzer input comparison
+    source_revision: T-005au
   limitations:
   - Graph snapshots cover configured resolved units and observed local Git state. Incremental invalidation,
     indirect analyzer-input freshness and application-wide project entity queries remain open.
@@ -1117,7 +1123,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Incrementally index resolved project entities with staleness, provenance and query support.
-  next_action: Expose explicit live comparison of captured analyzer inputs for historical graphs.
+  next_action: Decompose workspace and indirect analyzer input coverage and the remaining resolved project entity queries.
 - id: C14
   name: Smart Context
   specification_refs:

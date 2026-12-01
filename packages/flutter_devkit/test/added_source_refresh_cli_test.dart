@@ -200,8 +200,21 @@ infrastructure_roots: [lib/core]
       ]);
       expect(inspected['graph'], rebuilt);
       expect(inspected['analyzer_inputs'], analyzerInputs);
+      expect(inspected, isNot(contains('analyzer_input_comparison')));
       expect(inspected['unit_evidence'], units);
       expect(inspected['removed_paths'], [retired]);
+      const checkSaved = [
+        'index',
+        'inspect-resolved-refresh',
+        'advanced',
+        '--check-analyzer-inputs',
+      ];
+      final matching = await cli(checkSaved);
+      expect(
+        matching['analyzer_input_comparison'],
+        containsPair('status', 'matching'),
+      );
+      expect(matching['snapshot'], inspected['snapshot']);
 
       final extraFile = write(unexpected, 'class Unrecorded {}\n');
       try {
@@ -267,6 +280,13 @@ infrastructure_roots: [lib/core]
       final ignoredLock = write(lockfile, 'packages: {}\n');
       try {
         expect(git(['status', '--porcelain']), isEmpty);
+        final drift = await cli(checkSaved, exitCode: 4);
+        final comparison = drift['analyzer_input_comparison'] as Map;
+        expect(comparison['status'], 'changed');
+        expect(comparison['added_paths'], [lockfile]);
+        expect(drift['analyzer_inputs'], analyzerInputs);
+        expect(drift['graph'], inspected['graph']);
+
         final selectedOnly = await cli(chain);
         expect(selectedOnly['status'], 'available');
         expect(selectedOnly['selected_paths'], [helper]);
@@ -293,6 +313,11 @@ infrastructure_roots: [lib/core]
       }
       final wrongType = Directory(ignoredLock.path)..createSync();
       try {
+        final unreadable = await cli(checkSaved, exitCode: 4);
+        final comparison = unreadable['analyzer_input_comparison'] as Map;
+        expect(comparison['status'], 'unavailable');
+        expect(comparison['unavailable_paths'], [lockfile]);
+
         final refused = await cli([...chain, '--preview-graph'], exitCode: 4);
         expect(
           refused['blocked_reasons'],

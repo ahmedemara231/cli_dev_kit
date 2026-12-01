@@ -120,6 +120,11 @@ if these observations change or any of the paths cannot be safely read.
 `core graph --snapshot ID` reports recorded absence or the observed byte
 count and SHA-256 for each input. Included options, workspace ancestors,
 external packages, and SDK inputs are outside this check.
+Add `--check-analyzer-inputs` to `core graph --snapshot ID` or
+`index inspect-resolved-refresh ID` to compare those records with the live
+project. The comparison reports added, removed, changed, and unavailable
+paths. It returns exit 4 if the inputs differ or the evidence is unavailable.
+`core graph` can also report Git evidence via `--check-current` in the same call.
 
 Saved graphs report conditional import and export declarations when captured.
 Older graph records report this evidence as unavailable.

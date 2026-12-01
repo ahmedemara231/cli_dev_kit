@@ -115,6 +115,8 @@ Requested commands and flags absent from the current supported grammar remain tr
 
 - `index --rebuild --snapshot ID --source-baseline BASE` binds a graph capture to the exact complete source baseline after checking current Git, membership, scoped fingerprints and the five exact known root analyzer input paths around resolution. `core graph --snapshot ID` reports the recorded binding and any captured `analyzer_inputs`.
 
+- `core graph --snapshot ID --check-analyzer-inputs` and `index inspect-resolved-refresh ID --check-analyzer-inputs` compare captured root inputs with current files. They report name-only deltas and return exit 4 on drift or missing evidence. `core graph` supports combining input and Git checks.
+
 - `index inspect-resolved-refresh ID --check-baseline BASE` verifies a candidate baseline against the saved graph and exact referenced source refresh. It reports availability, scope, revision and fingerprint differences.
 
 - `index plan-resolved-refresh REFRESH_ID --resolved-base ID` selects an exact saved incremental graph and verifies baseline compatibility before mapping known affected libraries.

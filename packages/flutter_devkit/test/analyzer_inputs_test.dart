@@ -62,6 +62,77 @@ void main() {
     expect(rows(evidence.observe()).first['status'], 'absent');
   });
 
+  test('reports matching evidence and distinguishes all live path deltas', () {
+    const packageConfig = '.dart_tool/package_config.json';
+    final settings = File(path(packageConfig))
+      ..createSync(recursive: true)
+      ..writeAsStringSync('before');
+    final lock = File(path('pubspec.lock'))..createSync();
+    final captured = evidence.observe();
+    expect(evidence.compareCaptured(captured), {
+      'status': 'matching',
+      'added_paths': <String>[],
+      'removed_paths': <String>[],
+      'changed_paths': <String>[],
+      'unavailable_paths': <String>[],
+    });
+    expect(AnalyzerInputs.blockingReason(captured, evidence.observe()), isNull);
+
+    settings.writeAsStringSync('BEFORE');
+    lock.deleteSync();
+    File(path('pubspec.yaml')).createSync();
+    File(path('analysis_options.yaml')).createSync();
+    File(path('pubspec_overrides.yaml')).createSync();
+    expect(evidence.compareCaptured(captured), {
+      'status': 'changed',
+      'added_paths': ['analysis_options.yaml', 'pubspec.yaml'],
+      'removed_paths': ['pubspec.lock'],
+      'changed_paths': [packageConfig],
+      'unavailable_paths': <String>[],
+    });
+    expect(
+      AnalyzerInputs.blockingReason(captured, evidence.observe()),
+      'analyzer_inputs_changed',
+    );
+  });
+
+  test('retains known deltas when another input is unavailable', () {
+    final manifest = File(path('pubspec.yaml'))..createSync();
+    final settings = File(path('analysis_options.yaml'))..createSync();
+    final lock = File(path('pubspec.lock'))..createSync();
+    final captured = evidence.observe();
+
+    settings.deleteSync();
+    Directory(path('analysis_options.yaml')).createSync();
+    File(path('devkit.yaml')).createSync();
+    lock.deleteSync();
+    manifest.writeAsStringSync('a');
+
+    expect(evidence.compareCaptured(captured), {
+      'status': 'unavailable',
+      'added_paths': ['devkit.yaml'],
+      'removed_paths': ['pubspec.lock'],
+      'changed_paths': ['pubspec.yaml'],
+      'unavailable_paths': ['analysis_options.yaml'],
+    });
+    expect(
+      AnalyzerInputs.blockingReason(captured, evidence.observe()),
+      'analyzer_inputs_unavailable',
+    );
+  });
+
+  test('missing captured evidence returns without reading live input', () {
+    File(path('pubspec.yaml')).createSync();
+    final comparison = IOOverrides.runZoned(
+      () => evidence.compareCaptured(null),
+      createFile: (path) => throw StateError('Unexpected file read: $path'),
+    );
+    expect(comparison, {
+      'status': 'unavailable',
+      'reason': 'captured_inputs_unavailable',
+    });
+  });
+
   test(
     'oversized file, directory and non-directory parent are unavailable',
     () {

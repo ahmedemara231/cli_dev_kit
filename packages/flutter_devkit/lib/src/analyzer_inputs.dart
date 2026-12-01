@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'project.dart';
@@ -34,16 +33,62 @@ final class AnalyzerInputs {
     };
   }
 
+  /// Compares canonical captured evidence against the exact live project paths.
+  Map<String, Object?> compareCaptured(Map<String, Object?>? captured) {
+    if (captured == null) {
+      return {'status': 'unavailable', 'reason': 'captured_inputs_unavailable'};
+    }
+    return _compare(captured, observe());
+  }
+
   /// Reports a publication guard failure for complete canonical evidence.
   static String? blockingReason(
     Map<String, Object?> expected,
     Map<String, Object?> observed,
+  ) => switch (_compare(expected, observed)['status']) {
+    'unavailable' => 'analyzer_inputs_unavailable',
+    'changed' => 'analyzer_inputs_changed',
+    _ => null,
+  };
+
+  static Map<String, Object?> _compare(
+    Map<String, Object?> expected,
+    Map<String, Object?> observed,
   ) {
-    if (observed['status'] != 'available') return 'analyzer_inputs_unavailable';
-    if (jsonEncode(expected) != jsonEncode(observed)) {
-      return 'analyzer_inputs_changed';
+    final capturedPaths = (expected['paths'] as List)
+        .cast<Map<String, Object?>>();
+    final livePaths = (observed['paths'] as List).cast<Map<String, Object?>>();
+    final added = <String>[];
+    final removed = <String>[];
+    final changed = <String>[];
+    final unavailable = <String>[];
+    for (final (index, live) in livePaths.indexed) {
+      final captured = capturedPaths[index];
+      final path = live['path'] as String;
+      switch ((captured['status'], live['status'])) {
+        case (_, 'unavailable'):
+          unavailable.add(path);
+        case ('absent', 'present'):
+          added.add(path);
+        case ('present', 'absent'):
+          removed.add(path);
+        case ('present', 'present')
+            when captured['sha256'] != live['sha256'] ||
+                captured['bytes'] != live['bytes']:
+          changed.add(path);
+      }
     }
-    return null;
+    return {
+      'status': observed['status'] != 'available'
+          ? 'unavailable'
+          : added.isNotEmpty || removed.isNotEmpty || changed.isNotEmpty
+          ? 'changed'
+          : 'matching',
+      'added_paths': added,
+      'removed_paths': removed,
+      'changed_paths': changed,
+      'unavailable_paths': unavailable,
+    };
   }
 
   Map<String, Object?> _observePath(String relative) {

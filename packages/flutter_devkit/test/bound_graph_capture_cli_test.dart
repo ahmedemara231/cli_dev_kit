@@ -193,15 +193,67 @@ infrastructure_roots: [lib/core]
       expect((stored['report'] as Map)['analyzer_inputs'], analyzerInputs);
       final capturedGraph = await graph('bound');
       expect(capturedGraph['analyzer_inputs'], analyzerInputs);
+      expect(capturedGraph, isNot(contains('analyzer_input_comparison')));
       final metadata = capturedGraph['snapshot'] as Map;
       expect(metadata['schema_version'], 2);
       expect(metadata['source_baseline'], binding);
       expect(metadata['git'], {'status': 'clean', 'head': head});
 
+      await cli(['core', 'graph', '--check-analyzer-inputs'], exitCode: 2);
+      const checkBoundGraph = [
+        'core',
+        'graph',
+        '--snapshot',
+        'bound',
+        '--check-current',
+        '--check-analyzer-inputs',
+      ];
+      final matching = await cli(checkBoundGraph);
+      expect(
+        matching['analyzer_input_comparison'],
+        containsPair('status', 'matching'),
+      );
+      expect(matching['analyzer_inputs'], analyzerInputs);
+
+      final packageConfigFile = file(packageConfig);
+      final originalPackageConfig = packageConfigFile.readAsStringSync();
+      packageConfigFile.writeAsStringSync('$originalPackageConfig\n');
+      try {
+        expect(git(['status', '--porcelain']), isEmpty);
+        final drift = await cli(checkBoundGraph, exitCode: 4);
+        expect(
+          drift['git_comparison'],
+          containsPair('status', 'same_revision_clean'),
+        );
+        final comparison = drift['analyzer_input_comparison'] as Map;
+        expect(comparison['status'], 'changed');
+        expect(comparison['changed_paths'], [packageConfig]);
+        expect(comparison['added_paths'], isEmpty);
+        expect(comparison['removed_paths'], isEmpty);
+        expect(comparison['unavailable_paths'], isEmpty);
+        expect(drift['snapshot'], metadata);
+        expect(drift['analyzer_inputs'], analyzerInputs);
+        expect(drift['nodes'], capturedGraph['nodes']);
+      } finally {
+        packageConfigFile.writeAsStringSync(originalPackageConfig);
+      }
+
       await cli(['index', '--rebuild', '--snapshot', 'unbound']);
       final unboundGraph = await graph('unbound');
       expect(unboundGraph['snapshot'], isNot(contains('source_baseline')));
       expect(unboundGraph, isNot(contains('analyzer_inputs')));
+      final unboundComparison = await cli([
+        'core',
+        'graph',
+        '--snapshot',
+        'unbound',
+        '--check-analyzer-inputs',
+      ], exitCode: 4);
+      expect(unboundComparison['analyzer_input_comparison'], {
+        'status': 'unavailable',
+        'reason': 'captured_inputs_unavailable',
+      });
+      expect(unboundComparison['snapshot'], unboundGraph['snapshot']);
       for (final field in [
         'roots',
         'nodes',
