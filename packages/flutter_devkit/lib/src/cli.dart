@@ -158,7 +158,7 @@ Commands
   upgrade fetch-guidance SOURCE VERSION OUTPUT [--dry-run]
                                             Capture exact official release guidance
       Sources: flutter, dart, flutter-android, package:NAME, flutter-migration,
-               flutter-breaking-index (use a snapshot date as VERSION)
+               flutter-guide:ID, flutter-breaking-index (use a snapshot date as VERSION)
   upgrade releases FILE --from VERSION --to VERSION [--arch ARCH] [--platform HOST]
       [--dart-archive FILE] [--guidance FILE ...]
                                             Inspect a local Flutter release archive

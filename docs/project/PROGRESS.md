@@ -12,9 +12,9 @@ Capability completion is **1/88 (1.14%)**. T-001na verified reviewed configurati
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 371 |
-| Implemented | 148 (39.89%) |
-| Verified | 148 (39.89%) |
+| Identified | 372 |
+| Implemented | 149 (40.05%) |
+| Verified | 149 (40.05%) |
 | Implemented, verification outstanding | 0 |
 | Partially implemented | 8 |
 | Remaining | 223 |
@@ -23,7 +23,7 @@ Capability completion is **1/88 (1.14%)**. T-001na verified reviewed configurati
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 165 actionable slices. Of these, 153 are completed within their documented scope and 12 are unfinished at varying dependency readiness. There are no recorded blocked actionable slices at this checkpoint. The count excludes 11 parent workstreams requiring further decomposition and two already decomposed parent rows (T-001n and T-001nc). The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 165 actionable slices. Of these, 154 are completed within their documented scope and 11 are unfinished at varying dependency readiness. There are no recorded blocked actionable slices at this checkpoint. The count excludes 11 parent workstreams requiring further decomposition and two already decomposed parent rows (T-001n and T-001nc). The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -330,3 +330,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-006e.** Configured Flutter ARB inventory, missing message keys and duplicate decoded keys are available through the CLI and preserve translation files. C22.3–.5 move the requirement denominator from 367 to 370. C22.1 becomes partial. T-006f moves the actionable task denominator from 162 to 163.
 
 **T-009e2.** The pinned official Flutter breaking-change index and 3.50.0 announcement replay with explicit series, package and exact patch scope. Five announcement findings are classified. C38.11 moves the requirement denominator from 370 to 371. T-009e3 and T-009e4 increase the documented task denominator from 163 to 165.
+
+**T-009e3.** All six reviewed SDK guides in the official Flutter 3.50 index now have pinned, replayable bodies with timeline and scope evidence. Material 1.8.0 remains an independent package reference. C38.12 moves the requirement denominator from 371 to 372. No actionable task was added in this checkpoint.

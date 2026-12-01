@@ -264,11 +264,25 @@ Map<String, Object?> _flutterMigrationRange(
   final indexedSeries = index?.report['series'] as Map?;
   final rows = <Map<String, Object?>>[];
   final matchedSeries = <String>{};
+  var linkedSources = false;
   for (final release in releases) {
     final series = release.version.split('.').take(2).join('.');
     final inIndex = indexedSeries?.containsKey(series) == true;
     if (inIndex) matchedSeries.add(series);
-    final guide = sources.remove(('flutter-migration', release.version));
+    final announcement = sources.remove(('flutter-migration', release.version));
+    final guideRows = [
+      for (final slug in FlutterMigrationGuidance.guideSlugs(release.version))
+        {
+          'id': slug,
+          ...switch (sources.remove(('flutter-guide:$slug', release.version))) {
+            null => {'status': 'not_captured'},
+            final source => {'status': 'captured', 'source': source.report},
+          },
+        },
+    ];
+    linkedSources |=
+        announcement != null ||
+        guideRows.any((row) => row['status'] == 'captured');
     rows.add({
       'flutter_version': release.version,
       'role': release.rangeRole,
@@ -279,7 +293,7 @@ Map<String, Object?> _flutterMigrationRange(
       },
       if (inIndex) 'index_series': series,
       'patch_specific_index_status': 'unavailable_from_series_index',
-      'migration_source_status': guide != null
+      'migration_source_status': announcement != null
           ? 'captured'
           : FlutterMigrationGuidance.forSource(
                   'flutter-migration',
@@ -288,14 +302,19 @@ Map<String, Object?> _flutterMigrationRange(
                 null
           ? 'review_unavailable'
           : 'not_selected',
-      if (guide != null) 'captured_migration_source': guide.report,
+      if (announcement != null)
+        'captured_migration_source': announcement.report,
+      'linked_guides_status': guideRows.isEmpty
+          ? 'review_unavailable'
+          : guideRows.every((row) => row['status'] == 'captured')
+          ? 'reviewed_sources_available'
+          : 'incomplete',
+      if (guideRows.isNotEmpty) 'linked_guides': guideRows,
     });
   }
   if (matchedSeries.isNotEmpty) sources.remove(indexKey);
   return {
-    'status':
-        matchedSeries.isEmpty &&
-            !rows.any((row) => row['migration_source_status'] == 'captured')
+    'status': matchedSeries.isEmpty && !linkedSources
         ? 'unavailable'
         : 'partial',
     if (matchedSeries.isNotEmpty) 'index_source': index!.report,

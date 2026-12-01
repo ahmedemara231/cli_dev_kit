@@ -260,6 +260,8 @@ The release report includes exact source coverage and per-version review counts.
 
 Capture the reviewed official breaking-change index with `devkit upgrade fetch-guidance flutter-breaking-index 2026-11-30 breaking-index.json` and the exact announcement with `devkit upgrade fetch-guidance flutter-migration 3.50.0 migration.json`. Attach these files with `--guidance`. The report distinguishes indexed release series and package references from exact announcement findings.
 
+Use `devkit upgrade fetch-guidance flutter-guide:widgetspan-rtl-bidi-order 3.50.0 widgetspan.json` to capture an individual reviewed SDK guide. The index lists the other guide IDs. Select each captured file with `--guidance`. A linked guide applies to its reviewed release and may still require platform or project verification.
+
 
 To attach the snapshot to a plan, run `devkit upgrade flutter --to 3.50.1 --release-archive flutter-linux.json --offline --json`. DevKit uses the installed Flutter cache for the baseline. Use `--from 3.44.0` to supply an explicit baseline and `--arch arm64` to select the archive architecture. The plan reports the baseline source and any available cache mismatch evidence. A missing baseline blocks the archive attachment. Required migration guidance and compatibility checks remain pending. A range that crosses Flutter 3.50 also reports parsed legacy Material and Cupertino imports and exports, conditional alternatives, and current runtime dependency declarations. It identifies files to review for the standalone packages. It makes no edits and leaves compatibility pending. [Flutter migration guide](https://docs.flutter.dev/release/breaking-changes/material-ui-and-cupertino-ui)
 

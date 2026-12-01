@@ -232,3 +232,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C38.10 | §68 | T-009e1 verifies broader exact Flutter and Dart rows, observed inventory-only releases, distinct missing sources and sections, unclassified or truncated content, and identical guidance in offline inspection and planning. |
 | C22.3–C22.5 | §39 | T-006e verifies bounded existing Flutter ARB inventory, missing messages, precise decoded duplicate keys, unsafe catalog and inventory gaps, and unchanged translation bytes. |
 | C38.11 | §68 | T-009e2 verifies live pinned publisher index and exact announcement, series versus package association, selected exact findings, patch gaps and offline CLI parity. |
+| C38.12 | §68 | T-009e3 verifies exact pinned 3.50 SDK guide bodies, publisher timeline, scope, complete and incomplete selected guide evidence, and exclusion of package and patch-mismatched requests. |

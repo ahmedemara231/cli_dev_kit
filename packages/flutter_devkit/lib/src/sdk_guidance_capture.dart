@@ -180,7 +180,9 @@ typedef _PinnedGuidance = ({
 });
 
 _PinnedGuidance? _pinnedGuidance(String sdk, String version) {
-  if (sdk == 'flutter-breaking-index' || sdk == 'flutter-migration') {
+  if (sdk == 'flutter-breaking-index' ||
+      sdk == 'flutter-migration' ||
+      sdk.startsWith('flutter-guide:')) {
     final guide = FlutterMigrationGuidance.forSource(sdk, version);
     if (guide == null) {
       throw const FormatException(

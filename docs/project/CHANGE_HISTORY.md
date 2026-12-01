@@ -161,3 +161,4 @@
 | T-009e1 | Reconcile exact SDK captures and independent inventory into observed release rows with source gaps and classification evidence. |
 | T-006e | Discover configured Flutter ARB files and report missing and duplicate decoded keys without changing translations. |
 | T-009e2 | Replay the pinned Flutter breaking-change index and exact 3.50.0 announcement findings alongside release evidence. |
+| T-009e3 | Capture and replay all six indexed official Flutter 3.50 SDK migration guides. |

@@ -323,3 +323,9 @@ Run 46708870442 at afc6d03 passed Flutter fallback. The three Dart jobs stopped 
 | --- | --- | --- |
 | T-006e/Configured Flutter ARB inventory and diagnostics | Linux x64, Dart 3.14.1, isolated fatal-info analysis and 14 localization tests. | The CLI found configured/default catalogs, missing keys and escaped-equivalent top-level duplicates. Nested duplicates, malformed catalog privacy, path and link boundaries, case variants and unchanged file bytes were verified. |
 | T-009e2/Official Flutter breaking index and announcement | Linux x64, Dart 3.14.1. Fatal-info analysis, 48 scoped tests and compiled CLI over the actual Linux Flutter archive. | Both official pinned sources were captured live and matched reviewed digests. Offline replay associated all five releases with their index series, identified one independent Material package entry, and attached five classified announcement findings only to 3.50.0. Both CLI paths returned identical evidence and preserved files. Unselected, out-of-range and patch gaps remained explicit. |
+
+| Gate | Environment and commands | Result |
+| --- | --- | --- |
+| T-009e3/Official Flutter 3.50 migration guides | Linux x64, Dart 3.14.1. Full format check, fatal-info analysis, 49 scoped tests and compiled CLI against the live official archive and pinned guide sources. | All six returned HTTP 200 and matched pinned digests and live publisher timelines. Offline inspect and plan matched on the source range. Each guide attached only to 3.50.0. Missing guides, later patch, out-of-range selection and the independent Material package reference remained explicit. Fixture bytes were preserved. |
+
+The isolated T-009e1 source passed 542 Dart tests with eight platform-specific skips on Linux. GitHub run 46707923718 at 82a6777 passed the Ubuntu, macOS, Windows and Flutter fallback jobs.

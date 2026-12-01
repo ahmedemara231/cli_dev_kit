@@ -269,6 +269,48 @@ void main() {
     },
   );
 
+  test('expects only linked SDK guides for the exact reviewed release', () {
+    const version = '3.50.0';
+    final slugs = FlutterMigrationGuidance.guideSlugs(version).toList();
+    expect(slugs, hasLength(6));
+    for (final slug in slugs) {
+      final uri = SdkGuidanceCapture.initialSource(
+        'flutter-guide:$slug',
+        version,
+      );
+      expect(uri.path, endsWith('/breaking-changes/$slug.md'));
+    }
+    expect(
+      () => SdkGuidanceCapture.initialSource(
+        'flutter-guide:${slugs.first}',
+        '3.50.1',
+      ),
+      throwsFormatException,
+    );
+    expect(
+      () => SdkGuidanceCapture.initialSource(
+        'flutter-guide:dropdownbuttonformfield-enabled-parameter',
+        version,
+      ),
+      throwsFormatException,
+    );
+    final report = sdkReleaseGuidance([
+      (
+        version: version,
+        rangeRole: 'target',
+        bundledDart: {'3.14.0'},
+        revisions: <String>{},
+      ),
+    ]);
+    final migration = report['flutter_migration_range'] as Map;
+    final row = (migration['releases'] as List).single as Map;
+    expect(row['linked_guides_status'], 'incomplete');
+    expect(
+      (row['linked_guides'] as List).map((guide) => guide['status']),
+      everyElement('not_captured'),
+    );
+  });
+
   test('reports reviewed package gaps only for a relevant transition', () {
     Map range(String role) =>
         sdkReleaseGuidance([

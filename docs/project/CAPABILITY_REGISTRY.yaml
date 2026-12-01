@@ -2617,6 +2617,11 @@ capabilities:
       announcement findings with pinned provenance, distinguishing package guidance and patch gaps.
     specification_section: 68
     status: verified
+  - id: C38.12
+    requirement: Acquire and replay all six reviewed Flutter SDK 3.50 index-linked migration guides
+      with individual provenance, timeline, exact release matching and explicit missing guide evidence.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2653,7 +2658,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009e2
+    source_revision: T-009e3
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2665,6 +2670,7 @@ capabilities:
     - T-009d2/Official standalone design package sources
     - T-009e1/Exact SDK source reconciliation
     - T-009e2/Official Flutter breaking index and announcement
+    - T-009e3/Official Flutter 3.50 migration guides
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2679,8 +2685,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Replay applicable pinned individual Flutter 3.50 migration guides under T-009e3 and
-    attach the verified supplemental Flutter 3.47.8 note section under T-009e4.
+  next_action: Attach the exact supplemental Flutter 3.47.8 note section under T-009e4.
 - id: C39
   name: Code Modernization
   specification_refs:
