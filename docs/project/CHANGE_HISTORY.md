@@ -194,3 +194,4 @@
 | T-009e27 | Classify the exact Flutter 3.50.0 Web release-note section and preserve browser selection scope. |
 | T-009e28 | Compare the verified Web safe-area guide with a bounded static project viewport declaration. |
 | T-009e29 | Classify the exact Flutter 3.50.0 iOS release notes and verify separate Apple toolchain policy. |
+| T-009e30 | Classify the exact Flutter 3.50.0 Material notes and verify separate standalone design-package evidence. |

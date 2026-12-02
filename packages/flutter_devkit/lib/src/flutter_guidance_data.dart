@@ -201,6 +201,105 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
       section: 'What\'s changed / Raise Minimum Version to AGP 9.1.1 (193813)',
     ),
     SdkGuidanceFinding(
+      id: 'flutter_3500_material_design_package_fix_data',
+      category: 'optional_modernization',
+      summary:
+          'Adds Flutter Fix data for replacing framework Material and '
+          'Cupertino library imports with their standalone package counterparts.',
+      source: _minor350,
+      section: 'Material (189140)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_material_api_documentation_maintenance',
+      category: 'toolchain',
+      summary:
+          'Moves framework API examples into the package for dartdoc, '
+          'updates related CI paths, and repairs unresolved Material and '
+          'Cupertino documentation references.',
+      source: _minor350,
+      section: 'Material (190481, 193283)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_material_private_constructor_parameters',
+      category: 'unverified_issue',
+      summary:
+          'Removes unused constructor parameters from private generic '
+          'Material implementation classes and a private scaffold test '
+          'fixture. Project applicability is unverified.',
+      source: _minor350,
+      section: 'Material (191399, 191764)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_material_legacy_defaults_ci_checks',
+      category: 'unverified_issue',
+      summary:
+          'Removes Flutter repository analysis checks for the legacy '
+          'gen_defaults tool used by the frozen in-framework Material '
+          'library. Application impact is unverified.',
+      source: _minor350,
+      section: 'Material (191629)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_material_test_shuffle_history',
+      category: 'unverified_issue',
+      summary:
+          'Updates no-shuffle tags in Flutter Material tests. The release '
+          'branch restores the text-field test tag in PR 195922 following '
+          'its removal. Project test applicability is unverified.',
+      source: _minor350,
+      section: 'Material (186655, 186656, 186398, 193550)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_material_constructor_super_parameters',
+      category: 'unverified_issue',
+      summary:
+          'Uses super parameters to forward existing Material constructor '
+          'arguments, including in DrawerController and DropdownMenuFormField. '
+          'Application impact from the refactor is unverified.',
+      source: _minor350,
+      section: 'Material (192149)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_material_repository_dart_313_formatting',
+      category: 'toolchain',
+      summary:
+          'Updates Dart constraints in the Flutter repository to 3.13 where '
+          'applicable, reformats repository sources, and re-enables the CI '
+          'formatting check.',
+      source: _minor350,
+      section: 'Material (192649)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_material_decoupled_localization_deprecation',
+      category: 'deprecation',
+      summary:
+          'Deprecates Material and Cupertino localization classes, supported '
+          'language constants and translation helpers in flutter_localizations. '
+          'Targeted Dart Fix rules replace references with equivalents in '
+          'material_ui or cupertino_ui.',
+      source: _minor350,
+      section: 'Material (192954)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_material_accessibility_assessment_app_move',
+      category: 'unverified_issue',
+      summary:
+          'Moves Flutter\'s accessibility assessment test app to the '
+          'standalone Material package repository. Application impact is unverified.',
+      source: _minor350,
+      section: 'Material (193671)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_material_extensible_context_menu',
+      category: 'optional_modernization',
+      summary:
+          'Carries the additive ContextMenuButtonKind and '
+          'ContextMenuButtonItem.kind API from Flutter 3.47.9 into 3.50.0. '
+          'Consumers can use the extensible kind API for custom text menus.',
+      source: _minor350,
+      section: 'Material (195922)',
+    ),
+    SdkGuidanceFinding(
       id: 'flutter_3500_ios_swift_build_wrapper',
       category: 'toolchain',
       summary:
@@ -1475,6 +1574,16 @@ const flutterMinorLineReviews = <String, SdkSourceLineReview>{
       'flutter_3500_android_release_engine_flags': [416, 422, 439, 800],
       'flutter_3500_android_entrypoint_verification': [435],
       'flutter_3500_android_gradle_plugin_minimum': [442],
+      'flutter_3500_material_design_package_fix_data': [289],
+      'flutter_3500_material_api_documentation_maintenance': [290, 300],
+      'flutter_3500_material_private_constructor_parameters': [291, 293],
+      'flutter_3500_material_legacy_defaults_ci_checks': [292],
+      'flutter_3500_material_test_shuffle_history': [294, 295, 296, 304],
+      'flutter_3500_material_constructor_super_parameters': [297],
+      'flutter_3500_material_repository_dart_313_formatting': [298],
+      'flutter_3500_material_decoupled_localization_deprecation': [299],
+      'flutter_3500_material_accessibility_assessment_app_move': [301],
+      'flutter_3500_material_extensible_context_menu': [305],
       'flutter_3500_ios_swift_build_wrapper': [309],
       'flutter_3500_ios_test_maintenance': [
         310,

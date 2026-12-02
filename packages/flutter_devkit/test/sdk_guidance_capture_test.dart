@@ -1246,6 +1246,7 @@ void main() {
     expect(review.findings.keys, everyElement(isIn(reviewedIds)));
     final reviewedLines = review.findings.values.expand((lines) => lines);
     for (final (first, last) in [
+      (289, 305),
       (309, 398),
       (402, 453),
       (457, 477),
