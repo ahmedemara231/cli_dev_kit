@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-009e31, C38.4.** Reconcile the exact Flutter 3.50.0 Documentation and New contributors sections. Preserve user-facing documentation changes separately from contributor credits and keep remaining substantive lines explicit.
+1. **T-009e32, C38.4.** Reconcile Flutter 3.50.0 Tooling note lines 574–616. Distinguish CLI behavior, repository changes, host checks and reverted flags. Verify exact coverage and offline release and plan parity.
 2. **T-009e, C38.1, C38.4 and C38.5.** The first combined gate at 63312c8 verified explicit missing cases. Four Flutter patch rows, three Dart patch rows and the exact Dart 3.14.0 changelog now have reconciled line evidence. Flutter 3.50.0 classification, broader project applicability and the full closure gate remain open.
 3. **T-006i, C22.1.** Detect potential unused messages from an explicitly selected Dart scope and verified generated accessor references. Preserve files and report unresolved and out-of-scope usage limits.
 4. **T-011c, C52.1 and C52.2.** Preview exact local bundle installation with reviewed digests and conflict evidence. Verify local catalog and resource destinations, effective protection and zero writes. Installation and activation still require separate steps.

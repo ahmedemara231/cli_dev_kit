@@ -1238,7 +1238,7 @@ void main() {
     );
   });
 
-  test('reconciles exact Flutter platform notes once', () {
+  test('reconciles exact Flutter release-note sections once', () {
     final review = flutterMinorLineReviews['3.50.0']!;
     final reviewedIds = flutterGuidanceData['3.50.0']!.map(
       (finding) => finding.id,
@@ -1252,6 +1252,7 @@ void main() {
       (457, 477),
       (481, 502),
       (506, 570),
+      (855, 865),
     ]) {
       bool withinSection(int line) => line >= first && line <= last;
       final matches = reviewedLines.where(withinSection).toList()..sort();
@@ -1261,6 +1262,13 @@ void main() {
       );
       expect(review.structuralLines.where(withinSection), isEmpty);
     }
+
+    bool contributorCredit(int line) => line >= 1226 && line <= 1294;
+    expect(reviewedLines.where(contributorCredit), isEmpty);
+    expect(
+      review.structuralLines.where(contributorCredit),
+      List.generate(69, (index) => 1226 + index),
+    );
   });
 
   test('reports reviewed package gaps only for a relevant transition', () {

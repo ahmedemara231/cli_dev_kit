@@ -2735,8 +2735,9 @@ capabilities:
     specification_section: 68
     status: verified
   - id: C38.30
-    requirement: Reconcile reviewed Flutter 3.50.0 migration, iOS, Android, desktop, Web and Material findings with exact
-      publisher coordinates and digest while preserving guide-only, native policy and unreviewed evidence.
+    requirement: Reconcile reviewed Flutter 3.50.0 migration, iOS, Android, desktop, Web, Material and documentation findings
+      with exact publisher coordinates and digest. Preserve structural contributor credits, guide-only,
+      native policy and unreviewed evidence.
     specification_section: 68
     status: verified
   - id: C38.31
@@ -2792,7 +2793,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009e30
+    source_revision: T-009e31
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2833,6 +2834,7 @@ capabilities:
     - T-009e28/Web safe-area guide and project viewport evidence
     - T-009e29/Flutter 3.50.0 exact iOS note coverage
     - T-009e30/Flutter 3.50.0 exact Material note coverage
+    - T-009e31/Flutter 3.50.0 documentation and contributor credit coverage
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2848,7 +2850,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Reconcile the exact Flutter 3.50.0 Documentation and New contributors sections under T-009e31.
+  next_action: Reconcile Flutter 3.50.0 Tooling note lines 574–616 under T-009e32.
 - id: C39
   name: Code Modernization
   specification_refs:
