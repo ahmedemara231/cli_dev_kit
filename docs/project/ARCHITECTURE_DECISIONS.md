@@ -170,6 +170,8 @@ Published package changelog evidence uses the same pinned digest and bounded rep
 
 Explicit public package metadata uses the supported pub.dev listing protocol and preserves bounded original bytes. The selected row must match the requested registry identity and canonical archive URL. Historical missing values remain explicit. Replay verifies cache integrity and keeps selected package rows independent of Flutter release applicability, publisher-supplied archive digests and verified archive bytes.
 
+Explicit archive capture retains the validated listing and original compressed artifact together. Acquisition and replay compare the artifact to the digest declared by the exact listing row. The bounded scanner examines regular root changelog evidence in memory and rejects ambiguous candidates and unsupported archive extensions. Reporting separates byte integrity, changelog availability and project compatibility. Replay establishes consistency with recorded metadata.
+
 Flutter breaking-change index snapshots describe publisher series and package references. Announcement evidence is bound to the exact published release. Attach these through the same verified pinned source envelope, with the index reported once and release rows referring to the matched series. A series link alone leaves individual guide bytes and exact patch applicability unresolved.
 
 ## ADR-010 — Versioned local profile bundle

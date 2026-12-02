@@ -162,3 +162,5 @@ Use `upgrade fetch-guidance flutter-visual-studio VERSION OUTPUT` to capture the
 Use `upgrade fetch-guidance flutter-linux-desktop VERSION OUTPUT` to capture reviewed stock Linux application template requirements. A matching target plan reports scoped CMake file presence. Effective requirements and tools remain pending.
 
 Use `upgrade fetch-guidance pub-package:NAME VERSION OUTPUT` to save bounded official pub.dev package listing bytes and select the exact version. Repeated `--guidance` inputs expose the exact metadata in offline release inspection and planning. Archive bytes and package compatibility stay pending.
+
+Use `upgrade fetch-guidance pub-archive:NAME VERSION OUTPUT` to save the exact listing and original archive bytes. Both `upgrade releases` and `upgrade flutter` report archive integrity and root changelog evidence when the cache is supplied with `--guidance`. The published digest is required. Compatibility and project applicability require separate evidence.

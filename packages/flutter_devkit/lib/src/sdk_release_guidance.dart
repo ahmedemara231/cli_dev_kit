@@ -41,6 +41,11 @@ Map<String, Object?> sdkReleaseGuidance(
       if (capture.sdk.startsWith(pubPackageSourcePrefix))
         sources.remove((capture.sdk, capture.version))!.report,
   ];
+  final pubArchives = [
+    for (final capture in captures)
+      if (capture.sdk.startsWith(pubArchiveSourcePrefix))
+        sources.remove((capture.sdk, capture.version))!.report,
+  ];
   final android = <Map<String, Object?>>[];
   final xcode = <Map<String, Object?>>[];
   final cocoaPods = <Map<String, Object?>>[];
@@ -307,6 +312,7 @@ Map<String, Object?> sdkReleaseGuidance(
       ],
     },
     if (pubVersions.isNotEmpty) 'selected_pub_package_versions': pubVersions,
+    if (pubArchives.isNotEmpty) 'selected_pub_package_archives': pubArchives,
     'dart_range': {
       'status': switch ((
         hasRange,

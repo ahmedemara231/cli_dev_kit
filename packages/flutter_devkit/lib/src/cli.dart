@@ -163,7 +163,7 @@ Commands
                                             Capture exact official release guidance
       Sources: flutter, dart, flutter-android, flutter-xcode, flutter-cocoapods,
                flutter-visual-studio, flutter-linux-desktop, package:NAME,
-               pub-package:NAME,
+               pub-package:NAME, pub-archive:NAME,
                flutter-migration,
                flutter-guide:ID, flutter-supplement, flutter-breaking-index
                (use a snapshot date as VERSION for flutter-breaking-index)

@@ -1,0 +1,290 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter_devkit/src/cli.dart';
+import 'package:flutter_devkit/src/project.dart';
+import 'package:flutter_devkit/src/pub_package_archive.dart';
+import 'package:flutter_devkit/src/sdk_guidance_capture.dart';
+import 'package:flutter_devkit/src/sdk_release_guidance.dart';
+import 'package:test/test.dart';
+
+const _package = 'fixture_package';
+const _version = '1.2.3+4';
+const _sdk = 'pub-archive:$_package';
+const _metadataUrl = 'https://pub.dev/api/packages/$_package';
+const _archiveUrl = 'https://pub.dev/api/archives/$_package-1.2.3%2B4.tar.gz';
+
+void main() {
+  late Directory root;
+  late Project project;
+
+  setUp(() {
+    root = Directory.systemTemp.createTempSync('devkit-pub-archive-');
+    project = Project.find(path: root.path);
+  });
+  tearDown(() => root.deleteSync(recursive: true));
+
+  SdkGuidanceCapture load(
+    List<int> archive, {
+    String? digest,
+    bool omit = false,
+  }) {
+    final metadata = utf8.encode(
+      jsonEncode({
+        'name': _package,
+        'versions': [
+          {
+            'version': _version,
+            'pubspec': {'name': _package, 'version': _version},
+            'archive_url': _archiveUrl,
+            if (digest != null) 'archive_sha256': digest,
+          },
+        ],
+      }),
+    );
+    File(project.resolve('archive.json')).writeAsStringSync(
+      jsonEncode({
+        'schema_version': 1,
+        'kind': 'sdk_release_guidance',
+        'sdk': _sdk,
+        'version': _version,
+        'retrieved_at': '2026-12-02T04:30:00.000Z',
+        'pub_version_metadata': _record(_metadataUrl, metadata),
+        if (!omit) 'pub_package_archive': _record(_archiveUrl, archive),
+      }),
+    );
+    return SdkGuidanceCapture.load(project, 'archive.json');
+  }
+
+  test(
+    'offline preview selects official metadata and writes no files',
+    () async {
+      Future<int> run({required bool dryRun, required StringBuffer out}) =>
+          DevKitCli(stdout: out, stderr: StringBuffer()).run([
+            '--project',
+            root.path,
+            '--json',
+            '--offline',
+            'upgrade',
+            'fetch-guidance',
+            _sdk,
+            _version,
+            'archive.json',
+            if (dryRun) '--dry-run',
+          ]);
+      await HttpOverrides.runZoned(() async {
+        final preview = StringBuffer();
+        expect(await run(dryRun: true, out: preview), 0);
+        expect((jsonDecode(preview.toString()) as Map)['data'], {
+          'sdk': _sdk,
+          'version': _version,
+          'official_url': _metadataUrl,
+          'files': ['archive.json'],
+          'dry_run': true,
+        });
+        expect(await run(dryRun: false, out: StringBuffer()), 5);
+      }, createHttpClient: (_) => throw StateError('Unexpected HTTP client'));
+      expect(root.listSync(), isEmpty);
+    },
+  );
+
+  test(
+    'replays exact archive independently of SDK and package applicability',
+    () {
+      final changelog = utf8.encode('## 1.2.3+4\n- Private fixture text\n');
+      final archive = _tar([
+        _entry('nested/CHANGELOG.md', [65]),
+        _entry('./ChangeLog.md', changelog),
+      ]);
+      final digest = sha256.convert(archive).toString();
+      final capture = load(archive, digest: digest);
+      final report = capture.report;
+      expect(report['archive'], {
+        'url': _archiveUrl,
+        'sha256': digest,
+        'bytes': archive.length,
+        'status': 'verified_against_metadata',
+      });
+      expect(report['changelog_status'], 'available');
+      expect(
+        report['changelog'],
+        containsPair('sha256', sha256.convert(changelog).toString()),
+      );
+      expect(report['changelog'], containsPair('bytes', changelog.length));
+      expect(report['compatibility_status'], 'pending');
+      expect(report['project_applicability'], 'unverified');
+      expect(jsonEncode(report), isNot(contains('Private fixture text')));
+      final guidance = sdkReleaseGuidance(
+        const [
+          (
+            version: '3.50.1',
+            rangeRole: 'target',
+            bundledDart: {'3.14.0'},
+            revisions: <String>{},
+          ),
+        ],
+        captures: [capture],
+      );
+      expect(guidance['selected_pub_package_archives'], [report]);
+      expect(guidance['selected_pub_package_versions'], isNull);
+      expect(guidance['unused_captures'], isNull);
+    },
+  );
+
+  test(
+    'refuses missing archive and publisher digest or self-consistent drift',
+    () {
+      final archive = _tar([
+        _entry('CHANGELOG.md', [65]),
+      ]);
+      final digest = sha256.convert(archive).toString();
+      expect(() => load(archive), throwsFormatException);
+      expect(
+        () => load(archive, digest: digest, omit: true),
+        throwsFormatException,
+      );
+      expect(
+        () => load(
+          _tar([
+            _entry('CHANGELOG.md', [66]),
+          ]),
+          digest: digest,
+        ),
+        throwsA(
+          isA<FormatException>().having(
+            (error) => error.message,
+            'message',
+            contains('published SHA-256'),
+          ),
+        ),
+      );
+      final file = File(project.resolve('archive.json'));
+      final cache = jsonDecode(file.readAsStringSync()) as Map;
+      (cache['pub_package_archive'] as Map)['url'] = 'https://example.invalid/';
+      file.writeAsStringSync(jsonEncode(cache));
+      expect(
+        () => SdkGuidanceCapture.load(project, 'archive.json'),
+        throwsFormatException,
+      );
+    },
+  );
+
+  test(
+    'keeps archive integrity distinct from missing or unreadable changelog',
+    () {
+      for (final (archive, status) in [
+        (
+          _tar([
+            _entry('lib/CHANGELOG.md', [65]),
+          ]),
+          'missing',
+        ),
+        (
+          _tar([
+            _entry('CHANGELOG.md', [65]),
+            _entry('./changelog.md', [66]),
+          ]),
+          'ambiguous',
+        ),
+        (_tar([_entry('CHANGELOG.md', [], type: '2')]), 'not_regular'),
+        (
+          _tar([
+            _entry('PaxHeader', [], type: 'x'),
+            _entry('CHANGELOG.md', [65]),
+          ]),
+          'unsupported_archive',
+        ),
+        (
+          _tar([
+            _entry('CHANGELOG.md', [255]),
+          ]),
+          'invalid_utf8',
+        ),
+        (
+          _tar([_entry('CHANGELOG.md', List.filled(512 * 1024 + 1, 65))]),
+          'too_large',
+        ),
+        (gzip.encode(List.filled(32 * 1024 * 1024 + 1, 0)), 'too_large'),
+        (
+          _tar([
+            _entry('CHANGELOG.md', [65]),
+          ]).sublist(0, 21),
+          'invalid_archive',
+        ),
+        (
+          _tar([
+            _entry('CHANGELOG.md', [65])..[0] = 65,
+          ]),
+          'invalid_archive',
+        ),
+        (gzip.encode(_entry('CHANGELOG.md', [65])), 'invalid_archive'),
+      ]) {
+        final report = load(
+          archive,
+          digest: sha256.convert(archive).toString(),
+        ).report;
+        expect(
+          report['archive'],
+          containsPair('status', 'verified_against_metadata'),
+        );
+        expect(report['changelog_status'], status);
+        expect(report['changelog'], isNull);
+      }
+    },
+  );
+
+  test('rejects CRC corruption and extra gzip members', () {
+    final gzipBytes = _tar([
+      _entry('CHANGELOG.md', [65]),
+    ]);
+    expect(
+      inspectPubPackageChangelog([
+        ...gzipBytes,
+        ...List.filled(666, 0),
+      ])['status'],
+      'available',
+    );
+    final badCrc = gzipBytes.toList()..[gzipBytes.length - 8] ^= 1;
+    expect(inspectPubPackageChangelog(badCrc)['status'], 'invalid_archive');
+    expect(
+      inspectPubPackageChangelog([...gzipBytes, ...gzipBytes])['status'],
+      'invalid_archive',
+    );
+  });
+}
+
+Map<String, String> _record(String url, List<int> bytes) => {
+  'url': url,
+  'sha256': sha256.convert(bytes).toString(),
+  'base64': base64.encode(bytes),
+};
+
+List<int> _tar(List<List<int>> entries) => gzip.encode([
+  for (final entry in entries) ...entry,
+  ...List.filled(1024, 0),
+]);
+
+List<int> _entry(String path, List<int> data, {String type = '0'}) {
+  final header = List.filled(512, 0);
+  void write(int start, String text) {
+    header.setAll(start, ascii.encode(text));
+  }
+
+  write(0, path);
+  write(100, '0000644\x00');
+  write(108, '0000000\x00');
+  write(116, '0000000\x00');
+  write(124, '${data.length.toRadixString(8).padLeft(11, '0')}\x00');
+  write(136, '00000000000\x00');
+  write(148, '        ');
+  write(156, type);
+  write(257, 'ustar\x0000');
+  final sum = header.fold(0, (total, byte) => total + byte);
+  write(148, '${sum.toRadixString(8).padLeft(6, '0')}\x00 ');
+  return [
+    ...header,
+    ...data,
+    ...List.filled((512 - data.length % 512) % 512, 0),
+  ];
+}

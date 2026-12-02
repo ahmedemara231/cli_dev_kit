@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'semantic_version.dart';
 
 const pubPackageSourcePrefix = 'pub-package:';
+const pubArchiveSourcePrefix = 'pub-archive:';
 
 final _packageName = RegExp(r'^[A-Za-z_][A-Za-z0-9_]{0,63}(?![\s\S])');
 final _archiveSha256 = RegExp(r'^[0-9a-f]{64}(?![\s\S])');

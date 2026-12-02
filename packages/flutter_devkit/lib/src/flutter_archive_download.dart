@@ -11,6 +11,7 @@ Future<Uint8List> downloadSdkReleaseEvidence(
   required int maxBytes,
   required String sourceName,
   String? accept,
+  bool preserveEncoding = false,
 }) async {
   if (!uri.isScheme('https') || uri.host.isEmpty || uri.userInfo.isNotEmpty) {
     throw FormatException('The $sourceName requires HTTPS.');
@@ -22,12 +23,14 @@ Future<Uint8List> downloadSdkReleaseEvidence(
   final client = HttpClient();
   try {
     client.connectionTimeout = _connectionTimeout;
+    if (preserveEncoding) client.autoUncompress = false;
     return await _readArchive(
       client,
       uri,
       maxBytes,
       sourceName,
       accept,
+      preserveEncoding,
     ).timeout(_operationTimeout);
   } on _DownloadFailure catch (failure) {
     throw FormatException(failure.message);
@@ -46,10 +49,14 @@ Future<Uint8List> _readArchive(
   int maxBytes,
   String sourceName,
   String? accept,
+  bool preserveEncoding,
 ) async {
   final request = await client.getUrl(uri);
   request.followRedirects = false;
   if (accept != null) request.headers.set(HttpHeaders.acceptHeader, accept);
+  if (preserveEncoding) {
+    request.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
+  }
   final response = await request.close();
   if (response.statusCode != HttpStatus.ok) {
     throw _DownloadFailure('The $sourceName server did not return HTTP 200.');

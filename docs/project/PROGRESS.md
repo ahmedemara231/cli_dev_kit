@@ -12,18 +12,18 @@ Capability completion is **1/88 (1.14%)**. T-001na verified reviewed configurati
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 386 |
-| Implemented | 163 (42.23%) |
-| Verified | 163 (42.23%) |
+| Identified | 387 |
+| Implemented | 164 (42.38%) |
+| Verified | 164 (42.38%) |
 | Implemented, verification outstanding | 0 |
 | Partially implemented | 8 |
 | Remaining | 223 |
 | Of remaining, recorded as not started | 215 |
 | Individually assigned blocked or live verification pending status | 0 |
 
-These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
+T-009e12 added C38.21, increasing the tracked denominator from 386 to 387, and verified that requirement. No capability closed at this checkpoint. These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 179 actionable slices. Of these, 168 are completed within their documented scope and 11 are unfinished at varying dependency readiness. There are no recorded blocked actionable slices at this checkpoint. The count excludes 11 parent workstreams requiring further decomposition and two already decomposed parent rows (T-001n and T-001nc). The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 180 actionable slices. Of these, 169 are completed within their documented scope and 11 are unfinished at varying dependency readiness. There are no recorded blocked actionable slices at this checkpoint. The count excludes 11 parent workstreams requiring further decomposition and two already decomposed parent rows (T-001n and T-001nc). The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -360,3 +360,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-009e10.** The design package plan now reports exact recorded versions and source classes from a bounded snapshot of `pubspec.lock`. Actual Flutter Pub produced the verified Material 1.1.0 and Cupertino 1.0.0 fixture. Offline DevKit matched the selected reviewed sources and preserved the lockfile bytes. Target resolution remains pending.
 
 **T-009e11.** Exact public package-version metadata can be captured explicitly from the supported pub.dev package listing and replayed offline. Verified three live packages, including a retracted release and a build-suffixed version. Archive verification, changelog acquisition and compatibility remain pending.
+
+**T-009e12.** The separate `pub-archive:NAME` source captures original public package archive bytes, checks the digest from the exact listing row and reports bounded regular root changelog evidence online and offline. The next task, T-009e13, joins this evidence to observed project lockfile entries. SDK change classification and broader applicable package and native evidence remain open under C38.

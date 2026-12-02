@@ -13,6 +13,7 @@ import 'flutter_migration_guidance.dart';
 import 'linux_desktop_release_guidance.dart';
 import 'package_release_guidance.dart';
 import 'project.dart';
+import 'pub_package_archive.dart';
 import 'pub_package_metadata.dart';
 import 'sdk_changelog_sections.dart';
 import 'visual_studio_release_guidance.dart';
@@ -22,8 +23,12 @@ const _kind = 'sdk_release_guidance';
 const _maxNotesBytes = 2 * 1024 * 1024;
 const _maxPinnedSourceBytes = 128 * 1024;
 const _pubMetadataKey = 'pub_version_metadata';
-const _maxCacheBytes =
+const _pubArchiveKey = 'pub_package_archive';
+const _maxCompressedPubBytes = 8 * 1024 * 1024;
+const _maxSdkCacheBytes =
     4 * ((_maxNotesBytes + maxDartVersionMetadataBytes + 6) ~/ 3) + 4096;
+const _maxCacheBytes =
+    4 * ((_maxNotesBytes + _maxCompressedPubBytes + 6) ~/ 3) + 4096;
 const _invalid = FormatException('Invalid SDK release guidance cache.');
 
 final class SdkGuidanceCapture {
@@ -34,11 +39,8 @@ final class SdkGuidanceCapture {
   final Map<String, Object?> report;
 
   static Uri initialSource(String sdk, String version) {
-    if (sdk.startsWith(pubPackageSourcePrefix)) {
-      return pubPackageMetadataUri(
-        sdk.substring(pubPackageSourcePrefix.length),
-        version,
-      );
+    if (_pubPackageName(sdk) case final name?) {
+      return pubPackageMetadataUri(name, version);
     }
     if (_pinnedGuidance(sdk, version) case final pinned?) return pinned.uri;
     final stable = parseStableDartVersion(version);
@@ -63,7 +65,7 @@ final class SdkGuidanceCapture {
     String sdk,
     String version,
   ) async {
-    if (sdk.startsWith(pubPackageSourcePrefix)) {
+    if (_pubPackageName(sdk) case final name?) {
       final source = initialSource(sdk, version);
       final bytes = await downloadSdkReleaseEvidence(
         source,
@@ -72,18 +74,29 @@ final class SdkGuidanceCapture {
         accept: 'application/vnd.pub.v2+json',
       );
       final retrievedAt = DateTime.now().toUtc().toIso8601String();
+      final report = pubPackageVersionReport(name, version, bytes, retrievedAt);
+      final document = {
+        'schema_version': 1,
+        'kind': _kind,
+        'sdk': sdk,
+        'version': version,
+        'retrieved_at': retrievedAt,
+        _pubMetadataKey: _pack(bytes, source),
+      };
+      if (sdk.startsWith(pubArchiveSourcePrefix)) {
+        final artifact = _publishedPubArchive(report);
+        final compressed = await downloadSdkReleaseEvidence(
+          artifact.uri,
+          maxBytes: _maxCompressedPubBytes,
+          sourceName: 'pub.dev package archive',
+          preserveEncoding: true,
+        );
+        _attachPubArchive(report, artifact, compressed);
+        document[_pubArchiveKey] = _pack(compressed, artifact.uri);
+      }
       return (
-        content:
-            '${jsonEncode({'schema_version': 1, 'kind': _kind, 'sdk': sdk, 'version': version, 'retrieved_at': retrievedAt, _pubMetadataKey: _pack(bytes, source)})}\n',
-        report: {
-          'sdk': sdk,
-          ...pubPackageVersionReport(
-            sdk.substring(pubPackageSourcePrefix.length),
-            version,
-            bytes,
-            retrievedAt,
-          ),
-        },
+        content: '${jsonEncode(document)}\n',
+        report: {'sdk': sdk, ...report},
       );
     }
     final pinned = _pinnedGuidance(sdk, version);
@@ -153,6 +166,8 @@ final class SdkGuidanceCapture {
       decoded = jsonDecode(utf8.decode(bytes));
     } on FormatException {
       throw _invalid;
+    } on StackOverflowError {
+      throw _invalid;
     }
     if (decoded is! Map<String, dynamic> ||
         decoded['schema_version'] != 1 ||
@@ -170,18 +185,26 @@ final class SdkGuidanceCapture {
         (sdk != 'dart' && decoded.containsKey('metadata'))) {
       throw _invalid;
     }
-    if (sdk.startsWith(pubPackageSourcePrefix)) {
+    final includesPubArchive = sdk.startsWith(pubArchiveSourcePrefix);
+    if (!includesPubArchive &&
+        (bytes.length > _maxSdkCacheBytes ||
+            decoded.containsKey(_pubArchiveKey))) {
+      throw _invalid;
+    }
+    if (_pubPackageName(sdk) case final name?) {
       final source = initialSource(sdk, version);
       final bytes = _unpack(decoded[_pubMetadataKey], source, _maxNotesBytes);
-      return SdkGuidanceCapture._(sdk, version, {
-        'path': path,
-        ...pubPackageVersionReport(
-          sdk.substring(pubPackageSourcePrefix.length),
-          version,
-          bytes,
-          date,
-        ),
-      });
+      final report = pubPackageVersionReport(name, version, bytes, date);
+      if (includesPubArchive) {
+        final artifact = _publishedPubArchive(report);
+        final compressed = _unpack(
+          decoded[_pubArchiveKey],
+          artifact.uri,
+          _maxCompressedPubBytes,
+        );
+        _attachPubArchive(report, artifact, compressed);
+      }
+      return SdkGuidanceCapture._(sdk, version, {'path': path, ...report});
     }
     final pinned = _pinnedGuidance(sdk, version);
     if (pinned != null) {
@@ -217,6 +240,45 @@ final class SdkGuidanceCapture {
       ),
     });
   }
+}
+
+String? _pubPackageName(String sdk) {
+  for (final prefix in [pubPackageSourcePrefix, pubArchiveSourcePrefix]) {
+    if (sdk.startsWith(prefix)) return sdk.substring(prefix.length);
+  }
+  return null;
+}
+
+({Uri uri, String digest}) _publishedPubArchive(Map<String, Object?> report) {
+  if (report case {
+    'archive': {'url': final String url, 'sha256': final String digest},
+  }) {
+    return (uri: Uri.parse(url), digest: digest);
+  }
+  throw const FormatException(
+    'The exact pub.dev version has no published archive digest.',
+  );
+}
+
+void _attachPubArchive(
+  Map<String, Object?> report,
+  ({Uri uri, String digest}) artifact,
+  List<int> compressed,
+) {
+  if (sha256.convert(compressed).toString() != artifact.digest) {
+    throw const FormatException(
+      'The pub.dev archive differs from its published SHA-256.',
+    );
+  }
+  final changelog = inspectPubPackageChangelog(compressed);
+  report['archive'] = {
+    'url': artifact.uri.toString(),
+    'sha256': artifact.digest,
+    'bytes': compressed.length,
+    'status': 'verified_against_metadata',
+  };
+  report['changelog_status'] = changelog['status'];
+  if (changelog['status'] == 'available') report['changelog'] = changelog;
 }
 
 typedef _PinnedGuidance = ({
@@ -416,9 +478,11 @@ List<int> _unpack(Object? record, Uri uri, int maxBytes) {
       record['base64'] is! String) {
     throw _invalid;
   }
+  final encoded = record['base64'] as String;
+  if (encoded.length > 4 * ((maxBytes + 2) ~/ 3)) throw _invalid;
   final List<int> bytes;
   try {
-    bytes = base64.decode(record['base64'] as String);
+    bytes = base64.decode(encoded);
   } on FormatException {
     throw _invalid;
   }

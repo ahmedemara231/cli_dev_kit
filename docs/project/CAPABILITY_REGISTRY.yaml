@@ -667,9 +667,8 @@ capabilities:
     - T-003ad/ADR capability closure
     source_revision: 2cfb617
   limitations:
-  - Plans use exact recorded links and recorded acceptance status. Local link evidence covers feature,
-    rule, active skill, configured template files and related ADR records. Logical template IDs, authority
-    conflicts and competing successor serialization remain open.
+  - Plans use exact recorded links and recorded acceptance status. Closure evidence covers logical and file
+    templates, authority discrepancies, reviewed rejected alternatives and competing native successors.
   blockers: []
   remaining_tasks: []
   next_action: Maintain the verified ADR contract and reopen affected requirements if evidence changes.
@@ -2690,6 +2689,11 @@ capabilities:
       versions, validating exact registry identity, canonical archive URL and declared integrity.
     specification_section: 68
     status: verified
+  - id: C38.21
+    requirement: Acquire and replay explicitly selected original pub.dev archives with the published
+      digest, bounded in-memory regular root changelog inspection and explicit archive or changelog gaps.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2706,6 +2710,7 @@ capabilities:
   - packages/flutter_devkit/lib/src/package_release_guidance.dart
   - packages/flutter_devkit/lib/src/package_lock_evidence.dart
   - packages/flutter_devkit/lib/src/pub_package_metadata.dart
+  - packages/flutter_devkit/lib/src/pub_package_archive.dart
   - packages/flutter_devkit/lib/src/android_upgrade_assessment.dart
   - packages/flutter_devkit/lib/src/sdk_changelog_sections.dart
   - packages/flutter_devkit/lib/src/dart_guidance_source.dart
@@ -2726,13 +2731,14 @@ capabilities:
   - packages/flutter_devkit/test/flutter_archive_download_test.dart
   - packages/flutter_devkit/test/dart_release_inventory_test.dart
   - packages/flutter_devkit/test/sdk_guidance_capture_test.dart
+  - packages/flutter_devkit/test/pub_package_archive_test.dart
   - packages/flutter_devkit/test/sdk_changelog_sections_test.dart
   - packages/flutter_devkit/test/dart_guidance_source_test.dart
   - packages/flutter_devkit/test/flutter_releases_cli_test.dart
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009e11
+    source_revision: T-009e12
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2754,6 +2760,7 @@ capabilities:
     - T-009e9/Exact Android Java and KGP policy replay
     - T-009e10/Observed exact design package lockfile evidence
     - T-009e11/Exact public package metadata acquisition and replay
+    - T-009e12/Verified public package archive and root changelog
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2763,12 +2770,13 @@ capabilities:
     capture verifies Gradle and AGP policy in the reviewed five-release range only.
   - Flutter 3.50 assessment locates parsed legacy design-library directives and observes direct package
     declarations. Pinned standalone changelogs cover reviewed Material 1.0.0 and 1.1.0 and Cupertino
-    1.0.0. Other versions, migration execution, dependency resolution, and compatibility remain pending.
+    1.0.0. Explicit public archives provide byte and root changelog evidence. Project applicability,
+    broader change classification, migration execution, target resolution and compatibility remain pending.
   blockers: []
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Verify and inspect a selected public package archive and scoped changelog under T-009e12.
+  next_action: Bind exact selected public package archive evidence to observed project lockfile entries under T-009e13.
 - id: C39
   name: Code Modernization
   specification_refs:
