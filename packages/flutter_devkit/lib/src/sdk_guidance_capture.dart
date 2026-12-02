@@ -32,11 +32,17 @@ const _maxCacheBytes =
 const _invalid = FormatException('Invalid SDK release guidance cache.');
 
 final class SdkGuidanceCapture {
-  SdkGuidanceCapture._(this.sdk, this.version, this.report);
+  SdkGuidanceCapture._(
+    this.sdk,
+    this.version,
+    this.report, [
+    this._pubMetadata,
+  ]);
 
   final String sdk;
   final String version;
   final Map<String, Object?> report;
+  final List<int>? _pubMetadata;
 
   static Uri initialSource(String sdk, String version) {
     if (_pubPackageName(sdk) case final name?) {
@@ -145,7 +151,63 @@ final class SdkGuidanceCapture {
     );
   }
 
-  static SdkGuidanceCapture load(Project project, String path) {
+  static SdkGuidanceCapture load(Project project, String path) =>
+      _load(project, path);
+
+  static Map<String, Object?> inspectPubPackageRange(
+    Project project,
+    String path, {
+    required String from,
+    required String to,
+    List<String> guidance = const [],
+  }) {
+    if (guidance.length > 64) {
+      throw const FormatException('Select up to 64 package archive captures.');
+    }
+    final listing = _load(project, path, retainPubMetadata: true);
+    final metadata = listing._pubMetadata;
+    final name = _pubPackageName(listing.sdk);
+    if (name == null || metadata == null) {
+      throw const FormatException('Select a pub.dev package metadata capture.');
+    }
+    final archives = <String, Map<String, Object?>>{
+      if (listing.sdk == '$pubArchiveSourcePrefix$name')
+        listing.version: listing.report,
+    };
+    for (final source in guidance) {
+      final capture = load(project, source);
+      if (capture.sdk != '$pubArchiveSourcePrefix$name') {
+        throw const FormatException(
+          'Select archive captures for the same public package.',
+        );
+      }
+      if (archives.containsKey(capture.version)) {
+        throw const FormatException(
+          'Select one archive capture per package version.',
+        );
+      }
+      archives[capture.version] = capture.report;
+    }
+    return {
+      'path': path,
+      ...pubPackageRangeReport(
+        name,
+        from,
+        to,
+        metadata,
+        listing.report['retrieved_at'] as String,
+        archives.values,
+      ),
+      'project_applicability': 'unverified',
+      'compatibility_status': 'pending',
+    };
+  }
+
+  static SdkGuidanceCapture _load(
+    Project project,
+    String path, {
+    bool retainPubMetadata = false,
+  }) {
     final absolute = project.resolve(path);
     if (FileSystemEntity.typeSync(absolute, followLinks: false) !=
         FileSystemEntityType.file) {
@@ -204,7 +266,10 @@ final class SdkGuidanceCapture {
         );
         _attachPubArchive(report, artifact, compressed);
       }
-      return SdkGuidanceCapture._(sdk, version, {'path': path, ...report});
+      return SdkGuidanceCapture._(sdk, version, {
+        'path': path,
+        ...report,
+      }, retainPubMetadata ? bytes : null);
     }
     final pinned = _pinnedGuidance(sdk, version);
     if (pinned != null) {

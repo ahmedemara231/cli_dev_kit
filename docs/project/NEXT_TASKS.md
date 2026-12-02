@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-009e15, C38.5.** Inspect an explicitly selected public package interval from cached registry listing bytes. Include the exact endpoints and every observed intervening release, distinguish retractions and missing per-version archive guidance, and verify offline contents and unchanged input files.
+1. **T-009e16, C38.5.** Attach an explicitly selected package interval to the offline Flutter upgrade plan. Verify the interval baseline against the observed lockfile package version and source, retain per-version archive and changelog gaps, and preserve pending target dependency resolution and local file bytes.
 2. **T-009e, C38.1, C38.4 and C38.5.** The first combined inspection and planning gate passed at 63312c8, including explicit missing cases. Each reviewed SDK row still has unclassified content. Exact package archive capture is available and reviewed package change classification covers three curated design sources. Reconcile applicable changes and remaining source gaps before closing C38.
 3. **T-006i, C22.1.** Detect potential unused messages from an explicitly selected Dart scope and verified generated accessor references. Preserve files and report unresolved and out-of-scope usage limits.
 4. **T-011c, C52.1 and C52.2.** Preview exact local bundle installation with reviewed digests and conflict evidence. Verify local catalog and resource destinations, effective protection and zero writes. Installation and activation still require separate steps.

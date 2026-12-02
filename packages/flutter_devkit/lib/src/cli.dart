@@ -170,6 +170,8 @@ Commands
   upgrade releases FILE --from VERSION --to VERSION [--arch ARCH] [--platform HOST]
       [--dart-archive FILE] [--guidance FILE ...]
                                             Inspect a local Flutter release archive
+  upgrade package-releases FILE --from VERSION --to VERSION [--guidance FILE ...]
+                                            Inspect a captured pub.dev package interval
   api import FILE [--name NAME]             Import a local OpenAPI contract
   api list | operations CONTRACT            List imported contracts or operations
   api diff OLD NEW                          Compare stored contract operations
@@ -3172,6 +3174,39 @@ final class DevKitCli {
         offline: offline,
         dryRun: dryRun,
       );
+    }
+    if (arguments.firstOrNull == 'package-releases') {
+      const syntax =
+          'upgrade package-releases FILE --from VERSION --to VERSION [--guidance FILE ...]';
+      final local =
+          (ArgParser()
+                ..addOption('from')
+                ..addOption('to')
+                ..addMultiOption('guidance', splitCommas: false))
+              .parse(arguments.skip(1).toList());
+      _requireCount(local.rest, 1, syntax);
+      final from = local.option('from');
+      final to = local.option('to');
+      if (from == null || to == null) {
+        throw const FormatException(
+          'Provide exact package --from and --to versions.',
+        );
+      }
+      final data = SdkGuidanceCapture.inspectPubPackageRange(
+        project,
+        local.rest.single,
+        from: from,
+        to: to,
+        guidance: local.multiOption('guidance'),
+      );
+      return data['status'] == 'partial'
+          ? _Result.error(
+              4,
+              'partial',
+              'Some package guidance needs review.',
+              data,
+            )
+          : _Result.ok(data);
     }
     if (arguments.firstOrNull == 'releases') {
       const syntax =

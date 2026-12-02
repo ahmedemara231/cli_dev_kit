@@ -1,11 +1,14 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:pub_semver/pub_semver.dart';
 
 import 'semantic_version.dart';
 
 const pubPackageSourcePrefix = 'pub-package:';
 const pubArchiveSourcePrefix = 'pub-archive:';
+const _maxRangeRows = 1024;
+const _maxListingBytes = 2 * 1024 * 1024;
 
 final _packageName = RegExp(r'^[A-Za-z_][A-Za-z0-9_]{0,63}(?![\s\S])');
 final _archiveSha256 = RegExp(r'^[0-9a-f]{64}(?![\s\S])');
@@ -13,15 +16,16 @@ final _utcTimestamp = RegExp(
   r'^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?Z(?![\s\S])',
 );
 const _invalid = FormatException('Invalid exact pub.dev package metadata.');
+const _rangeTooLarge = FormatException(
+  'The pub.dev package range exceeds its 1024-record limit.',
+);
 
 bool isPubArchiveDigest(Object? value) =>
     value is String && _archiveSha256.hasMatch(value);
 
 /// Resolves the official listing URL for an explicit package and exact version.
 Uri pubPackageMetadataUri(String name, String version) {
-  if (!_packageName.hasMatch(name) ||
-      version.length > 64 ||
-      !isExactSemanticVersion(version)) {
+  if (!_packageName.hasMatch(name) || !_isExactVersion(version)) {
     throw const FormatException(
       'Select a public package name and an exact semantic version.',
     );
@@ -37,6 +41,189 @@ Map<String, Object?> pubPackageVersionReport(
   String retrievedAt,
 ) {
   final source = pubPackageMetadataUri(name, version);
+  final matching = _listingRecords(
+    name,
+    bytes,
+  ).whereType<Map>().where((entry) => entry['version'] == version);
+  if (matching.length != 1) throw _invalid;
+  final release = _archiveMetadata(name, version, matching.single);
+  if (release == null) throw _invalid;
+  return {
+    'status': 'metadata_available',
+    'registry': 'pub.dev',
+    'package': name,
+    'version': version,
+    'retrieved_at': retrievedAt,
+    if (release.publishedAt != null) 'published_at': release.publishedAt,
+    'retraction_status': release.retractionStatus,
+    'authenticity': 'recorded_local_cache',
+    'source': _listingSource(source, bytes),
+    'archive': {
+      'url': release.url,
+      if (release.digest != null) 'sha256': release.digest,
+      'status': release.digest == null ? 'digest_unavailable' : 'pending',
+    },
+    'changelog_status': 'pending',
+    'compatibility_status': 'pending',
+    'project_applicability': 'unverified',
+  };
+}
+
+/// Replays the exact versions observed in a captured pub.dev listing interval.
+/// Archive reports come from independently validated archive captures.
+Map<String, Object?> pubPackageRangeReport(
+  String name,
+  String from,
+  String to,
+  List<int> bytes,
+  String retrievedAt,
+  Iterable<Map<String, Object?>> archives,
+) {
+  final source = pubPackageMetadataUri(name, from);
+  final first = _orderedVersion(from);
+  final last = _orderedVersion(to);
+  if (first == null || last == null || _publishedAt(retrievedAt) == null) {
+    throw _invalid;
+  }
+  if (_compareVersions(first, last) > 0) {
+    throw const FormatException('The pub.dev package range is reversed.');
+  }
+  if (bytes.length > _maxListingBytes) {
+    throw const FormatException('The pub.dev package listing is too large.');
+  }
+
+  final rows = <String, ({Version order, Map? record})>{};
+  var invalidMetadataRecords = 0;
+  for (final record in _listingRecords(name, bytes)) {
+    final label = record is Map ? record['version'] : null;
+    final order = _orderedVersion(label);
+    if (order == null) {
+      invalidMetadataRecords++;
+      continue;
+    }
+    if (_compareVersions(order, first) < 0 ||
+        _compareVersions(order, last) > 0) {
+      continue;
+    }
+    final version = order.toString();
+    rows[version] = (
+      order: order,
+      record: rows.containsKey(version) ? null : record as Map,
+    );
+    if (rows.length > _maxRangeRows) throw _rangeTooLarge;
+  }
+  if (!rows.containsKey(from) || !rows.containsKey(to)) {
+    throw const FormatException(
+      'The pub.dev package listing is missing an exact range endpoint.',
+    );
+  }
+
+  final metadata = {
+    for (final row in rows.entries)
+      if (row.value.record case final record?)
+        row.key: _archiveMetadata(name, row.key, record),
+  };
+  final matchedArchives = <String, Map<String, Object?>>{};
+  final suppliedVersions = <String>{};
+  var archiveCount = 0;
+  for (final report in archives) {
+    if (++archiveCount > _maxRangeRows) throw _rangeTooLarge;
+    final version = report['version'];
+    if (report['package'] != name ||
+        version is! String ||
+        !rows.containsKey(version)) {
+      continue;
+    }
+    suppliedVersions.add(version);
+    final digest = metadata[version]?.digest;
+    if (report
+        case {
+          'archive': {
+            'status': 'verified_against_metadata',
+            'sha256': final observed,
+          },
+        }
+        when digest != null && observed == digest) {
+      matchedArchives.putIfAbsent(version, () => report);
+    }
+  }
+
+  final versions = rows.values.map((row) => row.order).toList()
+    ..sort(_compareVersions);
+  final releases = <Map<String, Object?>>[];
+  var complete = invalidMetadataRecords == 0;
+  for (final order in versions) {
+    final version = order.toString();
+    final release = metadata[version];
+    final archive = matchedArchives[version];
+    final archiveRetrievedAt = _publishedAt(archive?['retrieved_at']);
+    final changelogStatus = archive?['changelog_status'];
+    final changelog = archive != null && changelogStatus == 'available'
+        ? archive['changelog']
+        : null;
+    complete &= _hasClassifiedNotes(changelog);
+    releases.add({
+      'version': version,
+      'role': version == to
+          ? 'target'
+          : version == from
+          ? 'baseline'
+          : 'intervening',
+      'metadata_status': release != null
+          ? 'available'
+          : metadata.containsKey(version)
+          ? 'invalid'
+          : 'duplicate',
+      if (release != null) 'retraction_status': release.retractionStatus,
+      if (release != null)
+        'archive': {
+          'url': release.url,
+          if (release.digest != null) 'sha256': release.digest,
+          if (archiveRetrievedAt != null) 'retrieved_at': archiveRetrievedAt,
+        },
+      'archive_status': release?.digest == null
+          ? 'metadata_unavailable'
+          : archive != null
+          ? 'verified_against_metadata'
+          : suppliedVersions.contains(version)
+          ? 'metadata_mismatch'
+          : 'missing',
+      if (changelogStatus != null) 'changelog_status': changelogStatus,
+      if (changelog != null) 'changelog': changelog,
+    });
+  }
+  return {
+    'status': complete ? 'available' : 'partial',
+    'registry': 'pub.dev',
+    'package': name,
+    'from': from,
+    'to': to,
+    'retrieved_at': retrievedAt,
+    'source': _listingSource(source, bytes),
+    if (invalidMetadataRecords != 0)
+      'invalid_metadata_records': invalidMetadataRecords,
+    'releases': releases,
+  };
+}
+
+bool _isExactVersion(String version) =>
+    version.length <= 64 && isExactSemanticVersion(version);
+
+Version? _orderedVersion(Object? label) {
+  if (label is! String || !_isExactVersion(label)) return null;
+  try {
+    return Version.parse(label);
+  } on FormatException {
+    return null;
+  }
+}
+
+int _compareVersions(Version left, Version right) {
+  final order = left.compareTo(right);
+  return order == 0 ? left.toString().compareTo(right.toString()) : order;
+}
+
+List<Object?> _listingRecords(String name, List<int> bytes) {
   final Object? document;
   try {
     document = jsonDecode(utf8.decode(bytes));
@@ -45,15 +232,27 @@ Map<String, Object?> pubPackageVersionReport(
   } on StackOverflowError {
     throw _invalid;
   }
-  final releases = document is Map ? document['versions'] : null;
-  if (document is! Map || document['name'] != name || releases is! List) {
-    throw _invalid;
+  if (document
+      case {'name': final observed, 'versions': final List<Object?> rows}
+      when observed == name) {
+    return rows;
   }
-  final matching = releases.whereType<Map>().where(
-    (entry) => entry['version'] == version,
-  );
-  if (matching.length != 1) throw _invalid;
-  final release = matching.single;
+  throw _invalid;
+}
+
+Map<String, String> _listingSource(Uri uri, List<int> bytes) => {
+  'url': uri.toString(),
+  'sha256': sha256.convert(bytes).toString(),
+};
+
+typedef _ArchiveMetadata = ({
+  String url,
+  String? digest,
+  String? publishedAt,
+  String retractionStatus,
+});
+
+_ArchiveMetadata? _archiveMetadata(String name, String version, Map release) {
   final pubspec = release['pubspec'];
   final archived = release['archive_url'];
   final digest = release['archive_sha256'];
@@ -70,30 +269,31 @@ Map<String, Object?> pubPackageVersionReport(
       (published != null && publishedAt == null) ||
       (retracted != null && retracted is! bool) ||
       archived != archiveUrl) {
-    throw _invalid;
+    return null;
   }
-  return {
-    'status': 'metadata_available',
-    'registry': 'pub.dev',
-    'package': name,
-    'version': version,
-    'retrieved_at': retrievedAt,
-    if (publishedAt != null) 'published_at': publishedAt,
-    'retraction_status': retracted == true ? 'retracted' : 'not_retracted',
-    'authenticity': 'recorded_local_cache',
-    'source': {
-      'url': source.toString(),
-      'sha256': sha256.convert(bytes).toString(),
-    },
-    'archive': {
-      'url': archiveUrl,
-      if (digest != null) 'sha256': digest,
-      'status': digest == null ? 'digest_unavailable' : 'pending',
-    },
-    'changelog_status': 'pending',
-    'compatibility_status': 'pending',
-    'project_applicability': 'unverified',
-  };
+  return (
+    url: archiveUrl,
+    digest: digest as String?,
+    publishedAt: publishedAt,
+    retractionStatus: retracted == true ? 'retracted' : 'not_retracted',
+  );
+}
+
+bool _hasClassifiedNotes(Object? changelog) {
+  if (changelog case {
+    'exact_section':
+        final Map section &&
+        {
+          'status': 'section_found',
+          'explicit_findings': final List findings,
+          'unclassified_lines_observed': 0,
+        },
+  }) {
+    return findings.isNotEmpty &&
+        section['findings_truncated'] != true &&
+        section['scan_truncated'] != true;
+  }
+  return false;
 }
 
 String? _publishedAt(Object? value) {

@@ -176,6 +176,8 @@ The read-only plan uses one lockfile snapshot for curated design packages and ex
 
 Package version section evidence derives from the verified root changelog during capture and replay. The bounded Markdown scanner identifies supported exact headings and explicit labels and emits line coordinates and counts. Duplicate headings preserve uncertainty. Project applicability is an independent assessment.
 
+Package interval inspection uses one original registry listing as the observed inventory. It requires exact endpoint identities and matches each optional archive to the digest in its corresponding listing row. Archive guidance gaps and retractions remain visible for all observed intervening releases. The recorded inventory date bounds the observation.
+
 Flutter breaking-change index snapshots describe publisher series and package references. Announcement evidence is bound to the exact published release. Attach these through the same verified pinned source envelope, with the index reported once and release rows referring to the matched series. A series link alone leaves individual guide bytes and exact patch applicability unresolved.
 
 ## ADR-010 — Versioned local profile bundle

@@ -168,3 +168,5 @@ Use `upgrade fetch-guidance pub-archive:NAME VERSION OUTPUT` to save the exact l
 With an archive capture, `upgrade flutter` reports the lockfile snapshot and per-package association status under `migration_assessments`. A pub.dev source, exact version and matching SHA-256 are required to associate the changelog with that recorded package. Target resolution remains pending.
 
 Both release and plan output include `changelog.exact_section` for supported verified root changelogs. It reports exact section status, source line references for explicit categories and a count of unclassified lines. Existing archive captures replay the section evidence offline.
+
+Use `upgrade package-releases FILE --from VERSION --to VERSION [--guidance FILE ...]` to inspect the inclusive observed version interval from a pub.dev listing capture. Select same-package archive captures to attach exact changelog evidence. The command reports retracted releases and missing or conflicting evidence per version and returns a partial result when guidance remains open.
