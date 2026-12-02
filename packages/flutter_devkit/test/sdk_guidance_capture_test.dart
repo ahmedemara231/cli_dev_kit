@@ -6,6 +6,7 @@ import 'package:flutter_devkit/src/android_release_guidance.dart';
 import 'package:flutter_devkit/src/cli.dart';
 import 'package:flutter_devkit/src/cocoapods_release_guidance.dart';
 import 'package:flutter_devkit/src/dart_release_inventory.dart';
+import 'package:flutter_devkit/src/flutter_guidance_data.dart';
 import 'package:flutter_devkit/src/flutter_migration_guidance.dart';
 import 'package:flutter_devkit/src/linux_desktop_release_guidance.dart';
 import 'package:flutter_devkit/src/maintenance.dart';
@@ -1234,6 +1235,23 @@ void main() {
     expect(
       report['flutter_migration_range'],
       uncaptured['flutter_migration_range'],
+    );
+  });
+
+  test('records one reviewed finding for every exact Flutter Android note', () {
+    final review = flutterMinorLineReviews['3.50.0']!;
+    final reviewedIds = flutterGuidanceData['3.50.0']!.map(
+      (finding) => finding.id,
+    );
+    expect(review.findings.keys, everyElement(isIn(reviewedIds)));
+    final androidLines = [
+      for (final line in review.findings.values.expand((lines) => lines))
+        if (line >= 402 && line <= 453) line,
+    ]..sort();
+    expect(androidLines, List.generate(52, (index) => 402 + index));
+    expect(
+      review.structuralLines.where((line) => line >= 402 && line <= 453),
+      isEmpty,
     );
   });
 

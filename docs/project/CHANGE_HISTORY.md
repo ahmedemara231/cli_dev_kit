@@ -189,3 +189,4 @@
 | T-009e22 | Review Dart 3.14.0 library changes from the exact pinned changelog and preserve remaining tools coverage. |
 | T-009e23 | Complete exact Dart 3.14.0 line reconciliation and verify reviewed coordinates beyond the raw range cap. |
 | T-009e24 | Reconcile exact Flutter 3.50.0 release-note anchors with the reviewed findings and migration sources. |
+| T-009e25 | Verify the exact Flutter 3.50.0 Android note section while preserving the separate shipped toolchain policy. |

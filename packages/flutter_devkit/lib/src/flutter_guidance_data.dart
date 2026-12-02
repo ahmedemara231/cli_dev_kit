@@ -28,7 +28,7 @@ const _release350 = SdkGuidanceSource(
   retrievedOn: _retrievedOn,
   sha256: '844927e2c8ce448e42fd09a47d4d1c2174ec3236b35af6dcb394caa3d9183a17',
 );
-const _release350Markdown = SdkGuidanceSource(
+const _minor350 = SdkGuidanceSource(
   url: 'https://docs.flutter.dev/release/release-notes/release-notes-3.50.0.md',
   retrievedOn: '2026-12-02',
   sha256: 'f22704442121e7c6a45ad64cefbdfa5e7e6521a3e5e7c1bc0430a7eef06a5f67',
@@ -201,6 +201,209 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
       section: 'What\'s changed / Raise Minimum Version to AGP 9.1.1 (193813)',
     ),
     SdkGuidanceFinding(
+      id: 'flutter_3500_android_gradle_validation',
+      category: 'toolchain',
+      summary:
+          'Records an interim AGP 9-series warning update, adds '
+          'unsupported-version handling, and checks dependency versions before '
+          'accessing Android DSL extensions. Applying kotlin-android now '
+          'surfaces the actual error.',
+      source: _minor350,
+      section: 'Android (189109, 193609, 195060, 195691)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_android_test_maintenance',
+      category: 'unverified_issue',
+      summary:
+          'Updates Flutter repository tests and their tooling, including '
+          'Mockito and MockK usage, Robolectric, compileSdkExtension warning '
+          'coverage, and JDK 25 engine testing. Project impact is unverified.',
+      source: _minor350,
+      section: 'Android (189280, 189281, 189804, 189884, 191281, 192117, 193369, 193470)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_android_api37_flutter_library_loader',
+      category: 'compatibility_fix',
+      summary:
+          'The Android embedding loads libflutter.so through the platform '
+          'loader on Android 17 (API 37) and later, where ReLinker fallback '
+          'loading is incompatible with read-only library requirements.',
+      source: _minor350,
+      section: 'Android (189146)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_android_ndk_build_configuration',
+      category: 'toolchain',
+      summary: 'forceNdkDownload skips CMake configuration when the build uses ndk-build.',
+      source: _minor350,
+      section: 'Android (187201)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_android_engine_gradle_dependencies',
+      category: 'dependency',
+      summary:
+          'The Flutter engine build updates its AGP dependency to 9.1.0 and '
+          'then to 9.3.1, with Gradle 9.5.0 in the latter update.',
+      source: _minor350,
+      section: 'Android (189417, 193265)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_android_hcpp_rendering_fixes',
+      category: 'compatibility_fix',
+      summary:
+          'HCPP fixes a clip rectangle lag during scrolling, a rotation '
+          'deadlock, a SurfaceControl transaction-list race, and a '
+          'SurfaceControl transaction lifetime error.',
+      source: _minor350,
+      section: 'Android (189946, 190638, 192606, 192969)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_android_hcpp_build_switch',
+      category: 'optional_modernization',
+      summary: 'Adds the --[no-]enable-hcpp build switch and passes it through the Gradle manifest transformation.',
+      source: _minor350,
+      section: 'Android (189955)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_android_accessibility_runtime_guards',
+      category: 'compatibility_fix',
+      summary:
+          'Handles a missing bold-text setting field on noncompliant vendor '
+          'runtimes and isolates the API 34 high-contrast listener behind an '
+          'API-specific implementation.',
+      source: _minor350,
+      section: 'Android (190972, 192502)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_android_deferred_library_search_order',
+      category: 'compatibility_fix',
+      summary:
+          'Corrects the deferred native library search order so Android '
+          'prefers OS-installed signed APKs over app-writable shared libraries.',
+      source: _minor350,
+      section: 'Android (189145)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_android_gradle_internal_maintenance',
+      category: 'unverified_issue',
+      summary:
+          'Extracts internal Gradle utilities and adds repository-specific '
+          'instructions for contributors. Application impact is unverified.',
+      source: _minor350,
+      section: 'Android (190957, 191486)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_android_detached_view_frame_guards',
+      category: 'compatibility_fix',
+      summary:
+          'Guards platform-view frame completion after a FlutterView '
+          'detaches and skips engine frame scheduling on a detached FlutterJNI.',
+      source: _minor350,
+      section: 'Android (190612, 191204)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_android_embedding_flag_fixes',
+      category: 'compatibility_fix',
+      summary:
+          'Fixes Android embedding handling for --enable-software-rendering '
+          'and --merged-platform-ui-thread.',
+      source: _minor350,
+      section: 'Android (191321, 193901)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_android_platform_view_edge_clipping',
+      category: 'compatibility_fix',
+      summary:
+          'Fixes one-pixel Android platform-view edge clipping by retaining '
+          'floating-point precision where possible and rounding otherwise.',
+      source: _minor350,
+      section: 'Android (190311)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_android_gradle_public_dsl',
+      category: 'toolchain',
+      summary:
+          'Moves Flutter dependency wiring, plugin build-type initialization, '
+          'and NDK fallback handling to public Android Gradle Plugin DSL APIs.',
+      source: _minor350,
+      section: 'Android (191218, 191606, 192116)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_android_app_links_application_id',
+      category: 'native_configuration',
+      summary:
+          'The Gradle app link settings task uses the resolved variant '
+          'application ID. This affects generated settings when the ID differs '
+          'from the namespace.',
+      source: _minor350,
+      section: 'Android (189488)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_android_builtin_kotlin_validation',
+      category: 'toolchain',
+      summary: 'Flutter skips standalone Kotlin Gradle Plugin minimum-version validation when the project uses AGP built-in Kotlin.',
+      source: _minor350,
+      section: 'Android (192206)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_android_external_texture_registration',
+      category: 'compatibility_fix',
+      summary: 'Removes an Android external texture registration race.',
+      source: _minor350,
+      section: 'Android (192951)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_android_template_gradle_version',
+      category: 'toolchain',
+      summary: 'Updates the Android project templates to AGP 9.3.1 for Android 17 support.',
+      source: _minor350,
+      section: 'Android (193262)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_android_gradle_assets_and_apk_outputs',
+      category: 'toolchain',
+      summary:
+          'Moves Flutter assets to a generated Android app assets directory '
+          'and migrates APK copying and per-ABI version codes to the AGP variant API.',
+      source: _minor350,
+      section: 'Android (192488, 193693)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_android_sdk37_defaults_scope',
+      category: 'unverified_issue',
+      summary:
+          'The engine defaults update targets SDK 37. A separate broader '
+          'Flutter repository SDK 37 defaults change was reverted. App defaults '
+          'remain unverified by these release-note entries.',
+      source: _minor350,
+      section: 'Android (190429, 193307, 193891)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_android_vulkan_driver_guard',
+      category: 'compatibility_fix',
+      summary: 'Skips most Vulkan initialization for drivers already known to have issues.',
+      source: _minor350,
+      section: 'Android (193875)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_android_gradle_add_to_app_variant_api',
+      category: 'toolchain',
+      summary:
+          'Uses the AGP variant API for add-to-app Android modules and moves '
+          'the AAR initialization script to public AGP APIs.',
+      source: _minor350,
+      section: 'Android (193717, 195640)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_android_display_list_antialias',
+      category: 'compatibility_fix',
+      summary:
+          'Aligns default antialiasing across the paint implementations used '
+          'by display lists so their initial state agrees.',
+      source: _minor350,
+      section: 'Android (193939)',
+    ),
+    SdkGuidanceFinding(
       id: 'flutter_3500_soft_hyphen_rendering',
       category: 'required_compatibility',
       summary:
@@ -340,14 +543,46 @@ const flutterPatchLineReviews = <String, SdkSourceLineReview>{
 /// Release-note lines that directly support findings reviewed for Flutter 3.50.0.
 const flutterMinorLineReviews = <String, SdkSourceLineReview>{
   '3.50.0': (
-    source: _release350Markdown,
+    source: _minor350,
     headingLine: 1,
     findings: {
       'flutter_3500_design_libraries_deprecation': [303],
       'flutter_3500_standalone_create_templates': [772],
-      'flutter_3500_android_release_engine_flags': [422, 439, 800],
+      'flutter_3500_android_release_engine_flags': [416, 422, 439, 800],
       'flutter_3500_android_entrypoint_verification': [435],
       'flutter_3500_android_gradle_plugin_minimum': [442],
+      'flutter_3500_android_gradle_validation': [402, 440, 451, 453],
+      'flutter_3500_android_test_maintenance': [
+        403,
+        405,
+        406,
+        412,
+        425,
+        426,
+        436,
+        441,
+      ],
+      'flutter_3500_android_api37_flutter_library_loader': [404],
+      'flutter_3500_android_ndk_build_configuration': [407],
+      'flutter_3500_android_engine_gradle_dependencies': [408, 434],
+      'flutter_3500_android_hcpp_rendering_fixes': [409, 411, 431, 448],
+      'flutter_3500_android_hcpp_build_switch': [410],
+      'flutter_3500_android_accessibility_runtime_guards': [413, 430],
+      'flutter_3500_android_deferred_library_search_order': [414],
+      'flutter_3500_android_gradle_internal_maintenance': [415, 420],
+      'flutter_3500_android_detached_view_frame_guards': [417, 427],
+      'flutter_3500_android_embedding_flag_fixes': [418, 445],
+      'flutter_3500_android_platform_view_edge_clipping': [419],
+      'flutter_3500_android_gradle_public_dsl': [421, 424, 428],
+      'flutter_3500_android_app_links_application_id': [423],
+      'flutter_3500_android_builtin_kotlin_validation': [429],
+      'flutter_3500_android_external_texture_registration': [432],
+      'flutter_3500_android_template_gradle_version': [433],
+      'flutter_3500_android_gradle_assets_and_apk_outputs': [437, 447],
+      'flutter_3500_android_sdk37_defaults_scope': [438, 443, 444],
+      'flutter_3500_android_vulkan_driver_guard': [446],
+      'flutter_3500_android_gradle_add_to_app_variant_api': [449, 452],
+      'flutter_3500_android_display_list_antialias': [450],
       'flutter_3500_soft_hyphen_rendering': [302],
       'flutter_3500_web_safe_area': [209],
     },
