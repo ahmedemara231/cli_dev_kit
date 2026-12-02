@@ -168,6 +168,8 @@ A reviewed Android toolchain capture selects an exact Flutter version and fixed 
 
 Published package changelog evidence uses the same pinned digest and bounded replay, with a distinct cache field. The curated publisher bytes are checked against the published archive. Planning compares exact reviewed versions with direct declared constraints and marks alternate sources and overrides separately. A constraint match is advisory until dependency resolution.
 
+Explicit public package metadata uses the supported pub.dev listing protocol and preserves bounded original bytes. The selected row must match the requested registry identity and canonical archive URL. Historical missing values remain explicit. Replay verifies cache integrity and keeps selected package rows independent of Flutter release applicability, publisher-supplied archive digests and verified archive bytes.
+
 Flutter breaking-change index snapshots describe publisher series and package references. Announcement evidence is bound to the exact published release. Attach these through the same verified pinned source envelope, with the index reported once and release rows referring to the matched series. A series link alone leaves individual guide bytes and exact patch applicability unresolved.
 
 ## ADR-010 — Versioned local profile bundle

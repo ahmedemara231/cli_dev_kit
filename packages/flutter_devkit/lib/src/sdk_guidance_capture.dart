@@ -13,6 +13,7 @@ import 'flutter_migration_guidance.dart';
 import 'linux_desktop_release_guidance.dart';
 import 'package_release_guidance.dart';
 import 'project.dart';
+import 'pub_package_metadata.dart';
 import 'sdk_changelog_sections.dart';
 import 'visual_studio_release_guidance.dart';
 import 'xcode_release_guidance.dart';
@@ -20,6 +21,7 @@ import 'xcode_release_guidance.dart';
 const _kind = 'sdk_release_guidance';
 const _maxNotesBytes = 2 * 1024 * 1024;
 const _maxPinnedSourceBytes = 128 * 1024;
+const _pubMetadataKey = 'pub_version_metadata';
 const _maxCacheBytes =
     4 * ((_maxNotesBytes + maxDartVersionMetadataBytes + 6) ~/ 3) + 4096;
 const _invalid = FormatException('Invalid SDK release guidance cache.');
@@ -32,6 +34,12 @@ final class SdkGuidanceCapture {
   final Map<String, Object?> report;
 
   static Uri initialSource(String sdk, String version) {
+    if (sdk.startsWith(pubPackageSourcePrefix)) {
+      return pubPackageMetadataUri(
+        sdk.substring(pubPackageSourcePrefix.length),
+        version,
+      );
+    }
     if (_pinnedGuidance(sdk, version) case final pinned?) return pinned.uri;
     final stable = parseStableDartVersion(version);
     if (stable == null || !const {'flutter', 'dart'}.contains(sdk)) {
@@ -55,6 +63,29 @@ final class SdkGuidanceCapture {
     String sdk,
     String version,
   ) async {
+    if (sdk.startsWith(pubPackageSourcePrefix)) {
+      final source = initialSource(sdk, version);
+      final bytes = await downloadSdkReleaseEvidence(
+        source,
+        maxBytes: _maxNotesBytes,
+        sourceName: 'pub.dev package metadata',
+        accept: 'application/vnd.pub.v2+json',
+      );
+      final retrievedAt = DateTime.now().toUtc().toIso8601String();
+      return (
+        content:
+            '${jsonEncode({'schema_version': 1, 'kind': _kind, 'sdk': sdk, 'version': version, 'retrieved_at': retrievedAt, _pubMetadataKey: _pack(bytes, source)})}\n',
+        report: {
+          'sdk': sdk,
+          ...pubPackageVersionReport(
+            sdk.substring(pubPackageSourcePrefix.length),
+            version,
+            bytes,
+            retrievedAt,
+          ),
+        },
+      );
+    }
     final pinned = _pinnedGuidance(sdk, version);
     final source = pinned?.uri ?? initialSource(sdk, version);
     final metadata = sdk == 'dart'
@@ -138,6 +169,19 @@ final class SdkGuidanceCapture {
         DateTime.tryParse(date)?.toIso8601String() != date ||
         (sdk != 'dart' && decoded.containsKey('metadata'))) {
       throw _invalid;
+    }
+    if (sdk.startsWith(pubPackageSourcePrefix)) {
+      final source = initialSource(sdk, version);
+      final bytes = _unpack(decoded[_pubMetadataKey], source, _maxNotesBytes);
+      return SdkGuidanceCapture._(sdk, version, {
+        'path': path,
+        ...pubPackageVersionReport(
+          sdk.substring(pubPackageSourcePrefix.length),
+          version,
+          bytes,
+          date,
+        ),
+      });
     }
     final pinned = _pinnedGuidance(sdk, version);
     if (pinned != null) {

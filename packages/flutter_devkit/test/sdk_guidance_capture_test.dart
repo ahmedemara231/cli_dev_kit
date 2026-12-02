@@ -673,6 +673,280 @@ void main() {
     );
   });
 
+  group('exact pub.dev package version metadata', () {
+    const package = 'fixture_package';
+    const sdk = 'pub-package:$package';
+    const version = '1.2.3-alpha.1+2';
+    const publishedAt = '2026-11-30T01:02:03.456Z';
+    const rawMarker = 'internal-fixture-detail';
+    final uri = Uri.parse('https://pub.dev/api/packages/$package');
+    final archiveSha256 = 'a' * 64;
+
+    Map<String, Object?> packageVersion(String exactVersion) => {
+      'version': exactVersion,
+      'pubspec': {
+        'name': package,
+        'version': exactVersion,
+        'description': rawMarker,
+      },
+      'archive_url':
+          'https://pub.dev/api/archives/$package-${Uri.encodeComponent(exactVersion)}.tar.gz',
+      'archive_sha256': archiveSha256,
+      'published': publishedAt,
+    };
+
+    Map<String, Object?> listing(List<Map<String, Object?>> versions) => {
+      'name': package,
+      'latest': {'version': '2.0.0', 'advisory': rawMarker},
+      'versions': versions,
+      'metadata_injection': {
+        'compatibility_status': 'verified',
+        'detail': rawMarker,
+      },
+    };
+
+    Map<String, String> writeRecord(
+      Map<String, Object?> metadata, {
+      Uri? sourceUri,
+      String? recordDigest,
+    }) {
+      final raw = source(sourceUri ?? uri, jsonEncode(metadata));
+      write(
+        document(sdk, version, {})
+          ..remove('release_notes')
+          ..['pub_version_metadata'] = {
+            ...raw,
+            if (recordDigest != null) 'sha256': recordDigest,
+          },
+      );
+      return raw;
+    }
+
+    SdkGuidanceCapture load() =>
+        SdkGuidanceCapture.load(project, 'guidance.json');
+
+    test(
+      'previews the official package listing without offline HTTP access',
+      () async {
+        Future<(int, Map<String, dynamic>)> run(bool dryRun) async {
+          final stdout = StringBuffer();
+          final code = await DevKitCli(stdout: stdout, stderr: StringBuffer())
+              .run([
+                '--project',
+                root.path,
+                '--json',
+                '--offline',
+                'upgrade',
+                'fetch-guidance',
+                sdk,
+                version,
+                'guidance.json',
+                if (dryRun) '--dry-run',
+              ]);
+          return (code, jsonDecode(stdout.toString()) as Map<String, dynamic>);
+        }
+
+        expect(SdkGuidanceCapture.initialSource(sdk, version), uri);
+        expect(
+          SdkGuidanceCapture.initialSource(
+            'pub-package:FixturePackage',
+            version,
+          ),
+          Uri.parse('https://pub.dev/api/packages/FixturePackage'),
+        );
+        for (final (kind, exact) in [
+          ('pub-package:', version),
+          ('pub-package:../$package', version),
+          ('pub-package:1$package', version),
+          ('pub-package:${'x' * 65}', version),
+          (sdk, '^$version'),
+          (sdk, '1.2.3?query'),
+          (sdk, '1.2.3+${'x' * 64}'),
+          (sdk, 'latest'),
+        ]) {
+          expect(
+            () => SdkGuidanceCapture.initialSource(kind, exact),
+            throwsFormatException,
+          );
+        }
+
+        await HttpOverrides.runZoned(() async {
+          final (code, preview) = await run(true);
+          expect(code, 0);
+          expect(preview['data'], {
+            'sdk': sdk,
+            'version': version,
+            'official_url': uri.toString(),
+            'dry_run': true,
+            'files': ['guidance.json'],
+          });
+          expect((await run(false)).$1, 5);
+        }, createHttpClient: (_) => throw StateError('Unexpected HTTP client'));
+        expect(root.listSync(), isEmpty);
+      },
+    );
+
+    test(
+      'replays only the selected release and reports evidence boundaries',
+      () {
+        final selected = packageVersion(version);
+        final raw = writeRecord(listing([packageVersion('2.0.0'), selected]));
+        final capture = load();
+        final report = capture.report;
+        expect(report, containsPair('path', 'guidance.json'));
+        expect(report, containsPair('registry', 'pub.dev'));
+        expect(report, containsPair('package', package));
+        expect(report, containsPair('version', version));
+        expect(report, containsPair('status', 'metadata_available'));
+        expect(report, containsPair('authenticity', 'recorded_local_cache'));
+        expect(
+          report,
+          containsPair('retrieved_at', '2026-12-01T17:00:00.000Z'),
+        );
+        expect(report, containsPair('published_at', publishedAt));
+        expect(report['source'], {
+          'url': uri.toString(),
+          'sha256': raw['sha256'],
+        });
+        expect(report['archive'], {
+          'url': selected['archive_url'],
+          'sha256': archiveSha256,
+          'status': 'pending',
+        });
+        expect(report['changelog_status'], 'pending');
+        expect(report['compatibility_status'], 'pending');
+        expect(report['project_applicability'], 'unverified');
+        expect(report['retraction_status'], 'not_retracted');
+        expect(jsonEncode(report), isNot(contains(rawMarker)));
+
+        const release = (
+          version: '3.50.1',
+          rangeRole: 'target',
+          bundledDart: {'3.14.0'},
+          revisions: <String>{},
+        );
+        expect(
+          sdkReleaseGuidance([release])
+              .containsKey('selected_pub_package_versions'),
+          isFalse,
+        );
+        final guidance = sdkReleaseGuidance([release], captures: [capture]);
+        expect(guidance['selected_pub_package_versions'], [report]);
+        expect(guidance['unused_captures'], isNull);
+        for (final (flag, status) in [
+          (false, 'not_retracted'),
+          (true, 'retracted'),
+        ]) {
+          writeRecord(
+            listing([
+              {...selected, 'retracted': flag},
+            ]),
+          );
+          expect(load().report['retraction_status'], status);
+        }
+      },
+    );
+
+    test('preserves absent and null optional metadata as unknown', () {
+      final withoutOptional = packageVersion(version)
+        ..remove('archive_sha256')
+        ..remove('published');
+      for (final release in [
+        withoutOptional,
+        {
+          ...withoutOptional,
+          'archive_sha256': null,
+          'published': null,
+          'retracted': null,
+        },
+      ]) {
+        writeRecord(listing([release]));
+        final report = load().report;
+        expect(report.containsKey('published_at'), isFalse);
+        expect(report['retraction_status'], 'not_retracted');
+        expect(report['archive'], {
+          'url': release['archive_url'],
+          'status': 'digest_unavailable',
+        });
+      }
+    });
+
+    test('rejects invalid exact identity and metadata without disclosure', () {
+      final selected = packageVersion(version);
+      final canonical = listing([selected]);
+      final failure = throwsA(
+        isA<FormatException>().having(
+          (error) => error.message,
+          'message',
+          isNot(contains(rawMarker)),
+        ),
+      );
+      for (final record in [
+        {...canonical, 'name': rawMarker},
+        listing([packageVersion('2.0.0')]),
+        listing([selected, selected]),
+        listing([
+          {
+            ...selected,
+            'pubspec': {'name': rawMarker, 'version': version},
+          },
+        ]),
+        listing([
+          {
+            ...selected,
+            'pubspec': {'name': package, 'version': '2.0.0'},
+          },
+        ]),
+        listing([
+          {...selected, 'archive_url': 'https://example.invalid/$rawMarker'},
+        ]),
+        listing([
+          {
+            ...selected,
+            'archive_url':
+                'https://pub.dev/api/archives/$package-$version.tar.gz',
+          },
+        ]),
+        listing([
+          {
+            ...selected,
+            'archive_url': '${selected['archive_url']}?marker=$rawMarker',
+          },
+        ]),
+        listing([
+          {...selected, 'archive_sha256': 'A' * 64},
+        ]),
+        listing([
+          {...selected, 'published': rawMarker},
+        ]),
+        listing([
+          {...selected, 'published': '2026-02-30T01:02:03.456Z'},
+        ]),
+        listing([
+          {...selected, 'published': '2026-11-30T01:02:03.456+01:00'},
+        ]),
+        listing([
+          {...selected, 'retracted': rawMarker},
+        ]),
+      ]) {
+        writeRecord(record);
+        expect(load, failure);
+      }
+      writeRecord(
+        canonical,
+        sourceUri: Uri.parse('https://example.invalid/$rawMarker'),
+      );
+      expect(load, failure);
+      writeRecord(canonical, recordDigest: '0' * 64);
+      expect(load, failure);
+      writeRecord({
+        ...canonical,
+        'large_ignored_field': 'x' * (2 * 1024 * 1024),
+      });
+      expect(load, failure);
+    });
+  });
+
   test(
     'uses a fixed official breaking index and keeps package scope distinct',
     () {

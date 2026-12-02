@@ -8,6 +8,7 @@ import 'flutter_guidance_data.dart';
 import 'flutter_migration_guidance.dart';
 import 'linux_desktop_release_guidance.dart';
 import 'package_release_guidance.dart';
+import 'pub_package_metadata.dart';
 import 'sdk_guidance_capture.dart';
 import 'visual_studio_release_guidance.dart';
 import 'xcode_release_guidance.dart';
@@ -35,6 +36,11 @@ Map<String, Object?> sdkReleaseGuidance(
     sources[key] = capture;
   }
   final flutter = <Map<String, Object?>>[];
+  final pubVersions = [
+    for (final capture in captures)
+      if (capture.sdk.startsWith(pubPackageSourcePrefix))
+        sources.remove((capture.sdk, capture.version))!.report,
+  ];
   final android = <Map<String, Object?>>[];
   final xcode = <Map<String, Object?>>[];
   final cocoaPods = <Map<String, Object?>>[];
@@ -300,6 +306,7 @@ Map<String, Object?> sdkReleaseGuidance(
         'Full project package ranges, dependency resolution and compatibility require separate evidence.',
       ],
     },
+    if (pubVersions.isNotEmpty) 'selected_pub_package_versions': pubVersions,
     'dart_range': {
       'status': switch ((
         hasRange,
