@@ -627,6 +627,242 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
       section: 'Linux (193647)',
     ),
     SdkGuidanceFinding(
+      id: 'flutter_3500_web_canvas_layout',
+      category: 'compatibility_fix',
+      summary:
+          'Keeps the base CanvasKit canvas in normal flow, corrects RenderCanvas '
+          'CSS size drift, and fixes sizing inside custom elements.',
+      source: _minor350,
+      section: 'Web (188337, 188797, 184961)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_web_chrome_test_and_launcher',
+      category: 'toolchain',
+      summary:
+          'Rolls framework tests to Chrome 145 and updates launch options. '
+          'Flutter Chrome launchers disable background networking and GCM and '
+          'filter nonfatal Chromium D-Bus diagnostics from stderr.',
+      source: _minor350,
+      section: 'Web (182861, 190841, 190669)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_web_draw_atlas_filter_quality',
+      category: 'compatibility_fix',
+      summary:
+          'CanvasKit and Skwasm honor Paint.filterQuality in Canvas.drawAtlas.',
+      source: _minor350,
+      section: 'Web (186108)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_web_cjk_font_fallback',
+      category: 'compatibility_fix',
+      summary: 'Falls back to full CJK fonts when split font slices lack a character.',
+      source: _minor350,
+      section: 'Web (188890)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_web_wasm_deferred_loading',
+      category: 'optional_modernization',
+      summary:
+          'Adds opt-in deferred module loading for Wasm builds. The loader '
+          'passes module bytes or a resolved response to the compiler callback.',
+      source: _minor350,
+      section: 'Web (189308, 190140)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_web_pointer_and_scroll_input',
+      category: 'compatibility_fix',
+      summary:
+          'Cancels touch pointers abandoned by WebKit mid-gesture, applies '
+          'system cursors across views, and fixes macOS web scroll-axis reversal '
+          'when using modifier keys.',
+      source: _minor350,
+      section: 'Web (189608, 185080, 189506)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_web_render_resource_lifetimes',
+      category: 'compatibility_fix',
+      summary:
+          'Awaits image codec creation, guards access to disposed pictures, '
+          'retains image sources until picture disposal, and defers disposal of '
+          'stale cached paths to the frame arena.',
+      source: _minor350,
+      section: 'Web (188910, 191224, 192516, 192072)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_web_impeller_shader_filter_quality',
+      category: 'optional_modernization',
+      summary:
+          'Impeller adds an optional filterQuality argument to '
+          'ImageFilter.shader for input sampling.',
+      source: _minor350,
+      section: 'Web (188544)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_web_repository_maintenance',
+      category: 'unverified_issue',
+      summary:
+          'Updates repository documentation, formatting, test labels and '
+          'internal declarations, and cleans up DDC build targets and stale '
+          'download_jdk references. Project impact is unverified.',
+      source: _minor350,
+      section: 'Web (190326, 191164, 192669, 191342, 193193, 193562)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_web_shared_rendering_frontend',
+      category: 'unverified_issue',
+      summary:
+          'Consolidates CanvasKit and Skwasm image decoding, vertices, filters '
+          'and shaders, and reorganizes path and fragment-shader internals. '
+          'Application impact from these refactors is unverified.',
+      source: _minor350,
+      section: 'Web (188573, 190563, 190314, 189086, 191021, 191232, 191451)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_web_dart2wasm_browser_selection',
+      category: 'required_compatibility',
+      summary:
+          'Flutter uses dart2wasm probes for Wasm selection, including native '
+          'js-string built-ins and try_table. An opt-in still requires '
+          'capability checks. Firefox before 147 rejects dart2wasm and can '
+          'select a compatible JavaScript build when available.',
+      source: _minor350,
+      section: 'Web (183835, 193090, 193180, 193271)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_web_frame_rendering_lifecycle',
+      category: 'compatibility_fix',
+      summary:
+          'Handles platform views disposed mid-frame, waits for rendering before '
+          'sending the first-frame event, and makes shared offscreen surface '
+          'resizing and rendering atomic.',
+      source: _minor350,
+      section: 'Web (190071, 189500, 195839)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_web_wasm_dry_run_package_version',
+      category: 'toolchain',
+      summary:
+          'Anchors the Wasm dry-run regular expression for extracting package '
+          'versions.',
+      source: _minor350,
+      section: 'Web (190691)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_web_wimp_multithreading_history',
+      category: 'unverified_issue',
+      summary:
+          'Records Wimp multithreading enablement, two reverts and later '
+          're-enablement, plus a diagnostic for unimplemented wimp_heavy. '
+          'Runtime applicability to a selected application is unverified.',
+      source: _minor350,
+      section: 'Web (189945, 190626, 191424, 191423, 191747)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_web_paragraph_layout_and_rasterization',
+      category: 'compatibility_fix',
+      summary:
+          'Corrects WebParagraph subpixel stretching, glyph clipping, pixel '
+          'snapping, range boxes and newline wrapping. TextStyle and '
+          'ParagraphStyle honor kTextHeightNone.',
+      source: _minor350,
+      section: 'Web (191030, 191419, 191736, 189858, 193733)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_web_accessibility_semantics_and_focus',
+      category: 'compatibility_fix',
+      summary:
+          'Corrects the WebKit semantics host offset and scopes mobile semantics '
+          'placeholders to their views. Also propagates slider aria-labels to '
+          'the inner input and skips non-focusable default route focus '
+          'containers.',
+      source: _minor350,
+      section: 'Web (190486, 190856, 192964, 194138)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_web_felt_local_goldens',
+      category: 'toolchain',
+      summary:
+          'felt test supports local screenshot and golden testing against cached '
+          'Skia Gold baselines.',
+      source: _minor350,
+      section: 'Web (191318)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_web_interim_dart_sdk_roll',
+      category: 'unverified_issue',
+      summary:
+          'Records a two-revision Dart SDK roll during development. The stable '
+          'release SDK identity comes from the official archive.',
+      source: _minor350,
+      section: 'Web (192943)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_web_browser_locale_fallback',
+      category: 'compatibility_fix',
+      summary:
+          'Skips invalid browser locale tags during startup and falls back to '
+          'the default locale when none are valid.',
+      source: _minor350,
+      section: 'Web (190651)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_web_wasm_cross_origin_storage',
+      category: 'compatibility_fix',
+      summary:
+          'Streams Wasm into Cross-Origin Storage when available and updates '
+          'file-handle detection and calls to the current getFileHandle API.',
+      source: _minor350,
+      section: 'Web (188010, 193953)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_web_firefox_ci_coverage',
+      category: 'unverified_issue',
+      summary:
+          'Expands Flutter Web Engine CI with Firefox Skwasm and cross-origin '
+          'isolation cases, fail-fast felt loader diagnostics, Xvfb lifecycle '
+          'changes and regression coverage for the pre-147 guard. Project test '
+          'applicability is unverified.',
+      source: _minor350,
+      section: 'Web (193187, 193510, 193667)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_web_tool_posix_spawn_paths',
+      category: 'toolchain',
+      summary:
+          'Corrects relative executable paths used by Flutter tools and '
+          'repository runners under posix_spawn, including Gradle wrapper paths.',
+      source: _minor350,
+      section: 'Web (193595)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_web_browser_history_percent_encoding',
+      category: 'compatibility_fix',
+      summary:
+          'routeInformationUpdated preserves percent escapes in the route URI '
+          'path, query and fragment written to browser history.',
+      source: _minor350,
+      section: 'Web (189835)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_web_impeller_render_target_cache',
+      category: 'compatibility_fix',
+      summary:
+          'Impeller clears cached render targets on low-memory notifications and '
+          'adds a cache-clearing hook for test isolation.',
+      source: _minor350,
+      section: 'Web (193497)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_web_ios_toolbar_view_resize',
+      category: 'compatibility_fix',
+      summary:
+          'On iOS the full-page web view can grow into newly available visual '
+          'viewport height when the browser toolbar collapses.',
+      source: _minor350,
+      section: 'Web (193744)',
+    ),
+    SdkGuidanceFinding(
       id: 'flutter_3500_soft_hyphen_rendering',
       category: 'required_compatibility',
       summary:
@@ -831,6 +1067,50 @@ const flutterMinorLineReviews = <String, SdkSourceLineReview>{
       'flutter_3500_linux_opengl_frame_contexts': [491, 492, 493, 494],
       'flutter_3500_linux_view_rendering_lifecycle': [498, 500, 501],
       'flutter_3500_linux_flutter_tool_global_refactor': [502],
+      'flutter_3500_web_canvas_layout': [506, 508, 532],
+      'flutter_3500_web_chrome_test_and_launcher': [507, 526, 528],
+      'flutter_3500_web_draw_atlas_filter_quality': [509],
+      'flutter_3500_web_cjk_font_fallback': [510],
+      'flutter_3500_web_wasm_deferred_loading': [511, 514],
+      'flutter_3500_web_pointer_and_scroll_input': [512, 527, 546],
+      'flutter_3500_web_render_resource_lifetimes': [513, 533, 543, 552],
+      'flutter_3500_web_impeller_shader_filter_quality': [515],
+      'flutter_3500_web_repository_maintenance': [516, 531, 545, 550, 556, 560],
+      'flutter_3500_web_shared_rendering_frontend': [
+        517,
+        522,
+        523,
+        525,
+        529,
+        534,
+        538,
+      ],
+      'flutter_3500_web_dart2wasm_browser_selection': [518, 551, 555, 559],
+      'flutter_3500_web_frame_rendering_lifecycle': [519, 521, 570],
+      'flutter_3500_web_wasm_dry_run_package_version': [520],
+      'flutter_3500_web_wimp_multithreading_history': [524, 535, 536, 537, 541],
+      'flutter_3500_web_paragraph_layout_and_rasterization': [
+        530,
+        539,
+        544,
+        557,
+        568,
+      ],
+      'flutter_3500_web_accessibility_semantics_and_focus': [
+        540,
+        549,
+        564,
+        569,
+      ],
+      'flutter_3500_web_felt_local_goldens': [542],
+      'flutter_3500_web_interim_dart_sdk_roll': [547],
+      'flutter_3500_web_browser_locale_fallback': [548],
+      'flutter_3500_web_wasm_cross_origin_storage': [553, 567],
+      'flutter_3500_web_firefox_ci_coverage': [554, 558, 562],
+      'flutter_3500_web_tool_posix_spawn_paths': [561],
+      'flutter_3500_web_browser_history_percent_encoding': [563],
+      'flutter_3500_web_impeller_render_target_cache': [565],
+      'flutter_3500_web_ios_toolbar_view_resize': [566],
       'flutter_3500_soft_hyphen_rendering': [302],
       'flutter_3500_web_safe_area': [209],
     },

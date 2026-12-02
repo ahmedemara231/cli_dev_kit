@@ -191,3 +191,4 @@
 | T-009e24 | Reconcile exact Flutter 3.50.0 release-note anchors with the reviewed findings and migration sources. |
 | T-009e25 | Verify the exact Flutter 3.50.0 Android note section while preserving the separate shipped toolchain policy. |
 | T-009e26 | Verify exact Flutter 3.50.0 Windows and Linux note coverage alongside scoped desktop policy captures. |
+| T-009e27 | Classify the exact Flutter 3.50.0 Web release-note section and preserve browser selection scope. |

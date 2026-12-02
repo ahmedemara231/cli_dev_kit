@@ -1238,26 +1238,28 @@ void main() {
     );
   });
 
-  test(
-    'reconciles each exact Flutter Android, Windows and Linux note once',
-    () {
-      final review = flutterMinorLineReviews['3.50.0']!;
-      final reviewedIds = flutterGuidanceData['3.50.0']!.map(
-        (finding) => finding.id,
+  test('reconciles exact Flutter Android, desktop and Web notes once', () {
+    final review = flutterMinorLineReviews['3.50.0']!;
+    final reviewedIds = flutterGuidanceData['3.50.0']!.map(
+      (finding) => finding.id,
+    );
+    expect(review.findings.keys, everyElement(isIn(reviewedIds)));
+    final reviewedLines = review.findings.values.expand((lines) => lines);
+    for (final (first, last) in [
+      (402, 453),
+      (457, 477),
+      (481, 502),
+      (506, 570),
+    ]) {
+      bool withinSection(int line) => line >= first && line <= last;
+      final matches = reviewedLines.where(withinSection).toList()..sort();
+      expect(
+        matches,
+        List.generate(last - first + 1, (index) => first + index),
       );
-      expect(review.findings.keys, everyElement(isIn(reviewedIds)));
-      final reviewedLines = review.findings.values.expand((lines) => lines);
-      for (final (first, last) in [(402, 453), (457, 477), (481, 502)]) {
-        bool withinSection(int line) => line >= first && line <= last;
-        final matches = reviewedLines.where(withinSection).toList()..sort();
-        expect(
-          matches,
-          List.generate(last - first + 1, (index) => first + index),
-        );
-        expect(review.structuralLines.where(withinSection), isEmpty);
-      }
-    },
-  );
+      expect(review.structuralLines.where(withinSection), isEmpty);
+    }
+  });
 
   test('reports reviewed package gaps only for a relevant transition', () {
     Map range(String role) =>

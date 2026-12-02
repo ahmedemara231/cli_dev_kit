@@ -310,6 +310,8 @@ To attach that evidence to a Flutter plan, use `devkit --offline upgrade flutter
 
 The release report includes exact source coverage and per-version review counts. Dart rows include stable versions observed in the independent archive even when Flutter did not bundle them. A source can be available with an exact section missing, with no publisher-labeled findings, or with unclassified content. Source coverage does not imply project compatibility.
 
+Inspect `source_review` for reviewed finding IDs, the exact source digest and line numbers. The public list of unclassified ranges has a 32-range limit. A pinned review can cite additional verified coordinates while retaining the raw omission count. The report keeps reviewed findings, publisher labels and remaining unclassified lines separate.
+
 Capture the reviewed official breaking-change index with `devkit upgrade fetch-guidance flutter-breaking-index 2026-11-30 breaking-index.json` and the exact announcement with `devkit upgrade fetch-guidance flutter-migration 3.50.0 migration.json`. Attach these files with `--guidance`. The report distinguishes indexed release series and package references from exact announcement findings.
 
 Use `devkit upgrade fetch-guidance flutter-guide:widgetspan-rtl-bidi-order 3.50.0 widgetspan.json` to capture an individual reviewed SDK guide. The index lists the other guide IDs. Select each captured file with `--guidance`. A linked guide applies to its reviewed release and may still require platform or project verification.
