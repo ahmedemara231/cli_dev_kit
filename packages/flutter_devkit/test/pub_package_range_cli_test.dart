@@ -16,13 +16,14 @@ const _retrievedAt = '2026-12-02T04:30:00.000Z';
 void main() {
   late Directory root;
   late List<int> listing;
+  late String archiveDigest;
   const classifiedText = 'Publisher fixture text';
 
   setUp(() {
     root = Directory.systemTemp.createTempSync('devkit-pub-range-');
     addTearDown(() => root.deleteSync(recursive: true));
     final archive = _archive('## $_build\n- Breaking: $classifiedText\n');
-    final archiveDigest = sha256.convert(archive).toString();
+    archiveDigest = sha256.convert(archive).toString();
     listing = _listing(_package, [
       _release(_package, '1.2.4'),
       _release(_package, _target, digest: 'a' * 64),
@@ -50,7 +51,11 @@ void main() {
     to,
   ];
 
-  Future<Map<String, dynamic>> run(List<String> options, int expected) async {
+  Future<Map<String, dynamic>> run(
+    List<String> options,
+    int expected, {
+    List<String> command = const ['package-releases', 'listing.json'],
+  }) async {
     final before = {
       for (final file in root.listSync().whereType<File>())
         p.basename(file.path): file.readAsBytesSync(),
@@ -65,8 +70,7 @@ void main() {
         '--json',
         '--offline',
         'upgrade',
-        'package-releases',
-        'listing.json',
+        ...command,
         ...options,
       ]),
       createHttpClient: (_) {
@@ -226,6 +230,156 @@ void main() {
     ]);
     _writeCache(root, 'listing.json', _package, '1.0.0', bytes);
     await run(interval(from: '1.0.0', to: '1.0.1024'), 2);
+  });
+
+  group('offline Flutter upgrade plan', () {
+    const flutter = ['flutter', '--to', '3.50.1'];
+    const listingOption = ['--package-listing', 'listing.json'];
+    const privateHost = 'packages.example.invalid/private-registry';
+
+    void writeLockfile({
+      String version = _baseline,
+      String url = 'https://pub.dev',
+      String? digest,
+    }) {
+      final digestField = digest == null ? '' : ', sha256: "$digest"';
+      File(p.join(root.path, 'pubspec.lock')).writeAsStringSync('''
+packages:
+  $_package:
+    dependency: transitive
+    description: {name: $_package, url: "$url"$digestField}
+    source: hosted
+    version: "$version"
+''');
+    }
+
+    Future<Map> assessment({
+      String from = _baseline,
+      String to = _target,
+      List<String> guidance = const [],
+    }) async {
+      final plan = await run(
+        [
+          ...listingOption,
+          '--package-from',
+          from,
+          '--package-to',
+          to,
+          for (final file in guidance) ...['--package-guidance', file],
+        ],
+        4,
+        command: flutter,
+      );
+      expect(jsonEncode(plan), isNot(contains(privateHost)));
+      return (plan['migration_assessments'] as List).cast<Map>().singleWhere(
+        (row) => row['id'] == 'public_package_release_interval',
+      );
+    }
+
+    test(
+      'attaches the same partial interval and matches the locked baseline',
+      () async {
+        writeLockfile();
+        final lockfile = File(p.join(root.path, 'pubspec.lock'))
+            .readAsBytesSync();
+        final range = await run([
+          ...interval(),
+          '--guidance',
+          'build.json',
+          '--guidance',
+          'target.json',
+        ], 4);
+        final row = await assessment(guidance: ['build.json', 'target.json']);
+        expect(row['classification'], 'dependency_evidence');
+        expect(row['status'], 'partial');
+        expect(row['lockfile'], {
+          'path': 'pubspec.lock',
+          'status': 'observed',
+          'sha256': sha256.convert(lockfile).toString(),
+        });
+        expect(row['baseline'], {
+          'status': 'matched',
+          'locked_version': _baseline,
+          'source': 'pub_dev',
+          'match_basis': 'source_version',
+        });
+        expect(row['range'], range);
+        expect(row['target_resolution'], 'pending');
+        expect(row['compatibility_status'], 'pending');
+      },
+    );
+
+    test(
+      'requires an exact locked digest when the baseline listing has one',
+      () async {
+        for (final (digest, status) in [
+          (archiveDigest, 'matched'),
+          ('c' * 64, 'digest_mismatch'),
+          (null, 'digest_unavailable'),
+        ]) {
+          writeLockfile(version: _build, digest: digest);
+          final row = await assessment(
+            from: _build,
+            to: _build,
+            guidance: ['build.json'],
+          );
+          expect(row['status'], status == 'matched' ? 'observed' : 'partial');
+          expect(row['baseline'], {
+            'status': status,
+            'locked_version': _build,
+            'source': 'pub_dev',
+            if (status == 'matched') 'match_basis': 'source_version_digest',
+          });
+        }
+      },
+    );
+
+    test('preserves alternate source and version conflicts', () async {
+      writeLockfile(url: 'https://$privateHost');
+      expect((await assessment())['baseline'], {
+        'status': 'source_unmatched',
+        'locked_version': _baseline,
+        'source': 'alternate_hosted',
+      });
+      writeLockfile(version: _retracted);
+      expect((await assessment())['baseline'], {
+        'status': 'version_unmatched',
+        'locked_version': _retracted,
+        'source': 'pub_dev',
+      });
+    });
+
+    test(
+      'keeps the selected range when the locked package is unavailable',
+      () async {
+        final row = await assessment();
+        expect(row['status'], 'partial');
+        expect(row['lockfile'], {'path': 'pubspec.lock', 'status': 'absent'});
+        expect(row['baseline'], {'status': 'lockfile_unavailable'});
+        expect(row['range'], await run(interval(), 4));
+        expect(row['target_resolution'], 'pending');
+
+        File(p.join(root.path, 'pubspec.lock'))
+            .writeAsStringSync('packages: {}\n');
+        expect((await assessment())['baseline'], {'status': 'not_recorded'});
+      },
+    );
+
+    test('requires a package listing and both explicit endpoints', () async {
+      for (final options in [
+        listingOption,
+        ['--package-from', _baseline, '--package-to', _target],
+        [...listingOption, '--package-from', _baseline],
+        [...listingOption, '--package-to', _target],
+        ['--package-guidance', 'build.json'],
+      ]) {
+        await run(options, 2, command: flutter);
+      }
+      expect(
+        (await run([], 4, command: flutter))['migration_assessments'],
+        isNull,
+      );
+    });
   });
 }
 

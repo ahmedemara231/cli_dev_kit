@@ -170,3 +170,5 @@ With an archive capture, `upgrade flutter` reports the lockfile snapshot and per
 Both release and plan output include `changelog.exact_section` for supported verified root changelogs. It reports exact section status, source line references for explicit categories and a count of unclassified lines. Existing archive captures replay the section evidence offline.
 
 Use `upgrade package-releases FILE --from VERSION --to VERSION [--guidance FILE ...]` to inspect the inclusive observed version interval from a pub.dev listing capture. Select same-package archive captures to attach exact changelog evidence. The command reports retracted releases and missing or conflicting evidence per version and returns a partial result when guidance remains open.
+
+Add `--package-listing FILE --package-from VERSION --package-to VERSION [--package-guidance FILE ...]` to `upgrade flutter --to VERSION` to attach a reviewed interval and compare its baseline with the observed lockfile. The assessment includes the matching scope and leaves target resolution pending.

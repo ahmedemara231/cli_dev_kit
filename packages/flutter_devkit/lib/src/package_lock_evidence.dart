@@ -68,11 +68,11 @@ final class PackageLockEvidence {
     };
   }
 
-  Map<String, Object?> pubArchiveMatch(
+  Map<String, Object?> pubPackageMatch(
     String name,
-    String capturedVersion,
-    String capturedDigest,
-  ) {
+    String expectedVersion, {
+    String? expectedArchiveDigest,
+  }) {
     final (status, entry, version) = _packageEntry(name);
     if (entry == null || version == null) return {'status': status};
     final source = _source(name, entry);
@@ -83,10 +83,11 @@ final class PackageLockEvidence {
       'source': source,
       'status': switch (digest) {
         _ when source != 'pub_dev' => 'source_unmatched',
-        _ when version != capturedVersion => 'version_unmatched',
+        _ when version != expectedVersion => 'version_unmatched',
+        _ when expectedArchiveDigest == null => 'matched',
         null => 'digest_unavailable',
         _ when !isPubArchiveDigest(digest) => 'digest_invalid',
-        _ when digest != capturedDigest => 'digest_mismatch',
+        _ when digest != expectedArchiveDigest => 'digest_mismatch',
         _ => 'matched',
       },
     };

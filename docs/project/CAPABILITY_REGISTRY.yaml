@@ -2709,6 +2709,11 @@ capabilities:
       preserving intervening release identities, retraction and digest-bound evidence or explicit gaps.
     specification_section: 68
     status: verified
+  - id: C38.25
+    requirement: Attach an explicitly selected package interval to offline upgrade planning and compare its
+      baseline with the observed pub.dev lockfile source, version and available published digest.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2754,7 +2759,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009e15
+    source_revision: T-009e16
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2780,6 +2785,7 @@ capabilities:
     - T-009e13/Observed lockfile match for exact public package archives
     - T-009e14/Exact public package changelog section and categories
     - T-009e15/Observed public package interval
+    - T-009e16/Upgrade plan package interval and lockfile baseline
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2795,7 +2801,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Attach reviewed package intervals to offline Flutter upgrade plans under T-009e16.
+  next_action: Add bounded source coordinates for unclassified official SDK release notes under T-009e17.
 - id: C39
   name: Code Modernization
   specification_refs:

@@ -180,3 +180,4 @@
 | T-009e13 | Match selected public archive evidence against exact local pub.dev lockfile versions and digests. |
 | T-009e14 | Report exact public package changelog sections and explicit classification with original line evidence. |
 | T-009e15 | Inspect inclusive observed public package release intervals and exact per-version evidence gaps offline. |
+| T-009e16 | Attach a reviewed package interval to the Flutter upgrade plan and compare its baseline with the observed lockfile. |

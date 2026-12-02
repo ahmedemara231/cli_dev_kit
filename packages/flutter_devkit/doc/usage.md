@@ -306,6 +306,8 @@ Archive reports include an `exact_section` result under `changelog` for a readab
 
 Use `devkit --offline upgrade package-releases http-1.5.0.json --from 1.4.0 --to 1.6.0 --guidance http-1.5.0-archive.json` to inspect an inclusive observed pub.dev version interval. The listing must contain both endpoints. Repeat `--guidance` to attach archives for other versions of the same package. The report includes retractions, exact archive and changelog availability, and explicit guidance gaps. Target compatibility remains pending.
 
+To attach that evidence to a Flutter plan, use `devkit --offline upgrade flutter --to 3.50.1 --package-listing http-1.5.0.json --package-from 1.5.0 --package-to 1.6.0 --package-guidance http-1.5.0-archive.json`. The assessment compares the baseline with project-local `pubspec.lock` by public source, exact version and published digest when available. It preserves intermediate evidence gaps and pending target resolution.
+
 The release report includes exact source coverage and per-version review counts. Dart rows include stable versions observed in the independent archive even when Flutter did not bundle them. A source can be available with an exact section missing, with no publisher-labeled findings, or with unclassified content. Source coverage does not imply project compatibility.
 
 Capture the reviewed official breaking-change index with `devkit upgrade fetch-guidance flutter-breaking-index 2026-11-30 breaking-index.json` and the exact announcement with `devkit upgrade fetch-guidance flutter-migration 3.50.0 migration.json`. Attach these files with `--guidance`. The report distinguishes indexed release series and package references from exact announcement findings.

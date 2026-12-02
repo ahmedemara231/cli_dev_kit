@@ -154,6 +154,8 @@ Commands
   upgrade flutter [--mode MODE] [--to VERSION]
       [--release-archive FILE [--from VERSION] [--arch ARCH] [--archive-platform HOST]
        [--dart-archive FILE] [--guidance FILE ...]]
+      [--package-listing FILE --package-from VERSION --package-to VERSION
+       [--package-guidance FILE ...]]
                                             Produce a read-only upgrade plan
   upgrade fetch-archive HOST OUTPUT [--dry-run]
                                             Capture an official host release index
@@ -3255,7 +3257,8 @@ final class DevKitCli {
     }
     const syntax =
         'upgrade flutter [--mode safe|modernize|full] [--to VERSION] '
-        '[--release-archive FILE [--from VERSION] [--arch ARCH] [--archive-platform HOST] [--dart-archive FILE] [--guidance FILE ...]]';
+        '[--release-archive FILE [--from VERSION] [--arch ARCH] [--archive-platform HOST] [--dart-archive FILE] [--guidance FILE ...]] '
+        '[--package-listing FILE --package-from VERSION --package-to VERSION [--package-guidance FILE ...]]';
     if (arguments.isEmpty || arguments.first != 'flutter') {
       throw const FormatException('Usage: devkit $syntax');
     }
@@ -3270,6 +3273,10 @@ final class DevKitCli {
               ..addOption('release-archive')
               ..addOption('dart-archive')
               ..addMultiOption('guidance', splitCommas: false)
+              ..addOption('package-listing')
+              ..addOption('package-from')
+              ..addOption('package-to')
+              ..addMultiOption('package-guidance', splitCommas: false)
               ..addOption(
                 'archive-platform',
                 allowed: FlutterReleaseCatalog.supportedPlatforms,
@@ -3290,6 +3297,27 @@ final class DevKitCli {
         '--from, --arch, --archive-platform, --dart-archive and --guidance require --release-archive.',
       );
     }
+    final listing = local.option('package-listing');
+    final packageFrom = local.option('package-from');
+    final packageTo = local.option('package-to');
+    final packageGuidance = local.multiOption('package-guidance');
+    final packageRange =
+        listing != null ||
+            packageFrom != null ||
+            packageTo != null ||
+            packageGuidance.isNotEmpty
+        ? switch ((listing, packageFrom, packageTo)) {
+            (final String file, final String from, final String to) => (
+              listing: file,
+              from: from,
+              to: to,
+              guidance: packageGuidance,
+            ),
+            _ => throw const FormatException(
+              'Provide --package-listing, --package-from and --package-to together.',
+            ),
+          }
+        : null;
     final data = await MaintenanceService(project).upgradePlan(
       mode: local.option('mode')!,
       target: local.option('to'),
@@ -3299,6 +3327,7 @@ final class DevKitCli {
       releasePlatform: local.option('archive-platform')!,
       dartArchive: local.option('dart-archive'),
       sdkGuidance: local.multiOption('guidance'),
+      packageRange: packageRange,
     );
     return _Result.error(
       4,
