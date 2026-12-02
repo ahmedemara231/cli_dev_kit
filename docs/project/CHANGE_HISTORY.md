@@ -193,3 +193,4 @@
 | T-009e26 | Verify exact Flutter 3.50.0 Windows and Linux note coverage alongside scoped desktop policy captures. |
 | T-009e27 | Classify the exact Flutter 3.50.0 Web release-note section and preserve browser selection scope. |
 | T-009e28 | Compare the verified Web safe-area guide with a bounded static project viewport declaration. |
+| T-009e29 | Classify the exact Flutter 3.50.0 iOS release notes and verify separate Apple toolchain policy. |

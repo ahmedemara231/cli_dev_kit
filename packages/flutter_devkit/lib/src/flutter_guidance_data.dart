@@ -201,6 +201,471 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
       section: 'What\'s changed / Raise Minimum Version to AGP 9.1.1 (193813)',
     ),
     SdkGuidanceFinding(
+      id: 'flutter_3500_ios_swift_build_wrapper',
+      category: 'toolchain',
+      summary:
+          'The Apple engine build wrapper uses the underlying swiftc flag names for '
+          'module name, bridging header and target. Shared GN rules now supply the '
+          'Darwin target and simulator suffix mapping.',
+      source: _minor350,
+      section: 'iOS (189174)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_test_maintenance',
+      category: 'unverified_issue',
+      summary:
+          'Updates Flutter test infrastructure for display links, keyboard '
+          'animations, physical-device unit tests and shared Darwin plugin tests. '
+          'Swift test migrations and test timing changes have unverified '
+          'application relevance.',
+      source: _minor350,
+      section: 'iOS (188627, 189353, 189543, 189411, 190063, 190055, 190054, 190203, 190285, 187801, 190283, 190335)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_tool_device_cpu_arch',
+      category: 'unverified_issue',
+      summary:
+          'Adds CPU architecture to the Flutter tool device model, uses the x64 '
+          'spelling and consolidates the Android and Darwin architecture types. '
+          'Application target impact is unverified.',
+      source: _minor350,
+      section: 'iOS (189207, 189478, 189315)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_keyboard_and_display_link_internals',
+      category: 'unverified_issue',
+      summary:
+          'Ports the internal keyboard inset manager to Swift and moves '
+          'display-link coordination to a shared, main-actor-initialized manager '
+          'injected into engine clients. Application behavior remains unverified by '
+          'these refactors.',
+      source: _minor350,
+      section: 'iOS (189425, 189492, 189749, 189751, 189752, 189764, 189815)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_accessibility_handler_lifetime',
+      category: 'compatibility_fix',
+      summary:
+          'Fixes a potential use-after-free in the iOS accessibility bridge channel '
+          'handler.',
+      source: _minor350,
+      section: 'iOS (189637)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_obsolete_renderer_internals',
+      category: 'unverified_issue',
+      summary:
+          'Removes an unused antialiasing line shader and obsolete Skia selection '
+          'parameters from the Impeller-only iOS renderer. The entries concern '
+          'internal code.',
+      source: _minor350,
+      section: 'iOS (189619, 190416)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_obsolete_threading_plumbing',
+      category: 'unverified_issue',
+      summary:
+          'Removes unused raster-thread merger plumbing for iOS platform views and '
+          'a synchronous first-frame call that had become a no-op on the merged iOS '
+          'thread.',
+      source: _minor350,
+      section: 'iOS (189753, 190432)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_workspace_optional_build',
+      category: 'toolchain',
+      summary:
+          'Flutter can build iOS projects without Runner.xcworkspace, including '
+          'Swift Package Manager projects using an Xcode project directly.',
+      source: _minor350,
+      section: 'iOS (186239)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_merged_thread_flag_validation',
+      category: 'native_configuration',
+      summary:
+          'The iOS embedder rejects the raw '
+          'merged-platform-ui-thread=mergeAfterLaunch flag because it uses merged '
+          'platform and UI threads from launch.',
+      source: _minor350,
+      section: 'iOS (190051)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_engine_shell_teardown_race',
+      category: 'compatibility_fix',
+      summary:
+          'Fixes an iOS engine shell use-after-free race when teardown overlaps '
+          'first-frame waiting.',
+      source: _minor350,
+      section: 'iOS (190132)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_target_platform_architecture_split_revert',
+      category: 'unverified_issue',
+      summary:
+          'The Flutter tool TargetPlatform platform and CPU architecture split was '
+          'attempted and reverted after a postsubmit failure. Shipped applicability '
+          'of that split is unverified by these entries.',
+      source: _minor350,
+      section: 'iOS (189479, 190258)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_device_screenshot_xcode27',
+      category: 'toolchain',
+      summary:
+          'For iOS device screenshots, flutter screenshot uses devicectl with Xcode '
+          '27 or later and drops the idevicescreenshot path.',
+      source: _minor350,
+      section: 'iOS (189091)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_nonrectangular_platform_view_revert',
+      category: 'unverified_issue',
+      summary:
+          'Reverts an earlier nonrectangular platform view rendering change '
+          'following a reported regression. The effect on a specific app remains '
+          'unverified.',
+      source: _minor350,
+      section: 'iOS (190003)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_darwin_logger_thread_safety',
+      category: 'compatibility_fix',
+      summary:
+          'The iOS and macOS Swift Logger accepts deferred messages and '
+          'synchronizes shared mutable logging settings to prevent data races.',
+      source: _minor350,
+      section: 'iOS (190417, 190488)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_platform_view_test_context_reland',
+      category: 'unverified_issue',
+      summary:
+          'Removes IOSContextNoop use in iOS platform view tests, reverts the '
+          'change, and relands it. Application behavior is unverified by these test '
+          'entries.',
+      source: _minor350,
+      section: 'iOS (190419, 190501, 190509)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_device_support_symbol_preparation',
+      category: 'toolchain',
+      summary:
+          'Flutter invokes Xcode device support preparation for physical iOS '
+          'debugging so the host has the device support symbols needed for launch.',
+      source: _minor350,
+      section: 'iOS (190369)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_metal_unavailable_startup',
+      category: 'required_compatibility',
+      summary:
+          'The iOS embedder removes the no-op rendering fallback and fails '
+          'immediately when Metal is unavailable, including in affected simulator '
+          'environments.',
+      source: _minor350,
+      section: 'iOS (190590)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_internal_swift_symbol_visibility',
+      category: 'unverified_issue',
+      summary:
+          'Marks InternalFlutterSwift and InternalFlutterSwiftCommon API members '
+          'internal so the iOS framework can hide their symbols. Application use of '
+          'these internals is unverified.',
+      source: _minor350,
+      section: 'iOS (190494)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_syslog_os_log_revert',
+      category: 'unverified_issue',
+      summary:
+          'The notes record a switch from syslog to os_log and its explicit revert '
+          'after device-lab failures. These entries leave a shipped logging '
+          'migration unverified.',
+      source: _minor350,
+      section: 'iOS (190595, 190643)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_unit_test_host_and_coverage',
+      category: 'unverified_issue',
+      summary:
+          'Removes unused OCMock imports and migrates Flutter’s iOS unit-test host '
+          'to UIScene for iOS 27 simulator runs. Adds or improves repository tests '
+          'for GPU state and task queues, FlutterEngineGroup, stylus pointers and '
+          'headless execution. Application migration requirements come from '
+          'separate UIScene guidance.',
+      source: _minor350,
+      section: 'iOS (190648, 190646, 190836, 191563, 191564, 191635)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_merged_thread_topology_cleanup',
+      category: 'unverified_issue',
+      summary:
+          'Removes the old unmerged platform/UI thread branches from the iOS '
+          'engine. Public routes to unmerged operation were already rejected at '
+          'startup.',
+      source: _minor350,
+      section: 'iOS (190698)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_platform_view_background_guard',
+      category: 'compatibility_fix',
+      summary:
+          'Guards deferred iOS platform-view composition when backgrounding has '
+          'cleared the Flutter view, fixing an assertion-enabled scenario-test '
+          'flake.',
+      source: _minor350,
+      section: 'iOS (190816)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_xcode_workspace_clean_opt_in',
+      category: 'toolchain',
+      summary:
+          'After an initial revert, flutter clean skips Xcode workspace cleaning by '
+          'default. Use --include-xcode-workspace to clean the iOS or macOS '
+          'workspace with a supported Xcode. An explicit --scheme also requests the '
+          'Xcode clean.',
+      source: _minor350,
+      section: 'iOS (190091, 190890, 191023)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_embedder_api_flag_documentation',
+      category: 'unverified_issue',
+      summary:
+          'Documents the existing opt-in FLTEnableIOSEmbedderAPI switch used during '
+          'the iOS embedder migration. Enabling it at this stage populates the '
+          'engine procedure table and emits a log message.',
+      source: _minor350,
+      section: 'iOS (190828)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_unhandled_universal_links',
+      category: 'compatibility_fix',
+      summary:
+          'Removes the iOS embedder’s manual Safari handoff when Flutter does not '
+          'handle a universal link, including cold and warm app starts.',
+      source: _minor350,
+      section: 'iOS (185430)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_swift_package_resolution_and_cache',
+      category: 'dependency',
+      summary:
+          'Removes -skipPackageUpdates from affected xcodebuild calls. Refreshes '
+          'generated SwiftPM plugin manifest inputs while preserving relative paths '
+          'for inter-plugin dependencies.',
+      source: _minor350,
+      section: 'iOS (190886, 188647)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_device_support_and_lldb_diagnostics',
+      category: 'toolchain',
+      summary:
+          'Sets iOS Device Support symbol paths in LLDB when found and warns when '
+          'symbols may be missing. On iOS 27 and later physical devices, the debug '
+          'workflow processes LLDB stops manually.',
+      source: _minor350,
+      section: 'iOS (189993, 191434)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_engine_initial_gpu_availability',
+      category: 'compatibility_fix',
+      summary:
+          'Preserves GPU state assigned before the iOS engine runs where safe. App '
+          'and scene lifecycle checks still disable GPU use in the background, and '
+          'an extension with no readable scene keeps its prior state.',
+      source: _minor350,
+      section: 'iOS (191055)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_device_test_and_benchmark_maintenance',
+      category: 'unverified_issue',
+      summary:
+          'Removes the repository iOS debug workflow test and deep-link integration '
+          'tests from bringup, moves a batch of driver tests to simulators, and '
+          'pins the iOS compile benchmark builder to an M1 Mac.',
+      source: _minor350,
+      section: 'iOS (191141, 192459, 192463, 192472)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_tool_context_refactors',
+      category: 'unverified_issue',
+      summary:
+          'Refactors Flutter tool dependency injection across runner contexts, '
+          'executable entry points and Apple build tooling, and removes unused '
+          'declarations. Project impact is unverified.',
+      source: _minor350,
+      section: 'iOS (190922, 191163, 190780)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_engine_gpu_property_deprecation',
+      category: 'deprecation',
+      summary:
+          'Deprecates the public iOS FlutterEngine.isGpuDisabled property. The '
+          'engine manages GPU availability and the property is slated for removal '
+          'from the public API.',
+      source: _minor350,
+      section: 'iOS (191393)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_missing_xcode_diagnostics',
+      category: 'toolchain',
+      summary:
+          'Handles missing or misconfigured Xcode in the shared project-info lookup '
+          'and macOS build tooling with an actionable tool error.',
+      source: _minor350,
+      section: 'iOS (191180)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_touch_latency_vsync_pipeline',
+      category: 'compatibility_fix',
+      summary:
+          'Adds a null-task-runner guard to the then-current touch-rate correction '
+          'path. The later VSync cleanup removes that correction client and '
+          'simplifies iOS touch dispatch to reduce touch-to-presentation latency.',
+      source: _minor350,
+      section: 'iOS (191641, 191444)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_swiftpm_disable_warning',
+      category: 'deprecation',
+      summary:
+          'Warns when Swift Package Manager is disabled through Flutter '
+          'configuration or pubspec.yaml. The warning announces a future '
+          'requirement.',
+      source: _minor350,
+      section: 'iOS (188695)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_engine_main_thread',
+      category: 'required_compatibility',
+      summary:
+          'Documents main-thread creation and startup for iOS FlutterEngine and '
+          'checks the main thread when starting it. Custom app and app-extension '
+          'embeddings must start the engine on the main queue.',
+      source: _minor350,
+      section: 'iOS (191626)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_platform_view_type_validation',
+      category: 'compatibility_fix',
+      summary:
+          'Validates that the requested iOS or macOS platform view type is a string '
+          'before creating the view.',
+      source: _minor350,
+      section: 'iOS (191777)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_devicectl_existing_process',
+      category: 'toolchain',
+      summary: 'Passes --terminate-existing when launching an iOS app via devicectl.',
+      source: _minor350,
+      section: 'iOS (191885)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_platform_view_factory_registry',
+      category: 'unverified_issue',
+      summary:
+          'Changes internal iOS platform-view factory and gesture-policy registry '
+          'keys to NSString. Project behavior changes are unverified.',
+      source: _minor350,
+      section: 'iOS (191855)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_shell_first_frame_callback',
+      category: 'unverified_issue',
+      summary:
+          'Replaces the engine shell’s blocking first-frame wait with an '
+          'asynchronous callback aligned with shell threading. Destroying the shell '
+          'before its first frame leaves the callback uncalled.',
+      source: _minor350,
+      section: 'iOS (191841)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_semantics_parent_and_bounds',
+      category: 'compatibility_fix',
+      summary:
+          'Preserves iOS semantics parents after reparenting and corrects '
+          'OverlayPortal semantics bounds.',
+      source: _minor350,
+      section: 'iOS (189686, 192139)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_swiftpm_diagnostic_analytics',
+      category: 'unverified_issue',
+      summary:
+          'Adds Flutter tool analytics for selected SwiftPM migration failures and '
+          'Apple dependency-management warnings.',
+      source: _minor350,
+      section: 'iOS (191746)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_engine_repeat_run_result',
+      category: 'compatibility_fix',
+      summary:
+          'Returns NO when run is called on an already running or terminated iOS '
+          'FlutterEngine. Repeated destroyContext calls are safe no-ops.',
+      source: _minor350,
+      section: 'iOS (192465)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_engine_shell_setup_refactor',
+      category: 'unverified_issue',
+      summary:
+          'Splits iOS FlutterEngine shell setup into internal helpers. Project '
+          'behavior changes are unverified.',
+      source: _minor350,
+      section: 'iOS (192808)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_accessibility_bridge_reattachment',
+      category: 'compatibility_fix',
+      summary:
+          'Rebinds the iOS accessibility bridge when an existing engine attaches to '
+          'another FlutterViewController, preserving accessibility for add-to-app '
+          'integrations that reuse an engine.',
+      source: _minor350,
+      section: 'iOS (187167)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_swiftpm_flavor_diagnostics',
+      category: 'toolchain',
+      summary:
+          'Excludes schemes from local Swift packages from the list of Flutter '
+          'flavors reported when flavor selection fails.',
+      source: _minor350,
+      section: 'iOS (191098)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_attach_mdns_socket_errors',
+      category: 'toolchain',
+      summary:
+          'Allows flutter attach to fall back to log-based VM service discovery '
+          'after an mDNS socket error. When mDNS is required on macOS, reports a '
+          'UDP 5353 address-in-use conflict explicitly.',
+      source: _minor350,
+      section: 'iOS (191440)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_foreground_rendering_resume',
+      category: 'compatibility_fix',
+      summary:
+          'Resumes iOS rendering at the foreground lifecycle transition, allowing '
+          'frames to update while the app is foregrounded but still inactive.',
+      source: _minor350,
+      section: 'iOS (191350)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_ios_foldable_display_size',
+      category: 'compatibility_fix',
+      summary:
+          'Reports display size from the correct UIScreen on iPhone Duo and updates '
+          'it on fold or unfold.',
+      source: _minor350,
+      section: 'iOS (195690)',
+    ),
+    SdkGuidanceFinding(
       id: 'flutter_3500_android_gradle_validation',
       category: 'toolchain',
       summary:
@@ -1010,6 +1475,87 @@ const flutterMinorLineReviews = <String, SdkSourceLineReview>{
       'flutter_3500_android_release_engine_flags': [416, 422, 439, 800],
       'flutter_3500_android_entrypoint_verification': [435],
       'flutter_3500_android_gradle_plugin_minimum': [442],
+      'flutter_3500_ios_swift_build_wrapper': [309],
+      'flutter_3500_ios_test_maintenance': [
+        310,
+        311,
+        315,
+        316,
+        328,
+        329,
+        332,
+        334,
+        336,
+        337,
+        338,
+        341,
+      ],
+      'flutter_3500_ios_tool_device_cpu_arch': [312, 322, 327],
+      'flutter_3500_ios_keyboard_and_display_link_internals': [
+        313,
+        314,
+        319,
+        320,
+        321,
+        323,
+        325,
+      ],
+      'flutter_3500_ios_accessibility_handler_lifetime': [317],
+      'flutter_3500_ios_obsolete_renderer_internals': [318, 343],
+      'flutter_3500_ios_obsolete_threading_plumbing': [324, 344],
+      'flutter_3500_ios_workspace_optional_build': [326],
+      'flutter_3500_ios_merged_thread_flag_validation': [330],
+      'flutter_3500_ios_engine_shell_teardown_race': [331],
+      'flutter_3500_ios_target_platform_architecture_split_revert': [333, 335],
+      'flutter_3500_ios_device_screenshot_xcode27': [339],
+      'flutter_3500_ios_nonrectangular_platform_view_revert': [340],
+      'flutter_3500_ios_darwin_logger_thread_safety': [342, 349],
+      'flutter_3500_ios_platform_view_test_context_reland': [345, 346, 348],
+      'flutter_3500_ios_device_support_symbol_preparation': [347],
+      'flutter_3500_ios_metal_unavailable_startup': [350],
+      'flutter_3500_ios_internal_swift_symbol_visibility': [351],
+      'flutter_3500_ios_syslog_os_log_revert': [352, 353],
+      'flutter_3500_ios_unit_test_host_and_coverage': [
+        354,
+        355,
+        360,
+        371,
+        372,
+        375,
+      ],
+      'flutter_3500_ios_merged_thread_topology_cleanup': [356],
+      'flutter_3500_ios_platform_view_background_guard': [357],
+      'flutter_3500_ios_xcode_workspace_clean_opt_in': [358, 361, 364],
+      'flutter_3500_ios_embedder_api_flag_documentation': [359],
+      'flutter_3500_ios_unhandled_universal_links': [362],
+      'flutter_3500_ios_swift_package_resolution_and_cache': [363, 365],
+      'flutter_3500_ios_device_support_and_lldb_diagnostics': [366, 374],
+      'flutter_3500_ios_engine_initial_gpu_availability': [367],
+      'flutter_3500_ios_device_test_and_benchmark_maintenance': [
+        368,
+        389,
+        391,
+        394,
+      ],
+      'flutter_3500_ios_tool_context_refactors': [369, 379, 387],
+      'flutter_3500_ios_engine_gpu_property_deprecation': [370],
+      'flutter_3500_ios_missing_xcode_diagnostics': [373],
+      'flutter_3500_ios_touch_latency_vsync_pipeline': [376, 395],
+      'flutter_3500_ios_swiftpm_disable_warning': [377],
+      'flutter_3500_ios_engine_main_thread': [378],
+      'flutter_3500_ios_platform_view_type_validation': [380],
+      'flutter_3500_ios_devicectl_existing_process': [381],
+      'flutter_3500_ios_platform_view_factory_registry': [382],
+      'flutter_3500_ios_shell_first_frame_callback': [383],
+      'flutter_3500_ios_semantics_parent_and_bounds': [384, 385],
+      'flutter_3500_ios_swiftpm_diagnostic_analytics': [386],
+      'flutter_3500_ios_engine_repeat_run_result': [388],
+      'flutter_3500_ios_engine_shell_setup_refactor': [390],
+      'flutter_3500_ios_accessibility_bridge_reattachment': [392],
+      'flutter_3500_ios_swiftpm_flavor_diagnostics': [393],
+      'flutter_3500_ios_attach_mdns_socket_errors': [396],
+      'flutter_3500_ios_foreground_rendering_resume': [397],
+      'flutter_3500_ios_foldable_display_size': [398],
       'flutter_3500_android_gradle_validation': [402, 440, 451, 453],
       'flutter_3500_android_test_maintenance': [
         403,

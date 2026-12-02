@@ -1238,7 +1238,7 @@ void main() {
     );
   });
 
-  test('reconciles exact Flutter Android, desktop and Web notes once', () {
+  test('reconciles exact Flutter platform notes once', () {
     final review = flutterMinorLineReviews['3.50.0']!;
     final reviewedIds = flutterGuidanceData['3.50.0']!.map(
       (finding) => finding.id,
@@ -1246,6 +1246,7 @@ void main() {
     expect(review.findings.keys, everyElement(isIn(reviewedIds)));
     final reviewedLines = review.findings.values.expand((lines) => lines);
     for (final (first, last) in [
+      (309, 398),
       (402, 453),
       (457, 477),
       (481, 502),
