@@ -187,3 +187,4 @@
 | T-009e20 | Verify Dart 3.13.5–3.13.7 line coverage through the shared patch review and combined offline SDK replay. |
 | T-009e21 | Bind the existing Dart 3.14.0 findings to exact minor-release changelog coordinates. |
 | T-009e22 | Review Dart 3.14.0 library changes from the exact pinned changelog and preserve remaining tools coverage. |
+| T-009e23 | Complete exact Dart 3.14.0 line reconciliation and verify reviewed coordinates beyond the raw range cap. |

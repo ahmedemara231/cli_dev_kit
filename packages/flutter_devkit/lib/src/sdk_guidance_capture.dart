@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 
 import 'android_release_guidance.dart';
 import 'cocoapods_release_guidance.dart';
+import 'dart_guidance_data.dart';
 import 'dart_guidance_source.dart';
 import 'dart_release_inventory.dart';
 import 'flutter_archive_download.dart';
@@ -576,7 +577,23 @@ Map<String, Object?> _report(
   metadata,
   required List<int>? metadataBytes,
 }) {
-  final section = _exactSection(notes, sdk, version);
+  final digest = sha256.convert(notes).toString();
+  final review = sdk == 'dart' ? dartMinorLineReviews[version] : null;
+  final reviewedCoordinates =
+      review != null &&
+          review.source.sha256 == digest &&
+          review.source.url == notesUri.toString()
+      ? {
+          ...review.structuralLines,
+          for (final lines in review.findings.values) ...lines,
+        }
+      : const <int>{};
+  final section = _exactSection(
+    notes,
+    sdk,
+    version,
+    reviewedCoordinates: reviewedCoordinates,
+  );
   return {
     'status': section == null
         ? 'version_section_unavailable'
@@ -586,7 +603,7 @@ Map<String, Object?> _report(
     'project_applicability': 'unverified',
     'release_notes': {
       'url': notesUri.toString(),
-      'sha256': sha256.convert(notes).toString(),
+      'sha256': digest,
       if (section != null) 'exact_section': section,
     },
     if (metadata != null)
@@ -602,13 +619,19 @@ Map<String, Object?> _report(
 Map<String, Object?>? _exactSection(
   List<int> notes,
   String sdk,
-  String version,
-) {
+  String version, {
+  Set<int> reviewedCoordinates = const {},
+}) {
   final String markdown;
   try {
     markdown = utf8.decode(notes);
   } on FormatException {
     throw const FormatException('SDK release notes must be valid UTF-8.');
   }
-  return exactSdkChangelogSection(markdown, sdk: sdk, version: version);
+  return exactSdkChangelogSection(
+    markdown,
+    sdk: sdk,
+    version: version,
+    reviewedCoordinates: reviewedCoordinates,
+  );
 }

@@ -1,7 +1,7 @@
 # Next tasks
 
-1. **T-009e23, C38.4.** Review the 95 remaining Dart 3.14.0 tools and compiler lines in the exact pinned section. Support reviewed lines beyond the public range cap and preserve raw truncation and unverified project applicability.
-2. **T-009e, C38.1, C38.4 and C38.5.** The first combined inspection and planning gate passed at 63312c8, including explicit missing cases. Each reviewed SDK row still has unclassified content. Exact package archive capture is available and reviewed package change classification covers three curated design sources. Reconcile applicable changes and remaining source gaps before closing C38.
+1. **T-009e24, C38.4.** Reconcile the exact Flutter 3.50.0 minor notes and the already reviewed migration guides. Verify source identity, applicable change coordinates and explicit remaining gaps in offline inspection and planning.
+2. **T-009e, C38.1, C38.4 and C38.5.** The first combined gate at 63312c8 verified explicit missing cases. Four Flutter patch rows, three Dart patch rows and the exact Dart 3.14.0 changelog now have reconciled line evidence. Flutter 3.50.0 classification, broader project applicability and the full closure gate remain open.
 3. **T-006i, C22.1.** Detect potential unused messages from an explicitly selected Dart scope and verified generated accessor references. Preserve files and report unresolved and out-of-scope usage limits.
 4. **T-011c, C52.1 and C52.2.** Preview exact local bundle installation with reviewed digests and conflict evidence. Verify local catalog and resource destinations, effective protection and zero writes. Installation and activation still require separate steps.
 5. Follow the full matrix for the current checkpoint and native regressions. All four jobs passed for the corrected Flutter localization checkpoint at 7775517.

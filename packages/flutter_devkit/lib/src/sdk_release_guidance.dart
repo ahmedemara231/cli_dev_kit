@@ -559,9 +559,15 @@ Map<String, Object?> _reviewSourceLines(
   final ranges =
       (section['unclassified_line_ranges'] as List?)?.cast<Map>() ??
       const <Map>[];
-  bool containsLine(int line) => ranges.any(
-    (range) => (range['start'] as int) <= line && line <= (range['end'] as int),
-  );
+  final reviewedBeyondLimit =
+      (section['reviewed_lines_beyond_range_limit'] as List?)?.toSet() ??
+      const <int>{};
+  bool containsLine(int line) =>
+      reviewedBeyondLimit.contains(line) ||
+      ranges.any(
+        (range) =>
+            (range['start'] as int) <= line && line <= (range['end'] as int),
+      );
   final publisherCategories = <int, String>{
     for (final record in (section['explicit_findings'] as List).cast<Map>())
       record['line'] as int: record['category'] as String,

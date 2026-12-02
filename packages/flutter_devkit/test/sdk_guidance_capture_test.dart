@@ -1283,9 +1283,17 @@ void main() {
     () {
       const version = '3.14.0';
       const revision = 'fa8c1270c374c1346931583a17c3b7f278d3822d';
-      const notes =
-          '## $version\n\n**Released on:** Unreleased\n'
-          '- **Breaking change:** A synthetic labeled change.';
+      final notes = [
+        '## $version',
+        '',
+        '**Released on:** Unreleased',
+        '- **Breaking change:** A synthetic labeled change.',
+        '',
+        for (var index = 0; index < 34; index++) ...[
+          '- Unclassified synthetic detail $index.',
+          '',
+        ],
+      ].join('\n');
       final uri = Uri.https(
         'raw.githubusercontent.com',
         '/dart-lang/sdk/$revision/CHANGELOG.md',
@@ -1332,20 +1340,24 @@ void main() {
         containsPair('released_on', '2026-11-04'),
       );
       expect(review['publisher_classified_count'], 1);
-      expect(review['unclassified_source'], {
-        'url': uri.toString(),
-        'sha256': record['sha256'],
-        'section_line': 1,
-        'line_ranges': [
-          {'start': 3, 'end': 3},
-        ],
+      final sourceReview = review['unclassified_source'] as Map;
+      expect(sourceReview['url'], uri.toString());
+      expect(sourceReview['sha256'], record['sha256']);
+      expect(sourceReview['section_line'], 1);
+      expect(sourceReview['omitted_lines'], 3);
+      expect((sourceReview['line_ranges'] as List).first, {
+        'start': 3,
+        'end': 3,
       });
+      final releaseNotes = capture.report['release_notes'] as Map;
+      final section = releaseNotes['exact_section'] as Map;
+      expect(section['reviewed_lines_beyond_range_limit'], isNull);
       expect(review['minor_line_review'], {
         'status': 'source_mismatch',
         'source': {'url': uri.toString(), 'sha256': record['sha256']},
         'findings': isEmpty,
         'structural_lines': isEmpty,
-        'remaining_unclassified_lines': 1,
+        'remaining_unclassified_lines': 35,
       });
     },
   );

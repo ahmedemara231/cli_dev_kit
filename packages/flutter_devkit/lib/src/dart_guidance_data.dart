@@ -194,6 +194,173 @@ const dartGuidanceData = <String, List<SdkGuidanceFinding>>{
       section: '3.14.0 / Libraries / dart:mirrors',
     ),
     SdkGuidanceFinding(
+      id: 'dart-54366',
+      category: 'required_compatibility',
+      summary:
+          'The analyzer now reports an error for @JS on an external constructor '
+          'or factory of a dart:js_interop extension type. Move the annotation '
+          'to the extension type declaration to rename non-object-literal constructors.',
+      source: _dart3140,
+      section: '3.14.0 / Tools / Analyzer',
+    ),
+    SdkGuidanceFinding(
+      id: 'dart-61740',
+      category: 'optional_modernization',
+      summary:
+          'The future_sync_value lint recommends Future.syncValue when a '
+          'Future.sync callback returns a synchronous value.',
+      source: _dart3140,
+      section: '3.14.0 / Tools / Linter',
+    ),
+    SdkGuidanceFinding(
+      id: 'dart-3140-cli-precompiled-cache',
+      category: 'required_compatibility',
+      summary:
+          'Precompiled dart run package commands and dart test executables now '
+          'use .dart_tool/dartdev/bin/ and recompile when source files change. '
+          'Review tooling that uses the previous .dart_tool/pub/bin/ location.',
+      source: _dart3140,
+      section: '3.14.0 / Tools / Dart CLI',
+    ),
+    SdkGuidanceFinding(
+      id: 'dart-3140-cli-platform-script',
+      category: 'required_compatibility',
+      summary:
+          'For precompiled dart run package commands and dart test, '
+          'Platform.script now identifies the Dart source file instead of the '
+          'kernel snapshot. Review callers that relied on the snapshot path.',
+      source: _dart3140,
+      section: '3.14.0 / Tools / Dart CLI',
+    ),
+    SdkGuidanceFinding(
+      id: 'dart-3140-cli-experiment-snapshots',
+      category: 'toolchain',
+      summary:
+          'dart run and dart test now use snapshots compiled with the requested '
+          'experiments, avoiding the slower run-from-source fallback.',
+      source: _dart3140,
+      section: '3.14.0 / Tools / Dart CLI',
+    ),
+    SdkGuidanceFinding(
+      id: 'dart-63240',
+      category: 'optional_modernization',
+      summary:
+          'dart migrate can prepare, preview and apply successive minor SDK '
+          'constraint upgrades for packages that already require Dart 3.0 or '
+          'later. Cleanup is optional, and dependent packages migrate in '
+          'lockstep when their constraints support the target.',
+      source: _dart3140,
+      section: '3.14.0 / Tools / Dart CLI',
+    ),
+    SdkGuidanceFinding(
+      id: 'dart-64298',
+      category: 'optional_modernization',
+      summary:
+          'dart run adds -e and --eval for inline Dart snippets. It can use the '
+          'current package configuration or resolve an on-demand package '
+          'constraint, including with --offline.',
+      source: _dart3140,
+      section: '3.14.0 / Tools / Dart CLI',
+    ),
+    SdkGuidanceFinding(
+      id: 'dart-style-1886',
+      category: 'toolchain',
+      summary:
+          'The formatter honors experiments in the surrounding '
+          'analysis_options.yaml when parsing source.',
+      source: _dart3140,
+      section: '3.14.0 / Tools / Formatter',
+    ),
+    SdkGuidanceFinding(
+      id: 'dart-style-1885',
+      category: 'toolchain',
+      summary:
+          'Fixes a formatter crash for enums with a primary constructor when '
+          'trailing commas are preserved.',
+      source: _dart3140,
+      section: '3.14.0 / Tools / Formatter',
+    ),
+    SdkGuidanceFinding(
+      id: 'dart-style-1888',
+      category: 'toolchain',
+      summary:
+          'Restores missing trailing commas on enum values with a primary '
+          'constructor. The formatter change also applies to Dart 3.13 code.',
+      source: _dart3140,
+      section: '3.14.0 / Tools / Formatter',
+    ),
+    SdkGuidanceFinding(
+      id: 'dart-3140-formatter-128-space-indentation',
+      category: 'toolchain',
+      summary: 'Fixes a formatter crash at exactly 128 spaces of indentation.',
+      source: _dart3140,
+      section: '3.14.0 / Tools / Formatter',
+    ),
+    SdkGuidanceFinding(
+      id: 'dart-pub-4569',
+      category: 'optional_modernization',
+      summary:
+          'dart pub upgrade accepts package targets with a version constraint, '
+          '@latest or @resolvable for targeted upgrades and resolution diagnostics.',
+      source: _dart3140,
+      section: '3.14.0 / Tools / Pub',
+    ),
+    SdkGuidanceFinding(
+      id: 'dart-63919',
+      category: 'optional_modernization',
+      summary:
+          'dart2js and dartdevc add a switch to disable deprecated JavaScript '
+          'interop libraries. Opting out blocks their imports and makes their '
+          'dart.library.* conditions false.',
+      source: _dart3140,
+      section: '3.14.0 / Tools / dart2js and dartdevc',
+    ),
+    SdkGuidanceFinding(
+      id: 'dart-54394',
+      category: 'required_compatibility',
+      summary:
+          'dart2wasm emits standardized WebAssembly try_table exception '
+          'handling instructions by default. Review support in Wasm targets.',
+      source: _dart3140,
+      section: '3.14.0 / Tools / dart2wasm',
+    ),
+    SdkGuidanceFinding(
+      id: 'dart-63543',
+      category: 'required_compatibility',
+      summary:
+          'dart2wasm requires native wasm:js-string built-ins and works around '
+          'WebAssembly.compileStreaming bugs in Safari 26.5 and earlier.',
+      source: _dart3140,
+      section: '3.14.0 / Tools / dart2wasm',
+    ),
+    SdkGuidanceFinding(
+      id: 'dart-64328',
+      category: 'required_compatibility',
+      summary:
+          'dart.library.isolate evaluates to false in conditional imports '
+          'compiled with dart2wasm. Review any fallback that may now be selected.',
+      source: _dart3140,
+      section: '3.14.0 / Tools / dart2wasm',
+    ),
+    SdkGuidanceFinding(
+      id: 'dart-3140-wasm-standalone-interop',
+      category: 'required_compatibility',
+      summary:
+          'dart compile wasm --standalone no longer supports dart:js_interop.',
+      source: _dart3140,
+      section: '3.14.0 / Tools / dart2wasm',
+    ),
+    SdkGuidanceFinding(
+      id: 'dart-64170',
+      category: 'required_compatibility',
+      summary:
+          'dart2wasm emits 128-bit WebAssembly SIMD instructions for Int32x4, '
+          'Float32x4, Float64x2 and their typed-data list views. Check SIMD '
+          'support in targets that run code using those types.',
+      source: _dart3140,
+      section: '3.14.0 / Tools / dart2wasm',
+    ),
+    SdkGuidanceFinding(
       id: 'dart-3140-changelog-date',
       category: 'unverified_issue',
       summary: 'The changelog at the official 3.14.0 revision labels its release date Unreleased.',
@@ -303,8 +470,82 @@ const dartMinorLineReviews = <String, SdkSourceLineReview>{
       'dart-63496': [140, 141, 142, 143, 144],
       'dart-61248': [146, 147, 148, 149],
       'dart-44489': [153, 154],
+      'dart-54366': [166, 167, 168, 169, 170],
+      'dart-61740': [176, 177, 178, 179],
+      'dart-3140-cli-precompiled-cache': [185, 186, 187, 188, 189],
+      'dart-3140-cli-platform-script': [191, 192, 193, 194],
+      'dart-3140-cli-experiment-snapshots': [196, 197, 198, 199, 200],
+      'dart-63240': [
+        202,
+        203,
+        204,
+        205,
+        206,
+        207,
+        208,
+        209,
+        210,
+        211,
+        212,
+        213,
+        214,
+        215,
+        217,
+      ],
+      'dart-64298': [219, 220, 221, 222, 223, 224],
+      'dart-style-1886': [231, 232],
+      'dart-style-1885': [234, 235],
+      'dart-style-1888': [237, 238, 239],
+      'dart-3140-formatter-128-space-indentation': [241, 242],
+      'dart-pub-4569': [250, 251, 252, 253],
+      'dart-63919': [
+        259,
+        260,
+        261,
+        262,
+        263,
+        264,
+        265,
+        269,
+        270,
+        271,
+        272,
+        273,
+        274,
+        275,
+      ],
+      'dart-54394': [279, 280],
+      'dart-63543': [281, 282, 283],
+      'dart-64328': [284, 285],
+      'dart-3140-wasm-standalone-interop': [286],
+      'dart-64170': [287, 288, 289],
       'dart-3140-changelog-date': [3],
     },
-    structuralLines: [16, 17, 37, 57, 88, 89, 156, 157, 158, 159, 160],
+    structuralLines: [
+      16,
+      17,
+      37,
+      57,
+      88,
+      89,
+      156,
+      157,
+      158,
+      159,
+      160,
+      172,
+      181,
+      226,
+      227,
+      244,
+      245,
+      246,
+      255,
+      291,
+      292,
+      293,
+      294,
+      295,
+    ],
   ),
 };

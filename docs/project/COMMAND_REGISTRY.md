@@ -178,3 +178,5 @@ Exact SDK source reviews in `upgrade releases` and `upgrade flutter` include the
 Reviewed Flutter and Dart patch rows add `patch_line_review` with the source digest, matching finding IDs, categories, line references and remaining material. Publisher classifications and the original source status remain visible.
 
 The Dart 3.14.0 row includes a `minor_line_review`. If a reviewed classification agrees with a publisher label, the report records that publisher line and leaves it outside the count of newly covered unclassified lines.
+
+For matching pinned Dart minor notes, the exact section also reports verified review coordinates omitted from the raw 32-range view. The raw omission count remains visible alongside the reviewed result.

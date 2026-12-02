@@ -12,17 +12,24 @@ const _maxUnclassifiedRanges = 32;
 /// This reader recognizes the official Dart changelog, Flutter tagged
 /// changelog, and Flutter minor release-note heading formats. It does not
 /// interpret unlabeled descriptions or determine project applicability.
+/// Callers can retain preselected review coordinates beyond the raw range cap.
 Map<String, Object?>? exactSdkChangelogSection(
   String markdown, {
   required String sdk,
   required String version,
+  Set<int> reviewedCoordinates = const {},
 }) {
   if ((sdk != 'dart' && sdk != 'flutter') ||
       !isExactSemanticVersion(version) ||
       markdown.length > _maxMarkdownLength) {
     return null;
   }
-  final report = _scanSection(markdown, version, sdk: sdk);
+  final report = _scanSection(
+    markdown,
+    version,
+    sdk: sdk,
+    reviewedCoordinates: reviewedCoordinates,
+  );
   return report['status'] == 'section_found' ? report : null;
 }
 
@@ -44,11 +51,13 @@ Map<String, Object?> _scanSection(
   String markdown,
   String version, {
   String? sdk,
+  Set<int> reviewedCoordinates = const {},
 }) {
   final package = sdk == null;
   final state = _MarkdownState(inlineComments: package);
   final findings = <Map<String, Object?>>[];
   final unclassifiedRanges = <Map<String, int>>[];
+  final reviewedLinesBeyondLimit = <int>[];
   String? releaseHeading;
   int? sectionLine;
   int? releaseLevel;
@@ -71,6 +80,9 @@ Map<String, Object?> _scanSection(
       unclassifiedRanges.add({'start': lineNumber, 'end': lineNumber});
     } else {
       unclassifiedOmitted++;
+      if (reviewedCoordinates.contains(lineNumber)) {
+        reviewedLinesBeyondLimit.add(lineNumber);
+      }
     }
   }
 
@@ -170,6 +182,8 @@ Map<String, Object?> _scanSection(
       'unclassified_line_ranges': unclassifiedRanges,
     if (unclassifiedOmitted != 0)
       'unclassified_lines_omitted': unclassifiedOmitted,
+    if (reviewedLinesBeyondLimit.isNotEmpty)
+      'reviewed_lines_beyond_range_limit': reviewedLinesBeyondLimit,
     if (truncated) 'findings_truncated': true,
     if (summariesTruncated) 'summaries_truncated': true,
   };

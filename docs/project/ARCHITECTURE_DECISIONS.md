@@ -186,6 +186,8 @@ Reviewed patch line coverage reuses the stable Flutter and Dart findings and mat
 
 Minor-release reconciliation uses the same source checks. An observed publisher-labeled line supports a finding only when the categories agree. A matched publisher anchor stays outside the subtraction of reviewed unclassified lines.
 
+For a matching pinned Dart minor changelog URL and digest, the scanner confirms selected reviewed coordinates beyond the raw range cap while reading the exact section. The raw cap and omission count are preserved, and the review counts each observed line once.
+
 Flutter breaking-change index snapshots describe publisher series and package references. Announcement evidence is bound to the exact published release. Attach these through the same verified pinned source envelope, with the index reported once and release rows referring to the matched series. A series link alone leaves individual guide bytes and exact patch applicability unresolved.
 
 ## ADR-010 — Versioned local profile bundle

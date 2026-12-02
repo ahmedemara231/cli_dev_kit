@@ -255,6 +255,52 @@ Fifth private excerpt.
     expect(result['unclassified_lines_omitted'], 3);
   });
 
+  test(
+    'preserves only requested unclassified coordinates beyond the SDK cap',
+    () {
+      final changelog = [
+        '## 3.14.1',
+        for (var i = 0; i < 32; i++) ...['- Retained unclassified line.', ''],
+        '- Unrequested omitted line.',
+        '- First requested omitted line.',
+        '```markdown',
+        '- Fenced detail.',
+        '```',
+        '- **Breaking change:** Explicitly classified detail.',
+        '  Continues the classified detail.',
+        '',
+        '- Second requested omitted line.',
+        '## 3.14.0',
+        '- Adjacent release detail.',
+      ].join('\n');
+      final publicReport = exactSdkChangelogSection(
+        changelog,
+        sdk: 'dart',
+        version: '3.14.1',
+      )!;
+      expect(publicReport['unclassified_lines_observed'], 35);
+      expect(publicReport['unclassified_line_ranges'], [
+        for (var line = 2; line <= 64; line += 2) {'start': line, 'end': line},
+      ]);
+      expect(publicReport['unclassified_lines_omitted'], 3);
+      expect(
+        publicReport,
+        isNot(contains('reviewed_lines_beyond_range_limit')),
+      );
+
+      final reviewed = exactSdkChangelogSection(
+        changelog,
+        sdk: 'dart',
+        version: '3.14.1',
+        reviewedCoordinates: {76, 74, 72, 71, 69, 67, 64, 2},
+      );
+      expect(reviewed, {
+        ...publicReport,
+        'reviewed_lines_beyond_range_limit': [67, 74],
+      });
+    },
+  );
+
   group('publisher package changelogs', () {
     test('selects an exact build heading and retains only label evidence', () {
       const markdown = '''## 1.2.4
