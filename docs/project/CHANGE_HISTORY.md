@@ -196,3 +196,4 @@
 | T-009e29 | Classify the exact Flutter 3.50.0 iOS release notes and verify separate Apple toolchain policy. |
 | T-009e30 | Classify the exact Flutter 3.50.0 Material notes and verify separate standalone design-package evidence. |
 | T-009e31 | Classify Flutter 3.50.0 Documentation notes and account for contributor credits as structural evidence. |
+| T-009e32 | Classify the first 43 Flutter 3.50.0 Tooling notes and preserve CLI option, host and workspace scope. |
