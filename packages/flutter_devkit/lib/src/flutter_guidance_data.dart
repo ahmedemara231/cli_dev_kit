@@ -404,6 +404,229 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
       section: 'Android (193939)',
     ),
     SdkGuidanceFinding(
+      id: 'flutter_3500_windows_embedder_test_maintenance',
+      category: 'unverified_issue',
+      summary:
+          'Disables flaky Windows CI tests, migrates embedder tests to FFI, '
+          'and adds ANGLE OpenGL compositor coverage at D3D11 feature level '
+          '10_0. Project impact is unverified by these test changes.',
+      source: _minor350,
+      section: 'Windows (189477, 190615, 191822, 194114)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_windows_clipboard_null_character',
+      category: 'compatibility_fix',
+      summary:
+          'Preserves clipboard text after embedded null characters by '
+          'substituting the Unicode replacement character at each null.',
+      source: _minor350,
+      section: 'Windows (188652)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_windows_pointer_capture',
+      category: 'compatibility_fix',
+      summary:
+          'Captures non-primary mouse buttons and ignores uncaptured mouse '
+          'movement during Windows drags.',
+      source: _minor350,
+      section: 'Windows (188394, 190029)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_windows_multisample_rendering',
+      category: 'compatibility_fix',
+      summary:
+          'Uses offscreen multisampling where implicit MSAA is unavailable '
+          'and resolves multisampled content directly to the swapchain in '
+          'the optimized ANGLE rendering path.',
+      source: _minor350,
+      section: 'Windows (190256, 193133)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_windows_accessibility_enabled_state',
+      category: 'compatibility_fix',
+      summary:
+          'Propagates enabled and read-only state changes through Windows '
+          'accessibility notifications.',
+      source: _minor350,
+      section: 'Windows (190507)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_desktop_flutter_gpu_setting',
+      category: 'optional_modernization',
+      summary:
+          'The Linux and Windows embedders expose a project-level opt-in '
+          'for Flutter GPU, including in release builds. Flutter GPU requires Impeller.',
+      source: _minor350,
+      section: 'Windows (190684)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_desktop_doctor_extension_diagnostics',
+      category: 'toolchain',
+      summary: 'Connects Flutter tool extension diagnostics to flutter doctor.',
+      source: _minor350,
+      section: 'Windows (191162)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_windows_opengl_es3_context',
+      category: 'native_configuration',
+      summary:
+          'The Windows ANGLE context tries OpenGL ES 3 and falls back to '
+          'OpenGL ES 2 where needed.',
+      source: _minor350,
+      section: 'Windows (191516)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_windows_popup_position_crash',
+      category: 'compatibility_fix',
+      summary: 'Fixes a null dereference while updating a Windows host popup position.',
+      source: _minor350,
+      section: 'Windows (191479)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_windows_archive_extraction_revert',
+      category: 'unverified_issue',
+      summary:
+          'The release notes record a change to native tar with PowerShell '
+          'fallback and its subsequent revert. Shipped extraction behavior '
+          'is unverified by these entries.',
+      source: _minor350,
+      section: 'Windows (192298, 193161)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_windows_opengl_es2_backing_store',
+      category: 'compatibility_fix',
+      summary:
+          'Uses unsized texture formats for backing stores when ANGLE '
+          'provides an OpenGL ES 2 context, preventing black windows on '
+          'affected graphics configurations.',
+      source: _minor350,
+      section: 'Windows (192917)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_windows_platform_timer_and_tasks',
+      category: 'compatibility_fix',
+      summary:
+          'Wakes the Windows timer thread when an earlier timer is queued '
+          'and fixes platform-thread tasks being canceled before they run.',
+      source: _minor350,
+      section: 'Windows (193181, 193412)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_windows_multiwindow_view_lifecycle',
+      category: 'compatibility_fix',
+      summary:
+          'Windows multi-window applications can remove the first view when '
+          'its window closes. The legacy single-view controller keeps its '
+          'implicit view.',
+      source: _minor350,
+      section: 'Windows (193174)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_windows_multiwindow_hot_restart',
+      category: 'toolchain',
+      summary:
+          'Adds hot restart support for Windows multi-window applications.',
+      source: _minor350,
+      section: 'Windows (193225)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_linux_internal_renderer_ownership',
+      category: 'unverified_issue',
+      summary:
+          'Splits the Linux view renderer into OpenGL and software backends '
+          'and moves ownership of compositor frames to the renderers. The '
+          'effect on applications is unverified by these refactors.',
+      source: _minor350,
+      section: 'Linux (188824, 189162)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_linux_window_geometry_signal',
+      category: 'compatibility_fix',
+      summary:
+          'Fixes a Linux null dereference in the moved-to-rect signal and '
+          'connects the handler after the window is realized.',
+      source: _minor350,
+      section: 'Linux (189152, 191773)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_linux_optional_opengl_capabilities',
+      category: 'compatibility_fix',
+      summary:
+          'Makes glBlitFramebuffer optional in the Linux OpenGL compositor '
+          'and allows a framebuffer without a depth/stencil buffer.',
+      source: _minor350,
+      section: 'Linux (189476, 192156)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_linux_input_lifecycle',
+      category: 'compatibility_fix',
+      summary:
+          'Fixes a potential touch-manager list leak and cancels active '
+          'input when Linux stops delivering events.',
+      source: _minor350,
+      section: 'Linux (190518, 192277)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_linux_accessibility_heading_text',
+      category: 'compatibility_fix',
+      summary: 'Exposes Linux accessibility heading text through AtkText.',
+      source: _minor350,
+      section: 'Linux (188005)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_linux_multisample_rendering',
+      category: 'compatibility_fix',
+      summary: 'Fixes MSAA in the Linux embedder.',
+      source: _minor350,
+      section: 'Linux (191379)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_linux_wayland_subsurface_renderer',
+      category: 'native_configuration',
+      summary:
+          'The Linux OpenGL path selects the EGL subsurface renderer on '
+          'Wayland and uses the standard OpenGL renderer elsewhere.',
+      source: _minor350,
+      section: 'Linux (191389)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_linux_subsurface_rendering_fixes',
+      category: 'compatibility_fix',
+      summary:
+          'Fixes black windows in the subsurface renderer and black tooltips '
+          'and popups on Wayland. Keeps the frame at the top as a subsurface resizes.',
+      source: _minor350,
+      section: 'Linux (191850, 192408, 192910)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_linux_opengl_frame_contexts',
+      category: 'compatibility_fix',
+      summary:
+          'Waits for rendered frames before use in another OpenGL context, '
+          'introduces synchronization fences, removes the unused EGLImage '
+          'sharing path, and keeps a context available during GTK drawing.',
+      source: _minor350,
+      section: 'Linux (192094, 192150, 192098, 192137)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_linux_view_rendering_lifecycle',
+      category: 'compatibility_fix',
+      summary:
+          'Clears empty frames, requests a frame when a view starts rendering, '
+          'and handles view destruction before rendering completes.',
+      source: _minor350,
+      section: 'Linux (192461, 192911, 193268)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_linux_flutter_tool_global_refactor',
+      category: 'unverified_issue',
+      summary:
+          'Moves build targets, tester devices, application packages and '
+          'tool utilities away from global state. Project impact is unverified.',
+      source: _minor350,
+      section: 'Linux (193647)',
+    ),
+    SdkGuidanceFinding(
       id: 'flutter_3500_soft_hyphen_rendering',
       category: 'required_compatibility',
       summary:
@@ -583,6 +806,31 @@ const flutterMinorLineReviews = <String, SdkSourceLineReview>{
       'flutter_3500_android_vulkan_driver_guard': [446],
       'flutter_3500_android_gradle_add_to_app_variant_api': [449, 452],
       'flutter_3500_android_display_list_antialias': [450],
+      'flutter_3500_windows_embedder_test_maintenance': [457, 463, 467, 477],
+      'flutter_3500_windows_clipboard_null_character': [458],
+      'flutter_3500_windows_pointer_capture': [459, 460],
+      'flutter_3500_windows_multisample_rendering': [461, 475],
+      'flutter_3500_windows_accessibility_enabled_state': [462],
+      'flutter_3500_desktop_flutter_gpu_setting': [464],
+      'flutter_3500_desktop_doctor_extension_diagnostics': [465],
+      'flutter_3500_windows_opengl_es3_context': [466],
+      'flutter_3500_windows_popup_position_crash': [468],
+      'flutter_3500_windows_archive_extraction_revert': [469, 471],
+      'flutter_3500_windows_opengl_es2_backing_store': [470],
+      'flutter_3500_windows_platform_timer_and_tasks': [472, 476],
+      'flutter_3500_windows_multiwindow_view_lifecycle': [473],
+      'flutter_3500_windows_multiwindow_hot_restart': [474],
+      'flutter_3500_linux_internal_renderer_ownership': [481, 486],
+      'flutter_3500_linux_window_geometry_signal': [482, 490],
+      'flutter_3500_linux_optional_opengl_capabilities': [483, 496],
+      'flutter_3500_linux_input_lifecycle': [484, 495],
+      'flutter_3500_linux_accessibility_heading_text': [485],
+      'flutter_3500_linux_multisample_rendering': [487],
+      'flutter_3500_linux_wayland_subsurface_renderer': [488],
+      'flutter_3500_linux_subsurface_rendering_fixes': [489, 497, 499],
+      'flutter_3500_linux_opengl_frame_contexts': [491, 492, 493, 494],
+      'flutter_3500_linux_view_rendering_lifecycle': [498, 500, 501],
+      'flutter_3500_linux_flutter_tool_global_refactor': [502],
       'flutter_3500_soft_hyphen_rendering': [302],
       'flutter_3500_web_safe_area': [209],
     },
