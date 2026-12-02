@@ -578,7 +578,11 @@ Map<String, Object?> _report(
   required List<int>? metadataBytes,
 }) {
   final digest = sha256.convert(notes).toString();
-  final review = sdk == 'dart' ? dartMinorLineReviews[version] : null;
+  final review = switch (sdk) {
+    'dart' => dartMinorLineReviews[version],
+    'flutter' => flutterMinorLineReviews[version],
+    _ => null,
+  };
   final reviewedCoordinates =
       review != null &&
           review.source.sha256 == digest &&

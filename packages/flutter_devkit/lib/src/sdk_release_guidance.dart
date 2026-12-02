@@ -131,6 +131,7 @@ Map<String, Object?> sdkReleaseGuidance(
         findings ?? const [],
         supplement: supplement,
         patchReview: flutterPatchLineReviews[release.version],
+        minorReview: flutterMinorLineReviews[release.version],
       ),
       'findings': [
         if (findings != null)

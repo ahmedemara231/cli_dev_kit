@@ -1174,6 +1174,69 @@ void main() {
     },
   );
 
+  test('Flutter minor line review requires the reviewed release-note digest', () {
+    const version = '3.50.0';
+    const releases = [
+      (
+        version: version,
+        rangeRole: 'target',
+        bundledDart: {'3.14.0'},
+        revisions: <String>{},
+      ),
+    ];
+    Map review(Map report) =>
+        (report['flutter'] as List).single['source_review'] as Map;
+
+    final uncaptured = sdkReleaseGuidance(releases);
+    expect(review(uncaptured)['minor_line_review'], {
+      'status': 'source_unavailable',
+      'findings': isEmpty,
+      'structural_lines': isEmpty,
+    });
+
+    final uri = SdkGuidanceCapture.initialSource('flutter', version);
+    expect(
+      uri.toString(),
+      'https://docs.flutter.dev/release/release-notes/release-notes-3.50.0.md',
+    );
+    final notes = source(
+      uri,
+      [
+        '# Flutter $version release notes',
+        ...List.filled(770, ''),
+        '* Synthetic update in [192947](https://github.com/flutter/flutter/pull/192947).',
+        '',
+        '* Another synthetic release detail.',
+      ].join('\n'),
+    );
+    write(document('flutter', version, notes));
+    final capture = SdkGuidanceCapture.load(project, 'guidance.json');
+    final report = sdkReleaseGuidance(releases, captures: [capture]);
+    final capturedReview = review(report);
+    expect(capturedReview['capture_status'], 'version_section_available');
+    expect(capturedReview['exact_section_origin'], 'primary');
+    expect(capturedReview['unclassified_source'], {
+      'url': uri.toString(),
+      'sha256': notes['sha256'],
+      'section_line': 1,
+      'line_ranges': [
+        {'start': 772, 'end': 772},
+        {'start': 774, 'end': 774},
+      ],
+    });
+    expect(capturedReview['minor_line_review'], {
+      'status': 'source_mismatch',
+      'source': {'url': uri.toString(), 'sha256': notes['sha256']},
+      'findings': isEmpty,
+      'structural_lines': isEmpty,
+      'remaining_unclassified_lines': 2,
+    });
+    expect(
+      report['flutter_migration_range'],
+      uncaptured['flutter_migration_range'],
+    );
+  });
+
   test('reports reviewed package gaps only for a relevant transition', () {
     Map range(String role) =>
         sdkReleaseGuidance([

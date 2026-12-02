@@ -28,6 +28,11 @@ const _release350 = SdkGuidanceSource(
   retrievedOn: _retrievedOn,
   sha256: '844927e2c8ce448e42fd09a47d4d1c2174ec3236b35af6dcb394caa3d9183a17',
 );
+const _release350Markdown = SdkGuidanceSource(
+  url: 'https://docs.flutter.dev/release/release-notes/release-notes-3.50.0.md',
+  retrievedOn: '2026-12-02',
+  sha256: 'f22704442121e7c6a45ad64cefbdfa5e7e6521a3e5e7c1bc0430a7eef06a5f67',
+);
 const _designLibraries = SdkGuidanceSource(
   url: '$_breakingChanges/material-ui-and-cupertino-ui.md',
   retrievedOn: _retrievedOn,
@@ -329,5 +334,23 @@ const flutterPatchLineReviews = <String, SdkSourceLineReview>{
       'flutter_3501_macos_test_external_volume': [44],
     },
     structuralLines: [],
+  ),
+};
+
+/// Release-note lines that directly support findings reviewed for Flutter 3.50.0.
+const flutterMinorLineReviews = <String, SdkSourceLineReview>{
+  '3.50.0': (
+    source: _release350Markdown,
+    headingLine: 1,
+    findings: {
+      'flutter_3500_design_libraries_deprecation': [303],
+      'flutter_3500_standalone_create_templates': [772],
+      'flutter_3500_android_release_engine_flags': [422, 439, 800],
+      'flutter_3500_android_entrypoint_verification': [435],
+      'flutter_3500_android_gradle_plugin_minimum': [442],
+      'flutter_3500_soft_hyphen_rendering': [302],
+      'flutter_3500_web_safe_area': [209],
+    },
+    structuralLines: [3, 7, 1296],
   ),
 };
