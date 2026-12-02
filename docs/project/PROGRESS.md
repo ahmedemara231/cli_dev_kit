@@ -12,9 +12,9 @@ Capability completion is **1/88 (1.14%)**. T-001na verified reviewed configurati
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 381 |
-| Implemented | 158 (41.47%) |
-| Verified | 158 (41.47%) |
+| Identified | 382 |
+| Implemented | 159 (41.62%) |
+| Verified | 159 (41.62%) |
 | Implemented, verification outstanding | 0 |
 | Partially implemented | 8 |
 | Remaining | 223 |
@@ -23,7 +23,7 @@ Capability completion is **1/88 (1.14%)**. T-001na verified reviewed configurati
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 173 actionable slices. Of these, 163 are completed within their documented scope and 10 are unfinished at varying dependency readiness. There are no recorded blocked actionable slices at this checkpoint. The count excludes 11 parent workstreams requiring further decomposition and two already decomposed parent rows (T-001n and T-001nc). The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 174 actionable slices. Of these, 164 are completed within their documented scope and 10 are unfinished at varying dependency readiness. There are no recorded blocked actionable slices at this checkpoint. The count excludes 11 parent workstreams requiring further decomposition and two already decomposed parent rows (T-001n and T-001nc). The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -348,3 +348,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-009e7.** The five reviewed Flutter releases use Visual Studio major 16 or later, either accepted desktop C++ workload and both required components. The exact captures include Flutter's CMake generator selection and Windows SDK detection. Offline plans attach matching policy only for a detected Windows project, with installed tools and native builds pending.
 
 **T-009e8.** The five exact Flutter stock Linux app templates declare CMake 3.13, C++14 and the GTK3 pkg-config module. Offline plans attach matching source and distinguish present, absent and unavailable Linux CMake declarations. Custom project requirements, the installed toolchain and native builds remain pending.
+
+**T-006h.** Configured ARB duplicate-value inspection reports exact decoded matches as advisory key groups by catalog. It omits message values and blank placeholders, preserves the original files and marks ambiguous or incomplete catalogs as partial. Existing duplicate-key behavior is preserved.

@@ -171,3 +171,4 @@
 | T-006g | Verify real configured Flutter localization generation, English and Arabic formatting, bidirectional widgets and byte-exact ARB preservation. |
 | T-009e7 | Replay exact Flutter Visual Studio policy and attach matching source to scoped Windows targets. |
 | T-009e8 | Replay the exact Flutter Linux app template build declarations and report Linux CMake file presence. |
+| T-006h | Report exact duplicate Flutter ARB values as key-only groups within each catalog. |

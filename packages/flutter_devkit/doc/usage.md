@@ -242,6 +242,12 @@ defaults. Reports include read or inventory gaps. Duplicate results identify
 repeated decoded keys and count nested duplicates. Both commands preserve
 translation and source files.
 
+Add `--include-values` to `devkit l10n duplicates` to see groups of keys
+with exactly equal decoded message values within each catalog. Results omit
+message values, metadata and blank strings. The groups are advisory.
+Ambiguous and invalid catalogs report partial value coverage and preserve
+their existing key diagnostics.
+
 Use `devkit l10n validate` to check the supported strict Flutter ARB message
 syntax and source-to-target placeholder compatibility. Unsupported forms and
 incomplete catalog evidence require review. This command does not invoke

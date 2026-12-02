@@ -27,16 +27,21 @@ final class LocalizationService {
       _inspectConfigured(_ConfiguredCheck.missing);
 
   /// Reports repeated decoded JSON keys in configured Flutter ARB catalogs.
-  Future<Map<String, Object?>> duplicates() =>
-      _inspectConfigured(_ConfiguredCheck.duplicates);
+  /// Optionally groups keys with exactly equal, nonblank message values.
+  Future<Map<String, Object?>> duplicates({bool includeValues = false}) =>
+      _inspectConfigured(
+        _ConfiguredCheck.duplicates,
+        includeValues: includeValues,
+      );
 
   /// Validates supported message syntax and source placeholder compatibility.
   Future<Map<String, Object?>> validate() =>
       _inspectConfigured(_ConfiguredCheck.validate);
 
   Future<Map<String, Object?>> _inspectConfigured(
-    _ConfiguredCheck check,
-  ) async {
+    _ConfiguredCheck check, {
+    bool includeValues = false,
+  }) async {
     final inventory = await _discover();
     if (inventory == null) {
       return {
@@ -46,6 +51,7 @@ final class LocalizationService {
         'gaps': const [
           {'kind': 'flutter_arb_configuration_not_detected'},
         ],
+        if (includeValues) 'duplicate_values': const {'status': 'partial'},
       };
     }
 
@@ -56,7 +62,11 @@ final class LocalizationService {
     final relaxed = validates && _boolOption(inventory.options, 'relax-syntax');
     final gaps = inventory.gaps;
     if (relaxed) gaps.add({'kind': 'relaxed_icu_syntax_unverified'});
-    final source = _inspectCatalog(inventory.source, duplicates: duplicates);
+    final source = _inspectCatalog(
+      inventory.source,
+      duplicates: duplicates,
+      includeValues: includeValues,
+    );
     if (!duplicates && source.catalog?.messages.isEmpty == true) {
       source.report['status'] = 'failed';
       source.report['reason'] = 'source_has_no_messages';
@@ -75,7 +85,11 @@ final class LocalizationService {
         : null;
     final targets = <Map<String, Object?>>[];
     for (final path in inventory.targets) {
-      final target = _inspectCatalog(path, duplicates: duplicates);
+      final target = _inspectCatalog(
+        path,
+        duplicates: duplicates,
+        includeValues: includeValues,
+      );
       if (target.catalog case final catalog? when !duplicates) {
         if (sourceMessages == null) {
           target.report['status'] = 'review_required';
@@ -122,6 +136,18 @@ final class LocalizationService {
       'source': source.report,
       'targets': targets,
       'gaps': gaps,
+      if (includeValues)
+        'duplicate_values': {
+          'status':
+              gaps.isEmpty &&
+                  reports.every(
+                    (row) =>
+                        (row['duplicate_values'] as Map)['status'] ==
+                        'complete',
+                  )
+              ? 'complete'
+              : 'partial',
+        },
       if (validates)
         'message_validation': {
           'status': relaxed ? 'configuration_unsupported' : 'static_subset',
@@ -457,6 +483,7 @@ final class LocalizationService {
   _CatalogInspection _inspectCatalog(
     String relative, {
     required bool duplicates,
+    required bool includeValues,
   }) {
     _CatalogInspection unavailable(String reason, [String? message]) => (
       catalog: null,
@@ -465,6 +492,8 @@ final class LocalizationService {
         'status': 'failed',
         'reason': reason,
         if (message != null) 'message': message,
+        if (includeValues)
+          'duplicate_values': _unavailableDuplicateValues(reason),
       },
     );
 
@@ -475,6 +504,9 @@ final class LocalizationService {
         maxBytes: _maxCatalogBytes,
       );
       if (document.duplicateEntries != 0) {
+        final properties = duplicates
+            ? _topLevelKeyCounts(document.text)
+            : const <String, int>{};
         return (
           catalog: null,
           report: {
@@ -482,7 +514,13 @@ final class LocalizationService {
             'status': 'failed',
             'reason': 'duplicate_json_keys',
             'duplicate_entries': document.duplicateEntries,
-            if (duplicates) ..._reportDuplicateKeys(document),
+            if (duplicates) ..._reportDuplicateKeys(document, properties),
+            if (includeValues)
+              'duplicate_values': _duplicateValuesWithRepeatedKeys(
+                relative,
+                document,
+                properties,
+              ),
           },
         );
       }
@@ -496,6 +534,8 @@ final class LocalizationService {
           'message_count': catalog.messages.length,
           if (duplicates) 'duplicate_entries': 0,
           if (duplicates) 'duplicate_keys': const [],
+          if (includeValues)
+            'duplicate_values': _reportDuplicateValues(catalog),
         },
       );
     } on FormatException catch (error) {
@@ -608,8 +648,10 @@ final class LocalizationService {
     }
   }
 
-  static Map<String, Object?> _reportDuplicateKeys(_CatalogDocument document) {
-    final properties = _topLevelKeyCounts(document.text);
+  static Map<String, Object?> _reportDuplicateKeys(
+    _CatalogDocument document,
+    Map<String, int> properties,
+  ) {
     final repeated =
         properties.keys.where((key) => properties[key]! > 1).toList()..sort();
     var topLevelDuplicateEntries = 0;
@@ -634,6 +676,61 @@ final class LocalizationService {
           document.duplicateEntries - topLevelDuplicateEntries,
       if (repeated.length > keys.length)
         'keys_omitted': repeated.length - keys.length,
+    };
+  }
+
+  static Map<String, Object?> _unavailableDuplicateValues(String reason) => {
+    'status': 'partial',
+    'reason': reason,
+  };
+
+  static Map<String, Object?> _duplicateValuesWithRepeatedKeys(
+    String relative,
+    _CatalogDocument document,
+    Map<String, int> properties,
+  ) {
+    if (properties.entries.any(
+      (entry) => entry.value > 1 && !entry.key.startsWith('@'),
+    )) {
+      return _unavailableDuplicateValues('duplicate_message_keys');
+    }
+    try {
+      return _reportDuplicateValues(_parse(relative, document.data));
+    } on FormatException {
+      // Retain the duplicate-key findings even if metadata validation fails.
+      return _unavailableDuplicateValues('invalid_catalog');
+    }
+  }
+
+  static Map<String, Object?> _reportDuplicateValues(_Catalog catalog) {
+    final byValue = <String, List<String>>{};
+    for (final entry in catalog.messages.entries) {
+      if (entry.value.trim().isEmpty) continue;
+      byValue.putIfAbsent(entry.value, () => []).add(entry.key);
+    }
+    final duplicates = [
+      for (final keys in byValue.values)
+        if (keys.length > 1) keys..sort(),
+    ]..sort((left, right) => left.first.compareTo(right.first));
+    final groups = <Map<String, Object?>>[];
+    var remainingKeys = _maxReportedKeys;
+    for (final group in duplicates) {
+      if (remainingKeys < 2) break;
+      final keys = _reportedKeys(group).take(remainingKeys).toList();
+      if (keys.length < 2) continue;
+      remainingKeys -= keys.length;
+      groups.add({
+        'keys': keys,
+        if (group.length > keys.length)
+          'keys_omitted': group.length - keys.length,
+      });
+    }
+    return {
+      'status': 'complete',
+      'group_count': duplicates.length,
+      'groups': groups,
+      if (duplicates.length > groups.length)
+        'groups_omitted': duplicates.length - groups.length,
     };
   }
 

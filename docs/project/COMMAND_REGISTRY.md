@@ -140,6 +140,7 @@ Requested commands and flags absent from the current supported grammar remain tr
 | C02.12 | profile create ID VERSION OUTPUT [--dry-run] | profile creation and catalog round-trip in profiles_test.dart |
 | C02.13 | profile export ID VERSION OUTPUT [--dry-run] | exact export and separate-project import in profiles_test.dart |
 | C22.3–C22.5 | l10n missing, l10n duplicates | Configured Flutter ARB discovery and key checks in localization_test.dart |
+| C22.9 | l10n duplicates --include-values | Bounded advisory key groups for exact decoded values in each catalog. See localization_test.dart. |
 
 The guidance source selector also supports `flutter-breaking-index 2026-11-30` and `flutter-migration 3.50.0`. Attach the pinned captures to the same read-only range with `--guidance`.
 

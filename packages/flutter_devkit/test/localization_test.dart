@@ -342,6 +342,181 @@ void main() {
     },
   );
 
+  test('reports exact decoded duplicate values only when requested', () async {
+    final configuration = write('l10n.yaml', 'arb-dir: strings\n');
+    final source = write('strings/app_en.arb', r'''{
+  "@@locale": "en",
+  "omega": "Private\u0020first",
+  "copyC": "Private\/second",
+  "copyA": "Private/second",
+  "alpha": "Private first",
+  "copyB": "Private/second",
+  "sameAcrossLocales": "Private shared between locales",
+  "caseDiffers": "private first",
+  "paddedDiffers": "Private first ",
+  "emptyA": "",
+  "emptyB": "",
+  "blankA": " \n\t",
+  "blankB": " \n\t",
+  "enMessage": "en",
+  "@alpha": {"description": "Private shared between locales"},
+  "@omega": {"description": "Private shared between locales"}
+}''');
+    final target = write(
+      'strings/app_fr.arb',
+      jsonEncode({
+        '@@locale': 'fr',
+        'copyA': 'Private target phrase',
+        'copyB': 'Private target phrase',
+        'sameAcrossLocales': 'Private shared between locales',
+        'alpha': 'Private first',
+      }),
+    );
+    final before = {
+      for (final file in [configuration, source, target])
+        file: file.readAsBytesSync(),
+    };
+
+    final defaults = await runL10n(['duplicates'], 0);
+    final defaultData = defaults['data'] as Map;
+    expect(defaultData, isNot(contains('duplicate_values')));
+    expect(defaultData['source'], isNot(contains('duplicate_values')));
+
+    final result = await runL10n(['duplicates', '--include-values'], 0);
+    final data = result['data'] as Map;
+    expect(data['status'], 'passed');
+    expect(data['duplicate_values'], {'status': 'complete'});
+    expect((data['source'] as Map)['duplicate_values'], {
+      'status': 'complete',
+      'group_count': 2,
+      'groups': [
+        {
+          'keys': ['alpha', 'omega'],
+        },
+        {
+          'keys': ['copyA', 'copyB', 'copyC'],
+        },
+      ],
+    });
+    expect(((data['targets'] as List).single as Map)['duplicate_values'], {
+      'status': 'complete',
+      'group_count': 1,
+      'groups': [
+        {
+          'keys': ['copyA', 'copyB'],
+        },
+      ],
+    });
+    expect(jsonEncode(data).toLowerCase(), isNot(contains('private')));
+    for (final entry in before.entries) {
+      expect(entry.key.readAsBytesSync(), entry.value);
+    }
+  });
+
+  test('keeps value coverage partial for ambiguous and invalid ARBs', () async {
+    write('l10n.yaml', '');
+    write('lib/l10n/app_en.arb', r'''{
+  "repeat": "Private first", "\u0072epeat": "Private second",
+  "goodOne": "Private repeat", "goodTwo": "Private repeat"
+}''');
+    write('lib/l10n/app_ar.arb', '{"broken":"Private malformed",}');
+    catalog('lib/l10n/app_es.arb', {
+      'broken': ['Private nonstring'],
+    });
+    write('lib/l10n/app_fr.arb', '''{
+  "one": "Private target", "two": "Private target",
+  "@one": {"example": "Private metadata", "example": "Private metadata"}
+}''');
+
+    final data = await localization.duplicates(includeValues: true);
+    expect(data['status'], 'failed');
+    expect(data['duplicate_values'], {'status': 'partial'});
+    expect(
+      data['source'],
+      containsPair('duplicate_keys', [
+        {'key': 'repeat', 'occurrences': 2},
+      ]),
+    );
+    expect(
+      data['source'],
+      containsPair('duplicate_values', {
+        'status': 'partial',
+        'reason': 'duplicate_message_keys',
+      }),
+    );
+    final [invalidJson, invalidType, metadataOnly] = targets(data);
+    for (final invalid in [invalidJson, invalidType]) {
+      expect(invalid['duplicate_values'], {
+        'status': 'partial',
+        'reason': 'invalid_catalog',
+      });
+    }
+    expect(metadataOnly, containsPair('nested_duplicate_entries', 1));
+    expect(metadataOnly['duplicate_values'], {
+      'status': 'complete',
+      'group_count': 1,
+      'groups': [
+        {
+          'keys': ['one', 'two'],
+        },
+      ],
+    });
+    expect(jsonEncode(data), isNot(contains('Private')));
+  });
+
+  test('reports incomplete catalog discovery for duplicate values', () async {
+    final unconfigured = await localization.duplicates(includeValues: true);
+    expect(unconfigured['status'], 'review_required');
+    expect(unconfigured['duplicate_values'], {'status': 'partial'});
+
+    write('l10n.yaml', '');
+    final missing = await localization.duplicates(includeValues: true);
+    expect(missing['status'], 'failed');
+    expect(missing['duplicate_values'], {'status': 'partial'});
+    expect(missing['gaps'], [
+      {'kind': 'catalog_directory_unavailable', 'path': 'lib/l10n'},
+    ]);
+    expect(
+      missing['source'],
+      containsPair('duplicate_values', {
+        'status': 'partial',
+        'reason': 'invalid_catalog',
+      }),
+    );
+  });
+
+  test(
+    'bounds duplicate value group evidence while retaining counts',
+    () async {
+      write('l10n.yaml', '');
+      catalog('lib/l10n/app_en.arb', {
+        for (var index = 0; index < 130; index++)
+          'key${index.toString().padLeft(3, '0')}': 'Private first',
+        'x' * 257: 'Private first',
+        'zFirst': 'Private second',
+        'zSecond': 'Private second',
+      });
+
+      final data = await localization.duplicates(includeValues: true);
+      final source = data['source'] as Map;
+      expect(source['duplicate_values'], {
+        'status': 'complete',
+        'group_count': 2,
+        'groups': [
+          {
+            'keys': [
+              for (var index = 0; index < 128; index++)
+                'key${index.toString().padLeft(3, '0')}',
+            ],
+            'keys_omitted': 3,
+          },
+        ],
+        'groups_omitted': 1,
+      });
+      expect(jsonEncode(data), isNot(contains('Private')));
+    },
+  );
+
   test('uses Flutter defaults only with configuration evidence', () async {
     catalog('lib/l10n/app_en.arb', {'title': 'Title'});
     final unconfigured = await runL10n(['missing'], 4);
@@ -392,6 +567,11 @@ void main() {
         {'kind': 'linked_catalog_skipped', 'path': 'messages/app_fr.arb'},
       ]);
       expect(jsonEncode(data), isNot(contains('untrusted target value')));
+
+      final values = await localization.duplicates(includeValues: true);
+      expect(values['status'], 'review_required');
+      expect(values['duplicate_values'], {'status': 'partial'});
+      expect(values['targets'], isEmpty);
     },
     skip: Platform.isWindows
         ? 'Windows link creation needs a developer-mode or privileged runner.'
