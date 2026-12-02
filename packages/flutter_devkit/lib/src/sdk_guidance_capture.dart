@@ -10,6 +10,7 @@ import 'dart_release_inventory.dart';
 import 'flutter_archive_download.dart';
 import 'flutter_guidance_data.dart';
 import 'flutter_migration_guidance.dart';
+import 'linux_desktop_release_guidance.dart';
 import 'package_release_guidance.dart';
 import 'project.dart';
 import 'sdk_changelog_sections.dart';
@@ -294,6 +295,22 @@ _PinnedGuidance? _pinnedGuidance(String sdk, String version) {
     return (
       recordKey: 'native_policy',
       name: 'Flutter Windows Visual Studio toolchain source',
+      uri: policy.uri,
+      revision: policy.revision,
+      sha256: policy.sha256,
+      report: (_) => policy.report(),
+    );
+  }
+  if (sdk == 'flutter-linux-desktop') {
+    final policy = LinuxDesktopReleaseGuidance.forVersion(version);
+    if (policy == null) {
+      throw const FormatException(
+        'Reviewed Linux desktop guidance is unavailable for that Flutter release.',
+      );
+    }
+    return (
+      recordKey: 'native_policy',
+      name: 'Flutter Linux desktop application template',
       uri: policy.uri,
       revision: policy.revision,
       sha256: policy.sha256,

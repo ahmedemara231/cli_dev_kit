@@ -6,6 +6,7 @@ import 'dart_guidance_data.dart';
 import 'dart_release_inventory.dart';
 import 'flutter_guidance_data.dart';
 import 'flutter_migration_guidance.dart';
+import 'linux_desktop_release_guidance.dart';
 import 'package_release_guidance.dart';
 import 'sdk_guidance_capture.dart';
 import 'visual_studio_release_guidance.dart';
@@ -38,6 +39,7 @@ Map<String, Object?> sdkReleaseGuidance(
   final xcode = <Map<String, Object?>>[];
   final cocoaPods = <Map<String, Object?>>[];
   final visualStudio = <Map<String, Object?>>[];
+  final linuxDesktop = <Map<String, Object?>>[];
   final missingFlutter = <String>[];
   final unreviewedDart = <String>{};
   final crossesDesignPackageTransition = releases.any(
@@ -96,6 +98,14 @@ Map<String, Object?> sdkReleaseGuidance(
         sources,
         'flutter-visual-studio',
         VisualStudioReleaseGuidance.forVersion(release.version)?.revision,
+      ),
+    );
+    linuxDesktop.add(
+      _nativeToolchainRelease(
+        release,
+        sources,
+        'flutter-linux-desktop',
+        LinuxDesktopReleaseGuidance.forVersion(release.version)?.revision,
       ),
     );
     flutter.add({
@@ -263,6 +273,18 @@ Map<String, Object?> sdkReleaseGuidance(
       'limitations': [
         'Covers the reviewed Visual Studio selection policy and Windows SDK detection.',
         'Installed toolchains, effective generators and native builds require separate verification.',
+      ],
+    },
+    'linux_desktop_toolchain_range': {
+      'status': linuxDesktop.every((row) => row['status'] == 'captured')
+          ? 'sources_available'
+          : 'incomplete',
+      'scope': ['cmake', 'cxx', 'gtk'],
+      'platforms': ['linux'],
+      'releases': linuxDesktop,
+      'limitations': [
+        'Covers reviewed requirements in the stock Linux desktop application template.',
+        'Installed tools, project-specific native dependencies and builds require separate verification.',
       ],
     },
     'package_range': {

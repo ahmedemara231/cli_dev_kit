@@ -7,6 +7,7 @@ import 'package:flutter_devkit/src/cli.dart';
 import 'package:flutter_devkit/src/cocoapods_release_guidance.dart';
 import 'package:flutter_devkit/src/dart_release_inventory.dart';
 import 'package:flutter_devkit/src/flutter_migration_guidance.dart';
+import 'package:flutter_devkit/src/linux_desktop_release_guidance.dart';
 import 'package:flutter_devkit/src/maintenance.dart';
 import 'package:flutter_devkit/src/package_release_guidance.dart';
 import 'package:flutter_devkit/src/project.dart';
@@ -35,9 +36,15 @@ Uri _appleToolchainSource(String sdk, String revision) => Uri.https(
       '${_appleToolchainSources[sdk]}',
 );
 
-Uri _visualStudioSource(String revision) => Uri.https(
+const _desktopToolchainSources = {
+  'flutter-visual-studio': 'lib/src/windows/visual_studio.dart',
+  'flutter-linux-desktop': 'templates/app/linux.tmpl/CMakeLists.txt.tmpl',
+};
+
+Uri _desktopToolchainSource(String sdk, String revision) => Uri.https(
   'raw.githubusercontent.com',
-  '/flutter/flutter/$revision/packages/flutter_tools/lib/src/windows/visual_studio.dart',
+  '/flutter/flutter/$revision/packages/flutter_tools/'
+      '${_desktopToolchainSources[sdk]}',
 );
 
 void main() {
@@ -392,7 +399,7 @@ void main() {
         entry.key.startsWith('3.47.') ? digest347 : digest350,
         reason: entry.key,
       );
-      final uri = _visualStudioSource(entry.value);
+      final uri = _desktopToolchainSource(sdk, entry.value);
       expect(policy.uri, uri, reason: entry.key);
       expect(SdkGuidanceCapture.initialSource(sdk, entry.key), uri);
       final report = policy.report();
@@ -428,89 +435,132 @@ void main() {
     );
   });
 
-  test(
-    'Visual Studio guidance CLI previews offline and never acquires',
-    () async {
-      Future<(int, Map<String, dynamic>)> run(bool dryRun) async {
-        final output = StringBuffer();
-        final code = await DevKitCli(stdout: output, stderr: StringBuffer())
-            .run([
-              '--project',
-              root.path,
-              '--json',
-              '--offline',
-              'upgrade',
-              'fetch-guidance',
-              'flutter-visual-studio',
-              '3.50.1',
-              'guidance.json',
-              if (dryRun) '--dry-run',
-            ]);
-        return (code, jsonDecode(output.toString()) as Map<String, dynamic>);
-      }
+  test('Linux desktop policy comes from five exact stock app templates', () {
+    const sdk = 'flutter-linux-desktop';
+    const digest347 =
+        'ea80f743a28319b4e2b1085f07fedc696bf47398239a6707d6f1ba8aed8d2309';
+    const digest350 =
+        'fcb080b97e29179ba6b5a2149bad4e0fb1e7a4a618372597e69290683a8d1a71';
+    for (final entry in _nativeToolchainRevisions.entries) {
+      final policy = LinuxDesktopReleaseGuidance.forVersion(entry.key)!;
+      final uri = _desktopToolchainSource(sdk, entry.value);
+      expect(policy.version, entry.key);
+      expect(policy.revision, entry.value, reason: entry.key);
+      expect(policy.uri, uri);
+      expect(SdkGuidanceCapture.initialSource(sdk, entry.key), uri);
+      expect(
+        policy.sha256,
+        entry.key.startsWith('3.47.') ? digest347 : digest350,
+        reason: entry.key,
+      );
+      final report = policy.report();
+      expect(report, containsPair('platforms', ['linux']));
+      expect(report, containsPair('flutter_version', entry.key));
+      expect(report, containsPair('classification', 'toolchain'));
+      expect(report, containsPair('runtime_status', 'pending'));
+      expect(report, containsPair('scope', 'stock_app_template'));
+      expect(report['checks'], [
+        {'id': 'cmake', 'minimum_version': '3.13'},
+        {'id': 'cxx', 'standard': 14},
+        {'id': 'gtk', 'pkg_config_module': 'gtk+-3.0'},
+      ]);
+    }
+    expect(LinuxDesktopReleaseGuidance.forVersion('3.50.2'), isNull);
+    expect(
+      () => SdkGuidanceCapture.initialSource(sdk, '3.50.2'),
+      throwsFormatException,
+    );
+  });
 
-      await HttpOverrides.runZoned(() async {
-        final (code, preview) = await run(true);
-        expect(code, 0);
+  test('desktop guidance CLI previews offline and never acquires', () async {
+    Future<(int, Map<String, dynamic>)> run(String sdk, bool dryRun) async {
+      final output = StringBuffer();
+      final code = await DevKitCli(stdout: output, stderr: StringBuffer()).run([
+        '--project',
+        root.path,
+        '--json',
+        '--offline',
+        'upgrade',
+        'fetch-guidance',
+        sdk,
+        '3.50.1',
+        'guidance.json',
+        if (dryRun) '--dry-run',
+      ]);
+      return (code, jsonDecode(output.toString()) as Map<String, dynamic>);
+    }
+
+    await HttpOverrides.runZoned(() async {
+      for (final sdk in _desktopToolchainSources.keys) {
+        final (code, preview) = await run(sdk, true);
+        expect(code, 0, reason: sdk);
         expect(preview['data'], {
-          'sdk': 'flutter-visual-studio',
+          'sdk': sdk,
           'version': '3.50.1',
-          'official_url': _visualStudioSource(
+          'official_url': _desktopToolchainSource(
+            sdk,
             _nativeToolchainRevisions['3.50.1']!,
           ).toString(),
           'dry_run': true,
           'files': ['guidance.json'],
         });
-        final (refusedCode, refused) = await run(false);
-        expect(refusedCode, 5);
+        final (refusedCode, refused) = await run(sdk, false);
+        expect(refusedCode, 5, reason: sdk);
         expect(refused['status'], 'unavailable');
-      }, createHttpClient: (_) => throw StateError('Unexpected HTTP client'));
-      expect(root.listSync(), isEmpty);
-    },
-  );
+      }
+    }, createHttpClient: (_) => throw StateError('Unexpected HTTP client'));
+    expect(root.listSync(), isEmpty);
+  });
 
   test(
-    'Visual Studio replay refuses missing, repinned, and altered evidence',
+    'desktop guidance replay refuses missing, repinned, and altered evidence',
     () {
-      const sdk = 'flutter-visual-studio';
       const version = '3.50.1';
-      final record = document(sdk, version, {})..remove('release_notes');
       SdkGuidanceCapture load() =>
           SdkGuidanceCapture.load(project, 'guidance.json');
-      write(record);
-      expect(load, throwsFormatException);
+      for (final sdk in _desktopToolchainSources.keys) {
+        final record = document(sdk, version, {})..remove('release_notes');
+        write(record);
+        expect(load, throwsFormatException, reason: sdk);
 
-      final differentRevision = _visualStudioSource(
-        _nativeToolchainRevisions['3.50.0']!,
-      );
-      write({
-        ...record,
-        'native_policy': source(differentRevision, 'Unreviewed native policy.'),
-      });
-      expect(load, throwsFormatException);
-
-      final correctRevision = _visualStudioSource(
-        _nativeToolchainRevisions[version]!,
-      );
-      write({
-        ...record,
-        'native_policy': source(correctRevision, 'Unreviewed native policy.'),
-      });
-      expect(
-        load,
-        throwsA(
-          isA<FormatException>().having(
-            (error) => error.message,
-            'message',
-            contains('differs from the reviewed revision'),
+        final differentRevision = _desktopToolchainSource(
+          sdk,
+          _nativeToolchainRevisions['3.50.0']!,
+        );
+        write({
+          ...record,
+          'native_policy': source(
+            differentRevision,
+            'Unreviewed native policy.',
           ),
-        ),
-      );
+        });
+        expect(load, throwsFormatException, reason: sdk);
+
+        final correctRevision = _desktopToolchainSource(
+          sdk,
+          _nativeToolchainRevisions[version]!,
+        );
+        write({
+          ...record,
+          'native_policy': source(correctRevision, 'Unreviewed native policy.'),
+        });
+        expect(
+          load,
+          throwsA(
+            isA<FormatException>().having(
+              (error) => error.message,
+              'message',
+              contains('differs from the reviewed revision'),
+            ),
+          ),
+          reason: sdk,
+        );
+      }
     },
   );
 
   test(
-    'Windows platform alone does not imply verified toolchain guidance',
+    'desktop platform alone does not imply verified toolchain guidance',
     () async {
       const version = '3.50.1';
       final revision = _nativeToolchainRevisions[version]!;
@@ -546,14 +596,17 @@ void main() {
       }
 
       expect(await plan(), isNull);
-      final windows = project.resolve('windows');
-      Directory(windows).createSync();
-      expect(await plan(), containsPair('platform', 'windows'));
-      Directory(windows).deleteSync();
-      if (!Platform.isWindows) {
-        final target = Directory(project.resolve('alternate'))..createSync();
-        Link(windows).createSync(target.path);
-        expect(await plan(), containsPair('status', 'path_unverified'));
+      final target = Directory(project.resolve('alternate'))..createSync();
+      for (final platform in ['windows', 'linux']) {
+        final path = project.resolve(platform);
+        Directory(path).createSync();
+        expect(await plan(), containsPair('platform', platform));
+        Directory(path).deleteSync();
+        if (!Platform.isWindows) {
+          Link(path).createSync(target.path);
+          expect(await plan(), containsPair('status', 'path_unverified'));
+          Link(path).deleteSync();
+        }
       }
     },
   );
@@ -730,6 +783,7 @@ void main() {
       'xcode_toolchain_range',
       'cocoapods_toolchain_range',
       'visual_studio_toolchain_range',
+      'linux_desktop_toolchain_range',
     ]) {
       final native = report[key] as Map;
       expect(native['status'], 'incomplete', reason: key);
@@ -763,6 +817,14 @@ void main() {
     expect(
       report['visual_studio_toolchain_range'],
       containsPair('platforms', ['windows']),
+    );
+    expect(
+      report['linux_desktop_toolchain_range'],
+      containsPair('platforms', ['linux']),
+    );
+    expect(
+      report['linux_desktop_toolchain_range'],
+      containsPair('scope', ['cmake', 'cxx', 'gtk']),
     );
   });
 

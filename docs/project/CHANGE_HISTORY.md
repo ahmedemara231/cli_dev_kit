@@ -170,3 +170,4 @@
 | T-011a | Inspect a bounded local versioned profile bundle, verify exact SHA-256 members and report an occupied immutable destination. |
 | T-006g | Verify real configured Flutter localization generation, English and Arabic formatting, bidirectional widgets and byte-exact ARB preservation. |
 | T-009e7 | Replay exact Flutter Visual Studio policy and attach matching source to scoped Windows targets. |
+| T-009e8 | Replay the exact Flutter Linux app template build declarations and report Linux CMake file presence. |

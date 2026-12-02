@@ -156,3 +156,5 @@ Use `upgrade fetch-guidance flutter-xcode VERSION OUTPUT` to capture reviewed Xc
 Use `upgrade fetch-guidance flutter-cocoapods VERSION OUTPUT` to capture reviewed CocoaPods thresholds. The matching target plan shows the exact Podfile and Podfile.lock presence evidence. Effective dependency manager selection and installed tools stay pending.
 
 Use `upgrade fetch-guidance flutter-visual-studio VERSION OUTPUT` to capture the pinned Flutter Visual Studio selection policy. A matching target plan reports this evidence for a detected Windows target with actual tool versions and native builds pending.
+
+Use `upgrade fetch-guidance flutter-linux-desktop VERSION OUTPUT` to capture reviewed stock Linux application template requirements. A matching target plan reports scoped CMake file presence. Effective requirements and tools remain pending.

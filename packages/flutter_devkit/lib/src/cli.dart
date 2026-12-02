@@ -160,7 +160,8 @@ Commands
   upgrade fetch-guidance SOURCE VERSION OUTPUT [--dry-run]
                                             Capture exact official release guidance
       Sources: flutter, dart, flutter-android, flutter-xcode, flutter-cocoapods,
-               flutter-visual-studio, package:NAME, flutter-migration,
+               flutter-visual-studio, flutter-linux-desktop, package:NAME,
+               flutter-migration,
                flutter-guide:ID, flutter-supplement, flutter-breaking-index
                (use a snapshot date as VERSION for flutter-breaking-index)
   upgrade releases FILE --from VERSION --to VERSION [--arch ARCH] [--platform HOST]

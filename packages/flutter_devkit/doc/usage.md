@@ -275,6 +275,8 @@ Use `devkit upgrade fetch-guidance flutter-cocoapods 3.50.1 pods-3.50.1.json` fo
 
 Use `devkit upgrade fetch-guidance flutter-visual-studio 3.50.1 vs-3.50.1.json` for reviewed Flutter Windows Visual Studio selection. Select the capture with `--guidance` to see the minimum major version, workload and component IDs, CMake generator mappings and Windows SDK detection. Plans attach matching target policy for a detected Windows project and leave actual toolchain and build verification pending.
 
+Use `devkit upgrade fetch-guidance flutter-linux-desktop 3.50.1 linux-3.50.1.json` for the stock Flutter Linux app template's CMake, C++ and GTK requirements. Select the capture with `--guidance`. A plan for a detected Linux target also reports whether `linux/CMakeLists.txt` is a regular file, absent or unavailable. Customized requirements, installed tools and native builds require separate verification.
+
 Use `devkit upgrade fetch-guidance package:material_ui 1.1.0 material-ui.json` for a reviewed published package changelog. The current Flutter 3.50 transition catalog also includes `material_ui` 1.0.0 and `cupertino_ui` 1.0.0. Repeated `--guidance` inputs attach exact package versions to that migration range. The plan compares direct declarations with the reviewed versions and leaves dependency resolution pending.
 
 The release report includes exact source coverage and per-version review counts. Dart rows include stable versions observed in the independent archive even when Flutter did not bundle them. A source can be available with an exact section missing, with no publisher-labeled findings, or with unclassified content. Source coverage does not imply project compatibility.

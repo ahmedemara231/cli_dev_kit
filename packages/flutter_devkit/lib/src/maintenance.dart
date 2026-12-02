@@ -425,6 +425,11 @@ final class MaintenanceService {
       'visual_studio_toolchain_range',
       target,
     );
+    final linuxDesktopSource = _targetNativeSource(
+      releaseEvidence,
+      'linux_desktop_toolchain_range',
+      target,
+    );
     final applePlatforms = [
       for (final entry in platforms)
         if (const {'ios', 'macos'}.contains(entry['platform']) &&
@@ -497,6 +502,28 @@ final class MaintenanceService {
             'installed_visual_studio': 'pending',
             'installed_windows_sdk': 'pending',
             'effective_cmake_generator': 'pending',
+            'native_builds': 'pending',
+          },
+        },
+      if (linuxDesktopSource != null &&
+          platforms.any(
+            (entry) =>
+                entry['platform'] == 'linux' &&
+                entry['status'] != 'path_unverified',
+          ))
+        {
+          'id': 'linux_desktop_toolchain',
+          'classification': 'toolchain',
+          'status': 'policy_captured',
+          'platforms': ['linux'],
+          'captured_source': linuxDesktopSource,
+          'cmake_declaration': _nativeDeclaration('linux/CMakeLists.txt'),
+          'runtime_status': 'pending',
+          'verification': const {
+            'installed_cmake': 'pending',
+            'installed_cxx': 'pending',
+            'installed_gtk': 'pending',
+            'effective_project_requirements': 'pending',
             'native_builds': 'pending',
           },
         },
