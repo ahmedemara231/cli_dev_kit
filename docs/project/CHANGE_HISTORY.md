@@ -168,3 +168,4 @@
 | T-009e5 | Replay exact Xcode policy for five reviewed Flutter releases and attach it to detected Apple targets. |
 | T-009e6 | Replay exact CocoaPods policy and report scoped Apple Podfile declarations. |
 | T-011a | Inspect a bounded local versioned profile bundle, verify exact SHA-256 members and report an occupied immutable destination. |
+| T-006g | Verify real configured Flutter localization generation, English and Arabic formatting, bidirectional widgets and byte-exact ARB preservation. |

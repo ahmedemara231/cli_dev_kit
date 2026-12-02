@@ -1792,6 +1792,11 @@ capabilities:
       declared types without editing or exposing message values.
     specification_section: 39
     status: verified
+  - id: C22.8
+    requirement: Verify actual configured Flutter localization generation and English LTR and Arabic RTL
+      widget rendering with typed messages, locale-specific dates and unchanged catalogs.
+    specification_section: 39
+    status: verified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
   implementation_paths:
@@ -1804,19 +1809,22 @@ capabilities:
   - l10n validate
   tests:
   - packages/flutter_devkit/test/localization_test.dart
+  - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
     evidence:
     - T-006e/Configured Flutter ARB inventory and diagnostics
     - T-006f/Flutter ARB syntax and placeholder compatibility
-    source_revision: T-006f
+    - T-006g/Configured Flutter localization runtime
+    source_revision: T-006g
   limitations:
   - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
-    Duplicate values, usage analysis, other adapters, safe editing and runtime locale and RTL evidence remain open.
+    Runtime evidence covers the synthetic English and Arabic fixture on Linux.
+    Duplicate values, usage analysis, other adapters and safe editing remain open.
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Exercise actual Flutter generation and runtime locale and RTL behavior under T-006g.
+  next_action: Decompose read-only duplicate values and further deterministic localization audits.
 - id: C23
   name: AI Agent Integration
   specification_refs:

@@ -12,9 +12,9 @@ Capability completion is **1/88 (1.14%)**. T-001na verified reviewed configurati
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 378 |
-| Implemented | 155 (41.01%) |
-| Verified | 155 (41.01%) |
+| Identified | 379 |
+| Implemented | 156 (41.16%) |
+| Verified | 156 (41.16%) |
 | Implemented, verification outstanding | 0 |
 | Partially implemented | 8 |
 | Remaining | 223 |
@@ -23,7 +23,7 @@ Capability completion is **1/88 (1.14%)**. T-001na verified reviewed configurati
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 170 actionable slices. Of these, 160 are completed within their documented scope and 10 are unfinished at varying dependency readiness. There are no recorded blocked actionable slices at this checkpoint. The count excludes 11 parent workstreams requiring further decomposition and two already decomposed parent rows (T-001n and T-001nc). The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 171 actionable slices. Of these, 161 are completed within their documented scope and 10 are unfinished at varying dependency readiness. There are no recorded blocked actionable slices at this checkpoint. The count excludes 11 parent workstreams requiring further decomposition and two already decomposed parent rows (T-001n and T-001nc). The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -342,3 +342,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-009e6.** The reviewed releases require CocoaPods 1.10.0 and recommend 1.16.2 when Flutter uses CocoaPods. Offline plans match exact pinned source revisions and report scoped Podfile and lockfile presence or unavailable evidence. Installed tool versions, dependency manager activation and builds remain pending.
 
 **T-011a.** The bundle inspector checks a bounded local descriptor, exact member bytes and collision evidence with the installed catalog. The local CLI gate verifies no writes, including with an invalid active configuration. C52.3 is verified. Bundle export, installation, trust, compatibility and Git distribution remain open.
+
+**T-006g.** The synthetic English and Arabic project passed the compiled DevKit localization checks, actual Flutter 3.50.1 generation, strict analysis and both locale widgets. Typed greetings, localized date formatting, LTR/RTL direction and unchanged ARB bytes were verified locally. The same smoke run passed five OpenAPI widget tests and built Web output. Integrated CI for the fixture correction is pending.
