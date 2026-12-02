@@ -1824,7 +1824,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Decompose read-only duplicate values and further deterministic localization audits.
+  next_action: Implement read-only duplicate ARB value diagnostics under T-006h.
 - id: C23
   name: AI Agent Integration
   specification_refs:
@@ -2658,6 +2658,11 @@ capabilities:
       attach matching target evidence and report present, absent or unavailable Podfile declarations.
     specification_section: 68
     status: verified
+  - id: C38.16
+    requirement: Capture exact Windows Visual Studio support, workload and component selection, CMake
+      generator mappings and Windows SDK detection, with revision-bound replay and scoped planning.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2669,6 +2674,7 @@ capabilities:
   - packages/flutter_devkit/lib/src/android_release_guidance.dart
   - packages/flutter_devkit/lib/src/xcode_release_guidance.dart
   - packages/flutter_devkit/lib/src/cocoapods_release_guidance.dart
+  - packages/flutter_devkit/lib/src/visual_studio_release_guidance.dart
   - packages/flutter_devkit/lib/src/package_release_guidance.dart
   - packages/flutter_devkit/lib/src/android_upgrade_assessment.dart
   - packages/flutter_devkit/lib/src/sdk_changelog_sections.dart
@@ -2696,7 +2702,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009e6
+    source_revision: T-009e7
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2712,6 +2718,7 @@ capabilities:
     - T-009e4/Exact Flutter 3.47.8 supplemental changelog
     - T-009e5/Exact Xcode guidance and Apple target planning
     - T-009e6/Exact CocoaPods guidance and declaration evidence
+    - T-009e7/Exact Visual Studio guidance and Windows target planning
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2726,7 +2733,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Reconcile remaining applicable dependency and native source gaps for the combined T-009e gate.
+  next_action: Capture exact Linux desktop template dependency policy in T-009e8 before the combined T-009e gate.
 - id: C39
   name: Code Modernization
   specification_refs:

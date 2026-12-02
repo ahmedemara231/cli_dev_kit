@@ -13,6 +13,7 @@ import 'flutter_migration_guidance.dart';
 import 'package_release_guidance.dart';
 import 'project.dart';
 import 'sdk_changelog_sections.dart';
+import 'visual_studio_release_guidance.dart';
 import 'xcode_release_guidance.dart';
 
 const _kind = 'sdk_release_guidance';
@@ -277,6 +278,22 @@ _PinnedGuidance? _pinnedGuidance(String sdk, String version) {
     return (
       recordKey: 'native_policy',
       name: 'Flutter CocoaPods toolchain source',
+      uri: policy.uri,
+      revision: policy.revision,
+      sha256: policy.sha256,
+      report: (_) => policy.report(),
+    );
+  }
+  if (sdk == 'flutter-visual-studio') {
+    final policy = VisualStudioReleaseGuidance.forVersion(version);
+    if (policy == null) {
+      throw const FormatException(
+        'Reviewed Visual Studio guidance is unavailable for that Flutter release.',
+      );
+    }
+    return (
+      recordKey: 'native_policy',
+      name: 'Flutter Windows Visual Studio toolchain source',
       uri: policy.uri,
       revision: policy.revision,
       sha256: policy.sha256,

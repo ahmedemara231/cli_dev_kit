@@ -7,14 +7,16 @@ import 'package:flutter_devkit/src/cli.dart';
 import 'package:flutter_devkit/src/cocoapods_release_guidance.dart';
 import 'package:flutter_devkit/src/dart_release_inventory.dart';
 import 'package:flutter_devkit/src/flutter_migration_guidance.dart';
+import 'package:flutter_devkit/src/maintenance.dart';
 import 'package:flutter_devkit/src/package_release_guidance.dart';
 import 'package:flutter_devkit/src/project.dart';
 import 'package:flutter_devkit/src/sdk_guidance_capture.dart';
 import 'package:flutter_devkit/src/sdk_release_guidance.dart';
+import 'package:flutter_devkit/src/visual_studio_release_guidance.dart';
 import 'package:flutter_devkit/src/xcode_release_guidance.dart';
 import 'package:test/test.dart';
 
-const _appleToolchainRevisions = {
+const _nativeToolchainRevisions = {
   '3.47.7': 'abaf9c523780a608bd46686fd5e53740a07077f8',
   '3.47.8': '737ba8f885dc774b53b442759999a312c9461e4e',
   '3.47.9': 'c197ca5199e9ee5661e865596c9c07294dfab51c',
@@ -31,6 +33,11 @@ Uri _appleToolchainSource(String sdk, String revision) => Uri.https(
   'raw.githubusercontent.com',
   '/flutter/flutter/$revision/packages/flutter_tools/lib/src/macos/'
       '${_appleToolchainSources[sdk]}',
+);
+
+Uri _visualStudioSource(String revision) => Uri.https(
+  'raw.githubusercontent.com',
+  '/flutter/flutter/$revision/packages/flutter_tools/lib/src/windows/visual_studio.dart',
 );
 
 void main() {
@@ -267,7 +274,7 @@ void main() {
 
       await HttpOverrides.runZoned(() async {
         for (final sdk in _appleToolchainSources.keys) {
-          for (final entry in _appleToolchainRevisions.entries) {
+          for (final entry in _nativeToolchainRevisions.entries) {
             final (code, preview) = await run(sdk, entry.key, true);
             expect(code, 0, reason: '$sdk ${entry.key}: $preview');
             expect(preview['data'], {
@@ -297,7 +304,7 @@ void main() {
     for (final sdk in _appleToolchainSources.keys) {
       final record = document(sdk, version, {})..remove('release_notes');
       record['native_policy'] = source(
-        _appleToolchainSource(sdk, _appleToolchainRevisions[version]!),
+        _appleToolchainSource(sdk, _nativeToolchainRevisions[version]!),
         'An unreviewed Apple toolchain policy with a self-consistent digest.',
       );
       write(record);
@@ -322,7 +329,7 @@ void main() {
           'cc2ff95267a71c4552bf71ae7e94f021fe848e4ad0ea5164ae675dd48f285070';
       const digest350 =
           '28fc9a6b5882e48a104e05e3861e27d8d1ce465513ad7852d9400e86d5e28ee4';
-      for (final entry in _appleToolchainRevisions.entries) {
+      for (final entry in _nativeToolchainRevisions.entries) {
         final policy = XcodeReleaseGuidance.forVersion(entry.key)!;
         expect(policy.revision, entry.value, reason: entry.key);
         expect(
@@ -349,7 +356,7 @@ void main() {
         'a5f3df4e62e4f04e70bc638b22f3057534c3910c6d56033bf9708270ef314d36';
     const digest350 =
         '6f729ca9aff76a02a7e52361ccc219bebb3404f5a46f14c6232eb0c799f3348e';
-    for (final entry in _appleToolchainRevisions.entries) {
+    for (final entry in _nativeToolchainRevisions.entries) {
       final policy = CocoaPodsReleaseGuidance.forVersion(entry.key)!;
       expect(policy.revision, entry.value, reason: entry.key);
       expect(
@@ -370,6 +377,186 @@ void main() {
       ]);
     }
   });
+
+  test('reviews exact Visual Studio policies for five Flutter revisions', () {
+    const sdk = 'flutter-visual-studio';
+    const digest347 =
+        '2edeca77dc9bace3712d03acb6fde98d2d3c5473df1f9d1e8d2b86fc2fdabad1';
+    const digest350 =
+        '96f73cbe29d791e3b7265305eff50c3cdada08784d7dd3f215c06eeb5a3b67f3';
+    for (final entry in _nativeToolchainRevisions.entries) {
+      final policy = VisualStudioReleaseGuidance.forVersion(entry.key)!;
+      expect(policy.revision, entry.value, reason: entry.key);
+      expect(
+        policy.sha256,
+        entry.key.startsWith('3.47.') ? digest347 : digest350,
+        reason: entry.key,
+      );
+      final uri = _visualStudioSource(entry.value);
+      expect(policy.uri, uri, reason: entry.key);
+      expect(SdkGuidanceCapture.initialSource(sdk, entry.key), uri);
+      final report = policy.report();
+      expect(report, containsPair('platforms', ['windows']));
+      expect(report, containsPair('flutter_version', entry.key));
+      expect(report, containsPair('classification', 'toolchain'));
+      expect(report, containsPair('runtime_status', 'pending'));
+      expect(report['checks'], [
+        {
+          'id': 'visual_studio',
+          'enforced_minimum_major': 16,
+          'accepted_workloads': [
+            'Microsoft.VisualStudio.Workload.NativeDesktop',
+            'Microsoft.VisualStudio.Workload.VCTools',
+          ],
+          'required_components': [
+            'Microsoft.VisualStudio.Component.VC.Tools.x86.x64',
+            'Microsoft.VisualStudio.Component.VC.CMake.Project',
+          ],
+          'cmake_generators': {
+            '17': 'Visual Studio 17 2022',
+            '18': 'Visual Studio 18 2026',
+            'fallback': 'Visual Studio 16 2019',
+          },
+        },
+        {'id': 'windows_sdk', 'detection': 'highest_installed_windows_10_sdk'},
+      ]);
+    }
+    expect(VisualStudioReleaseGuidance.forVersion('3.50.2'), isNull);
+    expect(
+      () => SdkGuidanceCapture.initialSource(sdk, '3.50.2'),
+      throwsFormatException,
+    );
+  });
+
+  test(
+    'Visual Studio guidance CLI previews offline and never acquires',
+    () async {
+      Future<(int, Map<String, dynamic>)> run(bool dryRun) async {
+        final output = StringBuffer();
+        final code = await DevKitCli(stdout: output, stderr: StringBuffer())
+            .run([
+              '--project',
+              root.path,
+              '--json',
+              '--offline',
+              'upgrade',
+              'fetch-guidance',
+              'flutter-visual-studio',
+              '3.50.1',
+              'guidance.json',
+              if (dryRun) '--dry-run',
+            ]);
+        return (code, jsonDecode(output.toString()) as Map<String, dynamic>);
+      }
+
+      await HttpOverrides.runZoned(() async {
+        final (code, preview) = await run(true);
+        expect(code, 0);
+        expect(preview['data'], {
+          'sdk': 'flutter-visual-studio',
+          'version': '3.50.1',
+          'official_url': _visualStudioSource(
+            _nativeToolchainRevisions['3.50.1']!,
+          ).toString(),
+          'dry_run': true,
+          'files': ['guidance.json'],
+        });
+        final (refusedCode, refused) = await run(false);
+        expect(refusedCode, 5);
+        expect(refused['status'], 'unavailable');
+      }, createHttpClient: (_) => throw StateError('Unexpected HTTP client'));
+      expect(root.listSync(), isEmpty);
+    },
+  );
+
+  test(
+    'Visual Studio replay refuses missing, repinned, and altered evidence',
+    () {
+      const sdk = 'flutter-visual-studio';
+      const version = '3.50.1';
+      final record = document(sdk, version, {})..remove('release_notes');
+      SdkGuidanceCapture load() =>
+          SdkGuidanceCapture.load(project, 'guidance.json');
+      write(record);
+      expect(load, throwsFormatException);
+
+      final differentRevision = _visualStudioSource(
+        _nativeToolchainRevisions['3.50.0']!,
+      );
+      write({
+        ...record,
+        'native_policy': source(differentRevision, 'Unreviewed native policy.'),
+      });
+      expect(load, throwsFormatException);
+
+      final correctRevision = _visualStudioSource(
+        _nativeToolchainRevisions[version]!,
+      );
+      write({
+        ...record,
+        'native_policy': source(correctRevision, 'Unreviewed native policy.'),
+      });
+      expect(
+        load,
+        throwsA(
+          isA<FormatException>().having(
+            (error) => error.message,
+            'message',
+            contains('differs from the reviewed revision'),
+          ),
+        ),
+      );
+    },
+  );
+
+  test(
+    'Windows platform alone does not imply verified toolchain guidance',
+    () async {
+      const version = '3.50.1';
+      final revision = _nativeToolchainRevisions[version]!;
+      File(project.resolve('archive.json')).writeAsStringSync(
+        jsonEncode({
+          'base_url':
+              'https://storage.googleapis.com/flutter_infra_release/releases',
+          'current_release': {'stable': revision},
+          'releases': [
+            {
+              'hash': revision,
+              'channel': 'stable',
+              'version': version,
+              'release_date': '2026-11-20T00:00:00.000Z',
+              'archive': 'stable/linux/flutter_linux_$version-stable.tar.xz',
+              'sha256': 'a' * 64,
+              'dart_sdk_arch': 'x64',
+            },
+          ],
+        }),
+      );
+      final service = MaintenanceService(project, sdkEnvironment: const {});
+      Future<Map?> plan() async {
+        final result = await service.upgradePlan(
+          mode: 'safe',
+          target: version,
+          releaseArchive: 'archive.json',
+          releaseBaseline: version,
+        );
+        expect(result['migration_assessments'], isNull);
+        final platforms = result['platforms'] as List;
+        return platforms.isEmpty ? null : platforms.single as Map;
+      }
+
+      expect(await plan(), isNull);
+      final windows = project.resolve('windows');
+      Directory(windows).createSync();
+      expect(await plan(), containsPair('platform', 'windows'));
+      Directory(windows).deleteSync();
+      if (!Platform.isWindows) {
+        final target = Directory(project.resolve('alternate'))..createSync();
+        Link(windows).createSync(target.path);
+        expect(await plan(), containsPair('status', 'path_unverified'));
+      }
+    },
+  );
 
   test('published package guidance cannot reuse a different changelog', () {
     const sdk = 'package:material_ui';
@@ -542,6 +729,7 @@ void main() {
       'android_toolchain_range',
       'xcode_toolchain_range',
       'cocoapods_toolchain_range',
+      'visual_studio_toolchain_range',
     ]) {
       final native = report[key] as Map;
       expect(native['status'], 'incomplete', reason: key);
@@ -571,6 +759,10 @@ void main() {
     expect(
       report['cocoapods_toolchain_range'],
       containsPair('platforms', ['ios', 'macos']),
+    );
+    expect(
+      report['visual_studio_toolchain_range'],
+      containsPair('platforms', ['windows']),
     );
   });
 

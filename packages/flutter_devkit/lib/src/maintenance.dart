@@ -420,6 +420,11 @@ final class MaintenanceService {
       'cocoapods_toolchain_range',
       target,
     );
+    final visualStudioSource = _targetNativeSource(
+      releaseEvidence,
+      'visual_studio_toolchain_range',
+      target,
+    );
     final applePlatforms = [
       for (final entry in platforms)
         if (const {'ios', 'macos'}.contains(entry['platform']) &&
@@ -472,6 +477,26 @@ final class MaintenanceService {
             'effective_dependency_manager': 'pending',
             'installed_cocoapods': 'pending',
             'swift_package_manager': 'pending',
+            'native_builds': 'pending',
+          },
+        },
+      if (visualStudioSource != null &&
+          platforms.any(
+            (entry) =>
+                entry['platform'] == 'windows' &&
+                entry['status'] != 'path_unverified',
+          ))
+        {
+          'id': 'visual_studio_toolchain',
+          'classification': 'toolchain',
+          'status': 'policy_captured',
+          'platforms': ['windows'],
+          'captured_source': visualStudioSource,
+          'runtime_status': 'pending',
+          'verification': const {
+            'installed_visual_studio': 'pending',
+            'installed_windows_sdk': 'pending',
+            'effective_cmake_generator': 'pending',
             'native_builds': 'pending',
           },
         },

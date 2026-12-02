@@ -8,6 +8,7 @@ import 'flutter_guidance_data.dart';
 import 'flutter_migration_guidance.dart';
 import 'package_release_guidance.dart';
 import 'sdk_guidance_capture.dart';
+import 'visual_studio_release_guidance.dart';
 import 'xcode_release_guidance.dart';
 
 typedef FlutterGuidanceInput = ({
@@ -36,6 +37,7 @@ Map<String, Object?> sdkReleaseGuidance(
   final android = <Map<String, Object?>>[];
   final xcode = <Map<String, Object?>>[];
   final cocoaPods = <Map<String, Object?>>[];
+  final visualStudio = <Map<String, Object?>>[];
   final missingFlutter = <String>[];
   final unreviewedDart = <String>{};
   final crossesDesignPackageTransition = releases.any(
@@ -86,6 +88,14 @@ Map<String, Object?> sdkReleaseGuidance(
         sources,
         'flutter-cocoapods',
         CocoaPodsReleaseGuidance.forVersion(release.version)?.revision,
+      ),
+    );
+    visualStudio.add(
+      _nativeToolchainRelease(
+        release,
+        sources,
+        'flutter-visual-studio',
+        VisualStudioReleaseGuidance.forVersion(release.version)?.revision,
       ),
     );
     flutter.add({
@@ -241,6 +251,18 @@ Map<String, Object?> sdkReleaseGuidance(
       'limitations': [
         'The reviewed thresholds apply when Flutter uses CocoaPods.',
         'Effective dependency manager selection, installed tool versions and native builds require separate verification.',
+      ],
+    },
+    'visual_studio_toolchain_range': {
+      'status': visualStudio.every((row) => row['status'] == 'captured')
+          ? 'sources_available'
+          : 'incomplete',
+      'scope': ['visual_studio', 'windows_sdk'],
+      'platforms': ['windows'],
+      'releases': visualStudio,
+      'limitations': [
+        'Covers the reviewed Visual Studio selection policy and Windows SDK detection.',
+        'Installed toolchains, effective generators and native builds require separate verification.',
       ],
     },
     'package_range': {
