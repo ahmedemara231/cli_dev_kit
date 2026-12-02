@@ -172,3 +172,4 @@
 | T-009e7 | Replay exact Flutter Visual Studio policy and attach matching source to scoped Windows targets. |
 | T-009e8 | Replay the exact Flutter Linux app template build declarations and report Linux CMake file presence. |
 | T-006h | Report exact duplicate Flutter ARB values as key-only groups within each catalog. |
+| T-011b | Export a deterministic local bundle with an exact installed profile, selected resources and create-only protections. |

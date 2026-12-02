@@ -169,3 +169,7 @@ A reviewed Android toolchain capture selects an exact Flutter version and fixed 
 Published package changelog evidence uses the same pinned digest and bounded replay, with a distinct cache field. The curated publisher bytes are checked against the published archive. Planning compares exact reviewed versions with direct declared constraints and marks alternate sources and overrides separately. A constraint match is advisory until dependency resolution.
 
 Flutter breaking-change index snapshots describe publisher series and package references. Announcement evidence is bound to the exact published release. Attach these through the same verified pinned source envelope, with the index reported once and release rows referring to the matched series. A series link alone leaves individual guide bytes and exact patch applicability unresolved.
+
+## ADR-010 — Versioned local profile bundle
+
+The descriptor binds one exact normalized installed profile and explicit resource bytes using SHA-256. Export delegates profile normalization to the local catalog, preserves each selected resource's project-relative layout inside the bundle, orders resource records by path and writes the descriptor after its members. The existing create-only preflight supplies effective path protections. A failed write can leave previously created files for review. Inspection requires intact matching bytes and a safe project scope. Future installation must recheck captured inputs, intended destinations and trust separately.

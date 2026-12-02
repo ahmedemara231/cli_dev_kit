@@ -298,7 +298,7 @@ Map<String, Object?> redactConfigurationForDisplay(
 
 Map<String, Object?> _redactMap(Map<String, dynamic> map) => {
   for (final entry in map.entries)
-    if (!_containsCredential(entry.key))
+    if (!containsRecognizedCredential(entry.key))
       entry.key: _isCredentialField(entry.key)
           ? _redacted
           : _redactValue(entry.value),
@@ -307,7 +307,7 @@ Map<String, Object?> _redactMap(Map<String, dynamic> map) => {
 Object? _redactValue(Object? value) => switch (value) {
   Map<String, dynamic>() => _redactMap(value),
   List() => [for (final item in value) _redactValue(item)],
-  String() when _containsCredential(value) => _redacted,
+  String() when containsRecognizedCredential(value) => _redacted,
   _ => value,
 };
 
@@ -315,7 +315,8 @@ bool _isCredentialField(String key) => _credentialFields.contains(
   key.toLowerCase().replaceAll(_credentialSeparators, ''),
 );
 
-bool _containsCredential(String text) {
+/// Checks the credential shapes recognized by configuration redaction.
+bool containsRecognizedCredential(String text) {
   if (_patterns.values.any((pattern) => pattern.hasMatch(text))) return true;
   // The optional scheme in the shared pattern need not be scanned before //.
   for (

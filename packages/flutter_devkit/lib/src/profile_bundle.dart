@@ -1,12 +1,17 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import 'profiles.dart';
 import 'project.dart';
+import 'security.dart';
 import 'snapshot_reader.dart';
 
 typedef _BundleMember = ({String path, String sha256});
+const _maxResources = 128;
+final _license = RegExp(r'^[A-Za-z0-9][A-Za-z0-9 .+()-]{0,127}(?![\s\S])');
 
 /// Validates an explicitly selected local bundle and reports import evidence.
 final class ProfileBundleInspection {
@@ -18,10 +23,6 @@ final class ProfileBundleInspection {
     'Invalid, unavailable, or inconsistent local profile bundle.',
   );
   static final _digest = RegExp(r'^[0-9a-f]{64}(?![\s\S])');
-  static final _license = RegExp(
-    r'^[A-Za-z0-9][A-Za-z0-9 .+()-]{0,127}(?![\s\S])',
-  );
-
   Map<String, Object?> inspect(String descriptorPath) {
     try {
       final descriptor = readSnapshotRecord(
@@ -48,18 +49,18 @@ final class ProfileBundleInspection {
             }.contains(key),
           ) ||
           resources is! List ||
-          resources.length > 128 ||
+          resources.length > _maxResources ||
           (document.containsKey('license') &&
               (license is! String || !_license.hasMatch(license)))) {
         throw _invalid;
       }
       final profile = _member(document['profile']);
       final resourceMembers = resources.map(_member).toList();
-      _checkPaths([
+      _checkBundlePaths([
         p.posix.basename(descriptorPath),
         profile.path,
         ...resourceMembers.map((member) => member.path),
-      ]);
+      ], _invalid);
 
       final directory = p.posix.dirname(descriptorPath);
       var remaining = maxProjectDocumentBytes;
@@ -70,15 +71,9 @@ final class ProfileBundleInspection {
         final relative = directory == '.'
             ? member.path
             : '$directory/${member.path}';
-        final observed = readSnapshotRecord(
-          project,
-          relative,
-          (bytes) => {'content': bytes},
-          _invalid,
-          maxBytes: remaining,
-        );
+        final observed = _readMember(project, relative, remaining, _invalid);
         if (observed.sha256 != member.sha256) throw _invalid;
-        final bytes = observed.record['content'] as List<int>;
+        final bytes = observed.bytes;
         remaining -= bytes.length;
         return {
           'path': member.path,
@@ -120,21 +115,128 @@ final class ProfileBundleInspection {
     }
     return (path: path, sha256: checksum);
   }
+}
 
-  static void _checkPaths(Iterable<String> paths) {
-    final names = <String>{};
-    final parents = <String, String>{};
-    for (final path in paths) {
-      final parts = validateRelativePath(path);
-      final key = path.toLowerCase();
-      if (!names.add(key) || parents.containsKey(key)) throw _invalid;
-      var parent = '';
-      for (final part in parts.take(parts.length - 1)) {
-        parent = parent.isEmpty ? part : '$parent/$part';
-        final parentKey = parent.toLowerCase();
-        final spelling = parents.putIfAbsent(parentKey, () => parent);
-        if (spelling != parent || names.contains(parentKey)) throw _invalid;
+/// Plans a portable local copy of one installed profile and selected assets.
+final class ProfileBundleExport {
+  ProfileBundleExport(this.project);
+
+  final Project project;
+
+  static const _memberPath = 'profile.json';
+  static const _invalid = FormatException(
+    'Invalid local profile bundle export input or unreadable resource.',
+  );
+  static const _credential = FormatException(
+    'A selected bundle path or member contains a recognized credential shape.',
+  );
+
+  ({Map<String, List<int>> files, String descriptorSha256}) plan(
+    String id,
+    String version,
+    String descriptorPath,
+    List<String> resources, {
+    String? license,
+  }) {
+    if (!const {
+          '.json',
+          '.yaml',
+          '.yml',
+        }.contains(p.posix.extension(descriptorPath).toLowerCase()) ||
+        resources.length > _maxResources ||
+        (license != null && !_license.hasMatch(license))) {
+      throw _invalid;
+    }
+    if ([
+      descriptorPath,
+      ...resources,
+      if (license != null) license,
+    ].any(containsRecognizedCredential)) {
+      throw _credential;
+    }
+    project.resolve(descriptorPath);
+    final orderedResources = resources.toList()..sort();
+    _checkBundlePaths([
+      p.posix.basename(descriptorPath),
+      _memberPath,
+      ...orderedResources,
+    ], _invalid);
+
+    final directory = p.posix.dirname(descriptorPath);
+    String destination(String path) =>
+        directory == '.' ? path : '$directory/$path';
+    final profilePath = destination(_memberPath);
+    final profileText = ProfileCatalog(project)
+        .exportManifest(id, version, profilePath)[profilePath]!;
+    if (containsRecognizedCredential(profileText)) throw _credential;
+    final profileBytes = utf8.encode(profileText);
+    final files = <String, List<int>>{profilePath: profileBytes};
+    final resourceRecords = <Map<String, String>>[];
+    var remaining = maxProjectDocumentBytes - profileBytes.length;
+    for (final path in orderedResources) {
+      final observed = _readMember(project, path, remaining, _invalid);
+      if (containsRecognizedCredential(
+        utf8.decode(observed.bytes, allowMalformed: true),
+      )) {
+        throw _credential;
       }
+      files[destination(path)] = observed.bytes;
+      remaining -= observed.bytes.length;
+      resourceRecords.add({'path': path, 'sha256': observed.sha256});
+    }
+    final descriptor = {
+      'schema_version': 1,
+      'profile': {
+        'path': _memberPath,
+        'sha256': sha256.convert(profileBytes).toString(),
+      },
+      'resources': resourceRecords,
+      if (license != null) 'license': license,
+    };
+    final descriptorBytes = utf8.encode(
+      '${const JsonEncoder.withIndent('  ').convert(descriptor)}\n',
+    );
+    if (descriptorBytes.length > maxProjectDocumentBytes) throw _invalid;
+    files[descriptorPath] = descriptorBytes;
+    return (
+      files: files,
+      descriptorSha256: sha256.convert(descriptorBytes).toString(),
+    );
+  }
+}
+
+({List<int> bytes, String sha256}) _readMember(
+  Project project,
+  String path,
+  int maxBytes,
+  FormatException invalid,
+) {
+  final observed = readSnapshotRecord(
+    project,
+    path,
+    (bytes) => {'content': bytes},
+    invalid,
+    maxBytes: maxBytes,
+  );
+  return (
+    bytes: observed.record['content'] as List<int>,
+    sha256: observed.sha256,
+  );
+}
+
+void _checkBundlePaths(Iterable<String> paths, FormatException invalid) {
+  final names = <String>{};
+  final parents = <String, String>{};
+  for (final path in paths) {
+    final parts = validateRelativePath(path);
+    final key = path.toLowerCase();
+    if (!names.add(key) || parents.containsKey(key)) throw invalid;
+    var parent = '';
+    for (final part in parts.take(parts.length - 1)) {
+      parent = parent.isEmpty ? part : '$parent/$part';
+      final parentKey = parent.toLowerCase();
+      final spelling = parents.putIfAbsent(parentKey, () => parent);
+      if (spelling != parent || names.contains(parentKey)) throw invalid;
     }
   }
 }

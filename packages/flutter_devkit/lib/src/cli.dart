@@ -72,6 +72,8 @@ Commands
   profile create ID VERSION OUTPUT          Create a local profile manifest
   profile import FILE                       Import a local versioned profile
   profile export ID VERSION OUTPUT          Export an exact installed profile manifest
+  profile export-bundle ID VERSION OUTPUT [--resource PATH ...] [--license ID] [--dry-run]
+                                            Export an exact local profile bundle
   profile inspect-bundle FILE               Inspect an exact local profile bundle
   profile diff ID BEFORE AFTER              Compare two exact installed versions
   profile use ID VERSION --dry-run          Preview explicit local profile selection
@@ -456,6 +458,7 @@ final class DevKitCli {
                   'create',
                   'import',
                   'export',
+                  'export-bundle',
                   'use',
                   'update',
                 }.contains(command.elementAtOrNull(1)))) {
@@ -1649,7 +1652,7 @@ final class DevKitCli {
     bool dryRun,
   ) async {
     const syntax =
-        'profile list | inspect [ID VERSION] | inspect-bundle FILE | validate [ID VERSION] | create ID VERSION OUTPUT | import FILE | export ID VERSION OUTPUT | diff ID BEFORE AFTER | use ID VERSION | update ID VERSION --dry-run';
+        'profile list | inspect [ID VERSION] | inspect-bundle FILE | validate [ID VERSION] | create ID VERSION OUTPUT | import FILE | export ID VERSION OUTPUT | export-bundle ID VERSION OUTPUT | diff ID BEFORE AFTER | use ID VERSION | update ID VERSION --dry-run';
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
     final catalog = ProfileCatalog(project);
     if (arguments.first == 'inspect-bundle') {
@@ -1776,6 +1779,40 @@ final class DevKitCli {
           catalog.exportManifest(arguments[1], arguments[2], arguments[3]),
           dryRun,
         );
+      case 'export-bundle':
+        final options =
+            (ArgParser()
+                  ..addMultiOption('resource', splitCommas: false)
+                  ..addOption('license'))
+                .parse(arguments.skip(1));
+        _requireCount(
+          options.rest,
+          3,
+          'profile export-bundle ID VERSION OUTPUT [--resource PATH ...] [--license ID] [--dry-run]',
+        );
+        final [id, version, descriptor] = options.rest;
+        final changes = CreateFiles(
+          project,
+          protectedPaths: _protectedPaths(catalog.effectiveConfig(config)),
+        );
+        final plan = ProfileBundleExport(project).plan(
+          id,
+          version,
+          descriptor,
+          options.multiOption('resource'),
+          license: options.option('license'),
+        );
+        final files = dryRun
+            ? changes.preflight(plan.files.keys, publishLast: descriptor)
+            : changes.applyBytes(plan.files, publishLast: descriptor);
+        return _Result.ok({
+          'id': id,
+          'version': version,
+          'descriptor': descriptor,
+          'descriptor_sha256': plan.descriptorSha256,
+          'dry_run': dryRun,
+          'files': files,
+        });
       default:
         throw const FormatException('Usage: devkit $syntax');
     }

@@ -11,6 +11,8 @@ import 'package:test/test.dart';
 void main() {
   const profilePath = 'incoming/profile.yaml';
   const descriptorPath = 'incoming/bundle.json';
+  const id = 'team-app';
+  const version = '1.2.3-rc.1+build.4';
   const destination = '.devkit/profiles/team-app/1.2.3-rc.1+build.4.json';
   const privateDetail = 'internal fixture profile detail';
   late Directory root;
@@ -41,13 +43,20 @@ void main() {
     ),
   );
 
-  Future<Map<String, Object?>> run(List<String> arguments, int expected) async {
+  Future<Map<String, Object?>> run(
+    List<String> arguments,
+    int expected, {
+    String? projectPath,
+  }) async {
     final output = StringBuffer();
     final errors = StringBuffer();
-    final code = await DevKitCli(
-      stdout: output,
-      stderr: errors,
-    ).run(['--project', root.path, '--json', 'profile', ...arguments]);
+    final code = await DevKitCli(stdout: output, stderr: errors).run([
+      '--project',
+      projectPath ?? root.path,
+      '--json',
+      'profile',
+      ...arguments,
+    ]);
     expect(code, expected, reason: '$output\n$errors');
     return (jsonDecode(output.toString()) as Map).cast<String, Object?>();
   }
@@ -56,6 +65,21 @@ void main() {
     int expected, {
     String path = descriptorPath,
   }) => run(['inspect-bundle', path], expected);
+
+  List<String> exportArguments(
+    String descriptor,
+    List<String> resources, {
+    String? license,
+    bool dryRun = false,
+  }) => [
+    'export-bundle',
+    id,
+    version,
+    descriptor,
+    for (final resource in resources) ...['--resource', resource],
+    if (license != null) ...['--license', license],
+    if (dryRun) '--dry-run',
+  ];
 
   Map<String, Object?> snapshot() => {
     for (final entity in root.listSync(recursive: true, followLinks: false))
@@ -233,5 +257,223 @@ $privateDetail: true
     descriptor([member('first.bin', first), member('second.bin', second)]);
 
     expect((await inspect(2))['status'], 'invalid_input');
+  });
+
+  test(
+    'exports deterministic bytes and round-trips into another project',
+    () async {
+      const parent = 'sharing/team';
+      const descriptor = '$parent/bundle.json';
+      const binary = 'assets/sample.bin';
+      const template = 'templates/fixture.txt';
+      const templateText = 'Internal fixture template prose.';
+      const binaryBytes = [0, 0x0d, 0x0a, 0xff, 0x80];
+      final templateBytes = utf8.encode('$templateText\r\n');
+      await run(['import', profilePath], 0);
+      final newer = utf8.encode(
+        profile.readAsStringSync().replaceFirst(version, '2.0.0'),
+      );
+      write('incoming/newer.yaml', newer);
+      await run(['import', 'incoming/newer.yaml'], 0);
+      write(
+        configurationFile,
+        utf8.encode('''
+schema_version: 1
+profile: $id
+profile_version: 2.0.0
+'''),
+      );
+      write(binary, binaryBytes);
+      write(template, templateBytes);
+      final selectedProfile = File(
+        p.joinAll([root.path, ...destination.split('/')]),
+      ).readAsBytesSync();
+      final before = snapshot();
+      final dryRun = await run(
+        exportArguments(
+          descriptor,
+          [template, binary],
+          license: 'MIT',
+          dryRun: true,
+        ),
+        0,
+      );
+      final preview = dryRun['data'] as Map;
+      expect(preview['dry_run'], isTrue);
+      expect(preview['descriptor'], descriptor);
+      expect(preview['id'], id);
+      expect(preview['version'], version);
+      expect(
+        preview['files'],
+        unorderedEquals([
+          '$parent/profile.json',
+          '$parent/$binary',
+          '$parent/$template',
+          descriptor,
+        ]),
+      );
+      expect((preview['files'] as List).last, descriptor);
+      expect(snapshot(), before);
+
+      final result = await run(
+        exportArguments(descriptor, [binary, template], license: 'MIT'),
+        0,
+      );
+      expect(result['data'], {...preview, 'dry_run': false});
+      expect(jsonEncode(result), isNot(contains(privateDetail)));
+      expect(jsonEncode(result), isNot(contains(templateText)));
+      File exported(String relative) => File(
+        p.joinAll([root.path, ...parent.split('/'), ...relative.split('/')]),
+      );
+      final descriptorBytes = exported('bundle.json').readAsBytesSync();
+      expect(preview['descriptor_sha256'], digest(descriptorBytes));
+      expect(jsonDecode(utf8.decode(descriptorBytes)), {
+        'schema_version': 1,
+        'profile': {'path': 'profile.json', 'sha256': digest(selectedProfile)},
+        'resources': [
+          {'path': binary, 'sha256': digest(binaryBytes)},
+          {'path': template, 'sha256': digest(templateBytes)},
+        ],
+        'license': 'MIT',
+      });
+      expect(exported('profile.json').readAsBytesSync(), selectedProfile);
+      expect(exported(binary).readAsBytesSync(), binaryBytes);
+      expect(exported(template).readAsBytesSync(), templateBytes);
+      final after = snapshot();
+      for (final entry in before.entries) {
+        expect(after[entry.key], entry.value, reason: entry.key);
+      }
+
+      final receiver = Directory.systemTemp.createTempSync(
+        'devkit bundle receiver ',
+      );
+      addTearDown(() => receiver.deleteSync(recursive: true));
+      for (final member in ['bundle.json', 'profile.json', binary, template]) {
+        final copy = File(p.joinAll([receiver.path, ...member.split('/')]));
+        copy.parent.createSync(recursive: true);
+        exported(member).copySync(copy.path);
+      }
+      final received = await run(
+        ['inspect-bundle', 'bundle.json'],
+        0,
+        projectPath: receiver.path,
+      );
+      final inspection = received['data'] as Map;
+      expect(inspection['status'], 'available');
+      expect(inspection['descriptor_sha256'], preview['descriptor_sha256']);
+      expect(inspection['profile']['id'], id);
+      expect(inspection['profile']['version'], version);
+      expect(inspection['profile']['destination_status'], 'available');
+      expect(inspection['resources'], [
+        {
+          'path': binary,
+          'sha256': digest(binaryBytes),
+          'bytes': binaryBytes.length,
+        },
+        {
+          'path': template,
+          'sha256': digest(templateBytes),
+          'bytes': templateBytes.length,
+        },
+      ]);
+      expect(inspection['license'], 'MIT');
+      expect(Directory(p.join(receiver.path, '.devkit')).existsSync(), isFalse);
+    },
+  );
+
+  test(
+    'rejects occupied and protected output members before any writes',
+    () async {
+      const asset = 'assets/sample.bin';
+      await run(['import', profilePath], 0);
+      write(asset, [0xff]);
+      write('occupied/$asset', [0x12]);
+      write(
+        'existing/bundle.json',
+        utf8.encode('retain the existing descriptor'),
+      );
+      write(
+        configurationFile,
+        utf8.encode('''
+schema_version: 1
+protected_paths: [protected/assets]
+'''),
+      );
+      final before = snapshot();
+      for (final output in ['occupied', 'existing', 'protected']) {
+        for (final dryRun in [true, false]) {
+          final report = await run(
+            exportArguments('$output/bundle.json', [asset], dryRun: dryRun),
+            2,
+          );
+          expect(report['status'], 'invalid_input');
+          expect(snapshot(), before, reason: output);
+        }
+      }
+    },
+  );
+
+  test(
+    'rejects unavailable, escaping, and directory resource selections',
+    () async {
+      await run(['import', profilePath], 0);
+      write('assets/sample.bin', [0xff]);
+      final before = snapshot();
+      for (final resource in [
+        'assets',
+        'missing.bin',
+        '../outside.bin',
+        '.git/config',
+      ]) {
+        final report = await run(
+          exportArguments('sharing/bundle.json', [resource]),
+          2,
+        );
+        expect(report['status'], 'invalid_input');
+        expect(snapshot(), before, reason: resource);
+      }
+    },
+  );
+
+  test(
+    'rejects linked resource files and parent directories before writes',
+    () async {
+      await run(['import', profilePath], 0);
+      final asset = write('assets/sample.bin', [0xff]);
+      Link(p.join(root.path, 'linked.bin')).createSync(asset.path);
+      Link(p.join(root.path, 'linked-assets')).createSync(asset.parent.path);
+      final before = snapshot();
+      for (final resource in ['linked.bin', 'linked-assets/sample.bin']) {
+        final report = await run(
+          exportArguments('sharing/bundle.json', [resource]),
+          2,
+        );
+        expect(report['status'], 'invalid_input');
+        expect(jsonEncode(report), isNot(contains(root.path)));
+        expect(snapshot(), before, reason: resource);
+      }
+    },
+    skip: Platform.isWindows
+        ? 'Windows link creation needs a developer-mode or privileged runner.'
+        : false,
+  );
+
+  test('refuses recognized credential shapes without exposing them', () async {
+    await run(['import', profilePath], 0);
+    const resource = 'assets/fixture.txt';
+    const header =
+        '-----BEGIN '
+        'PRIVATE KEY-----';
+    write(resource, utf8.encode('$header\nSynthetic fixture marker only.\n'));
+    final before = snapshot();
+    for (final dryRun in [true, false]) {
+      final report = await run(
+        exportArguments('sharing/bundle.json', [resource], dryRun: dryRun),
+        2,
+      );
+      expect(report['message'], contains('credential shape'));
+      expect(jsonEncode(report), isNot(contains(header)));
+      expect(snapshot(), before);
+    }
   });
 }

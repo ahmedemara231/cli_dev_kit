@@ -48,6 +48,17 @@ symbolic links. Up to 128 resources and 16 MiB of member bytes are accepted.
 The command reports the exact catalog destination and returns exit 4 if
 it is occupied. Inspection leaves the project unchanged.
 
+Use `profile export-bundle ID VERSION OUTPUT` to prepare a local bundle for
+an exact installed profile. Choose a new descriptor path ending in
+`.json`, `.yaml` or `.yml`. Each repeated `--resource PATH` selects a
+project-relative file, and its exact bytes are copied at the same relative
+path under the descriptor's directory. The normalized manifest is
+`profile.json`. Supply `--license ID` for self-declared license metadata
+and `--dry-run` to preview output paths and the descriptor digest.
+Export respects effective protected paths and rejects occupied destinations
+and recognized credential shapes. It writes the descriptor after the member
+files. A failed write can leave earlier files for review.
+
 Run `profile validate` to check the active profile with project overrides, or `profile validate ID VERSION` to check one installed record independently of project settings. Both modes validate definitions without writing files, rendering templates, or evaluating rules against application code.
 
 Local profile manifests can declare `dart_sdk` as a semantic version
