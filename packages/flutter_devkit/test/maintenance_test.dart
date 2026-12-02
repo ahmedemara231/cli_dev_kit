@@ -618,8 +618,18 @@ const commentOnly = 'package:flutter/material.dart';
       releaseArchive: 'release_archive.json',
       releaseBaseline: '3.47.9',
     );
-    final assessment =
-        (crossing['migration_assessments'] as List).single as Map;
+    final assessments = (crossing['migration_assessments'] as List).cast<Map>();
+    final assessment = assessments.singleWhere(
+      (row) => row['id'] == 'flutter_3_50_design_packages',
+    );
+    final webAssessment = assessments.singleWhere(
+      (row) => row['id'] == 'flutter_3_50_0_web_safe_area',
+    );
+    expect(webAssessment['guide_status'], 'not_captured');
+    expect(webAssessment['viewport'], {
+      'path': 'web/index.html',
+      'status': 'absent',
+    });
     expect(assessment['classification'], 'review_deprecated_imports');
     expect(assessment['status'], 'partial');
     final importEvidence = assessment['imports'] as Map;

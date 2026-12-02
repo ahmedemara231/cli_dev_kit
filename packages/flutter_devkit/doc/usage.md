@@ -312,6 +312,8 @@ The release report includes exact source coverage and per-version review counts.
 
 Inspect `source_review` for reviewed finding IDs, the exact source digest and line numbers. The public list of unclassified ranges has a 32-range limit. A pinned review can cite additional verified coordinates while retaining the raw omission count. The report keeps reviewed findings, publisher labels and remaining unclassified lines separate.
 
+Capture `flutter-guide:viewport-fit-cover-safe-area` at `3.50.0` with `upgrade fetch-guidance`, then select the cache using `--guidance` in an upgrade crossing Flutter 3.50.0. For a detected Web project, the plan checks static viewport metadata in `web/index.html`. A single `viewport-fit=cover` declaration requests review when the guide is captured. Ambiguous declarations and missing evidence remain explicit. Browser insets, dynamically added metadata and layout require separate verification.
+
 Capture the reviewed official breaking-change index with `devkit upgrade fetch-guidance flutter-breaking-index 2026-11-30 breaking-index.json` and the exact announcement with `devkit upgrade fetch-guidance flutter-migration 3.50.0 migration.json`. Attach these files with `--guidance`. The report distinguishes indexed release series and package references from exact announcement findings.
 
 Use `devkit upgrade fetch-guidance flutter-guide:widgetspan-rtl-bidi-order 3.50.0 widgetspan.json` to capture an individual reviewed SDK guide. The index lists the other guide IDs. Select each captured file with `--guidance`. A linked guide applies to its reviewed release and may still require platform or project verification.

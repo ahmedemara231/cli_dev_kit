@@ -13,6 +13,7 @@ import 'package_lock_evidence.dart';
 import 'project.dart';
 import 'sdk_guidance_capture.dart';
 import 'security.dart';
+import 'web_safe_area_assessment.dart';
 
 /// Scoped path evidence from a local worktree or committed comparison.
 final class GitChangeSet {
@@ -421,15 +422,13 @@ final class MaintenanceService {
             to: packageRange.to,
             guidance: packageRange.guidance,
           );
-    final includesDesignPackages = _includesDesignPackageDeprecation(
-      releaseEvidence,
-    );
+    final crossesFlutter350 = _crossesFlutter350Transition(releaseEvidence);
     final guidance = releaseEvidence?['release_guidance'] as Map?;
     final selectedArchives =
         (guidance?['selected_pub_package_archives'] as List?)
             ?.cast<Map<String, Object?>>();
     final lockfile =
-        includesDesignPackages ||
+        crossesFlutter350 ||
             selectedArchives != null ||
             selectedPackageRange != null
         ? PackageLockEvidence.observe(project, lockfileStatus)
@@ -468,9 +467,20 @@ final class MaintenanceService {
             entry['status'] != 'path_unverified')
           entry['platform'] as String,
     ];
+    final web = platforms
+        .where((entry) => entry['platform'] == 'web')
+        .firstOrNull;
     final assessments = [
-      if (includesDesignPackages)
+      if (crossesFlutter350)
         _designPackageAssessment(pubspec, releaseEvidence!, lockfile!),
+      if (crossesFlutter350 && web != null)
+        flutterWebSafeAreaAssessment(
+          project,
+          pathStatus: web['status'] == 'path_unverified'
+              ? 'path_unverified'
+              : _nativeDeclaration(webViewportDocument),
+          capturedSource: _webSafeAreaGuide(guidance),
+        ),
       if (selectedArchives != null)
         _publicPackageArchiveAssessment(selectedArchives, lockfile!),
       if (selectedPackageRange != null)
@@ -814,7 +824,7 @@ final class MaintenanceService {
     };
   }
 
-  bool _includesDesignPackageDeprecation(Map<String, Object?>? evidence) {
+  bool _crossesFlutter350Transition(Map<String, Object?>? evidence) {
     final rows = evidence?['releases'];
     if (rows is! List) return false;
     return rows.cast<Map>().any(
@@ -822,6 +832,23 @@ final class MaintenanceService {
           row['version'] == '3.50.0' &&
           const {'target', 'intervening'}.contains(row['role']),
     );
+  }
+
+  Map<String, Object?>? _webSafeAreaGuide(Map? guidance) {
+    final range = guidance?['flutter_migration_range'] as Map?;
+    final releases = (range?['releases'] as List?)?.cast<Map>();
+    final release = releases
+        ?.where((row) => row['flutter_version'] == '3.50.0')
+        .firstOrNull;
+    final guides = (release?['linked_guides'] as List?)?.cast<Map>();
+    return guides
+            ?.where(
+              (guide) =>
+                  guide['id'] == 'viewport-fit-cover-safe-area' &&
+                  guide['status'] == 'captured',
+            )
+            .firstOrNull?['source']
+        as Map<String, Object?>?;
   }
 
   Map<String, Object?> _designPackageAssessment(

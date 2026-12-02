@@ -188,6 +188,8 @@ Minor-release reconciliation uses the same source checks. An observed publisher-
 
 For a matching pinned Dart or Flutter minor note URL and digest, the scanner confirms selected reviewed coordinates beyond the raw range cap while reading the exact section. The raw cap and omission count are preserved, and the review counts each observed line once. Flutter release-note anchors remain separate from guide-only findings and independently captured migration sources.
 
+Web safe-area planning establishes the Flutter 3.50.0 transition from the selected release range and records the matching verified guide separately from local viewport observations. The project snapshot reader bounds `web/index.html` at 256 KiB. The HTML parser identifies static head elements and decodes attribute entities without loading scripts or resources. The report exposes the snapshot digest and normalized viewport-fit value while leaving effective viewport, browser insets and layout pending.
+
 Flutter breaking-change index snapshots describe publisher series and package references. Announcement evidence is bound to the exact published release. Attach these through the same verified pinned source envelope, with the index reported once and release rows referring to the matched series. A series link alone leaves individual guide bytes and exact patch applicability unresolved.
 
 ## ADR-010 — Versioned local profile bundle

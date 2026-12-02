@@ -12,18 +12,18 @@ Capability completion is **1/88 (1.14%)**. T-001na verified reviewed configurati
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 396 |
-| Implemented | 173 (43.69%) |
-| Verified | 173 (43.69%) |
+| Identified | 397 |
+| Implemented | 174 (43.83%) |
+| Verified | 174 (43.83%) |
 | Implemented, verification outstanding | 0 |
 | Partially implemented | 8 |
 | Remaining | 223 |
 | Of remaining, recorded as not started | 215 |
 | Individually assigned blocked or live verification pending status | 0 |
 
-T-009e24 added and verified C38.30, increasing the tracked denominator from 395 to 396. T-009e25 through T-009e27 extended its verified scope without changing the denominator. This continuation began with 386 tracked requirements. No capability closed at this checkpoint. These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
+T-009e28 added and verified C38.31, increasing the tracked denominator from 396 to 397. T-009e25 through T-009e27 extended C38.30 without changing the denominator. This continuation began with 386 tracked requirements. No capability closed at this checkpoint. These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 195 actionable slices. Of these, 184 are completed within their documented scope and 11 are unfinished at varying dependency readiness. There are no recorded blocked actionable slices at this checkpoint. The count excludes 11 parent workstreams requiring further decomposition and two already decomposed parent rows (T-001n and T-001nc). The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 196 actionable slices. Of these, 185 are completed within their documented scope and 11 are unfinished at varying dependency readiness. There are no recorded blocked actionable slices at this checkpoint. The count excludes 11 parent workstreams requiring further decomposition and two already decomposed parent rows (T-001n and T-001nc). The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -392,3 +392,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-009e26.** All 43 Windows and Linux note lines attach to 25 reviewed findings in the exact Flutter 3.50.0 source. A separate fixture verified the selected Visual Studio and Linux template policies attach to detected targets, with native builds pending. The wider notes retain 1,150 unclassified lines.
 
 **T-009e27.** Twenty-five reviewed findings cover all 65 lines of the exact Flutter 3.50.0 Web section. The browser guard, compatible JavaScript fallback and Wimp history remain conditional. Offline inspection and planning agreed and left 1,085 release-note lines unclassified.
+
+**T-009e28.** A plan crossing Flutter 3.50.0 now compares the verified Web safe-area guide with bounded static viewport evidence. An observed cover declaration requests review when the guide is captured. The assessment preserves input bytes, reports ambiguous or unavailable evidence and leaves browser and layout verification pending.
