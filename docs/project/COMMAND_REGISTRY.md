@@ -172,3 +172,5 @@ Both release and plan output include `changelog.exact_section` for supported ver
 Use `upgrade package-releases FILE --from VERSION --to VERSION [--guidance FILE ...]` to inspect the inclusive observed version interval from a pub.dev listing capture. Select same-package archive captures to attach exact changelog evidence. The command reports retracted releases and missing or conflicting evidence per version and returns a partial result when guidance remains open.
 
 Add `--package-listing FILE --package-from VERSION --package-to VERSION [--package-guidance FILE ...]` to `upgrade flutter --to VERSION` to attach a reviewed interval and compare its baseline with the observed lockfile. The assessment includes the matching scope and leaves target resolution pending.
+
+Exact SDK source reviews in `upgrade releases` and `upgrade flutter` include the selected source URL, digest, version heading line and up to 32 contiguous ranges of unclassified material. An omitted-line count describes coordinates beyond the cap.

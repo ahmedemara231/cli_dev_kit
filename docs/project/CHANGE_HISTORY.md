@@ -181,3 +181,4 @@
 | T-009e14 | Report exact public package changelog sections and explicit classification with original line evidence. |
 | T-009e15 | Inspect inclusive observed public package release intervals and exact per-version evidence gaps offline. |
 | T-009e16 | Attach a reviewed package interval to the Flutter upgrade plan and compare its baseline with the observed lockfile. |
+| T-009e17 | Report bounded source-line ranges for unclassified official Flutter and Dart release notes. |

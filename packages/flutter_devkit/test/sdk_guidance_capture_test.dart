@@ -1193,18 +1193,16 @@ void main() {
       bundledDart: {'3.14.3'},
       revisions: <String>{},
     );
-    write(
-      document(
-        'flutter',
-        a.version,
-        source(
-          SdkGuidanceCapture.initialSource('flutter', a.version),
-          '### 3.50.2\n- **Breaking change:** Reviewed label.\n- Unclassified release line.',
-        ),
-      ),
+    const flutterNotes =
+        '### 3.50.2\n- **Breaking change:** Reviewed label.\n- Unclassified release line.';
+    final flutterSource = SdkGuidanceCapture.initialSource(
+      'flutter',
+      a.version,
     );
+    write(document('flutter', a.version, source(flutterSource, flutterNotes)));
     final flutter = SdkGuidanceCapture.load(project, 'guidance.json');
-    final dart1 = dartCapture('3.14.1', '## 3.14.1');
+    const dartNotes = '## 3.14.1\n\n- First\n- Second\n\n- Third';
+    final dart1 = dartCapture('3.14.1', dartNotes);
     final dart2 = dartCapture('3.14.2', '## 3.14.10\n- Excluded');
     final page = utf8.encode(
       jsonEncode({
@@ -1235,6 +1233,18 @@ void main() {
       captures: [dart1, dart2, flutter],
     );
     final dart = (report['dart_range'] as Map)['versions'] as List;
+    final flutterRows = report['flutter'] as List;
+    expect(
+      flutterRows.first['source_review'],
+      containsPair('unclassified_source', {
+        'url': flutterSource.toString(),
+        'sha256': sha256.convert(utf8.encode(flutterNotes)).toString(),
+        'section_line': 1,
+        'line_ranges': [
+          {'start': 3, 'end': 3},
+        ],
+      }),
+    );
     expect(dart.map((row) => row['version']), ['3.14.1', '3.14.2', '3.14.3']);
     expect(dart[1]['reported_in_flutter_archives'], isFalse);
     expect(dart[1]['reported_in_dart_inventory'], isTrue);
@@ -1243,9 +1253,22 @@ void main() {
       containsPair('publisher_classified_count', 0),
     );
     expect(
+      dart[0]['source_review'],
+      containsPair('unclassified_source', {
+        'url': 'https://raw.githubusercontent.com/dart-lang/sdk/fa8c1270c374c1346931583a17c3b7f278d3822d/CHANGELOG.md',
+        'sha256': sha256.convert(utf8.encode(dartNotes)).toString(),
+        'section_line': 1,
+        'line_ranges': [
+          {'start': 3, 'end': 4},
+          {'start': 6, 'end': 6},
+        ],
+      }),
+    );
+    expect(
       dart[1]['source_review'],
       containsPair('capture_status', 'version_section_unavailable'),
     );
+    expect((dart[1]['source_review'] as Map)['unclassified_source'], isNull);
     expect(
       dart[2]['source_review'],
       containsPair('capture_status', 'not_selected'),

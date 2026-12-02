@@ -457,8 +457,10 @@ Map<String, Object?> _sourceReview(
   SdkGuidanceCapture? supplement,
 }) {
   final primary = _reviewSection(source);
-  final section = primary ?? _reviewSection(supplement);
+  final selected = primary ?? _reviewSection(supplement);
+  final section = selected?.section;
   final findings = section?['explicit_findings'] as List?;
+  final unclassifiedRanges = section?['unclassified_line_ranges'];
   return {
     'capture_status': source?.report['status'] ?? 'not_selected',
     'reviewed_findings_count': reviewedCount,
@@ -474,14 +476,29 @@ Map<String, Object?> _sourceReview(
       'findings_truncated': section['findings_truncated'] == true,
       'summaries_truncated': section['summaries_truncated'] == true,
     },
+    if (selected != null && unclassifiedRanges is List)
+      'unclassified_source': {
+        'url': selected.url,
+        'sha256': selected.sha256,
+        'section_line': selected.section['section_line'],
+        'line_ranges': unclassifiedRanges,
+        if (selected.section.containsKey('unclassified_lines_omitted'))
+          'omitted_lines': selected.section['unclassified_lines_omitted'],
+      },
   };
 }
 
-Map<String, Object?>? _reviewSection(SdkGuidanceCapture? capture) {
+({Map<String, Object?> section, String url, String sha256})? _reviewSection(
+  SdkGuidanceCapture? capture,
+) {
   if (capture?.report case {
-    'release_notes': {'exact_section': final Map<String, Object?> section},
+    'release_notes': {
+      'exact_section': final Map<String, Object?> section,
+      'url': final String url,
+      'sha256': final String sha256,
+    },
   }) {
-    return section;
+    return (section: section, url: url, sha256: sha256);
   }
   return null;
 }

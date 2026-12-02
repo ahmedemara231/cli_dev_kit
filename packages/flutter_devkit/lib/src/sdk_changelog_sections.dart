@@ -5,6 +5,7 @@ import 'semantic_version.dart';
 const _maxMarkdownLength = 8 * 1024 * 1024;
 const _maxFindings = 32;
 const _maxSummaryLength = 240;
+const _maxUnclassifiedRanges = 32;
 
 /// Reads explicitly classified notes within an exact SDK release heading.
 ///
@@ -47,6 +48,7 @@ Map<String, Object?> _scanSection(
   final package = sdk == null;
   final state = _MarkdownState(inlineComments: package);
   final findings = <Map<String, Object?>>[];
+  final unclassifiedRanges = <Map<String, int>>[];
   String? releaseHeading;
   int? sectionLine;
   int? releaseLevel;
@@ -56,7 +58,21 @@ Map<String, Object?> _scanSection(
   var truncated = false;
   var summariesTruncated = false;
   var unclassifiedLines = 0;
+  var unclassifiedOmitted = 0;
   _Note? note;
+
+  void addUnclassifiedLine() {
+    unclassifiedLines++;
+    if (package) return;
+    final previous = unclassifiedRanges.lastOrNull;
+    if (previous != null && previous['end'] == lineNumber - 1) {
+      previous['end'] = lineNumber;
+    } else if (unclassifiedRanges.length < _maxUnclassifiedRanges) {
+      unclassifiedRanges.add({'start': lineNumber, 'end': lineNumber});
+    } else {
+      unclassifiedOmitted++;
+    }
+  }
 
   void addNote() {
     final current = note;
@@ -128,7 +144,7 @@ Map<String, Object?> _scanSection(
       if (category != null) {
         note = _Note(lineNumber, category, package ? '' : text);
       } else {
-        unclassifiedLines++;
+        addUnclassifiedLine();
       }
     } else if (note != null && _continuation.hasMatch(line)) {
       if (!package) note!.append(line.trim());
@@ -138,7 +154,7 @@ Map<String, Object?> _scanSection(
       if (category != null) {
         note = _Note(lineNumber, category, '');
       } else if (line.trim().isNotEmpty) {
-        unclassifiedLines++;
+        addUnclassifiedLine();
       }
     }
   }
@@ -150,6 +166,10 @@ Map<String, Object?> _scanSection(
     'section_line': sectionLine,
     'explicit_findings': findings,
     'unclassified_lines_observed': unclassifiedLines,
+    if (unclassifiedRanges.isNotEmpty)
+      'unclassified_line_ranges': unclassifiedRanges,
+    if (unclassifiedOmitted != 0)
+      'unclassified_lines_omitted': unclassifiedOmitted,
     if (truncated) 'findings_truncated': true,
     if (summariesTruncated) 'summaries_truncated': true,
   };

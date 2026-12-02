@@ -22,6 +22,10 @@ void main() {
         'heading': '3.14.0',
         'section_line': 3,
         'unclassified_lines_observed': 2,
+        'unclassified_line_ranges': [
+          {'start': 7, 'end': 7},
+          {'start': 9, 'end': 9},
+        ],
         'explicit_findings': [
           {
             'id': 'dart-3.14.0-L5',
@@ -178,12 +182,77 @@ ${List.filled(33, '- **Breaking change:** ${'😀' * 200}').join('\n')}
     expect(result['findings_truncated'], isTrue);
     expect(result['summaries_truncated'], isTrue);
     expect(result['unclassified_lines_observed'], 0);
+    expect(result, isNot(contains('unclassified_line_ranges')));
+    expect(result, isNot(contains('unclassified_lines_omitted')));
     final findings = result['explicit_findings']! as List<Map<String, Object?>>;
     expect(findings, hasLength(32));
     final excerpt = findings.first['summary']! as String;
     expect(excerpt.length, lessThanOrEqualTo(240));
     expect(excerpt, endsWith('…'));
     expect(excerpt.runes, isNot(contains(0xfffd)));
+  });
+
+  test('locates unclassified SDK lines inside the exact visible section', () {
+    const changelog = '''## 3.14.1
+- Newer release detail.
+## 3.14.0
+- First private excerpt.
+Second private excerpt.
+### Changes
+- **Breaking change:** A classified note.
+  This continues the classified note.
+- Third private excerpt.
+<!--
+- Commented detail.
+-->
+- Fourth private excerpt.
+```markdown
+- Fenced detail.
+```
+Fifth private excerpt.
+## 3.13.9
+- Older release detail.
+''';
+
+    final result = exactSdkChangelogSection(
+      changelog,
+      sdk: 'dart',
+      version: '3.14.0',
+    )!;
+    expect(result['unclassified_lines_observed'], 5);
+    expect(result['unclassified_line_ranges'], [
+      {'start': 4, 'end': 5},
+      {'start': 9, 'end': 9},
+      {'start': 13, 'end': 13},
+      {'start': 17, 'end': 17},
+    ]);
+    expect(result, isNot(contains('unclassified_lines_omitted')));
+    expect(result.toString(), isNot(contains('private excerpt')));
+  });
+
+  test('caps SDK ranges and counts every line in omitted ranges', () {
+    final changelog = [
+      '## 3.14.1',
+      for (var i = 0; i < 31; i++) ...['- One unclassified line.', ''],
+      '- Last retained range.',
+      'The retained range continues.',
+      '',
+      '- First omitted range.',
+      'The omitted range continues.',
+      '',
+      'Second omitted range.',
+    ].join('\n');
+    final result = exactSdkChangelogSection(
+      changelog,
+      sdk: 'dart',
+      version: '3.14.1',
+    )!;
+    expect(result['unclassified_lines_observed'], 36);
+    expect(result['unclassified_line_ranges'], [
+      for (var line = 2; line <= 62; line += 2) {'start': line, 'end': line},
+      {'start': 64, 'end': 65},
+    ]);
+    expect(result['unclassified_lines_omitted'], 3);
   });
 
   group('publisher package changelogs', () {
