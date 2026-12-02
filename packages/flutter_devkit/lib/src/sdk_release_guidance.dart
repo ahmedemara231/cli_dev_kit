@@ -232,11 +232,11 @@ Map<String, Object?> sdkReleaseGuidance(
       'status': android.every((row) => row['status'] == 'captured')
           ? 'sources_available'
           : 'incomplete',
-      'scope': ['gradle', 'agp'],
+      'scope': ['gradle', 'agp', 'java', 'kgp'],
       'releases': android,
       'limitations': [
-        'Covers reviewed Android Gradle and AGP limits only.',
-        'Other toolchains and actual native builds require separate evidence.',
+        'Covers reviewed thresholds for Gradle, AGP, the Gradle JVM and external KGP.',
+        'Effective tools, Android SDK and native builds require separate evidence.',
       ],
     },
     'xcode_toolchain_range': {

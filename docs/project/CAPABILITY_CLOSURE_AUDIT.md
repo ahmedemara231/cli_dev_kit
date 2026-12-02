@@ -8,7 +8,7 @@ Ranked by remaining acceptance gaps, executable dependencies and access to requi
 
 | Rank | Capability | Evidence and closure gate |
 | --- | --- | --- |
-| 1 | C38 Release Intelligence | T-009a–c2b cover bounded exact archives, classified guidance and offline source replay. T-009d1–d2 cover the scoped Android and standalone package sources. T-009e1 reconciled SDK evidence and T-009e2 verified first-party breaking-change index and announcement evidence. T-009e3 verified all six reviewed 3.50 SDK guides and T-009e4 verified supplemental exact hotfix notes. T-009e5 verified Apple Xcode policy. T-009e6 verified CocoaPods evidence and T-009e7 verified Visual Studio selection and scoped Windows target planning. T-009e8 verified stock Linux app template requirements and scoped CMake declaration presence. Applicable package and native gaps remain for the combined §68 gate. Public sources are available independently of native migration. |
+| 1 | C38 Release Intelligence | T-009a–c2b cover bounded exact archives, classified guidance and offline source replay. T-009d1–d2 cover the scoped Android and standalone package sources. T-009e1 reconciled SDK evidence and T-009e2 verified first-party breaking-change index and announcement evidence. T-009e3 verified all six reviewed 3.50 SDK guides and T-009e4 verified supplemental exact hotfix notes. T-009e5 verified Apple Xcode policy. T-009e6 verified CocoaPods evidence and T-009e7 verified Visual Studio selection and scoped Windows target planning. T-009e8 verified stock Linux app template requirements and scoped CMake declaration presence. The first combined §68 gate passed, with unresolved SDK source classification and broader package coverage. T-009e9 added exact Gradle JVM and KGP policy. T-009e10 advances lockfile applicability. Public sources are available independently of native migration. |
 | 2 | C22 Localization | T-006e verifies configured Flutter ARB inventory, missing keys and duplicate decoded keys. T-006f verifies scoped strict ICU syntax and placeholder compatibility. T-006g verified actual Flutter 3.50.1 locale formatting and LTR/RTL widgets. T-006h verified advisory duplicate value grouping. Remaining adapter and command gates stay open. |
 | 3 | C10 Feature Specifications | C10.3–.7 cover schemas, migrations and exact storage and planning. Complete typed sections and guarded active editing, then verify roundtrip and consuming CLI paths. |
 | 4 | C12 Template Extraction and Builder | C12.3–.6 cover inventory, guided single-file extraction and golden generation. Extend to reviewed feature selection and supported sources, with versioned scope and recoverable rendering. Full closure depends on C11. |
@@ -59,7 +59,7 @@ The entries below are counts of stable registry identifiers, including section-l
 | C32 | 7 | 3 | 3 | 0 | 4 |
 | C36 | 7 | 4 | 4 | 0 | 3 |
 | C37 | 3 | 1 | 1 | 1 | 2 |
-| C38 | 17 | 14 | 14 | 3 | 3 |
+| C38 | 18 | 15 | 15 | 3 | 3 |
 | C40 | 2 | 0 | 0 | 0 | 2 |
 | C41 | 2 | 1 | 1 | 0 | 1 |
 | C42 | 2 | 1 | 1 | 0 | 1 |

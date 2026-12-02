@@ -4,9 +4,12 @@ typedef _AndroidVersionPolicy = ({
   String agpMinimum,
   String agpWarning,
   int? agpFirstUnsupportedMajor,
+  String kgpMinimum,
+  String kgpWarning,
+  bool skipsBuiltInKotlin,
 });
 
-/// Reviewed Gradle and AGP policy from exact stable Flutter revisions.
+/// Reviewed Android build tool policy from exact stable Flutter revisions.
 final class AndroidReleaseGuidance {
   const AndroidReleaseGuidance._(
     this.version,
@@ -36,6 +39,24 @@ final class AndroidReleaseGuidance {
   static AndroidReleaseGuidance? forVersion(String version) =>
       _catalog[version];
 
+  /// Source policy for checks that require a resolved Gradle runtime.
+  List<Map<String, Object?>> get runtimeChecks => [
+    {
+      'id': 'java',
+      'enforced_minimum': '17',
+      'warning_threshold': '17',
+      'observed_at': 'gradle_jvm',
+    },
+    {
+      'id': 'kgp',
+      'enforced_minimum': _policy.kgpMinimum,
+      'warning_threshold': _policy.kgpWarning,
+      'applicability': _policy.skipsBuiltInKotlin
+          ? 'when_detected_and_agp_built_in_kotlin_inactive'
+          : 'when_detected',
+    },
+  ];
+
   Map<String, Object?> report() => {
     'platform': 'android',
     'flutter_version': version,
@@ -54,11 +75,15 @@ final class AndroidReleaseGuidance {
         if (agpFirstUnsupportedMajor case final major?)
           'first_unsupported_major': major,
       },
+      ...runtimeChecks,
     ],
     'limitations': [
-      'This source review covers the Gradle and Android Gradle Plugin policies.',
-      'Effective project versions, Java, Kotlin, Android SDK and native builds '
-          'require separate verification.',
+      'Java thresholds use the JVM running Gradle. The minimum and warning '
+          'threshold are equal in these reviewed releases.',
+      'KGP thresholds apply to a detected external Kotlin Gradle Plugin, '
+          'subject to the reported built-in Kotlin rule.',
+      'The effective Gradle JVM, Kotlin plugin and built-in Kotlin settings, '
+          'Android SDK and builds require separate verification.',
     ],
   };
 }
@@ -69,6 +94,9 @@ const _policy347 = (
   agpMinimum: '8.11.1',
   agpWarning: '9.0.1',
   agpFirstUnsupportedMajor: null,
+  kgpMinimum: '2.2.20',
+  kgpWarning: '2.3.20',
+  skipsBuiltInKotlin: false,
 );
 const _policy350 = (
   gradleMinimum: '9.3.1',
@@ -76,6 +104,9 @@ const _policy350 = (
   agpMinimum: '9.1.1',
   agpWarning: '9.3.1',
   agpFirstUnsupportedMajor: 10,
+  kgpMinimum: '2.4.10',
+  kgpWarning: '2.4.20',
+  skipsBuiltInKotlin: true,
 );
 const _digest347 =
     '573148ac80642432e1c84a7874efdea6a827fcaa8dd34de01e61ab4a6be309ef';

@@ -106,6 +106,57 @@ plugins {
   );
 
   test(
+    'Java and Kotlin declarations leave Gradle runtime checks pending',
+    () async {
+      write(_wrapper, _distribution('9.5.0'));
+      write(
+        'android/gradle.properties',
+        'org.gradle.java.home=/fixture/jdk-home',
+      );
+      for (final (java, kotlin) in [(11, '1.9.0'), (21, '2.4.20')]) {
+        write(_kotlin, '''
+plugins {
+    id("com.android.application") version "9.3.1" apply false
+    id("org.jetbrains.kotlin.android") version "$kotlin" apply false
+}
+''');
+        write('android/app/build.gradle.kts', '''
+android {
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_$java
+        targetCompatibility = JavaVersion.VERSION_$java
+    }
+}
+''');
+
+        final result = await upgrade();
+        final assessment = _assessments(result).single;
+        _expectCheck(assessment, 'gradle', 'meets_reviewed_range', '9.5.0');
+        _expectCheck(assessment, 'agp', 'meets_reviewed_range', '9.3.1');
+        expect(assessment['checks'], hasLength(2));
+        expect(assessment['runtime_status'], 'pending');
+        expect(assessment['runtime_checks'], [
+          {
+            'id': 'java',
+            'enforced_minimum': '17',
+            'warning_threshold': '17',
+            'observed_at': 'gradle_jvm',
+            'status': 'pending',
+          },
+          {
+            'id': 'kgp',
+            'enforced_minimum': '2.4.10',
+            'warning_threshold': '2.4.20',
+            'applicability': 'when_detected_and_agp_built_in_kotlin_inactive',
+            'status': 'pending',
+          },
+        ]);
+        expect(jsonEncode(result), isNot(contains('/fixture/jdk-home')));
+      }
+    },
+  );
+
+  test(
     'leaves aliases, dynamic values and block comments unresolved',
     () async {
       write(

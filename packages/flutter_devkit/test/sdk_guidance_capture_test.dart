@@ -255,6 +255,54 @@ void main() {
   });
 
   test(
+    'Android Java and Kotlin policy matches five pinned Flutter checkers',
+    () {
+      const digest347 =
+          '573148ac80642432e1c84a7874efdea6a827fcaa8dd34de01e61ab4a6be309ef';
+      const digests = {
+        '3.47.7': digest347,
+        '3.47.8': digest347,
+        '3.47.9': digest347,
+        '3.50.0':
+            'c5c93a43f7ae5bc21226d782267cabeb20eb60bc921d8c9da5de45e13fce0226',
+        '3.50.1':
+            'b70917a9f8446200b341f3cb5da043532ac53ea5a8e7ec4e1abed47ce8972fde',
+      };
+      for (final entry in _nativeToolchainRevisions.entries) {
+        final policy = AndroidReleaseGuidance.forVersion(entry.key)!;
+        expect(policy.revision, entry.value, reason: entry.key);
+        expect(policy.sha256, digests[entry.key], reason: entry.key);
+        final report = policy.report();
+        expect(report['runtime_status'], 'pending', reason: entry.key);
+        final checks = (report['checks'] as List).cast<Map>();
+        expect(checks.map((check) => check['id']), [
+          'gradle',
+          'agp',
+          'java',
+          'kgp',
+        ]);
+        final recent = entry.key.startsWith('3.50.');
+        expect(checks.skip(2), [
+          {
+            'id': 'java',
+            'enforced_minimum': '17',
+            'warning_threshold': '17',
+            'observed_at': 'gradle_jvm',
+          },
+          {
+            'id': 'kgp',
+            'enforced_minimum': recent ? '2.4.10' : '2.2.20',
+            'warning_threshold': recent ? '2.4.20' : '2.3.20',
+            'applicability': recent
+                ? 'when_detected_and_agp_built_in_kotlin_inactive'
+                : 'when_detected',
+          },
+        ], reason: entry.key);
+      }
+    },
+  );
+
+  test(
     'Apple toolchain previews select exact official sources without using HTTP',
     () async {
       Future<(int, Map<String, dynamic>)> run(
@@ -801,6 +849,10 @@ void main() {
         reason: key,
       );
     }
+    expect(
+      report['android_toolchain_range'],
+      containsPair('scope', ['gradle', 'agp', 'java', 'kgp']),
+    );
     expect(report['xcode_toolchain_range'], containsPair('scope', ['xcode']));
     expect(
       report['xcode_toolchain_range'],

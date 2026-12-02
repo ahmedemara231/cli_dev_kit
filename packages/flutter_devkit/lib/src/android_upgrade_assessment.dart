@@ -40,9 +40,14 @@ Map<String, Object?> flutterAndroidAssessment(
         : 'partial',
     'runtime_status': 'pending',
     'checks': checks,
+    'runtime_checks': [
+      for (final check in policy.runtimeChecks) {...check, 'status': 'pending'},
+    ],
     'limitations': [
       'Checks stable wrapper and Android application plugin declarations only.',
-      'Plugin resolution, effective versions, JDK, KGP, SDK and builds require separate verification.',
+      'Runtime Java and external KGP thresholds describe the reviewed Flutter source.',
+      'Effective Gradle JVM, Kotlin plugin resolution, built-in Kotlin, '
+          'Android SDK and builds require separate verification.',
     ],
   };
 }
