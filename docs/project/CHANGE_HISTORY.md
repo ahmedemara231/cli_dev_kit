@@ -185,3 +185,4 @@
 | T-009e18 | Reconcile reviewed Flutter 3.47.8 and 3.50.1 findings against exact patch source lines. |
 | T-009e19 | Verify reviewed Flutter 3.47.7 and 3.47.9 patch line coverage and replay all four patch releases together. |
 | T-009e20 | Verify Dart 3.13.5–3.13.7 line coverage through the shared patch review and combined offline SDK replay. |
+| T-009e21 | Bind the existing Dart 3.14.0 findings to exact minor-release changelog coordinates. |

@@ -10,7 +10,7 @@ final class SdkGuidanceSource {
   final String sha256;
 }
 
-typedef SdkPatchLineReview = ({
+typedef SdkSourceLineReview = ({
   SdkGuidanceSource source,
   int headingLine,
   Map<String, List<int>> findings,

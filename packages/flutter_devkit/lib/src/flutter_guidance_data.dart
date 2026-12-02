@@ -289,7 +289,7 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
 };
 
 /// Exact source lines reviewed for the pinned Flutter patch changelogs.
-const flutterPatchLineReviews = <String, SdkPatchLineReview>{
+const flutterPatchLineReviews = <String, SdkSourceLineReview>{
   '3.47.7': (
     source: _patch3477,
     headingLine: 35,

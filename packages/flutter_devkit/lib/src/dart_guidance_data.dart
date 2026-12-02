@@ -106,7 +106,7 @@ const dartGuidanceData = <String, List<SdkGuidanceFinding>>{
 };
 
 /// Exact source lines reviewed for the pinned Dart patch changelogs.
-const dartPatchLineReviews = <String, SdkPatchLineReview>{
+const dartPatchLineReviews = <String, SdkSourceLineReview>{
   '3.13.5': (
     source: _dart3135,
     headingLine: 1,
@@ -131,5 +131,22 @@ const dartPatchLineReviews = <String, SdkPatchLineReview>{
       'dart-568000': [10, 11, 12],
     },
     structuralLines: [3, 5, 14, 15],
+  ),
+};
+
+/// Exact source lines reviewed for the pinned Dart 3.14.0 changelog.
+const dartMinorLineReviews = <String, SdkSourceLineReview>{
+  '3.14.0': (
+    source: _dart3140,
+    headingLine: 1,
+    findings: {
+      'dart-macos-spawn-path': [21, 22, 23, 24],
+      'dart-64285': [28],
+      'dart-63847': [41],
+      'dart-63962': [47],
+      'dart-63811': [9, 10, 11],
+      'dart-3140-changelog-date': [3],
+    },
+    structuralLines: [17, 37, 88, 89],
   ),
 };

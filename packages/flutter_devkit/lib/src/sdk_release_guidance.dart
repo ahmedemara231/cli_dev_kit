@@ -195,6 +195,7 @@ Map<String, Object?> sdkReleaseGuidance(
         source,
         findings,
         patchReview: dartPatchLineReviews[version],
+        minorReview: dartMinorLineReviews[version],
       ),
       if (source != null) 'captured_source': source.report,
     });
@@ -461,7 +462,8 @@ Map<String, Object?> _sourceReview(
   SdkGuidanceCapture? source,
   List<SdkGuidanceFinding> reviewedFindings, {
   SdkGuidanceCapture? supplement,
-  SdkPatchLineReview? patchReview,
+  SdkSourceLineReview? patchReview,
+  SdkSourceLineReview? minorReview,
 }) {
   final primary = _reviewSection(source);
   final selected = primary ?? _reviewSection(supplement);
@@ -493,8 +495,14 @@ Map<String, Object?> _sourceReview(
           'omitted_lines': selected.section['unclassified_lines_omitted'],
       },
     if (patchReview != null)
-      'patch_line_review': _reviewPatchLines(
+      'patch_line_review': _reviewSourceLines(
         patchReview,
+        selected,
+        reviewedFindings,
+      ),
+    if (minorReview != null)
+      'minor_line_review': _reviewSourceLines(
+        minorReview,
         selected,
         reviewedFindings,
       ),
@@ -520,8 +528,8 @@ _SdkReviewSection? _reviewSection(SdkGuidanceCapture? capture) {
   return null;
 }
 
-Map<String, Object?> _reviewPatchLines(
-  SdkPatchLineReview review,
+Map<String, Object?> _reviewSourceLines(
+  SdkSourceLineReview review,
   _SdkReviewSection? selected,
   List<SdkGuidanceFinding> reviewedFindings,
 ) {
@@ -554,15 +562,27 @@ Map<String, Object?> _reviewPatchLines(
   bool containsLine(int line) => ranges.any(
     (range) => (range['start'] as int) <= line && line <= (range['end'] as int),
   );
+  final publisherCategories = <int, String>{
+    for (final record in (section['explicit_findings'] as List).cast<Map>())
+      record['line'] as int: record['category'] as String,
+  };
   final covered = <int>{};
   for (final finding in reviewedFindings) {
     final lines = review.findings[finding.id];
-    if (lines == null || !lines.every(containsLine)) continue;
-    covered.addAll(lines);
+    bool matchesPublisher(int line) =>
+        publisherCategories[line] == finding.category;
+    if (lines == null ||
+        !lines.every((line) => containsLine(line) || matchesPublisher(line))) {
+      continue;
+    }
+    covered.addAll(lines.where(containsLine));
+    final publisherLines = lines.where(matchesPublisher).toList();
     findings.add({
       'id': finding.id,
       'category': finding.category,
       'lines': lines,
+      if (publisherLines.isNotEmpty)
+        'publisher_classified_lines': publisherLines,
     });
   }
   structural.addAll(review.structuralLines.where(containsLine));

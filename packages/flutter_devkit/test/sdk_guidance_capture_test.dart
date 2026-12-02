@@ -1278,6 +1278,78 @@ void main() {
     );
   });
 
+  test(
+    'keeps publisher evidence separate from the pinned Dart minor review',
+    () {
+      const version = '3.14.0';
+      const revision = 'fa8c1270c374c1346931583a17c3b7f278d3822d';
+      const notes =
+          '## $version\n\n**Released on:** Unreleased\n'
+          '- **Breaking change:** A synthetic labeled change.';
+      final uri = Uri.https(
+        'raw.githubusercontent.com',
+        '/dart-lang/sdk/$revision/CHANGELOG.md',
+      );
+      final record = source(uri, notes);
+      write(
+        document(
+          'dart',
+          version,
+          record,
+          metadata: source(
+            SdkGuidanceCapture.initialSource('dart', version),
+            jsonEncode({
+              'version': version,
+              'revision': revision,
+              'date': '2026-11-04',
+            }),
+          ),
+        ),
+      );
+      final capture = SdkGuidanceCapture.load(project, 'guidance.json');
+      Map row(List<SdkGuidanceCapture> captures) {
+        final report = sdkReleaseGuidance(const [
+          (
+            version: '3.50.1',
+            rangeRole: 'target',
+            bundledDart: {version},
+            revisions: <String>{},
+          ),
+        ], captures: captures);
+        return ((report['dart_range'] as Map)['versions'] as List).single
+            as Map;
+      }
+
+      final absent = row([])['source_review'] as Map;
+      expect(
+        absent['minor_line_review'],
+        containsPair('status', 'source_unavailable'),
+      );
+      final observed = row([capture]);
+      final review = observed['source_review'] as Map;
+      expect(
+        (observed['captured_source'] as Map)['stable_release'],
+        containsPair('released_on', '2026-11-04'),
+      );
+      expect(review['publisher_classified_count'], 1);
+      expect(review['unclassified_source'], {
+        'url': uri.toString(),
+        'sha256': record['sha256'],
+        'section_line': 1,
+        'line_ranges': [
+          {'start': 3, 'end': 3},
+        ],
+      });
+      expect(review['minor_line_review'], {
+        'status': 'source_mismatch',
+        'source': {'url': uri.toString(), 'sha256': record['sha256']},
+        'findings': isEmpty,
+        'structural_lines': isEmpty,
+        'remaining_unclassified_lines': 1,
+      });
+    },
+  );
+
   test('Dart patch line review requires the reviewed revision and bytes', () {
     const version = '3.13.5';
     const revision = '0123456789abcdef0123456789abcdef01234567';

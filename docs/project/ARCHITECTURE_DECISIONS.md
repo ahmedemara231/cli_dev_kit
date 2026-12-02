@@ -184,6 +184,8 @@ Unclassified SDK note coordinates derive from the same scan as the existing coun
 
 Reviewed patch line coverage reuses the stable Flutter and Dart findings and matches an immutable source digest, exact heading and observed line coordinates before attaching each classification. A separately recorded structural line may count toward coverage. Publisher classifications, primary source gaps and scoped reviewed coverage remain distinct.
 
+Minor-release reconciliation uses the same source checks. An observed publisher-labeled line supports a finding only when the categories agree. A matched publisher anchor stays outside the subtraction of reviewed unclassified lines.
+
 Flutter breaking-change index snapshots describe publisher series and package references. Announcement evidence is bound to the exact published release. Attach these through the same verified pinned source envelope, with the index reported once and release rows referring to the matched series. A series link alone leaves individual guide bytes and exact patch applicability unresolved.
 
 ## ADR-010 — Versioned local profile bundle

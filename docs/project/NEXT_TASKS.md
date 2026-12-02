@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-009e21, C38.4.** Bind reviewed Dart 3.14.0 minor-release findings to the exact pinned changelog lines. Keep publisher labels, reviewed coordinates, exact-date discrepancies and remaining classification gaps visible. Verify bounded offline inspection and plan parity.
+1. **T-009e22, C38.4.** Review the remaining Dart 3.14.0 library notes against the exact pinned changelog. Verify source-grounded categories, structural lines, and explicit remaining non-library or unresolved evidence.
 2. **T-009e, C38.1, C38.4 and C38.5.** The first combined inspection and planning gate passed at 63312c8, including explicit missing cases. Each reviewed SDK row still has unclassified content. Exact package archive capture is available and reviewed package change classification covers three curated design sources. Reconcile applicable changes and remaining source gaps before closing C38.
 3. **T-006i, C22.1.** Detect potential unused messages from an explicitly selected Dart scope and verified generated accessor references. Preserve files and report unresolved and out-of-scope usage limits.
 4. **T-011c, C52.1 and C52.2.** Preview exact local bundle installation with reviewed digests and conflict evidence. Verify local catalog and resource destinations, effective protection and zero writes. Installation and activation still require separate steps.
