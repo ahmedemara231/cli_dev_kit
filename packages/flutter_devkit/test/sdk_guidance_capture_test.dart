@@ -1050,6 +1050,91 @@ void main() {
     );
   });
 
+  test('patch line review requires the exact captured source bytes', () {
+    const releases = [
+      (
+        version: '3.47.8',
+        rangeRole: 'baseline',
+        bundledDart: {'3.13.6'},
+        revisions: <String>{},
+      ),
+      (
+        version: '3.50.1',
+        rangeRole: 'target',
+        bundledDart: {'3.14.0'},
+        revisions: <String>{},
+      ),
+    ];
+
+    Map review(Map report, String version) {
+      final row = (report['flutter'] as List).cast<Map>().singleWhere(
+        (row) => row['version'] == version,
+      );
+      return row['source_review'] as Map;
+    }
+
+    void expectNoPatchLineCoverage(Map review, String status) {
+      expect(
+        review['patch_line_review'],
+        allOf(
+          containsPair('status', status),
+          containsPair('findings', isEmpty),
+          containsPair('structural_lines', isEmpty),
+        ),
+      );
+    }
+
+    final uncaptured = sdkReleaseGuidance(releases);
+    expectNoPatchLineCoverage(
+      review(uncaptured, '3.50.1'),
+      'source_unavailable',
+    );
+
+    SdkGuidanceCapture capture(String version, String notes) {
+      final uri = SdkGuidanceCapture.initialSource('flutter', version);
+      write(document('flutter', version, source(uri, notes)));
+      return SdkGuidanceCapture.load(project, 'guidance.json');
+    }
+
+    final missingHotfix = capture('3.47.8', '### 3.47.7\n- Earlier patch.');
+    const syntheticNotes =
+        '# Flutter changelog\n\n'
+        '### 3.50.1\n- First synthetic line.\n\n- Second synthetic line.\n'
+        '### 3.50.0\n- Earlier release.';
+    final substitutedTag = capture('3.50.1', syntheticNotes);
+    final report = sdkReleaseGuidance(
+      releases,
+      captures: [missingHotfix, substitutedTag],
+    );
+
+    final hotfixReview = review(report, '3.47.8');
+    expect(hotfixReview['capture_status'], 'version_section_unavailable');
+    expect(hotfixReview['exact_section_origin'], 'unavailable');
+    expectNoPatchLineCoverage(hotfixReview, 'source_unavailable');
+    expect(
+      report['exact_sdk_sources'],
+      allOf(
+        containsPair('flutter_without_exact_sections', ['3.47.8']),
+        containsPair('flutter_with_supplemental_sections', isEmpty),
+      ),
+    );
+
+    final tagReview = review(report, '3.50.1');
+    expect(tagReview['capture_status'], 'version_section_available');
+    expect(tagReview['exact_section_origin'], 'primary');
+    expect(tagReview['unclassified_content_observed'], isTrue);
+    expectNoPatchLineCoverage(tagReview, 'source_mismatch');
+    expect(tagReview['unclassified_source'], {
+      'url': SdkGuidanceCapture.initialSource('flutter', '3.50.1').toString(),
+      'sha256': sha256.convert(utf8.encode(syntheticNotes)).toString(),
+      'section_line': 3,
+      'line_ranges': [
+        {'start': 4, 'end': 4},
+        {'start': 6, 'end': 6},
+      ],
+    });
+  });
+
   test('reports reviewed package gaps only for a relevant transition', () {
     Map range(String role) =>
         sdkReleaseGuidance([

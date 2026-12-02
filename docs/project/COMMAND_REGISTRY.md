@@ -174,3 +174,5 @@ Use `upgrade package-releases FILE --from VERSION --to VERSION [--guidance FILE 
 Add `--package-listing FILE --package-from VERSION --package-to VERSION [--package-guidance FILE ...]` to `upgrade flutter --to VERSION` to attach a reviewed interval and compare its baseline with the observed lockfile. The assessment includes the matching scope and leaves target resolution pending.
 
 Exact SDK source reviews in `upgrade releases` and `upgrade flutter` include the selected source URL, digest, version heading line and up to 32 contiguous ranges of unclassified material. An omitted-line count describes coordinates beyond the cap.
+
+Reviewed Flutter patch rows add `patch_line_review` with the source digest, matching finding IDs, categories, line references and remaining material. Publisher classifications and the original source status remain visible.

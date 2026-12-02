@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-009e18, C38.4.** Review the exact Flutter 3.47.8 supplemental and 3.50.1 tagged patch notes. Attach classifications to proven source lines and matching source bytes, retaining uncovered notes and the original 3.47.8 source gap.
+1. **T-009e19, C38.4.** Reconcile Flutter 3.47.7 and 3.47.9 against their exact tagged patch sections. Bind categories to immutable source lines, verify uncovered notes and preserve the existing primary and supplemental rules.
 2. **T-009e, C38.1, C38.4 and C38.5.** The first combined inspection and planning gate passed at 63312c8, including explicit missing cases. Each reviewed SDK row still has unclassified content. Exact package archive capture is available and reviewed package change classification covers three curated design sources. Reconcile applicable changes and remaining source gaps before closing C38.
 3. **T-006i, C22.1.** Detect potential unused messages from an explicitly selected Dart scope and verified generated accessor references. Preserve files and report unresolved and out-of-scope usage limits.
 4. **T-011c, C52.1 and C52.2.** Preview exact local bundle installation with reviewed digests and conflict evidence. Verify local catalog and resource destinations, effective protection and zero writes. Installation and activation still require separate steps.

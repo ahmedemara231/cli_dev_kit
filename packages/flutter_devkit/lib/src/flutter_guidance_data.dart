@@ -281,3 +281,38 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
     ),
   ],
 };
+
+/// Exact source lines reviewed for the pinned Flutter patch changelogs.
+const flutterPatchLineReviews =
+    <
+      String,
+      ({
+        SdkGuidanceSource source,
+        int headingLine,
+        Map<String, List<int>> findings,
+        List<int> structuralLines,
+      })
+    >{
+      '3.47.8': (
+        source: flutter347HotfixChangelog,
+        headingLine: 40,
+        findings: {
+          'flutter_3478_dart_certificate_security': [42, 43, 44],
+          'flutter_3478_flutter_tool_crashes': [46, 47],
+        },
+        structuralLines: [45],
+      ),
+      '3.50.1': (
+        source: _patch350,
+        headingLine: 35,
+        findings: {
+          'flutter_3501_android_gradle': [36, 46],
+          'flutter_3501_android_artifacts': [37, 45],
+          'flutter_3501_web_runtime_and_assets': [38, 41],
+          'flutter_3501_desktop_rendering': [40],
+          'flutter_3501_debug_tool_diagnostics': [39, 42, 43],
+          'flutter_3501_macos_test_external_volume': [44],
+        },
+        structuralLines: [],
+      ),
+    };

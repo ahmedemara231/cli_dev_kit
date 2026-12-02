@@ -2719,6 +2719,11 @@ capabilities:
       sections, including selected document URL and digest, omitted-line count and separate source gaps.
     specification_section: 68
     status: verified
+  - id: C38.27
+    requirement: Bind reviewed Flutter 3.47.8 and 3.50.1 patch findings to exact matching source lines
+      and digests, preserving remaining unclassified evidence and original publisher gaps.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2764,7 +2769,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009e17
+    source_revision: T-009e18
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2792,6 +2797,7 @@ capabilities:
     - T-009e15/Observed public package interval
     - T-009e16/Upgrade plan package interval and lockfile baseline
     - T-009e17/Unclassified SDK changelog source coordinates
+    - T-009e18/Reviewed exact Flutter patch line coverage
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2807,7 +2813,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Reconcile and classify exact Flutter 3.47.8 and 3.50.1 patch note lines under T-009e18.
+  next_action: Review and reconcile the exact tagged Flutter 3.47.7 and 3.47.9 patch notes under T-009e19.
 - id: C39
   name: Code Modernization
   specification_refs:

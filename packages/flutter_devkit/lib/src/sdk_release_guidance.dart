@@ -129,6 +129,7 @@ Map<String, Object?> sdkReleaseGuidance(
         capture,
         findings?.length ?? 0,
         supplement: supplement,
+        flutterVersion: release.version,
       ),
       'findings': [
         if (findings != null)
@@ -455,12 +456,16 @@ Map<String, Object?> _sourceReview(
   SdkGuidanceCapture? source,
   int reviewedCount, {
   SdkGuidanceCapture? supplement,
+  String? flutterVersion,
 }) {
   final primary = _reviewSection(source);
   final selected = primary ?? _reviewSection(supplement);
   final section = selected?.section;
   final findings = section?['explicit_findings'] as List?;
   final unclassifiedRanges = section?['unclassified_line_ranges'];
+  final patchLineReview = flutterVersion == null
+      ? null
+      : _flutterPatchLineReview(flutterVersion, selected);
   return {
     'capture_status': source?.report['status'] ?? 'not_selected',
     'reviewed_findings_count': reviewedCount,
@@ -485,12 +490,17 @@ Map<String, Object?> _sourceReview(
         if (selected.section.containsKey('unclassified_lines_omitted'))
           'omitted_lines': selected.section['unclassified_lines_omitted'],
       },
+    if (patchLineReview != null) 'patch_line_review': patchLineReview,
   };
 }
 
-({Map<String, Object?> section, String url, String sha256})? _reviewSection(
-  SdkGuidanceCapture? capture,
-) {
+typedef _SdkReviewSection = ({
+  Map<String, Object?> section,
+  String url,
+  String sha256,
+});
+
+_SdkReviewSection? _reviewSection(SdkGuidanceCapture? capture) {
   if (capture?.report case {
     'release_notes': {
       'exact_section': final Map<String, Object?> section,
@@ -501,6 +511,69 @@ Map<String, Object?> _sourceReview(
     return (section: section, url: url, sha256: sha256);
   }
   return null;
+}
+
+Map<String, Object?>? _flutterPatchLineReview(
+  String version,
+  _SdkReviewSection? selected,
+) {
+  final review = flutterPatchLineReviews[version];
+  if (review == null) return null;
+  final findings = <Map<String, Object?>>[];
+  final structural = <int>[];
+  if (selected == null) {
+    return {
+      'status': 'source_unavailable',
+      'findings': findings,
+      'structural_lines': structural,
+    };
+  }
+  final section = selected.section;
+  var remaining = section['unclassified_lines_observed'] as int;
+  final source = {'url': selected.url, 'sha256': selected.sha256};
+  if (selected.sha256 != review.source.sha256 ||
+      section['section_line'] != review.headingLine) {
+    return {
+      'status': 'source_mismatch',
+      'source': source,
+      'findings': findings,
+      'structural_lines': structural,
+      'remaining_unclassified_lines': remaining,
+    };
+  }
+
+  final ranges =
+      (section['unclassified_line_ranges'] as List?)?.cast<Map>() ??
+      const <Map>[];
+  bool containsLine(int line) => ranges.any(
+    (range) => (range['start'] as int) <= line && line <= (range['end'] as int),
+  );
+  final covered = <int>{};
+  for (final finding in flutterGuidanceData[version]!) {
+    final lines = review.findings[finding.id];
+    if (lines == null || !lines.every(containsLine)) continue;
+    covered.addAll(lines);
+    findings.add({
+      'id': finding.id,
+      'category': finding.category,
+      'lines': lines,
+    });
+  }
+  structural.addAll(review.structuralLines.where(containsLine));
+  covered.addAll(structural);
+  remaining -= covered.length;
+  return {
+    'status':
+        remaining == 0 &&
+            findings.length == review.findings.length &&
+            structural.length == review.structuralLines.length
+        ? 'verified'
+        : 'partial',
+    'source': source,
+    'findings': findings,
+    'structural_lines': structural,
+    'remaining_unclassified_lines': remaining,
+  };
 }
 
 List<String> _versionsWithReview(
