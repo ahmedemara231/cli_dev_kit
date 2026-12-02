@@ -2730,8 +2730,8 @@ capabilities:
     specification_section: 68
     status: verified
   - id: C38.29
-    requirement: Bind the reviewed Dart 3.14.0 minor-release findings to the exact changelog digest,
-      distinguishing publisher-labeled anchors, release date evidence and unclassified source lines.
+    requirement: Bind the reviewed Dart 3.14.0 minor-release findings and library classifications to the exact
+      changelog digest, distinguishing publisher-labeled anchors, release date evidence and unclassified lines.
     specification_section: 68
     status: verified
   acceptance_criteria:
@@ -2780,7 +2780,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009e21
+    source_revision: T-009e22
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2812,6 +2812,7 @@ capabilities:
     - T-009e19/Flutter 3.47.7 and 3.47.9 exact patch line coverage
     - T-009e20/Dart 3.13.5–3.13.7 exact patch line coverage
     - T-009e21/Dart 3.14.0 existing reviewed note coordinates
+    - T-009e22/Dart 3.14.0 exact library note coverage
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2827,7 +2828,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Review the remaining Dart 3.14.0 library notes under T-009e22.
+  next_action: Reconcile the exact Dart 3.14.0 tools and compiler notes beyond the public coordinate cap under T-009e23.
 - id: C39
   name: Code Modernization
   specification_refs:
