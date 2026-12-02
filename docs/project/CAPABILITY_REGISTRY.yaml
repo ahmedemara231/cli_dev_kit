@@ -2724,6 +2724,11 @@ capabilities:
       lines and digests, preserving remaining unclassified evidence and original publisher gaps.
     specification_section: 68
     status: verified
+  - id: C38.28
+    requirement: Reconcile reviewed Dart 3.13.5–3.13.7 patch findings with their exact revision-pinned
+      changelog lines and digest, separating structural lines and missing or mismatched evidence.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2731,6 +2736,7 @@ capabilities:
   - packages/flutter_devkit/lib/src/flutter_archive_download.dart
   - packages/flutter_devkit/lib/src/dart_release_inventory.dart
   - packages/flutter_devkit/lib/src/sdk_release_guidance.dart
+  - packages/flutter_devkit/lib/src/sdk_guidance_types.dart
   - packages/flutter_devkit/lib/src/sdk_guidance_capture.dart
   - packages/flutter_devkit/lib/src/android_release_guidance.dart
   - packages/flutter_devkit/lib/src/xcode_release_guidance.dart
@@ -2769,7 +2775,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009e19
+    source_revision: T-009e20
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2799,6 +2805,7 @@ capabilities:
     - T-009e17/Unclassified SDK changelog source coordinates
     - T-009e18/Reviewed exact Flutter patch line coverage
     - T-009e19/Flutter 3.47.7 and 3.47.9 exact patch line coverage
+    - T-009e20/Dart 3.13.5–3.13.7 exact patch line coverage
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2814,7 +2821,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Review and reconcile the exact Dart 3.13.5–3.13.7 patch notes under T-009e20.
+  next_action: Reconcile the exact reviewed Dart 3.14.0 minor-release lines under T-009e21.
 - id: C39
   name: Code Modernization
   specification_refs:

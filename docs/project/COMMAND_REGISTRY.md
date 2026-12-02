@@ -175,4 +175,4 @@ Add `--package-listing FILE --package-from VERSION --package-to VERSION [--packa
 
 Exact SDK source reviews in `upgrade releases` and `upgrade flutter` include the selected source URL, digest, version heading line and up to 32 contiguous ranges of unclassified material. An omitted-line count describes coordinates beyond the cap.
 
-Reviewed Flutter patch rows add `patch_line_review` with the source digest, matching finding IDs, categories, line references and remaining material. Publisher classifications and the original source status remain visible.
+Reviewed Flutter and Dart patch rows add `patch_line_review` with the source digest, matching finding IDs, categories, line references and remaining material. Publisher classifications and the original source status remain visible.

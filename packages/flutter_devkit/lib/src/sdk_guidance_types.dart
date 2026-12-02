@@ -10,6 +10,13 @@ final class SdkGuidanceSource {
   final String sha256;
 }
 
+typedef SdkPatchLineReview = ({
+  SdkGuidanceSource source,
+  int headingLine,
+  Map<String, List<int>> findings,
+  List<int> structuralLines,
+});
+
 final class SdkGuidanceFinding {
   const SdkGuidanceFinding({
     required this.id,

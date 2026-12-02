@@ -1278,6 +1278,87 @@ void main() {
     );
   });
 
+  test('Dart patch line review requires the reviewed revision and bytes', () {
+    const version = '3.13.5';
+    const revision = '0123456789abcdef0123456789abcdef01234567';
+    const changelog =
+        '# Dart changelog\n\n'
+        '## $version\n\n- First synthetic line.\n- Second synthetic line.\n\n'
+        '- Third synthetic line.\n## 3.13.4\n- Earlier patch.';
+    final uri = Uri.https(
+      'raw.githubusercontent.com',
+      '/dart-lang/sdk/$revision/CHANGELOG.md',
+    );
+    final notes = source(uri, changelog);
+    write(
+      document(
+        'dart',
+        version,
+        notes,
+        metadata: source(
+          SdkGuidanceCapture.initialSource('dart', version),
+          jsonEncode({
+            'version': version,
+            'revision': revision,
+            'date': '2026-12-01',
+          }),
+        ),
+      ),
+    );
+    final capture = SdkGuidanceCapture.load(project, 'guidance.json');
+    final report = sdkReleaseGuidance(
+      const [
+        (
+          version: '3.47.7',
+          rangeRole: 'baseline',
+          bundledDart: {version},
+          revisions: <String>{},
+        ),
+        (
+          version: '3.47.8',
+          rangeRole: 'target',
+          bundledDart: {'3.13.6'},
+          revisions: <String>{},
+        ),
+      ],
+      captures: [capture],
+    );
+    final rows = (report['dart_range'] as Map)['versions'] as List;
+    expect(rows.map((row) => row['version']), [version, '3.13.6']);
+
+    final mismatched = rows.first['source_review'] as Map;
+    expect(mismatched['capture_status'], 'version_section_available');
+    expect(mismatched['exact_section_origin'], 'primary');
+    expect(mismatched['unclassified_content_observed'], isTrue);
+    expect(mismatched['unclassified_source'], {
+      'url': uri.toString(),
+      'sha256': notes['sha256'],
+      'section_line': 3,
+      'line_ranges': [
+        {'start': 5, 'end': 6},
+        {'start': 8, 'end': 8},
+      ],
+    });
+
+    final uncaptured = rows.last['source_review'] as Map;
+    expect(uncaptured['capture_status'], 'not_selected');
+    expect(uncaptured['exact_section_origin'], 'unavailable');
+    expect(uncaptured['unclassified_source'], isNull);
+    for (final (review, status) in [
+      (mismatched, 'source_mismatch'),
+      (uncaptured, 'source_unavailable'),
+    ]) {
+      expect(
+        review['patch_line_review'],
+        allOf(
+          containsPair('status', status),
+          containsPair('findings', isEmpty),
+          containsPair('structural_lines', isEmpty),
+        ),
+      );
+    }
+  });
+
   test('reconciles capture gaps and every observed stable Dart version', () {
     SdkGuidanceCapture dartCapture(String version, String changelog) {
       const revision = 'fa8c1270c374c1346931583a17c3b7f278d3822d';

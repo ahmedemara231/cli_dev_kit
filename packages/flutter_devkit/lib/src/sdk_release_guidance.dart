@@ -10,6 +10,7 @@ import 'linux_desktop_release_guidance.dart';
 import 'package_release_guidance.dart';
 import 'pub_package_metadata.dart';
 import 'sdk_guidance_capture.dart';
+import 'sdk_guidance_types.dart';
 import 'visual_studio_release_guidance.dart';
 import 'xcode_release_guidance.dart';
 
@@ -127,9 +128,9 @@ Map<String, Object?> sdkReleaseGuidance(
       if (supplement != null) 'supplemental_source': supplement.report,
       'source_review': _sourceReview(
         capture,
-        findings?.length ?? 0,
+        findings ?? const [],
         supplement: supplement,
-        flutterVersion: release.version,
+        patchReview: flutterPatchLineReviews[release.version],
       ),
       'findings': [
         if (findings != null)
@@ -190,7 +191,11 @@ Map<String, Object?> sdkReleaseGuidance(
       if (dartInventory != null && hasRange)
         'reported_in_dart_inventory': indexedVersions.contains(version),
       'findings': [for (final finding in findings) finding.report()],
-      'source_review': _sourceReview(source, findings.length),
+      'source_review': _sourceReview(
+        source,
+        findings,
+        patchReview: dartPatchLineReviews[version],
+      ),
       if (source != null) 'captured_source': source.report,
     });
   }
@@ -454,21 +459,18 @@ Map<String, Object?> _flutterMigrationRange(
 
 Map<String, Object?> _sourceReview(
   SdkGuidanceCapture? source,
-  int reviewedCount, {
+  List<SdkGuidanceFinding> reviewedFindings, {
   SdkGuidanceCapture? supplement,
-  String? flutterVersion,
+  SdkPatchLineReview? patchReview,
 }) {
   final primary = _reviewSection(source);
   final selected = primary ?? _reviewSection(supplement);
   final section = selected?.section;
   final findings = section?['explicit_findings'] as List?;
   final unclassifiedRanges = section?['unclassified_line_ranges'];
-  final patchLineReview = flutterVersion == null
-      ? null
-      : _flutterPatchLineReview(flutterVersion, selected);
   return {
     'capture_status': source?.report['status'] ?? 'not_selected',
-    'reviewed_findings_count': reviewedCount,
+    'reviewed_findings_count': reviewedFindings.length,
     'exact_section_origin': primary != null
         ? 'primary'
         : section != null
@@ -490,7 +492,12 @@ Map<String, Object?> _sourceReview(
         if (selected.section.containsKey('unclassified_lines_omitted'))
           'omitted_lines': selected.section['unclassified_lines_omitted'],
       },
-    if (patchLineReview != null) 'patch_line_review': patchLineReview,
+    if (patchReview != null)
+      'patch_line_review': _reviewPatchLines(
+        patchReview,
+        selected,
+        reviewedFindings,
+      ),
   };
 }
 
@@ -513,12 +520,11 @@ _SdkReviewSection? _reviewSection(SdkGuidanceCapture? capture) {
   return null;
 }
 
-Map<String, Object?>? _flutterPatchLineReview(
-  String version,
+Map<String, Object?> _reviewPatchLines(
+  SdkPatchLineReview review,
   _SdkReviewSection? selected,
+  List<SdkGuidanceFinding> reviewedFindings,
 ) {
-  final review = flutterPatchLineReviews[version];
-  if (review == null) return null;
   final findings = <Map<String, Object?>>[];
   final structural = <int>[];
   if (selected == null) {
@@ -549,7 +555,7 @@ Map<String, Object?>? _flutterPatchLineReview(
     (range) => (range['start'] as int) <= line && line <= (range['end'] as int),
   );
   final covered = <int>{};
-  for (final finding in flutterGuidanceData[version]!) {
+  for (final finding in reviewedFindings) {
     final lines = review.findings[finding.id];
     if (lines == null || !lines.every(containsLine)) continue;
     covered.addAll(lines);

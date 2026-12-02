@@ -289,54 +289,45 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
 };
 
 /// Exact source lines reviewed for the pinned Flutter patch changelogs.
-const flutterPatchLineReviews =
-    <
-      String,
-      ({
-        SdkGuidanceSource source,
-        int headingLine,
-        Map<String, List<int>> findings,
-        List<int> structuralLines,
-      })
-    >{
-      '3.47.7': (
-        source: _patch3477,
-        headingLine: 35,
-        findings: {
-          'flutter_3477_ios_accessibility': [36, 37],
-        },
-        structuralLines: [],
-      ),
-      '3.47.8': (
-        source: flutter347HotfixChangelog,
-        headingLine: 40,
-        findings: {
-          'flutter_3478_dart_certificate_security': [42, 43, 44],
-          'flutter_3478_flutter_tool_crashes': [46, 47],
-        },
-        structuralLines: [45],
-      ),
-      '3.47.9': (
-        source: flutter347HotfixChangelog,
-        headingLine: 35,
-        findings: {
-          'flutter_3479_windows_path_diagnostics': [36],
-          'flutter_3479_native_assets_workspaces': [37],
-          'flutter_3479_extensible_context_menu': [38],
-        },
-        structuralLines: [],
-      ),
-      '3.50.1': (
-        source: _patch350,
-        headingLine: 35,
-        findings: {
-          'flutter_3501_android_gradle': [36, 46],
-          'flutter_3501_android_artifacts': [37, 45],
-          'flutter_3501_web_runtime_and_assets': [38, 41],
-          'flutter_3501_desktop_rendering': [40],
-          'flutter_3501_debug_tool_diagnostics': [39, 42, 43],
-          'flutter_3501_macos_test_external_volume': [44],
-        },
-        structuralLines: [],
-      ),
-    };
+const flutterPatchLineReviews = <String, SdkPatchLineReview>{
+  '3.47.7': (
+    source: _patch3477,
+    headingLine: 35,
+    findings: {
+      'flutter_3477_ios_accessibility': [36, 37],
+    },
+    structuralLines: [],
+  ),
+  '3.47.8': (
+    source: flutter347HotfixChangelog,
+    headingLine: 40,
+    findings: {
+      'flutter_3478_dart_certificate_security': [42, 43, 44],
+      'flutter_3478_flutter_tool_crashes': [46, 47],
+    },
+    structuralLines: [45],
+  ),
+  '3.47.9': (
+    source: flutter347HotfixChangelog,
+    headingLine: 35,
+    findings: {
+      'flutter_3479_windows_path_diagnostics': [36],
+      'flutter_3479_native_assets_workspaces': [37],
+      'flutter_3479_extensible_context_menu': [38],
+    },
+    structuralLines: [],
+  ),
+  '3.50.1': (
+    source: _patch350,
+    headingLine: 35,
+    findings: {
+      'flutter_3501_android_gradle': [36, 46],
+      'flutter_3501_android_artifacts': [37, 45],
+      'flutter_3501_web_runtime_and_assets': [38, 41],
+      'flutter_3501_desktop_rendering': [40],
+      'flutter_3501_debug_tool_diagnostics': [39, 42, 43],
+      'flutter_3501_macos_test_external_volume': [44],
+    },
+    structuralLines: [],
+  ),
+};

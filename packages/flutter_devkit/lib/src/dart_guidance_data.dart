@@ -104,3 +104,32 @@ const dartGuidanceData = <String, List<SdkGuidanceFinding>>{
     ),
   ],
 };
+
+/// Exact source lines reviewed for the pinned Dart patch changelogs.
+const dartPatchLineReviews = <String, SdkPatchLineReview>{
+  '3.13.5': (
+    source: _dart3135,
+    headingLine: 1,
+    findings: {
+      'dart-64153': [7, 8],
+    },
+    structuralLines: [3, 5, 10],
+  ),
+  '3.13.6': (
+    source: _dart3136,
+    headingLine: 1,
+    findings: {
+      'dart-64410': [7],
+    },
+    structuralLines: [3, 5],
+  ),
+  '3.13.7': (
+    source: _dart3137,
+    headingLine: 1,
+    findings: {
+      'dart-64696': [7, 8, 9],
+      'dart-568000': [10, 11, 12],
+    },
+    structuralLines: [3, 5, 14, 15],
+  ),
+};
