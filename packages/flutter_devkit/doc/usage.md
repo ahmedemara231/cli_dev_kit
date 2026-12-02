@@ -302,6 +302,8 @@ Use `devkit upgrade fetch-guidance pub-archive:http 1.5.0 http-1.5.0-archive.jso
 
 With `--guidance http-1.5.0-archive.json`, the upgrade plan compares the selected archive to the project-local `pubspec.lock`. A `matched` row means the recorded pub.dev package name, version and SHA-256 agree. The report distinguishes missing records, alternate sources, version differences and unavailable, invalid or conflicting digests. Target compatibility remains pending.
 
+Archive reports include an `exact_section` result under `changelog` for a readable root changelog. It recognizes supported Markdown headings with the exact version, including build metadata. It reports source lines for explicitly labeled changes and a count of unclassified lines. Duplicate or unsupported version headings leave the exact section unresolved. Previously saved archive captures can replay this evidence offline.
+
 The release report includes exact source coverage and per-version review counts. Dart rows include stable versions observed in the independent archive even when Flutter did not bundle them. A source can be available with an exact section missing, with no publisher-labeled findings, or with unclassified content. Source coverage does not imply project compatibility.
 
 Capture the reviewed official breaking-change index with `devkit upgrade fetch-guidance flutter-breaking-index 2026-11-30 breaking-index.json` and the exact announcement with `devkit upgrade fetch-guidance flutter-migration 3.50.0 migration.json`. Attach these files with `--guidance`. The report distinguishes indexed release series and package references from exact announcement findings.

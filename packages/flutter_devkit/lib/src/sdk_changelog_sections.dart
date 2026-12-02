@@ -21,8 +21,31 @@ Map<String, Object?>? exactSdkChangelogSection(
       markdown.length > _maxMarkdownLength) {
     return null;
   }
+  final report = _scanSection(markdown, version, sdk: sdk);
+  return report['status'] == 'section_found' ? report : null;
+}
 
-  final state = _MarkdownState();
+/// Reads exact package version headings and returns only line-level evidence.
+Map<String, Object?> pubPackageChangelogSection(
+  String markdown,
+  String version,
+) {
+  if (!isExactSemanticVersion(version)) {
+    return {'status': 'section_unavailable'};
+  }
+  if (markdown.length > _maxMarkdownLength) {
+    return {'status': 'section_unavailable', 'scan_truncated': true};
+  }
+  return _scanSection(markdown, version);
+}
+
+Map<String, Object?> _scanSection(
+  String markdown,
+  String version, {
+  String? sdk,
+}) {
+  final package = sdk == null;
+  final state = _MarkdownState(inlineComments: package);
   final findings = <Map<String, Object?>>[];
   String? releaseHeading;
   int? sectionLine;
@@ -45,38 +68,48 @@ Map<String, Object?>? exactSdkChangelogSection(
     }
     summariesTruncated |= current.truncated;
     findings.add({
-      'id': '$sdk-$version-L${current.line}',
+      if (!package) 'id': '$sdk-$version-L${current.line}',
       'line': current.line,
       'category': current.category,
-      'summary': current.summary,
+      if (!package) 'summary': current.summary,
     });
   }
 
-  for (final line in LineSplitter.split(markdown)) {
+  for (final rawLine in LineSplitter.split(markdown)) {
     lineNumber++;
-    if (state.isLiteral(line)) {
+    final line = state.visibleLine(rawLine);
+    if (line == null) {
       addNote();
       continue;
     }
-    if (_heading.firstMatch(line) case final match?) {
+    if ((package ? _packageHeading : _heading).firstMatch(line)
+        case final match?) {
       addNote();
       final level = match[1]!.length;
-      final title = match[2]!.replaceFirst(_closingHeading, '').trim();
-      final heading = _releaseTitle(sdk, level, title);
-      if (heading?.version == version) {
-        if (sectionLine != null) return null;
-        releaseHeading = heading!.text;
+      final title = (match[2] ?? '').replaceFirst(_closingHeading, '').trim();
+      final heading = package ? null : _releaseTitle(sdk, level, title);
+      final headingVersion = package
+          ? _packageVersion(title)
+          : heading?.version;
+      if (headingVersion == version) {
+        if (sectionLine != null) return {'status': 'ambiguous_section'};
+        releaseHeading = heading?.text;
         sectionLine = lineNumber;
         releaseLevel = level;
       } else if (releaseLevel != null &&
-          (level <= releaseLevel || _displayedVersion(title) != null)) {
+          (level <= releaseLevel ||
+              (package
+                  ? _packageReleaseBoundary(title)
+                  : _displayedVersion(title) != null))) {
         releaseLevel = null;
       } else if (releaseLevel != null) {
         if (categoryLevel != null && level <= categoryLevel) {
           categoryLevel = null;
           sectionCategory = null;
         }
-        final category = _sectionCategory(title);
+        final category = package
+            ? _packageCategory(title)
+            : _sectionCategory(title);
         if (category != null) {
           categoryLevel = level;
           sectionCategory = category;
@@ -85,27 +118,35 @@ Map<String, Object?>? exactSdkChangelogSection(
       continue;
     }
     if (releaseLevel == null) continue;
-    if (_bullet.firstMatch(line) case final match?) {
+    if ((package ? _packageBullet : _bullet).firstMatch(line)
+        case final match?) {
       addNote();
       final text = match[1]!.trim();
-      final category = _noteCategory(text) ?? sectionCategory;
+      final category =
+          (package ? _packageNoteCategory(text) : _noteCategory(text)) ??
+          sectionCategory;
       if (category != null) {
-        note = _Note(lineNumber, category, text);
+        note = _Note(lineNumber, category, package ? '' : text);
       } else {
         unclassifiedLines++;
       }
     } else if (note != null && _continuation.hasMatch(line)) {
-      note!.append(line.trim());
+      if (!package) note!.append(line.trim());
     } else {
       addNote();
-      if (line.trim().isNotEmpty) unclassifiedLines++;
+      final category = package ? _packageNoteCategory(line) : null;
+      if (category != null) {
+        note = _Note(lineNumber, category, '');
+      } else if (line.trim().isNotEmpty) {
+        unclassifiedLines++;
+      }
     }
   }
   addNote();
-  if (sectionLine == null) return null;
+  if (sectionLine == null) return {'status': 'section_unavailable'};
   return {
     'status': 'section_found',
-    'heading': releaseHeading,
+    if (!package) 'heading': releaseHeading,
     'section_line': sectionLine,
     'explicit_findings': findings,
     'unclassified_lines_observed': unclassifiedLines,
@@ -141,11 +182,54 @@ String? _displayedVersion(String title) {
   return isExactSemanticVersion(version) ? version : null;
 }
 
+String? _packageVersion(String title) {
+  final link = _linkedTitle.firstMatch(title);
+  if (link != null && !_isPackageHeadingLink(link[2]!)) return null;
+  final version = link?[1] ?? _bracketedTitle.firstMatch(title)?[1] ?? title;
+  return isExactSemanticVersion(version) ? version : null;
+}
+
+bool _isPackageHeadingLink(String destination) {
+  if (destination.contains('\\')) return false;
+  final uri = Uri.tryParse(destination);
+  if (uri == null) return false;
+  if (!uri.hasScheme) return !uri.hasAuthority;
+  return (uri.isScheme('https') || uri.isScheme('http')) &&
+      uri.host.isNotEmpty &&
+      uri.userInfo.isEmpty;
+}
+
+bool _packageReleaseBoundary(String title) {
+  final token = _releaseLikeTitle.firstMatch(title)?[1];
+  return token != null &&
+      (isExactSemanticVersion(token) || token.toLowerCase() == 'unreleased');
+}
+
 String? _sectionCategory(String title) => switch (title.toLowerCase()) {
   'breaking change' || 'breaking changes' => 'required_compatibility',
   'deprecation' || 'deprecations' => 'deprecation',
   _ => null,
 };
+
+String? _packageCategory(String title) => switch (title.toLowerCase()) {
+  'breaking' => 'required_compatibility',
+  'deprecated' => 'deprecation',
+  'optional modernization' ||
+  'optional modernizations' => 'optional_modernization',
+  'dependency' || 'dependencies' => 'dependencies',
+  'native configuration' || 'native configurations' => 'native_configuration',
+  'toolchain' || 'toolchains' => 'toolchain',
+  _ => _sectionCategory(title),
+};
+
+String? _packageNoteCategory(String note) {
+  final styled = _styledPackageLabel.firstMatch(note);
+  final label =
+      styled?[2] ?? styled?[3] ?? _plainPackageLabel.firstMatch(note)?[1];
+  return label == null
+      ? null
+      : _packageCategory(label.replaceFirst(_labelColon, '').trim());
+}
 
 String? _noteCategory(String note) {
   if (_breakingPrefix.hasMatch(note)) return 'required_compatibility';
@@ -154,12 +238,24 @@ String? _noteCategory(String note) {
 }
 
 final _heading = RegExp(r'^ {0,3}(#{1,6})[ \t]+(.+)$');
+final _packageHeading = RegExp(r'^ {0,3}(#{1,6})(?:[ \t]+(.*))?$');
 final _closingHeading = RegExp(r'[ \t]+#+[ \t]*$');
 final _flutterMinorTitle = RegExp(r'^Flutter ([^ \t]+) release notes$');
-final _linkedTitle = RegExp(r'^\[([^\[\]]+)\]\([^()\s]+\)$');
+final _linkedTitle = RegExp(r'^\[([^\[\]]+)\]\(([^()\s]+)\)$');
+final _bracketedTitle = RegExp(r'^\[([^\[\]]+)\]$');
+final _releaseLikeTitle = RegExp(
+  r'^(?:version[ \t]+)?\[?v?([^\[\]():\s]+)',
+  caseSensitive: false,
+);
 final _bullet = RegExp(r'^ {0,3}[-*+][ \t]+(.+)$');
+final _packageBullet = RegExp(r'^ {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ \t]+(.+)$');
 final _continuation = RegExp(r'^ {2,3}[^ \t]');
 final _fenceDelimiter = RegExp(r'^ {0,3}(`{3,}|~{3,})(.*)$');
+final _styledPackageLabel = RegExp(
+  r'^ {0,3}(?:(\*\*|__)(.+?)\1|\[([^\[\]]+)\])(?=[ \t:]|$)',
+);
+final _plainPackageLabel = RegExp(r'^ {0,3}([A-Za-z]+(?: [A-Za-z]+)*) *:');
+final _labelColon = RegExp(r':[ \t]*$');
 final _breakingPrefix = RegExp(
   r'^(?:(?:\*\*|__)breaking changes?(?=[\s:*_]|$)|'
   r'breaking(?: changes?)?[ \t]*:|\[breaking(?: changes?)?\](?:\s|$))',
@@ -173,14 +269,22 @@ final _deprecationPrefix = RegExp(
 );
 
 final class _MarkdownState {
+  _MarkdownState({required this.inlineComments});
+
+  final bool inlineComments;
   String? _fence;
   bool _comment = false;
 
-  bool isLiteral(String line) {
+  String? visibleLine(String line) {
     final trimmed = line.trimLeft();
-    if (_comment || (_fence == null && trimmed.startsWith('<!--'))) {
+    if (!inlineComments &&
+        (_comment || (_fence == null && trimmed.startsWith('<!--')))) {
       _comment = !trimmed.contains('-->');
-      return true;
+      return null;
+    }
+    if (_comment) {
+      _finishComments(line, 0);
+      return null;
     }
     final active = _fence;
     final delimiter = _fenceDelimiter.firstMatch(line);
@@ -190,11 +294,37 @@ final class _MarkdownState {
           delimiter[2]!.trim().isEmpty) {
         _fence = null;
       }
-      return true;
+      return null;
     }
-    if (delimiter == null) return false;
-    _fence = delimiter[1];
-    return true;
+    if (delimiter != null) {
+      _fence = delimiter[1];
+      return null;
+    }
+    if (inlineComments) {
+      final start = line.indexOf('<!--');
+      if (start >= 0) {
+        _finishComments(line, start + 4);
+        final prefix = line.substring(0, start);
+        return prefix.trim().isEmpty ? null : prefix;
+      }
+    }
+    return line;
+  }
+
+  void _finishComments(String line, int offset) {
+    while (true) {
+      final end = line.indexOf('-->', offset);
+      if (end < 0) {
+        _comment = true;
+        return;
+      }
+      final next = line.indexOf('<!--', end + 3);
+      if (next < 0) {
+        _comment = false;
+        return;
+      }
+      offset = next + 4;
+    }
   }
 }
 

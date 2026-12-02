@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import 'sdk_changelog_sections.dart';
+
 const _maxTarBytes = 32 * 1024 * 1024;
 const _maxEntries = 4096;
 const _maxChangelogBytes = 512 * 1024;
@@ -22,9 +24,12 @@ final _crcTable = List.generate(256, (byte) {
 });
 
 /// Inspects already digest-verified package bytes entirely in memory.
-Map<String, Object?> inspectPubPackageChangelog(List<int> compressed) {
+Map<String, Object?> inspectPubPackageChangelog(
+  List<int> compressed, {
+  required String version,
+}) {
   try {
-    return _inspectTar(_inflateGzip(compressed));
+    return _inspectTar(_inflateGzip(compressed), version);
   } on _ArchiveLimit {
     return {'status': 'too_large'};
   } on FormatException {
@@ -107,7 +112,7 @@ final class _GzipOutput extends ByteConversionSink {
   void close() {}
 }
 
-Map<String, Object?> _inspectTar(Uint8List tar) {
+Map<String, Object?> _inspectTar(Uint8List tar, String version) {
   if (tar.length < 2 * _blockBytes || tar.length % _blockBytes != 0) {
     throw _invalid;
   }
@@ -124,7 +129,7 @@ Map<String, Object?> _inspectTar(Uint8List tar) {
       }
       if (candidates > 1) return {'status': 'ambiguous'};
       if (changelog == null) return {'status': status};
-      return _changelogReport(changelog);
+      return _changelogReport(changelog, version);
     }
     if (++entries > _maxEntries) throw _tooLarge;
     _validateHeaderChecksum(header);
@@ -175,9 +180,10 @@ Map<String, Object?> _inspectTar(Uint8List tar) {
   throw _invalid;
 }
 
-Map<String, Object?> _changelogReport(Uint8List bytes) {
+Map<String, Object?> _changelogReport(Uint8List bytes, String version) {
+  final String markdown;
   try {
-    utf8.decode(bytes);
+    markdown = utf8.decode(bytes);
   } on FormatException {
     return {'status': 'invalid_utf8'};
   }
@@ -186,6 +192,7 @@ Map<String, Object?> _changelogReport(Uint8List bytes) {
     'path': _changelogPath,
     'sha256': sha256.convert(bytes).toString(),
     'bytes': bytes.length,
+    'exact_section': pubPackageChangelogSection(markdown, version),
   };
 }
 

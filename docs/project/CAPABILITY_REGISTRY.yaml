@@ -2699,6 +2699,11 @@ capabilities:
       exact name, version, source and digest match, distinguishing missing evidence and target resolution.
     specification_section: 68
     status: verified
+  - id: C38.23
+    requirement: Read unambiguous exact public package version headings and report explicit classified
+      findings and unclassified or unavailable changelog evidence without assigning project applicability.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2743,7 +2748,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009e13
+    source_revision: T-009e14
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2767,6 +2772,7 @@ capabilities:
     - T-009e11/Exact public package metadata acquisition and replay
     - T-009e12/Verified public package archive and root changelog
     - T-009e13/Observed lockfile match for exact public package archives
+    - T-009e14/Exact public package changelog section and categories
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2782,7 +2788,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Locate exact public package changelog sections and capture explicit classification evidence under T-009e14.
+  next_action: Inspect exact public package version interval coverage and missing archives under T-009e15.
 - id: C39
   name: Code Modernization
   specification_refs:

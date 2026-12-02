@@ -166,3 +166,5 @@ Use `upgrade fetch-guidance pub-package:NAME VERSION OUTPUT` to save bounded off
 Use `upgrade fetch-guidance pub-archive:NAME VERSION OUTPUT` to save the exact listing and original archive bytes. Both `upgrade releases` and `upgrade flutter` report archive integrity and root changelog evidence when the cache is supplied with `--guidance`. The published digest is required. Compatibility and project applicability require separate evidence.
 
 With an archive capture, `upgrade flutter` reports the lockfile snapshot and per-package association status under `migration_assessments`. A pub.dev source, exact version and matching SHA-256 are required to associate the changelog with that recorded package. Target resolution remains pending.
+
+Both release and plan output include `changelog.exact_section` for supported verified root changelogs. It reports exact section status, source line references for explicit categories and a count of unclassified lines. Existing archive captures replay the section evidence offline.

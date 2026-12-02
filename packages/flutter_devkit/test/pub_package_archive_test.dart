@@ -92,7 +92,10 @@ void main() {
   test(
     'replays exact archive independently of SDK and package applicability',
     () {
-      final changelog = utf8.encode('## 1.2.3+4\n- Private fixture text\n');
+      final changelog = utf8.encode(
+        '## 1.2.3+5\n- Breaking: Review only the requested version\n'
+        '## 1.2.3+4\n- Breaking: Private fixture text\n- Unclassified fixture text\n',
+      );
       final archive = _tar([
         _entry('nested/CHANGELOG.md', [65]),
         _entry('./ChangeLog.md', changelog),
@@ -112,9 +115,18 @@ void main() {
         containsPair('sha256', sha256.convert(changelog).toString()),
       );
       expect(report['changelog'], containsPair('bytes', changelog.length));
+      expect((report['changelog'] as Map)['exact_section'], {
+        'status': 'section_found',
+        'section_line': 3,
+        'explicit_findings': [
+          {'line': 4, 'category': 'required_compatibility'},
+        ],
+        'unclassified_lines_observed': 1,
+      });
       expect(report['compatibility_status'], 'pending');
       expect(report['project_applicability'], 'unverified');
       expect(jsonEncode(report), isNot(contains('Private fixture text')));
+      expect(jsonEncode(report), isNot(contains('Unclassified fixture text')));
       final guidance = sdkReleaseGuidance(
         const [
           (
@@ -131,6 +143,21 @@ void main() {
       expect(guidance['unused_captures'], isNull);
     },
   );
+
+  test('keeps changelog availability distinct from exact section evidence', () {
+    for (final (headings, status) in [
+      ('## 1.2.3+5\n## 1.2.3\n', 'section_unavailable'),
+      ('## 1.2.3+4\n## [1.2.3+4]\n', 'ambiguous_section'),
+    ]) {
+      final archive = _tar([_entry('CHANGELOG.md', utf8.encode(headings))]);
+      final report = load(
+        archive,
+        digest: sha256.convert(archive).toString(),
+      ).report;
+      expect(report['changelog_status'], 'available');
+      expect((report['changelog'] as Map)['exact_section'], {'status': status});
+    }
+  });
 
   group('selected archives in an offline Flutter upgrade plan', () {
     const baseline = '3.47.8';
@@ -472,13 +499,19 @@ packages:
       inspectPubPackageChangelog([
         ...gzipBytes,
         ...List.filled(666, 0),
-      ])['status'],
+      ], version: _version)['status'],
       'available',
     );
     final badCrc = gzipBytes.toList()..[gzipBytes.length - 8] ^= 1;
-    expect(inspectPubPackageChangelog(badCrc)['status'], 'invalid_archive');
     expect(
-      inspectPubPackageChangelog([...gzipBytes, ...gzipBytes])['status'],
+      inspectPubPackageChangelog(badCrc, version: _version)['status'],
+      'invalid_archive',
+    );
+    expect(
+      inspectPubPackageChangelog([
+        ...gzipBytes,
+        ...gzipBytes,
+      ], version: _version)['status'],
       'invalid_archive',
     );
   });

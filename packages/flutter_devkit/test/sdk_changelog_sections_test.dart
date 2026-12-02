@@ -185,4 +185,158 @@ ${List.filled(33, '- **Breaking change:** ${'😀' * 200}').join('\n')}
     expect(excerpt, endsWith('…'));
     expect(excerpt.runes, isNot(contains(0xfffd)));
   });
+
+  group('publisher package changelogs', () {
+    test('selects an exact build heading and retains only label evidence', () {
+      const markdown = '''## 1.2.4
+- Breaking change: A newer release.
+Publisher introduction <!--
+## 1.2.3-alpha.1+4
+-->
+```markdown
+## 1.2.3-alpha.1+4
+```
+## [1.2.3-alpha.1+4](https://example.test/retained-only) ###
+### Breaking Changes
+- Publisher text stays in the archive.
+### Miscellaneous
+- Deprecates a phrase without a category label.
+- **Deprecation:** An explicitly labeled note.
+- **Optional modernization**: An explicitly labeled note.
+1. Dependencies: An explicitly labeled note.
+- [Native configuration] An explicitly labeled note.
+Toolchain: An explicitly labeled note.
+A plain unclassified paragraph.
+#### 1.2.3-alpha.1+3 - previous build
+- Breaking change: An older release.
+''';
+
+      expect(pubPackageChangelogSection(markdown, '1.2.3-alpha.1+4'), {
+        'status': 'section_found',
+        'section_line': 9,
+        'explicit_findings': [
+          {'line': 11, 'category': 'required_compatibility'},
+          {'line': 14, 'category': 'deprecation'},
+          {'line': 15, 'category': 'optional_modernization'},
+          {'line': 16, 'category': 'dependencies'},
+          {'line': 17, 'category': 'native_configuration'},
+          {'line': 18, 'category': 'toolchain'},
+        ],
+        'unclassified_lines_observed': 2,
+      });
+    });
+
+    test('keeps non-exact and misleading headings unavailable', () {
+      const markdown = '''# Package Changelog
+## 11.2.3
+## 1.2.30
+## 1.2.3+1
+## 1.2.3-beta.1
+## v1.2.3
+## Version 1.2.3
+## 1.2.3 - 2026-12-02
+### [1.2.3](javascript:script)
+### [1.2.3](data:text/html)
+## [1.2.3] notes
+## Summary of release 1.2.3
+<h2>1.2.3</h2>
+    ## 1.2.3
+> ## 1.2.3
+<!-- ## 1.2.3 -->
+~~~markdown
+## 1.2.3
+~~~
+''';
+
+      expect(pubPackageChangelogSection(markdown, '1.2.3'), {
+        'status': 'section_unavailable',
+      });
+      expect(pubPackageChangelogSection('## 01.2.3', '01.2.3'), {
+        'status': 'section_unavailable',
+      });
+    });
+
+    test('recognizes bracketed and relative-link headings as duplicates', () {
+      const markdown = '''## [1.2.3+4]
+- Deprecation: One version heading.
+### [1.2.3+4](./changes.md#release)
+- Breaking: A second version heading.
+''';
+      expect(pubPackageChangelogSection(markdown, '1.2.3+4'), {
+        'status': 'ambiguous_section',
+      });
+    });
+
+    test('honors heading boundaries after comments and literal examples', () {
+      const markdown = '''## [1.2.3] <!-- retained source comment -->
+### Dependencies
+- A categorized dependency change.
+- An example opens a comment <!--
+### 1.2.3
+- Breaking: Hidden inside a comment.
+--> ## 1.2.3
+### 1.2.2 <!-- adjacent version -->
+- Deprecation: An adjacent release.
+''';
+      expect(pubPackageChangelogSection(markdown, '1.2.3'), {
+        'status': 'section_found',
+        'section_line': 1,
+        'explicit_findings': [
+          {'line': 3, 'category': 'dependencies'},
+          {'line': 4, 'category': 'dependencies'},
+        ],
+        'unclassified_lines_observed': 0,
+      });
+    });
+
+    test('keeps near-match category labels unclassified and caps findings', () {
+      final markdown =
+          '''## 1.2.3
+- **Breaking changes may occur** in test fixtures.
+- Dependency output changed.
+- Toolchain guidance: A near match.
+- [Native configuration](#notes) is a link.
+${List.filled(33, '- **Breaking change:** Raw package content.').join('\n')}
+''';
+      final result = pubPackageChangelogSection(markdown, '1.2.3');
+      expect(result, {
+        'status': 'section_found',
+        'section_line': 1,
+        'explicit_findings': [
+          for (var i = 6; i < 38; i++)
+            {'line': i, 'category': 'required_compatibility'},
+        ],
+        'unclassified_lines_observed': 4,
+        'findings_truncated': true,
+      });
+    });
+
+    test(
+      'keeps classified continuations attached without recording excerpts',
+      () {
+        const markdown = '''## 1.2.3
+- Breaking: A labeled note.
+  This continues the classified note.
+- An unlabeled note.
+  This continues the unlabeled note.
+''';
+        expect(pubPackageChangelogSection(markdown, '1.2.3'), {
+          'status': 'section_found',
+          'section_line': 1,
+          'explicit_findings': [
+            {'line': 2, 'category': 'required_compatibility'},
+          ],
+          'unclassified_lines_observed': 2,
+        });
+      },
+    );
+
+    test('withholds results when the scan would exceed its Markdown cap', () {
+      final markdown = '## 1.2.3\n${'a' * (8 * 1024 * 1024)}';
+      expect(pubPackageChangelogSection(markdown, '1.2.3'), {
+        'status': 'section_unavailable',
+        'scan_truncated': true,
+      });
+    });
+  });
 }

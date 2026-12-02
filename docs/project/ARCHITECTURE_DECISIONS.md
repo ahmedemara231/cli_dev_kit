@@ -174,6 +174,8 @@ Explicit archive capture retains the validated listing and original compressed a
 
 The read-only plan uses one lockfile snapshot for curated design packages and explicitly selected public archives. The archive assessment requires an exact pub.dev version and matching artifact digest from that snapshot. Alternate origins and invalid digest values stay out of the report. Target resolution and compatibility require independent evidence.
 
+Package version section evidence derives from the verified root changelog during capture and replay. The bounded Markdown scanner identifies supported exact headings and explicit labels and emits line coordinates and counts. Duplicate headings preserve uncertainty. Project applicability is an independent assessment.
+
 Flutter breaking-change index snapshots describe publisher series and package references. Announcement evidence is bound to the exact published release. Attach these through the same verified pinned source envelope, with the index reported once and release rows referring to the matched series. A series link alone leaves individual guide bytes and exact patch applicability unresolved.
 
 ## ADR-010 — Versioned local profile bundle

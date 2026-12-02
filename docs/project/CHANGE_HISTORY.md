@@ -178,3 +178,4 @@
 | T-009e11 | Capture and replay official pub.dev metadata for explicitly selected exact public package versions. |
 | T-009e12 | Capture original public package archives and replay publisher digest and bounded root changelog evidence. |
 | T-009e13 | Match selected public archive evidence against exact local pub.dev lockfile versions and digests. |
+| T-009e14 | Report exact public package changelog sections and explicit classification with original line evidence. |

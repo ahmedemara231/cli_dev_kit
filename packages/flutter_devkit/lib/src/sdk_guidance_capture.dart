@@ -270,7 +270,10 @@ void _attachPubArchive(
       'The pub.dev archive differs from its published SHA-256.',
     );
   }
-  final changelog = inspectPubPackageChangelog(compressed);
+  final changelog = inspectPubPackageChangelog(
+    compressed,
+    version: report['version'] as String,
+  );
   report['archive'] = {
     'url': artifact.uri.toString(),
     'sha256': artifact.digest,
