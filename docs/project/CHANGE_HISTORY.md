@@ -167,3 +167,4 @@
 | T-009e4 | Replay the pinned supplemental Flutter 3.47.8 notes while preserving the original tagged changelog gap. |
 | T-009e5 | Replay exact Xcode policy for five reviewed Flutter releases and attach it to detected Apple targets. |
 | T-009e6 | Replay exact CocoaPods policy and report scoped Apple Podfile declarations. |
+| T-011a | Inspect a bounded local versioned profile bundle, verify exact SHA-256 members and report an occupied immutable destination. |

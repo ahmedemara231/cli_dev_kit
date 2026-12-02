@@ -47,7 +47,8 @@ These tasks extend decomposition of the 11 parent workstreams. Readiness follows
 | T-009e6 | C38.5, T-009e5 | Capture exact reviewed CocoaPods requirements and recommendations with revision matching and scoped Apple plan attachment. Preserve explicit gaps for activation, installed CocoaPods and native builds. | Live source and local verified |
 | T-009e | C38.1, C38.4, C38.5, T-009e3–e6 and remaining applicable dependency and native source coverage | Resolve required release guidance across the selected range, preserve classification and verify the combined end-to-end source coverage, applicability and unknowns. Run scoped regression and record the full C38 acceptance decision. | Queued |
 | T-010a | T-010, C36, T-003e | Export a read-only ownership and conflict report for interrupted journal operations. Verify competing receipts and current protections. | Queued |
-| T-011a | T-011, C52, T-002s | Inspect a normalized local profile bundle before installation. Verify version, digest, scope and collisions. | Queued |
+| T-011a | T-011, C52.3, T-002s | Inspect a normalized local profile bundle before installation. Verify the exact version, member digests, project scope, occupied destination and read-only behavior. | Scoped Linux CLI gate verified |
+| T-011b | T-011, C52.1, C52.2, T-011a | Export one exact installed profile and explicitly selected local resources as a versioned descriptor and byte-exact members. Verify deterministic output and an independent inspection round trip, reject protected or occupied paths, and publish the descriptor only after its members. | Ready after the release guidance gate |
 | T-012c | T-012, §90 B, C02, E06 | Run a synthetic no-AI profile through real shared contract reuse, generation and validation. Record executed and unresolved acceptance evidence. | Queued |
 
 ## Roadmap and implementation slices

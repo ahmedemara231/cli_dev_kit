@@ -28,10 +28,15 @@ Map<String, dynamic> readYamlObject(
   if (bytes.length > maxBytes) {
     throw FormatException('$name exceeds the document size limit.');
   }
-  return _decodeYamlObject(bytes, name, boundExpandedText: boundExpandedText);
+  return decodeProjectYamlObject(
+    bytes,
+    name,
+    boundExpandedText: boundExpandedText,
+  );
 }
 
-Map<String, dynamic> _decodeYamlObject(
+/// Decodes retained bytes with the project document size and structure limits.
+Map<String, dynamic> decodeProjectYamlObject(
   List<int> bytes,
   String name, {
   required bool boundExpandedText,
@@ -436,7 +441,7 @@ final class Project {
   /// Validates the exact candidate bytes already captured for review.
   Map<String, dynamic> configCandidateBytes(List<int> bytes) =>
       _parseConfigCandidate(
-        () => _decodeYamlObject(
+        () => decodeProjectYamlObject(
           bytes,
           'Configuration candidate',
           boundExpandedText: true,

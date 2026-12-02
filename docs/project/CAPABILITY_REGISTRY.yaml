@@ -287,7 +287,7 @@ capabilities:
   remaining_tasks:
   - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
     sources.
-  next_action: Inspect a normalized local profile bundle before installation under T-011a.
+  next_action: Export an exact local profile bundle under T-011b.
 - id: C03
   name: Skill Management
   specification_refs:
@@ -3222,23 +3222,32 @@ capabilities:
     requirement: Apply section 82 (Profile sharing and community) to Profile Sharing and Distribution.
     specification_section: 82
     status: not_started
+  - id: C52.3
+    requirement: Inspect a versioned local bundle and its exact scoped member bytes and immutable catalog destination before installation.
+    specification_section: 82
+    status: verified
   acceptance_criteria:
   - Share and explicitly update pinned versioned profiles across local, Git and approved sources.
   implementation_paths:
   - packages/flutter_devkit/lib/src/profiles.dart
-  commands: []
+  - packages/flutter_devkit/lib/src/profile_bundle.dart
+  commands:
+  - profile inspect-bundle FILE
   tests:
   - packages/flutter_devkit/test/profiles_test.dart
+  - packages/flutter_devkit/test/profile_bundle_cli_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
+    status: partial
+    evidence:
+    - T-011a/Local profile bundle inspection
+    source_revision: T-011a
   limitations:
-  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - Local inspection checks exact declared bytes and reports catalog collision evidence.
+  - Publisher trust, installed compatibility, resource installation and Git or package distribution remain open.
   blockers: []
   remaining_tasks:
   - Share and explicitly update pinned versioned profiles across local, Git and approved sources.
-  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+  next_action: Export an exact installed profile and selected local resource bytes under T-011b.
 - id: C53
   name: Community Ecosystem
   specification_refs:

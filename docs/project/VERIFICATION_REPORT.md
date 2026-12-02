@@ -345,3 +345,4 @@ All four jobs passed at ff2d024 (run 46710049949) and 69994fb (run 46709611010).
 
 | T-001nb1/CI | [GitHub Actions at 001bc7d](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/46764463369). | All four jobs passed. The macOS log shows the read-only replacement and both ACL cases ran. |
 | T-006g/Configured CLI fixture | Compiled DevKit CLI on Linux Dart 3.14.1 exercised l10n missing, duplicates and validate against the independent English/Arabic fixture. | All three passed with exact configured paths, pending runtime gate, compatible typed placeholders and unchanged ARB bytes. |
+| T-011a/Local profile bundle inspection | Linux x64 Dart 3.14.1 fatal-info analysis, seven bundle CLI tests and 26 existing profile/configuration tests. | Passed. Exact YAML and JSON descriptor evidence, binary bytes, actual local import collision, safe paths, links, aggregate size and redacted errors were verified. The commands preserved the project entries and contents. |

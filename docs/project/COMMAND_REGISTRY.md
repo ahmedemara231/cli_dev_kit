@@ -15,6 +15,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C01.15 | `config edit --from PATH` reports exit 7 without either reviewed digest | `test/config_edit_cli_test.dart` |
 | C01.13 | Linux, macOS and Windows NTFS `config edit --from PATH --expect-baseline SHA --expect-candidate SHA` | `test/config_edit_cli_test.dart`, `test/config_edit_writer_test.dart` |
 | C02, C11, E01, E02 | `profile list`, `profile inspect`, `profile import`, `generator list`, `make list`, `make TYPE NAME` | profile and generation tests |
+| C52.3 | `profile inspect-bundle FILE` | `test/profile_bundle_cli_test.dart`. Checks the descriptor and exact project-scoped bundle member bytes. Exit 4 reports an occupied exact profile destination. |
 | E04–E06, E08 | `core discover`, `core validate`, `core find`, `core index`, `core snapshots`, `core diff` | infrastructure and core snapshot tests |
 | C03, C04, C28, E34 | `skill list`, `rule list`, `rule validate`, `validate` | guidance and CLI workflow tests |
 | C10, C26, C31, E29, E32 | `feature import`, `feature list`, `feature inspect`, `feature pending`, `feature export` | feature and handoff tests |

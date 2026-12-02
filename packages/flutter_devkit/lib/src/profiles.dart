@@ -79,6 +79,30 @@ final class ProfileCatalog {
     return {path: _encodeManifest(manifest)};
   }
 
+  /// Checks the exact profile member without installing or selecting it.
+  Map<String, Object?> bundleManifestEvidence(List<int> bytes) {
+    final manifest = _parse(
+      decodeProjectYamlObject(
+        bytes,
+        'Profile bundle member',
+        boundExpandedText: true,
+      ),
+    );
+    final id = manifest['id'] as String;
+    final version = manifest['version'] as String;
+    final destination = _path(id, version);
+    final absolute = project.resolve(destination);
+    final occupied =
+        FileSystemEntity.typeSync(absolute, followLinks: false) !=
+        FileSystemEntityType.notFound;
+    return {
+      'id': id,
+      'version': version,
+      'destination': destination,
+      'destination_status': occupied ? 'occupied' : 'available',
+    };
+  }
+
   /// Lists installed profiles in lexical identifier and version order.
   List<Map<String, Object?>> list() {
     final root = project.resolve(_directory);

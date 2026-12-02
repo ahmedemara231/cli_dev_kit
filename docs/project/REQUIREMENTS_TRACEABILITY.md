@@ -238,3 +238,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C38.13 | §68 | T-009e4 verifies the live pinned 3.47.9 changelog as exact supplemental 3.47.8 evidence and preserves the missing original tag heading, with offline selection and scope checks. |
 | C38.14 | §68 | T-009e5 verifies live Flutter Xcode sources and offline replay for the five reviewed releases. Upgrade plans attach target policy only alongside detected Apple platform directories. |
 | C38.15 | §68 | T-009e6 verifies exact CocoaPods thresholds from live pinned Flutter source, offline replay and read-only Podfile path evidence. Effective CocoaPods or Swift Package Manager use and native builds stay pending. |
+| C52.3 | §§11, 62, 82 | T-011a verifies scoped read-only local profile bundle inspection, exact normalized version, SHA-256 evidence, collision and unsafe input refusal. Installation and trust remain open. |

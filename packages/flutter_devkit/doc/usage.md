@@ -38,6 +38,16 @@ deterministic YAML-compatible JSON manifest. Export supports `--dry-run` and
 uses create-only output outside the profile catalog. Import the manifest in
 the destination project and copy any separately referenced resources.
 
+Use `profile inspect-bundle FILE` to check a YAML or JSON bundle descriptor.
+Set `schema_version` to 1, supply a `profile` mapping with `path` and
+`sha256`, and list `resources` with the same fields. The resource list can
+be empty. Optional `license` text is self-declared. Each path is relative to
+the descriptor's directory and each digest is lowercase SHA-256 of the exact
+member bytes. Paths must remain within the selected project and cannot cross
+symbolic links. Up to 128 resources and 16 MiB of member bytes are accepted.
+The command reports the exact catalog destination and returns exit 4 if
+it is occupied. Inspection leaves the project unchanged.
+
 Run `profile validate` to check the active profile with project overrides, or `profile validate ID VERSION` to check one installed record independently of project settings. Both modes validate definitions without writing files, rendering templates, or evaluating rules against application code.
 
 Local profile manifests can declare `dart_sdk` as a semantic version

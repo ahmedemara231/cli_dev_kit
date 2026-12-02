@@ -37,6 +37,7 @@ import 'localization.dart';
 import 'maintenance.dart';
 import 'mcp.dart';
 import 'mock_data.dart';
+import 'profile_bundle.dart';
 import 'profiles.dart';
 import 'project.dart';
 import 'project_inspection.dart';
@@ -71,6 +72,7 @@ Commands
   profile create ID VERSION OUTPUT          Create a local profile manifest
   profile import FILE                       Import a local versioned profile
   profile export ID VERSION OUTPUT          Export an exact installed profile manifest
+  profile inspect-bundle FILE               Inspect an exact local profile bundle
   profile diff ID BEFORE AFTER              Compare two exact installed versions
   profile use ID VERSION --dry-run          Preview explicit local profile selection
   profile use ID VERSION --expect-baseline SHA --expect-candidate SHA --expect-profile SHA
@@ -1645,9 +1647,22 @@ final class DevKitCli {
     bool dryRun,
   ) async {
     const syntax =
-        'profile list | inspect [ID VERSION] | validate [ID VERSION] | create ID VERSION OUTPUT | import FILE | export ID VERSION OUTPUT | diff ID BEFORE AFTER | use ID VERSION | update ID VERSION --dry-run';
+        'profile list | inspect [ID VERSION] | inspect-bundle FILE | validate [ID VERSION] | create ID VERSION OUTPUT | import FILE | export ID VERSION OUTPUT | diff ID BEFORE AFTER | use ID VERSION | update ID VERSION --dry-run';
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
     final catalog = ProfileCatalog(project);
+    if (arguments.first == 'inspect-bundle') {
+      _requireCount(arguments, 2, 'profile inspect-bundle FILE');
+      final evidence = ProfileBundleInspection(project).inspect(arguments[1]);
+      if (evidence['status'] == 'collision') {
+        return _Result.error(
+          4,
+          'partial',
+          'The exact profile installation destination is occupied.',
+          evidence,
+        );
+      }
+      return _Result.ok(evidence);
+    }
     if (arguments.first == 'diff') {
       _requireCount(arguments, 4, 'profile diff ID BEFORE AFTER');
       return _Result.ok(catalog.diff(arguments[1], arguments[2], arguments[3]));

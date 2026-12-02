@@ -9,8 +9,9 @@ import 'project.dart';
   Project project,
   String relative,
   Map<String, Object?> Function(List<int>) decode,
-  FormatException invalid,
-) {
+  FormatException invalid, {
+  int maxBytes = maxProjectDocumentBytes,
+}) {
   try {
     final path = project.resolve(relative);
     if (FileSystemEntity.typeSync(path, followLinks: false) !=
@@ -18,14 +19,13 @@ import 'project.dart';
       throw invalid;
     }
     final before = FileStat.statSync(path);
-    if (before.type != FileSystemEntityType.file ||
-        before.size > maxProjectDocumentBytes) {
+    if (before.type != FileSystemEntityType.file || before.size > maxBytes) {
       throw invalid;
     }
     final input = File(path).openSync();
     final List<int> bytes;
     try {
-      bytes = input.readSync(maxProjectDocumentBytes + 1);
+      bytes = input.readSync(maxBytes + 1);
       if (before.size != bytes.length || input.lengthSync() != bytes.length) {
         throw invalid;
       }
