@@ -2680,6 +2680,11 @@ capabilities:
       explicit applicability, preserving pending runtime evidence for the selected Android project.
     specification_section: 68
     status: verified
+  - id: C38.19
+    requirement: Observe selected design package lockfile versions and provenance, match only reviewed
+      public changelog rows, and preserve pending target resolution and original lockfile bytes.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2694,6 +2699,7 @@ capabilities:
   - packages/flutter_devkit/lib/src/visual_studio_release_guidance.dart
   - packages/flutter_devkit/lib/src/linux_desktop_release_guidance.dart
   - packages/flutter_devkit/lib/src/package_release_guidance.dart
+  - packages/flutter_devkit/lib/src/package_lock_evidence.dart
   - packages/flutter_devkit/lib/src/android_upgrade_assessment.dart
   - packages/flutter_devkit/lib/src/sdk_changelog_sections.dart
   - packages/flutter_devkit/lib/src/dart_guidance_source.dart
@@ -2720,7 +2726,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009e9
+    source_revision: T-009e10
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2740,6 +2746,7 @@ capabilities:
     - T-009e8/Exact Linux desktop template guidance and target planning
     - T-009e/Combined release inspection and project planning
     - T-009e9/Exact Android Java and KGP policy replay
+    - T-009e10/Observed exact design package lockfile evidence
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2754,7 +2761,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Reconcile exact package applicability with scoped lockfile evidence under T-009e10.
+  next_action: Acquire exact version provenance for explicitly selected additional public packages under T-009e11.
 - id: C39
   name: Code Modernization
   specification_refs:

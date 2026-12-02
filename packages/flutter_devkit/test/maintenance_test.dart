@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_devkit/src/maintenance.dart';
 import 'package:flutter_devkit/src/project.dart';
 import 'package:path/path.dart' as p;
@@ -223,6 +224,253 @@ void main() {
       );
     },
   );
+
+  group('design package lockfile evidence', () {
+    setUp(() {
+      write(
+        'archive.json',
+        jsonEncode({
+          'base_url':
+              'https://storage.googleapis.com/flutter_infra_release/releases',
+          'current_release': {'stable': 'b' * 40},
+          'releases': [
+            for (final (version, marker) in [('3.47.9', 'a'), ('3.50.0', 'b')])
+              {
+                'hash': marker * 40,
+                'channel': 'stable',
+                'version': version,
+                'release_date': '2026-11-20T00:00:00.000Z',
+                'archive': 'stable/linux/flutter_linux_$version-stable.tar.xz',
+                'sha256': marker * 64,
+                'dart_sdk_arch': 'x64',
+              },
+          ],
+        }),
+      );
+    });
+
+    Future<Map<String, Object?>> plan() =>
+        MaintenanceService(
+          project,
+          gitEnvironment: gitEnvironment,
+          sdkEnvironment: emptySdkEnvironment,
+        ).upgradePlan(
+          mode: 'safe',
+          target: '3.50.0',
+          releaseArchive: 'archive.json',
+          releaseBaseline: '3.47.9',
+        );
+
+    Map assessment(Map result) {
+      final row = (result['migration_assessments'] as List).single as Map;
+      expect(row['id'], 'flutter_3_50_design_packages');
+      return row;
+    }
+
+    Map<String, Map> packages(Map row) => {
+      for (final package in (row['packages'] as List).cast<Map>())
+        package['name'] as String: package,
+    };
+
+    test(
+      'reports exact public and alternate locked sources separately',
+      () async {
+        const privateHost = 'packages.example.invalid/team-fixtures';
+        write('pubspec.yaml', '''
+name: upgrade_fixture
+dependencies:
+  material_ui: ^1.1.0
+''');
+        final lockfile = write('pubspec.lock', '''
+# Generated lockfile fixture
+packages:
+  material_ui:
+    dependency: direct main
+    description: {name: material_ui, url: 'https://pub.dev'}
+    source: hosted
+    version: '1.0.0'
+  cupertino_ui:
+    dependency: transitive
+    description: {name: cupertino_ui, url: 'https://$privateHost'}
+    source: hosted
+    version: '1.0.0'
+  unrelated:
+    description: {path: '/fixture/unrelated-private-content'}
+    source: path
+    version: '9.9.9'
+''');
+        final bytes = lockfile.readAsBytesSync();
+
+        final result = await plan();
+        final row = assessment(result);
+        final selected = packages(row);
+        expect(result['lockfile_status'], 'present');
+        expect(result['lockfile_present'], isTrue);
+        expect(row['lockfile'], {
+          'path': 'pubspec.lock',
+          'status': 'observed',
+          'sha256': '${sha256.convert(bytes)}',
+        });
+        expect(selected.keys, ['material_ui', 'cupertino_ui']);
+        final material = selected['material_ui']!;
+        final cupertino = selected['cupertino_ui']!;
+        expect(material['locked_package'], {
+          'status': 'recorded',
+          'version': '1.0.0',
+          'source': 'pub_dev',
+          'changelog_status': 'not_captured',
+        });
+        expect(cupertino['locked_package'], {
+          'status': 'recorded',
+          'version': '1.0.0',
+          'source': 'alternate_hosted',
+          'changelog_status': 'source_unmatched',
+        });
+        expect(material['runtime_dependency_declared'], isTrue);
+        expect(cupertino['runtime_dependency_declared'], isFalse);
+        final checks = (material['released_version_checks'] as List)
+            .cast<Map>();
+        expect(checks.map((check) => check['version']), ['1.0.0', '1.1.0']);
+        expect(checks.map((check) => check['declared_constraint_status']), [
+          'outside_declared_constraint',
+          'allows_declared_constraint',
+        ]);
+        expect(
+          checks.map((check) => check['dependency_resolution']),
+          everyElement('pending'),
+        );
+        final rendered = jsonEncode(result);
+        expect(rendered, isNot(contains(privateHost)));
+        expect(rendered, isNot(contains('unrelated-private-content')));
+        expect(lockfile.readAsBytesSync(), bytes);
+      },
+    );
+
+    test(
+      'keeps Git provenance and unreviewed public versions distinct',
+      () async {
+        const contents = '''
+packages:
+  material_ui:
+    description:
+      url: 'https://example.invalid/fixture-git-package'
+      ref: fixture-private-topic
+      resolved-ref: 0123456789abcdef0123456789abcdef01234567
+    source: git
+    version: '1.1.0'
+  cupertino_ui:
+    description: {name: cupertino_ui, url: 'https://pub.dev/'}
+    source: hosted
+    version: '7.0.0-beta.1+2'
+''';
+        final lockfile = write('pubspec.lock', contents);
+
+        final result = await plan();
+        final selected = packages(assessment(result));
+        expect(selected['material_ui']!['locked_package'], {
+          'status': 'recorded',
+          'version': '1.1.0',
+          'source': 'git',
+          'changelog_status': 'source_unmatched',
+        });
+        expect(selected['cupertino_ui']!['locked_package'], {
+          'status': 'recorded',
+          'version': '7.0.0-beta.1+2',
+          'source': 'pub_dev',
+          'changelog_status': 'review_unavailable',
+        });
+        final report = jsonEncode(result);
+        expect(report, isNot(contains('fixture-git-package')));
+        expect(report, isNot(contains('fixture-private-topic')));
+        expect(report, isNot(contains('0123456789abcdef')));
+        expect(lockfile.readAsStringSync(), contents);
+      },
+    );
+
+    test(
+      'reports unavailable lockfiles and invalid entries without writes',
+      () async {
+        Future<void> unavailable(
+          String status, {
+          bool regularFile = false,
+        }) async {
+          final result = await plan();
+          final row = assessment(result);
+          expect(result['lockfile_status'], regularFile ? 'present' : status);
+          expect(result['lockfile_present'], regularFile);
+          expect(row['lockfile'], containsPair('status', status));
+          for (final package in packages(row).values) {
+            expect(package['locked_package'], {
+              'status': 'lockfile_unavailable',
+            });
+          }
+        }
+
+        await unavailable('absent');
+        const invalid = 'packages: [ fixture_private_invalid';
+        final lockfile = write('pubspec.lock', invalid);
+        await unavailable('invalid', regularFile: true);
+        expect(lockfile.readAsStringSync(), invalid);
+
+        lockfile.writeAsStringSync('''
+packages:
+  material_ui:
+    description: {name: material_ui, url: 'https://pub.dev'}
+    source: hosted
+    version: '^1.0.0'
+''');
+        final exact = lockfile.readAsBytesSync();
+        final selected = packages(assessment(await plan()));
+        expect(selected['material_ui']!['locked_package'], {
+          'status': 'invalid_entry',
+        });
+        expect(selected['cupertino_ui']!['locked_package'], {
+          'status': 'not_recorded',
+        });
+        expect(lockfile.readAsBytesSync(), exact);
+        oversize(lockfile);
+        final oversizedLength = lockfile.lengthSync();
+        await unavailable('unavailable', regularFile: true);
+        expect(lockfile.lengthSync(), oversizedLength);
+        lockfile.deleteSync();
+        final directory = Directory(lockfile.path)..createSync();
+        await unavailable('unavailable');
+        expect(directory.existsSync(), isTrue);
+      },
+    );
+
+    test(
+      'linked lockfile is unavailable and its target is left intact',
+      () async {
+        final directory = Directory.systemTemp.createTempSync(
+          'devkit-lockfile-link-',
+        );
+        addTearDown(() => directory.deleteSync(recursive: true));
+        const contents = 'packages: {} # fixture linked data';
+        final external = write(
+          'pubspec.lock',
+          contents,
+          inDirectory: directory,
+        );
+        final link = Link(p.join(root.path, 'pubspec.lock'))
+          ..createSync(external.path);
+
+        final result = await plan();
+        expect(result['lockfile_present'], isFalse);
+        expect(result['lockfile_status'], 'unavailable');
+        expect(assessment(result)['lockfile'], {
+          'path': 'pubspec.lock',
+          'status': 'unavailable',
+        });
+        expect(jsonEncode(result), isNot(contains(directory.path)));
+        expect(external.readAsStringSync(), contents);
+        expect(link.targetSync(), external.path);
+      },
+      skip: Platform.isWindows
+          ? 'Symlink creation can require elevation.'
+          : false,
+    );
+  });
 
   test('reads SDK cache, project version pin and platform presence', () async {
     final sdk = Directory.systemTemp.createTempSync('devkit-sdk-');

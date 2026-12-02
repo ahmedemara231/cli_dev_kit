@@ -12,9 +12,9 @@ Capability completion is **1/88 (1.14%)**. T-001na verified reviewed configurati
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 384 |
-| Implemented | 161 (41.93%) |
-| Verified | 161 (41.93%) |
+| Identified | 385 |
+| Implemented | 162 (42.08%) |
+| Verified | 162 (42.08%) |
 | Implemented, verification outstanding | 0 |
 | Partially implemented | 8 |
 | Remaining | 223 |
@@ -23,7 +23,7 @@ Capability completion is **1/88 (1.14%)**. T-001na verified reviewed configurati
 
 These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 177 actionable slices. Of these, 166 are completed within their documented scope and 11 are unfinished at varying dependency readiness. There are no recorded blocked actionable slices at this checkpoint. The count excludes 11 parent workstreams requiring further decomposition and two already decomposed parent rows (T-001n and T-001nc). The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 178 actionable slices. Of these, 167 are completed within their documented scope and 11 are unfinished at varying dependency readiness. There are no recorded blocked actionable slices at this checkpoint. The count excludes 11 parent workstreams requiring further decomposition and two already decomposed parent rows (T-001n and T-001nc). The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -356,3 +356,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-009e.** The first combined compiled release inspection and upgrade planning gate replayed 48 exact official caches, verified target applicability and reproduced scoped gaps when five inputs were removed. All examined Flutter and Dart rows still have unclassified content. The package source catalog remains limited to the three reviewed design changelogs. C38 stays partially implemented.
 
 **T-009e9.** The exact Android checker evidence now includes Java 17 at the Gradle JVM and external KGP thresholds and applicability across all five reviewed releases. Plans preserve declared Gradle and AGP observations and report the actual JVM, KGP and built-in Kotlin state as pending.
+
+**T-009e10.** The design package plan now reports exact recorded versions and source classes from a bounded snapshot of `pubspec.lock`. Actual Flutter Pub produced the verified Material 1.1.0 and Cupertino 1.0.0 fixture. Offline DevKit matched the selected reviewed sources and preserved the lockfile bytes. Target resolution remains pending.

@@ -9,6 +9,7 @@ import 'package:pub_semver/pub_semver.dart';
 import 'android_release_guidance.dart';
 import 'android_upgrade_assessment.dart';
 import 'flutter_releases.dart';
+import 'package_lock_evidence.dart';
 import 'project.dart';
 import 'security.dart';
 
@@ -402,6 +403,7 @@ final class MaintenanceService {
             cachedVersion: sdk['flutter_version'] as String?,
           );
     final platforms = _platforms();
+    final lockfileStatus = _nativeDeclaration(PackageLockEvidence.path);
     final androidPolicy = target == null
         ? null
         : AndroidReleaseGuidance.forVersion(target);
@@ -438,7 +440,7 @@ final class MaintenanceService {
     ];
     final assessments = [
       if (_includesDesignPackageDeprecation(releaseEvidence))
-        _designPackageAssessment(pubspec, releaseEvidence!),
+        _designPackageAssessment(pubspec, releaseEvidence!, lockfileStatus),
       if (androidPolicy != null &&
           (target == '3.50.1' || androidSource != null) &&
           platforms.any((entry) => entry['platform'] == 'android'))
@@ -546,7 +548,8 @@ final class MaintenanceService {
           sdk,
           releaseEvidence,
         ),
-      'lockfile_present': File(project.resolve('pubspec.lock')).existsSync(),
+      'lockfile_present': lockfileStatus == 'present',
+      'lockfile_status': lockfileStatus,
       'platforms': platforms,
       'git': git,
       'steps': [
@@ -790,6 +793,7 @@ final class MaintenanceService {
   Map<String, Object?> _designPackageAssessment(
     Map<String, dynamic>? pubspec,
     Map<String, Object?> releaseEvidence,
+    String lockfileStatus,
   ) {
     const packages = {
       'material_ui': (
@@ -808,6 +812,7 @@ final class MaintenanceService {
     final guidance = releaseEvidence['release_guidance'] as Map;
     final packageRange = guidance['package_range'] as Map;
     final releases = (packageRange['releases'] as List).cast<Map>();
+    final lockfile = PackageLockEvidence.observe(project, lockfileStatus);
     return {
       'id': 'flutter_3_50_design_packages',
       'classification': 'review_deprecated_imports',
@@ -815,6 +820,7 @@ final class MaintenanceService {
       'source_checked_on': '2026-11-30',
       'status': (observed['skipped'] as List).isEmpty ? 'observed' : 'partial',
       'imports': observed,
+      'lockfile': lockfile.report(),
       'packages': [
         for (final entry in packages.entries)
           {
@@ -823,6 +829,10 @@ final class MaintenanceService {
             'standalone_uri': entry.value.replacement,
             'runtime_dependency_declared':
                 dependencies is Map && dependencies.containsKey(entry.key),
+            'locked_package': lockfile.package(
+              entry.key,
+              releases.where((row) => row['package'] == entry.key),
+            ),
             'released_version_checks': [
               for (final row in releases.where(
                 (row) => row['package'] == entry.key,
@@ -833,6 +843,8 @@ final class MaintenanceService {
       ],
       'limitations': [
         'Evidence covers parsed directives in lib, test and integration_test.',
+        'The lockfile describes recorded versions. Changelog association '
+            'uses the recorded package name, version and source.',
         'Deprecation is a migration review item. Project compatibility and public API boundary checks require further evidence.',
       ],
     };
