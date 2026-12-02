@@ -14,6 +14,9 @@ final _utcTimestamp = RegExp(
 );
 const _invalid = FormatException('Invalid exact pub.dev package metadata.');
 
+bool isPubArchiveDigest(Object? value) =>
+    value is String && _archiveSha256.hasMatch(value);
+
 /// Resolves the official listing URL for an explicit package and exact version.
 Uri pubPackageMetadataUri(String name, String version) {
   if (!_packageName.hasMatch(name) ||
@@ -63,8 +66,7 @@ Map<String, Object?> pubPackageVersionReport(
   if (pubspec is! Map ||
       pubspec['name'] != name ||
       pubspec['version'] != version ||
-      (digest != null &&
-          (digest is! String || !_archiveSha256.hasMatch(digest))) ||
+      (digest != null && !isPubArchiveDigest(digest)) ||
       (published != null && publishedAt == null) ||
       (retracted != null && retracted is! bool) ||
       archived != archiveUrl) {

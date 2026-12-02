@@ -404,6 +404,16 @@ final class MaintenanceService {
           );
     final platforms = _platforms();
     final lockfileStatus = _nativeDeclaration(PackageLockEvidence.path);
+    final includesDesignPackages = _includesDesignPackageDeprecation(
+      releaseEvidence,
+    );
+    final guidance = releaseEvidence?['release_guidance'] as Map?;
+    final selectedArchives =
+        (guidance?['selected_pub_package_archives'] as List?)
+            ?.cast<Map<String, Object?>>();
+    final lockfile = includesDesignPackages || selectedArchives != null
+        ? PackageLockEvidence.observe(project, lockfileStatus)
+        : null;
     final androidPolicy = target == null
         ? null
         : AndroidReleaseGuidance.forVersion(target);
@@ -439,8 +449,10 @@ final class MaintenanceService {
           entry['platform'] as String,
     ];
     final assessments = [
-      if (_includesDesignPackageDeprecation(releaseEvidence))
-        _designPackageAssessment(pubspec, releaseEvidence!, lockfileStatus),
+      if (includesDesignPackages)
+        _designPackageAssessment(pubspec, releaseEvidence!, lockfile!),
+      if (selectedArchives != null)
+        _publicPackageArchiveAssessment(selectedArchives, lockfile!),
       if (androidPolicy != null &&
           (target == '3.50.1' || androidSource != null) &&
           platforms.any((entry) => entry['platform'] == 'android'))
@@ -793,7 +805,7 @@ final class MaintenanceService {
   Map<String, Object?> _designPackageAssessment(
     Map<String, dynamic>? pubspec,
     Map<String, Object?> releaseEvidence,
-    String lockfileStatus,
+    PackageLockEvidence lockfile,
   ) {
     const packages = {
       'material_ui': (
@@ -812,7 +824,6 @@ final class MaintenanceService {
     final guidance = releaseEvidence['release_guidance'] as Map;
     final packageRange = guidance['package_range'] as Map;
     final releases = (packageRange['releases'] as List).cast<Map>();
-    final lockfile = PackageLockEvidence.observe(project, lockfileStatus);
     return {
       'id': 'flutter_3_50_design_packages',
       'classification': 'review_deprecated_imports',
@@ -849,6 +860,35 @@ final class MaintenanceService {
       ],
     };
   }
+
+  Map<String, Object?> _publicPackageArchiveAssessment(
+    List<Map<String, Object?>> archives,
+    PackageLockEvidence lockfile,
+  ) => {
+    'id': 'public_package_archives',
+    'classification': 'dependency_evidence',
+    'status': lockfile.status == 'observed' ? 'observed' : 'partial',
+    'lockfile': lockfile.report(),
+    'packages': archives.map((capture) {
+      final name = capture['package'] as String;
+      final version = capture['version'] as String;
+      final archive = capture['archive'] as Map;
+      final match = lockfile.pubArchiveMatch(
+        name,
+        version,
+        archive['sha256'] as String,
+      );
+      return {
+        'name': name,
+        'captured_version': version,
+        ...match,
+        if (match['status'] == 'matched')
+          'changelog_status': capture['changelog_status'],
+      };
+    }).toList(),
+    'target_resolution': 'pending',
+    'compatibility_status': 'pending',
+  };
 
   Map<String, Object?> _checkPackageRelease(
     String name,

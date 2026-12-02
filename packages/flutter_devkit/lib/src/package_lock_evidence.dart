@@ -1,4 +1,5 @@
 import 'project.dart';
+import 'pub_package_metadata.dart';
 import 'security.dart';
 import 'semantic_version.dart';
 import 'snapshot_reader.dart';
@@ -51,9 +52,50 @@ final class PackageLockEvidence {
   };
 
   Map<String, Object?> package(String name, Iterable<Map> reviewedReleases) {
+    final (status, entry, version) = _packageEntry(name);
+    if (entry == null || version == null) return {'status': status};
+    final source = _source(name, entry);
+    final review = reviewedReleases
+        .where((release) => release['version'] == version)
+        .firstOrNull;
+    return {
+      'status': status,
+      'version': version,
+      'source': source,
+      'changelog_status': source == 'pub_dev'
+          ? (review?['status'] ?? 'review_unavailable')
+          : 'source_unmatched',
+    };
+  }
+
+  Map<String, Object?> pubArchiveMatch(
+    String name,
+    String capturedVersion,
+    String capturedDigest,
+  ) {
+    final (status, entry, version) = _packageEntry(name);
+    if (entry == null || version == null) return {'status': status};
+    final source = _source(name, entry);
+    final description = entry['description'];
+    final digest = description is Map ? description['sha256'] : null;
+    return {
+      'locked_version': version,
+      'source': source,
+      'status': switch (digest) {
+        _ when source != 'pub_dev' => 'source_unmatched',
+        _ when version != capturedVersion => 'version_unmatched',
+        null => 'digest_unavailable',
+        _ when !isPubArchiveDigest(digest) => 'digest_invalid',
+        _ when digest != capturedDigest => 'digest_mismatch',
+        _ => 'matched',
+      },
+    };
+  }
+
+  (String, Map?, String?) _packageEntry(String name) {
     final packages = _packages;
-    if (packages == null) return const {'status': 'lockfile_unavailable'};
-    if (!packages.containsKey(name)) return const {'status': 'not_recorded'};
+    if (packages == null) return ('lockfile_unavailable', null, null);
+    if (!packages.containsKey(name)) return ('not_recorded', null, null);
     final entry = packages[name];
     final version = entry is Map ? entry['version'] : null;
     if (entry is! Map ||
@@ -61,20 +103,9 @@ final class PackageLockEvidence {
         version.length > 128 ||
         !isExactSemanticVersion(version) ||
         containsRecognizedCredential(version)) {
-      return const {'status': 'invalid_entry'};
+      return ('invalid_entry', null, null);
     }
-    final source = _source(name, entry);
-    final review = reviewedReleases
-        .where((release) => release['version'] == version)
-        .firstOrNull;
-    return {
-      'status': 'recorded',
-      'version': version,
-      'source': source,
-      'changelog_status': source == 'pub_dev'
-          ? (review?['status'] ?? 'review_unavailable')
-          : 'source_unmatched',
-    };
+    return ('recorded', entry, version);
   }
 
   static String _source(String name, Map entry) {

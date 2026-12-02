@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-009e13, C38.5.** Associate exact selected public package archives with observed `pubspec.lock` entries by pub.dev source, version and artifact digest. Verify match, mismatch, absent digest and alternate source cases in offline upgrade planning. Target compatibility remains pending.
+1. **T-009e14, C38.5.** Locate an exact package release section in the verified root changelog and report explicitly labeled changes and unclassified material. Verify unambiguous headings, adjacent versions, build suffixes and offline replay. Keep project applicability and target compatibility separate.
 2. **T-009e, C38.1, C38.4 and C38.5.** The first combined inspection and planning gate passed at 63312c8, including explicit missing cases. Each reviewed SDK row still has unclassified content. Exact package archive capture is available and reviewed package change classification covers three curated design sources. Reconcile applicable changes and remaining source gaps before closing C38.
 3. **T-006i, C22.1.** Detect potential unused messages from an explicitly selected Dart scope and verified generated accessor references. Preserve files and report unresolved and out-of-scope usage limits.
 4. **T-011c, C52.1 and C52.2.** Preview exact local bundle installation with reviewed digests and conflict evidence. Verify local catalog and resource destinations, effective protection and zero writes. Installation and activation still require separate steps.

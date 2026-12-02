@@ -164,3 +164,5 @@ Use `upgrade fetch-guidance flutter-linux-desktop VERSION OUTPUT` to capture rev
 Use `upgrade fetch-guidance pub-package:NAME VERSION OUTPUT` to save bounded official pub.dev package listing bytes and select the exact version. Repeated `--guidance` inputs expose the exact metadata in offline release inspection and planning. Archive bytes and package compatibility stay pending.
 
 Use `upgrade fetch-guidance pub-archive:NAME VERSION OUTPUT` to save the exact listing and original archive bytes. Both `upgrade releases` and `upgrade flutter` report archive integrity and root changelog evidence when the cache is supplied with `--guidance`. The published digest is required. Compatibility and project applicability require separate evidence.
+
+With an archive capture, `upgrade flutter` reports the lockfile snapshot and per-package association status under `migration_assessments`. A pub.dev source, exact version and matching SHA-256 are required to associate the changelog with that recorded package. Target resolution remains pending.

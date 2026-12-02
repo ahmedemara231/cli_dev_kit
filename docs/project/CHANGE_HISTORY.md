@@ -177,3 +177,4 @@
 | T-009e10 | Bind reviewed design package advisories to observed local lockfile versions and source classes. |
 | T-009e11 | Capture and replay official pub.dev metadata for explicitly selected exact public package versions. |
 | T-009e12 | Capture original public package archives and replay publisher digest and bounded root changelog evidence. |
+| T-009e13 | Match selected public archive evidence against exact local pub.dev lockfile versions and digests. |

@@ -132,6 +132,236 @@ void main() {
     },
   );
 
+  group('selected archives in an offline Flutter upgrade plan', () {
+    const baseline = '3.47.8';
+    const target = '3.47.9';
+    const privateHost = 'packages.example.invalid/private-registry';
+    final archive = _tar([_entry('CHANGELOG.md', utf8.encode('## $_version'))]);
+    final digest = sha256.convert(archive).toString();
+
+    setUp(() {
+      load(archive, digest: digest);
+      File(project.resolve('releases.json')).writeAsStringSync(
+        jsonEncode({
+          'base_url':
+              'https://storage.googleapis.com/flutter_infra_release/releases',
+          'current_release': {'stable': 'b' * 40},
+          'releases': [
+            for (final (version, marker) in [(baseline, 'a'), (target, 'b')])
+              {
+                'hash': marker * 40,
+                'channel': 'stable',
+                'version': version,
+                'release_date': '2026-11-20T00:00:00.000Z',
+                'archive': 'stable/linux/flutter_linux_$version-stable.tar.xz',
+                'sha256': marker * 64,
+                'dart_sdk_arch': 'x64',
+              },
+          ],
+        }),
+      );
+    });
+
+    Future<Map<String, Object?>> plan({bool selectArchive = true}) async {
+      final out = StringBuffer();
+      var requestedHttpClient = false;
+      final code = await HttpOverrides.runZoned(
+        () => DevKitCli(stdout: out, stderr: StringBuffer()).run([
+          '--project',
+          root.path,
+          '--json',
+          '--offline',
+          'upgrade',
+          'flutter',
+          '--from',
+          baseline,
+          '--to',
+          target,
+          '--release-archive',
+          'releases.json',
+          if (selectArchive) ...['--guidance', 'archive.json'],
+        ]),
+        createHttpClient: (_) {
+          requestedHttpClient = true;
+          throw StateError('Unexpected HTTP client');
+        },
+      );
+      expect(requestedHttpClient, isFalse);
+      expect(code, 4, reason: out.toString());
+      expect(out.toString(), isNot(contains(privateHost)));
+      return (jsonDecode(out.toString()) as Map)['data']
+          as Map<String, Object?>;
+    }
+
+    String lockfile({
+      String? lockedDigest,
+      String version = _version,
+      String url = 'https://pub.dev',
+    }) {
+      final digestField = lockedDigest == null
+          ? ''
+          : ', sha256: "$lockedDigest"';
+      return '''
+packages:
+  $_package:
+    dependency: transitive
+    description: {name: $_package, url: "$url"$digestField}
+    source: hosted
+    version: "$version"
+''';
+    }
+
+    for (final (label, contents, lockfileStatus, expectedPackage) in [
+      (
+        'matches the exact pub.dev version and digest',
+        lockfile(lockedDigest: digest),
+        'observed',
+        {
+          'status': 'matched',
+          'locked_version': _version,
+          'source': 'pub_dev',
+          'changelog_status': 'available',
+        },
+      ),
+      (
+        'reports a digest mismatch',
+        lockfile(lockedDigest: 'c' * 64),
+        'observed',
+        {
+          'status': 'digest_mismatch',
+          'locked_version': _version,
+          'source': 'pub_dev',
+        },
+      ),
+      (
+        'reports a missing digest',
+        lockfile(),
+        'observed',
+        {
+          'status': 'digest_unavailable',
+          'locked_version': _version,
+          'source': 'pub_dev',
+        },
+      ),
+      (
+        'reports an invalid digest',
+        lockfile(lockedDigest: 'invalid-digest'),
+        'observed',
+        {
+          'status': 'digest_invalid',
+          'locked_version': _version,
+          'source': 'pub_dev',
+        },
+      ),
+      (
+        'reports an alternate source even when version and digest match',
+        lockfile(lockedDigest: digest, url: 'https://$privateHost'),
+        'observed',
+        {
+          'status': 'source_unmatched',
+          'locked_version': _version,
+          'source': 'alternate_hosted',
+        },
+      ),
+      (
+        'requires the build suffix even when the digest matches',
+        lockfile(lockedDigest: digest, version: '1.2.3'),
+        'observed',
+        {
+          'status': 'version_unmatched',
+          'locked_version': '1.2.3',
+          'source': 'pub_dev',
+        },
+      ),
+      (
+        'reports an invalid package version',
+        lockfile(lockedDigest: digest, version: '^1.2.3'),
+        'observed',
+        {'status': 'invalid_entry'},
+      ),
+      (
+        'reports a package absent from the lockfile',
+        'packages: {}\n',
+        'observed',
+        {'status': 'not_recorded'},
+      ),
+      (
+        'reports an unreadable lockfile document',
+        'packages: [\n',
+        'invalid',
+        {'status': 'lockfile_unavailable'},
+      ),
+      (
+        'reports an absent lockfile',
+        null,
+        'absent',
+        {'status': 'lockfile_unavailable'},
+      ),
+    ]) {
+      test(label, () async {
+        final file = File(project.resolve('pubspec.lock'));
+        final bytes = contents == null ? null : utf8.encode(contents);
+        if (bytes != null) file.writeAsBytesSync(bytes);
+
+        final result = await plan();
+        expect((result['migration_assessments'] as List).single, {
+          'id': 'public_package_archives',
+          'classification': 'dependency_evidence',
+          'status': lockfileStatus == 'observed' ? 'observed' : 'partial',
+          'lockfile': {
+            'path': 'pubspec.lock',
+            'status': lockfileStatus,
+            if (lockfileStatus == 'observed')
+              'sha256': sha256.convert(bytes!).toString(),
+          },
+          'packages': [
+            {
+              'name': _package,
+              'captured_version': _version,
+              ...expectedPackage,
+            },
+          ],
+          'target_resolution': 'pending',
+          'compatibility_status': 'pending',
+        });
+        expect(file.existsSync() ? file.readAsBytesSync() : null, bytes);
+      });
+    }
+
+    test('requires explicit selection of the existing archive cache', () async {
+      File(project.resolve('pubspec.lock'))
+          .writeAsStringSync(lockfile(lockedDigest: digest));
+      expect(
+        (await plan(selectArchive: false))['migration_assessments'],
+        isNull,
+      );
+    });
+
+    test('preserves the matched archive changelog status', () async {
+      final archiveWithoutChangelog = _tar([
+        _entry('lib/example.dart', [65]),
+      ]);
+      final lockedDigest = sha256.convert(archiveWithoutChangelog).toString();
+      load(archiveWithoutChangelog, digest: lockedDigest);
+      File(project.resolve('pubspec.lock'))
+          .writeAsStringSync(lockfile(lockedDigest: lockedDigest));
+
+      final result = await plan();
+      final assessment =
+          (result['migration_assessments'] as List).single as Map;
+      expect(assessment['packages'], [
+        {
+          'name': _package,
+          'captured_version': _version,
+          'locked_version': _version,
+          'status': 'matched',
+          'source': 'pub_dev',
+          'changelog_status': 'missing',
+        },
+      ]);
+    });
+  });
+
   test(
     'refuses missing archive and publisher digest or self-consistent drift',
     () {
