@@ -1135,6 +1135,45 @@ void main() {
     });
   });
 
+  test(
+    'same-position Flutter hotfix headings still require the reviewed digest',
+    () {
+      for (final version in ['3.47.7', '3.47.9']) {
+        final notes = [
+          ...List.filled(34, ''),
+          '### $version',
+          '- Unreviewed content at an expected line.',
+        ].join('\n');
+        final uri = SdkGuidanceCapture.initialSource('flutter', version);
+        final record = source(uri, notes);
+        write(document('flutter', version, record));
+        final capture = SdkGuidanceCapture.load(project, 'guidance.json');
+        final report = sdkReleaseGuidance(
+          [
+            (
+              version: version,
+              rangeRole: 'target',
+              bundledDart: {'3.13.7'},
+              revisions: <String>{},
+            ),
+          ],
+          captures: [capture],
+        );
+        final row = (report['flutter'] as List).single as Map;
+        final review = row['source_review'] as Map;
+        expect(review['exact_section_origin'], 'primary');
+        expect(review['unclassified_source'], containsPair('section_line', 35));
+        expect(review['patch_line_review'], {
+          'status': 'source_mismatch',
+          'source': {'url': uri.toString(), 'sha256': record['sha256']},
+          'findings': isEmpty,
+          'structural_lines': isEmpty,
+          'remaining_unclassified_lines': 1,
+        });
+      }
+    },
+  );
+
   test('reports reviewed package gaps only for a relevant transition', () {
     Map range(String role) =>
         sdkReleaseGuidance([

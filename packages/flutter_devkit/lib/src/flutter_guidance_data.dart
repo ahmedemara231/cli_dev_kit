@@ -4,6 +4,12 @@ const _retrievedOn = '2026-12-01';
 const _flutterRaw = 'https://raw.githubusercontent.com/flutter/flutter';
 const _breakingChanges = 'https://docs.flutter.dev/release/breaking-changes';
 
+const _patch3477 = SdkGuidanceSource(
+  url: '$_flutterRaw/abaf9c523780a608bd46686fd5e53740a07077f8/CHANGELOG.md',
+  retrievedOn: '2026-12-02',
+  sha256: 'b45f155adf263cf5d4ef2bfa158d97e3b32c51ea3393f283a16b00c6fe9a1fdb',
+);
+
 /// Pinned 3.47.9 changelog that also documents earlier 3.47 hotfixes.
 const flutter347HotfixRevision = 'c197ca5199e9ee5661e865596c9c07294dfab51c';
 
@@ -293,6 +299,14 @@ const flutterPatchLineReviews =
         List<int> structuralLines,
       })
     >{
+      '3.47.7': (
+        source: _patch3477,
+        headingLine: 35,
+        findings: {
+          'flutter_3477_ios_accessibility': [36, 37],
+        },
+        structuralLines: [],
+      ),
       '3.47.8': (
         source: flutter347HotfixChangelog,
         headingLine: 40,
@@ -301,6 +315,16 @@ const flutterPatchLineReviews =
           'flutter_3478_flutter_tool_crashes': [46, 47],
         },
         structuralLines: [45],
+      ),
+      '3.47.9': (
+        source: flutter347HotfixChangelog,
+        headingLine: 35,
+        findings: {
+          'flutter_3479_windows_path_diagnostics': [36],
+          'flutter_3479_native_assets_workspaces': [37],
+          'flutter_3479_extensible_context_menu': [38],
+        },
+        structuralLines: [],
       ),
       '3.50.1': (
         source: _patch350,
