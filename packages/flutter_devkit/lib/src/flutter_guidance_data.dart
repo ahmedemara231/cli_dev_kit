@@ -2413,6 +2413,238 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
       section: 'Framework (193244)',
     ),
     SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_cupertino_refresh_completer_cleanup',
+      category: 'unverified_issue',
+      summary:
+          'Omits redundant null arguments from Completer.complete calls '
+          'in the repository Cupertino refresh control tests.',
+      source: _minor350,
+      section: 'Framework (193718)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_flutter_test_teardown_invariants_reland',
+      category: 'compatibility_fix',
+      summary:
+          'The relanded flutter_test binding checks framework invariants '
+          'in postTest after per-test addTearDown callbacks. Tests can reset '
+          'debug flags and clear timers during teardown. Immediate checks '
+          'that depend on the final pump run before teardown.',
+      source: _minor350,
+      section: 'Framework (193476)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_ci_java_25',
+      category: 'toolchain',
+      summary:
+          'Switches Flutter repository CI jobs to OpenJDK 25.0.2 and '
+          'updates Gradle-related test fixtures for that CI environment.',
+      source: _minor350,
+      section: 'Framework (193468)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_semantics_sibling_conflict_rebuild',
+      category: 'compatibility_fix',
+      summary:
+          'Rebuilds semantics fragments when they gain or lose a sibling '
+          'merge conflict so stale cached semantics nodes are replaced. '
+          'The upstream regression test covers toggling an overlay child.',
+      source: _minor350,
+      section: 'Framework (190431)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_safari_wasm_ci',
+      category: 'toolchain',
+      summary:
+          'Runs Safari dart2wasm tests for CanvasKit and skwasm in the '
+          'Web engine CI on macOS 26.6, including cross-origin-isolated '
+          'skwasm suites.',
+      source: _minor350,
+      section: 'Framework (193681)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_no_shuffle_tag_removal_history',
+      category: 'unverified_issue',
+      summary:
+          'Removes the no-shuffle tag definitions across Flutter repository '
+          'test configurations. A later release-branch change, PR 195922, '
+          'restores the framework definition for the Material text field test.',
+      source: _minor350,
+      section: 'Framework (191499)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_flutter_test_post_test_engine_state_reset',
+      category: 'compatibility_fix',
+      summary:
+          'The flutter_test binding resets engine internal state through '
+          'the platform dispatcher in postTest to isolate consecutive tests '
+          'from cached rendering state.',
+      source: _minor350,
+      section: 'Framework (193842)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_multiframe_image_listener_restart',
+      category: 'compatibility_fix',
+      summary:
+          'MultiFrameImageStreamCompleter skips a stale frame callback '
+          'when re-adding a listener restarts decoding and clears the '
+          'queued frame. Animation resumes when another frame is decoded.',
+      source: _minor350,
+      section: 'Framework (193575)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_web_autofill_form_config_updates',
+      category: 'compatibility_fix',
+      summary:
+          'The Web text editing engine preserves the active DOM autofill '
+          'form when TextInput.updateConfig describes a focused field in '
+          'an autofill group, so the form can be reused across connections.',
+      source: _minor350,
+      section: 'Framework (193269)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_ai_contribution_policy_documentation',
+      category: 'unverified_issue',
+      summary:
+          'Consolidates Flutter repository guidance for AI-assisted issue '
+          'triage, pull requests and reviews in CONTRIBUTING.ai.md and updates '
+          'the contributor documentation links.',
+      source: _minor350,
+      section: 'Framework (193967)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_ios_text_focus_native_responder_restore',
+      category: 'compatibility_fix',
+      summary:
+          'When UIKit restores the first responder to a Flutter text input '
+          'view, the iOS engine notifies the framework for the same text '
+          'input client. If the request is declined, the view resigns again '
+          'when that client remains active.',
+      source: _minor350,
+      section: 'Framework (191781)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_editable_text_multiline_selection_width',
+      category: 'compatibility_fix',
+      summary:
+          'EditableText and RenderEditable default to BoxWidthStyle.tight on '
+          'all platforms. Multiline selection highlights follow the selected '
+          'text on each line, including a short line followed by a longer one.',
+      source: _minor350,
+      section: 'Framework (185239)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_debug_accessibility_issues_and_semantics_tree',
+      category: 'optional_modernization',
+      summary:
+          'Adds the debug ext.flutter.accessibility.getIssuesAndSemanticsTree '
+          'service extension. With semantics enabled, it returns matching '
+          'semantics nodes and violations for minimum tap target size, missing '
+          'tap target labels and unlabeled leaf nodes.',
+      source: _minor350,
+      section: 'Framework (191994)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_web_ui_typo_cleanup',
+      category: 'unverified_issue',
+      summary:
+          'Corrects spelling in Web engine documentation, code identifiers, '
+          'diagnostics and tests.',
+      source: _minor350,
+      section: 'Framework (193188)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_experimental_win32_satellite_windows',
+      category: 'optional_modernization',
+      summary:
+          'Adds satellite windows to experimental Win32 windowing. These '
+          'decorated, activatable auxiliary windows follow the owning window at '
+          'a logical offset and can be reparented while retaining their screen '
+          'position.',
+      source: _minor350,
+      section: 'Framework (192939)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_scroll_physics_constructor_dot_shorthands',
+      category: 'optional_modernization',
+      summary:
+          'Adds const ScrollPhysics factories alwaysScrollable, bouncing, '
+          'clamping, neverScrollable and rangeMaintaining for use with Dart dot '
+          'shorthand in a ScrollPhysics context.',
+      source: _minor350,
+      section: 'Framework (193082)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_experimental_desktop_windowing_view_lookup_binding',
+      category: 'compatibility_fix',
+      summary:
+          'Experimental window controllers on Linux, macOS and Win32 resolve '
+          'FlutterView IDs through WidgetsBinding.instance.platformDispatcher, '
+          'so window tests can use binding-provided view metrics.',
+      source: _minor350,
+      section: 'Framework (192666)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_overlay_portal_shrink_wrapped_overlay_constraints',
+      category: 'compatibility_fix',
+      summary:
+          'OverlayPortal lays out deferred children against the shrink-wrapped '
+          'overlay\'s actual size using cached layout constraints. This also '
+          'gives OverlayPortal.overlayChildLayoutBuilder the resolved overlay '
+          'size.',
+      source: _minor350,
+      section: 'Framework (193079)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_gradient_and_modal_barrier_alpha_values',
+      category: 'optional_modernization',
+      summary:
+          'LinearGradient.withOpacity and modal barrier animation use '
+          'Color.withValues(alpha:) to set alpha. Updates the associated '
+          'gradient, border painter and route tests.',
+      source: _minor350,
+      section: 'Framework (193559)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_object_runtime_type_parameter_assignment_cleanup',
+      category: 'unverified_issue',
+      summary:
+          'Updates objectRuntimeType to assign the debug type string to a local '
+          'variable, resolving the parameter_assignments lint.',
+      source: _minor350,
+      section: 'Framework (193669)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_web_semantics_dom_text_label_hit_testing',
+      category: 'compatibility_fix',
+      summary:
+          'Clips overflowing DOM text labels to their Web semantics node\'s '
+          'bounds so a long label does not intercept taps on nearby controls. '
+          'The engine restores visible overflow when it removes the DOM text '
+          'representation.',
+      source: _minor350,
+      section: 'Framework (194011)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_macos_text_input_view_test_fixture',
+      category: 'unverified_issue',
+      summary:
+          'The beta cherry-pick fixes the macOS FlutterTextInputPluginTest '
+          'fixture by loading a real NSView and providing a separate mocked '
+          'FlutterView.',
+      source: _minor350,
+      section: 'Framework (195340)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_ios_skia_benchmark_cleanup',
+      category: 'unverified_issue',
+      summary:
+          'The beta cherry-pick removes Flutter Devicelab\'s iOS Skia gallery '
+          'transition benchmark and runs the long-picture scrolling benchmark '
+          'with Impeller.',
+      source: _minor350,
+      section: 'Framework (195370)',
+    ),
+    SdkGuidanceFinding(
       id: 'flutter_3500_material_design_package_fix_data',
       category: 'optional_modernization',
       summary:
@@ -6405,6 +6637,39 @@ const flutterMinorLineReviews = <String, SdkSourceLineReview>{
       'flutter_3500_framework_repository_fuchsia_input_test_sysmem_headers': [
         262,
       ],
+      'flutter_3500_framework_repository_cupertino_refresh_completer_cleanup': [
+        263,
+      ],
+      'flutter_3500_framework_flutter_test_teardown_invariants_reland': [264],
+      'flutter_3500_framework_repository_ci_java_25': [265],
+      'flutter_3500_framework_semantics_sibling_conflict_rebuild': [266],
+      'flutter_3500_framework_repository_safari_wasm_ci': [267],
+      'flutter_3500_framework_repository_no_shuffle_tag_removal_history': [268],
+      'flutter_3500_framework_flutter_test_post_test_engine_state_reset': [269],
+      'flutter_3500_framework_multiframe_image_listener_restart': [270],
+      'flutter_3500_framework_web_autofill_form_config_updates': [271],
+      'flutter_3500_framework_repository_ai_contribution_policy_documentation':
+          [272],
+      'flutter_3500_framework_ios_text_focus_native_responder_restore': [273],
+      'flutter_3500_framework_editable_text_multiline_selection_width': [274],
+      'flutter_3500_framework_debug_accessibility_issues_and_semantics_tree': [
+        275,
+      ],
+      'flutter_3500_framework_repository_web_ui_typo_cleanup': [276],
+      'flutter_3500_framework_experimental_win32_satellite_windows': [277],
+      'flutter_3500_framework_scroll_physics_constructor_dot_shorthands': [278],
+      'flutter_3500_framework_experimental_desktop_windowing_view_lookup_binding':
+          [279],
+      'flutter_3500_framework_overlay_portal_shrink_wrapped_overlay_constraints':
+          [280],
+      'flutter_3500_framework_gradient_and_modal_barrier_alpha_values': [281],
+      'flutter_3500_framework_repository_object_runtime_type_parameter_assignment_cleanup':
+          [282],
+      'flutter_3500_framework_web_semantics_dom_text_label_hit_testing': [283],
+      'flutter_3500_framework_repository_macos_text_input_view_test_fixture': [
+        284,
+      ],
+      'flutter_3500_framework_repository_ios_skia_benchmark_cleanup': [285],
       'flutter_3500_material_design_package_fix_data': [289],
       'flutter_3500_material_api_documentation_maintenance': [290, 300],
       'flutter_3500_material_private_constructor_parameters': [291, 293],

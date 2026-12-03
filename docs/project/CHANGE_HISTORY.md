@@ -207,3 +207,4 @@
 | T-009e40 | Classify Flutter 3.50.0 Framework lines 113–162, including tagged rendering and navigation behavior and scoped reversions. |
 | T-009e41 | Classify Flutter 3.50.0 Framework lines 163–212 and verify shipped tooltip, keyboard and Web behavior. |
 | T-009e42 | Classify Flutter 3.50.0 Framework lines 213–262, with slider semantics, renderer reversions and platform input evidence. |
+| T-009e43 | Complete all exact Flutter 3.50.0 Framework notes and rerun the combined offline release-range verification. |
