@@ -2388,6 +2388,270 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
       section: 'Tooling (190673)',
     ),
     SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_windows_engine_utf8_paths',
+      category: 'compatibility_fix',
+      summary:
+          'Handles UTF-8 paths in Windows engine file reads and absolute path '
+          'resolution, fixing hot reload for affected non-ASCII paths.',
+      source: _minor350,
+      section: 'Tooling (191360)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_retired_const_finder_artifact',
+      category: 'unverified_issue',
+      summary:
+          'Removes the retired const_finder engine tool and its SDK artifact '
+          'after Flutter migrated its uses to record_use.',
+      source: _minor350,
+      section: 'Tooling (191702)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_widget_preview_symlink_resolution',
+      category: 'toolchain',
+      summary:
+          'Widget Preview resolves symlinks for the project root and ephemeral '
+          'directories and uses the bundled Dart SDK path for analysis when '
+          'available. The change also stabilizes repository watcher tests.',
+      source: _minor350,
+      section: 'Tooling (191214)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_build_info_option_descriptors',
+      category: 'unverified_issue',
+      summary:
+          'Moves the internal Flutter command build-info parser to typed '
+          'option descriptors and BuildInfoOptionsBundle.',
+      source: _minor350,
+      section: 'Tooling (191510)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_experimental_extension_configuration',
+      category: 'toolchain',
+      summary:
+          'Integrates feature flags and settings from active experimental tool '
+          'extensions into flutter config. Tool extensions are available on '
+          'the master channel and disabled by default.',
+      source: _minor350,
+      section: 'Tooling (191445)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_windows_ci_reland_and_workspace_paths',
+      category: 'toolchain',
+      summary:
+          'The reland removes bringup mode from Flutter’s Windows '
+          'tool_tests_commands_2_2 CI job after the original change was reverted. '
+          'It also normalizes paths for Swift package and Widget Preview '
+          'dependencies and skips hidden and build directories when resolving '
+          'Pub Workspace patterns.',
+      source: _minor350,
+      section: 'Tooling (191732, 191793, 191802)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_android_adb_log_filtering',
+      category: 'toolchain',
+      summary:
+          'For Android, flutter run, flutter attach and flutter logs accept '
+          '--adb-log-filtering and --no-adb-log-filtering. Filtering defaults '
+          'to on. The negative flag bypasses Flutter’s Dart-side filtering '
+          'of parsed ADB logcat messages.',
+      source: _minor350,
+      section: 'Tooling (187252)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_clean_config_symbolize_dependency_injection',
+      category: 'unverified_issue',
+      summary:
+          'Migrates the internal implementations of flutter clean, flutter '
+          'config and flutter symbolize to explicit dependency injection.',
+      source: _minor350,
+      section: 'Tooling (190742, 190743, 190744)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_repository_pub_dependency_roll_191851',
+      category: 'dependency',
+      summary:
+          'Updates the Flutter tool’s dwds and unified_analytics dependencies '
+          'and the Flutter repository lockfile.',
+      source: _minor350,
+      section: 'Tooling (191851)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_native_asset_link_test_coverage',
+      category: 'unverified_issue',
+      summary:
+          'Adds a repository test checking that native code assets omitted by '
+          'the link hook are excluded from the installed bundle and native '
+          'assets manifest.',
+      source: _minor350,
+      section: 'Tooling (191637)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_configured_project_build_directory',
+      category: 'toolchain',
+      summary:
+          'Applies the relative path set by flutter config --build-dir to the '
+          'project build directory, Android deferred component outputs and '
+          'default iOS and macOS framework output paths. The output directory '
+          'defaults to build.',
+      source: _minor350,
+      section: 'Tooling (191592)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_windows_application_control_diagnostic',
+      category: 'toolchain',
+      summary:
+          'Reports a Flutter tool error when Windows Application Control, '
+          'Group Policy or system integrity policy blocks process execution.',
+      source: _minor350,
+      section: 'Tooling (191912)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_overall_experience_test_shuffling',
+      category: 'unverified_issue',
+      summary:
+          'Removes the no-shuffle tag from Flutter’s repository tool '
+          'integration test for the overall experience.',
+      source: _minor350,
+      section: 'Tooling (191861)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_web_server_initial_compilation_readiness',
+      category: 'toolchain',
+      summary:
+          'Queues incoming Flutter web development server requests until '
+          'initial compilation finishes and any Dart Web Debug Service '
+          'connection listener is ready.',
+      source: _minor350,
+      section: 'Tooling (191990)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_android_sdk_license_status_fallback',
+      category: 'toolchain',
+      summary:
+          'When sdkmanager reports that --licenses is no longer needed '
+          'without giving a license status, flutter doctor checks the Android '
+          'SDK licenses directory. It reports all licenses accepted if any '
+          'nonhidden file is nonempty, none if there is no such file, and '
+          'unknown on a filesystem error.',
+      source: _minor350,
+      section: 'Tooling (191554)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_desktop_plugin_symlink_repair',
+      category: 'toolchain',
+      summary:
+          'During Linux and Windows desktop plugin setup, recreates stale '
+          'plugin symlinks and replaces files or directories that occupy '
+          'generated plugin symlink paths.',
+      source: _minor350,
+      section: 'Tooling (191496)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_extension_project_templates',
+      category: 'unverified_issue',
+      summary:
+          'Integrates extension-provided project templates into flutter create, '
+          'including dynamic --template choices and a prototype Linux app '
+          'template. The tool-extension feature is available on master and '
+          'disabled on the 3.50.0 stable channel.',
+      source: _minor350,
+      section: 'Tooling (191748)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_widget_preview_lsp_reload_timing',
+      category: 'toolchain',
+      summary:
+          'Restores Widget Preview reload timing analytics for the LSP '
+          'detector. The detector processes Dart file changes for preview '
+          'reloads and handles pubspec changes separately.',
+      source: _minor350,
+      section: 'Tooling (192120)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_command_dependency_injection_migrations',
+      category: 'unverified_issue',
+      summary:
+          'Moves SDK maintenance, device, desktop build, assemble, generation, '
+          'analysis and tooling commands to the Flutter tool’s modular '
+          'dependency injection.',
+      source: _minor350,
+      section: 'Tooling (190751, 190758, 190770, 190771, 190767, 190768, 190765, 190773, 190781, 190788, 190769)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_analyze_plugin_switch',
+      category: 'toolchain',
+      summary:
+          'Adds --plugins and --no-plugins to flutter analyze, including watch '
+          'mode. Analysis enables analyzer plugins by default. Benchmark mode '
+          'disables them unless --plugins is explicitly supplied.',
+      source: _minor350,
+      section: 'Tooling (192129)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_typed_enum_and_defaulted_option_descriptors',
+      category: 'unverified_issue',
+      summary:
+          'Adds internal typed enum and defaulted string and enum option '
+          'descriptors, then migrates the existing web PWA strategy and common '
+          'target options to them.',
+      source: _minor350,
+      section: 'Tooling (191760)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_debug_adapter_early_exit_error_handling',
+      category: 'toolchain',
+      summary:
+          'Handles a target process that exits before debugger initialization '
+          'in both launch and attach sessions. The Flutter debug adapter '
+          'reports the early termination and avoids an unhandled '
+          'DebugAdapterException.',
+      source: _minor350,
+      section: 'Tooling (192294)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_test_stream_invalid_json',
+      category: 'toolchain',
+      summary:
+          'Warns about and skips malformed JSON messages from test runners and '
+          'browser WebSockets so JSON decoding errors do not crash the Flutter '
+          'tool.',
+      source: _minor350,
+      section: 'Tooling (192089)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_web_debug_loader_safe_removal',
+      category: 'toolchain',
+      summary:
+          'Fixes a Flutter web debug loader removal error when DWDS reconnects '
+          'and readiness events repeat. In the released SDK, the bootstrap '
+          'removes the loader and its stylesheet once immediately before '
+          'invoking the application entrypoint.',
+      source: _minor350,
+      section: 'Tooling (192233)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_local_engine_build_artifacts',
+      category: 'toolchain',
+      summary:
+          'Restores build-system use of artifacts selected by --local-engine '
+          'and --local-web-sdk. Flutter resolves the local artifacts before '
+          'commands run, including flutter assemble and desktop builds that '
+          'could previously pick up cached artifacts and fail with a mismatched '
+          'Dart SDK hash.',
+      source: _minor350,
+      section: 'Tooling (192361)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_version_freshness_test_separation',
+      category: 'unverified_issue',
+      summary:
+          'Separates SDK version freshness check tests for remote lookups and '
+          'caching from validator tests for warning display and timestamps. '
+          'Injects version-check dependencies for hermetic testing.',
+      source: _minor350,
+      section: 'Tooling (191593)',
+    ),
+    SdkGuidanceFinding(
       id: 'flutter_3500_docs_multiple_windows_example_exit',
       category: 'optional_modernization',
       summary:
@@ -2903,6 +3167,52 @@ const flutterMinorLineReviews = <String, SdkSourceLineReview>{
       'flutter_3500_tooling_missing_cached_artifact_version': [693],
       'flutter_3500_tooling_broken_standard_stream_logging': [694],
       'flutter_3500_tooling_texture_example_material_ui': [695],
+      'flutter_3500_tooling_windows_engine_utf8_paths': [696],
+      'flutter_3500_tooling_retired_const_finder_artifact': [697],
+      'flutter_3500_tooling_widget_preview_symlink_resolution': [698],
+      'flutter_3500_tooling_build_info_option_descriptors': [699],
+      'flutter_3500_tooling_experimental_extension_configuration': [700],
+      'flutter_3500_tooling_windows_ci_reland_and_workspace_paths': [
+        701,
+        702,
+        724,
+      ],
+      'flutter_3500_tooling_android_adb_log_filtering': [703],
+      'flutter_3500_tooling_clean_config_symbolize_dependency_injection': [
+        704,
+        708,
+        711,
+      ],
+      'flutter_3500_tooling_repository_pub_dependency_roll_191851': [705],
+      'flutter_3500_tooling_native_asset_link_test_coverage': [706],
+      'flutter_3500_tooling_configured_project_build_directory': [707],
+      'flutter_3500_tooling_windows_application_control_diagnostic': [709],
+      'flutter_3500_tooling_overall_experience_test_shuffling': [710],
+      'flutter_3500_tooling_web_server_initial_compilation_readiness': [712],
+      'flutter_3500_tooling_android_sdk_license_status_fallback': [713],
+      'flutter_3500_tooling_desktop_plugin_symlink_repair': [714],
+      'flutter_3500_tooling_extension_project_templates': [715],
+      'flutter_3500_tooling_widget_preview_lsp_reload_timing': [716],
+      'flutter_3500_tooling_command_dependency_injection_migrations': [
+        717,
+        719,
+        720,
+        721,
+        725,
+        726,
+        727,
+        729,
+        732,
+        733,
+        734,
+      ],
+      'flutter_3500_tooling_analyze_plugin_switch': [718],
+      'flutter_3500_tooling_typed_enum_and_defaulted_option_descriptors': [722],
+      'flutter_3500_tooling_debug_adapter_early_exit_error_handling': [723],
+      'flutter_3500_tooling_test_stream_invalid_json': [728],
+      'flutter_3500_tooling_web_debug_loader_safe_removal': [730],
+      'flutter_3500_tooling_local_engine_build_artifacts': [731],
+      'flutter_3500_tooling_version_freshness_test_separation': [735],
       'flutter_3500_docs_multiple_windows_example_exit': [855],
       'flutter_3500_docs_material_ui_example_migrations': [
         856,

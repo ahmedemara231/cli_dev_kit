@@ -1243,6 +1243,7 @@ void main() {
     final reviewedIds = flutterGuidanceData['3.50.0']!.map(
       (finding) => finding.id,
     );
+    expect(reviewedIds, hasLength(reviewedIds.toSet().length));
     expect(review.findings.keys, everyElement(isIn(reviewedIds)));
     final reviewedLines = review.findings.values.expand((lines) => lines);
     for (final (first, last) in [
@@ -1252,7 +1253,7 @@ void main() {
       (457, 477),
       (481, 502),
       (506, 570),
-      (574, 695),
+      (574, 735),
       (855, 865),
     ]) {
       bool withinSection(int line) => line >= first && line <= last;
