@@ -198,3 +198,4 @@
 | T-009e31 | Classify Flutter 3.50.0 Documentation notes and account for contributor credits as structural evidence. |
 | T-009e32 | Classify the first 43 Flutter 3.50.0 Tooling notes and preserve CLI option, host and workspace scope. |
 | T-009e33 | Classify Flutter 3.50.0 Tooling lines 617–655 and distinguish shipped CLI, workspace, host and daemon behavior. |
+| T-009e34 | Classify Flutter 3.50.0 Tooling lines 656–695, including analyzer migration, generated locale fallback and Flutter run deprecations. |

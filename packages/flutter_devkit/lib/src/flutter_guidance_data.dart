@@ -2045,6 +2045,349 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
       section: 'Tooling (191083)',
     ),
     SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_analysis_options_inherited_and_existing_exclusions',
+      category: 'toolchain',
+      summary:
+          'Analysis-options migration resolves inherited exclusions recursively '
+          'through relative and package includes. Project migrations and app '
+          'templates add platform exclusions for present scaffolds, and the '
+          'migration skips Dart-only packages.',
+      source: _minor350,
+      section: 'Tooling (191082, 191151)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_wasm_dry_run_result_refactor',
+      category: 'unverified_issue',
+      summary:
+          'Refactors how the Flutter tool classifies and reports Dart2Wasm '
+          'dry-run results. Application impact from this internal refactor is '
+          'unverified.',
+      source: _minor350,
+      section: 'Tooling (190891)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_obsolete_xcode_version_checks',
+      category: 'toolchain',
+      summary:
+          'Clears obsolete pre-Xcode 15 checks from Flutter tooling, including '
+          'Swift package builds, simulator validation and CocoaPods migrations.',
+      source: _minor350,
+      section: 'Tooling (189103)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_extension_protocol_isolate_infrastructure',
+      category: 'unverified_issue',
+      summary:
+          'Adds JSON-RPC framing, capability negotiation and isolate execution '
+          'for the Flutter tool extension prototype. Project applicability is '
+          'unverified.',
+      source: _minor350,
+      section: 'Tooling (190734)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_swift_package_fixture_and_test_preset_coverage',
+      category: 'unverified_issue',
+      summary:
+          'Consolidates Swift package build test fixtures and adds integration '
+          'coverage for Flutter test presets. Project testing impact is '
+          'unverified.',
+      source: _minor350,
+      section: 'Tooling (190624, 190858)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_darwin_native_asset_framework_install_names',
+      category: 'compatibility_fix',
+      summary:
+          'Bundled iOS and macOS code assets use the same framework install name '
+          'in the binary and native assets manifest, preserving library identity '
+          'across rebuilds.',
+      source: _minor350,
+      section: 'Tooling (190819)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_custom_device_ping_timeout',
+      category: 'toolchain',
+      summary:
+          'Handles custom-device ping timeouts during Flutter discovery by '
+          'marking the device unreachable and logging the failure.',
+      source: _minor350,
+      section: 'Tooling (191181)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_devtools_chrome_launch_failure',
+      category: 'toolchain',
+      summary:
+          'Handles Chrome startup failures while launching DevTools and '
+          'reports them as Flutter tool diagnostics.',
+      source: _minor350,
+      section: 'Tooling (191215)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_doctor_help_global_option_order',
+      category: 'toolchain',
+      summary:
+          'Recognizes doctor and help after global options so the CLI applies '
+          'their intended logging behavior.',
+      source: _minor350,
+      section: 'Tooling (191155)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_debug_service_startup_errors',
+      category: 'toolchain',
+      summary:
+          'Handles Dart Development Service exceptions during resident web '
+          'startup and retries VM Service connections after HTTP exceptions.',
+      source: _minor350,
+      section: 'Tooling (191183, 191182)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_driver_test_host_import_validation',
+      category: 'toolchain',
+      summary:
+          'Checks flutter drive scripts and their transitive project-local '
+          'imports before execution and reports Flutter libraries incompatible '
+          'with the host VM.',
+      source: _minor350,
+      section: 'Tooling (191216)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_gen_l10n_regional_script_inheritance',
+      category: 'compatibility_fix',
+      summary:
+          'gen_l10n regional subclasses inherit the matching script locale when '
+          'present and use the language locale as fallback. Untranslated-message '
+          'reporting follows the generated inheritance chain.',
+      source: _minor350,
+      section: 'Tooling (190956)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_record_use_recordings_merge_refactor',
+      category: 'unverified_issue',
+      summary:
+          'Moves the Flutter tool record_use merge to the upstream Recordings '
+          'addition operator. Application impact from the internal refactor is '
+          'unverified.',
+      source: _minor350,
+      section: 'Tooling (191291)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_windows_hot_reload_timestamp_precision',
+      category: 'toolchain',
+      summary:
+          'Windows hot reload compares modification timestamps at second '
+          'precision so edits from the same second as compilation are eligible '
+          'for reload.',
+      source: _minor350,
+      section: 'Tooling (191271)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_darwin_writable_framework_output_copies',
+      category: 'toolchain',
+      summary:
+          'Makes copied frameworks and XCFrameworks owner-writable in build '
+          'outputs, addressing read-only SDK copies on macOS 15.4 and later.',
+      source: _minor350,
+      section: 'Tooling (189658)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_plugin_yaml_runtime_validation',
+      category: 'toolchain',
+      summary:
+          'Validates platform plugin YAML during normal Flutter tool execution '
+          'and reports invalid plugin definitions as tool errors.',
+      source: _minor350,
+      section: 'Tooling (191359)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_lsp_utf8_message_content_length',
+      category: 'toolchain',
+      summary:
+          'Uses UTF-8 byte length for language server message Content-Length '
+          'headers, including for messages with non-ASCII project paths.',
+      source: _minor350,
+      section: 'Tooling (191377)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_package_directory_asset_wildcards',
+      category: 'toolchain',
+      summary:
+          'Application pubspec.yaml files can declare package asset directories '
+          'with a trailing slash. Flutter resolves a matching dependency '
+          'library directory when no local directory matches, and includes '
+          'files at that directory level.',
+      source: _minor350,
+      section: 'Tooling (191266)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_shared_native_asset_hook_outputs',
+      category: 'toolchain',
+      summary:
+          'Stale-output cleanup preserves the shared native asset hook outputs '
+          'used across build configurations.',
+      source: _minor350,
+      section: 'Tooling (191272)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_symbolize_stream_error_handling',
+      category: 'toolchain',
+      summary:
+          'Cancels the symbolize input subscription on a stream error to '
+          'prevent duplicate completion.',
+      source: _minor350,
+      section: 'Tooling (191273)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_windows_depfile_unc_paths',
+      category: 'toolchain',
+      summary:
+          'Normalizes Windows UNC paths during depfile parsing and reuses the '
+          'shared depfile parser for source resolution.',
+      source: _minor350,
+      section: 'Tooling (191265)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_help_comment_wrap_column',
+      category: 'toolchain',
+      summary:
+          'Applies the requested --wrap-column to command usage and help '
+          'formatting.',
+      source: _minor350,
+      section: 'Tooling (191264)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_ios_add_to_app_swiftpm_cocoapods_artifacts',
+      category: 'toolchain',
+      summary:
+          'For iOS add-to-app modules, flutter build swift-package skips '
+          'SwiftPM-compatible plugins in its CocoaPods artifact phase. The '
+          'generated plugin registrant is packaged separately as a Swift '
+          'package.',
+      source: _minor350,
+      section: 'Tooling (190736)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_run_build_flag_deprecation',
+      category: 'deprecation',
+      summary:
+          'Flutter 3.50.0 warns on the still-parsed --build and --no-build '
+          'flags for flutter run. They had already stopped controlling builds '
+          'in 2019. Running a prebuilt app uses --use-application-binary, and '
+          'removal of the deprecated flags is planned for a future release.',
+      source: _minor350,
+      section: 'Tooling (191358)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_widget_preview_scroll_state',
+      category: 'compatibility_fix',
+      summary:
+          'Isolates preview group expansion state from descendant scroll '
+          'positions so collapsing and reopening a group does not cause a '
+          'storage type error.',
+      source: _minor350,
+      section: 'Tooling (191378)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_cli_option_descriptors_and_service_discovery',
+      category: 'unverified_issue',
+      summary:
+          'Prototypes typed Flutter CLI option descriptors and refactors '
+          'internal device connections to receive a resolved VM service URI.',
+      source: _minor350,
+      section: 'Tooling (191018, 191221)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_analysis_options_flow_excludes_migration',
+      category: 'toolchain',
+      summary:
+          'Updates flow-style exclude lists as a whole when migrating '
+          'analysis_options.yaml to avoid a YAML editing failure.',
+      source: _minor350,
+      section: 'Tooling (191269)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_web_debug_source_resolution_scope',
+      category: 'toolchain',
+      summary:
+          'Restricts source resolution from project and SDK roots in the '
+          'Flutter Web asset server to Dart and source-map file types.',
+      source: _minor350,
+      section: 'Tooling (191501)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_test_regex_regression_coverage',
+      category: 'unverified_issue',
+      summary:
+          'Adds repository tests for forwarding negative-lookahead test filters '
+          'through the test command and Windows batch entry points.',
+      source: _minor350,
+      section: 'Tooling (191438)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_explicit_sdk_channel_force_switch',
+      category: 'toolchain',
+      summary:
+          'Adds an explicit --force or -f option to flutter channel for '
+          'switching channels in the Flutter SDK checkout. This option '
+          'authorizes a forced checkout that can discard local SDK changes.',
+      source: _minor350,
+      section: 'Tooling (191579)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_native_asset_tool_dependencies',
+      category: 'dependency',
+      summary:
+          'Updates the Flutter repository’s native asset tool dependencies, '
+          'including code_assets, hooks, hooks_runner, native_toolchain_c and '
+          'record_use.',
+      source: _minor350,
+      section: 'Tooling (191253)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_widget_preview_pub_workspace_root',
+      category: 'toolchain',
+      summary:
+          'Starting Widget Preview from a recognized Pub Workspace member '
+          'places the preview scaffold at the workspace root and includes the '
+          'member dependency overrides.',
+      source: _minor350,
+      section: 'Tooling (190952)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_logger_command_name_detection',
+      category: 'toolchain',
+      summary:
+          'Selects daemon and Widget Preview logging from the command name, '
+          'preserving ordinary command output when daemon appears as an '
+          'argument.',
+      source: _minor350,
+      section: 'Tooling (191442)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_missing_cached_artifact_version',
+      category: 'toolchain',
+      summary:
+          'Warns and skips cached artifact updates when version metadata is '
+          'unavailable, including affected Material font artifacts.',
+      source: _minor350,
+      section: 'Tooling (191494)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_broken_standard_stream_logging',
+      category: 'toolchain',
+      summary:
+          'Handles failures while writing to closed or broken standard output '
+          'and error streams, including failure of fallback logging.',
+      source: _minor350,
+      section: 'Tooling (191356)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_texture_example_material_ui',
+      category: 'unverified_issue',
+      summary: 'Migrates Flutter’s repository texture example to material_ui.',
+      source: _minor350,
+      section: 'Tooling (190673)',
+    ),
+    SdkGuidanceFinding(
       id: 'flutter_3500_docs_multiple_windows_example_exit',
       category: 'optional_modernization',
       summary:
@@ -2517,6 +2860,49 @@ const flutterMinorLineReviews = <String, SdkSourceLineReview>{
       'flutter_3500_tooling_create_repository_sample_paths': [653],
       'flutter_3500_tooling_bot_detection_runtime_precedence': [654],
       'flutter_3500_tooling_release_impeller_selection_warning': [655],
+      'flutter_3500_tooling_analysis_options_inherited_and_existing_exclusions':
+          [656, 667],
+      'flutter_3500_tooling_wasm_dry_run_result_refactor': [657],
+      'flutter_3500_tooling_obsolete_xcode_version_checks': [658],
+      'flutter_3500_tooling_extension_protocol_isolate_infrastructure': [659],
+      'flutter_3500_tooling_swift_package_fixture_and_test_preset_coverage': [
+        660,
+        662,
+      ],
+      'flutter_3500_tooling_darwin_native_asset_framework_install_names': [661],
+      'flutter_3500_tooling_custom_device_ping_timeout': [663],
+      'flutter_3500_tooling_devtools_chrome_launch_failure': [664],
+      'flutter_3500_tooling_doctor_help_global_option_order': [665],
+      'flutter_3500_tooling_debug_service_startup_errors': [666, 670],
+      'flutter_3500_tooling_driver_test_host_import_validation': [668],
+      'flutter_3500_tooling_gen_l10n_regional_script_inheritance': [669],
+      'flutter_3500_tooling_record_use_recordings_merge_refactor': [671],
+      'flutter_3500_tooling_windows_hot_reload_timestamp_precision': [672],
+      'flutter_3500_tooling_darwin_writable_framework_output_copies': [673],
+      'flutter_3500_tooling_plugin_yaml_runtime_validation': [674],
+      'flutter_3500_tooling_lsp_utf8_message_content_length': [675],
+      'flutter_3500_tooling_package_directory_asset_wildcards': [676],
+      'flutter_3500_tooling_shared_native_asset_hook_outputs': [677],
+      'flutter_3500_tooling_symbolize_stream_error_handling': [678],
+      'flutter_3500_tooling_windows_depfile_unc_paths': [679],
+      'flutter_3500_tooling_help_comment_wrap_column': [680],
+      'flutter_3500_tooling_ios_add_to_app_swiftpm_cocoapods_artifacts': [681],
+      'flutter_3500_tooling_run_build_flag_deprecation': [682],
+      'flutter_3500_tooling_widget_preview_scroll_state': [683],
+      'flutter_3500_tooling_cli_option_descriptors_and_service_discovery': [
+        684,
+        686,
+      ],
+      'flutter_3500_tooling_analysis_options_flow_excludes_migration': [685],
+      'flutter_3500_tooling_web_debug_source_resolution_scope': [687],
+      'flutter_3500_tooling_test_regex_regression_coverage': [688],
+      'flutter_3500_tooling_explicit_sdk_channel_force_switch': [689],
+      'flutter_3500_tooling_native_asset_tool_dependencies': [690],
+      'flutter_3500_tooling_widget_preview_pub_workspace_root': [691],
+      'flutter_3500_tooling_logger_command_name_detection': [692],
+      'flutter_3500_tooling_missing_cached_artifact_version': [693],
+      'flutter_3500_tooling_broken_standard_stream_logging': [694],
+      'flutter_3500_tooling_texture_example_material_ui': [695],
       'flutter_3500_docs_multiple_windows_example_exit': [855],
       'flutter_3500_docs_material_ui_example_migrations': [
         856,
