@@ -205,3 +205,4 @@
 | T-009e38 | Classify the first 50 Flutter 3.50.0 Framework notes, including scoped windowing, rendering and dialog API evidence. |
 | T-009e39 | Classify Flutter 3.50.0 Framework lines 63–112, including accessibility, rendering, analyzer and Android input evidence. |
 | T-009e40 | Classify Flutter 3.50.0 Framework lines 113–162, including tagged rendering and navigation behavior and scoped reversions. |
+| T-009e41 | Classify Flutter 3.50.0 Framework lines 163–212 and verify shipped tooltip, keyboard and Web behavior. |

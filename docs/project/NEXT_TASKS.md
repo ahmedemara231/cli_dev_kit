@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-009e41, C38.4.** Reconcile Flutter 3.50.0 Framework note lines 163–212. Cross-check locale and accessibility changes, keyboard and tooltip relands, Web hashing, and the existing safe-area migration anchor.
+1. **T-009e42, C38.4.** Reconcile Flutter 3.50.0 Framework note lines 213–262. Cross-check renderer reland and revert, semantics role changes, Android input and layout evidence against tagged source.
 2. **T-009e, C38.1, C38.4 and C38.5.** The first combined gate at 63312c8 verified explicit missing cases. Four Flutter patch rows, three Dart patch rows and the exact Dart 3.14.0 changelog now have reconciled line evidence. Flutter 3.50.0 classification, broader project applicability and the full closure gate remain open.
 3. **T-006i, C22.1.** Detect potential unused messages from an explicitly selected Dart scope and verified generated accessor references. Preserve files and report unresolved and out-of-scope usage limits.
 4. **T-011c, C52.1 and C52.2.** Preview exact local bundle installation with reviewed digests and conflict evidence. Verify local catalog and resource destinations, effective protection and zero writes. Installation and activation still require separate steps.
