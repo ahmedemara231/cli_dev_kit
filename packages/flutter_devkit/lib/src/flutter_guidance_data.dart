@@ -1080,6 +1080,448 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
       section: 'Framework (190637)',
     ),
     SdkGuidanceFinding(
+      id: 'flutter_3500_framework_dirty_view_rendering_revert',
+      category: 'unverified_issue',
+      summary:
+          'The change to render only views that need updates was reverted. '
+          'PR 192128 relanded it, and PR 193360 reverted the reland. The '
+          '3.50.0 renderer composites all registered views when sending '
+          'a frame to the engine.',
+      source: _minor350,
+      section: 'Framework (179874, 191252)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_unused_html_canvas_element_declaration',
+      category: 'unverified_issue',
+      summary:
+          'Removes the unused HTMLCanvasElement JS interop declaration from '
+          'the framework\'s internal web library.',
+      source: _minor350,
+      section: 'Framework (191165)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_resize_image_logical_cache_size',
+      category: 'optional_modernization',
+      summary:
+          'ResizeImage.useLogicalSize is an opt-in to interpret cache '
+          'dimensions as logical pixels and scale them by the image '
+          'configuration\'s device pixel ratio. Image and FadeInImage '
+          'constructors with cache dimensions expose useLogicalCacheSize. '
+          'Physical pixel sizing is the default.',
+      source: _minor350,
+      section: 'Framework (184549)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_box_shadow_paint_cache_revert',
+      category: 'unverified_issue',
+      summary:
+          'Flutter reverted the BoxShadow paint cache in '
+          '_BoxDecorationPainter. The 3.50.0 painter still calls '
+          'BoxShadow.toPaint for each shadow during painting.',
+      source: _minor350,
+      section: 'Framework (190194, 191346)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_linux_popup_tooltip_initial_placement_revert',
+      category: 'unverified_issue',
+      summary:
+          'Flutter reverted the experimental Linux popup and tooltip change '
+          'that deferred showing the window until content sizing. The 3.50.0 '
+          'controllers show these windows from their first-frame callbacks.',
+      source: _minor350,
+      section: 'Framework (189994, 191498)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_fuchsia_touch_source_migration_revert',
+      category: 'unverified_issue',
+      summary:
+          'Flutter reverted the Fuchsia pointer injection migration to '
+          'TouchSource. The 3.50.0 Fuchsia embedder retains its '
+          'PointerInjectorDelegate platform message path.',
+      source: _minor350,
+      section: 'Framework (190855, 191509)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_design_package_triage_docs',
+      category: 'unverified_issue',
+      summary:
+          'Updates Flutter repository team links, triage guidance and '
+          'GitHub labeling for the standalone material_ui and cupertino_ui '
+          'packages.',
+      source: _minor350,
+      section: 'Framework (191231)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_actions_handler_typed_lookup',
+      category: 'compatibility_fix',
+      summary:
+          'Actions.handler<T> passes both T and the supplied intent to '
+          'Actions.maybeFind<T>, so it can find an action registered for the '
+          'specific intent and return a callback when that action is enabled.',
+      source: _minor350,
+      section: 'Framework (191052)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_sliver_clip_widgets',
+      category: 'optional_modernization',
+      summary:
+          'Adds SliverClipRect and SliverClipRRect to clip a child sliver '
+          'with a rectangle or rounded rectangle. Both accept custom '
+          'clippers and clipOverlap settings for pinned slivers. The '
+          'corresponding render objects are exported by flutter/rendering.dart.',
+      source: _minor350,
+      section: 'Framework (179003)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_service_extension_response_fields',
+      category: 'required_compatibility',
+      summary:
+          'BindingBase.registerServiceExtension serializes the callback map '
+          'directly as the successful result. Clients that assumed Flutter '
+          'would supply type and method fields must handle their absence.',
+      source: _minor350,
+      section: 'Framework (190946)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_web_decoration_image_lerp_test_history',
+      category: 'unverified_issue',
+      summary:
+          'Flutter reverted the initial re-enable of Web decoration image '
+          'lerp tests. PR 191435 subsequently enabled those tests using '
+          'precacheTestImage, as seen in the 3.50.0 test sources.',
+      source: _minor350,
+      section: 'Framework (191426, 191462)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_sliver_fill_remaining_overscroll_extent',
+      category: 'compatibility_fix',
+      summary:
+          'SliverFillRemaining with fillOverscroll stretches its child '
+          'far enough to reach the viewport edge during trailing overscroll '
+          'and uses the actual child size to position it on reversed axes.',
+      source: _minor350,
+      section: 'Framework (191236)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_json_message_codec_utf8',
+      category: 'toolchain',
+      summary:
+          'JSONMessageCodec encodes directly to UTF-8 JSON and uses a fused '
+          'UTF-8 and JSON decoder that respects the ByteData view bounds.',
+      source: _minor350,
+      section: 'Framework (190529)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_android_platform_view_first_layout',
+      category: 'compatibility_fix',
+      summary:
+          'RenderAndroidView waits for layout before sending size or offset '
+          'updates to the platform view, including when a controller changes '
+          'during a route transition.',
+      source: _minor350,
+      section: 'Framework (190895)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_text_editing_controller_formatter_documentation',
+      category: 'unverified_issue',
+      summary:
+          'Documents that programmatic TextEditingController updates bypass '
+          'input formatters. Code that needs formatting for programmatic '
+          'values applies it before updating the controller.',
+      source: _minor350,
+      section: 'Framework (190166)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_impeller_cached_single_glyph_shadow_position',
+      category: 'compatibility_fix',
+      summary:
+          'Impeller includes glyph positions in the cache key for blurred '
+          'single-glyph text shadows, preventing reuse of a shadow rendered '
+          'for a differently positioned glyph.',
+      source: _minor350,
+      section: 'Framework (191325)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_widgets_error_message_design_references',
+      category: 'unverified_issue',
+      summary:
+          'Updates shared widgets diagnostics to reference framework APIs '
+          'such as WidgetsApp, Navigator and showRawDialog.',
+      source: _minor350,
+      section: 'Framework (191305)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_text_style_paint_test_cleanup',
+      category: 'unverified_issue',
+      summary:
+          'Removes a stale dither TODO and updates the TextStyle diagnostic '
+          'test to compare against a Paint with the expected background color.',
+      source: _minor350,
+      section: 'Framework (190936)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_app_exit_removed_observers',
+      category: 'compatibility_fix',
+      summary:
+          'WidgetsBinding skips an app exit observer removed while awaiting '
+          'another observer\'s exit response, including disposed '
+          'AppLifecycleListener instances.',
+      source: _minor350,
+      section: 'Framework (190343)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_backdrop_filter_group_blur_documentation',
+      category: 'unverified_issue',
+      summary:
+          'Clarifies that a shared BackdropKey enables a shared backdrop '
+          'capture, and combining filter passes requires identical resolved '
+          'filters. Distinct widget bounds for bounded blurs require separate '
+          'filter passes.',
+      source: _minor350,
+      section: 'Framework (191613)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_cupertino_private_generic_constructor_cleanup',
+      category: 'unverified_issue',
+      summary:
+          'Removes unused key and route settings parameters from private '
+          'Cupertino context-menu, gesture, segmented-control and sheet '
+          'constructors.',
+      source: _minor350,
+      section: 'Framework (191398)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_synchronous_future_completion_refactor',
+      category: 'unverified_issue',
+      summary:
+          'Refactors SynchronousFuture.whenComplete to catch errors from '
+          'invoking the completion callback, then handles its returned value '
+          'outside the try block.',
+      source: _minor350,
+      section: 'Framework (191129)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_const_enum_comparisons_in_assertions',
+      category: 'unverified_issue',
+      summary:
+          'Uses direct enum comparisons in the existing const constructor '
+          'assertions for PointerEnterEvent and Flex.',
+      source: _minor350,
+      section: 'Framework (191537)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_hsv_hsl_shortest_hue_interpolation',
+      category: 'compatibility_fix',
+      summary:
+          'HSVColor.lerp and HSLColor.lerp interpolate hue along the shorter '
+          'arc on the color wheel, including across the zero-degree boundary.',
+      source: _minor350,
+      section: 'Framework (191186)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_paint_image_center_slice_rounding',
+      category: 'compatibility_fix',
+      summary:
+          'The paintImage centerSlice assertion tolerates floating-point '
+          'rounding from image scaling and skips the source-size comparison '
+          'when the destination is too small for the slice borders.',
+      source: _minor350,
+      section: 'Framework (185789)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_android_embedding_input_type_three_argument_removal',
+      category: 'toolchain',
+      summary:
+          'Removes the Java embedding\'s three-argument '
+          'TextInputChannel.InputType convenience constructor. Direct '
+          'construction takes a fourth isPassword argument, and the embedding '
+          'already supplied it when decoding the Dart text input configuration.',
+      source: _minor350,
+      section: 'Framework (191244)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_experimental_linux_window_missing_title',
+      category: 'compatibility_fix',
+      summary:
+          'The experimental Linux windowing implementation turns a null GTK '
+          'window title into an empty string.',
+      source: _minor350,
+      section: 'Framework (191767)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_navigator_named_route_completion_type',
+      category: 'compatibility_fix',
+      summary:
+          'Navigator.pushNamed, pushReplacementNamed and '
+          'pushNamedAndRemoveUntil check the requested type T against the '
+          'completed route result. A route factory can supply a route with a '
+          'broader result type, and an incompatible completed result fails the '
+          'returned future\'s cast.',
+      source: _minor350,
+      section: 'Framework (188148)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_pinned_header_show_on_screen_test',
+      category: 'unverified_issue',
+      summary:
+          'Removes the follow-up TODO beside Flutter\'s existing pinned-header '
+          'showOnScreen semantics regression test.',
+      source: _minor350,
+      section: 'Framework (190410)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_agp9_test_fixture_revert_and_reland',
+      category: 'unverified_issue',
+      summary:
+          'The Flutter repository\'s AGP 9 test migration, including add-to-app '
+          'fixtures, was reverted and then relanded in PR 192142 at publisher '
+          'line 203. The stable tag contains the migrated fixtures.',
+      source: _minor350,
+      section: 'Framework (191824, 191863)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_android_hcpp_channel_default',
+      category: 'toolchain',
+      summary:
+          'Android Hybrid Composition++ (HCPP) is enabled by default on beta '
+          'and master and available as an opt-in on stable. Application builds '
+          'honor explicit --[no-]enable-hcpp and manifest settings ahead of the '
+          'channel default. HCPP requires Impeller and Android API 34 or newer.',
+      source: _minor350,
+      section: 'Framework (190623)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_macos_text_input_out_of_bounds_ranges',
+      category: 'compatibility_fix',
+      summary:
+          'The macOS text input plugin clamps native selection and replacement '
+          'ranges to the relevant text length. The shared text model validates '
+          'incoming ranges before replacing editing state.',
+      source: _minor350,
+      section: 'Framework (191780)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_scroll_physics_should_update',
+      category: 'optional_modernization',
+      summary:
+          'Scrollable consults ScrollPhysics.shouldUpdate when a new physics '
+          'instance has the same type and rebuilds its ScrollPosition if the '
+          'configuration changes. BouncingScrollPhysics checks decelerationRate '
+          'and PageView reacts to allowImplicitScrolling changes.',
+      source: _minor350,
+      section: 'Framework (189664)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_form_field_state_wrapper_hooks',
+      category: 'optional_modernization',
+      summary:
+          'FormFieldState exposes protected hooks for validation semantics and '
+          'focus wrappers, allowing subclasses to supply sliver-compatible '
+          'wrappers and control the semantics added by Focus.',
+      source: _minor350,
+      section: 'Framework (185795)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_live_widget_test_frame_pointer_zone',
+      category: 'compatibility_fix',
+      summary:
+          'LiveTestWidgetsFlutterBinding runs begin-frame, draw-frame and '
+          'pointer callbacks in the active widget test\'s Dart zone.',
+      source: _minor350,
+      section: 'Framework (191595)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_ios_simulator_driver_jobs_second_batch',
+      category: 'unverified_issue',
+      summary:
+          'Moves Flutter Devicelab\'s iOS platform-channel, routing and '
+          'platform-interaction jobs to simulators and removes the standalone '
+          'platform-view driver task.',
+      source: _minor350,
+      section: 'Framework (190930)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_experimental_linux_window_controller_mixins',
+      category: 'unverified_issue',
+      summary:
+          'Consolidates shared implementation for experimental Linux regular, '
+          'dialog, tooltip and popup controllers in mixins. Controllers check '
+          'whether windowing is enabled before creating GTK windows.',
+      source: _minor350,
+      section: 'Framework (191930)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_viewport_pinned_sliver_reveal_offset',
+      category: 'compatibility_fix',
+      summary:
+          'RenderViewportBase.getOffsetToReveal uses the leading scroll offset '
+          'and current viewport position to produce finite reveal offsets for '
+          'leading-aligned forward and trailing-aligned reverse pinned slivers.',
+      source: _minor350,
+      section: 'Framework (191329)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_absorb_pointer_ignore_pointer_hit_testing_sample',
+      category: 'unverified_issue',
+      summary:
+          'Updates the pointer API example to show that IgnorePointer can pass '
+          'a tap through to a target behind it, while AbsorbPointer consumes '
+          'the tap.',
+      source: _minor350,
+      section: 'Framework (188940)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_foundation_listen_package_dependency',
+      category: 'dependency',
+      summary:
+          'Flutter foundation re-exports ChangeNotifier, Listenable, '
+          'ValueListenable and ValueNotifier from package:listen and connects '
+          'the package to Flutter error reporting and memory tracking. The SDK '
+          'locks listen to 1.0.1.',
+      source: _minor350,
+      section: 'Framework (189111)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_windows_cmake_warning_suppression',
+      category: 'toolchain',
+      summary:
+          'Corrects the MSVC /wd4100 unused-parameter warning switch in the '
+          'Windows app CMake template and Flutter repository examples.',
+      source: _minor350,
+      section: 'Framework (190873)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_tap_region_navigation_test_coordinates',
+      category: 'unverified_issue',
+      summary:
+          'Flutter\'s TapRegion navigation tests calculate an outside tap from '
+          'the rendered region\'s current bounds.',
+      source: _minor350,
+      section: 'Framework (185397)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_pointer_ignoring_semantics_parameter_removal',
+      category: 'required_compatibility',
+      summary:
+          'Removes the deprecated ignoringSemantics parameter from '
+          'IgnorePointer, AbsorbPointer and SliverIgnorePointer and their '
+          'render objects. The pointer-blocking flags remove pointer-related '
+          'semantics actions while retaining other subtree semantics.',
+      source: _minor350,
+      section: 'Framework (191493)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_render_semantics_geometry_and_focus_blocking',
+      category: 'compatibility_fix',
+      summary:
+          'Recomputes stale semantics geometry when a dropped child with dirty '
+          'parent data rejoins the tree. Setting accessibilityFocusBlockType to '
+          'its current value leaves the semantics configuration\'s annotation '
+          'state intact.',
+      source: _minor350,
+      section: 'Framework (191620)',
+    ),
+    SdkGuidanceFinding(
       id: 'flutter_3500_material_design_package_fix_data',
       category: 'optional_modernization',
       summary:
@@ -4851,6 +5293,79 @@ const flutterMinorLineReviews = <String, SdkSourceLineReview>{
           [110],
       'flutter_3500_framework_widget_of_the_week_api_videos': [111],
       'flutter_3500_framework_text_input_type_numeric_password': [112],
+      'flutter_3500_framework_dirty_view_rendering_revert': [113, 114],
+      'flutter_3500_framework_unused_html_canvas_element_declaration': [115],
+      'flutter_3500_framework_resize_image_logical_cache_size': [116],
+      'flutter_3500_framework_box_shadow_paint_cache_revert': [117, 119],
+      'flutter_3500_framework_linux_popup_tooltip_initial_placement_revert': [
+        118,
+        134,
+      ],
+      'flutter_3500_framework_fuchsia_touch_source_migration_revert': [
+        120,
+        132,
+      ],
+      'flutter_3500_framework_repository_design_package_triage_docs': [121],
+      'flutter_3500_framework_actions_handler_typed_lookup': [122],
+      'flutter_3500_framework_sliver_clip_widgets': [123],
+      'flutter_3500_framework_service_extension_response_fields': [124],
+      'flutter_3500_framework_web_decoration_image_lerp_test_history': [
+        125,
+        129,
+      ],
+      'flutter_3500_framework_sliver_fill_remaining_overscroll_extent': [126],
+      'flutter_3500_framework_json_message_codec_utf8': [127],
+      'flutter_3500_framework_android_platform_view_first_layout': [128],
+      'flutter_3500_framework_text_editing_controller_formatter_documentation':
+          [130],
+      'flutter_3500_framework_impeller_cached_single_glyph_shadow_position': [
+        131,
+      ],
+      'flutter_3500_framework_widgets_error_message_design_references': [133],
+      'flutter_3500_framework_repository_text_style_paint_test_cleanup': [135],
+      'flutter_3500_framework_app_exit_removed_observers': [136],
+      'flutter_3500_framework_backdrop_filter_group_blur_documentation': [137],
+      'flutter_3500_framework_cupertino_private_generic_constructor_cleanup': [
+        138,
+      ],
+      'flutter_3500_framework_synchronous_future_completion_refactor': [139],
+      'flutter_3500_framework_const_enum_comparisons_in_assertions': [140],
+      'flutter_3500_framework_hsv_hsl_shortest_hue_interpolation': [141],
+      'flutter_3500_framework_paint_image_center_slice_rounding': [142],
+      'flutter_3500_framework_android_embedding_input_type_three_argument_removal':
+          [143],
+      'flutter_3500_framework_experimental_linux_window_missing_title': [144],
+      'flutter_3500_framework_navigator_named_route_completion_type': [145],
+      'flutter_3500_framework_repository_pinned_header_show_on_screen_test': [
+        146,
+      ],
+      'flutter_3500_framework_repository_agp9_test_fixture_revert_and_reland': [
+        147,
+        152,
+      ],
+      'flutter_3500_framework_android_hcpp_channel_default': [148],
+      'flutter_3500_framework_macos_text_input_out_of_bounds_ranges': [149],
+      'flutter_3500_framework_scroll_physics_should_update': [150],
+      'flutter_3500_framework_form_field_state_wrapper_hooks': [151],
+      'flutter_3500_framework_live_widget_test_frame_pointer_zone': [153],
+      'flutter_3500_framework_repository_ios_simulator_driver_jobs_second_batch':
+          [154],
+      'flutter_3500_framework_experimental_linux_window_controller_mixins': [
+        155,
+      ],
+      'flutter_3500_framework_viewport_pinned_sliver_reveal_offset': [156],
+      'flutter_3500_framework_absorb_pointer_ignore_pointer_hit_testing_sample':
+          [157],
+      'flutter_3500_framework_foundation_listen_package_dependency': [158],
+      'flutter_3500_framework_windows_cmake_warning_suppression': [159],
+      'flutter_3500_framework_repository_tap_region_navigation_test_coordinates':
+          [160],
+      'flutter_3500_framework_pointer_ignoring_semantics_parameter_removal': [
+        161,
+      ],
+      'flutter_3500_framework_render_semantics_geometry_and_focus_blocking': [
+        162,
+      ],
       'flutter_3500_material_design_package_fix_data': [289],
       'flutter_3500_material_api_documentation_maintenance': [290, 300],
       'flutter_3500_material_private_constructor_parameters': [291, 293],

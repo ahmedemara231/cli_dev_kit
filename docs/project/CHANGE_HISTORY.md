@@ -204,3 +204,4 @@
 | T-009e37 | Complete exact coverage of the Flutter 3.50.0 Tooling section and retain the shipped Widget Preview, native assets, template and Web evidence. |
 | T-009e38 | Classify the first 50 Flutter 3.50.0 Framework notes, including scoped windowing, rendering and dialog API evidence. |
 | T-009e39 | Classify Flutter 3.50.0 Framework lines 63–112, including accessibility, rendering, analyzer and Android input evidence. |
+| T-009e40 | Classify Flutter 3.50.0 Framework lines 113–162, including tagged rendering and navigation behavior and scoped reversions. |
