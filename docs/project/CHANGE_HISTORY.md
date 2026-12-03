@@ -202,3 +202,4 @@
 | T-009e35 | Classify Flutter 3.50.0 Tooling lines 696–735, including Android logging and license behavior, build output and analyzer plugin options. |
 | T-009e36 | Classify Flutter 3.50.0 Tooling lines 736–775, including shipped Web content hashing, iOS native assets and localization validation. |
 | T-009e37 | Complete exact coverage of the Flutter 3.50.0 Tooling section and retain the shipped Widget Preview, native assets, template and Web evidence. |
+| T-009e38 | Classify the first 50 Flutter 3.50.0 Framework notes, including scoped windowing, rendering and dialog API evidence. |

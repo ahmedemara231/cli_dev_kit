@@ -203,6 +203,464 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
       section: 'What\'s changed / Raise Minimum Version to AGP 9.1.1 (193813)',
     ),
     SdkGuidanceFinding(
+      id: 'flutter_3500_framework_experimental_linux_window_registration_and_popup_controllers',
+      category: 'unverified_issue',
+      summary:
+          'The internal LinuxWindowRegistrar lets custom Linux window owners '
+          'register native windows and views by view ID so child windows can '
+          'find them. Popup controllers share platform operations through '
+          'BaseWindowControllerLinux in the tagged SDK. This windowing feature '
+          'is experimental and opt-in on master.',
+      source: _minor350,
+      section: 'Framework (188917, 189189)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_web_font_change_notification_await',
+      category: 'compatibility_fix',
+      summary:
+          'The Flutter web implementation of loadFontFromList awaits the '
+          'font-change notification after loading the font bytes.',
+      source: _minor350,
+      section: 'Framework (189198)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_text_style_nan_height_assertions',
+      category: 'compatibility_fix',
+      summary:
+          'Debug assertions reject NaN heights passed to the TextStyle '
+          'constructor or TextStyle.getParagraphStyle before text layout.',
+      source: _minor350,
+      section: 'Framework (186617)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_web_text_field_focus_across_tab_switches',
+      category: 'compatibility_fix',
+      summary:
+          'Keeps the Flutter web text input connection alive when a browser tab '
+          'is backgrounded, allowing a focused field to regain focus when the '
+          'tab is shown again.',
+      source: _minor350,
+      section: 'Framework (188738)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_experimental_window_scope_updates_and_destruction',
+      category: 'unverified_issue',
+      summary:
+          'In experimental desktop windowing, WindowScope compares snapshots of '
+          'controller properties and notifies dependents when their tracked '
+          'values change. BaseWindowController.isDestroyed reports native '
+          'window destruction, and WindowScope exposes isDestroyedOf and '
+          'maybeIsDestroyedOf for descendants.',
+      source: _minor350,
+      section: 'Framework (189208, 189061)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_android_platform_view_golden_synchronization',
+      category: 'unverified_issue',
+      summary:
+          'Waits for the native Android platform view to draw before taking '
+          'golden screenshots in the Flutter repository hardware smoke tests.',
+      source: _minor350,
+      section: 'Framework (189151)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_hook_record_use_dependency_roll',
+      category: 'dependency',
+      summary:
+          'Updates Flutter’s hook tooling to the record_use 1.x series and uses '
+          'a compatible version range in the record_use integration fixture.',
+      source: _minor350,
+      section: 'Framework (189366)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_zero_size_widget_tests',
+      category: 'unverified_issue',
+      summary:
+          'Adds Flutter repository zero-size coverage for scrolling, selection, '
+          'SafeArea and semantics widgets.',
+      source: _minor350,
+      section: 'Framework (185187)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_impeller_playground_render_coverage',
+      category: 'unverified_issue',
+      summary:
+          'Makes Flutter repository Impeller Playground tests render at least '
+          'one frame per test and allows golden generation from '
+          'impeller_unittests.',
+      source: _minor350,
+      section: 'Framework (188889)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_scroll_semantics_test_imports',
+      category: 'unverified_issue',
+      summary:
+          'Removes Material imports from Flutter’s scrollable semantics and '
+          'selectable-region context-menu tests.',
+      source: _minor350,
+      section: 'Framework (186611)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_gesture_arena_rejected_eager_winner',
+      category: 'compatibility_fix',
+      summary:
+          'Clears the eager winner when a gesture arena member accepts and then '
+          'rejects before the arena closes, allowing the remaining recognizers '
+          'to resolve the gesture.',
+      source: _minor350,
+      section: 'Framework (187008)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_render_object_attachment_and_widget_tester_animation_contracts',
+      category: 'required_compatibility',
+      summary:
+          'Marks RenderObject.attached as nonvirtual. Custom render objects '
+          'manage attachment through attach and detach. '
+          'WidgetTester.hasRunningAnimations requires both a scheduled frame '
+          'and pending transient callbacks.',
+      source: _minor350,
+      section: 'Framework (186832)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_cupertino_magnifier_sample_paths',
+      category: 'unverified_issue',
+      summary:
+          'Relocates Cupertino magnifier examples and their tests to the '
+          'Cupertino directory in Flutter’s API samples.',
+      source: _minor350,
+      section: 'Framework (188876)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_overlapping_drag_targets',
+      category: 'compatibility_fix',
+      summary:
+          'Lets a lower DragTarget enter and accept a drag when the pointer '
+          'moves into an overlapping region and the upper target has rejected '
+          'the drag.',
+      source: _minor350,
+      section: 'Framework (188979)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_value_key_type_literal_simplification',
+      category: 'unverified_issue',
+      summary:
+          'Simplifies the internal type comparison in ValueKey.toString using a '
+          'generic type literal directly.',
+      source: _minor350,
+      section: 'Framework (189291)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_raw_image_blend_mode',
+      category: 'optional_modernization',
+      summary:
+          'RawImage and RenderImage accept a blendMode that controls how the '
+          'image is composited onto the canvas. Both default to '
+          'BlendMode.srcOver.',
+      source: _minor350,
+      section: 'Framework (185938)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_ios_semantics_bridge_lifetime',
+      category: 'compatibility_fix',
+      summary:
+          'Guards iOS semantics callbacks when UIKit or VoiceOver retains an '
+          'accessibility object after its Flutter accessibility bridge has been '
+          'torn down.',
+      source: _minor350,
+      section: 'Framework (189630)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_android_email_otp_autofill_hint',
+      category: 'optional_modernization',
+      summary:
+          'Adds AutofillHints.emailOTPCode for fields expecting one-time codes '
+          'sent by email. The Android embedder passes the corresponding email '
+          'OTP autofill hint to the platform.',
+      source: _minor350,
+      section: 'Framework (188123)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_widgets_scroll_cache_extent_export',
+      category: 'optional_modernization',
+      summary:
+          'Exports ScrollCacheExtent through package:flutter/widgets.dart so '
+          'widgets-layer callers can use the type from that import.',
+      source: _minor350,
+      section: 'Framework (189483)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_drag_test_independence',
+      category: 'unverified_issue',
+      summary:
+          'Lets Flutter’s repository draggable tests use automatically assigned '
+          'pointer IDs and removes their test-order restriction.',
+      source: _minor350,
+      section: 'Framework (186898)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_stack_trace_package_async_gap_parsing',
+      category: 'compatibility_fix',
+      summary:
+          'Treats the async-gap marker emitted by package:stack_trace as an '
+          'asynchronous suspension, preventing stack parsing assertions in '
+          'utilities such as debugPrintStack.',
+      source: _minor350,
+      section: 'Framework (185791)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_stretching_overscroll_controller_cleanup',
+      category: 'compatibility_fix',
+      summary:
+          'Cleans up only the active stretch animation controller when '
+          'overscroll animation completes, preventing null dereferences and '
+          'double disposal after replacement or disposal.',
+      source: _minor350,
+      section: 'Framework (189667)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_flutter_test_widgets_app_export',
+      category: 'optional_modernization',
+      summary:
+          'Moves the TestWidgetsApp test helper into flutter_test and exports '
+          'it from package:flutter_test/flutter_test.dart.',
+      source: _minor350,
+      section: 'Framework (189435)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_box_decoration_custom_border_interpolation',
+      category: 'compatibility_fix',
+      summary:
+          'BoxDecoration animations support custom BoxBorder subclasses through '
+          'BoxBorder.lerp. Custom borders can return a BoxBorder from lerpFrom '
+          'or lerpTo. When neither hook supplies a result, interpolation '
+          'switches borders at the midpoint. Border and BorderDirectional keep '
+          'their specialized interpolation.',
+      source: _minor350,
+      section: 'Framework (186348)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_ios_embedder_unused_parameters_cleanup',
+      category: 'unverified_issue',
+      summary:
+          'Removes unused iOS engine and platform view parameters and no-op '
+          'accessibility overrides after iOS thread-merged operation became '
+          'mandatory.',
+      source: _minor350,
+      section: 'Framework (189754)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_overlay_portal_layout_builder_sample',
+      category: 'optional_modernization',
+      summary:
+          'Adds an OverlayPortal.overlayChildLayoutBuilder sample that '
+          'transforms the trigger’s bounds into overlay coordinates and places '
+          'the overlay content below the trigger.',
+      source: _minor350,
+      section: 'Framework (188930)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_general_dialog_route_barrier_builder',
+      category: 'optional_modernization',
+      summary:
+          'showGeneralDialog and RawDialogRoute accept an optional '
+          'RouteBarrierBuilder. The callback receives the default modal barrier '
+          'and its animation, color, label and dismissibility, allowing callers '
+          'to wrap the barrier and retain its built-in gestures and semantics.',
+      source: _minor350,
+      section: 'Framework (187992)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_android_engine_embedding_test_assertions',
+      category: 'unverified_issue',
+      summary:
+          'Cleans up assertions and expected-value ordering in Flutter’s '
+          'Android engine and embedding tests.',
+      source: _minor350,
+      section: 'Framework (189276)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_directional_focus_history_reset',
+      category: 'compatibility_fix',
+      summary:
+          'Clears directional focus traversal history when focus changes '
+          'outside directional navigation, such as after a direct focus '
+          'request. Reversing arrow-key navigation then uses the new focus '
+          'position.',
+      source: _minor350,
+      section: 'Framework (187957)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_selectable_region_sample_super_parameters',
+      category: 'unverified_issue',
+      summary:
+          'Uses a super parameter in the SelectableRegion API sample '
+          'constructor.',
+      source: _minor350,
+      section: 'Framework (186194)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_experimental_window_manager_and_controller_names',
+      category: 'unverified_issue',
+      summary:
+          'In the experimental desktop windowing API, WindowManager sits above '
+          'the app widgets so top-level windows can have separate app and focus '
+          'trees. RegularWindow types become Window types and the '
+          'sizedToContent factories become shrinkWrap. The windowing feature '
+          'requires opting in on Flutter’s main channel.',
+      source: _minor350,
+      section: 'Framework (188866, 189363)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_impeller_gles_io_context_program_setup',
+      category: 'compatibility_fix',
+      summary:
+          'Impeller’s OpenGL ES backend can compile and link graphics programs '
+          'through the shared I/O context, allowing program setup to run off '
+          'the rendering thread.',
+      source: _minor350,
+      section: 'Framework (185723)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_git_worktree_rebase_guide',
+      category: 'unverified_issue',
+      summary:
+          'Adds a Flutter contributor guide for managing Git worktrees and '
+          'rebasing development branches.',
+      source: _minor350,
+      section: 'Framework (189992)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_vector_math_dependency_rolls',
+      category: 'dependency',
+      summary:
+          'These rolls raise the vector_math constraints in flutter, '
+          'flutter_test and the repository workspace through 2.4.1 and 2.4.2. '
+          'The 3.50.0 tag uses ^2.4.3 for the SDK package constraints and '
+          'resolves vector_math 2.4.3 in the repository lockfile.',
+      source: _minor350,
+      section: 'Framework (189872, 190259)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_macos_arm_golden_shards',
+      category: 'unverified_issue',
+      summary:
+          'Moves the macOS library, Impeller and widget framework golden-test '
+          'shards to arm64 CI workers.',
+      source: _minor350,
+      section: 'Framework (189465)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_scrollable_semantics_test_isolation',
+      category: 'unverified_issue',
+      summary:
+          'Scopes each SemanticsTester to its own scrollable semantics test so '
+          'the tests can run independently.',
+      source: _minor350,
+      section: 'Framework (189800)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_two_dimensional_test_super_parameter',
+      category: 'unverified_issue',
+      summary:
+          'Uses a super parameter in the two-dimensional scrolling test '
+          'utilities.',
+      source: _minor350,
+      section: 'Framework (189957)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_driver_extension_test_shuffle',
+      category: 'unverified_issue',
+      summary:
+          'Enables shuffled execution for the repository’s flutter_driver '
+          'extension tests and mocks the flutter.process method channel in '
+          'those tests.',
+      source: _minor350,
+      section: 'Framework (187559)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_tree_sliver_first_node_animation_clipping',
+      category: 'compatibility_fix',
+      summary:
+          'TreeSliver clips the first expanding or collapsing node’s children '
+          'at that node’s trailing edge, preventing the children from painting '
+          'over their parent during the animation.',
+      source: _minor350,
+      section: 'Framework (188626)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_custom_scroll_view_sliver_use_case_docs',
+      category: 'optional_modernization',
+      summary:
+          'Clarifies how CustomScrollView combines lists, grids and expanding '
+          'headers in one scrollable and how SliverToBoxAdapter includes a '
+          'box-layout widget.',
+      source: _minor350,
+      section: 'Framework (189692)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_web_selectable_region_context_menu_lifecycle',
+      category: 'compatibility_fix',
+      summary:
+          'On web, SelectableRegion attaches its context-menu client when '
+          'focused and detaches that client on focus loss and disposal, '
+          'including after the browser context-menu setting changes. This '
+          'avoids stale selection delegates on right-click during route '
+          'transitions.',
+      source: _minor350,
+      section: 'Framework (189587)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_decoration_hit_test_and_physical_shadow_work',
+      category: 'compatibility_fix',
+      summary:
+          'BoxDecoration uses squared distances for circular hit tests. '
+          'RenderPhysicalModel builds the shadow path only when it paints an '
+          'elevated shadow.',
+      source: _minor350,
+      section: 'Framework (187891)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_inspector_generalized_widget_creation_location',
+      category: 'toolchain',
+      summary:
+          'Moves the widget inspector’s creation-location tracking to the '
+          'shared Dart CreationLocation API and uses the generalized '
+          'creation-location option when invoking the frontend compiler.',
+      source: _minor350,
+      section: 'Framework (189725)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_nested_scroll_view_sample_desktop_scrollbars',
+      category: 'optional_modernization',
+      summary:
+          'The NestedScrollView tab sample disables default inner scrollbars '
+          'through ScrollConfiguration. This avoids a desktop scrollbar '
+          'assertion when the shared inner controller temporarily has multiple '
+          'scroll positions during a tab transition.',
+      source: _minor350,
+      section: 'Framework (186993)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_flutter_test_cross_imports',
+      category: 'unverified_issue',
+      summary:
+          'Updates flutter_test’s own tests, test-fix fixtures and repository '
+          'tooling to comply with rules on cross-importing test files.',
+      source: _minor350,
+      section: 'Framework (189265)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_proxy_box_absent_dry_baseline',
+      category: 'compatibility_fix',
+      summary:
+          'RenderProxyBoxMixin returns the child’s dry baseline directly, '
+          'including null when the child has no baseline. This avoids an '
+          'assertion for baseline layout cases such as a baseline-aligned '
+          'WidgetSpan wrapping Semantics.',
+      source: _minor350,
+      section: 'Framework (189723)',
+    ),
+    SdkGuidanceFinding(
       id: 'flutter_3500_material_design_package_fix_data',
       category: 'optional_modernization',
       summary:
@@ -3847,6 +4305,72 @@ const flutterMinorLineReviews = <String, SdkSourceLineReview>{
       'flutter_3500_android_release_engine_flags': [416, 422, 439, 800],
       'flutter_3500_android_entrypoint_verification': [435],
       'flutter_3500_android_gradle_plugin_minimum': [442],
+      'flutter_3500_framework_experimental_linux_window_registration_and_popup_controllers':
+          [13, 19],
+      'flutter_3500_framework_web_font_change_notification_await': [14],
+      'flutter_3500_framework_text_style_nan_height_assertions': [15],
+      'flutter_3500_framework_web_text_field_focus_across_tab_switches': [16],
+      'flutter_3500_framework_experimental_window_scope_updates_and_destruction':
+          [17, 35],
+      'flutter_3500_framework_repository_android_platform_view_golden_synchronization':
+          [18],
+      'flutter_3500_framework_hook_record_use_dependency_roll': [20],
+      'flutter_3500_framework_repository_zero_size_widget_tests': [21],
+      'flutter_3500_framework_repository_impeller_playground_render_coverage': [
+        22,
+      ],
+      'flutter_3500_framework_repository_scroll_semantics_test_imports': [23],
+      'flutter_3500_framework_gesture_arena_rejected_eager_winner': [24],
+      'flutter_3500_framework_render_object_attachment_and_widget_tester_animation_contracts':
+          [25],
+      'flutter_3500_framework_repository_cupertino_magnifier_sample_paths': [
+        26,
+      ],
+      'flutter_3500_framework_overlapping_drag_targets': [27],
+      'flutter_3500_framework_value_key_type_literal_simplification': [28],
+      'flutter_3500_framework_raw_image_blend_mode': [29],
+      'flutter_3500_framework_ios_semantics_bridge_lifetime': [30],
+      'flutter_3500_framework_android_email_otp_autofill_hint': [31],
+      'flutter_3500_framework_widgets_scroll_cache_extent_export': [32],
+      'flutter_3500_framework_repository_drag_test_independence': [33],
+      'flutter_3500_framework_stack_trace_package_async_gap_parsing': [34],
+      'flutter_3500_framework_stretching_overscroll_controller_cleanup': [36],
+      'flutter_3500_framework_flutter_test_widgets_app_export': [37],
+      'flutter_3500_framework_box_decoration_custom_border_interpolation': [38],
+      'flutter_3500_framework_ios_embedder_unused_parameters_cleanup': [39],
+      'flutter_3500_framework_overlay_portal_layout_builder_sample': [40],
+      'flutter_3500_framework_general_dialog_route_barrier_builder': [41],
+      'flutter_3500_framework_android_engine_embedding_test_assertions': [42],
+      'flutter_3500_framework_directional_focus_history_reset': [43],
+      'flutter_3500_framework_selectable_region_sample_super_parameters': [44],
+      'flutter_3500_framework_experimental_window_manager_and_controller_names':
+          [45, 47],
+      'flutter_3500_framework_impeller_gles_io_context_program_setup': [46],
+      'flutter_3500_framework_repository_git_worktree_rebase_guide': [48],
+      'flutter_3500_framework_vector_math_dependency_rolls': [49, 61],
+      'flutter_3500_framework_repository_macos_arm_golden_shards': [50],
+      'flutter_3500_framework_repository_scrollable_semantics_test_isolation': [
+        51,
+      ],
+      'flutter_3500_framework_repository_two_dimensional_test_super_parameter':
+          [52],
+      'flutter_3500_framework_repository_driver_extension_test_shuffle': [53],
+      'flutter_3500_framework_tree_sliver_first_node_animation_clipping': [54],
+      'flutter_3500_framework_custom_scroll_view_sliver_use_case_docs': [55],
+      'flutter_3500_framework_web_selectable_region_context_menu_lifecycle': [
+        56,
+      ],
+      'flutter_3500_framework_decoration_hit_test_and_physical_shadow_work': [
+        57,
+      ],
+      'flutter_3500_framework_inspector_generalized_widget_creation_location': [
+        58,
+      ],
+      'flutter_3500_framework_nested_scroll_view_sample_desktop_scrollbars': [
+        59,
+      ],
+      'flutter_3500_framework_repository_flutter_test_cross_imports': [60],
+      'flutter_3500_framework_proxy_box_absent_dry_baseline': [62],
       'flutter_3500_material_design_package_fix_data': [289],
       'flutter_3500_material_api_documentation_maintenance': [290, 300],
       'flutter_3500_material_private_constructor_parameters': [291, 293],
