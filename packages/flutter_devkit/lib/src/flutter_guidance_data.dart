@@ -1995,6 +1995,424 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
       section: 'Framework (193087)',
     ),
     SdkGuidanceFinding(
+      id: 'flutter_3500_framework_painting_and_widget_doc_reference_fixes',
+      category: 'unverified_issue',
+      summary:
+          'Repairs API documentation references in framework painting, '
+          'the Web selectable region context menu, scroll delegates, '
+          'the widget inspector and test helpers.',
+      source: _minor350,
+      section: 'Framework (193216)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_web_snapshot_widget_tests',
+      category: 'unverified_issue',
+      summary:
+          'Enables the repository SnapshotWidget tests on Web by removing '
+          'browser skips.',
+      source: _minor350,
+      section: 'Framework (193172)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_slider_semantics_role_reland',
+      category: 'optional_modernization',
+      summary:
+          'The relanded SemanticsRole.slider describes adjustable ranges. '
+          'Framework checks validate value, minValue and maxValue. Android '
+          'exposes the role as a SeekBar with a set-progress action, and Web '
+          'uses ARIA slider semantics.',
+      source: _minor350,
+      section: 'Framework (184029, 193288, 193324)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_experimental_win32_popup_message_routing',
+      category: 'compatibility_fix',
+      summary:
+          'The experimental Win32 popup controller handles activation to '
+          'track focus changes and limits destroy handling to its own view. '
+          'The patch removes its close-on-parent-resize handler.',
+      source: _minor350,
+      section: 'Framework (193233)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_web_painting_font_filter_tests',
+      category: 'unverified_issue',
+      summary:
+          'Re-enables six repository Web tests for notched shapes, system '
+          'font changes and image filters.',
+      source: _minor350,
+      section: 'Framework (193171)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_dirty_view_rendering_reland_revert',
+      category: 'unverified_issue',
+      summary:
+          'PR 192128 relanded selective view rendering after its first '
+          'revert, and PR 193360 reverted the reland. The 3.50.0 render '
+          'binding composites every registered view when sending a frame '
+          'to the engine.',
+      source: _minor350,
+      section: 'Framework (192128, 193360)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_web_proxy_box_editable_text_tests',
+      category: 'unverified_issue',
+      summary:
+          'Removes Web skips from six repository proxy-box rendering and '
+          'editable text tests.',
+      source: _minor350,
+      section: 'Framework (193237)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_flutter_test_completer_null_cleanup',
+      category: 'unverified_issue',
+      summary:
+          'Omits redundant null values from Completer.complete calls in '
+          'the flutter_test binding and its tests.',
+      source: _minor350,
+      section: 'Framework (193242)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_dartdoc_example_directives',
+      category: 'toolchain',
+      summary:
+          'Flutter\'s code sample checker accepts standard dartdoc '
+          '{@example} links with optional regions. Selected framework API '
+          'examples move from @tool directives to the standard form.',
+      source: _minor350,
+      section: 'Framework (189670)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_web_text_opacity_tests',
+      category: 'unverified_issue',
+      summary:
+          'Removes Web skips from twelve repository text and opacity tests.',
+      source: _minor350,
+      section: 'Framework (193298)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_material_drawer_test_location',
+      category: 'unverified_issue',
+      summary:
+          'Moves drawer tests from the repository widgets test suite to '
+          'the standalone Material UI package and removes their widgets '
+          'test import exception.',
+      source: _minor350,
+      section: 'Framework (188486)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_hit_test_matrix_multiplication',
+      category: 'unverified_issue',
+      summary:
+          'Uses typed Matrix4.multiplied calls in framework hit-test '
+          'transform assertions and removes the corresponding dynamic-call '
+          'lint suppressions.',
+      source: _minor350,
+      section: 'Framework (192028)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_widgets_scrollbar_test_imports',
+      category: 'unverified_issue',
+      summary:
+          'Migrates RawScrollbar tests to widgets-only test fixtures and '
+          'removes their exception from the cross-import check.',
+      source: _minor350,
+      section: 'Framework (185396)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_zero_area_viewport_and_widget_tests',
+      category: 'unverified_issue',
+      summary:
+          'Adds repository zero-area tests for Viewport, RawImage, Builder, '
+          'Flow, RichText and Wrap.',
+      source: _minor350,
+      section: 'Framework (191466)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_selection_handle_drag_caret_autoscroll',
+      category: 'compatibility_fix',
+      summary:
+          'EditableText skips automatic caret reveal during selection '
+          'drags. Drag-specific scrolling keeps the active handle in view '
+          'and prevents the viewport snapping to the other selection end.',
+      source: _minor350,
+      section: 'Framework (185206)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_text_selection_documentation_typo',
+      category: 'unverified_issue',
+      summary:
+          'Corrects a typo in the Text documentation for excluding nested '
+          'content from selection.',
+      source: _minor350,
+      section: 'Framework (192427)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_unawaited_future_call_cleanup',
+      category: 'toolchain',
+      summary:
+          'Addresses remaining unawaited_futures violations across the '
+          'Flutter repository, including explicit unawaited calls for '
+          'futures intended to run independently.',
+      source: _minor350,
+      section: 'Framework (193135)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_text_painter_offset_line_metrics_cache',
+      category: 'toolchain',
+      summary:
+          'TextPainter.computeLineMetrics caches metrics adjusted for '
+          'paint offset and reuses the same list while layout and offset '
+          'stay stable.',
+      source: _minor350,
+      section: 'Framework (191223)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_web_scrollable_menu_and_named_route_roles',
+      category: 'compatibility_fix',
+      summary:
+          'Web semantics assign role="none" to unlabeled scrollables '
+          'inside menus and menu bars. Named route nodes with a nonblank '
+          'label receive role="region".',
+      source: _minor350,
+      section: 'Framework (192965)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_native_asset_hook_cmake_comments',
+      category: 'unverified_issue',
+      summary:
+          'Updates Linux and Windows CMake comments to identify '
+          'hook/build.dart as the source of native assets.',
+      source: _minor350,
+      section: 'Framework (192205)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_standard_test_apps_android_agp',
+      category: 'toolchain',
+      summary:
+          'Updates the Flutter repository\'s Standard Test Apps to '
+          'Android Gradle Plugin 9.3.1 for Android 17.',
+      source: _minor350,
+      section: 'Framework (193263)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_flutter_test_teardown_invariants_revert',
+      category: 'unverified_issue',
+      summary:
+          'Flutter reverted the initial test-invariant change. PR 193476 '
+          'subsequently restored verification of framework invariants after '
+          'per-test addTearDown callbacks, with immediate post-pump checks '
+          'still running before teardown.',
+      source: _minor350,
+      section: 'Framework (192082, 193383)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_rendering_driver_and_goldens_doc_references',
+      category: 'unverified_issue',
+      summary:
+          'Repairs documentation references in rendering, the VM service '
+          'driver and golden comparison helpers.',
+      source: _minor350,
+      section: 'Framework (193336)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_explicit_pattern_variable_types',
+      category: 'unverified_issue',
+      summary:
+          'Adds explicit Dart pattern variable types in framework actions, '
+          'selection handling and the Widget Preview code generator.',
+      source: _minor350,
+      section: 'Framework (192632)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_web_framework_test_coverage',
+      category: 'unverified_issue',
+      summary:
+          'Re-enables Web repository tests for image painting, caching and '
+          'rendering, TextPainter.getWordBoundary, gesture resampling, Scribe '
+          'and widget behavior. A binding diagnostic case continues to skip '
+          'Wasm.',
+      source: _minor350,
+      section: 'Framework (193377, 193378, 193512)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_widgets_and_fixture_documentation_references',
+      category: 'unverified_issue',
+      summary:
+          'Repairs Material and Cupertino documentation references in the '
+          'widgets library and its tests, along with unresolved references in '
+          'repository integration tests and benchmarks.',
+      source: _minor350,
+      section: 'Framework (193334, 193433)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_navigator_widget_layer_test_helpers',
+      category: 'unverified_issue',
+      summary:
+          'Migrates Flutter navigator, focus-traversal and route-notification '
+          'tests to shared widget-layer app, page and route helpers, and '
+          'updates flutter_test navigator fixtures.',
+      source: _minor350,
+      section: 'Framework (190954)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_unawaited_futures_lint',
+      category: 'toolchain',
+      summary:
+          'Enables unawaited_futures in Flutter\'s shared SDK repository '
+          'analysis options. The framework test options opt out because the '
+          'frozen Material and Cupertino suites still contain violations.',
+      source: _minor350,
+      section: 'Framework (193125)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_integration_test_androidx_test_dependency_pins',
+      category: 'dependency',
+      summary:
+          'Pins integration_test\'s Android dependencies to AndroidX Test runner '
+          '1.3.0, rules 1.2.0 and Espresso Core 3.3.0.',
+      source: _minor350,
+      section: 'Framework (193316)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_gen_defaults_test_randomization',
+      category: 'unverified_issue',
+      summary:
+          'Removes the no-shuffle tag and its configuration from Flutter\'s '
+          'gen_defaults tests so the suite participates in requested test-order '
+          'randomization.',
+      source: _minor350,
+      section: 'Framework (192280)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_form_field_supporting_text_documentation',
+      category: 'unverified_issue',
+      summary:
+          'Updates FormField documentation to call helper and error decoration '
+          'supporting text and retains guidance on how it affects a '
+          'TextFormField\'s height.',
+      source: _minor350,
+      section: 'Framework (183582)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_flutter_logo_painter_alpha_values',
+      category: 'optional_modernization',
+      summary:
+          'Uses Color.withValues(alpha:) for the Flutter logo painter\'s opacity '
+          'modulation.',
+      source: _minor350,
+      section: 'Framework (192583)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_android_platform_view_gesture_id_null_aware_entries',
+      category: 'unverified_issue',
+      summary:
+          'Uses null-aware map entries to omit unset gesture IDs from Android '
+          'platform-view rejectGesture messages on both platform-view channels.',
+      source: _minor350,
+      section: 'Framework (193214)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_web_soft_wrap_line_boundary_affinity',
+      category: 'compatibility_fix',
+      summary:
+          'Web paragraph getLineBoundary honors TextAffinity at a soft wrap. '
+          'Upstream selects the preceding line and downstream selects the '
+          'following line in CanvasKit, skwasm and WebParagraph.',
+      source: _minor350,
+      section: 'Framework (192664)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_android_embedded_view_multitouch_pointer_order',
+      category: 'compatibility_fix',
+      summary:
+          'Sorts Android platform-view motion-event pointers by Android pointer '
+          'ID so coordinates and the action index stay aligned when an ID is '
+          'recycled during multi-touch.',
+      source: _minor350,
+      section: 'Framework (191631)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_explicit_sibling_semantics_geometry_on_resize',
+      category: 'compatibility_fix',
+      summary:
+          'Invalidates cached geometry for explicit semantics nodes contributed '
+          'by sibling merge groups when render geometry changes, so sibling '
+          'accessibility bounds update after resize.',
+      source: _minor350,
+      section: 'Framework (191220)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_inherited_model_and_render_object_element_updates',
+      category: 'toolchain',
+      summary:
+          'InheritedModelElement reuses a constant empty set for unconditional '
+          'dependencies, and single-child and multi-child render-object element '
+          'updates use their typed widget arguments directly.',
+      source: _minor350,
+      section: 'Framework (192913)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_web_wimp_missing_glyph_test',
+      category: 'unverified_issue',
+      summary:
+          'Re-enables the Web engine\'s tab and missing-glyph rendering '
+          'regression on Wimp and verifies that missing glyphs visibly draw '
+          'placeholder boxes. The test suite still skips Safari and Firefox.',
+      source: _minor350,
+      section: 'Framework (193426)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_web_semantics_dom_focus_and_accessibility_blocking',
+      category: 'compatibility_fix',
+      summary:
+          'Preserves or restores DOM focus when a Web semantics role replaces '
+          'an element. The engine honors isAccessibilityFocusBlocked by '
+          'removing tab stops and label representations as applicable and '
+          'hiding blocked leaves from assistive technology.',
+      source: _minor350,
+      section: 'Framework (192963)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_android_enable_suggestions_keyboard_language_documentation',
+      category: 'unverified_issue',
+      summary:
+          'Documents that enableSuggestions: false can limit available '
+          'languages on Android keyboards such as Gboard that use suggestions '
+          'for input. On iOS, autocorrect controls suggestions.',
+      source: _minor350,
+      section: 'Framework (192714)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_symmetric_border_side_documentation',
+      category: 'unverified_issue',
+      summary:
+          'Clarifies that Border.symmetric and BoxBorder.symmetric apply '
+          'vertical to the left and right sides and horizontal to the top and '
+          'bottom.',
+      source: _minor350,
+      section: 'Framework (193222)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_windows_text_input_composing_range_extent',
+      category: 'compatibility_fix',
+      summary:
+          'Windows TextInput.setEditingState reads composingExtent separately '
+          'from composingBase and updates the text model with both composing '
+          'and selection ranges.',
+      source: _minor350,
+      section: 'Framework (189968)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_fuchsia_input_test_sysmem_headers',
+      category: 'unverified_issue',
+      summary:
+          'Removes unused Fuchsia sysmem headers from the engine\'s text-input '
+          'and touch-input integration tests.',
+      source: _minor350,
+      section: 'Framework (193244)',
+    ),
+    SdkGuidanceFinding(
       id: 'flutter_3500_material_design_package_fix_data',
       category: 'optional_modernization',
       summary:
@@ -5912,6 +6330,81 @@ const flutterMinorLineReviews = <String, SdkSourceLineReview>{
         210,
       ],
       'flutter_3500_framework_framework_api_doc_reference_fixes': [211],
+      'flutter_3500_framework_painting_and_widget_doc_reference_fixes': [213],
+      'flutter_3500_framework_repository_web_snapshot_widget_tests': [214],
+      'flutter_3500_framework_slider_semantics_role_reland': [215, 221, 235],
+      'flutter_3500_framework_experimental_win32_popup_message_routing': [216],
+      'flutter_3500_framework_repository_web_painting_font_filter_tests': [217],
+      'flutter_3500_framework_dirty_view_rendering_reland_revert': [218, 245],
+      'flutter_3500_framework_repository_web_proxy_box_editable_text_tests': [
+        219,
+      ],
+      'flutter_3500_framework_flutter_test_completer_null_cleanup': [220],
+      'flutter_3500_framework_repository_dartdoc_example_directives': [222],
+      'flutter_3500_framework_repository_web_text_opacity_tests': [223],
+      'flutter_3500_framework_repository_material_drawer_test_location': [224],
+      'flutter_3500_framework_repository_hit_test_matrix_multiplication': [225],
+      'flutter_3500_framework_repository_widgets_scrollbar_test_imports': [226],
+      'flutter_3500_framework_repository_zero_area_viewport_and_widget_tests': [
+        227,
+      ],
+      'flutter_3500_framework_selection_handle_drag_caret_autoscroll': [228],
+      'flutter_3500_framework_text_selection_documentation_typo': [229],
+      'flutter_3500_framework_repository_unawaited_future_call_cleanup': [230],
+      'flutter_3500_framework_text_painter_offset_line_metrics_cache': [231],
+      'flutter_3500_framework_web_scrollable_menu_and_named_route_roles': [232],
+      'flutter_3500_framework_native_asset_hook_cmake_comments': [233],
+      'flutter_3500_framework_repository_standard_test_apps_android_agp': [234],
+      'flutter_3500_framework_flutter_test_teardown_invariants_revert': [
+        236,
+        238,
+      ],
+      'flutter_3500_framework_rendering_driver_and_goldens_doc_references': [
+        237,
+      ],
+      'flutter_3500_framework_repository_explicit_pattern_variable_types': [
+        239,
+      ],
+      'flutter_3500_framework_repository_web_framework_test_coverage': [
+        240,
+        241,
+        257,
+      ],
+      'flutter_3500_framework_repository_widgets_and_fixture_documentation_references':
+          [242, 243],
+      'flutter_3500_framework_repository_navigator_widget_layer_test_helpers': [
+        244,
+      ],
+      'flutter_3500_framework_repository_unawaited_futures_lint': [246],
+      'flutter_3500_framework_integration_test_androidx_test_dependency_pins': [
+        247,
+      ],
+      'flutter_3500_framework_repository_gen_defaults_test_randomization': [
+        248,
+      ],
+      'flutter_3500_framework_form_field_supporting_text_documentation': [249],
+      'flutter_3500_framework_flutter_logo_painter_alpha_values': [250],
+      'flutter_3500_framework_android_platform_view_gesture_id_null_aware_entries':
+          [251],
+      'flutter_3500_framework_web_soft_wrap_line_boundary_affinity': [252],
+      'flutter_3500_framework_android_embedded_view_multitouch_pointer_order': [
+        253,
+      ],
+      'flutter_3500_framework_explicit_sibling_semantics_geometry_on_resize': [
+        254,
+      ],
+      'flutter_3500_framework_inherited_model_and_render_object_element_updates':
+          [255],
+      'flutter_3500_framework_repository_web_wimp_missing_glyph_test': [256],
+      'flutter_3500_framework_web_semantics_dom_focus_and_accessibility_blocking':
+          [258],
+      'flutter_3500_framework_android_enable_suggestions_keyboard_language_documentation':
+          [259],
+      'flutter_3500_framework_symmetric_border_side_documentation': [260],
+      'flutter_3500_framework_windows_text_input_composing_range_extent': [261],
+      'flutter_3500_framework_repository_fuchsia_input_test_sysmem_headers': [
+        262,
+      ],
       'flutter_3500_material_design_package_fix_data': [289],
       'flutter_3500_material_api_documentation_maintenance': [290, 300],
       'flutter_3500_material_private_constructor_parameters': [291, 293],

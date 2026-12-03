@@ -2793,7 +2793,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009e41
+    source_revision: T-009e42
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2845,6 +2845,7 @@ capabilities:
     - T-009e39/Flutter 3.50.0 accessibility and input Framework range
     - T-009e40/Flutter 3.50.0 rendering and navigation Framework range
     - T-009e41/Flutter 3.50.0 accessibility and relands Framework range
+    - T-009e42/Flutter 3.50.0 semantics and platform input Framework range
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2860,7 +2861,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Reconcile Flutter 3.50.0 Framework note lines 213–262 under T-009e42.
+  next_action: Reconcile remaining Flutter 3.50.0 Framework note lines 263–285 under T-009e43.
 - id: C39
   name: Code Modernization
   specification_refs:
