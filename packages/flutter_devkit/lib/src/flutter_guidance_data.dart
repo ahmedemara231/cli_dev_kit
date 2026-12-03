@@ -661,6 +661,425 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
       section: 'Framework (189723)',
     ),
     SdkGuidanceFinding(
+      id: 'flutter_3500_framework_shape_border_hit_test_fast_paths',
+      category: 'optional_modernization',
+      summary:
+          'ShapeBorder.hitTest checks the outer boundary. Its default uses '
+          'getOuterPath, and built-in shapes can use geometric fast paths for '
+          'hit testing.',
+      source: _minor350,
+      section: 'Framework (187962)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_layers_example_material_ui',
+      category: 'unverified_issue',
+      summary:
+          'Moves the Flutter repository layers example to the standalone '
+          'material_ui package.',
+      source: _minor350,
+      section: 'Framework (190237)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_text_selection_handle_direction',
+      category: 'compatibility_fix',
+      summary:
+          'Determines the start and end handle orientation from the writing '
+          'direction at the selection endpoints. iOS keeps handle orientation '
+          'aligned with the text field direction.',
+      source: _minor350,
+      section: 'Framework (179928)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_media_query_reduce_motion',
+      category: 'optional_modernization',
+      summary:
+          'MediaQuery exposes the platform Reduce Motion setting as its own '
+          'aspect through reduceMotionOf and maybeReduceMotionOf. Custom '
+          'animation code can observe it independently of disableAnimations.',
+      source: _minor350,
+      section: 'Framework (190287)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_web_semantics_grouped_autofill',
+      category: 'compatibility_fix',
+      summary:
+          'Keeps the full AutofillGroup represented in the browser form while '
+          'semantics mode is active, so values autofilled into nonfocused '
+          'fields reach Flutter as well.',
+      source: _minor350,
+      section: 'Framework (187108)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_ios_metal_renderer_selection_cleanup',
+      category: 'unverified_issue',
+      summary:
+          'Uses Metal explicitly for Flutter repository iOS rendering tests and '
+          'removes the engine\'s obsolete iOS rendering API selection code. The '
+          'shipped iOS renderer uses Metal.',
+      source: _minor350,
+      section: 'Framework (190422, 190636)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_icon_tree_shaker_record_use',
+      category: 'dependency',
+      summary:
+          'Migrates Flutter\'s icon tree shaker to package:record_use and adds '
+          'the SDK tool dependency on record_use 1.0.0 in the upstream change.',
+      source: _minor350,
+      section: 'Framework (190225)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_windows_impeller_text_gamma',
+      category: 'compatibility_fix',
+      summary:
+          'Adjusts the Windows Impeller glyph coverage correction to more '
+          'closely match Skia\'s perceived text weight and edge sharpness.',
+      source: _minor350,
+      section: 'Framework (190477)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_windows_experimental_window_destroy_notification',
+      category: 'compatibility_fix',
+      summary:
+          'For experimental Win32 desktop windows, forwards native destruction '
+          'to the Dart controllers before clearing the window message callback '
+          'and guards later controller calls against destroyed windows.',
+      source: _minor350,
+      section: 'Framework (185807)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_widgets_localizations_spanish_spain',
+      category: 'dependency',
+      summary:
+          'Refreshes bundled Widgets localizations, with an explicit Spanish '
+          '(Spain) bundle for translated reorder and search messages.',
+      source: _minor350,
+      section: 'Framework (190503)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_render_proxy_box_default_optional_baseline',
+      category: 'compatibility_fix',
+      summary:
+          'RenderProxyBoxMixin delegates dry and actual baseline queries to its '
+          'child and returns null when no child baseline is available.',
+      source: _minor350,
+      section: 'Framework (190269)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_widgets_api_sample_locations',
+      category: 'unverified_issue',
+      summary:
+          'Moves widgets API samples out of the Material example directory in '
+          'the Flutter repository.',
+      source: _minor350,
+      section: 'Framework (189532)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_skwasm_thread_local_glyph_caches',
+      category: 'toolchain',
+      summary:
+          'Uses thread-local Skia glyph strike caches in skwasm and coordinates '
+          'the resource-cache limit with its render worker.',
+      source: _minor350,
+      section: 'Framework (190048)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_framework_documentation_and_comment_cleanup',
+      category: 'unverified_issue',
+      summary:
+          'Repairs the PrimaryScrollController.maybeOf documentation reference, '
+          'documents the State.didChangeDependencies super-call order, and '
+          'removes obsolete Offset formatting comments.',
+      source: _minor350,
+      section: 'Framework (190386, 185945, 190138)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_focus_order_dot_shorthand',
+      category: 'optional_modernization',
+      summary:
+          'FocusOrder exposes lexical and numeric named factories for use '
+          'through Dart dot shorthand when the context supplies the FocusOrder '
+          'type.',
+      source: _minor350,
+      section: 'Framework (190062)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_android_embedding_numeric_password',
+      category: 'toolchain',
+      summary:
+          'Maps a numeric password request on Flutter\'s Android text input '
+          'channel to Android\'s TYPE_NUMBER_VARIATION_PASSWORD keyboard '
+          'variation. The framework constructor is documented separately.',
+      source: _minor350,
+      section: 'Framework (190207)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_web_selectable_region_scope_on_menu_changes',
+      category: 'compatibility_fix',
+      summary:
+          'Preserves SelectableRegion\'s state and selection scope when the '
+          'browser context-menu setting rebuilds its desktop Web wrapper.',
+      source: _minor350,
+      section: 'Framework (186553)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_debug_semantics_tree_service_extension',
+      category: 'optional_modernization',
+      summary:
+          'Registers the debug ext.flutter.accessibility.getSemanticsTree VM '
+          'service extension. With semantics enabled, it returns the semantics '
+          'tree from the first render view that has a SemanticsOwner.',
+      source: _minor350,
+      section: 'Framework (189635)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_hero_geometry_during_navigator_resize',
+      category: 'compatibility_fix',
+      summary:
+          'Positions an in-flight Hero from its animation rectangle so a '
+          'Navigator resize does not unexpectedly change the Hero geometry.',
+      source: _minor350,
+      section: 'Framework (190025)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_engine_and_widget_test_maintenance',
+      category: 'unverified_issue',
+      summary:
+          'Adds an engine text-rendering golden and updates Flutter repository '
+          'binding, inherited-widget and accessibility-window tests for '
+          'isolated setup and shared test imports.',
+      source: _minor350,
+      section: 'Framework (190678, 188963, 190650)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_tool_redirect_documentation',
+      category: 'unverified_issue',
+      summary:
+          'Updates the Flutter repository contributor instructions for adding a '
+          'Flutter tool documentation redirect.',
+      source: _minor350,
+      section: 'Framework (190324)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_navigator_pop_until_with_result',
+      category: 'compatibility_fix',
+      summary:
+          'Navigator.popUntilWithResult checks whether the route it is popping '
+          'handles the pop internally, so the last route actually popped '
+          'receives the result even when the destination route itself handles '
+          'local history.',
+      source: _minor350,
+      section: 'Framework (190596)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_web_ios_caret_drag_keyboard',
+      category: 'compatibility_fix',
+      summary:
+          'The original Web caret-drag fix was reverted and relanded in PR '
+          '190942 at publisher line 198. The released Web engine briefly defers '
+          'transient input blur on iOS Safari so native caret or selection '
+          'drags keep the text connection and keyboard open when focus returns.',
+      source: _minor350,
+      section: 'Framework (190014, 190926)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_windows_text_shadow_benchmark',
+      category: 'unverified_issue',
+      summary:
+          'Adds a Windows text-shadow performance benchmark to Flutter '
+          'Devicelab and generates the Windows runner for macrobenchmarks when '
+          'the benchmark task runs.',
+      source: _minor350,
+      section: 'Framework (190861, 190932)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_translucent_hit_test_event_order_documentation',
+      category: 'unverified_issue',
+      summary:
+          'Documents that a descendant receives a shared pointer event before '
+          'its translucent ancestor and typically enters the gesture arena '
+          'first.',
+      source: _minor350,
+      section: 'Framework (190163)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_android_process_text_background_queue',
+      category: 'compatibility_fix',
+      summary:
+          'Runs Android ProcessText channel handling and text-action lookups on '
+          'a background task queue. It posts activity launches and tracks their '
+          'result requests on the main thread.',
+      source: _minor350,
+      section: 'Framework (189823)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_accessibility_assessment_batch',
+      category: 'unverified_issue',
+      summary:
+          'Adds a batch of Material control examples and tests to Flutter\'s '
+          'repository accessibility assessment app for VPAT work. The app was '
+          'removed later in the same release cycle by PR 193671.',
+      source: _minor350,
+      section: 'Framework (189042)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_debug_accessibility_inspector_service_response_maps',
+      category: 'compatibility_fix',
+      summary:
+          'Returns mutable empty response maps from the debug '
+          'AccessibilityInspector enableSemantics and disposeSemantics service '
+          'extensions.',
+      source: _minor350,
+      section: 'Framework (190888)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_raw_tooltip_animation_style_updates',
+      category: 'compatibility_fix',
+      summary:
+          'RawTooltip refreshes its show and hide durations and curves when '
+          'AnimationStyle changes. A supplied reverseCurve applies when hiding '
+          'from the fully shown state. Dismissal during the show animation '
+          'continues along the show curve.',
+      source: _minor350,
+      section: 'Framework (190889)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_impeller_text_shadow_content_cache',
+      category: 'toolchain',
+      summary:
+          'Impeller keys eligible blurred text shadows by glyph and font '
+          'content together with scale, blur and color, allowing separate text '
+          'frames with matching content and settings to reuse cached shadows.',
+      source: _minor350,
+      section: 'Framework (190681)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_toggleable_radial_reaction_duration',
+      category: 'compatibility_fix',
+      summary:
+          'ToggleableStateMixin uses reactionAnimationDuration when '
+          'initializing the radial reaction controller and uses 100 ms when the '
+          'getter returns null.',
+      source: _minor350,
+      section: 'Framework (190857)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_analyzer_plugin_reland',
+      category: 'toolchain',
+      summary:
+          'Relands flutter_analyzer_plugin for custom diagnostics in Flutter '
+          'SDK repository subpackages. Generated app and package templates use '
+          'flutter_lints.',
+      source: _minor350,
+      section: 'Framework (191022)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_analyzer_plugin_internal_import_rules',
+      category: 'toolchain',
+      summary:
+          'Moves the SDK repository check for recursive framework imports and '
+          'restricted package:meta imports into the analyzer plugin\'s '
+          'no_bad_imports_in_flutter rule.',
+      source: _minor350,
+      section: 'Framework (191036)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_analyzer_plugin_test_rules',
+      category: 'toolchain',
+      summary:
+          'Moves the Flutter repository\'s checks for skip-justification '
+          'comments and integration-test timeouts into flutter_analyzer_plugin.',
+      source: _minor350,
+      section: 'Framework (191038)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_flutter_test_widgets_app_initial_routes',
+      category: 'optional_modernization',
+      summary:
+          'Migrates Flutter\'s navigator restoration tests to shared '
+          'widget-layer helpers and adds TestWidgetsApp.onGenerateInitialRoutes '
+          'so flutter_test callers can supply an initial route list generator.',
+      source: _minor350,
+      section: 'Framework (190996)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_ios_ui_driver_simulator_jobs',
+      category: 'unverified_issue',
+      summary:
+          'Moves Flutter Devicelab iOS UI driver, frame-number, keyboard-resize '
+          'and text-field jobs to iOS simulators on Mac hosts.',
+      source: _minor350,
+      section: 'Framework (190679)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_analyzer_plugin_golden_test_tags',
+      category: 'toolchain',
+      summary:
+          'Moves the Flutter repository\'s reduced-test-set tag validation for '
+          'framework golden tests into flutter_analyzer_plugin.',
+      source: _minor350,
+      section: 'Framework (191122)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_box_constraints_overshoot_normalization',
+      category: 'compatibility_fix',
+      summary:
+          'BoxConstraints.lerp normalizes interpolated constraints, including '
+          'interpolation with a null endpoint, so overshooting animation values '
+          'produce nonnegative, ordered bounds.',
+      source: _minor350,
+      section: 'Framework (190971)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_license_entry_crlf_paragraphs',
+      category: 'compatibility_fix',
+      summary:
+          'LicenseEntryWithLineBreaks strips the carriage return from CRLF line '
+          'endings so paragraph text is parsed as it is with LF.',
+      source: _minor350,
+      section: 'Framework (189336)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_analyzer_plugin_link_syntax',
+      category: 'toolchain',
+      summary:
+          'Moves Flutter repository validations for GitHub issue creation links '
+          'and repository links into flutter_analyzer_plugin.',
+      source: _minor350,
+      section: 'Framework (191127)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_repository_analyzer_legacy_private_lints_cleanup',
+      category: 'toolchain',
+      summary:
+          'Removes Flutter\'s legacy custom rule runner and the private-lints '
+          'step from dev/bots/analyze.dart after the migration to analyzer '
+          'plugin diagnostics.',
+      source: _minor350,
+      section: 'Framework (191128)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_widget_of_the_week_api_videos',
+      category: 'unverified_issue',
+      summary:
+          'Adds Widget of the Week videos to API documentation for widgets '
+          'including Semantics, Expansible, RawMagnifier, NestedScrollView, '
+          'OverlayPortal and SliverFillViewport.',
+      source: _minor350,
+      section: 'Framework (191070)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_framework_text_input_type_numeric_password',
+      category: 'optional_modernization',
+      summary:
+          'TextInputType.numberWithOptions(password: true) requests the '
+          'numeric-password keyboard variation on Android only. EditableText '
+          'also uses the flag to disable spell checking. Text masking is '
+          'controlled by obscureText.',
+      source: _minor350,
+      section: 'Framework (190637)',
+    ),
+    SdkGuidanceFinding(
       id: 'flutter_3500_material_design_package_fix_data',
       category: 'optional_modernization',
       summary:
@@ -4371,6 +4790,67 @@ const flutterMinorLineReviews = <String, SdkSourceLineReview>{
       ],
       'flutter_3500_framework_repository_flutter_test_cross_imports': [60],
       'flutter_3500_framework_proxy_box_absent_dry_baseline': [62],
+      'flutter_3500_framework_shape_border_hit_test_fast_paths': [63],
+      'flutter_3500_framework_repository_layers_example_material_ui': [64],
+      'flutter_3500_framework_text_selection_handle_direction': [65],
+      'flutter_3500_framework_media_query_reduce_motion': [66],
+      'flutter_3500_framework_web_semantics_grouped_autofill': [67],
+      'flutter_3500_framework_ios_metal_renderer_selection_cleanup': [68, 80],
+      'flutter_3500_framework_icon_tree_shaker_record_use': [69],
+      'flutter_3500_framework_windows_impeller_text_gamma': [70],
+      'flutter_3500_framework_windows_experimental_window_destroy_notification':
+          [71],
+      'flutter_3500_framework_widgets_localizations_spanish_spain': [72],
+      'flutter_3500_framework_render_proxy_box_default_optional_baseline': [73],
+      'flutter_3500_framework_repository_widgets_api_sample_locations': [74],
+      'flutter_3500_framework_skwasm_thread_local_glyph_caches': [75],
+      'flutter_3500_framework_repository_framework_documentation_and_comment_cleanup':
+          [76, 77, 81],
+      'flutter_3500_framework_focus_order_dot_shorthand': [78],
+      'flutter_3500_framework_android_embedding_numeric_password': [79],
+      'flutter_3500_framework_web_selectable_region_scope_on_menu_changes': [
+        82,
+      ],
+      'flutter_3500_framework_debug_semantics_tree_service_extension': [83],
+      'flutter_3500_framework_hero_geometry_during_navigator_resize': [84],
+      'flutter_3500_framework_repository_engine_and_widget_test_maintenance': [
+        85,
+        87,
+        88,
+      ],
+      'flutter_3500_framework_repository_tool_redirect_documentation': [86],
+      'flutter_3500_framework_navigator_pop_until_with_result': [89],
+      'flutter_3500_framework_web_ios_caret_drag_keyboard': [90, 93],
+      'flutter_3500_framework_repository_windows_text_shadow_benchmark': [
+        91,
+        97,
+      ],
+      'flutter_3500_framework_translucent_hit_test_event_order_documentation': [
+        92,
+      ],
+      'flutter_3500_framework_android_process_text_background_queue': [94],
+      'flutter_3500_framework_repository_accessibility_assessment_batch': [95],
+      'flutter_3500_framework_debug_accessibility_inspector_service_response_maps':
+          [96],
+      'flutter_3500_framework_raw_tooltip_animation_style_updates': [98],
+      'flutter_3500_framework_impeller_text_shadow_content_cache': [99],
+      'flutter_3500_framework_toggleable_radial_reaction_duration': [100],
+      'flutter_3500_framework_repository_analyzer_plugin_reland': [101],
+      'flutter_3500_framework_repository_analyzer_plugin_internal_import_rules':
+          [102],
+      'flutter_3500_framework_repository_analyzer_plugin_test_rules': [103],
+      'flutter_3500_framework_flutter_test_widgets_app_initial_routes': [104],
+      'flutter_3500_framework_repository_ios_ui_driver_simulator_jobs': [105],
+      'flutter_3500_framework_repository_analyzer_plugin_golden_test_tags': [
+        106,
+      ],
+      'flutter_3500_framework_box_constraints_overshoot_normalization': [107],
+      'flutter_3500_framework_license_entry_crlf_paragraphs': [108],
+      'flutter_3500_framework_repository_analyzer_plugin_link_syntax': [109],
+      'flutter_3500_framework_repository_analyzer_legacy_private_lints_cleanup':
+          [110],
+      'flutter_3500_framework_widget_of_the_week_api_videos': [111],
+      'flutter_3500_framework_text_input_type_numeric_password': [112],
       'flutter_3500_material_design_package_fix_data': [289],
       'flutter_3500_material_api_documentation_maintenance': [290, 300],
       'flutter_3500_material_private_constructor_parameters': [291, 293],
