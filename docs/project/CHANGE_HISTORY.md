@@ -200,3 +200,4 @@
 | T-009e33 | Classify Flutter 3.50.0 Tooling lines 617–655 and distinguish shipped CLI, workspace, host and daemon behavior. |
 | T-009e34 | Classify Flutter 3.50.0 Tooling lines 656–695, including analyzer migration, generated locale fallback and Flutter run deprecations. |
 | T-009e35 | Classify Flutter 3.50.0 Tooling lines 696–735, including Android logging and license behavior, build output and analyzer plugin options. |
+| T-009e36 | Classify Flutter 3.50.0 Tooling lines 736–775, including shipped Web content hashing, iOS native assets and localization validation. |

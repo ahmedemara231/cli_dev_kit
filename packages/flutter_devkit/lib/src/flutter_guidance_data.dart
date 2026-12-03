@@ -165,8 +165,10 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
       id: 'flutter_3500_standalone_create_templates',
       category: 'dependency',
       summary:
-          'Flutter create templates adopt material_ui. Review the '
-          'dependencies and imports of newly generated apps.',
+          'The shared Flutter app scaffold uses material_ui ^1.1.0 for '
+          'normal and empty app templates. Generated app entrypoints and the '
+          'standard widget test import the standalone library. Plugin '
+          'example apps reuse the shared scaffold.',
       source: _release350,
       section: 'What\'s changed / Migrate flutter create templates to material_ui (192947)',
     ),
@@ -2652,6 +2654,317 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
       section: 'Tooling (191593)',
     ),
     SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_debugging_option_descriptors',
+      category: 'unverified_issue',
+      summary:
+          'Refactors Flutter tool debugging option registration and parsing to '
+          'use typed option descriptors.',
+      source: _minor350,
+      section: 'Tooling (192307)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_async_package_config_read',
+      category: 'unverified_issue',
+      summary:
+          'Reads package_config.json asynchronously in the Flutter tool’s package '
+          'configuration loader.',
+      source: _minor350,
+      section: 'Tooling (192443)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_widget_preview_lsp_importable_libraries',
+      category: 'toolchain',
+      summary:
+          'Skips Widget Preview declarations outside importable lib/ libraries '
+          'during LSP-driven code generation, preventing a missing package name '
+          'from crashing the generator.',
+      source: _minor350,
+      section: 'Tooling (192326)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_daemon_and_debug_adapter_dependency_injection',
+      category: 'toolchain',
+      summary:
+          'Migrates the daemon and debug adapter to modular dependency injection. '
+          'This change also restores the legacy platforms key. The shipped daemon '
+          'getSupportedPlatforms response includes both platforms and '
+          'platformTypes.',
+      source: _minor350,
+      section: 'Tooling (190793)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_apple_build_command_dependency_injection',
+      category: 'unverified_issue',
+      summary:
+          'Migrates flutter build ios, flutter build ipa and the iOS and macOS '
+          'framework build commands to modular dependency injection.',
+      source: _minor350,
+      section: 'Tooling (192250, 192252)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_read_only_filesystem_diagnostics',
+      category: 'toolchain',
+      summary:
+          'Reports a Flutter tool error for read-only filesystems on POSIX and '
+          'for write protection or missing privileges on Windows.',
+      source: _minor350,
+      section: 'Tooling (192431)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_precache_download_progress_totals',
+      category: 'toolchain',
+      summary:
+          'Counts only downloading artifacts in flutter precache progress '
+          'totals and runs cache maintenance outside that count.',
+      source: _minor350,
+      section: 'Tooling (192090)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_web_debug_loading_indicator_timing',
+      category: 'toolchain',
+      summary:
+          'Keeps the Flutter web debug loading bar visible until the Dart '
+          'entrypoint is about to run and removes the bar and its stylesheet at '
+          'that point. The bar animation uses CSS transforms.',
+      source: _minor350,
+      section: 'Tooling (192483)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_ios_native_asset_framework_minimum',
+      category: 'native_configuration',
+      summary:
+          'Raises the minimum OS version in generated iOS native-asset framework '
+          'Info.plist files from 13.0 to 15.0.',
+      source: _minor350,
+      section: 'Tooling (191964)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_create_platform_migration_metadata',
+      category: 'toolchain',
+      summary:
+          'When flutter create --platforms adds a platform to an existing '
+          'project, .metadata retains previously tracked platforms and their '
+          'revisions. Regenerated platforms get current revisions.',
+      source: _minor350,
+      section: 'Tooling (191573)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_integer_port_option_descriptors',
+      category: 'toolchain',
+      summary:
+          'Adds typed integer option descriptors and reports invalid integers '
+          'for --dds-port, --web-port and --web-browser-debug-port.',
+      source: _minor350,
+      section: 'Tooling (192455)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_gen_l10n_placeholder_type_validation',
+      category: 'toolchain',
+      summary:
+          'Validates explicit ARB placeholder type names in flutter gen-l10n '
+          'before generating Dart localization method signatures and reports '
+          'invalid types.',
+      source: _minor350,
+      section: 'Tooling (192434)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_web_content_hash_entrypoints_and_assets',
+      category: 'toolchain',
+      summary:
+          'The opt-in flutter build web --web-content-hash flag appears in '
+          'release help after being hidden during development. It adds content '
+          'hashes to compiled entrypoint and bundled asset filenames and updates '
+          'asset manifests. The build rejects combining it with '
+          '--enable-wasm-deferred-loading. Locally bundled CanvasKit files '
+          'use unhashed names.',
+      source: _minor350,
+      section: 'Tooling (190153, 192663, 191919)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_analysis_server_rpc_message_routing',
+      category: 'toolchain',
+      summary:
+          'Routes server-initiated analysis messages separately from responses to '
+          'Flutter tool requests, avoiding a crash when their request IDs '
+          'coincide.',
+      source: _minor350,
+      section: 'Tooling (192546)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_web_wasm_run_build_cache_and_missing_assets',
+      category: 'toolchain',
+      summary:
+          'Aligns Flutter web run and build Wasm compiler defaults for cache '
+          'reuse. The tool’s release asset server responds with HTTP 404 for '
+          'missing static resources and serves index.html for navigation '
+          'routes.',
+      source: _minor350,
+      section: 'Tooling (190786)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_sdk_and_pub_command_dependency_injection',
+      category: 'unverified_issue',
+      summary:
+          'Migrates the SDK upgrade, downgrade and package update commands, '
+          'flutter packages subcommands and the internal Pub wrapper to modular '
+          'dependency injection.',
+      source: _minor350,
+      section: 'Tooling (190787, 192460)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_android_manifest_launcher_activity_alias',
+      category: 'toolchain',
+      summary:
+          'Recognizes launcher intent filters on Android activity-alias entries '
+          'when Flutter resolves the launcher component from the project '
+          'manifest.',
+      source: _minor350,
+      section: 'Tooling (187251)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_web_wasm_legacy_import_removal_warning',
+      category: 'deprecation',
+      summary:
+          'When a WebAssembly dry run or failed compilation identifies '
+          'deprecated web imports, Flutter warns that dart:html, dart:js and '
+          'legacy JavaScript interop libraries are planned for removal in a '
+          'future Dart SDK release. The warning points to package:web and '
+          'dart:js_interop.',
+      source: _minor350,
+      section: 'Tooling (192710)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_android_typed_build_cli_options',
+      category: 'unverified_issue',
+      summary:
+          'Migrates option registration and parsing for flutter build apk, '
+          'appbundle and aar to typed descriptors and shared Android Gradle '
+          'option bundles.',
+      source: _minor350,
+      section: 'Tooling (192524)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_fragment_shader_sampler_return_warning',
+      category: 'toolchain',
+      summary:
+          'The shader compiler warns when a fragment shader has texture '
+          'samplers and a return statement in main. The warning can appear on '
+          'any build host and identifies a potential crash in the Windows ANGLE '
+          'Direct3D 11 pipeline.',
+      source: _minor350,
+      section: 'Tooling (191969)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_interactive_device_selection_flag_hint',
+      category: 'toolchain',
+      summary:
+          'After interactive device selection, Flutter prints a -d example with '
+          'the chosen device ID so later commands can skip the prompt. The hint '
+          'covers standard and extended wireless device selection.',
+      source: _minor350,
+      section: 'Tooling (188941)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_daemon_restart_waits_for_initial_compile',
+      category: 'toolchain',
+      summary:
+          'The flutter run --machine daemon defers early app.restart requests '
+          'until app startup completes and the initial compilation is accepted. '
+          'If startup fails, the waiting request receives the failure.',
+      source: _minor350,
+      section: 'Tooling (192650)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_repository_record_use_and_data_asset_test_sdk_constraints',
+      category: 'unverified_issue',
+      summary:
+          'Updates the Flutter repository’s record_use and data_asset '
+          'integration-test packages to a Dart SDK constraint of ^3.13.0-0 and '
+          'preserves the SDK constraint when rewriting fixture dependency '
+          'versions.',
+      source: _minor350,
+      section: 'Tooling (192728)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_bundle_and_create_dependency_injection',
+      category: 'unverified_issue',
+      summary:
+          'Migrates flutter build bundle and flutter create to modular '
+          'dependency injection for tool services.',
+      source: _minor350,
+      section: 'Tooling (192462, 190785)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_repository_dap_adapters_stack_frame_uri_roll',
+      category: 'dependency',
+      summary:
+          'Both roll entries record the same Flutter tool dependency update '
+          'from dap_adapters 1.0.0 to 1.0.1 for improved stack-frame URI '
+          'parsing. The stable SDK includes the later dap_adapters 1.1.0 pin.',
+      source: _minor350,
+      section: 'Tooling (192819, 192815)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_android_build_command_dependency_injection',
+      category: 'unverified_issue',
+      summary:
+          'Migrates flutter build apk, appbundle and aar and their Android '
+          'build toolchain to modular dependency injection.',
+      source: _minor350,
+      section: 'Tooling (190776, 192246, 192247)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_native_assets_manifest_target_paths',
+      category: 'toolchain',
+      summary:
+          'Flutter’s own NativeAssetsManifest model reads and writes '
+          'NativeAssetsManifest.json. It preserves target-device paths such as '
+          'Darwin framework install names across hosts and restores '
+          'system-library path parsing for Darwin add-to-app builds.',
+      source: _minor350,
+      section: 'Tooling (192800)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_debug_adapter_launch_mode_flag_placement',
+      category: 'toolchain',
+      summary:
+          'The Flutter Debug Adapter Protocol launch configuration recognizes '
+          '--release, --profile and --wasm in either args or toolArgs. For '
+          'those launches it skips debugger initialization so '
+          'flutter.appStarted can be reported.',
+      source: _minor350,
+      section: 'Tooling (192926)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_test_compiler_dependency_injection',
+      category: 'unverified_issue',
+      summary:
+          'Moves the native and web test compilers to modular dependency '
+          'injection for tool services.',
+      source: _minor350,
+      section: 'Tooling (192923)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_devfs_dependency_injection',
+      category: 'unverified_issue',
+      summary:
+          'Supplies the development file system with its dependencies through '
+          'ToolContext, including the services it uses to create and destroy '
+          'the file system.',
+      source: _minor350,
+      section: 'Tooling (192836)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_tooling_clean_deletion_progress_completion',
+      category: 'toolchain',
+      summary:
+          'flutter clean finishes each deletion progress message on both '
+          'success and failure, allowing subsequent messages to appear and the '
+          'output to end with a newline.',
+      source: _minor350,
+      section: 'Tooling (192996)',
+    ),
+    SdkGuidanceFinding(
       id: 'flutter_3500_docs_multiple_windows_example_exit',
       category: 'optional_modernization',
       summary:
@@ -3213,6 +3526,57 @@ const flutterMinorLineReviews = <String, SdkSourceLineReview>{
       'flutter_3500_tooling_web_debug_loader_safe_removal': [730],
       'flutter_3500_tooling_local_engine_build_artifacts': [731],
       'flutter_3500_tooling_version_freshness_test_separation': [735],
+      'flutter_3500_tooling_debugging_option_descriptors': [736],
+      'flutter_3500_tooling_async_package_config_read': [737],
+      'flutter_3500_tooling_widget_preview_lsp_importable_libraries': [738],
+      'flutter_3500_tooling_daemon_and_debug_adapter_dependency_injection': [
+        739,
+      ],
+      'flutter_3500_tooling_apple_build_command_dependency_injection': [
+        740,
+        752,
+      ],
+      'flutter_3500_tooling_read_only_filesystem_diagnostics': [741],
+      'flutter_3500_tooling_precache_download_progress_totals': [742],
+      'flutter_3500_tooling_web_debug_loading_indicator_timing': [743],
+      'flutter_3500_tooling_ios_native_asset_framework_minimum': [744],
+      'flutter_3500_tooling_create_platform_migration_metadata': [745],
+      'flutter_3500_tooling_integer_port_option_descriptors': [746],
+      'flutter_3500_tooling_gen_l10n_placeholder_type_validation': [747],
+      'flutter_3500_tooling_web_content_hash_entrypoints_and_assets': [
+        748,
+        755,
+        773,
+      ],
+      'flutter_3500_tooling_analysis_server_rpc_message_routing': [749],
+      'flutter_3500_tooling_web_wasm_run_build_cache_and_missing_assets': [750],
+      'flutter_3500_tooling_sdk_and_pub_command_dependency_injection': [
+        751,
+        753,
+      ],
+      'flutter_3500_tooling_android_manifest_launcher_activity_alias': [754],
+      'flutter_3500_tooling_web_wasm_legacy_import_removal_warning': [756],
+      'flutter_3500_tooling_android_typed_build_cli_options': [757],
+      'flutter_3500_tooling_fragment_shader_sampler_return_warning': [758],
+      'flutter_3500_tooling_interactive_device_selection_flag_hint': [759],
+      'flutter_3500_tooling_daemon_restart_waits_for_initial_compile': [760],
+      'flutter_3500_tooling_repository_record_use_and_data_asset_test_sdk_constraints':
+          [761],
+      'flutter_3500_tooling_bundle_and_create_dependency_injection': [762, 763],
+      'flutter_3500_tooling_repository_dap_adapters_stack_frame_uri_roll': [
+        764,
+        766,
+      ],
+      'flutter_3500_tooling_android_build_command_dependency_injection': [
+        765,
+        769,
+        775,
+      ],
+      'flutter_3500_tooling_native_assets_manifest_target_paths': [767],
+      'flutter_3500_tooling_debug_adapter_launch_mode_flag_placement': [768],
+      'flutter_3500_tooling_test_compiler_dependency_injection': [770],
+      'flutter_3500_tooling_devfs_dependency_injection': [771],
+      'flutter_3500_tooling_clean_deletion_progress_completion': [774],
       'flutter_3500_docs_multiple_windows_example_exit': [855],
       'flutter_3500_docs_material_ui_example_migrations': [
         856,
