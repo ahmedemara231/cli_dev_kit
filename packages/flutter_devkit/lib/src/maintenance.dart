@@ -1019,6 +1019,30 @@ final class MaintenanceService {
     final target = candidate == null
         ? null
         : matchEndpoint(range['to'] as String, candidate);
+    final comparison = candidate == null
+        ? null
+        : lockfile.compareWith(candidate);
+    if (comparison != null &&
+        baseline['status'] == 'matched' &&
+        target?['status'] == 'matched') {
+      final packages = comparison['packages'] as List<Map<String, Object?>>;
+      final changedPackage = packages
+          .where(
+            (row) =>
+                row['name'] == name &&
+                row['evidence_status'] == 'interval_review_required',
+          )
+          .firstOrNull;
+      if (changedPackage != null) {
+        final status = range['status'] == 'available' ? 'available' : 'partial';
+        changedPackage['evidence_status'] = 'interval_evidence_$status';
+        changedPackage['interval_evidence'] = {
+          'status': status,
+          'from': range['from'],
+          'to': range['to'],
+        };
+      }
+    }
     return {
       'id': 'public_package_release_interval',
       'classification': 'dependency_evidence',
@@ -1032,6 +1056,7 @@ final class MaintenanceService {
       'baseline': baseline,
       if (candidate != null && target != null)
         'candidate': {'lockfile': candidate.report(), ...target},
+      if (comparison != null) 'lockfile_changes': comparison,
       'range': range,
       'target_resolution': 'pending',
       'compatibility_status': 'pending',

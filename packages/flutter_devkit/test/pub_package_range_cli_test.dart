@@ -246,9 +246,12 @@ void main() {
       String version = _baseline,
       String url = _pubDev,
       String? digest,
+      List<String> otherPackages = const [],
     }) => write(
       path,
-      'packages:\n${_hostedPackage(_package, version, url: url, digest: digest)}',
+      'packages:\n'
+      '${_hostedPackage(_package, version, url: url, digest: digest)}'
+      '${otherPackages.join()}',
     );
 
     Future<Map> assessment({
@@ -307,6 +310,7 @@ void main() {
         expect(row['target_resolution'], 'pending');
         expect(row['compatibility_status'], 'pending');
         expect(row.containsKey('candidate'), isFalse);
+        expect(row.containsKey('lockfile_changes'), isFalse);
       },
     );
 
@@ -385,6 +389,11 @@ void main() {
     group('explicit candidate lockfile', () {
       const candidatePath = 'review/candidate.lock';
 
+      Future<Map<String, dynamic>> compare(
+        int expected, {
+        String path = candidatePath,
+      }) => run([path], expected, command: ['package-locks']);
+
       Map<String, Object?> observedLockfile(File file) => {
         'path': candidatePath,
         'status': 'observed',
@@ -409,16 +418,31 @@ void main() {
             );
 
         test(
-          'matches the exact target digest independently of the baseline',
+          'associates the reviewed interval with only its matching change',
           () async {
+            const other = 'other_fixture';
+            const alternate = 'alternate_fixture';
+            writeLockfile(
+              version: _build,
+              digest: archiveDigest,
+              otherPackages: [
+                _hostedPackage(other, '1.0.0'),
+                _hostedPackage(alternate, '1.0.0'),
+              ],
+            );
             final candidate = writeLockfile(
               path: candidatePath,
               version: _target,
               digest: targetDigest,
+              otherPackages: [
+                _hostedPackage(other, '2.0.0'),
+                _hostedPackage(alternate, '2.0.0', url: 'https://$privateHost'),
+              ],
             );
             final defaultRow = await reviewedAssessment(candidate: null);
             expect(defaultRow['status'], 'observed');
             expect(defaultRow.containsKey('candidate'), isFalse);
+            expect(defaultRow.containsKey('lockfile_changes'), isFalse);
             final row = await reviewedAssessment();
             expect(row.remove('candidate'), {
               'lockfile': observedLockfile(candidate),
@@ -426,6 +450,36 @@ void main() {
               'locked_version': _target,
               'source': 'pub_dev',
               'match_basis': 'source_version_digest',
+            });
+            final comparison = await compare(4);
+            final packages = (comparison['packages'] as List).cast<Map>();
+            expect(
+              packages.map(
+                (package) => [package['name'], package['evidence_status']],
+              ),
+              [
+                [alternate, 'source_unverified'],
+                [other, 'interval_review_required'],
+                [_package, 'interval_review_required'],
+              ],
+            );
+            expect(row.remove('lockfile_changes'), {
+              ...comparison,
+              'packages': [
+                for (final package in packages)
+                  if (package['name'] == _package)
+                    {
+                      ...package,
+                      'evidence_status': 'interval_evidence_available',
+                      'interval_evidence': {
+                        'status': 'available',
+                        'from': _build,
+                        'to': _target,
+                      },
+                    }
+                  else
+                    package,
+              ],
             });
             expect(row, defaultRow);
             expect(row['target_resolution'], 'pending');
@@ -441,6 +495,44 @@ void main() {
               withoutBaseline['candidate'],
               containsPair('status', 'matched'),
             );
+            expect(withoutBaseline['lockfile_changes'], await compare(4));
+          },
+        );
+
+        test(
+          'retains partial interval evidence for matching endpoints',
+          () async {
+            writeLockfile(
+              path: candidatePath,
+              version: _target,
+              digest: targetDigest,
+            );
+            final row = await assessment(
+              from: _build,
+              guidance: ['build.json'],
+              candidate: candidatePath,
+            );
+            expect(row['status'], 'partial');
+            expect(row['range'], containsPair('status', 'partial'));
+            final comparison = row['lockfile_changes'] as Map;
+            final package = (comparison['packages'] as List).single as Map;
+            expect(package['name'], _package);
+            expect(package['evidence_status'], 'interval_evidence_partial');
+            expect(package['interval_evidence'], {
+              'status': 'partial',
+              'from': _build,
+              'to': _target,
+            });
+            expect(row['target_resolution'], 'pending');
+            expect(row['compatibility_status'], 'pending');
+
+            writeLockfile(version: _build, digest: 'c' * 64);
+            final mismatchedBaseline = await reviewedAssessment();
+            expect(
+              mismatchedBaseline['baseline'],
+              containsPair('status', 'digest_mismatch'),
+            );
+            expect(mismatchedBaseline['lockfile_changes'], await compare(0));
           },
         );
 
@@ -473,6 +565,10 @@ void main() {
               'locked_version': version,
               'source': source,
             });
+            expect(
+              row['lockfile_changes'],
+              await compare(source == 'pub_dev' ? 0 : 4),
+            );
           }
         });
       });
@@ -516,6 +612,7 @@ void main() {
             'lockfile': {'path': path, 'status': status},
             'status': 'lockfile_unavailable',
           });
+          expect(row['lockfile_changes'], await compare(4, path: path));
         }
       });
 

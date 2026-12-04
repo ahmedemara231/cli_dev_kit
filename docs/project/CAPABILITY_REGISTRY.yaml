@@ -2757,6 +2757,12 @@ capabilities:
       disclosing lockfile source descriptors, and verify read-only behavior.
     specification_section: 68
     status: verified
+  - id: C38.34
+    requirement: Attach paired-lockfile changes to Flutter upgrade planning when explicitly selected and
+      associate a reviewed interval only with its matching observed public package change. Preserve
+      unrelated evidence gaps and pending migration compatibility.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2806,7 +2812,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009e52
+    source_revision: T-009e53
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2869,6 +2875,7 @@ capabilities:
     - T-009e50/Complete Flutter 3.50.0 exact minor release notes
     - T-009e51/Explicit candidate lockfile endpoint
     - T-009e52/Bounded baseline and candidate package inventory
+    - T-009e53/Observed package change inventory and reviewed interval association
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2884,7 +2891,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Attach observed lockfile changes and the reviewed interval association to the Flutter upgrade plan under T-009e53.
+  next_action: Add a bounded explicit set of independently reviewed public package intervals under T-009e54.
 - id: C39
   name: Code Modernization
   specification_refs:

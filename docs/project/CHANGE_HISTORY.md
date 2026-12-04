@@ -217,3 +217,4 @@
 | T-009e50 | Complete the exact Flutter 3.50.0 release-note review and verify the combined offline range with all 354 Other changes lines. |
 | T-009e51 | Match an explicit candidate lockfile to the target endpoint of a reviewed public package interval. |
 | T-009e52 | Compare a baseline lockfile with an explicit candidate and report recorded package changes and needed interval evidence. |
+| T-009e53 | Attach the observed package comparison to Flutter plans and associate the reviewed interval with its matching recorded change. |
