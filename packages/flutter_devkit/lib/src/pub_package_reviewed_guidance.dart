@@ -249,4 +249,42 @@ const _reviews = {
       ),
     ],
   ),
+  ('flutter_svg', '2.2.3'): ReviewedPubPackageChangelog._(
+    archiveDigest:
+        '87fbd7c534435b6c5d9d98b01e1fd527812b82e68ddd8bd35fc45ed0fa8f0a95',
+    changelogDigest:
+        '6ff4e00a6ca6cff12f74715a86cbcd15ec314651000514bb801d14225aa943bb',
+    headingLine: 1,
+    findings: [
+      _ReviewedNote(
+        3,
+        'optional_modernization',
+        'Uses Color.toARGB32 in place of the deprecated Color.value getter when loading SVG colors.',
+      ),
+      _ReviewedNote(
+        4,
+        'toolchain',
+        'Raises the minimum supported SDKs to Flutter 3.32 and Dart 3.8.',
+      ),
+    ],
+  ),
+  ('flutter_svg', '2.2.4'): ReviewedPubPackageChangelog._(
+    archiveDigest:
+        '1ded017b39c8e15c8948ea855070a5ff8ff8b3d5e83f3446e02d6bb12add7ad9',
+    changelogDigest:
+        '026bf393fd98601e6150bfd3ff2b20901b7a8c942650c1c233cf113a3d89ec7c',
+    headingLine: 1,
+    findings: [
+      _ReviewedNote(
+        3,
+        'optional_modernization',
+        'Adds a README example that scales an SVG during canvas drawing to preserve vector quality.',
+      ),
+      _ReviewedNote(
+        4,
+        'toolchain',
+        'Raises the minimum supported SDKs to Flutter 3.35 and Dart 3.9.',
+      ),
+    ],
+  ),
 };

@@ -224,3 +224,4 @@
 | T-009e57 | Reconcile the exact http 1.5.0–1.6.0 archive interval and preserve publisher-labeled multiline breaking evidence. |
 | T-009e58 | Compare captured package target Dart constraints with the bundled target Dart evidence in Flutter plans. |
 | T-009e59 | Compare selected package Flutter constraints using exact reviewed Pub dependency policy and independent metadata evidence. |
+| T-009e60 | Bind the published flutter_svg 2.2.3 and 2.2.4 changelog findings to official archive and source digests. |

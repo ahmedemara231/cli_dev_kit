@@ -197,6 +197,24 @@ void main() {
         structural: <int>[],
         findings: [('dependencies', 3, 3)],
       ),
+      ('flutter_svg', '2.2.3'): (
+        archiveDigest:
+            '87fbd7c534435b6c5d9d98b01e1fd527812b82e68ddd8bd35fc45ed0fa8f0a95',
+        changelogDigest:
+            '6ff4e00a6ca6cff12f74715a86cbcd15ec314651000514bb801d14225aa943bb',
+        lastLine: 4,
+        structural: <int>[],
+        findings: [('optional_modernization', 3, 3), ('toolchain', 4, 4)],
+      ),
+      ('flutter_svg', '2.2.4'): (
+        archiveDigest:
+            '1ded017b39c8e15c8948ea855070a5ff8ff8b3d5e83f3446e02d6bb12add7ad9',
+        changelogDigest:
+            '026bf393fd98601e6150bfd3ff2b20901b7a8c942650c1c233cf113a3d89ec7c',
+        lastLine: 4,
+        structural: <int>[],
+        findings: [('optional_modernization', 3, 3), ('toolchain', 4, 4)],
+      ),
       ('http', '1.5.0'): (
         archiveDigest:
             'bb2ce4590bc2667c96f318d68cac1b5a7987ec819351d32b1c987239a815e007',
