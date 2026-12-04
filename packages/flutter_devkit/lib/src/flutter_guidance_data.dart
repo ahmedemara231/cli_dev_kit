@@ -7488,6 +7488,474 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
       section: 'Other changes (191108)',
     ),
     SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_taboo_documentation_analyzer_rule',
+      category: 'toolchain',
+      summary:
+          'Moves the Flutter repository documentation check for the word '
+          'simply from dev/bots/analyze.dart into the analyzer plugin rule '
+          'taboo_documentation.',
+      source: _minor350,
+      section: 'Other changes (191125)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_impeller_thick_circle_arc_tessellation',
+      category: 'compatibility_fix',
+      summary:
+          'When a circle\'s stroke half-width meets or exceeds its radius, '
+          'Impeller tessellates it as a filled circle out to the stroke '
+          'edge. It scales subdivisions using the outer radius and clamps '
+          'stroked arc inner radii to avoid self-intersections.',
+      source: _minor350,
+      section: 'Other changes (191102)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_analyzer_visitor_target_paths',
+      category: 'toolchain',
+      summary:
+          'Flutter repository analyzer plugin rules for issue links, '
+          'integration test timeouts and framework imports check the target '
+          'path before registering AST visitors.',
+      source: _minor350,
+      section: 'Other changes (191159)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_impeller_external_texture_layer_tree_snapshots',
+      category: 'compatibility_fix',
+      summary:
+          'The engine passes the Impeller AiksContext through LayerTree '
+          'flattening for image snapshots, allowing that rendering path '
+          'to resolve external textures with the correct context.',
+      source: _minor350,
+      section: 'Other changes (191017)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_android_aar_owner_permissions_test',
+      category: 'unverified_issue',
+      summary:
+          'The Android host-app AAR integration test checks owner read '
+          'and write bits and tolerates other permission bits that vary '
+          'with the test environment.',
+      source: _minor350,
+      section: 'Other changes (191019)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_windows_gradient_benchmarks',
+      category: 'unverified_issue',
+      summary:
+          'Adds Windows Devicelab end-to-end gradient benchmarks for '
+          'consistent, dynamic and static gradients.',
+      source: _minor350,
+      section: 'Other changes (191024)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_metal_wide_gamut_golden_filter',
+      category: 'unverified_issue',
+      summary:
+          'Metal and Metal SDF golden tests skip for unavailable wide '
+          'gamut only when the test requests it, so sRGB coverage runs '
+          'on affected macOS test hosts.',
+      source: _minor350,
+      section: 'Other changes (191210)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_framework_test_ownership',
+      category: 'unverified_issue',
+      summary:
+          'Updates TESTOWNERS for selected framework CI and Devicelab jobs '
+          'and adjusts the ownership validator test.',
+      source: _minor350,
+      section: 'Other changes (191233)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_android_meminfo_parse_diagnostics',
+      category: 'unverified_issue',
+      summary:
+          'When Android Devicelab cannot parse dumpsys meminfo, it throws '
+          'a DeviceException that includes the package name and command output.',
+      source: _minor350,
+      section: 'Other changes (187254)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_windows_engine_goldens_presubmit',
+      category: 'unverified_issue',
+      summary:
+          'Promotes the Flutter repository Windows engine integration '
+          'golden test from bringup to presubmit.',
+      source: _minor350,
+      section: 'Other changes (191284)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_engine_macos_vsync_signpost_sdk_compilation',
+      category: 'toolchain',
+      summary:
+          'The macOS engine scopes the ignored-attributes suppression to '
+          'the vsync signpost call to allow source builds with the macOS '
+          '27 SDK. The signpost uses a static logger.',
+      source: _minor350,
+      section: 'Other changes (191238)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_windows_text_shadow_benchmark_bringup',
+      category: 'unverified_issue',
+      summary:
+          'Graduates the Flutter repository Windows text-shadow timeline '
+          'benchmark from bringup to regular post-submit runs.',
+      source: _minor350,
+      section: 'Other changes (191010)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_skwasm_thread_local_skia_strike_cache',
+      category: 'compatibility_fix',
+      summary:
+          'Skwasm builds enable thread-local Skia glyph strike caches '
+          'at compile time using SK_ENABLE_THREADLOCAL_STRIKECACHE.',
+      source: _minor350,
+      section: 'Other changes (191014)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_ios_simulator_driver_bringup',
+      category: 'unverified_issue',
+      summary:
+          'Graduates the migrated Flutter Devicelab iOS driver, frame '
+          'number, keyboard resize and text field jobs from bringup.',
+      source: _minor350,
+      section: 'Other changes (191334)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_stable_changelog_sync_191383',
+      category: 'unverified_issue',
+      summary:
+          'Copies the Flutter 3.47.0 and 3.47.1 sections from the stable '
+          'changelog into the repository changelog.',
+      source: _minor350,
+      section: 'Other changes (191383)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_ios_team_agent_configuration',
+      category: 'unverified_issue',
+      summary:
+          'Adds Flutter repository agent configuration for hosting iOS '
+          'team contributor skills.',
+      source: _minor350,
+      section: 'Other changes (188286)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_engine_libpng_1_6_58',
+      category: 'dependency',
+      summary:
+          'Updates the engine libpng dependency to 1.6.58. The 3.50.0 tag '
+          'retains its pinned revision ced6b6c0c1e2.',
+      source: _minor350,
+      section: 'Other changes (191320)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_engine_windows_utf8_conversion_apis',
+      category: 'compatibility_fix',
+      summary:
+          'The Windows engine FML string helpers convert between UTF-8 '
+          'and UTF-16 using Win32 MultiByteToWideChar and WideCharToMultiByte.',
+      source: _minor350,
+      section: 'Other changes (191394)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_android_smoke_retry_engine_cache',
+      category: 'unverified_issue',
+      summary:
+          'The Android hardware smoke fixture evicts cached engines on '
+          'graphics failures and requests RGBA_8888. The CI driver runner '
+          'allows two attempts and reports persistent EGL collapse as '
+          'an infrastructure failure.',
+      source: _minor350,
+      section: 'Other changes (191374)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_windows_gallery_transition_benchmarks',
+      category: 'unverified_issue',
+      summary:
+          'Adds Windows Gallery transition benchmarks for Skia and Impeller. '
+          'The Gallery benchmark fixture uses the mobile layout in test mode '
+          'to match the driver expectations.',
+      source: _minor350,
+      section: 'Other changes (191454, 191507)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_tooling_dart_sdk_staged_extraction',
+      category: 'toolchain',
+      summary:
+          'The shell and PowerShell updaters extract the Dart SDK to a '
+          'staging directory before moving it into bin/cache/dart-sdk. '
+          'An interrupted extraction cannot leave partly extracted files '
+          'at the final SDK path.',
+      source: _minor350,
+      section: 'Other changes (191263)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_impeller_complex_rounded_superellipse_fallback',
+      category: 'compatibility_fix',
+      summary:
+          'With the Impeller SDF path enabled, eligible rounded '
+          'superellipses with asymmetric or noncircular corners use the '
+          'complex rounded superellipse shader. UberSDF handles matching '
+          'circular corners.',
+      source: _minor350,
+      section: 'Other changes (191235)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_widget_test_layer_import_guidance',
+      category: 'unverified_issue',
+      summary:
+          'Flutter repository agent guidance confines Material and '
+          'Cupertino imports to their respective framework code and tests.',
+      source: _minor350,
+      section: 'Other changes (191588)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_tooling_windows_revision_stamp',
+      category: 'toolchain',
+      summary:
+          'The Windows Flutter launcher reads the Git revision from the '
+          'SDK checkout, including paths with spaces, so a revision change '
+          'invalidates the cached Flutter tool snapshot.',
+      source: _minor350,
+      section: 'Other changes (191217)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_impeller_uber_sdf_octant_uniform_reduction',
+      category: 'compatibility_fix',
+      summary:
+          'Impeller UberSDF computes the rounded superellipse octant offset '
+          'from its shape dimensions, removing the octant_offset_c uniform and '
+          'reducing shader register pressure.',
+      source: _minor350,
+      section: 'Other changes (191597)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_discoveryapis_commons_108_pub_roll',
+      category: 'dependency',
+      summary:
+          'Updates the Flutter repository workspace pin and lockfile for '
+          '_discoveryapis_commons from 1.0.7 to 1.0.8. The 3.50.0 tag retains '
+          '1.0.8.',
+      source: _minor350,
+      section: 'Other changes (191726)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_ios_stocks_benchmark_uiscene',
+      category: 'unverified_issue',
+      summary:
+          'Migrates the repository Stocks benchmark iOS host to UIScene and '
+          'registers plugins when Flutter initializes the implicit engine.',
+      source: _minor350,
+      section: 'Other changes (191651)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_ios_microbenchmarks_uiscene',
+      category: 'unverified_issue',
+      summary:
+          'Migrates the repository microbenchmarks iOS host to UIScene, with '
+          'plugin registration in the implicit-engine callback.',
+      source: _minor350,
+      section: 'Other changes (191650)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_engine_darwin_swift_optimized_builds',
+      category: 'toolchain',
+      summary:
+          'Optimized Flutter engine builds compile Swift with -Osize on iOS and '
+          '-O on macOS by default. Shipping builds omit debug-only Swift '
+          'assertions, and the macOS run loop uses a precondition for '
+          'main-thread initialization.',
+      source: _minor350,
+      section: 'Other changes (191622)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_impeller_translated_bounded_backdrop_blur',
+      category: 'compatibility_fix',
+      summary:
+          'Fixes translated bounded backdrop blurs by applying the full '
+          'local-to-pass transform when mapping the blur bounds into backdrop '
+          'texture space, including for scrolled content and translated '
+          'transforms with scale and rotation.',
+      source: _minor350,
+      section: 'Other changes (191615)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_ios_channel_platform_view_benchmarks_uiscene',
+      category: 'unverified_issue',
+      summary:
+          'Migrates the iOS hosts for the repository platform channel and both '
+          'platform view layout benchmarks to UIScene, moving their Flutter '
+          'engine setup to the implicit-engine callback.',
+      source: _minor350,
+      section: 'Other changes (191817)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_ios_devicelab_third_batch_promotion',
+      category: 'unverified_issue',
+      summary:
+          'Removes the bringup flag from six post-submit iOS DeviceLab tasks '
+          'covering integration tests, build defines, platform views, platform '
+          'channels and keyboard hot restart.',
+      source: _minor350,
+      section: 'Other changes (191750)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_material_prompt_suggestion_icon_rtl_generation',
+      category: 'unverified_issue',
+      summary:
+          'Adds prompt_suggestion to the Material icon generator’s RTL '
+          'mirroring list so generated definitions request mirroring in '
+          'right-to-left layouts.',
+      source: _minor350,
+      section: 'Other changes (191741)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_ios_complex_layout_benchmark_uiscene',
+      category: 'unverified_issue',
+      summary:
+          'Migrates the repository complex layout benchmark iOS host to UIScene '
+          'and moves its Flutter engine setup to the implicit-engine callback.',
+      source: _minor350,
+      section: 'Other changes (191619)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_ecosystem_codelab_triage_docs',
+      category: 'unverified_issue',
+      summary:
+          'Updates Flutter repository issue triage for Framework-to-Ecosystem '
+          'handoffs and routes codelab reports to the Flutter website '
+          'repository.',
+      source: _minor350,
+      section: 'Other changes (191809)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_impeller_uber_sdf_gradient_addition_and_revert',
+      category: 'compatibility_fix',
+      summary:
+          'The initial single-pass UberSDF linear and radial gradient '
+          'implementation was reverted after a macOS wide-gamut test failure. '
+          'PR 192124 restores it for supported shapes in the 3.50.0 tag after '
+          'fixes for texture-backed gradients and wide-gamut colors.',
+      source: _minor350,
+      section: 'Other changes (190874, 191913)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_impeller_android_powervr_b_series_vulkan_fallback',
+      category: 'compatibility_fix',
+      summary:
+          'Marks PowerVR B-series GPUs as unsuitable for the Android Impeller '
+          'Vulkan backend, restoring the OpenGLES fallback on these devices.',
+      source: _minor350,
+      section: 'Other changes (191808)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_android_legacy_hybrid_composition_tests',
+      category: 'unverified_issue',
+      summary:
+          'The hybrid Android views and Android engine test manifests disable '
+          'Hybrid Composition++ explicitly so the legacy hybrid composition '
+          'suite can still check its FlutterImageView hierarchy.',
+      source: _minor350,
+      section: 'Other changes (191894)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_stable_3472_changelog_sync',
+      category: 'unverified_issue',
+      summary:
+          'Copies the existing Flutter 3.47.2 stable hotfix entries into the '
+          'repository changelog.',
+      source: _minor350,
+      section: 'Other changes (191895)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_legacy_material_gen_defaults_deprecation',
+      category: 'deprecation',
+      summary:
+          'Deprecates the Flutter repository’s legacy dev/tools/gen_defaults '
+          'generator for the frozen SDK Material library. Active Material '
+          'defaults generation uses packages/material_ui/tool/gen_defaults in '
+          'flutter/packages, and the framework CI shard drops the legacy '
+          'generator tests.',
+      source: _minor350,
+      section: 'Other changes (191911)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_macos_accessibility_test_notification_dictionary',
+      category: 'unverified_issue',
+      summary:
+          'Records native macOS accessibility notification names and objects in '
+          'an NSMutableDictionary in the engine test spy, preserving NSString '
+          'keys directly.',
+      source: _minor350,
+      section: 'Other changes (191854)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_macos_accessibility_test_nsstring_assertions',
+      category: 'unverified_issue',
+      summary:
+          'Compares NSString accessibility values directly in macOS engine '
+          'tests, preserving embedded null characters that conversion to C '
+          'strings would truncate.',
+      source: _minor350,
+      section: 'Other changes (191853)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_customer_tests_forui_suite_pin',
+      category: 'dependency',
+      summary:
+          'Advances the external Flutter customer test suite pin to '
+          '9853d386f609 to include forui widget and unit tests. The tagged pin '
+          '6fd13ac5a4e3 descends from that revision.',
+      source: _minor350,
+      section: 'Other changes (191931)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_ios_integration_and_manual_hosts_uiscene',
+      category: 'unverified_issue',
+      summary:
+          'Migrates six repository iOS hosts to UIScene, covering Flutter '
+          'Gallery, app extensions, platform interaction, release smoke, '
+          'wide-gamut and manual tests.',
+      source: _minor350,
+      section: 'Other changes (191652)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_ios_macrobenchmarks_uiscene',
+      category: 'unverified_issue',
+      summary:
+          'Migrates the repository macrobenchmarks iOS host to UIScene, '
+          'registering its plugins through the implicit-engine callback.',
+      source: _minor350,
+      section: 'Other changes (191648)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_main_target_pull_request_guidance',
+      category: 'unverified_issue',
+      summary:
+          'Adds a Flutter repository workflow comment asking contributors who '
+          'target main to retarget their pull request to master.',
+      source: _minor350,
+      section: 'Other changes (191973)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_quarterly_goldctl_update_workflow',
+      category: 'unverified_issue',
+      summary:
+          'Extends the quarterly Flutter repository workflow to file goldctl '
+          'update issues alongside its existing localization tasks.',
+      source: _minor350,
+      section: 'Other changes (191991)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_mac_binary_verification_android_aot_dependency',
+      category: 'unverified_issue',
+      summary:
+          'Makes the Flutter Mac Verify Binaries workflow wait for the Linux '
+          'mac_android_aot_engine build before verifying artifacts.',
+      source: _minor350,
+      section: 'Other changes (191999)',
+    ),
+    SdkGuidanceFinding(
       id: 'flutter_3500_soft_hyphen_rendering',
       category: 'required_compatibility',
       summary:
@@ -8739,6 +9207,85 @@ const flutterMinorLineReviews = <String, SdkSourceLineReview>{
       'flutter_3500_other_repository_analyzer_plugin_rule_reference': [1016],
       'flutter_3500_other_repository_web_tracing_timing_mac_arm64': [1017],
       'flutter_3500_other_engine_formatter_custom_git_diff_prefixes': [1018],
+      'flutter_3500_other_repository_taboo_documentation_analyzer_rule': [1019],
+      'flutter_3500_other_impeller_thick_circle_arc_tessellation': [1020],
+      'flutter_3500_other_repository_analyzer_visitor_target_paths': [1021],
+      'flutter_3500_other_impeller_external_texture_layer_tree_snapshots': [
+        1022,
+      ],
+      'flutter_3500_other_repository_android_aar_owner_permissions_test': [
+        1023,
+      ],
+      'flutter_3500_other_repository_windows_gradient_benchmarks': [1024],
+      'flutter_3500_other_repository_metal_wide_gamut_golden_filter': [1025],
+      'flutter_3500_other_repository_framework_test_ownership': [1026],
+      'flutter_3500_other_repository_android_meminfo_parse_diagnostics': [1027],
+      'flutter_3500_other_repository_windows_engine_goldens_presubmit': [1028],
+      'flutter_3500_other_engine_macos_vsync_signpost_sdk_compilation': [1029],
+      'flutter_3500_other_repository_windows_text_shadow_benchmark_bringup': [
+        1030,
+      ],
+      'flutter_3500_other_skwasm_thread_local_skia_strike_cache': [1031],
+      'flutter_3500_other_repository_ios_simulator_driver_bringup': [1032],
+      'flutter_3500_other_repository_stable_changelog_sync_191383': [1033],
+      'flutter_3500_other_repository_ios_team_agent_configuration': [1034],
+      'flutter_3500_other_engine_libpng_1_6_58': [1035],
+      'flutter_3500_other_engine_windows_utf8_conversion_apis': [1036],
+      'flutter_3500_other_repository_android_smoke_retry_engine_cache': [1037],
+      'flutter_3500_other_repository_windows_gallery_transition_benchmarks': [
+        1038,
+        1040,
+      ],
+      'flutter_3500_other_tooling_dart_sdk_staged_extraction': [1039],
+      'flutter_3500_other_impeller_complex_rounded_superellipse_fallback': [
+        1041,
+      ],
+      'flutter_3500_other_repository_widget_test_layer_import_guidance': [1042],
+      'flutter_3500_other_tooling_windows_revision_stamp': [1043],
+      'flutter_3500_other_impeller_uber_sdf_octant_uniform_reduction': [1044],
+      'flutter_3500_other_repository_discoveryapis_commons_108_pub_roll': [
+        1045,
+      ],
+      'flutter_3500_other_repository_ios_stocks_benchmark_uiscene': [1046],
+      'flutter_3500_other_repository_ios_microbenchmarks_uiscene': [1047],
+      'flutter_3500_other_engine_darwin_swift_optimized_builds': [1048],
+      'flutter_3500_other_impeller_translated_bounded_backdrop_blur': [1049],
+      'flutter_3500_other_repository_ios_channel_platform_view_benchmarks_uiscene':
+          [1050],
+      'flutter_3500_other_repository_ios_devicelab_third_batch_promotion': [
+        1051,
+      ],
+      'flutter_3500_other_repository_material_prompt_suggestion_icon_rtl_generation':
+          [1052],
+      'flutter_3500_other_repository_ios_complex_layout_benchmark_uiscene': [
+        1053,
+      ],
+      'flutter_3500_other_repository_ecosystem_codelab_triage_docs': [1054],
+      'flutter_3500_other_impeller_uber_sdf_gradient_addition_and_revert': [
+        1055,
+        1058,
+      ],
+      'flutter_3500_other_impeller_android_powervr_b_series_vulkan_fallback': [
+        1056,
+      ],
+      'flutter_3500_other_repository_android_legacy_hybrid_composition_tests': [
+        1057,
+      ],
+      'flutter_3500_other_repository_stable_3472_changelog_sync': [1059],
+      'flutter_3500_other_repository_legacy_material_gen_defaults_deprecation':
+          [1060],
+      'flutter_3500_other_repository_macos_accessibility_test_notification_dictionary':
+          [1061],
+      'flutter_3500_other_repository_macos_accessibility_test_nsstring_assertions':
+          [1062],
+      'flutter_3500_other_repository_customer_tests_forui_suite_pin': [1063],
+      'flutter_3500_other_repository_ios_integration_and_manual_hosts_uiscene':
+          [1064],
+      'flutter_3500_other_repository_ios_macrobenchmarks_uiscene': [1065],
+      'flutter_3500_other_repository_main_target_pull_request_guidance': [1066],
+      'flutter_3500_other_repository_quarterly_goldctl_update_workflow': [1067],
+      'flutter_3500_other_repository_mac_binary_verification_android_aot_dependency':
+          [1068],
       'flutter_3500_soft_hyphen_rendering': [302],
       'flutter_3500_web_safe_area': [209],
     },
