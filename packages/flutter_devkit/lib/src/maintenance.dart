@@ -383,15 +383,7 @@ final class MaintenanceService {
           'and --package-to.',
         );
       }
-      const invalidPath = FormatException(
-        'Provide a safe project-relative candidate lockfile path.',
-      );
-      if (containsRecognizedCredential(candidateLockfile)) throw invalidPath;
-      try {
-        validateRelativePath(candidateLockfile);
-      } on FormatException {
-        throw invalidPath;
-      }
+      _validateCandidateLockfilePath(candidateLockfile);
     }
     final pubspecFile = File(project.resolve('pubspec.yaml'));
     final pubspec = pubspecFile.existsSync()
@@ -453,11 +445,7 @@ final class MaintenanceService {
         : null;
     final candidate = candidateLockfile == null
         ? null
-        : PackageLockEvidence.observe(
-            project,
-            _nativeDeclaration(candidateLockfile),
-            relativePath: candidateLockfile,
-          );
+        : _observeCandidateLockfile(candidateLockfile);
     final androidPolicy = target == null
         ? null
         : AndroidReleaseGuidance.forVersion(target);
@@ -713,6 +701,34 @@ final class MaintenanceService {
     }
     return null;
   }
+
+  Map<String, Object?> packageLockfileChanges(String candidateLockfile) {
+    _validateCandidateLockfilePath(candidateLockfile);
+    final baseline = PackageLockEvidence.observe(
+      project,
+      _nativeDeclaration(PackageLockEvidence.path),
+    );
+    return baseline.compareWith(_observeCandidateLockfile(candidateLockfile));
+  }
+
+  void _validateCandidateLockfilePath(String relative) {
+    const invalidPath = FormatException(
+      'Provide a safe project-relative candidate lockfile path.',
+    );
+    if (containsRecognizedCredential(relative)) throw invalidPath;
+    try {
+      validateRelativePath(relative);
+    } on FormatException {
+      throw invalidPath;
+    }
+  }
+
+  PackageLockEvidence _observeCandidateLockfile(String relative) =>
+      PackageLockEvidence.observe(
+        project,
+        _nativeDeclaration(relative),
+        relativePath: relative,
+      );
 
   String _nativeDeclaration(String relative) {
     try {

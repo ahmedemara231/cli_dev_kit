@@ -174,6 +174,7 @@ Commands
                                             Inspect a local Flutter release archive
   upgrade package-releases FILE --from VERSION --to VERSION [--guidance FILE ...]
                                             Inspect a captured pub.dev package interval
+  upgrade package-locks FILE                 Compare baseline and candidate lockfiles
   api import FILE [--name NAME]             Import a local OpenAPI contract
   api list | operations CONTRACT            List imported contracts or operations
   api diff OLD NEW                          Compare stored contract operations
@@ -3176,6 +3177,24 @@ final class DevKitCli {
         offline: offline,
         dryRun: dryRun,
       );
+    }
+    if (arguments.firstOrNull == 'package-locks') {
+      _requireCount(
+        arguments.skip(1).toList(),
+        1,
+        'upgrade package-locks FILE',
+      );
+      final data = MaintenanceService(project)
+          .packageLockfileChanges(arguments[1]);
+      if (data['status'] == 'partial') {
+        return _Result.error(
+          4,
+          'partial',
+          'Some package lockfile evidence needs review.',
+          data,
+        );
+      }
+      return _Result.ok(data);
     }
     if (arguments.firstOrNull == 'package-releases') {
       const syntax =

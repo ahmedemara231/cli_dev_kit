@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-009e52, C38.5.** Report a bounded change inventory from the observed baseline and candidate lockfiles. Identify exact public package changes needing interval evidence, keep unknown and alternate sources explicit, and verify read-only behavior.
+1. **T-009e53, C38.5.** Attach observed lockfile changes to Flutter upgrade planning when a candidate lockfile is supplied. Associate the selected reviewed interval with matching observed endpoints and keep unrelated package intervals and compatibility pending.
 2. **T-009e, C38.1, C38.4 and C38.5.** The first combined gate at 63312c8 verified explicit missing cases. Four Flutter patch rows, three Dart patch rows and the exact Dart 3.14.0 changelog now have reconciled line evidence. Flutter 3.50.0 exact note classification is verified. Broader guidance, project applicability and the full closure gate remain open.
 3. **T-006i, C22.1.** Detect potential unused messages from an explicitly selected Dart scope and verified generated accessor references. Preserve files and report unresolved and out-of-scope usage limits.
 4. **T-011c, C52.1 and C52.2.** Preview exact local bundle installation with reviewed digests and conflict evidence. Verify local catalog and resource destinations, effective protection and zero writes. Installation and activation still require separate steps.

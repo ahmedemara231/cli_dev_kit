@@ -13,6 +13,7 @@ const _build = '1.2.3+2';
 const _target = '1.2.3+10';
 const _targetWithoutDigest = '1.2.4';
 const _retrievedAt = '2026-12-02T04:30:00.000Z';
+const _pubDev = 'https://pub.dev';
 
 void main() {
   late Directory root;
@@ -59,6 +60,12 @@ void main() {
         _ => null,
       },
   };
+
+  File write(String path, String contents) {
+    final file = File(p.joinAll([root.path, ...path.split('/')]));
+    file.parent.createSync(recursive: true);
+    return file..writeAsStringSync(contents);
+  }
 
   Future<Map<String, dynamic>> run(
     List<String> options,
@@ -232,27 +239,17 @@ void main() {
   group('offline Flutter upgrade plan', () {
     const flutter = ['flutter', '--to', '3.50.1'];
     const listingOption = ['--package-listing', 'listing.json'];
-    const pubDev = 'https://pub.dev';
     const privateHost = 'packages.example.invalid/private-registry';
 
     File writeLockfile({
       String path = 'pubspec.lock',
       String version = _baseline,
-      String url = pubDev,
+      String url = _pubDev,
       String? digest,
-    }) {
-      final digestField = digest == null ? '' : ', sha256: "$digest"';
-      final file = File(p.joinAll([root.path, ...path.split('/')]));
-      file.parent.createSync(recursive: true);
-      return file..writeAsStringSync('''
-packages:
-  $_package:
-    dependency: transitive
-    description: {name: $_package, url: "$url"$digestField}
-    source: hosted
-    version: "$version"
-''');
-    }
+    }) => write(
+      path,
+      'packages:\n${_hostedPackage(_package, version, url: url, digest: digest)}',
+    );
 
     Future<Map> assessment({
       String from = _baseline,
@@ -456,9 +453,9 @@ packages:
               'alternate_hosted',
               'source_unmatched',
             ),
-            (_build, pubDev, targetDigest, 'pub_dev', 'version_unmatched'),
-            (_target, pubDev, 'c' * 64, 'pub_dev', 'digest_mismatch'),
-            (_target, pubDev, null, 'pub_dev', 'digest_unavailable'),
+            (_build, _pubDev, targetDigest, 'pub_dev', 'version_unmatched'),
+            (_target, _pubDev, 'c' * 64, 'pub_dev', 'digest_mismatch'),
+            (_target, _pubDev, null, 'pub_dev', 'digest_unavailable'),
           ]) {
             final file = writeLockfile(
               path: candidatePath,
@@ -573,6 +570,306 @@ packages:
       );
     });
   });
+
+  group('offline package lockfile comparison', () {
+    const baselinePath = 'pubspec.lock';
+    const candidatePath = 'review/candidate.lock';
+    const command = ['package-locks'];
+
+    File inventory(String path, Iterable<String> packages) => write(
+      path,
+      packages.isEmpty ? 'packages: {}\n' : 'packages:\n${packages.join()}',
+    );
+
+    Future<Map<String, dynamic>> compare(
+      int expected, {
+      String candidate = candidatePath,
+    }) => run([candidate], expected, command: command);
+
+    test(
+      'reports sorted public package changes with lockfile provenance',
+      () async {
+        final digest = 'a' * 64;
+        final baseline = inventory(baselinePath, [
+          _hostedPackage('versioned', _build, digest: digest),
+          _hostedPackage('unchanged', '1.0.0', digest: digest),
+          _hostedPackage('removed', '1.0.0'),
+        ]);
+        final candidate = inventory(candidatePath, [
+          _hostedPackage('unchanged', '1.0.0', digest: digest),
+          _hostedPackage('versioned', _target, digest: digest),
+          _hostedPackage('added', '1.0.0'),
+        ]);
+        final report = await compare(0);
+        expect(report['status'], 'observed');
+        for (final (role, path, file) in [
+          ('baseline', baselinePath, baseline),
+          ('candidate', candidatePath, candidate),
+        ]) {
+          expect(report[role], {
+            'path': path,
+            'status': 'observed',
+            'sha256': sha256.convert(file.readAsBytesSync()).toString(),
+          });
+        }
+        expect(report['counts'], {
+          'compared': 4,
+          'changed': 3,
+          'unchanged': 1,
+          'unverified': 0,
+        });
+        final rows = (report['packages'] as List).cast<Map>();
+        expect(
+          rows.map(
+            (row) => [row['name'], row['changes'], row['evidence_status']],
+          ),
+          [
+            [
+              'added',
+              ['added'],
+              'package_added',
+            ],
+            [
+              'removed',
+              ['removed'],
+              'package_removed',
+            ],
+            [
+              'versioned',
+              ['version_changed'],
+              'interval_review_required',
+            ],
+          ],
+        );
+        expect(rows[0]['baseline'], {'status': 'not_recorded'});
+        expect(rows[1]['candidate'], {'status': 'not_recorded'});
+        for (final (role, version) in [
+          ('baseline', _build),
+          ('candidate', _target),
+        ]) {
+          expect(rows[2][role], {
+            'status': 'recorded',
+            'version': version,
+            'source': 'pub_dev',
+            'archive_digest_status': 'recorded',
+          });
+        }
+        expect(await compare(0), report);
+      },
+    );
+
+    test(
+      'keeps source, entry and digest gaps explicit and redacts raw values',
+      () async {
+        const privateBaseline = 'baseline.example.invalid/private-source';
+        const privateCandidate = 'candidate.example.invalid/private-source';
+        const invalidVersion = 'withheld_invalid_version';
+        const invalidDigest = 'withheld_invalid_digest';
+        const invalidName = 'withheld/invalid-name';
+        final digest = 'a' * 64;
+        inventory(baselinePath, [
+          _hostedPackage('unknown_digest', '1.0.0'),
+          _hostedPackage(
+            'private_origin',
+            '1.0.0',
+            url: 'https://$privateBaseline',
+          ),
+          _hostedPackage('invalid_version', invalidVersion),
+          _hostedPackage('changed_source', '1.0.0', digest: digest),
+          _hostedPackage('changed_digest', '1.0.0', digest: digest),
+          '  "$invalidName": {}\n',
+        ]);
+        inventory(candidatePath, [
+          _hostedPackage('unknown_digest', '1.0.0', digest: invalidDigest),
+          _hostedPackage(
+            'private_origin',
+            '1.0.0',
+            url: 'https://$privateCandidate',
+          ),
+          _hostedPackage('invalid_version', '1.0.0', digest: digest),
+          _hostedPackage(
+            'changed_source',
+            '1.0.0',
+            url: 'https://$privateCandidate',
+          ),
+          _hostedPackage('changed_digest', '1.0.0', digest: 'b' * 64),
+        ]);
+        final report = await compare(4);
+        expect(report['status'], 'partial');
+        final rows = {
+          for (final row in (report['packages'] as List).cast<Map>())
+            row['name']: row,
+        };
+        expect(rows.keys, [
+          'changed_digest',
+          'changed_source',
+          'invalid_version',
+          'private_origin',
+          'unknown_digest',
+        ]);
+        expect(
+          rows['changed_digest'],
+          containsPair('changes', ['archive_digest_changed']),
+        );
+        expect(
+          rows['changed_digest'],
+          containsPair('evidence_status', 'archive_digest_changed'),
+        );
+        expect(
+          rows['changed_source'],
+          containsPair('changes', ['source_changed']),
+        );
+        expect(
+          rows['changed_source'],
+          containsPair('evidence_status', 'source_unverified'),
+        );
+        expect(
+          rows['invalid_version'],
+          containsPair('baseline', {'status': 'invalid_entry'}),
+        );
+        expect(
+          rows['invalid_version'],
+          containsPair('evidence_status', 'entry_unverified'),
+        );
+        expect(rows['private_origin'], containsPair('changes', isEmpty));
+        expect(
+          rows['private_origin'],
+          containsPair('candidate', {
+            'status': 'recorded',
+            'version': '1.0.0',
+            'source': 'alternate_hosted',
+          }),
+        );
+        expect(
+          rows['private_origin'],
+          containsPair('evidence_status', 'source_unverified'),
+        );
+        final unknownDigest = rows['unknown_digest']!;
+        expect(unknownDigest['evidence_status'], 'digest_unverified');
+        expect(
+          unknownDigest['baseline'],
+          containsPair('archive_digest_status', 'unavailable'),
+        );
+        expect(
+          unknownDigest['candidate'],
+          containsPair('archive_digest_status', 'invalid'),
+        );
+        expect(report['counts'], containsPair('compared', 5));
+        expect(report['counts'], containsPair('changed', 2));
+        for (final value in [
+          privateBaseline,
+          privateCandidate,
+          invalidVersion,
+          invalidDigest,
+          invalidName,
+          digest,
+          'b' * 64,
+        ]) {
+          expect(jsonEncode(report), isNot(contains(value)));
+        }
+      },
+    );
+
+    test('withholds changes if either lockfile is unavailable', () async {
+      inventory(candidatePath, [_hostedPackage('candidate_only', '1.0.0')]);
+      final missingBaseline = await compare(4);
+      expect(missingBaseline['status'], 'partial');
+      expect(missingBaseline['reason'], 'lockfile_unavailable');
+      expect(missingBaseline['packages'], isEmpty);
+      expect(missingBaseline['baseline'], {
+        'path': baselinePath,
+        'status': 'absent',
+      });
+      expect(missingBaseline['candidate'], containsPair('status', 'observed'));
+
+      inventory(baselinePath, [_hostedPackage('baseline_only', '1.0.0')]);
+      write('review/malformed.lock', 'packages: [\n');
+      Directory(p.join(root.path, 'review', 'directory.lock')).createSync();
+      for (final (candidate, status) in [
+        ('review/missing.lock', 'absent'),
+        ('review/malformed.lock', 'invalid'),
+        ('review/directory.lock', 'unavailable'),
+      ]) {
+        final report = await compare(4, candidate: candidate);
+        expect(report['status'], 'partial');
+        expect(report['reason'], 'lockfile_unavailable');
+        expect(report['packages'], isEmpty);
+        expect(report['candidate'], {'path': candidate, 'status': status});
+        expect(report['baseline'], containsPair('status', 'observed'));
+      }
+    });
+
+    test('caps the union of the two package inventories at 1024', () async {
+      inventory(baselinePath, [
+        for (var index = 0; index < 512; index++)
+          _hostedPackage('baseline_$index', '1.0.0'),
+      ]);
+      final candidateRows = [
+        for (var index = 0; index < 512; index++)
+          _hostedPackage('candidate_$index', '1.0.0'),
+      ];
+      inventory(candidatePath, candidateRows);
+      final atLimit = await compare(0);
+      expect(atLimit['counts'], containsPair('compared', 1024));
+      expect(atLimit['packages'], hasLength(1024));
+
+      inventory(candidatePath, [
+        ...candidateRows,
+        _hostedPackage('exceeds_limit', '1.0.0'),
+      ]);
+      final report = await compare(4);
+      expect(report['status'], 'partial');
+      expect(report['reason'], 'limit_exceeded');
+      expect(report['packages'], isEmpty);
+      expect(report['counts'], containsPair('compared', 0));
+    });
+
+    test('requires one explicit safe project-relative path', () async {
+      await run([], 2, command: command);
+      await run([candidatePath, 'other.lock'], 2, command: command);
+      await compare(2, candidate: '../candidate.lock');
+      await compare(2, candidate: p.join(root.path, 'candidate.lock'));
+    });
+
+    test(
+      'does not follow a candidate lockfile link',
+      () async {
+        inventory(baselinePath, []);
+        final target = inventory(candidatePath, [
+          _hostedPackage('hidden_package', '1.0.0'),
+        ]);
+        const linkPath = 'linked.lock';
+        Link(p.join(root.path, linkPath)).createSync(target.path);
+        final report = await compare(4, candidate: linkPath);
+        expect(report['status'], 'partial');
+        expect(report['reason'], 'lockfile_unavailable');
+        expect(report['packages'], isEmpty);
+        expect(report['candidate'], {
+          'path': linkPath,
+          'status': 'unavailable',
+        });
+      },
+      skip: Platform.isWindows
+          ? 'Symlink creation can require elevation.'
+          : false,
+    );
+  });
+}
+
+String _hostedPackage(
+  String name,
+  String version, {
+  String url = _pubDev,
+  String? digest,
+}) {
+  final digestField = digest == null ? '' : ', sha256: "$digest"';
+  return '''
+  $name:
+    dependency: transitive
+    description: {name: $name, url: "$url"$digestField}
+    source: hosted
+    version: "$version"
+''';
 }
 
 String _metadataUrl(String package) => 'https://pub.dev/api/packages/$package';

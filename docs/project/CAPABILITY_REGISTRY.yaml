@@ -2751,6 +2751,12 @@ capabilities:
       digest independently of the existing baseline and preserve pending execution and compatibility.
     specification_section: 68
     status: verified
+  - id: C38.33
+    requirement: Compare bounded baseline and candidate package lockfile inventories and identify recorded
+      package changes that need interval evidence. Preserve unknown sources and invalid entries without
+      disclosing lockfile source descriptors, and verify read-only behavior.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2784,6 +2790,7 @@ capabilities:
   - upgrade fetch-archive
   - upgrade fetch-dart-archive
   - upgrade fetch-guidance
+  - upgrade package-locks
   - upgrade flutter --release-archive
   tests:
   - packages/flutter_devkit/test/flutter_releases_test.dart
@@ -2799,7 +2806,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009e51
+    source_revision: T-009e52
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2861,6 +2868,7 @@ capabilities:
     - T-009e49/Flutter 3.50.0 renderer and dependencies Other changes range
     - T-009e50/Complete Flutter 3.50.0 exact minor release notes
     - T-009e51/Explicit candidate lockfile endpoint
+    - T-009e52/Bounded baseline and candidate package inventory
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2876,7 +2884,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Report bounded baseline and candidate lockfile changes to identify package evidence gaps under T-009e52.
+  next_action: Attach observed lockfile changes and the reviewed interval association to the Flutter upgrade plan under T-009e53.
 - id: C39
   name: Code Modernization
   specification_refs:
