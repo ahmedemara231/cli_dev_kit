@@ -213,3 +213,4 @@
 | T-009e46 | Classify Flutter 3.50.0 Other changes lines 969–1018, including engine changes and the shipped Gradle CI cache history. |
 | T-009e47 | Classify Flutter 3.50.0 Other changes lines 1019–1068 and retain the publisher label on the legacy generator deprecation. |
 | T-009e48 | Classify Flutter 3.50.0 Other changes lines 1069–1118 and record the shipped gradient reland, engine and benchmark changes. |
+| T-009e49 | Classify Flutter 3.50.0 Other changes lines 1119–1168 and distinguish the square-corner revert, shipped rendering and repository scope. |

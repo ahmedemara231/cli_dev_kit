@@ -1256,7 +1256,7 @@ void main() {
       (506, 570),
       (574, 851),
       (855, 865),
-      (869, 1118),
+      (869, 1168),
     ]) {
       bool withinSection(int line) => line >= first && line <= last;
       final matches = reviewedLines.where(withinSection).toList()..sort();

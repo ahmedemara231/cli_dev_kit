@@ -8422,6 +8422,493 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
       section: 'Other changes (192890)',
     ),
     SdkGuidanceFinding(
+      id: 'flutter_3500_other_impeller_circle_and_uber_sdf_draw_callback_allocations',
+      category: 'compatibility_fix',
+      summary:
+          'Impeller uses DrawGeometry’s position-buffer path for circle and UberSDF '
+          'draws and borrows the sampler binding during the synchronous callback, '
+          'eliminating heap allocations from those per-draw captures.',
+      source: _minor350,
+      section: 'Other changes (192679)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_android_engine_hcpp_vulkan_ci_promotion',
+      category: 'unverified_issue',
+      summary:
+          'Promotes the dedicated Android engine Hybrid Composition++ Vulkan '
+          'emulator test shard from bringup to regular Flutter CI.',
+      source: _minor350,
+      section: 'Other changes (192932)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_first_party_package_issue_picker_update',
+      category: 'unverified_issue',
+      summary:
+          'Updates the first-party package issue template choices, including adding '
+          'cupertino_ui and material_ui and removing process.',
+      source: _minor350,
+      section: 'Other changes (192905)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_material_3_expressive_component_migration_checklist',
+      category: 'unverified_issue',
+      summary:
+          'Documents how contributors implement Material 3 Expressive in '
+          'material_ui one component at a time. The checklist keeps Material 3 as '
+          'the default and uses component themes for explicit opt-in.',
+      source: _minor350,
+      section: 'Other changes (192519)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_dart_sdk_constraint_bump_workflow',
+      category: 'toolchain',
+      summary:
+          'Adds a contributor script for replacing matching Dart SDK constraints '
+          'across Flutter repository pubspecs, plus a documented quarterly bump '
+          'policy and tracking issues.',
+      source: _minor350,
+      section: 'Other changes (192644)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_linux_ffi_readme_link',
+      category: 'unverified_issue',
+      summary:
+          'Links the Flutter repository README’s FFI overview to the Linux native '
+          'integration documentation alongside the existing platform references.',
+      source: _minor350,
+      section: 'Other changes (192981)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_engine_vendored_cli_util_dependency_override',
+      category: 'dependency',
+      summary:
+          'Adds an engine workspace cli_util dependency override that resolves to '
+          'the copy in Dart’s vendored tools package checkout.',
+      source: _minor350,
+      section: 'Other changes (192972)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_engine_tool_dotted_gn_target_labels',
+      category: 'toolchain',
+      summary:
+          'The engine tool accepts dots inside GN target names and package path '
+          'components. Identifiers still begin with a letter or underscore.',
+      source: _minor350,
+      section: 'Other changes (192423)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_mac_unopt_x64_ios_simulator_subbuild_removal',
+      category: 'unverified_issue',
+      summary:
+          'Removes the x64 debug iOS simulator sub-build from the Mac mac_unopt CI '
+          'builder, including its engine unit and scenario app test steps.',
+      source: _minor350,
+      section: 'Other changes (192960)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_first_party_android_plugin_kotlin_guidance',
+      category: 'unverified_issue',
+      summary:
+          'Updates first-party Android plugin contributor guidance to favor Kotlin '
+          'for new plugins, files and tests when practical, and to use Java when '
+          'editing existing Java code.',
+      source: _minor350,
+      section: 'Other changes (192906)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_analyzer_plugin_standard_dart_test_runner',
+      category: 'unverified_issue',
+      summary:
+          'Migrates the Flutter repository analyzer plugin’s unit tests to '
+          'package:test and removes their test_reflective_loader dependency.',
+      source: _minor350,
+      section: 'Other changes (193017)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_impeller_display_list_text_benchmark_dispatch',
+      category: 'unverified_issue',
+      summary:
+          'Fixes the engine display-list text benchmark to draw with DlTextImpeller '
+          'on Impeller surfaces and DlTextSkia on Skia surfaces.',
+      source: _minor350,
+      section: 'Other changes (192677)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_stable_3448_3449_changelog_sync',
+      category: 'unverified_issue',
+      summary:
+          'Copies Flutter 3.44.8 and 3.44.9 stable hotfix notes for Xcode 27 lipo '
+          'verification, Android accessibility and iOS debug hangs into the '
+          'repository changelog.',
+      source: _minor350,
+      section: 'Other changes (190685)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_linux_flavors_test_xvfb',
+      category: 'unverified_issue',
+      summary:
+          'Enables Xvfb for the Linux flavors Devicelab test to supply an X display '
+          'in CI.',
+      source: _minor350,
+      section: 'Other changes (193122)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_cupertino_ui_111_material_ui_140_pub_roll',
+      category: 'dependency',
+      summary:
+          'Rolls the Flutter repository workspace to cupertino_ui 1.1.1 and '
+          'material_ui 1.4.0. The 3.50.0 tag resolves cupertino_ui 1.1.1 and '
+          'material_ui 1.5.0.',
+      source: _minor350,
+      section: 'Other changes (193138)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_web_triage_notes_reference',
+      category: 'unverified_issue',
+      summary:
+          'Links the Flutter Web issue triage guide to supplementary notes on '
+          'routing, prioritization and labeling.',
+      source: _minor350,
+      section: 'Other changes (192494)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_linux_flavors_test_ci_promotion',
+      category: 'unverified_issue',
+      summary:
+          'Promotes the Linux flavors Devicelab test with Xvfb from bringup to '
+          'regular post-submit CI.',
+      source: _minor350,
+      section: 'Other changes (193153)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_engine_fragment_and_canvas_test_expectations',
+      category: 'unverified_issue',
+      summary:
+          'Awaits asynchronous fragment shader assertions and extends the canvas '
+          'toImage versus toImageSync content test’s existing Linux exclusion to '
+          'Impeller Vulkan.',
+      source: _minor350,
+      section: 'Other changes (193030)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_impeller_gles_arm_texture_buffer_upload_rebind',
+      category: 'compatibility_fix',
+      summary:
+          'Impeller unbinds and rebinds the destination texture before buffer '
+          'uploads on affected native OpenGLES Mali-G and Immortalis-G drivers, '
+          'including devices whose driver release cannot be parsed.',
+      source: _minor350,
+      section: 'Other changes (192158)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_impeller_vulkan_generated_mipmap_workaround_scope',
+      category: 'compatibility_fix',
+      summary:
+          'On affected Vulkan drivers, Impeller restricts sampled textures with '
+          'generated mipmaps to a base-level view. Textures with app-uploaded mip '
+          'levels keep their requested filtering.',
+      source: _minor350,
+      section: 'Other changes (190186)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_impeller_rounded_clip_backdrop_square_corner_revert',
+      category: 'unverified_issue',
+      summary:
+          'Reverts the rounded-clip and depth-budget patch from PR 191096 over a '
+          'test-order dependency. The 3.50.0 tag restores the earlier clip replay '
+          'and depth behavior.',
+      source: _minor350,
+      section: 'Other changes (193189)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_platform_and_plugin_test_ownership_reassignment',
+      category: 'unverified_issue',
+      summary:
+          'Reassigns Flutter repository test ownership for platform, plugin and '
+          'Devicelab jobs previously assigned to stuartmorgan-g.',
+      source: _minor350,
+      section: 'Other changes (192904)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_web_macrobenchmark_server_port_entrypoint',
+      category: 'unverified_issue',
+      summary:
+          'Uses one Web macrobenchmark entry point and passes the local server port '
+          'to the DDC run with BENCHMARK_SERVER_PORT.',
+      source: _minor350,
+      section: 'Other changes (192765)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_impeller_raster_snapshot_base_mip_only',
+      category: 'compatibility_fix',
+      summary:
+          'Impeller raster snapshots allocate only the base texture mip level, '
+          'matching the snapshot data that gets propagated.',
+      source: _minor350,
+      section: 'Other changes (192074)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_ios_compile_benchmark_ci_promotion',
+      category: 'unverified_issue',
+      summary:
+          'Promotes four Flutter Devicelab compile benchmarks from bringup to '
+          'regular post-submit runs, covering basic Material, Gallery, hello world '
+          'and Imitation Game.',
+      source: _minor350,
+      section: 'Other changes (193249)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_devicelab_test_bringup_documentation',
+      category: 'unverified_issue',
+      summary:
+          'Corrects the DeviceLab test-flakiness guide to say that promoting a '
+          'test from staging removes bringup: true or sets it to false.',
+      source: _minor350,
+      section: 'Other changes (192983)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_flutter_gpu_2d_texture_array_api',
+      category: 'optional_modernization',
+      summary:
+          'Flutter GPU adds TextureType.texture2DArray and layerCount on '
+          'GpuContext.createTexture. Texture.overwrite and '
+          'ColorAttachment.slice address individual layers. '
+          'GpuContext.doesSupportTextureArrays reports availability and returns '
+          'false on OpenGLES because user shader bundles lack an OpenGL ES 3.0 '
+          'variant.',
+      source: _minor350,
+      section: 'Other changes (190036)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_impeller_grouped_backdrop_content_depth_reservation',
+      category: 'compatibility_fix',
+      summary:
+          'Impeller reserves depth for draws inside grouped backdrop layers '
+          'that reuse a shared filtered snapshot. This prevents a debug-engine '
+          'assertion when those layers draw their own content.',
+      source: _minor350,
+      section: 'Other changes (193176)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_android_unstable_emulator_api_37',
+      category: 'unverified_issue',
+      summary:
+          'Updates the repository’s unstable Linux Android emulator pool to the '
+          'API 37 x64 Google APIs image with 16 KB pages for staging test '
+          'coverage.',
+      source: _minor350,
+      section: 'Other changes (193240)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_engine_git_hooks_worktree_path',
+      category: 'toolchain',
+      summary:
+          'The engine Git hooks setup uses a repository-relative core.hooksPath '
+          'and configures that setting per linked worktree, keeping hooks tied '
+          'to the checkout where setup ran.',
+      source: _minor350,
+      section: 'Other changes (193170)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_web_tests_dynamic_ci_subshards',
+      category: 'unverified_issue',
+      summary:
+          'Derives CanvasKit and Skwasm test subshard counts from the '
+          'index_total values in repository CI. The final subshard also runs '
+          'the flutter_web_plugins and Flutter Driver Web extension tests.',
+      source: _minor350,
+      section: 'Other changes (191003)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_android_add_to_app_test_agp_931',
+      category: 'unverified_issue',
+      summary:
+          'Updates Flutter’s Android add-to-app test apps and fixtures for '
+          'Android 17 coverage using AGP 9.3.1, Kotlin Gradle plugin 2.4.20 and '
+          'Gradle 9.5.0.',
+      source: _minor350,
+      section: 'Other changes (193264)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_macos_triage_excludes_ios_prs',
+      category: 'unverified_issue',
+      summary:
+          'Excludes pull requests labeled team-ios from the macOS framework '
+          'pull request triage link to remove duplicate entries.',
+      source: _minor350,
+      section: 'Other changes (193315)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_impeller_uber_sdf_storage_buffer_gradients',
+      category: 'compatibility_fix',
+      summary:
+          'UberSDF uses shader storage buffers for supported gradients when the '
+          'Impeller backend supports them. The tagged OpenGLES backend '
+          'continues to use texture-backed gradients.',
+      source: _minor350,
+      section: 'Other changes (192962)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_impeller_advanced_blend_backdrop_feedback_loop',
+      category: 'compatibility_fix',
+      summary:
+          'Impeller skips restoring the backdrop when it is already in the '
+          'active color attachment. This avoids a texture read/write feedback '
+          'loop during advanced blends when offscreen MSAA and framebuffer '
+          'fetch are unavailable, including on some ANGLE Direct3D 11 devices.',
+      source: _minor350,
+      section: 'Other changes (193306)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_web_benchmark_scene_build_and_render_timings',
+      category: 'unverified_issue',
+      summary:
+          'Measures SceneBuilder.build() separately from the awaited render '
+          'call in the repository web benchmark, so rendering time no longer '
+          'affects the sceneBuildDuration metric.',
+      source: _minor350,
+      section: 'Other changes (193260)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_material_ui_150_pub_roll',
+      category: 'dependency',
+      summary:
+          'Updates the Flutter repository workspace’s material_ui constraint to '
+          '^1.5.0 and its lockfile to 1.5.0. The tag retains that resolution.',
+      source: _minor350,
+      section: 'Other changes (193460)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_stable_3474_3475_changelog_sync',
+      category: 'unverified_issue',
+      summary:
+          'Copies the Flutter 3.47.4 and 3.47.5 hotfix entries from stable into '
+          'the repository changelog.',
+      source: _minor350,
+      section: 'Other changes (193020)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_android_intent_security_test_ci_promotion',
+      category: 'unverified_issue',
+      summary:
+          'Promotes the android_intent_security_test DeviceLab target out of '
+          'bringup in the Linux Android emulator pool.',
+      source: _minor350,
+      section: 'Other changes (193469)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_macos_ci_15_and_26_hosts',
+      category: 'unverified_issue',
+      summary:
+          'Allows macOS 15.7 and 26.6 hosts for many Flutter framework and '
+          'engine CI targets. The 3.50.0 tag still permits both for several '
+          'builders and pins some test shards, including the Safari engine '
+          'suites, to macOS 26.6.',
+      source: _minor350,
+      section: 'Other changes (193317)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_engine_animated_image_alpha_after_opaque_frame',
+      category: 'compatibility_fix',
+      summary:
+          'The native image decoder checks later frames for transparency when '
+          'the first frame is opaque and chooses premultiplied alpha if needed. '
+          'This fixes frame decode failures in affected animated GIF and WebP '
+          'images.',
+      source: _minor350,
+      section: 'Other changes (193113)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_engine_shell_first_frame_callback_test_names',
+      category: 'unverified_issue',
+      summary:
+          'Renames engine shell tests to match AddFirstFrameCallback, including '
+          'the test that verifies the callback is deferred when no frame is '
+          'rendered.',
+      source: _minor350,
+      section: 'Other changes (193418)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_engine_unawaited_futures_lint_cleanup',
+      category: 'unverified_issue',
+      summary:
+          'Resolves unawaited_futures findings in engine test fixtures and '
+          'repository tools by awaiting completion where needed and marking '
+          'intentionally unawaited work.',
+      source: _minor350,
+      section: 'Other changes (193508)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_firebase_test_lab_android_17_device',
+      category: 'unverified_issue',
+      summary:
+          'Adds physical device model cubs running Android 17 API 37 to the '
+          'repository’s Firebase Test Lab release smoke-test matrix.',
+      source: _minor350,
+      section: 'Other changes (193251)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_devtools_customer_testing_revision_roll',
+      category: 'dependency',
+      summary:
+          'Updates the Flutter customer-test checkout to 51bbf1a5e9d4 for a '
+          'DevTools test update. The Flutter 3.50.0 tag uses the later '
+          'customer-test pin 6fd13ac5a4e3.',
+      source: _minor350,
+      section: 'Other changes (193511)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_webview_flutter_wkwebview_3262_pub_roll',
+      category: 'dependency',
+      summary:
+          'Updates the Flutter repository workspace’s webview_flutter_wkwebview '
+          'dependency and lockfile from 3.26.1 to 3.26.2. The tag retains '
+          '3.26.2.',
+      source: _minor350,
+      section: 'Other changes (193522)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_engine_gclient_unused_download_jdk_variable',
+      category: 'unverified_issue',
+      summary:
+          'Removes the unused download_jdk gclient variable and its builder '
+          'settings. The tagged engine dependency rules fetch OpenJDK 25.0.2 '
+          'for hosts other than Linux arm64.',
+      source: _minor350,
+      section: 'Other changes (188571)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_dart_sdk_bump_release_alignment',
+      category: 'unverified_issue',
+      summary:
+          'Updates the repository Dart SDK bump guide and recurring task to '
+          'coordinate large changes such as reformatting or lint migrations '
+          'with the release team and its release branches.',
+      source: _minor350,
+      section: 'Other changes (193131)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_android_module_aar_legacy_agp_java17_test',
+      category: 'unverified_issue',
+      summary:
+          'Splits the repository’s legacy module AAR host-app test using Gradle '
+          '8.4 and AGP 8.2.1 into a CI target pinned to Java 17. The modern '
+          'test uses Gradle 9.5.0 and AGP 9.3.1 on the default CI JDK.',
+      source: _minor350,
+      section: 'Other changes (193467)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_vulkan_embedder_test_context_extensions',
+      category: 'unverified_issue',
+      summary:
+          'The Vulkan embedder test fixture enables and reports supported '
+          'surface, window-system and swapchain extensions so Impeller can '
+          'initialize for offscreen tests. It also initializes '
+          'FlutterVulkanImage.struct_size for the test backing store.',
+      source: _minor350,
+      section: 'Other changes (193002)',
+    ),
+    SdkGuidanceFinding(
       id: 'flutter_3500_soft_hyphen_rendering',
       category: 'required_compatibility',
       summary:
@@ -9846,6 +10333,99 @@ const flutterMinorLineReviews = <String, SdkSourceLineReview>{
       'flutter_3500_other_engine_freetype_2_14_2': [1117],
       'flutter_3500_other_repository_shared_darwin_plugin_test_deduplication': [
         1118,
+      ],
+      'flutter_3500_other_impeller_circle_and_uber_sdf_draw_callback_allocations':
+          [1119],
+      'flutter_3500_other_repository_android_engine_hcpp_vulkan_ci_promotion': [
+        1120,
+      ],
+      'flutter_3500_other_repository_first_party_package_issue_picker_update': [
+        1121,
+      ],
+      'flutter_3500_other_repository_material_3_expressive_component_migration_checklist':
+          [1122],
+      'flutter_3500_other_repository_dart_sdk_constraint_bump_workflow': [1123],
+      'flutter_3500_other_repository_linux_ffi_readme_link': [1124],
+      'flutter_3500_other_engine_vendored_cli_util_dependency_override': [1125],
+      'flutter_3500_other_engine_tool_dotted_gn_target_labels': [1126],
+      'flutter_3500_other_repository_mac_unopt_x64_ios_simulator_subbuild_removal':
+          [1127],
+      'flutter_3500_other_repository_first_party_android_plugin_kotlin_guidance':
+          [1128],
+      'flutter_3500_other_repository_analyzer_plugin_standard_dart_test_runner':
+          [1129],
+      'flutter_3500_other_repository_impeller_display_list_text_benchmark_dispatch':
+          [1130],
+      'flutter_3500_other_repository_stable_3448_3449_changelog_sync': [1131],
+      'flutter_3500_other_repository_linux_flavors_test_xvfb': [1132],
+      'flutter_3500_other_repository_cupertino_ui_111_material_ui_140_pub_roll':
+          [1133],
+      'flutter_3500_other_repository_web_triage_notes_reference': [1134],
+      'flutter_3500_other_repository_linux_flavors_test_ci_promotion': [1135],
+      'flutter_3500_other_repository_engine_fragment_and_canvas_test_expectations':
+          [1136],
+      'flutter_3500_other_impeller_gles_arm_texture_buffer_upload_rebind': [
+        1137,
+      ],
+      'flutter_3500_other_impeller_vulkan_generated_mipmap_workaround_scope': [
+        1138,
+      ],
+      'flutter_3500_other_impeller_rounded_clip_backdrop_square_corner_revert':
+          [1139],
+      'flutter_3500_other_repository_platform_and_plugin_test_ownership_reassignment':
+          [1140],
+      'flutter_3500_other_repository_web_macrobenchmark_server_port_entrypoint':
+          [1141],
+      'flutter_3500_other_impeller_raster_snapshot_base_mip_only': [1142],
+      'flutter_3500_other_repository_ios_compile_benchmark_ci_promotion': [
+        1143,
+      ],
+      'flutter_3500_other_repository_devicelab_test_bringup_documentation': [
+        1144,
+      ],
+      'flutter_3500_other_flutter_gpu_2d_texture_array_api': [1145],
+      'flutter_3500_other_impeller_grouped_backdrop_content_depth_reservation':
+          [1146],
+      'flutter_3500_other_repository_android_unstable_emulator_api_37': [1147],
+      'flutter_3500_other_engine_git_hooks_worktree_path': [1148],
+      'flutter_3500_other_repository_web_tests_dynamic_ci_subshards': [1149],
+      'flutter_3500_other_repository_android_add_to_app_test_agp_931': [1150],
+      'flutter_3500_other_repository_macos_triage_excludes_ios_prs': [1151],
+      'flutter_3500_other_impeller_uber_sdf_storage_buffer_gradients': [1152],
+      'flutter_3500_other_impeller_advanced_blend_backdrop_feedback_loop': [
+        1153,
+      ],
+      'flutter_3500_other_repository_web_benchmark_scene_build_and_render_timings':
+          [1154],
+      'flutter_3500_other_repository_material_ui_150_pub_roll': [1155],
+      'flutter_3500_other_repository_stable_3474_3475_changelog_sync': [1156],
+      'flutter_3500_other_repository_android_intent_security_test_ci_promotion':
+          [1157],
+      'flutter_3500_other_repository_macos_ci_15_and_26_hosts': [1158],
+      'flutter_3500_other_engine_animated_image_alpha_after_opaque_frame': [
+        1159,
+      ],
+      'flutter_3500_other_repository_engine_shell_first_frame_callback_test_names':
+          [1160],
+      'flutter_3500_other_repository_engine_unawaited_futures_lint_cleanup': [
+        1161,
+      ],
+      'flutter_3500_other_repository_firebase_test_lab_android_17_device': [
+        1162,
+      ],
+      'flutter_3500_other_repository_devtools_customer_testing_revision_roll': [
+        1163,
+      ],
+      'flutter_3500_other_repository_webview_flutter_wkwebview_3262_pub_roll': [
+        1164,
+      ],
+      'flutter_3500_other_repository_engine_gclient_unused_download_jdk_variable':
+          [1165],
+      'flutter_3500_other_repository_dart_sdk_bump_release_alignment': [1166],
+      'flutter_3500_other_repository_android_module_aar_legacy_agp_java17_test':
+          [1167],
+      'flutter_3500_other_repository_vulkan_embedder_test_context_extensions': [
+        1168,
       ],
       'flutter_3500_soft_hyphen_rendering': [302],
       'flutter_3500_web_safe_area': [209],
