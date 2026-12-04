@@ -6563,6 +6563,467 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
       section: 'Other changes (189869)',
     ),
     SdkGuidanceFinding(
+      id: 'flutter_3500_other_macos_dart_snapshot_signing',
+      category: 'toolchain',
+      summary:
+          'Includes dart_runtime_service_vm_aot.dart.snapshot in macOS '
+          'SDK archive signing and verification. The signing list places '
+          'this snapshot among files signed without entitlements.',
+      source: _minor350,
+      section: 'Other changes (189981)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_mac_impeller_worker_revert',
+      category: 'unverified_issue',
+      summary:
+          'Flutter repository CI temporarily reduced parallel Impeller '
+          'test workers on M1 Mac minis to address OpenGL ES SDF test '
+          'flakes. The reduction was reverted after the affected tests '
+          'were disabled.',
+      source: _minor350,
+      section: 'Other changes (189813, 190560)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_accessibility_assessments_uiscene',
+      category: 'unverified_issue',
+      summary:
+          'Migrated the repository accessibility assessment fixture to '
+          'UIScene and moved its plugin registration to the implicit '
+          'Flutter engine callback.',
+      source: _minor350,
+      section: 'Other changes (189960)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_commit_message_code_formatting',
+      category: 'unverified_issue',
+      summary:
+          'Updates Flutter ecosystem contributor guidance to enclose code '
+          'references in commit messages in backticks.',
+      source: _minor350,
+      section: 'Other changes (189922)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_localization_workflow_label_quoting',
+      category: 'unverified_issue',
+      summary:
+          'Quoted the scheduled localization workflow label list so YAML '
+          'would parse it as a single environment string.',
+      source: _minor350,
+      section: 'Other changes (190002)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_mac_binary_verification_workflow',
+      category: 'unverified_issue',
+      summary:
+          'Adds a Flutter repository workflow for macOS binary verification '
+          'before signing, with a runner-local Pub cache. It waits for the '
+          'Linux host engine stamp and macOS and iOS build artifacts so '
+          'verification does not race their availability.',
+      source: _minor350,
+      section: 'Other changes (190010, 190078, 190239, 190295)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_impeller_2d_texture_arrays',
+      category: 'optional_modernization',
+      summary:
+          'Impeller adds a layered kTexture2DArray texture type with an '
+          'explicit layer count on Metal and Vulkan. The OpenGL ES backend '
+          'supports it when the context exposes the required 3D texture '
+          'entry points.',
+      source: _minor350,
+      section: 'Other changes (188778)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_android_smoke_golden_output',
+      category: 'unverified_issue',
+      summary:
+          'Flutter repository Android hardware smoke tests set Skia Gold '
+          'to download baselines directly to the test asset directory used '
+          'for the instrumentation APK.',
+      source: _minor350,
+      section: 'Other changes (189948)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_engine_abseil_dependency_roll',
+      category: 'dependency',
+      summary:
+          'Rolls the engine Abseil dependency to ff6e8ce3e932. The Flutter '
+          '3.50.0 tag retains this revision.',
+      source: _minor350,
+      section: 'Other changes (189998)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_uiscene_test_generated_subdirectory',
+      category: 'unverified_issue',
+      summary:
+          'The iOS UIScene integration test was changed to create and '
+          'clean up its generated project in a dedicated subdirectory '
+          'within the caller-provided destination.',
+      source: _minor350,
+      section: 'Other changes (186436)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_github_labeler_v7',
+      category: 'dependency',
+      summary:
+          'Updates the Flutter repository pull request labeling workflow '
+          'from actions/labeler 6.2.0 to 7.0.0.',
+      source: _minor350,
+      section: 'Other changes (190099)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_wimp_uniform_buffer_range',
+      category: 'compatibility_fix',
+      summary:
+          'Impeller binds a uniform buffer range at least as large as the '
+          'shader block size reported by OpenGL ES, and rejects ranges '
+          'that exceed the allocation. This fixes undersized bindings on '
+          'the opt-in Wimp WebGL 2 path observed in Firefox.',
+      source: _minor350,
+      section: 'Other changes (189958)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_authors_ishaq_hassan',
+      category: 'unverified_issue',
+      summary: 'Adds Ishaq Hassan to the Flutter repository AUTHORS file.',
+      source: _minor350,
+      section: 'Other changes (190064)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_engine_clang_tidy_malformed_output',
+      category: 'toolchain',
+      summary:
+          'The engine clang-tidy runner decodes malformed UTF-8 in '
+          'subprocess output with replacement characters so decoding can '
+          'continue.',
+      source: _minor350,
+      section: 'Other changes (190012)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_engine_dart_roll_analysis_excludes',
+      category: 'dependency',
+      summary:
+          'Rolls Dart to 49c637261348 during development and splits shared '
+          'repository analyzer options from the root excludes to adapt '
+          'to updated exclude handling. The 3.50.0 tag pins Dart revision '
+          'fa8c1270c374.',
+      source: _minor350,
+      section: 'Other changes (190158)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_dev_gradle_binary_distributions',
+      category: 'dependency',
+      summary:
+          'Switches Gradle wrappers for Flutter repository dev apps, '
+          'benchmarks and integration tests to binary-only distributions.',
+      source: _minor350,
+      section: 'Other changes (190226)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_example_library_import_checks',
+      category: 'unverified_issue',
+      summary:
+          'Adds a Flutter repository check for Material and Cupertino '
+          'cross-imports under examples and shares import-checking '
+          'logic with the framework test checker.',
+      source: _minor350,
+      section: 'Other changes (187662)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_impeller_tiled_texture_null_handling',
+      category: 'compatibility_fix',
+      summary:
+          'Impeller treats tiled content with no texture as nonopaque '
+          'and skips snapshot generation, avoiding null dereferences.',
+      source: _minor350,
+      section: 'Other changes (189796)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_flutter_gpu_cached_binding_indices',
+      category: 'compatibility_fix',
+      summary:
+          'Flutter GPU caches shader reflection indices for uniform '
+          'and texture bindings to avoid repeated native name lookups. '
+          'Shader library hot reload invalidates cached indices so slots '
+          'can resolve against the updated reflection data.',
+      source: _minor350,
+      section: 'Other changes (189820)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_macos_read_only_accessibility_text_role',
+      category: 'compatibility_fix',
+      summary:
+          'The macOS embedder exposes read-only and disabled text fields '
+          'as static text in the accessibility tree. Only editable fields '
+          'use the specialized text field accessibility element.',
+      source: _minor350,
+      section: 'Other changes (190330)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_engine_serial_gc_flag_removal',
+      category: 'required_compatibility',
+      summary:
+          'Removes the experimental --enable-serial-gc engine switch and '
+          'the Dart VM argument overrides it selected.',
+      source: _minor350,
+      section: 'Other changes (190310)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_impeller_vulkan_swapchain_resize_image_acquisition',
+      category: 'compatibility_fix',
+      summary:
+          'Impeller checks Vulkan swapchain dimensions before acquiring '
+          'the next image. When the size changes, it rebuilds the swapchain '
+          'without acquiring an old image that would go unpresented and '
+          'could leak resources.',
+      source: _minor350,
+      section: 'Other changes (190116)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_impeller_pipeline_compile_queue_insertion_order',
+      category: 'compatibility_fix',
+      summary:
+          'Impeller schedules queued background shader pipeline compilation in '
+          'insertion order, prioritizing common pipelines queued first. The '
+          'tagged OpenGLES and Vulkan backend queues retain that order after a '
+          'later refactor.',
+      source: _minor350,
+      section: 'Other changes (190262)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_swiftshader_mirror_llvm16_roll',
+      category: 'dependency',
+      summary:
+          'Switches the engine SwiftShader dependency to the Flutter mirror '
+          'with LLVM 16 build patches. The tag pins the mirror at 1be9f83618f8.',
+      source: _minor350,
+      section: 'Other changes (181225)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_impeller_windows_uber_sdf_antialiasing',
+      category: 'compatibility_fix',
+      summary:
+          'Restructures shape and stroke shader control flow around derivative '
+          'calculations to fix Impeller UberSDF antialiasing on Windows.',
+      source: _minor350,
+      section: 'Other changes (190260)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_primitive_shape_rendering_golden_test',
+      category: 'unverified_issue',
+      summary:
+          'Adds integration screenshot coverage for primitive shape rendering '
+          'and a Windows CI task. The tag retains the coverage under '
+          'engine_integration_golden_test.',
+      source: _minor350,
+      section: 'Other changes (190368)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_flutter_gpu_pipeline_validation_and_draw_memoization',
+      category: 'compatibility_fix',
+      summary:
+          'Flutter GPU rejects mismatched vertex and fragment shader stages '
+          'with Dart exceptions. Failed pipeline lookups or builds also surface '
+          'as Dart draw exceptions, and consecutive draws reuse the pipeline '
+          'while its state stays stable.',
+      source: _minor350,
+      section: 'Other changes (189899)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_impeller_metal_optimized_out_resource_bindings',
+      category: 'compatibility_fix',
+      summary:
+          'Flutter GPU skips Metal uniform and sampler bindings removed by '
+          'shader optimization. The Metal bind cache also ignores the '
+          'optimized-out binding index, preventing invalid encoder calls.',
+      source: _minor350,
+      section: 'Other changes (190040)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_macos_lifecycle_resume_after_occlusion',
+      category: 'compatibility_fix',
+      summary:
+          'When the macOS app becomes active, the engine checks for a visible '
+          'window and resumes Flutter even if a visibility notification was '
+          'missed after occlusion. This restores frame updates on return to the '
+          'app.',
+      source: _minor350,
+      section: 'Other changes (188772)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_webassembly_issue_form',
+      category: 'unverified_issue',
+      summary:
+          'Adds a WebAssembly issue form to the Flutter repository with '
+          'browser, compile log and dependency blocker fields, plus automatic '
+          'Web and Wasm labels.',
+      source: _minor350,
+      section: 'Other changes (190471)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_engine_accessibility_disabled_and_readonly_restrictions',
+      category: 'compatibility_fix',
+      summary:
+          'The shared engine accessibility bridge sets platform node '
+          'restrictions to disabled when semantics explicitly report disabled, '
+          'or read-only when semantics report read-only. macOS regression '
+          'coverage checks that a disabled text field is exposed as static '
+          'text.',
+      source: _minor350,
+      section: 'Other changes (190353)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_dart_sdk_download_host_arch_override',
+      category: 'toolchain',
+      summary:
+          'The shell and PowerShell Dart SDK update scripts honor '
+          'FLUTTER_HOST_ARCH to download the selected host architecture. This '
+          'supports cross-packaging SDK archives, such as x64 artifacts on '
+          'arm64 macOS.',
+      source: _minor350,
+      section: 'Other changes (190421)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_ios_embedder_test_runtime_selection',
+      category: 'unverified_issue',
+      summary:
+          'The Objective-C engine test runner accepts --ios-runtime to select '
+          'an installed simulator runtime and supplies the created device ID to '
+          'xcodebuild. With the option omitted, the runner uses the default '
+          'runtime selection.',
+      source: _minor350,
+      section: 'Other changes (190414)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_primitive_shape_windows_test_project',
+      category: 'unverified_issue',
+      summary:
+          'Adds a Windows desktop project to the primitive shape golden test so '
+          'the Windows CI task can launch it.',
+      source: _minor350,
+      section: 'Other changes (190464)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_display_list_path_rendering_benchmarks',
+      category: 'unverified_issue',
+      summary:
+          'Adds display-list benchmarks for paths built from lines, quadratic '
+          'curves, conics and cubic curves.',
+      source: _minor350,
+      section: 'Other changes (188654)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_impeller_opengles_golden_test_coverage',
+      category: 'unverified_issue',
+      summary:
+          'Filters OpenGLES and OpenGLESSDF cases out of the Impeller unit-test '
+          'runner. Impeller golden tests cover those configurations.',
+      source: _minor350,
+      section: 'Other changes (190469)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_impeller_vulkan_texture_compression_features',
+      category: 'compatibility_fix',
+      summary:
+          'Impeller requests ETC2, ASTC LDR and BC texture compression when '
+          'creating a Vulkan device that reports support, so its enabled-device '
+          'capabilities report the supported formats.',
+      source: _minor350,
+      section: 'Other changes (189303)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_android_smoke_test_graphics_retries',
+      category: 'unverified_issue',
+      summary:
+          'Android hardware smoke tests retry blank platform-view captures. The '
+          'host driver runner checks logcat and restarts a failed run when it '
+          'detects a transient EGL initialization warning.',
+      source: _minor350,
+      section: 'Other changes (190110)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_engine_apple_swift_thread_sanitizer',
+      category: 'toolchain',
+      summary:
+          'Adds ThreadSanitizer instrumentation for Swift in iOS and macOS '
+          'engine builds. The tagged compiler configuration applies '
+          'UndefinedBehaviorSanitizer flags to C, C++ and Objective-C '
+          'compilation.',
+      source: _minor350,
+      section: 'Other changes (190497)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_shell_unit_test_dart_ffi',
+      category: 'unverified_issue',
+      summary:
+          'Ports engine shell unit-test native callbacks from '
+          'Dart_NativeArguments to Dart FFI signatures and adds a test macro '
+          'for registering native lambdas.',
+      source: _minor350,
+      section: 'Other changes (190473)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_embedder_frozen_struct_abi_documentation',
+      category: 'unverified_issue',
+      summary:
+          'Documents C embedder API structs whose ABI layouts are covered by '
+          'the EmbedderFrozen test, including structs used by semantics and '
+          'compositor APIs. The header tells contributors to use new versioned '
+          'structs for extensions.',
+      source: _minor350,
+      section: 'Other changes (186842)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_engine_vsync_callback_reset',
+      category: 'compatibility_fix',
+      summary:
+          'The engine clears its pending primary vsync callback when '
+          'dispatching it so a subsequent request can register a new one. The '
+          'shell test now schedules primary and secondary work within the same '
+          'vsync interval.',
+      source: _minor350,
+      section: 'Other changes (190490)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_dart_engine_dependency_roll_bb17f25',
+      category: 'dependency',
+      summary:
+          'Updates the engine DEPS Dart pin to bb17f25f176f and updates its '
+          'transitive BoringSSL pin at this point in release history. The '
+          '3.50.0 tag pins Dart at fa8c1270c374.',
+      source: _minor350,
+      section: 'Other changes (190600)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_engine_unused_gpu_surface_noop_cleanup',
+      category: 'unverified_issue',
+      summary:
+          'Deletes the unused GPUSurfaceNoop class after removal of its only '
+          'caller, the iOS IOSSurfaceNoop software-renderer fallback.',
+      source: _minor350,
+      section: 'Other changes (190610)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_linux_arm64_desktop_engine_fontconfig',
+      category: 'compatibility_fix',
+      summary:
+          'ARM64 Linux GTK desktop engine builds use Fontconfig for fallback '
+          'system fonts, fixing missing glyphs in CJK and other non-ASCII text. '
+          'Embedded ARM64 builds use a separate configuration.',
+      source: _minor350,
+      section: 'Other changes (180235)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_windows_tool_test_gradle_distribution_cache',
+      category: 'unverified_issue',
+      summary:
+          'Adds a Gradle distribution cache dependency to the Windows '
+          'tool_tests_commands_2_2 CI shard. The tag includes the cache for '
+          'that shard after a revert and reland.',
+      source: _minor350,
+      section: 'Other changes (190474)',
+    ),
+    SdkGuidanceFinding(
       id: 'flutter_3500_soft_hyphen_rendering',
       category: 'required_compatibility',
       summary:
@@ -7658,6 +8119,82 @@ const flutterMinorLineReviews = <String, SdkSourceLineReview>{
       'flutter_3500_other_impeller_sdf_round_rect_geometry_and_color': [916],
       'flutter_3500_other_engine_apple_embedder_sourcekit_lsp': [917],
       'flutter_3500_other_repository_engine_release_diff_skill': [918],
+      'flutter_3500_other_macos_dart_snapshot_signing': [919],
+      'flutter_3500_other_repository_mac_impeller_worker_revert': [920, 967],
+      'flutter_3500_other_repository_accessibility_assessments_uiscene': [921],
+      'flutter_3500_other_repository_commit_message_code_formatting': [922],
+      'flutter_3500_other_repository_localization_workflow_label_quoting': [
+        923,
+      ],
+      'flutter_3500_other_repository_mac_binary_verification_workflow': [
+        924,
+        929,
+        936,
+        938,
+      ],
+      'flutter_3500_other_impeller_2d_texture_arrays': [925],
+      'flutter_3500_other_repository_android_smoke_golden_output': [926],
+      'flutter_3500_other_engine_abseil_dependency_roll': [927],
+      'flutter_3500_other_repository_uiscene_test_generated_subdirectory': [
+        928,
+      ],
+      'flutter_3500_other_repository_github_labeler_v7': [930],
+      'flutter_3500_other_wimp_uniform_buffer_range': [931],
+      'flutter_3500_other_repository_authors_ishaq_hassan': [932],
+      'flutter_3500_other_engine_clang_tidy_malformed_output': [933],
+      'flutter_3500_other_engine_dart_roll_analysis_excludes': [934],
+      'flutter_3500_other_repository_dev_gradle_binary_distributions': [935],
+      'flutter_3500_other_repository_example_library_import_checks': [937],
+      'flutter_3500_other_impeller_tiled_texture_null_handling': [939],
+      'flutter_3500_other_flutter_gpu_cached_binding_indices': [940],
+      'flutter_3500_other_macos_read_only_accessibility_text_role': [941],
+      'flutter_3500_other_engine_serial_gc_flag_removal': [942],
+      'flutter_3500_other_impeller_vulkan_swapchain_resize_image_acquisition': [
+        943,
+      ],
+      'flutter_3500_other_impeller_pipeline_compile_queue_insertion_order': [
+        944,
+      ],
+      'flutter_3500_other_swiftshader_mirror_llvm16_roll': [945],
+      'flutter_3500_other_impeller_windows_uber_sdf_antialiasing': [946],
+      'flutter_3500_other_repository_primitive_shape_rendering_golden_test': [
+        947,
+      ],
+      'flutter_3500_other_flutter_gpu_pipeline_validation_and_draw_memoization':
+          [948],
+      'flutter_3500_other_impeller_metal_optimized_out_resource_bindings': [
+        949,
+      ],
+      'flutter_3500_other_macos_lifecycle_resume_after_occlusion': [950],
+      'flutter_3500_other_repository_webassembly_issue_form': [951],
+      'flutter_3500_other_engine_accessibility_disabled_and_readonly_restrictions':
+          [952],
+      'flutter_3500_other_dart_sdk_download_host_arch_override': [953],
+      'flutter_3500_other_repository_ios_embedder_test_runtime_selection': [
+        954,
+      ],
+      'flutter_3500_other_repository_primitive_shape_windows_test_project': [
+        955,
+      ],
+      'flutter_3500_other_repository_display_list_path_rendering_benchmarks': [
+        956,
+      ],
+      'flutter_3500_other_repository_impeller_opengles_golden_test_coverage': [
+        957,
+      ],
+      'flutter_3500_other_impeller_vulkan_texture_compression_features': [958],
+      'flutter_3500_other_repository_android_smoke_test_graphics_retries': [
+        959,
+      ],
+      'flutter_3500_other_engine_apple_swift_thread_sanitizer': [960],
+      'flutter_3500_other_repository_shell_unit_test_dart_ffi': [961],
+      'flutter_3500_other_embedder_frozen_struct_abi_documentation': [962],
+      'flutter_3500_other_engine_vsync_callback_reset': [963],
+      'flutter_3500_other_dart_engine_dependency_roll_bb17f25': [964],
+      'flutter_3500_other_engine_unused_gpu_surface_noop_cleanup': [965],
+      'flutter_3500_other_linux_arm64_desktop_engine_fontconfig': [966],
+      'flutter_3500_other_repository_windows_tool_test_gradle_distribution_cache':
+          [968],
       'flutter_3500_soft_hyphen_rendering': [302],
       'flutter_3500_web_safe_area': [209],
     },
