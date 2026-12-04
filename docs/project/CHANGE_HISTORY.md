@@ -221,3 +221,4 @@
 | T-009e54 | Accept an explicit manifest of reviewed public package intervals and independently associate each matching interval with the shared lockfile comparison. |
 | T-009e55 | Replay descending package transitions in explicit Flutter plans and verify observed baseline and candidate roles and intervening releases. |
 | T-009e56 | Bind reviewed collection 1.19.0 and 1.19.1 findings to exact verified archive digests and source coverage. |
+| T-009e57 | Reconcile the exact http 1.5.0–1.6.0 archive interval and preserve publisher-labeled multiline breaking evidence. |

@@ -6,6 +6,7 @@ import 'package:flutter_devkit/src/cli.dart';
 import 'package:flutter_devkit/src/project.dart';
 import 'package:flutter_devkit/src/pub_package_archive.dart';
 import 'package:flutter_devkit/src/pub_package_reviewed_guidance.dart';
+import 'package:flutter_devkit/src/sdk_changelog_sections.dart';
 import 'package:flutter_devkit/src/sdk_guidance_capture.dart';
 import 'package:flutter_devkit/src/sdk_release_guidance.dart';
 import 'package:test/test.dart';
@@ -165,9 +166,9 @@ void main() {
     }
   });
 
-  group('reviewed collection changelogs', () {
+  group('reviewed public package changelogs', () {
     const releases = {
-      '1.19.0': (
+      ('collection', '1.19.0'): (
         archiveDigest:
             'a1ace0a119f20aabc852d165077c036cd864315bd99b7eaa10a60100341941bf',
         changelogDigest:
@@ -187,7 +188,7 @@ void main() {
           ('toolchain', 16, 16),
         ],
       ),
-      '1.19.1': (
+      ('collection', '1.19.1'): (
         archiveDigest:
             '2f5709ae4d3d59dd8f7cd309b4e023046b57d8a6c82130785d2b0e5868084e76',
         changelogDigest:
@@ -196,55 +197,176 @@ void main() {
         structural: <int>[],
         findings: [('dependencies', 3, 3)],
       ),
+      ('http', '1.5.0'): (
+        archiveDigest:
+            'bb2ce4590bc2667c96f318d68cac1b5a7987ec819351d32b1c987239a815e007',
+        changelogDigest:
+            '1ef7071b7820a82cc55ca19d3e598926daa1855cfe0b531ad4c1561245a7827d',
+        lastLine: 6,
+        structural: <int>[],
+        findings: [
+          ('compatibility_fix', 3, 4),
+          ('optional_modernization', 5, 5),
+          ('optional_modernization', 6, 6),
+        ],
+      ),
     };
 
-    Map<String, Object?> exactSection(int lastLine) => {
+    Map<String, Object?> exactSection(
+      int lastLine, {
+      int firstUnclassifiedLine = 3,
+      List<Map<String, Object?>> explicitFindings = const [],
+    }) => {
       'status': 'section_found',
       'section_line': 1,
-      'explicit_findings': [],
-      'unclassified_lines_observed': lastLine - 2,
+      'explicit_findings': explicitFindings,
+      'unclassified_lines_observed': lastLine - firstUnclassifiedLine + 1,
       'unclassified_line_ranges': [
-        {'start': 3, 'end': lastLine},
+        {'start': firstUnclassifiedLine, 'end': lastLine},
       ],
     };
 
+    void expectCoverage(
+      Map<String, Object?>? report, {
+      required int publisherLines,
+      required List<(String, int, int)> coordinates,
+      List<int> structural = const [],
+      List<int> publisherClassifiedStarts = const [],
+    }) {
+      expect(report, isNotNull);
+      expect(report!['status'], 'complete');
+      expect(report['publisher_lines'], publisherLines);
+      expect(report['structural_lines'], structural);
+      expect(report['unclassified_lines_remaining'], 0);
+      final findings = (report['findings'] as List).cast<Map>();
+      expect(
+        findings.map(
+          (finding) =>
+              (finding['category'], finding['start_line'], finding['end_line']),
+        ),
+        coordinates,
+      );
+      expect(
+        findings.map((finding) => finding['summary']),
+        everyElement(isNotEmpty),
+      );
+      expect(
+        findings
+            .where((finding) => finding.containsKey('publisher_classified'))
+            .map(
+              (finding) =>
+                  (finding['start_line'], finding['publisher_classified']),
+            ),
+        publisherClassifiedStarts.map((line) => (line, true)),
+      );
+    }
+
     for (final entry in releases.entries) {
-      test('registers complete reviewed coverage for ${entry.key}', () {
+      final (package, version) = entry.key;
+      test('registers complete reviewed coverage for $package $version', () {
         final source = entry.value;
         final review = reviewedPubPackageChangelog(
-          package: 'collection',
-          version: entry.key,
+          package: package,
+          version: version,
           archiveDigest: source.archiveDigest,
           changelogDigest: source.changelogDigest,
         );
         expect(review, isNotNull);
-        final report = review!.report(exactSection(source.lastLine));
-        expect(report, isNotNull);
-        expect(report!['status'], 'complete');
-        expect(report['publisher_lines'], source.lastLine - 2);
-        expect(report['structural_lines'], source.structural);
-        expect(report['unclassified_lines_remaining'], 0);
-        final findings = (report['findings'] as List).cast<Map>();
-        expect(
-          findings.map(
-            (finding) => (
-              finding['category'],
-              finding['start_line'],
-              finding['end_line'],
-            ),
-          ),
-          source.findings,
-        );
-        expect(
-          findings.map((finding) => finding['summary']),
-          everyElement(isNotEmpty),
+        expectCoverage(
+          review!.report(exactSection(source.lastLine)),
+          publisherLines: source.lastLine - 2,
+          structural: source.structural,
+          coordinates: source.findings,
         );
       });
     }
 
+    group('http 1.6.0 publisher evidence', () {
+      const version = '1.6.0';
+      const changelog = '''## 1.6.0
+
+* **Breaking change**: A fixture compatibility label.
+  The first continuation line.
+  The second continuation line.
+* A fixture without an explicit label.
+  Its continuation line.
+* Another fixture line.
+* A final fixture line.
+''';
+      const publisherFinding = {
+        'line': 3,
+        'end_line': 5,
+        'category': 'required_compatibility',
+      };
+      ReviewedPubPackageChangelog?
+      reviewedHttp() => reviewedPubPackageChangelog(
+        package: 'http',
+        version: version,
+        archiveDigest:
+            '87721a4a50b19c7f1d49001e51409bddc46303966ce89a65af4f4e6004896412',
+        changelogDigest:
+            '9a6ba3bc202ce976bd6f5eee4a35a8c5a08d60817746103d5354eec17089a876',
+      );
+
+      test('retains publisher coordinates in reviewed coverage', () {
+        expect(pubPackageChangelogSection(changelog, version), {
+          'status': 'section_found',
+          'section_line': 1,
+          'explicit_findings': [
+            {'line': 3, 'category': 'required_compatibility'},
+          ],
+          'unclassified_lines_observed': 4,
+        });
+        final section = pubPackageChangelogSection(
+          changelog,
+          version,
+          includeUnclassifiedCoordinates: true,
+        );
+        expect(
+          section,
+          exactSection(
+            9,
+            firstUnclassifiedLine: 6,
+            explicitFindings: [publisherFinding],
+          ),
+        );
+        final review = reviewedHttp();
+        expect(review, isNotNull);
+        expectCoverage(
+          review!.report(section),
+          publisherLines: 7,
+          coordinates: [
+            ('required_compatibility', 3, 5),
+            ('compatibility_fix', 6, 7),
+            ('optional_modernization', 8, 8),
+            ('optional_modernization', 9, 9),
+          ],
+          publisherClassifiedStarts: [3],
+        );
+      });
+
+      test('withholds coverage after publisher label or coordinates drift', () {
+        final review = reviewedHttp()!;
+        for (final drift in [
+          {'category': 'compatibility_fix'},
+          {'line': 4},
+          {'end_line': 4},
+        ]) {
+          final section = exactSection(
+            9,
+            firstUnclassifiedLine: 6,
+            explicitFindings: [
+              {...publisherFinding, ...drift},
+            ],
+          );
+          expect(review.report(section), isNull, reason: '$drift');
+        }
+      });
+    });
+
     test('requires the exact package, version and both verified digests', () {
-      final source = releases['1.19.0']!;
-      final different = releases['1.19.1']!;
+      final source = releases[('collection', '1.19.0')]!;
+      final different = releases[('collection', '1.19.1')]!;
       for (final (package, version, archiveDigest, changelogDigest) in [
         (_package, '1.19.0', source.archiveDigest, source.changelogDigest),
         (
@@ -282,7 +404,7 @@ void main() {
     test(
       'withholds coverage after section heading or line evidence drifts',
       () {
-        final source = releases['1.19.0']!;
+        final source = releases[('collection', '1.19.0')]!;
         final review = reviewedPubPackageChangelog(
           package: 'collection',
           version: '1.19.0',

@@ -34,21 +34,42 @@ final class ReviewedPubPackageChangelog {
         case {
           'status': 'section_found',
           'section_line': final int heading,
-          'explicit_findings': [],
+          'explicit_findings': final List explicit,
           'unclassified_lines_observed': final int count,
-          'unclassified_line_ranges': final List ranges,
         }
         when heading == _headingLine &&
             !section.containsKey('unclassified_lines_omitted') &&
             section['findings_truncated'] != true &&
             section['scan_truncated'] != true) {
       final covered = {..._structuralLines};
+      var explicitIndex = 0;
+      var explicitLines = 0;
       for (final finding in _findings) {
+        if (finding.publisherClassified) {
+          if (explicitIndex >= explicit.length) return null;
+          if (explicit[explicitIndex++]
+              case {
+                'line': final int start,
+                'end_line': final int end,
+                'category': final String category,
+              }
+              when start == finding.startLine &&
+                  end == finding.endLine &&
+                  category == finding.category) {
+            explicitLines += end - start + 1;
+            continue;
+          }
+          return null;
+        }
         for (var line = finding.startLine; line <= finding.endLine; line++) {
           if (!covered.add(line)) return null;
         }
       }
-      if (covered.length != count) return null;
+      if (covered.length != count || explicitIndex != explicit.length) {
+        return null;
+      }
+      final ranges = section['unclassified_line_ranges'] ?? const [];
+      if (ranges is! List) return null;
       for (final range in ranges) {
         if (range case {'start': final int start, 'end': final int end}
             when start > heading && start <= end && end - start < count) {
@@ -62,7 +83,7 @@ final class ReviewedPubPackageChangelog {
       if (covered.isEmpty) {
         return {
           'status': 'complete',
-          'publisher_lines': count,
+          'publisher_lines': count + explicitLines,
           'structural_lines': _structuralLines,
           'unclassified_lines_remaining': 0,
           'findings': [
@@ -72,6 +93,7 @@ final class ReviewedPubPackageChangelog {
                 'summary': finding.summary,
                 'start_line': finding.startLine,
                 'end_line': finding.endLine,
+                if (finding.publisherClassified) 'publisher_classified': true,
               },
           ],
         };
@@ -87,12 +109,14 @@ final class _ReviewedNote {
     this.category,
     this.summary, {
     int? endLine,
+    this.publisherClassified = false,
   }) : endLine = endLine ?? startLine;
 
   final int startLine;
   final int endLine;
   final String category;
   final String summary;
+  final bool publisherClassified;
 }
 
 const _reviews = {
@@ -165,6 +189,63 @@ const _reviews = {
         3,
         'dependencies',
         'The package moves to the dart-lang/core monorepo.',
+      ),
+    ],
+  ),
+  ('http', '1.5.0'): ReviewedPubPackageChangelog._(
+    archiveDigest:
+        'bb2ce4590bc2667c96f318d68cac1b5a7987ec819351d32b1c987239a815e007',
+    changelogDigest:
+        '1ef7071b7820a82cc55ca19d3e598926daa1855cfe0b531ad4c1561245a7827d',
+    headingLine: 1,
+    findings: [
+      _ReviewedNote(
+        3,
+        'compatibility_fix',
+        'IOClient avoids canceling the underlying response stream after it completes.',
+        endLine: 4,
+      ),
+      _ReviewedNote(
+        5,
+        'optional_modernization',
+        'Adds support for aborting requests before completion in clients that support abortion.',
+      ),
+      _ReviewedNote(
+        6,
+        'optional_modernization',
+        'Clarifies that platform clients may exclude some request and response headers.',
+      ),
+    ],
+  ),
+  ('http', '1.6.0'): ReviewedPubPackageChangelog._(
+    archiveDigest:
+        '87721a4a50b19c7f1d49001e51409bddc46303966ce89a65af4f4e6004896412',
+    changelogDigest:
+        '9a6ba3bc202ce976bd6f5eee4a35a8c5a08d60817746103d5354eec17089a876',
+    headingLine: 1,
+    findings: [
+      _ReviewedNote(
+        3,
+        'required_compatibility',
+        'Request.body adds a missing charset only to text and XML Content-Type values. Explicit charset parameters are preserved.',
+        endLine: 5,
+        publisherClassified: true,
+      ),
+      _ReviewedNote(
+        6,
+        'compatibility_fix',
+        'Browser response body subscriptions can cancel while waiting for the next chunk.',
+        endLine: 7,
+      ),
+      _ReviewedNote(
+        8,
+        'optional_modernization',
+        'Exports MediaType from package:http_parser.',
+      ),
+      _ReviewedNote(
+        9,
+        'optional_modernization',
+        'Adds testing guidance for injectable clients and MockClient.',
       ),
     ],
   ),

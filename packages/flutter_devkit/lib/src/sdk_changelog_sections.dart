@@ -104,6 +104,8 @@ Map<String, Object?> _scanSection(
     findings.add({
       if (!package) 'id': '$sdk-$version-L${current.line}',
       'line': current.line,
+      if (package && includeUnclassifiedCoordinates)
+        'end_line': current.endLine,
       'category': current.category,
       if (!package) 'summary': current.summary,
     });
@@ -165,7 +167,11 @@ Map<String, Object?> _scanSection(
         addUnclassifiedLine();
       }
     } else if (note != null && _continuation.hasMatch(line)) {
-      if (!package) note!.append(line.trim());
+      if (package) {
+        note!.endLine = lineNumber;
+      } else {
+        note!.append(line.trim());
+      }
     } else {
       addNote();
       final category = package ? _packageNoteCategory(line) : null;
@@ -369,11 +375,14 @@ final class _MarkdownState {
 }
 
 final class _Note {
-  _Note(this.line, this.category, String text) : summary = text {
+  _Note(this.line, this.category, String text)
+    : endLine = line,
+      summary = text {
     _truncate();
   }
 
   final int line;
+  int endLine;
   final String category;
   String summary;
   bool truncated = false;
