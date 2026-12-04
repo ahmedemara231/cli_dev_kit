@@ -226,3 +226,4 @@
 | T-009e59 | Compare selected package Flutter constraints using exact reviewed Pub dependency policy and independent metadata evidence. |
 | T-009e60 | Bind the published flutter_svg 2.2.3 and 2.2.4 changelog findings to official archive and source digests. |
 | T-009e61 | Verify the complete reviewed flutter_svg package transition against lockfiles from actual Flutter 3.50.1 Pub resolution. |
+| T-009e62 | Assess the baseline and candidate lockfile SDK requirements independently from package metadata and SDK origin. |

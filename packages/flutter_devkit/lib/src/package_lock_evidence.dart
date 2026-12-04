@@ -12,6 +12,12 @@ typedef _LockEntry = ({
   String? archiveDigestStatus,
 });
 
+typedef _LockedSdkConstraint = ({
+  String status,
+  String? constraint,
+  String? source,
+});
+
 /// Observes recorded package versions independently of target resolution.
 final class PackageLockEvidence {
   PackageLockEvidence._(
@@ -19,6 +25,7 @@ final class PackageLockEvidence {
     this._relativePath, [
     this.sha256,
     this._packages,
+    this._sdkConstraints = const {},
   ]);
 
   static const path = 'pubspec.lock';
@@ -30,6 +37,7 @@ final class PackageLockEvidence {
   final String? sha256;
   final String _relativePath;
   final Map? _packages;
+  final Map<String, _LockedSdkConstraint> _sdkConstraints;
 
   static PackageLockEvidence observe(
     Project project,
@@ -63,6 +71,7 @@ final class PackageLockEvidence {
               relativePath,
               snapshot.sha256,
               packages,
+              _readSdkConstraints(document),
             )
           : PackageLockEvidence._('invalid', relativePath);
     } on FormatException {
@@ -77,6 +86,51 @@ final class PackageLockEvidence {
     'status': status,
     if (sha256 != null) 'sha256': sha256,
   };
+
+  /// Observes a recorded SDK constraint separately from any SDK installation.
+  ({String status, String? constraint, String? source}) sdkConstraint(
+    String sdk,
+  ) =>
+      _sdkConstraints[sdk] ??
+      (
+        status: _packages == null ? 'lockfile_unavailable' : 'not_recorded',
+        constraint: null,
+        source: null,
+      );
+
+  static Map<String, _LockedSdkConstraint> _readSdkConstraints(
+    Map<String, Object?> document,
+  ) {
+    final sdks = document['sdks'];
+    if (document.containsKey('sdks') && sdks is! Map) {
+      const invalid = (
+        status: 'invalid_constraint',
+        constraint: null,
+        source: 'sdks',
+      );
+      return const {'dart': invalid, 'flutter': invalid};
+    }
+    return {
+      if (sdks is Map && sdks.containsKey('dart'))
+        'dart': _recordedSdkConstraint(sdks['dart'], 'sdks')
+      else if (document.containsKey('sdk'))
+        'dart': _recordedSdkConstraint(document['sdk'], 'legacy_sdk'),
+      if (sdks is Map && sdks.containsKey('flutter'))
+        'flutter': _recordedSdkConstraint(sdks['flutter'], 'sdks'),
+    };
+  }
+
+  static _LockedSdkConstraint _recordedSdkConstraint(
+    Object? value,
+    String source,
+  ) {
+    final constraint = parseBoundedSdkConstraint(value)?.text;
+    return (
+      status: constraint == null ? 'invalid_constraint' : 'recorded',
+      constraint: constraint,
+      source: source,
+    );
+  }
 
   /// Compares recorded changes and identifies where package evidence is needed.
   Map<String, Object?> compareWith(PackageLockEvidence candidate) {

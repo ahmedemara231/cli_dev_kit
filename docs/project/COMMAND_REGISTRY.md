@@ -185,6 +185,8 @@ Each selected Flutter plan interval reports the target package's declared Dart r
 
 The same interval reports the target package's Flutter declaration and a `target_flutter_constraint_check`. For a dependency, the pinned Pub policy preserves a parsed range's lower bound and omits its upper bound. The report gives the effective constraint, explicit Flutter target and policy source. SDK availability, root rules and actual solver behavior require separate evidence.
 
+Selected Flutter plan intervals also report `lockfile_sdk_constraints` once for the baseline and optional candidate lockfiles. The report compares the recorded Dart and Flutter bounds independently from each selected package's declaration. Each record carries its lockfile digest and identifies `sdks` or the historical Dart `sdk` field as the source. Missing or malformed declarations remain explicit. SDK-owned packages still require verified SDK origin.
+
 Exact SDK source reviews in `upgrade releases` and `upgrade flutter` include the selected source URL, digest, version heading line and up to 32 contiguous ranges of unclassified material. An omitted-line count describes coordinates beyond the cap.
 
 Reviewed Flutter and Dart patch rows add `patch_line_review` with the source digest, matching finding IDs, categories, line references and remaining material. Publisher classifications and the original source status remain visible.

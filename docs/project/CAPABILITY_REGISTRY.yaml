@@ -2805,6 +2805,12 @@ capabilities:
       Flutter and Dart constraint evidence.
     specification_section: 68
     status: verified
+  - id: C38.42
+    requirement: Compare bounded recorded baseline and candidate lockfile SDK constraints with exact
+      selected Flutter and bundled Dart evidence. Preserve absent, malformed and legacy declarations,
+      and separate the locked constraints from actual SDK origin and runtime compatibility.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2857,7 +2863,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009e61
+    source_revision: T-009e62
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2929,6 +2935,7 @@ capabilities:
     - T-009e59/Selected package target Flutter constraint review
     - T-009e60/Complete exact flutter_svg archive interval review
     - T-009e61/Actual Flutter Pub lockfile release evidence gate
+    - T-009e62/Baseline and candidate lockfile SDK constraint evidence
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2944,7 +2951,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Verify recorded lockfile SDK constraint evidence separately from runtime SDK origin under T-009e62.
+  next_action: Refresh the combined release intelligence gate with verified SDK, package and lockfile sources under T-009e63.
 - id: C39
   name: Code Modernization
   specification_refs:

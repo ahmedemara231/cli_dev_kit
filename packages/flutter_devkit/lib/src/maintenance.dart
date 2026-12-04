@@ -1044,6 +1044,11 @@ final class MaintenanceService {
       'target_dart_constraint_check': endpoints['target_dart_constraint_check'],
       'target_flutter_constraint_check':
           endpoints['target_flutter_constraint_check'],
+      'lockfile_sdk_constraints': _lockfileSdkConstraints(
+        lockfile,
+        candidate,
+        targetSdk,
+      ),
       'target_resolution': 'pending',
       'compatibility_status': 'pending',
     };
@@ -1085,6 +1090,11 @@ final class MaintenanceService {
       'manifest': {'path': manifest.path, 'sha256': manifest.sha256},
       'lockfile': lockfile.report(),
       'intervals': intervals,
+      'lockfile_sdk_constraints': _lockfileSdkConstraints(
+        lockfile,
+        candidate,
+        targetSdk,
+      ),
       if (candidate != null) ...{
         'candidate_lockfile': candidate.report(),
         'lockfile_changes': _comparePackageIntervals(
@@ -1193,6 +1203,39 @@ final class MaintenanceService {
       if (constraint is VersionRange && constraint.max != null)
         'declared_upper_bound_ignored': true,
       'policy_source': _pubFlutterDependencyPolicy,
+    };
+  }
+
+  Map<String, Object?> _lockfileSdkConstraints(
+    PackageLockEvidence baseline,
+    PackageLockEvidence? candidate,
+    _PackageSdkTarget targetSdk,
+  ) {
+    Map<String, Object?> review(PackageLockEvidence lockfile) {
+      Map<String, Object?> check(String sdk, String? version, String? source) {
+        final declaration = lockfile.sdkConstraint(sdk);
+        return {
+          ..._constraintCheck(sdk, declaration.constraint, version, source),
+          if (declaration.status != 'recorded') 'status': declaration.status,
+          if (declaration.source != null) 'source': declaration.source,
+          if (declaration.constraint != null)
+            'constraint': declaration.constraint,
+        };
+      }
+
+      return {
+        'lockfile': lockfile.report(),
+        'checks': [
+          check('dart', targetSdk.dart?.version, targetSdk.dart?.source),
+          check('flutter', targetSdk.flutter, 'explicit_target'),
+        ],
+      };
+    }
+
+    return {
+      'baseline': review(baseline),
+      if (candidate != null) 'candidate': review(candidate),
+      'sdk_origin_status': 'unverified',
     };
   }
 

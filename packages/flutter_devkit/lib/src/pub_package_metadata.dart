@@ -3,20 +3,16 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:pub_semver/pub_semver.dart';
 
-import 'security.dart';
 import 'semantic_version.dart';
 
 const pubPackageSourcePrefix = 'pub-package:';
 const pubArchiveSourcePrefix = 'pub-archive:';
 const _maxRangeRows = 1024;
 const _maxListingBytes = 2 * 1024 * 1024;
-const _maxSdkConstraintLength = 256;
 const _sdkEnvironmentFields = {'dart': 'sdk', 'flutter': 'flutter'};
 
 final _packageName = RegExp(r'^[A-Za-z_][A-Za-z0-9_]{0,63}(?![\s\S])');
 final _archiveSha256 = RegExp(r'^[0-9a-f]{64}(?![\s\S])');
-final _constraintText = RegExp(r'^[ A-Za-z0-9.+^<>=-]+(?![\s\S])');
-final _constraintWhitespace = RegExp(r'\s+');
 final _utcTimestamp = RegExp(
   r'^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?Z(?![\s\S])',
 );
@@ -244,20 +240,10 @@ Map<String, Object?> _sdkConstraint(Map pubspec, String sdk) {
   if (sdk == 'flutter' && value == null) {
     return {'status': 'declared', 'constraint': 'any'};
   }
-  if (value is! String || value.length > _maxSdkConstraintLength) {
-    return invalid;
-  }
-  final constraint = value.trim().replaceAll(_constraintWhitespace, ' ');
-  if (!_constraintText.hasMatch(constraint) ||
-      containsRecognizedCredential(constraint)) {
-    return invalid;
-  }
-  try {
-    VersionConstraint.parse(constraint);
-  } on FormatException {
-    return invalid;
-  }
-  return {'status': 'declared', 'constraint': constraint};
+  final constraint = parseBoundedSdkConstraint(value);
+  return constraint == null
+      ? invalid
+      : {'status': 'declared', 'constraint': constraint.text};
 }
 
 Map<String, Object?> _targetSdkConstraint(
@@ -284,16 +270,11 @@ bool _sameSdkConstraint(Map listing, Map archive) {
   final listed = listing['constraint'];
   final archived = archive['constraint'];
   if (listed == archived) return true;
-  if (listed is! String ||
-      archived is! String ||
-      archived.length > _maxSdkConstraintLength) {
-    return false;
-  }
-  try {
-    return VersionConstraint.parse(listed) == VersionConstraint.parse(archived);
-  } on FormatException {
-    return false;
-  }
+  final listedConstraint = parseBoundedSdkConstraint(listed);
+  final archivedConstraint = parseBoundedSdkConstraint(archived);
+  return listedConstraint != null &&
+      archivedConstraint != null &&
+      listedConstraint.constraint == archivedConstraint.constraint;
 }
 
 bool _isExactVersion(String version) =>

@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-009e62, C38.5.** Extract bounded Dart and Flutter declarations from the observed lockfile SDK sections and compare the recorded constraints with exact target evidence. Preserve missing or malformed declarations and keep SDK package origin and runtime compatibility separate. Reuse the real T-009e61 lockfiles.
+1. **T-009e63, C38.1, C38.4 and C38.5.** Refresh the combined §68 offline release and planning gate using the reviewed releases, existing official captures and the actual Flutter Pub locks. Verify remaining missing and conflicting evidence. Record which requirements can close and the next dependency-ready capability batch.
 2. **T-009e, C38.1, C38.4 and C38.5.** The first combined gate at 63312c8 verified explicit missing cases. Four Flutter patch rows, three Dart patch rows and the exact Dart 3.14.0 changelog now have reconciled line evidence. Flutter 3.50.0 exact note classification is verified. Broader guidance, project applicability and the full closure gate remain open.
 3. **T-006i, C22.1.** Detect potential unused messages from an explicitly selected Dart scope and verified generated accessor references. Preserve files and report unresolved and out-of-scope usage limits.
 4. **T-011c, C52.1 and C52.2.** Preview exact local bundle installation with reviewed digests and conflict evidence. Verify local catalog and resource destinations, effective protection and zero writes. Installation and activation still require separate steps.

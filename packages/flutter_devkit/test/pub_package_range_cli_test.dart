@@ -326,11 +326,13 @@ void main() {
       String url = _pubDev,
       String? digest,
       List<String> otherPackages = const [],
+      String sdkFields = '',
     }) => write(
       path,
       'packages:\n'
       '${_hostedPackage(_package, version, url: url, digest: digest)}'
-      '${otherPackages.join()}',
+      '${otherPackages.join()}'
+      '$sdkFields',
     );
 
     Future<Map> assessment({
@@ -586,6 +588,181 @@ void main() {
       },
     );
 
+    group('recorded lockfile SDK constraints', () {
+      const candidatePath = 'review/sdk-candidate.lock';
+
+      Map<String, Object?> sdkCheck(
+        String field,
+        String status, {
+        String? source,
+        String? constraint,
+        String? bundledDart = '3.14.0',
+      }) => {
+        'field': field,
+        'status': status,
+        if (source != null) 'source': source,
+        if (constraint != null) 'constraint': constraint,
+        if (field == 'flutter') ...{
+          'target_version': flutterTarget,
+          'version_source': 'explicit_target',
+        } else if (bundledDart != null) ...{
+          'target_version': bundledDart,
+          'version_source': 'local_release_archive',
+        },
+      };
+
+      test('compares both observed locks against the selected SDKs', () async {
+        writeFlutterArchive('3.14.0');
+        writeLockfile(
+          sdkFields:
+              'sdks:\n  dart: ">=3.13.0 <4.0.0"\n  flutter: ">=3.35.0"\n',
+        );
+        writeLockfile(
+          path: candidatePath,
+          version: _target,
+          sdkFields:
+              'sdks:\n  dart: ">=3.15.0"\n  flutter: ">=3.35.0 <3.50.1"\n',
+        );
+        final row = await assessment(
+          candidate: candidatePath,
+          flutterOptions: flutterArchive,
+        );
+        expect(row['lockfile_sdk_constraints'], {
+          'baseline': {
+            'lockfile': row['lockfile'],
+            'checks': [
+              sdkCheck(
+                'dart',
+                'allows_declared_constraint',
+                source: 'sdks',
+                constraint: '>=3.13.0 <4.0.0',
+              ),
+              sdkCheck(
+                'flutter',
+                'allows_declared_constraint',
+                source: 'sdks',
+                constraint: '>=3.35.0',
+              ),
+            ],
+          },
+          'candidate': {
+            'lockfile': (row['candidate'] as Map)['lockfile'],
+            'checks': [
+              sdkCheck(
+                'dart',
+                'outside_declared_constraint',
+                source: 'sdks',
+                constraint: '>=3.15.0',
+              ),
+              sdkCheck(
+                'flutter',
+                'outside_declared_constraint',
+                source: 'sdks',
+                constraint: '>=3.35.0 <3.50.1',
+              ),
+            ],
+          },
+          'sdk_origin_status': 'unverified',
+        });
+        expect(row['target_resolution'], 'pending');
+        expect(row['compatibility_status'], 'pending');
+
+        final standalone = await run(interval(), 4);
+        expect(standalone.containsKey('lockfile_sdk_constraints'), isFalse);
+        expect(jsonEncode(standalone), isNot(contains('>=3.13.0 <4.0.0')));
+      });
+
+      test('handles missing, legacy and malformed SDK fields', () async {
+        writeFlutterArchive('3.14.0');
+        final missing = await assessment(
+          candidate: candidatePath,
+          flutterOptions: flutterArchive,
+        );
+        expect(missing['lockfile_sdk_constraints'], {
+          'baseline': {
+            'lockfile': missing['lockfile'],
+            'checks': [
+              sdkCheck('dart', 'lockfile_unavailable'),
+              sdkCheck('flutter', 'lockfile_unavailable'),
+            ],
+          },
+          'candidate': {
+            'lockfile': (missing['candidate'] as Map)['lockfile'],
+            'checks': [
+              sdkCheck('dart', 'lockfile_unavailable'),
+              sdkCheck('flutter', 'lockfile_unavailable'),
+            ],
+          },
+          'sdk_origin_status': 'unverified',
+        });
+
+        final notRecorded = sdkCheck('flutter', 'not_recorded');
+        final invalidDart = sdkCheck(
+          'dart',
+          'invalid_constraint',
+          source: 'sdks',
+        );
+        final invalidFlutter = sdkCheck(
+          'flutter',
+          'invalid_constraint',
+          source: 'sdks',
+        );
+        final legacyDart = sdkCheck(
+          'dart',
+          'allows_declared_constraint',
+          source: 'legacy_sdk',
+          constraint: '^3.13.0',
+        );
+        for (final (fields, dart, flutter) in [
+          ('', sdkCheck('dart', 'not_recorded'), notRecorded),
+          ('sdk: "^3.13.0"\n', legacyDart, notRecorded),
+          (
+            'sdk: "^3.13.0"\nsdks:\n  flutter: "$invalidConstraint"\n',
+            legacyDart,
+            invalidFlutter,
+          ),
+          ('sdk: "^3.13.0"\nsdks:\n  dart: null\n', invalidDart, notRecorded),
+          (
+            'sdk: "^3.13.0"\nsdks: "$invalidConstraint"\n',
+            invalidDart,
+            invalidFlutter,
+          ),
+        ]) {
+          writeLockfile(sdkFields: fields);
+          final row = await assessment(flutterOptions: flutterArchive);
+          expect(row['lockfile_sdk_constraints'], {
+            'baseline': {
+              'lockfile': row['lockfile'],
+              'checks': [dart, flutter],
+            },
+            'sdk_origin_status': 'unverified',
+          });
+        }
+      });
+
+      test('preserves a recorded Dart range without target evidence', () async {
+        writeFlutterArchive(null);
+        writeLockfile(sdkFields: 'sdks:\n  dart: "^3.13.0"\n');
+        final row = await assessment(flutterOptions: flutterArchive);
+        expect(row['lockfile_sdk_constraints'], {
+          'baseline': {
+            'lockfile': row['lockfile'],
+            'checks': [
+              sdkCheck(
+                'dart',
+                'target_version_unavailable',
+                source: 'sdks',
+                constraint: '^3.13.0',
+                bundledDart: null,
+              ),
+              sdkCheck('flutter', 'not_recorded'),
+            ],
+          },
+          'sdk_origin_status': 'unverified',
+        });
+      });
+    });
+
     test(
       'requires an exact locked digest when the baseline listing has one',
       () async {
@@ -757,7 +934,17 @@ void main() {
                     package,
               ],
             });
-            expect(row, defaultRow);
+            final sdkConstraints = Map.of(
+              row['lockfile_sdk_constraints'] as Map,
+            );
+            expect(
+              sdkConstraints.remove('candidate'),
+              containsPair('lockfile', observedLockfile(candidate)),
+            );
+            expect({
+              ...row,
+              'lockfile_sdk_constraints': sdkConstraints,
+            }, defaultRow);
             expect(row['target_resolution'], 'pending');
             expect(row['compatibility_status'], 'pending');
 
@@ -1227,11 +1414,16 @@ void main() {
           _release(_package, _target, digest: targetDigest),
         ]);
         _writeCache(root, 'listing.json', _package, previousVersion, bytes);
-        writeLockfile(version: previousVersion, digest: previousDigest);
+        writeLockfile(
+          version: previousVersion,
+          digest: previousDigest,
+          sdkFields: 'sdks:\n  flutter: ">=3.50.0"\n',
+        );
         writeLockfile(
           path: candidatePath,
           version: _build,
           digest: archiveDigest,
+          sdkFields: 'sdks:\n  flutter: "<3.50.1"\n',
         );
 
         final row = await assessment(
@@ -1294,6 +1486,23 @@ void main() {
           },
         ]);
         expect(manifest['lockfile_changes'], row['lockfile_changes']);
+        expect(
+          manifest['lockfile_sdk_constraints'],
+          row['lockfile_sdk_constraints'],
+        );
+        final sdkConstraints = manifest['lockfile_sdk_constraints'] as Map;
+        for (final (lock, status) in [
+          ('baseline', 'allows_declared_constraint'),
+          ('candidate', 'outside_declared_constraint'),
+        ]) {
+          final checks = (sdkConstraints[lock] as Map)['checks'] as List;
+          expect(
+            checks.cast<Map>().singleWhere(
+              (check) => check['field'] == 'flutter',
+            ),
+            containsPair('status', status),
+          );
+        }
         await run([
           ...interval(from: previousVersion, to: _build),
           for (final file in guidance) ...['--guidance', file],
