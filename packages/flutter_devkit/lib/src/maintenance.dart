@@ -438,6 +438,7 @@ final class MaintenanceService {
             from: packageRange.from,
             to: packageRange.to,
             guidance: packageRange.guidance,
+            allowDescending: true,
           );
     final manifest = packageIntervals == null
         ? null
@@ -1036,6 +1037,7 @@ final class MaintenanceService {
         from: interval.from,
         to: interval.to,
         guidance: interval.guidance,
+        allowDescending: true,
       );
       if (!packages.add(range['package'] as String)) {
         throw const FormatException(
@@ -1141,6 +1143,8 @@ final class MaintenanceService {
         'status': status,
         'from': range['from'],
         'to': range['to'],
+        if (range['direction'] case final String direction)
+          'direction': direction,
       };
     }
     return comparison;

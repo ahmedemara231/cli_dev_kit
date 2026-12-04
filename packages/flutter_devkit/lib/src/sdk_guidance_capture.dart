@@ -161,6 +161,7 @@ final class SdkGuidanceCapture {
     required String from,
     required String to,
     List<String> guidance = const [],
+    bool allowDescending = false,
   }) {
     if (guidance.length > 64) {
       throw const FormatException('Select up to 64 package archive captures.');
@@ -198,6 +199,7 @@ final class SdkGuidanceCapture {
         metadata,
         listing.report['retrieved_at'] as String,
         archives.values,
+        allowDescending: allowDescending,
       ),
       'project_applicability': 'unverified',
       'compatibility_status': 'pending',

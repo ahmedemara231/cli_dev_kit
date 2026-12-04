@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-009e55, C38.5.** Allow a reviewed descending package transition in an explicit Flutter interval. Verify the observed baseline and candidate in their recorded direction, keep all intervening releases visible and preserve the standalone forward range behavior. Reuse the real T-009e53 collection downgrade.
+1. **T-009e56, C38.5.** Classify the exact archived collection 1.19.0 and 1.19.1 changelog sections. Verify line evidence and archive digests in both observed directions. Reuse the two official T-009e54 caches and previously recorded Pub lockfiles.
 2. **T-009e, C38.1, C38.4 and C38.5.** The first combined gate at 63312c8 verified explicit missing cases. Four Flutter patch rows, three Dart patch rows and the exact Dart 3.14.0 changelog now have reconciled line evidence. Flutter 3.50.0 exact note classification is verified. Broader guidance, project applicability and the full closure gate remain open.
 3. **T-006i, C22.1.** Detect potential unused messages from an explicitly selected Dart scope and verified generated accessor references. Preserve files and report unresolved and out-of-scope usage limits.
 4. **T-011c, C52.1 and C52.2.** Preview exact local bundle installation with reviewed digests and conflict evidence. Verify local catalog and resource destinations, effective protection and zero writes. Installation and activation still require separate steps.

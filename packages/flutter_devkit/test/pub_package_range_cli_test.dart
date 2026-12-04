@@ -117,6 +117,7 @@ void main() {
       expect(report, containsPair('package', _package));
       expect(report, containsPair('from', _baseline));
       expect(report, containsPair('to', _target));
+      expect(report.containsKey('direction'), isFalse);
       expect(report, containsPair('retrieved_at', _retrievedAt));
       expect(report['source'], {
         'url': _metadataUrl(_package),
@@ -859,6 +860,97 @@ void main() {
           containsPair('evidence_status', 'interval_review_required'),
         );
         expect(rows[other]!.containsKey('interval_evidence'), isFalse);
+      });
+
+      test('reviews a descending lock transition in both plan forms', () async {
+        const previousVersion = '1.2.4';
+        const previousArchive = 'previous.json';
+        const guidance = [previousArchive, 'target.json', 'build.json'];
+        final archive = _archive(
+          '## $previousVersion\n- Breaking: $classifiedText\n',
+        );
+        final previousDigest = sha256.convert(archive).toString();
+        _writeArchive(
+          root,
+          previousArchive,
+          _package,
+          previousVersion,
+          archive,
+        );
+        final bytes = _listing(_package, [
+          _release(_package, _build, digest: archiveDigest),
+          _release(_package, previousVersion, digest: previousDigest),
+          _release(_package, _target, digest: targetDigest),
+        ]);
+        _writeCache(root, 'listing.json', _package, previousVersion, bytes);
+        writeLockfile(version: previousVersion, digest: previousDigest);
+        writeLockfile(
+          path: candidatePath,
+          version: _build,
+          digest: archiveDigest,
+        );
+
+        final row = await assessment(
+          from: previousVersion,
+          to: _build,
+          guidance: guidance,
+          candidate: candidatePath,
+        );
+        expect(row['status'], 'observed');
+        final candidate = Map.of(row['candidate'] as Map)..remove('lockfile');
+        for (final (endpoint, version) in [
+          (row['baseline'], previousVersion),
+          (candidate, _build),
+        ]) {
+          expect(endpoint, {
+            'status': 'matched',
+            'locked_version': version,
+            'source': 'pub_dev',
+            'match_basis': 'source_version_digest',
+          });
+        }
+        final range = row['range'] as Map;
+        expect(range['direction'], 'descending');
+        expect(range['from'], previousVersion);
+        expect(range['to'], _build);
+        expect(range['status'], 'available');
+        final releases = (range['releases'] as List).cast<Map>();
+        expect(
+          releases.map((release) => [release['version'], release['role']]),
+          [
+            [previousVersion, 'baseline'],
+            [_target, 'intervening'],
+            [_build, 'target'],
+          ],
+        );
+        final change = packageChanges(row)[_package]!;
+        expect(change['evidence_status'], 'interval_evidence_available');
+        expect(change['interval_evidence'], {
+          'status': 'available',
+          'from': previousVersion,
+          'to': _build,
+          'direction': 'descending',
+        });
+        expect(row['target_resolution'], 'pending');
+        expect(row['compatibility_status'], 'pending');
+
+        writeManifest([
+          selection(from: previousVersion, to: _build, guidance: guidance),
+        ]);
+        final manifest = await manifestAssessment(withCandidate: true);
+        expect(manifest['intervals'], [
+          {
+            'status': 'observed',
+            'baseline': row['baseline'],
+            'candidate': candidate,
+            'range': range,
+          },
+        ]);
+        expect(manifest['lockfile_changes'], row['lockfile_changes']);
+        await run([
+          ...interval(from: previousVersion, to: _build),
+          for (final file in guidance) ...['--guidance', file],
+        ], 2);
       });
 
       test(

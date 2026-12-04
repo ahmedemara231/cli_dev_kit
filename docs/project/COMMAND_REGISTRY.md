@@ -177,6 +177,8 @@ Use `upgrade package-locks FILE` to compare the current `pubspec.lock` with a pr
 
 Use `upgrade flutter --to VERSION --package-intervals FILE [--candidate-lockfile FILE]` to review several intervals. The project-relative YAML manifest accepts `schema_version: 1` and an `intervals` list. Each entry requires `listing`, `from` and `to`, with an optional `guidance` list of archive captures. Paths are relative to the project root. The manifest accepts one row per public package, up to 16 intervals, 64 guidance files and 64 KiB. Choose either the manifest or the single-interval flags. The plan records the manifest digest, reports intervals in declaration order and associates each independently with the matching package row in the shared candidate comparison.
 
+For a downgrade recorded in the candidate lockfile, provide the higher package version as `from` and the lower version as `to` in either Flutter plan selection. The report marks the direction and orders source evidence from the baseline through the target. Publisher findings describe the releases that originally introduced the changes. Upgrade resolution and runtime compatibility remain pending. Standalone `upgrade package-releases` continues to require a forward interval.
+
 Exact SDK source reviews in `upgrade releases` and `upgrade flutter` include the selected source URL, digest, version heading line and up to 32 contiguous ranges of unclassified material. An omitted-line count describes coordinates beyond the cap.
 
 Reviewed Flutter and Dart patch rows add `patch_line_review` with the source digest, matching finding IDs, categories, line references and remaining material. Publisher classifications and the original source status remain visible.

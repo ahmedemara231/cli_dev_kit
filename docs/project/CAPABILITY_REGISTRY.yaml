@@ -2769,6 +2769,12 @@ capabilities:
       evidence gaps and keep the existing single-interval entry point compatible.
     specification_section: 68
     status: verified
+  - id: C38.36
+    requirement: Verify descending public package transitions observed in Flutter candidate locks,
+      with exact baseline and target roles, all intervening release evidence and preserved
+      standalone forward range behavior.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2820,7 +2826,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009e54
+    source_revision: T-009e55
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2885,6 +2891,7 @@ capabilities:
     - T-009e52/Bounded baseline and candidate package inventory
     - T-009e53/Observed package change inventory and reviewed interval association
     - T-009e54/Bounded manifest of independently reviewed package intervals
+    - T-009e55/Observed descending package transitions
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2900,7 +2907,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Verify reviewed guidance for package downgrades observed in Flutter target locks under T-009e55.
+  next_action: Reconcile exact collection 1.19.0 and 1.19.1 archive changelog evidence under T-009e56.
 - id: C39
   name: Code Modernization
   specification_refs:

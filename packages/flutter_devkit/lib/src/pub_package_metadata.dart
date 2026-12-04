@@ -77,17 +77,21 @@ Map<String, Object?> pubPackageRangeReport(
   String to,
   List<int> bytes,
   String retrievedAt,
-  Iterable<Map<String, Object?>> archives,
-) {
+  Iterable<Map<String, Object?>> archives, {
+  bool allowDescending = false,
+}) {
   final source = pubPackageMetadataUri(name, from);
   final first = _orderedVersion(from);
   final last = _orderedVersion(to);
   if (first == null || last == null || _publishedAt(retrievedAt) == null) {
     throw _invalid;
   }
-  if (_compareVersions(first, last) > 0) {
+  final descending = _compareVersions(first, last) > 0;
+  if (descending && !allowDescending) {
     throw const FormatException('The pub.dev package range is reversed.');
   }
+  final lower = descending ? last : first;
+  final upper = descending ? first : last;
   if (bytes.length > _maxListingBytes) {
     throw const FormatException('The pub.dev package listing is too large.');
   }
@@ -101,8 +105,8 @@ Map<String, Object?> pubPackageRangeReport(
       invalidMetadataRecords++;
       continue;
     }
-    if (_compareVersions(order, first) < 0 ||
-        _compareVersions(order, last) > 0) {
+    if (_compareVersions(order, lower) < 0 ||
+        _compareVersions(order, upper) > 0) {
       continue;
     }
     final version = order.toString();
@@ -152,7 +156,7 @@ Map<String, Object?> pubPackageRangeReport(
     ..sort(_compareVersions);
   final releases = <Map<String, Object?>>[];
   var complete = invalidMetadataRecords == 0;
-  for (final order in versions) {
+  for (final order in descending ? versions.reversed : versions) {
     final version = order.toString();
     final release = metadata[version];
     final archive = matchedArchives[version];
@@ -198,6 +202,7 @@ Map<String, Object?> pubPackageRangeReport(
     'package': name,
     'from': from,
     'to': to,
+    if (descending) 'direction': 'descending',
     'retrieved_at': retrievedAt,
     'source': _listingSource(source, bytes),
     if (invalidMetadataRecords != 0)

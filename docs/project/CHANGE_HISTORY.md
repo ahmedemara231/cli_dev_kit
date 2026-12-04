@@ -219,3 +219,4 @@
 | T-009e52 | Compare a baseline lockfile with an explicit candidate and report recorded package changes and needed interval evidence. |
 | T-009e53 | Attach the observed package comparison to Flutter plans and associate the reviewed interval with its matching recorded change. |
 | T-009e54 | Accept an explicit manifest of reviewed public package intervals and independently associate each matching interval with the shared lockfile comparison. |
+| T-009e55 | Replay descending package transitions in explicit Flutter plans and verify observed baseline and candidate roles and intervening releases. |
