@@ -16,6 +16,8 @@ import 'sdk_guidance_capture.dart';
 import 'security.dart';
 import 'web_safe_area_assessment.dart';
 
+typedef _TargetDart = ({String version, String source});
+
 /// Scoped path evidence from a local worktree or committed comparison.
 final class GitChangeSet {
   GitChangeSet.unavailable({required String source, required String reason})
@@ -428,6 +430,9 @@ final class MaintenanceService {
             sdkGuidance: sdkGuidance,
             cachedVersion: sdk['flutter_version'] as String?,
           );
+    final targetDart = target == null
+        ? null
+        : _targetDartEvidence(target, sdk, releaseEvidence);
     final platforms = _platforms();
     final lockfileStatus = _nativeDeclaration(PackageLockEvidence.path);
     final selectedPackageRange = packageRange == null
@@ -439,6 +444,7 @@ final class MaintenanceService {
             to: packageRange.to,
             guidance: packageRange.guidance,
             allowDescending: true,
+            includeTargetDartConstraint: true,
           );
     final manifest = packageIntervals == null
         ? null
@@ -513,9 +519,15 @@ final class MaintenanceService {
           selectedPackageRange,
           lockfile!,
           candidate,
+          targetDart,
         ),
       if (manifest != null)
-        _publicPackageIntervalsAssessment(manifest, lockfile!, candidate),
+        _publicPackageIntervalsAssessment(
+          manifest,
+          lockfile!,
+          candidate,
+          targetDart,
+        ),
       if (androidPolicy != null &&
           (target == '3.50.1' || androidSource != null) &&
           platforms.any((entry) => entry['platform'] == 'android'))
@@ -620,8 +632,7 @@ final class MaintenanceService {
         'target_constraints': _targetConstraints(
           constraints,
           target,
-          sdk,
-          releaseEvidence,
+          targetDart,
         ),
       'lockfile_present': lockfileStatus == 'present',
       'lockfile_status': lockfileStatus,
@@ -802,10 +813,8 @@ final class MaintenanceService {
   Map<String, Object?> _targetConstraints(
     Map<String, String> constraints,
     String target,
-    Map<String, Object?> sdk,
-    Map<String, Object?>? releaseEvidence,
+    _TargetDart? dart,
   ) {
-    final dart = _targetDartEvidence(target, sdk, releaseEvidence);
     return {
       'status': 'constraint_review',
       'checks': [
@@ -827,7 +836,7 @@ final class MaintenanceService {
     };
   }
 
-  ({String version, String source})? _targetDartEvidence(
+  _TargetDart? _targetDartEvidence(
     String target,
     Map<String, Object?> sdk,
     Map<String, Object?>? releaseEvidence,
@@ -1002,8 +1011,14 @@ final class MaintenanceService {
     Map<String, Object?> range,
     PackageLockEvidence lockfile,
     PackageLockEvidence? candidate,
+    _TargetDart? targetDart,
   ) {
-    final endpoints = _packageIntervalEndpoints(range, lockfile, candidate);
+    final endpoints = _packageIntervalEndpoints(
+      range,
+      lockfile,
+      candidate,
+      targetDart,
+    );
     final target = endpoints['candidate'] as Map<String, Object?>?;
     final comparison = candidate == null
         ? null
@@ -1018,6 +1033,7 @@ final class MaintenanceService {
         'candidate': {'lockfile': candidate.report(), ...target},
       if (comparison != null) 'lockfile_changes': comparison,
       'range': range,
+      'target_dart_constraint_check': endpoints['target_dart_constraint_check'],
       'target_resolution': 'pending',
       'compatibility_status': 'pending',
     };
@@ -1027,6 +1043,7 @@ final class MaintenanceService {
     PackageIntervalManifest manifest,
     PackageLockEvidence lockfile,
     PackageLockEvidence? candidate,
+    _TargetDart? targetDart,
   ) {
     final packages = <String>{};
     final intervals = <Map<String, Object?>>[];
@@ -1038,13 +1055,16 @@ final class MaintenanceService {
         to: interval.to,
         guidance: interval.guidance,
         allowDescending: true,
+        includeTargetDartConstraint: true,
       );
       if (!packages.add(range['package'] as String)) {
         throw const FormatException(
           'Provide at most one interval for each public package.',
         );
       }
-      intervals.add(_packageIntervalEndpoints(range, lockfile, candidate));
+      intervals.add(
+        _packageIntervalEndpoints(range, lockfile, candidate, targetDart),
+      );
     }
     return {
       'id': 'public_package_release_intervals',
@@ -1072,6 +1092,7 @@ final class MaintenanceService {
     Map<String, Object?> range,
     PackageLockEvidence lockfile,
     PackageLockEvidence? candidate,
+    _TargetDart? targetDart,
   ) {
     final releases = (range['releases'] as List).cast<Map>();
     final name = range['package'] as String;
@@ -1103,6 +1124,7 @@ final class MaintenanceService {
     final target = candidate == null
         ? null
         : matchEndpoint(range['to'] as String, candidate);
+    final declaration = range['target_dart_constraint'] as Map<String, Object?>;
     return {
       'status':
           range['status'] == 'available' &&
@@ -1113,6 +1135,17 @@ final class MaintenanceService {
       'baseline': baseline,
       if (target != null) 'candidate': target,
       'range': range,
+      'target_dart_constraint_check': {
+        ..._constraintCheck(
+          'sdk',
+          declaration['constraint'] as String?,
+          targetDart?.version,
+          targetDart?.source,
+        ),
+        if (declaration['status'] != 'declared')
+          'status': declaration['status'],
+        'package_version': range['to'],
+      },
     };
   }
 

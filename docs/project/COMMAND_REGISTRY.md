@@ -181,6 +181,8 @@ For a downgrade recorded in the candidate lockfile, provide the higher package v
 
 Reviewed `collection` 1.19.0 and 1.19.1 and `http` 1.5.0 and 1.6.0 archive sections include `reviewed_coverage` when the public package identity, version, archive digest, root changelog digest and exact source coordinates match. The scan still reports the lines the publisher did not explicitly classify. The separate coverage record gives the classified findings, structural lines and remaining unclassified count. It also preserves the coordinates and classification source of publisher-labeled changes.
 
+Each selected Flutter plan interval reports the target package's declared Dart range and a `target_dart_constraint_check`. The check uses the exact bundled Dart version from the selected release archive row or a matching Flutter SDK cache. Missing, invalid, conflicting and unresolved evidence have distinct statuses. Resolver and runtime verification remain pending.
+
 Exact SDK source reviews in `upgrade releases` and `upgrade flutter` include the selected source URL, digest, version heading line and up to 32 contiguous ranges of unclassified material. An omitted-line count describes coordinates beyond the cap.
 
 Reviewed Flutter and Dart patch rows add `patch_line_review` with the source digest, matching finding IDs, categories, line references and remaining material. Publisher classifications and the original source status remain visible.

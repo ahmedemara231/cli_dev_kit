@@ -3,15 +3,19 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:pub_semver/pub_semver.dart';
 
+import 'security.dart';
 import 'semantic_version.dart';
 
 const pubPackageSourcePrefix = 'pub-package:';
 const pubArchiveSourcePrefix = 'pub-archive:';
 const _maxRangeRows = 1024;
 const _maxListingBytes = 2 * 1024 * 1024;
+const _maxDartConstraintLength = 256;
 
 final _packageName = RegExp(r'^[A-Za-z_][A-Za-z0-9_]{0,63}(?![\s\S])');
 final _archiveSha256 = RegExp(r'^[0-9a-f]{64}(?![\s\S])');
+final _constraintText = RegExp(r'^[ A-Za-z0-9.+^<>=-]+(?![\s\S])');
+final _constraintWhitespace = RegExp(r'\s+');
 final _utcTimestamp = RegExp(
   r'^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?Z(?![\s\S])',
 );
@@ -38,15 +42,17 @@ Map<String, Object?> pubPackageVersionReport(
   String name,
   String version,
   List<int> bytes,
-  String retrievedAt,
-) {
+  String retrievedAt, {
+  bool includeDartConstraint = false,
+}) {
   final source = pubPackageMetadataUri(name, version);
   final matching = _listingRecords(
     name,
     bytes,
   ).whereType<Map>().where((entry) => entry['version'] == version);
   if (matching.length != 1) throw _invalid;
-  final release = _archiveMetadata(name, version, matching.single);
+  final record = matching.single;
+  final release = _archiveMetadata(name, version, record);
   if (release == null) throw _invalid;
   return {
     'status': 'metadata_available',
@@ -58,6 +64,8 @@ Map<String, Object?> pubPackageVersionReport(
     'retraction_status': release.retractionStatus,
     'authenticity': 'recorded_local_cache',
     'source': _listingSource(source, bytes),
+    if (includeDartConstraint)
+      'dart_sdk_constraint': _dartSdkConstraint(record['pubspec'] as Map),
     'archive': {
       'url': release.url,
       if (release.digest != null) 'sha256': release.digest,
@@ -79,6 +87,7 @@ Map<String, Object?> pubPackageRangeReport(
   String retrievedAt,
   Iterable<Map<String, Object?>> archives, {
   bool allowDescending = false,
+  bool includeTargetDartConstraint = false,
 }) {
   final source = pubPackageMetadataUri(name, from);
   final first = _orderedVersion(from);
@@ -196,6 +205,7 @@ Map<String, Object?> pubPackageRangeReport(
       if (changelog != null) 'changelog': changelog,
     });
   }
+  final listingSource = _listingSource(source, bytes);
   return {
     'status': complete ? 'available' : 'partial',
     'registry': 'pub.dev',
@@ -204,11 +214,76 @@ Map<String, Object?> pubPackageRangeReport(
     'to': to,
     if (descending) 'direction': 'descending',
     'retrieved_at': retrievedAt,
-    'source': _listingSource(source, bytes),
+    'source': listingSource,
+    if (includeTargetDartConstraint)
+      'target_dart_constraint': _targetDartConstraint(
+        metadata[to] == null ? null : rows[to]!.record?['pubspec'] as Map?,
+        matchedArchives[to],
+        listingSource['sha256']!,
+      ),
     if (invalidMetadataRecords != 0)
       'invalid_metadata_records': invalidMetadataRecords,
     'releases': releases,
   };
+}
+
+Map<String, Object?> _dartSdkConstraint(Map pubspec) {
+  const invalid = {'status': 'invalid_constraint'};
+  const notDeclared = {'status': 'not_declared'};
+  if (!pubspec.containsKey('environment')) return notDeclared;
+  final environment = pubspec['environment'];
+  if (environment is! Map) return invalid;
+  if (!environment.containsKey('sdk')) return notDeclared;
+  final value = environment['sdk'];
+  if (value is! String || value.length > _maxDartConstraintLength) {
+    return invalid;
+  }
+  final constraint = value.trim().replaceAll(_constraintWhitespace, ' ');
+  if (!_constraintText.hasMatch(constraint) ||
+      containsRecognizedCredential(constraint)) {
+    return invalid;
+  }
+  try {
+    VersionConstraint.parse(constraint);
+  } on FormatException {
+    return invalid;
+  }
+  return {'status': 'declared', 'constraint': constraint};
+}
+
+Map<String, Object?> _targetDartConstraint(
+  Map? pubspec,
+  Map<String, Object?>? matchedArchive,
+  String listingDigest,
+) {
+  if (pubspec == null) return {'status': 'metadata_unavailable'};
+  final listing = _dartSdkConstraint(pubspec);
+  final archive = matchedArchive?['dart_sdk_constraint'];
+  if (archive is! Map || _sameDartConstraint(listing, archive)) return listing;
+  return {
+    'status': 'conflicting_metadata',
+    'listing_sha256': listingDigest,
+    if (matchedArchive?['source'] case {'sha256': final String digest}
+        when isPubArchiveDigest(digest))
+      'archive_listing_sha256': digest,
+  };
+}
+
+bool _sameDartConstraint(Map listing, Map archive) {
+  if (listing['status'] != archive['status']) return false;
+  final listed = listing['constraint'];
+  final archived = archive['constraint'];
+  if (listed == archived) return true;
+  if (listed is! String ||
+      archived is! String ||
+      archived.length > _maxDartConstraintLength) {
+    return false;
+  }
+  try {
+    return VersionConstraint.parse(listed) == VersionConstraint.parse(archived);
+  } on FormatException {
+    return false;
+  }
 }
 
 bool _isExactVersion(String version) =>

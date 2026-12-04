@@ -162,11 +162,17 @@ final class SdkGuidanceCapture {
     required String to,
     List<String> guidance = const [],
     bool allowDescending = false,
+    bool includeTargetDartConstraint = false,
   }) {
     if (guidance.length > 64) {
       throw const FormatException('Select up to 64 package archive captures.');
     }
-    final listing = _load(project, path, retainPubMetadata: true);
+    final listing = _load(
+      project,
+      path,
+      retainPubMetadata: true,
+      includeDartConstraint: includeTargetDartConstraint,
+    );
     final metadata = listing._pubMetadata;
     final name = _pubPackageName(listing.sdk);
     if (name == null || metadata == null) {
@@ -177,7 +183,11 @@ final class SdkGuidanceCapture {
         listing.version: listing.report,
     };
     for (final source in guidance) {
-      final capture = load(project, source);
+      final capture = _load(
+        project,
+        source,
+        includeDartConstraint: includeTargetDartConstraint,
+      );
       if (capture.sdk != '$pubArchiveSourcePrefix$name') {
         throw const FormatException(
           'Select archive captures for the same public package.',
@@ -200,6 +210,7 @@ final class SdkGuidanceCapture {
         listing.report['retrieved_at'] as String,
         archives.values,
         allowDescending: allowDescending,
+        includeTargetDartConstraint: includeTargetDartConstraint,
       ),
       'project_applicability': 'unverified',
       'compatibility_status': 'pending',
@@ -210,6 +221,7 @@ final class SdkGuidanceCapture {
     Project project,
     String path, {
     bool retainPubMetadata = false,
+    bool includeDartConstraint = false,
   }) {
     final absolute = project.resolve(path);
     if (FileSystemEntity.typeSync(absolute, followLinks: false) !=
@@ -259,7 +271,13 @@ final class SdkGuidanceCapture {
     if (_pubPackageName(sdk) case final name?) {
       final source = initialSource(sdk, version);
       final bytes = _unpack(decoded[_pubMetadataKey], source, _maxNotesBytes);
-      final report = pubPackageVersionReport(name, version, bytes, date);
+      final report = pubPackageVersionReport(
+        name,
+        version,
+        bytes,
+        date,
+        includeDartConstraint: includeDartConstraint && includesPubArchive,
+      );
       if (includesPubArchive) {
         final artifact = _publishedPubArchive(report);
         final compressed = _unpack(

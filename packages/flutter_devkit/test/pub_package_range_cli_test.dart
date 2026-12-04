@@ -18,6 +18,7 @@ const _pubDev = 'https://pub.dev';
 void main() {
   late Directory root;
   late List<int> listing;
+  late List<int> targetArchive;
   late String archiveDigest;
   late String targetDigest;
   const classifiedText = 'Publisher fixture text';
@@ -37,9 +38,7 @@ void main() {
     ]);
     _writeCache(root, 'listing.json', _package, _baseline, listing);
     _writeArchive(root, 'build.json', _package, _build, archive);
-    final targetArchive = _archive(
-      '## $_target\n- Deprecated: $classifiedText\n',
-    );
+    targetArchive = _archive('## $_target\n- Deprecated: $classifiedText\n');
     targetDigest = sha256.convert(targetArchive).toString();
     _writeArchive(root, 'target.json', _package, _target, targetArchive);
     _writeArchive(root, 'other.json', 'other_fixture', _build, archive);
@@ -238,9 +237,66 @@ void main() {
   });
 
   group('offline Flutter upgrade plan', () {
-    const flutter = ['flutter', '--to', '3.50.1'];
+    const flutterTarget = '3.50.1';
+    const flutter = ['flutter', '--to', flutterTarget];
+    const flutterArchive = [
+      '--release-archive',
+      'flutter-releases.json',
+      '--from',
+      '3.50.0',
+      '--arch',
+      'x64',
+      '--archive-platform',
+      'linux',
+    ];
     const listingOption = ['--package-listing', 'listing.json'];
     const privateHost = 'packages.example.invalid/private-registry';
+    const invalidConstraint = 'withheld_package_constraint_fixture';
+
+    void writeFlutterArchive(String? targetDartVersion) => write(
+      'flutter-releases.json',
+      jsonEncode({
+        'base_url':
+            'https://storage.googleapis.com/flutter_infra_release/releases',
+        'current_release': {'stable': 'b' * 40},
+        'releases': [
+          for (final (version, hash, dart) in [
+            ('3.50.0', 'a', '3.13.7'),
+            (flutterTarget, 'b', targetDartVersion),
+          ])
+            {
+              'hash': hash * 40,
+              'channel': 'stable',
+              'version': version,
+              'release_date': _retrievedAt,
+              'archive': 'stable/linux/flutter_linux_$version-stable.tar.xz',
+              'sha256': hash * 64,
+              'dart_sdk_arch': 'x64',
+              if (dart != null) 'dart_sdk_version': dart,
+            },
+        ],
+      }),
+    );
+
+    List<int> writeTargetConstraint(
+      String? constraint, {
+      String? digest,
+      bool duplicateTarget = false,
+    }) {
+      final target = _release(
+        _package,
+        _target,
+        digest: digest,
+        dartConstraint: constraint,
+      );
+      final bytes = _listing(_package, [
+        _release(_package, _baseline, dartConstraint: '^9.0.0'),
+        target,
+        if (duplicateTarget) target,
+      ]);
+      _writeCache(root, 'listing.json', _package, _baseline, bytes);
+      return bytes;
+    }
 
     File writeLockfile({
       String path = 'pubspec.lock',
@@ -260,9 +316,11 @@ void main() {
       String to = _target,
       List<String> guidance = const [],
       String? candidate,
+      List<String> flutterOptions = const [],
     }) async {
       final plan = await run(
         [
+          ...flutterOptions,
           ...listingOption,
           '--package-from',
           from,
@@ -275,6 +333,7 @@ void main() {
         command: flutter,
       );
       expect(jsonEncode(plan), isNot(contains(privateHost)));
+      expect(jsonEncode(plan), isNot(contains(invalidConstraint)));
       return (plan['migration_assessments'] as List).cast<Map>().singleWhere(
         (row) => row['id'] == 'public_package_release_interval',
       );
@@ -307,11 +366,110 @@ void main() {
           'source': 'pub_dev',
           'match_basis': 'source_version',
         });
-        expect(row['range'], range);
+        expect(row['range'], {
+          ...range,
+          'target_dart_constraint': {'status': 'not_declared'},
+        });
         expect(row['target_resolution'], 'pending');
         expect(row['compatibility_status'], 'pending');
         expect(row.containsKey('candidate'), isFalse);
         expect(row.containsKey('lockfile_changes'), isFalse);
+      },
+    );
+
+    test(
+      'compares the package target constraint with exact bundled Dart',
+      () async {
+        writeLockfile();
+        for (final (constraint, bundledDart, status) in [
+          ('^3.4.0', '3.14.0', 'allows_declared_constraint'),
+          ('^4.0.0', '3.14.0', 'outside_declared_constraint'),
+          ('^3.4.0', null, 'target_version_unavailable'),
+        ]) {
+          writeTargetConstraint(constraint);
+          writeFlutterArchive(bundledDart);
+          final row = await assessment(flutterOptions: flutterArchive);
+          expect((row['range'] as Map)['target_dart_constraint'], {
+            'status': 'declared',
+            'constraint': constraint,
+          });
+          expect(row['target_dart_constraint_check'], {
+            'field': 'sdk',
+            'status': status,
+            'package_version': _target,
+            if (bundledDart != null) ...{
+              'target_version': bundledDart,
+              'version_source': 'local_release_archive',
+            },
+          });
+          expect(row['target_resolution'], 'pending');
+          expect(row['compatibility_status'], 'pending');
+        }
+
+        final standalone = await run(interval(), 4);
+        expect(standalone.containsKey('target_dart_constraint'), isFalse);
+        expect(jsonEncode(standalone), isNot(contains('^3.4.0')));
+      },
+    );
+
+    test(
+      'preserves missing, invalid and ambiguous Dart constraint evidence',
+      () async {
+        writeFlutterArchive('3.14.0');
+        for (final (constraint, duplicateTarget, status) in [
+          (null, false, 'not_declared'),
+          (invalidConstraint, false, 'invalid_constraint'),
+          ('^3.4.0', true, 'metadata_unavailable'),
+        ]) {
+          writeTargetConstraint(constraint, duplicateTarget: duplicateTarget);
+          final row = await assessment(flutterOptions: flutterArchive);
+          expect((row['range'] as Map)['target_dart_constraint'], {
+            'status': status,
+          });
+          expect(row['target_dart_constraint_check'], {
+            'field': 'sdk',
+            'status': status,
+            'package_version': _target,
+            'target_version': '3.14.0',
+            'version_source': 'local_release_archive',
+          });
+        }
+      },
+    );
+
+    test(
+      'preserves conflicting verified metadata for one exact package target',
+      () async {
+        final archiveMetadata = _writeArchive(
+          root,
+          'target.json',
+          _package,
+          _target,
+          targetArchive,
+          dartConstraint: '^4.0.0',
+        );
+        final listing = writeTargetConstraint('^3.4.0', digest: targetDigest);
+        final row = await assessment(guidance: ['target.json']);
+        expect((row['range'] as Map)['target_dart_constraint'], {
+          'status': 'conflicting_metadata',
+          'listing_sha256': sha256.convert(listing).toString(),
+          'archive_listing_sha256': sha256.convert(archiveMetadata).toString(),
+        });
+        expect(
+          row['target_dart_constraint_check'],
+          allOf(
+            containsPair('field', 'sdk'),
+            containsPair('status', 'conflicting_metadata'),
+            containsPair('package_version', _target),
+          ),
+        );
+
+        writeTargetConstraint('^3.4.0', digest: 'a' * 64);
+        final mismatched = await assessment(guidance: ['target.json']);
+        expect((mismatched['range'] as Map)['target_dart_constraint'], {
+          'status': 'declared',
+          'constraint': '^3.4.0',
+        });
       },
     );
 
@@ -362,7 +520,10 @@ void main() {
         expect(row['status'], 'partial');
         expect(row['lockfile'], {'path': 'pubspec.lock', 'status': 'absent'});
         expect(row['baseline'], {'status': 'lockfile_unavailable'});
-        expect(row['range'], await run(interval(), 4));
+        expect(row['range'], {
+          ...await run(interval(), 4),
+          'target_dart_constraint': {'status': 'not_declared'},
+        });
         expect(row['target_resolution'], 'pending');
 
         File(p.join(root.path, 'pubspec.lock'))
@@ -694,9 +855,13 @@ void main() {
         '${rows.map((row) => '  - ${jsonEncode(row)}\n').join()}',
       );
 
-      Future<Map> manifestAssessment({bool withCandidate = false}) async {
+      Future<Map> manifestAssessment({
+        bool withCandidate = false,
+        List<String> flutterOptions = const [],
+      }) async {
         final plan = await run(
           [
+            ...flutterOptions,
             ...manifestOption,
             if (withCandidate) ...['--candidate-lockfile', candidatePath],
           ],
@@ -729,6 +894,15 @@ void main() {
         const otherTo = '2.0.0';
         final otherFromDigest = 'c' * 64;
         final otherToDigest = 'd' * 64;
+        writeFlutterArchive('3.14.0');
+        _writeArchive(
+          root,
+          'target.json',
+          _package,
+          _target,
+          targetArchive,
+          dartConstraint: '^3.4.0',
+        );
         _writeCache(
           root,
           'listing.json',
@@ -736,7 +910,12 @@ void main() {
           _build,
           _listing(_package, [
             _release(_package, _build, digest: archiveDigest),
-            _release(_package, _target, digest: targetDigest),
+            _release(
+              _package,
+              _target,
+              digest: targetDigest,
+              dartConstraint: '^3.4.0',
+            ),
           ]),
         );
         _writeCache(
@@ -746,7 +925,12 @@ void main() {
           otherFrom,
           _listing(other, [
             _release(other, otherFrom, digest: otherFromDigest),
-            _release(other, otherTo, digest: otherToDigest),
+            _release(
+              other,
+              otherTo,
+              digest: otherToDigest,
+              dartConstraint: '^4.0.0',
+            ),
           ]),
         );
         final manifest = writeManifest([
@@ -778,7 +962,10 @@ void main() {
           expect(row.containsKey('candidate'), isFalse);
         }
 
-        final assessment = await manifestAssessment(withCandidate: true);
+        final assessment = await manifestAssessment(
+          withCandidate: true,
+          flutterOptions: flutterArchive,
+        );
         expect(assessment['classification'], 'dependency_evidence');
         expect(assessment['status'], 'partial');
         expect(assessment['manifest'], {
@@ -800,8 +987,22 @@ void main() {
 
         final intervals = (assessment['intervals'] as List).cast<Map>();
         final evidence = [
-          (_package, _build, _target, 'available', 'observed'),
-          (other, otherFrom, otherTo, 'partial', 'partial'),
+          (
+            _package,
+            _build,
+            _target,
+            'available',
+            'observed',
+            'allows_declared_constraint',
+          ),
+          (
+            other,
+            otherFrom,
+            otherTo,
+            'partial',
+            'partial',
+            'outside_declared_constraint',
+          ),
         ];
         expect(intervals, hasLength(evidence.length));
         final changes = packageChanges(assessment);
@@ -811,10 +1012,20 @@ void main() {
           containsPair('evidence_status', 'interval_review_required'),
         );
         expect(changes[unrelated]!.containsKey('interval_evidence'), isFalse);
-        for (final (index, (package, from, to, status, rowStatus))
+        for (final (
+              index,
+              (package, from, to, status, rowStatus, constraintStatus),
+            )
             in evidence.indexed) {
           final row = intervals[index];
           expect(row['status'], rowStatus);
+          expect(row['target_dart_constraint_check'], {
+            'field': 'sdk',
+            'status': constraintStatus,
+            'package_version': to,
+            'target_version': '3.14.0',
+            'version_source': 'local_release_archive',
+          });
           expect(
             row['range'],
             allOf(
@@ -845,7 +1056,10 @@ void main() {
         }
 
         writeCandidate('e' * 64);
-        final mismatched = await manifestAssessment(withCandidate: true);
+        final mismatched = await manifestAssessment(
+          withCandidate: true,
+          flutterOptions: flutterArchive,
+        );
         final mismatchedIntervals = (mismatched['intervals'] as List)
             .cast<Map>();
         expect(mismatchedIntervals[0], intervals[0]);
@@ -944,6 +1158,7 @@ void main() {
             'baseline': row['baseline'],
             'candidate': candidate,
             'range': range,
+            'target_dart_constraint_check': row['target_dart_constraint_check'],
           },
         ]);
         expect(manifest['lockfile_changes'], row['lockfile_changes']);
@@ -1345,9 +1560,14 @@ Map<String, Object?> _release(
   String version, {
   String? digest,
   bool retracted = false,
+  String? dartConstraint,
 }) => {
   'version': version,
-  'pubspec': {'name': package, 'version': version},
+  'pubspec': {
+    'name': package,
+    'version': version,
+    if (dartConstraint != null) 'environment': {'sdk': dartConstraint},
+  },
   'archive_url': _archiveUrl(package, version),
   if (digest != null) 'archive_sha256': digest,
   if (retracted) 'retracted': true,
@@ -1384,17 +1604,24 @@ void _writeCache(
   );
 }
 
-void _writeArchive(
+List<int> _writeArchive(
   Directory root,
   String path,
   String package,
   String version,
-  List<int> archive,
-) {
+  List<int> archive, {
+  String? dartConstraint,
+}) {
   final listing = _listing(package, [
-    _release(package, version, digest: sha256.convert(archive).toString()),
+    _release(
+      package,
+      version,
+      digest: sha256.convert(archive).toString(),
+      dartConstraint: dartConstraint,
+    ),
   ]);
   _writeCache(root, path, package, version, listing, archive: archive);
+  return listing;
 }
 
 List<int> _archive(String changelog) {

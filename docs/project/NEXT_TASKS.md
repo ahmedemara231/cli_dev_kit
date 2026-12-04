@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-009e58, C38.5.** Compare the selected package target Dart constraint from verified public metadata with exact bundled Dart evidence for the Flutter target. Preserve missing or contradictory evidence and verify offline using the two reviewed package intervals and the known Flutter archive.
+1. **T-009e59, C38.5.** Compare selected package Flutter environment declarations with the exact Flutter target. Confirm the official Pub and Flutter interpretation before reporting a match, retain incomplete evidence and verify against an actual public Flutter package.
 2. **T-009e, C38.1, C38.4 and C38.5.** The first combined gate at 63312c8 verified explicit missing cases. Four Flutter patch rows, three Dart patch rows and the exact Dart 3.14.0 changelog now have reconciled line evidence. Flutter 3.50.0 exact note classification is verified. Broader guidance, project applicability and the full closure gate remain open.
 3. **T-006i, C22.1.** Detect potential unused messages from an explicitly selected Dart scope and verified generated accessor references. Preserve files and report unresolved and out-of-scope usage limits.
 4. **T-011c, C52.1 and C52.2.** Preview exact local bundle installation with reviewed digests and conflict evidence. Verify local catalog and resource destinations, effective protection and zero writes. Installation and activation still require separate steps.

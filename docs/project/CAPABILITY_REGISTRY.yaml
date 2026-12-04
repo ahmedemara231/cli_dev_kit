@@ -2787,6 +2787,12 @@ capabilities:
       replay of both reviewed package intervals with actual observed Pub locks.
     specification_section: 68
     status: verified
+  - id: C38.39
+    requirement: Compare selected public package target Dart constraints with the exact Dart version
+      supported by the selected Flutter target evidence. Keep missing and conflicting declarations
+      explicit and preserve pending dependency resolution and runtime compatibility.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2839,7 +2845,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009e57
+    source_revision: T-009e58
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2907,6 +2913,7 @@ capabilities:
     - T-009e55/Observed descending package transitions
     - T-009e56/Complete exact collection archive review
     - T-009e57/Complete exact http archive interval review
+    - T-009e58/Selected package target Dart constraint review
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2922,7 +2929,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Compare reviewed package target Dart constraints with exact Flutter target SDK evidence under T-009e58.
+  next_action: Verify package Flutter environment constraints against Flutter's version policy under T-009e59.
 - id: C39
   name: Code Modernization
   specification_refs:
