@@ -2863,7 +2863,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009e62
+    source_revision: T-009e63
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2936,6 +2936,7 @@ capabilities:
     - T-009e60/Complete exact flutter_svg archive interval review
     - T-009e61/Actual Flutter Pub lockfile release evidence gate
     - T-009e62/Baseline and candidate lockfile SDK constraint evidence
+    - T-009e63/Combined release and project evidence gate
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2951,7 +2952,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Refresh the combined release intelligence gate with verified SDK, package and lockfile sources under T-009e63.
+  next_action: Derive and replay bounded local SDK guidance selections from verified release ranges under T-009e64.
 - id: C39
   name: Code Modernization
   specification_refs:
