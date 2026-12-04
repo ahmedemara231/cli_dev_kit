@@ -218,3 +218,4 @@
 | T-009e51 | Match an explicit candidate lockfile to the target endpoint of a reviewed public package interval. |
 | T-009e52 | Compare a baseline lockfile with an explicit candidate and report recorded package changes and needed interval evidence. |
 | T-009e53 | Attach the observed package comparison to Flutter plans and associate the reviewed interval with its matching recorded change. |
+| T-009e54 | Accept an explicit manifest of reviewed public package intervals and independently associate each matching interval with the shared lockfile comparison. |

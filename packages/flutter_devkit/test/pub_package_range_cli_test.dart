@@ -666,6 +666,280 @@ void main() {
             : false,
       );
     });
+
+    group('explicit package interval manifest', () {
+      const manifestPath = 'review/intervals.yaml';
+      const manifestOption = ['--package-intervals', manifestPath];
+      const candidatePath = 'review/candidate.lock';
+
+      Map<String, Object> selection({
+        String listing = 'listing.json',
+        String from = _build,
+        String to = _target,
+        List<String>? guidance,
+      }) => {
+        'listing': listing,
+        'from': from,
+        'to': to,
+        if (guidance != null) 'guidance': guidance,
+      };
+
+      File writeManifest(
+        Iterable<Map<String, Object>> rows, {
+        int schemaVersion = 1,
+      }) => write(
+        manifestPath,
+        'schema_version: $schemaVersion\nintervals:\n'
+        '${rows.map((row) => '  - ${jsonEncode(row)}\n').join()}',
+      );
+
+      Future<Map> manifestAssessment({bool withCandidate = false}) async {
+        final plan = await run(
+          [
+            ...manifestOption,
+            if (withCandidate) ...['--candidate-lockfile', candidatePath],
+          ],
+          4,
+          command: flutter,
+        );
+        final assessments = (plan['migration_assessments'] as List).cast<Map>();
+        expect(
+          assessments.map((row) => row['id']),
+          isNot(contains('public_package_release_interval')),
+        );
+        return assessments.singleWhere(
+          (row) => row['id'] == 'public_package_release_intervals',
+        );
+      }
+
+      Map<Object?, Map> packageChanges(Map assessment) {
+        final changes = assessment['lockfile_changes'] as Map;
+        return {
+          for (final row in (changes['packages'] as List).cast<Map>())
+            row['name']: row,
+        };
+      }
+
+      test('matches each reviewed interval in manifest order', () async {
+        const other = 'another_fixture';
+        const unrelated = 'unrelated_fixture';
+        const otherListing = 'another.json';
+        const otherFrom = '1.0.0';
+        const otherTo = '2.0.0';
+        final otherFromDigest = 'c' * 64;
+        final otherToDigest = 'd' * 64;
+        _writeCache(
+          root,
+          'listing.json',
+          _package,
+          _build,
+          _listing(_package, [
+            _release(_package, _build, digest: archiveDigest),
+            _release(_package, _target, digest: targetDigest),
+          ]),
+        );
+        _writeCache(
+          root,
+          otherListing,
+          other,
+          otherFrom,
+          _listing(other, [
+            _release(other, otherFrom, digest: otherFromDigest),
+            _release(other, otherTo, digest: otherToDigest),
+          ]),
+        );
+        final manifest = writeManifest([
+          selection(guidance: ['build.json', 'target.json']),
+          selection(listing: otherListing, from: otherFrom, to: otherTo),
+        ]);
+        final baseline = writeLockfile(
+          version: _build,
+          digest: archiveDigest,
+          otherPackages: [
+            _hostedPackage(other, otherFrom, digest: otherFromDigest),
+            _hostedPackage(unrelated, otherFrom),
+          ],
+        );
+        File writeCandidate(String otherDigest) => writeLockfile(
+          path: candidatePath,
+          version: _target,
+          digest: targetDigest,
+          otherPackages: [
+            _hostedPackage(other, otherTo, digest: otherDigest),
+            _hostedPackage(unrelated, otherTo),
+          ],
+        );
+        final candidate = writeCandidate(otherToDigest);
+        final withoutCandidate = await manifestAssessment();
+        expect(withoutCandidate.containsKey('candidate_lockfile'), isFalse);
+        expect(withoutCandidate.containsKey('lockfile_changes'), isFalse);
+        for (final row in (withoutCandidate['intervals'] as List).cast<Map>()) {
+          expect(row.containsKey('candidate'), isFalse);
+        }
+
+        final assessment = await manifestAssessment(withCandidate: true);
+        expect(assessment['classification'], 'dependency_evidence');
+        expect(assessment['status'], 'partial');
+        expect(assessment['manifest'], {
+          'path': manifestPath,
+          'sha256': sha256.convert(manifest.readAsBytesSync()).toString(),
+        });
+        for (final (key, path, file) in [
+          ('lockfile', 'pubspec.lock', baseline),
+          ('candidate_lockfile', candidatePath, candidate),
+        ]) {
+          expect(assessment[key], {
+            'path': path,
+            'status': 'observed',
+            'sha256': sha256.convert(file.readAsBytesSync()).toString(),
+          });
+        }
+        expect(assessment['target_resolution'], 'pending');
+        expect(assessment['compatibility_status'], 'pending');
+
+        final intervals = (assessment['intervals'] as List).cast<Map>();
+        final evidence = [
+          (_package, _build, _target, 'available', 'observed'),
+          (other, otherFrom, otherTo, 'partial', 'partial'),
+        ];
+        expect(intervals, hasLength(evidence.length));
+        final changes = packageChanges(assessment);
+        expect(changes.keys, [other, _package, unrelated]);
+        expect(
+          changes[unrelated],
+          containsPair('evidence_status', 'interval_review_required'),
+        );
+        expect(changes[unrelated]!.containsKey('interval_evidence'), isFalse);
+        for (final (index, (package, from, to, status, rowStatus))
+            in evidence.indexed) {
+          final row = intervals[index];
+          expect(row['status'], rowStatus);
+          expect(
+            row['range'],
+            allOf(
+              containsPair('package', package),
+              containsPair('status', status),
+            ),
+          );
+          for (final (endpoint, version) in [
+            ('baseline', from),
+            ('candidate', to),
+          ]) {
+            expect(row[endpoint], {
+              'status': 'matched',
+              'locked_version': version,
+              'source': 'pub_dev',
+              'match_basis': 'source_version_digest',
+            });
+          }
+          expect(
+            changes[package]!['evidence_status'],
+            'interval_evidence_$status',
+          );
+          expect(changes[package]!['interval_evidence'], {
+            'status': status,
+            'from': from,
+            'to': to,
+          });
+        }
+
+        writeCandidate('e' * 64);
+        final mismatched = await manifestAssessment(withCandidate: true);
+        final mismatchedIntervals = (mismatched['intervals'] as List)
+            .cast<Map>();
+        expect(mismatchedIntervals[0], intervals[0]);
+        expect(
+          mismatchedIntervals[1]['candidate'],
+          containsPair('status', 'digest_mismatch'),
+        );
+        final rows = packageChanges(mismatched);
+        expect(rows[_package], changes[_package]);
+        expect(
+          rows[other],
+          containsPair('evidence_status', 'interval_review_required'),
+        );
+        expect(rows[other]!.containsKey('interval_evidence'), isFalse);
+      });
+
+      test(
+        'rejects duplicate packages resolved from distinct listings',
+        () async {
+          const alias = 'alias-listing.json';
+          File(p.join(root.path, 'listing.json'))
+              .copySync(p.join(root.path, alias));
+          writeManifest([
+            selection(),
+            selection(listing: alias, from: _baseline),
+          ]);
+          await run(manifestOption, 2, command: flutter);
+        },
+      );
+
+      test(
+        'requires a Flutter target and rejects single-interval flags',
+        () async {
+          writeManifest([selection()]);
+          await run(manifestOption, 2, command: ['flutter']);
+          for (final options in [
+            listingOption,
+            ['--package-from', _build],
+            ['--package-to', _target],
+            ['--package-guidance', 'build.json'],
+            [
+              ...listingOption,
+              '--package-from',
+              _build,
+              '--package-to',
+              _target,
+            ],
+          ]) {
+            await run([...manifestOption, ...options], 2, command: flutter);
+          }
+        },
+      );
+
+      test('rejects unsupported schemas and unsafe paths', () async {
+        writeManifest([selection()], schemaVersion: 2);
+        await run(manifestOption, 2, command: flutter);
+        for (final row in [
+          selection(listing: '../listing.json'),
+          selection(guidance: ['../build.json']),
+        ]) {
+          writeManifest([row]);
+          await run(manifestOption, 2, command: flutter);
+        }
+        writeManifest([selection()]);
+        await run(
+          ['--package-intervals', '../intervals.yaml'],
+          2,
+          command: flutter,
+        );
+      });
+
+      test('caps the selection at 16 intervals', () async {
+        final rows = [
+          for (var index = 0; index <= 16; index++)
+            selection(listing: 'listing-$index.json'),
+        ];
+        for (var index = 0; index < rows.length; index++) {
+          final package = 'bounded_fixture_$index';
+          _writeCache(
+            root,
+            'listing-$index.json',
+            package,
+            _build,
+            _listing(package, [
+              _release(package, _build),
+              _release(package, _target),
+            ]),
+          );
+        }
+        writeManifest(rows.take(16));
+        expect((await manifestAssessment())['intervals'], hasLength(16));
+        writeManifest(rows);
+        await run(manifestOption, 2, command: flutter);
+      });
+    });
   });
 
   group('offline package lockfile comparison', () {

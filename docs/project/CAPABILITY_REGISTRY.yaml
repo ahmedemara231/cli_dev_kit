@@ -2763,6 +2763,12 @@ capabilities:
       unrelated evidence gaps and pending migration compatibility.
     specification_section: 68
     status: verified
+  - id: C38.35
+    requirement: Replay a bounded manifest of distinct reviewed public package intervals in one
+      Flutter plan. Verify each pair of observed lockfile endpoints independently, preserve other
+      evidence gaps and keep the existing single-interval entry point compatible.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2778,6 +2784,7 @@ capabilities:
   - packages/flutter_devkit/lib/src/visual_studio_release_guidance.dart
   - packages/flutter_devkit/lib/src/linux_desktop_release_guidance.dart
   - packages/flutter_devkit/lib/src/package_release_guidance.dart
+  - packages/flutter_devkit/lib/src/package_interval_manifest.dart
   - packages/flutter_devkit/lib/src/package_lock_evidence.dart
   - packages/flutter_devkit/lib/src/pub_package_metadata.dart
   - packages/flutter_devkit/lib/src/pub_package_archive.dart
@@ -2798,6 +2805,7 @@ capabilities:
   - upgrade fetch-guidance
   - upgrade package-locks
   - upgrade flutter --release-archive
+  - upgrade flutter --package-intervals
   tests:
   - packages/flutter_devkit/test/flutter_releases_test.dart
   - packages/flutter_devkit/test/flutter_archive_download_test.dart
@@ -2812,7 +2820,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009e53
+    source_revision: T-009e54
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2876,6 +2884,7 @@ capabilities:
     - T-009e51/Explicit candidate lockfile endpoint
     - T-009e52/Bounded baseline and candidate package inventory
     - T-009e53/Observed package change inventory and reviewed interval association
+    - T-009e54/Bounded manifest of independently reviewed package intervals
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2891,7 +2900,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Add a bounded explicit set of independently reviewed public package intervals under T-009e54.
+  next_action: Verify reviewed guidance for package downgrades observed in Flutter target locks under T-009e55.
 - id: C39
   name: Code Modernization
   specification_refs:

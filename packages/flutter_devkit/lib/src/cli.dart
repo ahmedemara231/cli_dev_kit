@@ -155,7 +155,8 @@ Commands
       [--release-archive FILE [--from VERSION] [--arch ARCH] [--archive-platform HOST]
        [--dart-archive FILE] [--guidance FILE ...]]
       [--package-listing FILE --package-from VERSION --package-to VERSION
-       [--package-guidance FILE ...] [--candidate-lockfile FILE]]
+       [--package-guidance FILE ...] | --package-intervals FILE]
+      [--candidate-lockfile FILE]
                                             Produce a read-only upgrade plan
   upgrade fetch-archive HOST OUTPUT [--dry-run]
                                             Capture an official host release index
@@ -3278,7 +3279,8 @@ final class DevKitCli {
         'upgrade flutter [--mode safe|modernize|full] [--to VERSION] '
         '[--release-archive FILE [--from VERSION] [--arch ARCH] [--archive-platform HOST] [--dart-archive FILE] [--guidance FILE ...]] '
         '[--package-listing FILE --package-from VERSION --package-to VERSION '
-        '[--package-guidance FILE ...] [--candidate-lockfile FILE]]';
+        '[--package-guidance FILE ...] | --package-intervals FILE] '
+        '[--candidate-lockfile FILE]';
     if (arguments.isEmpty || arguments.first != 'flutter') {
       throw const FormatException('Usage: devkit $syntax');
     }
@@ -3297,6 +3299,7 @@ final class DevKitCli {
               ..addOption('package-from')
               ..addOption('package-to')
               ..addMultiOption('package-guidance', splitCommas: false)
+              ..addOption('package-intervals')
               ..addOption('candidate-lockfile')
               ..addOption(
                 'archive-platform',
@@ -3322,11 +3325,18 @@ final class DevKitCli {
     final packageFrom = local.option('package-from');
     final packageTo = local.option('package-to');
     final packageGuidance = local.multiOption('package-guidance');
-    final packageRange =
+    final packageIntervals = local.option('package-intervals');
+    final hasSingleInterval =
         listing != null ||
-            packageFrom != null ||
-            packageTo != null ||
-            packageGuidance.isNotEmpty
+        packageFrom != null ||
+        packageTo != null ||
+        packageGuidance.isNotEmpty;
+    if (packageIntervals != null && hasSingleInterval) {
+      throw const FormatException(
+        '--package-intervals cannot be combined with single-interval options.',
+      );
+    }
+    final packageRange = hasSingleInterval
         ? switch ((listing, packageFrom, packageTo)) {
             (final String file, final String from, final String to) => (
               listing: file,
@@ -3349,6 +3359,7 @@ final class DevKitCli {
       dartArchive: local.option('dart-archive'),
       sdkGuidance: local.multiOption('guidance'),
       packageRange: packageRange,
+      packageIntervals: packageIntervals,
       candidateLockfile: local.option('candidate-lockfile'),
     );
     return _Result.error(

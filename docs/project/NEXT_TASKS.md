@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-009e54, C38.5.** Accept a bounded explicit set of reviewed public package intervals for a Flutter upgrade plan. Match each independently against the observed locks, preserve the existing single-interval options and report unmatched or incomplete evidence.
+1. **T-009e55, C38.5.** Allow a reviewed descending package transition in an explicit Flutter interval. Verify the observed baseline and candidate in their recorded direction, keep all intervening releases visible and preserve the standalone forward range behavior. Reuse the real T-009e53 collection downgrade.
 2. **T-009e, C38.1, C38.4 and C38.5.** The first combined gate at 63312c8 verified explicit missing cases. Four Flutter patch rows, three Dart patch rows and the exact Dart 3.14.0 changelog now have reconciled line evidence. Flutter 3.50.0 exact note classification is verified. Broader guidance, project applicability and the full closure gate remain open.
 3. **T-006i, C22.1.** Detect potential unused messages from an explicitly selected Dart scope and verified generated accessor references. Preserve files and report unresolved and out-of-scope usage limits.
 4. **T-011c, C52.1 and C52.2.** Preview exact local bundle installation with reviewed digests and conflict evidence. Verify local catalog and resource destinations, effective protection and zero writes. Installation and activation still require separate steps.

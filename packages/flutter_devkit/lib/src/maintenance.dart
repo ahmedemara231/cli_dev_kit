@@ -9,6 +9,7 @@ import 'package:pub_semver/pub_semver.dart';
 import 'android_release_guidance.dart';
 import 'android_upgrade_assessment.dart';
 import 'flutter_releases.dart';
+import 'package_interval_manifest.dart';
 import 'package_lock_evidence.dart';
 import 'project.dart';
 import 'sdk_guidance_capture.dart';
@@ -344,6 +345,7 @@ final class MaintenanceService {
     List<String> sdkGuidance = const [],
     ({String listing, String from, String to, List<String> guidance})?
     packageRange,
+    String? packageIntervals,
     String? candidateLockfile,
   }) async {
     if (!const {'safe', 'modernize', 'full'}.contains(mode)) {
@@ -371,16 +373,21 @@ final class MaintenanceService {
         'Provide an explicit target with a release archive.',
       );
     }
-    if (packageRange != null && target == null) {
+    if ((packageRange != null || packageIntervals != null) && target == null) {
       throw const FormatException(
         'Provide an explicit Flutter target with a package interval.',
       );
     }
+    if (packageRange != null && packageIntervals != null) {
+      throw const FormatException(
+        '--package-intervals cannot be combined with single-interval options.',
+      );
+    }
     if (candidateLockfile != null) {
-      if (packageRange == null) {
+      if (packageRange == null && packageIntervals == null) {
         throw const FormatException(
-          '--candidate-lockfile requires --package-listing, --package-from '
-          'and --package-to.',
+          '--candidate-lockfile requires --package-intervals or the '
+          '--package-listing, --package-from and --package-to options.',
         );
       }
       _validateCandidateLockfilePath(candidateLockfile);
@@ -432,6 +439,9 @@ final class MaintenanceService {
             to: packageRange.to,
             guidance: packageRange.guidance,
           );
+    final manifest = packageIntervals == null
+        ? null
+        : PackageIntervalManifest.load(project, packageIntervals);
     final crossesFlutter350 = _crossesFlutter350Transition(releaseEvidence);
     final guidance = releaseEvidence?['release_guidance'] as Map?;
     final selectedArchives =
@@ -440,7 +450,8 @@ final class MaintenanceService {
     final lockfile =
         crossesFlutter350 ||
             selectedArchives != null ||
-            selectedPackageRange != null
+            selectedPackageRange != null ||
+            manifest != null
         ? PackageLockEvidence.observe(project, lockfileStatus)
         : null;
     final candidate = candidateLockfile == null
@@ -502,6 +513,8 @@ final class MaintenanceService {
           lockfile!,
           candidate,
         ),
+      if (manifest != null)
+        _publicPackageIntervalsAssessment(manifest, lockfile!, candidate),
       if (androidPolicy != null &&
           (target == '3.50.1' || androidSource != null) &&
           platforms.any((entry) => entry['platform'] == 'android'))
@@ -989,6 +1002,75 @@ final class MaintenanceService {
     PackageLockEvidence lockfile,
     PackageLockEvidence? candidate,
   ) {
+    final endpoints = _packageIntervalEndpoints(range, lockfile, candidate);
+    final target = endpoints['candidate'] as Map<String, Object?>?;
+    final comparison = candidate == null
+        ? null
+        : _comparePackageIntervals(lockfile, candidate, [endpoints]);
+    return {
+      'id': 'public_package_release_interval',
+      'classification': 'dependency_evidence',
+      'status': endpoints['status'],
+      'lockfile': lockfile.report(),
+      'baseline': endpoints['baseline'],
+      if (candidate != null && target != null)
+        'candidate': {'lockfile': candidate.report(), ...target},
+      if (comparison != null) 'lockfile_changes': comparison,
+      'range': range,
+      'target_resolution': 'pending',
+      'compatibility_status': 'pending',
+    };
+  }
+
+  Map<String, Object?> _publicPackageIntervalsAssessment(
+    PackageIntervalManifest manifest,
+    PackageLockEvidence lockfile,
+    PackageLockEvidence? candidate,
+  ) {
+    final packages = <String>{};
+    final intervals = <Map<String, Object?>>[];
+    for (final interval in manifest.intervals) {
+      final range = SdkGuidanceCapture.inspectPubPackageRange(
+        project,
+        interval.listing,
+        from: interval.from,
+        to: interval.to,
+        guidance: interval.guidance,
+      );
+      if (!packages.add(range['package'] as String)) {
+        throw const FormatException(
+          'Provide at most one interval for each public package.',
+        );
+      }
+      intervals.add(_packageIntervalEndpoints(range, lockfile, candidate));
+    }
+    return {
+      'id': 'public_package_release_intervals',
+      'classification': 'dependency_evidence',
+      'status': intervals.every((entry) => entry['status'] == 'observed')
+          ? 'observed'
+          : 'partial',
+      'manifest': {'path': manifest.path, 'sha256': manifest.sha256},
+      'lockfile': lockfile.report(),
+      'intervals': intervals,
+      if (candidate != null) ...{
+        'candidate_lockfile': candidate.report(),
+        'lockfile_changes': _comparePackageIntervals(
+          lockfile,
+          candidate,
+          intervals,
+        ),
+      },
+      'target_resolution': 'pending',
+      'compatibility_status': 'pending',
+    };
+  }
+
+  Map<String, Object?> _packageIntervalEndpoints(
+    Map<String, Object?> range,
+    PackageLockEvidence lockfile,
+    PackageLockEvidence? candidate,
+  ) {
     final releases = (range['releases'] as List).cast<Map>();
     final name = range['package'] as String;
 
@@ -1019,48 +1101,49 @@ final class MaintenanceService {
     final target = candidate == null
         ? null
         : matchEndpoint(range['to'] as String, candidate);
-    final comparison = candidate == null
-        ? null
-        : lockfile.compareWith(candidate);
-    if (comparison != null &&
-        baseline['status'] == 'matched' &&
-        target?['status'] == 'matched') {
-      final packages = comparison['packages'] as List<Map<String, Object?>>;
-      final changedPackage = packages
-          .where(
-            (row) =>
-                row['name'] == name &&
-                row['evidence_status'] == 'interval_review_required',
-          )
-          .firstOrNull;
-      if (changedPackage != null) {
-        final status = range['status'] == 'available' ? 'available' : 'partial';
-        changedPackage['evidence_status'] = 'interval_evidence_$status';
-        changedPackage['interval_evidence'] = {
-          'status': status,
-          'from': range['from'],
-          'to': range['to'],
-        };
-      }
-    }
     return {
-      'id': 'public_package_release_interval',
-      'classification': 'dependency_evidence',
       'status':
           range['status'] == 'available' &&
               baseline['status'] == 'matched' &&
               (target == null || target['status'] == 'matched')
           ? 'observed'
           : 'partial',
-      'lockfile': lockfile.report(),
       'baseline': baseline,
-      if (candidate != null && target != null)
-        'candidate': {'lockfile': candidate.report(), ...target},
-      if (comparison != null) 'lockfile_changes': comparison,
+      if (target != null) 'candidate': target,
       'range': range,
-      'target_resolution': 'pending',
-      'compatibility_status': 'pending',
     };
+  }
+
+  Map<String, Object?> _comparePackageIntervals(
+    PackageLockEvidence lockfile,
+    PackageLockEvidence candidate,
+    List<Map<String, Object?>> intervals,
+  ) {
+    final matched = <String, Map<String, Object?>>{};
+    for (final interval in intervals) {
+      final baseline = interval['baseline'] as Map;
+      final target = interval['candidate'] as Map?;
+      if (baseline['status'] == 'matched' && target?['status'] == 'matched') {
+        final range = interval['range'] as Map<String, Object?>;
+        matched[range['package'] as String] = range;
+      }
+    }
+    final comparison = lockfile.compareWith(candidate);
+    for (final row in comparison['packages'] as List<Map<String, Object?>>) {
+      final range = matched[row['name']];
+      if (range == null ||
+          row['evidence_status'] != 'interval_review_required') {
+        continue;
+      }
+      final status = range['status'] == 'available' ? 'available' : 'partial';
+      row['evidence_status'] = 'interval_evidence_$status';
+      row['interval_evidence'] = {
+        'status': status,
+        'from': range['from'],
+        'to': range['to'],
+      };
+    }
+    return comparison;
   }
 
   Map<String, Object?> _checkPackageRelease(

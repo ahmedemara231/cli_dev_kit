@@ -12,18 +12,18 @@ Capability completion is **1/88 (1.14%)**. T-001na verified reviewed configurati
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 400 |
-| Implemented | 177 (44.25%) |
-| Verified | 177 (44.25%) |
+| Identified | 401 |
+| Implemented | 178 (44.39%) |
+| Verified | 178 (44.39%) |
 | Implemented, verification outstanding | 0 |
 | Partially implemented | 8 |
 | Remaining | 223 |
 | Of remaining, recorded as not started | 215 |
 | Individually assigned blocked or live verification pending status | 0 |
 
-T-009e28 added and verified C38.31, increasing the tracked denominator from 396 to 397. T-009e51 added and verified C38.32, increasing it from 397 to 398. T-009e52 added and verified C38.33, increasing it from 398 to 399. T-009e53 added and verified C38.34, increasing it from 399 to 400. T-009e25 through T-009e27 and T-009e29 through T-009e50 extended C38.30 without changing the denominator. This continuation began with 386 tracked requirements. No capability closed at this checkpoint. These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
+T-009e28 added and verified C38.31, increasing the tracked denominator from 396 to 397. T-009e51 added and verified C38.32, increasing it from 397 to 398. T-009e52 added and verified C38.33, increasing it from 398 to 399. T-009e53 added and verified C38.34, increasing it from 399 to 400. T-009e54 added and verified C38.35, increasing it from 400 to 401. T-009e25 through T-009e27 and T-009e29 through T-009e50 extended C38.30 without changing the denominator. This continuation began with 386 tracked requirements. No capability closed at this checkpoint. These counts describe entries in the [capability registry](CAPABILITY_REGISTRY.yaml). Many entries still refer to a whole section. Complete requirement-level implementation and verification coverage is unknown. [Blockers](BLOCKERS.md) capture known limits, including live and native verification gaps without individual decomposed entries.
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) records 221 actionable slices. Of these, 210 are completed within their documented scope and 11 are unfinished at varying dependency readiness. There are no recorded blocked actionable slices at this checkpoint. The count excludes 11 parent workstreams requiring further decomposition and two already decomposed parent rows (T-001n and T-001nc). The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
+The [implementation plan](IMPLEMENTATION_PLAN.md) records 222 actionable slices. Of these, 211 are completed within their documented scope and 11 are unfinished at varying dependency readiness. There are no recorded blocked actionable slices at this checkpoint. The count excludes 11 parent workstreams requiring further decomposition and two already decomposed parent rows (T-001n and T-001nc). The historical T-001b Dart fix is supported by the subsequent T-001e generated Flutter gate.
 
 Phase 1 began with T-001. Git change evidence includes upstream divergence and missing upstream states. Local format, analysis and tests were verified on Dart 3.14.1. Capability totals are unchanged because transaction recovery and other C36 requirements remain open. The previous CI failures are recorded for regression follow-up.
 
@@ -444,3 +444,5 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-009e52.** `upgrade package-locks FILE` reports bounded, deterministically ordered package changes and identifies public version changes that require interval evidence. Real Pub locks showed one changed package and ten unchanged packages. The command preserves source and digest gaps, redaction and read-only behavior.
 
 **T-009e53.** An opt-in Flutter upgrade plan attaches the recorded lockfile comparison and associates the selected interval with its matching package change. An unrelated package still reports the evidence it needs. Actual target resolution and compatibility remain pending.
+
+**T-009e54.** One explicit manifest can attach up to 16 independently reviewed public package intervals. Actual Pub lockfile evidence matched both http and collection and kept the unselected meta change pending. Existing single-interval output remains compatible. Descending package transitions still need review support.
