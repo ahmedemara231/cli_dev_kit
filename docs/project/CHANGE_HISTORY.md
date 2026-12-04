@@ -210,3 +210,4 @@
 | T-009e43 | Complete all exact Flutter 3.50.0 Framework notes and rerun the combined offline release-range verification. |
 | T-009e44 | Classify the first 50 Flutter 3.50.0 Other changes notes against shipped renderer, dependency and repository evidence. |
 | T-009e45 | Classify Flutter 3.50.0 Other changes lines 919–968, including Impeller and Vulkan behavior and CI reversions. |
+| T-009e46 | Classify Flutter 3.50.0 Other changes lines 969–1018, including engine changes and the shipped Gradle CI cache history. |

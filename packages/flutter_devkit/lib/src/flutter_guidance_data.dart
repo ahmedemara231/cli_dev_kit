@@ -7024,6 +7024,470 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
       section: 'Other changes (190474)',
     ),
     SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_snippets_test_ci',
+      category: 'unverified_issue',
+      summary:
+          'Adds the Flutter repository snippets test to CI after removing '
+          'its test case for the retired --no-format-output option.',
+      source: _minor350,
+      section: 'Other changes (190327)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_engine_integration_golden_test_rename',
+      category: 'unverified_issue',
+      summary:
+          'Moves primitive shape coverage into the engine_integration_golden_test '
+          'fixture, which can run multiple scenarios, and updates the Windows '
+          'CI target and test ownership.',
+      source: _minor350,
+      section: 'Other changes (190581)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_flutter_gpu_redundant_render_pass_state',
+      category: 'compatibility_fix',
+      summary:
+          'Flutter GPU reuses its cached render pipeline when a draw repeats '
+          'the same pipeline, face culling, winding order, primitive type '
+          'or polygon mode.',
+      source: _minor350,
+      section: 'Other changes (190379)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_gradle_ci_cache_revert_reland',
+      category: 'unverified_issue',
+      summary:
+          'Reverts the Windows tool-test Gradle distribution cache after '
+          'spaces in its version list caused CI validation failures. The '
+          'reland uses a colon-separated list, and the 3.50.0 tag retains '
+          'that format for the tool_tests_commands_2_2 shard.',
+      source: _minor350,
+      section: 'Other changes (190629, 190635)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_tree_analysis_android_engine_wait',
+      category: 'unverified_issue',
+      summary:
+          'Flutter repository tree-analysis CI also waits for the '
+          'linux_android_debug_engine build before starting analysis.',
+      source: _minor350,
+      section: 'Other changes (190628)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_impeller_gles_combined_texture_unit_limit',
+      category: 'compatibility_fix',
+      summary:
+          'Impeller OpenGL ES checks texture unit indices against the '
+          'combined limit and sampler counts against each shader stage limit. '
+          'This allows draws that use vertex textures alongside the full '
+          'fragment sampler allotment, including on Windows ANGLE.',
+      source: _minor350,
+      section: 'Other changes (189332)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_engine_ios_swift_symbol_verification',
+      category: 'unverified_issue',
+      summary:
+          'The engine export verification test rejects Swift symbols in '
+          'iOS Flutter.framework non-debug binaries by removing the former '
+          'internal Swift module exceptions.',
+      source: _minor350,
+      section: 'Other changes (190645)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_ci_all_example_paths',
+      category: 'unverified_issue',
+      summary:
+          'Expands the path filters for affected Flutter framework CI '
+          'targets on Linux, macOS and Windows to include all example projects.',
+      source: _minor350,
+      section: 'Other changes (190687)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_ios_scenarios_uiscene',
+      category: 'unverified_issue',
+      summary:
+          'Migrates the iOS engine Scenarios test app to UIScene. Its '
+          'FlutterSceneDelegate creates the window from the connected scene, '
+          'and tests use that delegate to access the window.',
+      source: _minor350,
+      section: 'Other changes (190649)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_impeller_availability_documentation',
+      category: 'unverified_issue',
+      summary:
+          'Adds a platform and release availability matrix to the Impeller '
+          'README and documents desktop renderer opt-out settings.',
+      source: _minor350,
+      section: 'Other changes (190671)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_impeller_c_api_vulkan_validation_setting',
+      category: 'compatibility_fix',
+      summary:
+          'The standalone Impeller Vulkan C API passes '
+          'ImpellerContextVulkanSettings.enable_vulkan_validation through '
+          'to context creation so callers can turn validation off.',
+      source: _minor350,
+      section: 'Other changes (186767)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_ios_flavors_simulator_uiscene_cocoapods',
+      category: 'unverified_issue',
+      summary:
+          'Moves the repository flavors_test_ios job from physical devices '
+          'to iOS simulators, migrates the fixture to UIScene, and adds a '
+          'Ruby and CocoaPods dependency to the macOS CI job.',
+      source: _minor350,
+      section: 'Other changes (189442, 190775)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_gemini_syntax_review_guidance',
+      category: 'unverified_issue',
+      summary:
+          'Updates Flutter repository Gemini review guidance to skip '
+          'syntax-error comments.',
+      source: _minor350,
+      section: 'Other changes (189930)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_ios_scenarios_launch_argument_names',
+      category: 'unverified_issue',
+      summary:
+          'Derives iOS Scenarios test names and golden identifiers from '
+          'launch arguments and aligns the platform-view gesture flags '
+          'with those names.',
+      source: _minor350,
+      section: 'Other changes (190818)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_ios_scenarios_multiple_preferred_locales',
+      category: 'unverified_issue',
+      summary:
+          'The iOS Scenarios localization test builds its expectation from '
+          'the full host preferred-language list, which allows it to run '
+          'on multilingual hosts.',
+      source: _minor350,
+      section: 'Other changes (190821)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_package_gardener_release_instructions',
+      category: 'unverified_issue',
+      summary:
+          'Updates the Flutter package gardener and stable-release instructions '
+          'for the core-packages repository and assigns stable-release updates '
+          'to the gardener rotation.',
+      source: _minor350,
+      section: 'Other changes (190463)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_archive_creator_test_expectations',
+      category: 'unverified_issue',
+      summary:
+          'Shares subprocess expectations across Flutter ArchiveCreator '
+          'tests and verifies the PUB_CACHE environment passed to them.',
+      source: _minor350,
+      section: 'Other changes (190817)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_ios_rounded_superellipse_goldens',
+      category: 'unverified_issue',
+      summary:
+          'Adds iOS Scenarios goldens for rounded superellipse clipping of '
+          'platform views, including a multiple-clip case, and corrects '
+          'comments for the multiple-clip scenarios.',
+      source: _minor350,
+      section: 'Other changes (190826, 190830)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_engine_ios_scenarios_test_runner_paths',
+      category: 'toolchain',
+      summary:
+          'The iOS engine test runner locates its Dart entrypoint and engine '
+          'checkout relative to the runner scripts, allowing invocation '
+          'from outside the engine directory.',
+      source: _minor350,
+      section: 'Other changes (190822)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_ios_scenarios_app_extension_import',
+      category: 'unverified_issue',
+      summary:
+          'Removes an unused GoldenTestManager import from the iOS Scenarios '
+          'app extension tests.',
+      source: _minor350,
+      section: 'Other changes (190837)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_ios_scenarios_skia_golden_cleanup',
+      category: 'unverified_issue',
+      summary:
+          'Removes the iOS Scenarios test app Skia golden selection code '
+          'and obsolete Info_Skia.plist files. Golden lookup uses the '
+          'Impeller names.',
+      source: _minor350,
+      section: 'Other changes (190827)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_platform_view_backdrop_clip_path_optimization',
+      category: 'compatibility_fix',
+      summary:
+          'When a backdrop ClipPath covers a native platform view, the '
+          'engine uses a rectangle or rounded rectangle clip for paths it '
+          'recognizes as rectangles, ovals or rounded rectangles. Other '
+          'shapes use the general path clip.',
+      source: _minor350,
+      section: 'Other changes (189118)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_dart_sdk_roll_c86be870_reverted',
+      category: 'dependency',
+      summary:
+          'Reverts the engine Dart SDK roll to c86be8702638 after internal '
+          'tests failed, restoring 558fb298e458 at that point in the release '
+          'history. The 3.50.0 tag pins Dart at fa8c1270c374.',
+      source: _minor350,
+      section: 'Other changes (190934)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_skwasm_test_shard_reduction',
+      category: 'unverified_issue',
+      summary:
+          'Reduces the Flutter repository Linux Skwasm test matrix from eight '
+          'subshards to two.',
+      source: _minor350,
+      section: 'Other changes (190728)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_linux_arm64_desktop_engine_builder_promotion',
+      category: 'unverified_issue',
+      summary:
+          'Removes the bringup flag from the ARM64 Linux desktop engine builder '
+          'so the Flutter merge queue can schedule it.',
+      source: _minor350,
+      section: 'Other changes (190935)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_orphaned_devicelab_screenshot_tests',
+      category: 'unverified_issue',
+      summary:
+          'Removes orphaned DeviceLab screenshot tasks, their shared helper and '
+          'example screenshot file after the dependency on package:image was '
+          'removed.',
+      source: _minor350,
+      section: 'Other changes (190879)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_analyze_examples_cross_imports',
+      category: 'unverified_issue',
+      summary:
+          'Runs the examples cross-import checker as part of Flutter repository '
+          'analysis, with explicit exceptions for existing cross imports.',
+      source: _minor350,
+      section: 'Other changes (190674)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_impeller_metal_image_upload_scheduling_lifecycle',
+      category: 'compatibility_fix',
+      summary:
+          'Impeller submits Metal image uploads without waiting for each '
+          'command buffer to be scheduled. Before disabling GPU access, it '
+          'waits for pending upload buffers to be scheduled or reach a terminal '
+          'state, preserving the iOS backgrounding barrier.',
+      source: _minor350,
+      section: 'Other changes (190445)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_video_player_2140_pub_roll',
+      category: 'dependency',
+      summary:
+          'Updates the Flutter workspace video_player pin and lockfile from '
+          '2.13.0 to 2.14.0. The 3.50.0 tag retains 2.14.0.',
+      source: _minor350,
+      section: 'Other changes (190958)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_agp_public_api_migration_documentation',
+      category: 'unverified_issue',
+      summary:
+          'Adds contributor migration notes and a website draft for moving the '
+          'Flutter Gradle Plugin from legacy Android Gradle Plugin internals '
+          'and DSL to public APIs.',
+      source: _minor350,
+      section: 'Other changes (190842)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_linux_windowing_test_build_dependencies',
+      category: 'unverified_issue',
+      summary:
+          'Adds Clang, CMake and Ninja to the Linux windowing test CI '
+          'dependencies so the build can find its compiler and generator.',
+      source: _minor350,
+      section: 'Other changes (190119)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_sdk_archive_target_architecture',
+      category: 'toolchain',
+      summary:
+          'Adds --target_arch to Flutter SDK release packaging for x64 or arm64 '
+          'archives. The packaging script passes FLUTTER_HOST_ARCH to select '
+          'the Dart SDK and host engine artifacts, then verifies the '
+          'architecture of the downloaded Dart SDK.',
+      source: _minor350,
+      section: 'Other changes (190960)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_webview_flutter_android_4140_pub_roll',
+      category: 'dependency',
+      summary:
+          'Updates the Flutter workspace webview_flutter_android pin and '
+          'lockfile from 4.13.0 to 4.14.0. The 3.50.0 tag pins 4.14.1.',
+      source: _minor350,
+      section: 'Other changes (190977)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_ios_flavors_test_ci_promotion',
+      category: 'unverified_issue',
+      summary:
+          'Promotes the Mac flavors_test_ios DeviceLab task out of bringup for '
+          'post-submit CI.',
+      source: _minor350,
+      section: 'Other changes (190940)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_devicelab_led_contributor_skill',
+      category: 'unverified_issue',
+      summary:
+          'Adds a contributor skill for running Flutter framework and engine '
+          'pull request builds on DeviceLab with the LUCI led tool.',
+      source: _minor350,
+      section: 'Other changes (190937)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_luci_individual_framework_test_results',
+      category: 'unverified_issue',
+      summary:
+          'Reports individual framework test case results to the active LUCI '
+          'ResultDB invocation so the build Test Results tab can show per-test '
+          'outcomes.',
+      source: _minor350,
+      section: 'Other changes (190254)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_android_sdk_test_gradle_distribution_cache',
+      category: 'unverified_issue',
+      summary:
+          'Extends the Gradle distribution cache from the initial Windows CI '
+          'shard to Flutter test targets that declare an Android SDK '
+          'dependency, including targets that inherit it from platform '
+          'defaults.',
+      source: _minor350,
+      section: 'Other changes (190723)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_ios_dynamic_module_engine_builder_xcode_26',
+      category: 'unverified_issue',
+      summary:
+          'Moves the iOS dynamic module engine CI builder to macOS 15.7 and '
+          'Xcode 26 build 17c52. The tagged builder also accepts macOS 26.6 '
+          'hosts.',
+      source: _minor350,
+      section: 'Other changes (191012)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_material_cupertino_freeze_pr_guidance',
+      category: 'unverified_issue',
+      summary:
+          'Posts guidance on Flutter pull requests that touch frozen Material '
+          'or Cupertino paths, directing contributors to material_ui or '
+          'cupertino_ui in the flutter/packages repository.',
+      source: _minor350,
+      section: 'Other changes (191033)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_analyzer_plugins_in_inner_options_diagnostic',
+      category: 'unverified_issue',
+      summary:
+          'Adds a temporary suppression for the unrecognized_error_code warning '
+          'on plugins_in_inner_options in Flutter repository analysis during a '
+          'Dart analyzer roll.',
+      source: _minor350,
+      section: 'Other changes (191071)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_analyzer_plugin_relative_path_documentation',
+      category: 'unverified_issue',
+      summary:
+          'Clarifies that Flutter repository analyzer plugin paths are relative '
+          'to each subpackage evaluating the options and should be configured '
+          'in that subpackage.',
+      source: _minor350,
+      section: 'Other changes (191077)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_framework_analyzer_plugin_rule_migrations',
+      category: 'unverified_issue',
+      summary:
+          'Moves the framework checks for runtimeType in toString and expensive '
+          'debug field initialization from repository scripts into AST-based '
+          'analyzer rules. The tagged framework enables '
+          'lazy_initialized_debug_expensive_fields and disables '
+          'no_runtimetype_in_tostring because there are existing violations.',
+      source: _minor350,
+      section: 'Other changes (191035)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_wasm_issue_campaign_label',
+      category: 'unverified_issue',
+      summary:
+          'Adds the c: tfw4 label to the Flutter WebAssembly issue form for the '
+          'Try Flutter Web with WebAssembly campaign.',
+      source: _minor350,
+      section: 'Other changes (191084)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_analyzer_plugin_no_test_imports',
+      category: 'unverified_issue',
+      summary:
+          'Moves verifyNoTestImports from the Flutter repository analysis '
+          'script into the analyzer plugin. The AST rule flags direct imports '
+          'of _test.dart files in its configured scope, with specific '
+          'exemptions.',
+      source: _minor350,
+      section: 'Other changes (191124)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_analyzer_plugin_rule_reference',
+      category: 'unverified_issue',
+      summary:
+          'Documents the Flutter repository analyzer plugin, including each '
+          'rule’s severity, default state and scope, and how contributors can '
+          'configure and test rules.',
+      source: _minor350,
+      section: 'Other changes (191076)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_repository_web_tracing_timing_mac_arm64',
+      category: 'unverified_issue',
+      summary:
+          'Updates the Flutter web benchmark trace capture to request Chrome '
+          'thread timing and fall back to wall-clock event duration when thread '
+          'timing is missing, addressing flakes on ARM64 macOS.',
+      source: _minor350,
+      section: 'Other changes (190759)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3500_other_engine_formatter_custom_git_diff_prefixes',
+      category: 'toolchain',
+      summary:
+          'The Flutter engine development formatter sets explicit Git diff '
+          'prefixes and checks that patches target the repository file. This '
+          'prevents custom Git settings from writing formatted output to a file '
+          'named -.',
+      source: _minor350,
+      section: 'Other changes (191108)',
+    ),
+    SdkGuidanceFinding(
       id: 'flutter_3500_soft_hyphen_rendering',
       category: 'required_compatibility',
       summary:
@@ -8195,6 +8659,86 @@ const flutterMinorLineReviews = <String, SdkSourceLineReview>{
       'flutter_3500_other_linux_arm64_desktop_engine_fontconfig': [966],
       'flutter_3500_other_repository_windows_tool_test_gradle_distribution_cache':
           [968],
+      'flutter_3500_other_repository_snippets_test_ci': [969],
+      'flutter_3500_other_repository_engine_integration_golden_test_rename': [
+        970,
+      ],
+      'flutter_3500_other_flutter_gpu_redundant_render_pass_state': [971],
+      'flutter_3500_other_repository_gradle_ci_cache_revert_reland': [972, 976],
+      'flutter_3500_other_repository_tree_analysis_android_engine_wait': [973],
+      'flutter_3500_other_impeller_gles_combined_texture_unit_limit': [974],
+      'flutter_3500_other_engine_ios_swift_symbol_verification': [975],
+      'flutter_3500_other_repository_ci_all_example_paths': [977],
+      'flutter_3500_other_repository_ios_scenarios_uiscene': [978],
+      'flutter_3500_other_impeller_availability_documentation': [979],
+      'flutter_3500_other_impeller_c_api_vulkan_validation_setting': [980],
+      'flutter_3500_other_repository_ios_flavors_simulator_uiscene_cocoapods': [
+        981,
+        987,
+      ],
+      'flutter_3500_other_repository_gemini_syntax_review_guidance': [982],
+      'flutter_3500_other_repository_ios_scenarios_launch_argument_names': [
+        983,
+      ],
+      'flutter_3500_other_repository_ios_scenarios_multiple_preferred_locales':
+          [984],
+      'flutter_3500_other_repository_package_gardener_release_instructions': [
+        985,
+      ],
+      'flutter_3500_other_repository_archive_creator_test_expectations': [986],
+      'flutter_3500_other_repository_ios_rounded_superellipse_goldens': [
+        988,
+        991,
+      ],
+      'flutter_3500_other_engine_ios_scenarios_test_runner_paths': [989],
+      'flutter_3500_other_repository_ios_scenarios_app_extension_import': [990],
+      'flutter_3500_other_repository_ios_scenarios_skia_golden_cleanup': [992],
+      'flutter_3500_other_platform_view_backdrop_clip_path_optimization': [993],
+      'flutter_3500_other_dart_sdk_roll_c86be870_reverted': [994],
+      'flutter_3500_other_repository_skwasm_test_shard_reduction': [995],
+      'flutter_3500_other_repository_linux_arm64_desktop_engine_builder_promotion':
+          [996],
+      'flutter_3500_other_repository_orphaned_devicelab_screenshot_tests': [
+        997,
+      ],
+      'flutter_3500_other_repository_analyze_examples_cross_imports': [998],
+      'flutter_3500_other_impeller_metal_image_upload_scheduling_lifecycle': [
+        999,
+      ],
+      'flutter_3500_other_repository_video_player_2140_pub_roll': [1000],
+      'flutter_3500_other_repository_agp_public_api_migration_documentation': [
+        1001,
+      ],
+      'flutter_3500_other_repository_linux_windowing_test_build_dependencies': [
+        1002,
+      ],
+      'flutter_3500_other_repository_sdk_archive_target_architecture': [1003],
+      'flutter_3500_other_repository_webview_flutter_android_4140_pub_roll': [
+        1004,
+      ],
+      'flutter_3500_other_repository_ios_flavors_test_ci_promotion': [1005],
+      'flutter_3500_other_repository_devicelab_led_contributor_skill': [1006],
+      'flutter_3500_other_repository_luci_individual_framework_test_results': [
+        1007,
+      ],
+      'flutter_3500_other_repository_android_sdk_test_gradle_distribution_cache':
+          [1008],
+      'flutter_3500_other_repository_ios_dynamic_module_engine_builder_xcode_26':
+          [1009],
+      'flutter_3500_other_repository_material_cupertino_freeze_pr_guidance': [
+        1010,
+      ],
+      'flutter_3500_other_repository_analyzer_plugins_in_inner_options_diagnostic':
+          [1011],
+      'flutter_3500_other_repository_analyzer_plugin_relative_path_documentation':
+          [1012],
+      'flutter_3500_other_repository_framework_analyzer_plugin_rule_migrations':
+          [1013],
+      'flutter_3500_other_repository_wasm_issue_campaign_label': [1014],
+      'flutter_3500_other_repository_analyzer_plugin_no_test_imports': [1015],
+      'flutter_3500_other_repository_analyzer_plugin_rule_reference': [1016],
+      'flutter_3500_other_repository_web_tracing_timing_mac_arm64': [1017],
+      'flutter_3500_other_engine_formatter_custom_git_diff_prefixes': [1018],
       'flutter_3500_soft_hyphen_rendering': [302],
       'flutter_3500_web_safe_area': [209],
     },
