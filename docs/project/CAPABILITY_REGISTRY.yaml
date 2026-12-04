@@ -2775,6 +2775,12 @@ capabilities:
       standalone forward range behavior.
     specification_section: 68
     status: verified
+  - id: C38.37
+    requirement: Verify exact archived collection 1.19.0 and 1.19.1 publisher changelog coverage
+      with archive and changelog digests, reviewed source coordinates and independent offline replay
+      in both observed directions. Keep project applicability and runtime compatibility pending.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2794,6 +2800,7 @@ capabilities:
   - packages/flutter_devkit/lib/src/package_lock_evidence.dart
   - packages/flutter_devkit/lib/src/pub_package_metadata.dart
   - packages/flutter_devkit/lib/src/pub_package_archive.dart
+  - packages/flutter_devkit/lib/src/pub_package_reviewed_guidance.dart
   - packages/flutter_devkit/lib/src/android_upgrade_assessment.dart
   - packages/flutter_devkit/lib/src/sdk_changelog_sections.dart
   - packages/flutter_devkit/lib/src/dart_guidance_source.dart
@@ -2826,7 +2833,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009e55
+    source_revision: T-009e56
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2892,6 +2899,7 @@ capabilities:
     - T-009e53/Observed package change inventory and reviewed interval association
     - T-009e54/Bounded manifest of independently reviewed package intervals
     - T-009e55/Observed descending package transitions
+    - T-009e56/Complete exact collection archive review
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2907,7 +2915,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Reconcile exact collection 1.19.0 and 1.19.1 archive changelog evidence under T-009e56.
+  next_action: Reconcile exact http 1.5.0–1.6.0 archive changelog evidence under T-009e57.
 - id: C39
   name: Code Modernization
   specification_refs:

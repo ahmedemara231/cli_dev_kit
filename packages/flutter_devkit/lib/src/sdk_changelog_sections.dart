@@ -36,21 +36,27 @@ Map<String, Object?>? exactSdkChangelogSection(
 /// Reads exact package version headings and returns only line-level evidence.
 Map<String, Object?> pubPackageChangelogSection(
   String markdown,
-  String version,
-) {
+  String version, {
+  bool includeUnclassifiedCoordinates = false,
+}) {
   if (!isExactSemanticVersion(version)) {
     return {'status': 'section_unavailable'};
   }
   if (markdown.length > _maxMarkdownLength) {
     return {'status': 'section_unavailable', 'scan_truncated': true};
   }
-  return _scanSection(markdown, version);
+  return _scanSection(
+    markdown,
+    version,
+    includeUnclassifiedCoordinates: includeUnclassifiedCoordinates,
+  );
 }
 
 Map<String, Object?> _scanSection(
   String markdown,
   String version, {
   String? sdk,
+  bool includeUnclassifiedCoordinates = false,
   Set<int> reviewedCoordinates = const {},
 }) {
   final package = sdk == null;
@@ -72,7 +78,7 @@ Map<String, Object?> _scanSection(
 
   void addUnclassifiedLine() {
     unclassifiedLines++;
-    if (package) return;
+    if (package && !includeUnclassifiedCoordinates) return;
     final previous = unclassifiedRanges.lastOrNull;
     if (previous != null && previous['end'] == lineNumber - 1) {
       previous['end'] = lineNumber;

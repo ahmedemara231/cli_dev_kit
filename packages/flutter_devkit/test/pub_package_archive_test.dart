@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_devkit/src/cli.dart';
 import 'package:flutter_devkit/src/project.dart';
 import 'package:flutter_devkit/src/pub_package_archive.dart';
+import 'package:flutter_devkit/src/pub_package_reviewed_guidance.dart';
 import 'package:flutter_devkit/src/sdk_guidance_capture.dart';
 import 'package:flutter_devkit/src/sdk_release_guidance.dart';
 import 'package:test/test.dart';
@@ -29,15 +30,20 @@ void main() {
     List<int> archive, {
     String? digest,
     bool omit = false,
+    String package = _package,
+    String version = _version,
   }) {
+    final metadataUrl = 'https://pub.dev/api/packages/$package';
+    final archiveUrl =
+        'https://pub.dev/api/archives/$package-${Uri.encodeComponent(version)}.tar.gz';
     final metadata = utf8.encode(
       jsonEncode({
-        'name': _package,
+        'name': package,
         'versions': [
           {
-            'version': _version,
-            'pubspec': {'name': _package, 'version': _version},
-            'archive_url': _archiveUrl,
+            'version': version,
+            'pubspec': {'name': package, 'version': version},
+            'archive_url': archiveUrl,
             if (digest != null) 'archive_sha256': digest,
           },
         ],
@@ -47,11 +53,11 @@ void main() {
       jsonEncode({
         'schema_version': 1,
         'kind': 'sdk_release_guidance',
-        'sdk': _sdk,
-        'version': _version,
+        'sdk': 'pub-archive:$package',
+        'version': version,
         'retrieved_at': '2026-12-02T04:30:00.000Z',
-        'pub_version_metadata': _record(_metadataUrl, metadata),
-        if (!omit) 'pub_package_archive': _record(_archiveUrl, archive),
+        'pub_version_metadata': _record(metadataUrl, metadata),
+        if (!omit) 'pub_package_archive': _record(archiveUrl, archive),
       }),
     );
     return SdkGuidanceCapture.load(project, 'archive.json');
@@ -157,6 +163,189 @@ void main() {
       expect(report['changelog_status'], 'available');
       expect((report['changelog'] as Map)['exact_section'], {'status': status});
     }
+  });
+
+  group('reviewed collection changelogs', () {
+    const releases = {
+      '1.19.0': (
+        archiveDigest:
+            'a1ace0a119f20aabc852d165077c036cd864315bd99b7eaa10a60100341941bf',
+        changelogDigest:
+            '989c273c2f8c06622d67694e38f0566550142adc4e7d4db6d70c4ac28f8ba9d6',
+        lastLine: 16,
+        structural: [9],
+        findings: [
+          ('optional_modernization', 3, 3),
+          ('compatibility_fix', 4, 4),
+          ('compatibility_fix', 5, 6),
+          ('optional_modernization', 7, 7),
+          ('optional_modernization', 8, 8),
+          ('optional_modernization', 10, 10),
+          ('optional_modernization', 11, 11),
+          ('deprecation', 12, 12),
+          ('deprecation', 13, 15),
+          ('toolchain', 16, 16),
+        ],
+      ),
+      '1.19.1': (
+        archiveDigest:
+            '2f5709ae4d3d59dd8f7cd309b4e023046b57d8a6c82130785d2b0e5868084e76',
+        changelogDigest:
+            '9a795e9f3881c5a28b01cf343e2b1cf8b2f6735969b6b296085ff5a26d455972',
+        lastLine: 3,
+        structural: <int>[],
+        findings: [('dependencies', 3, 3)],
+      ),
+    };
+
+    Map<String, Object?> exactSection(int lastLine) => {
+      'status': 'section_found',
+      'section_line': 1,
+      'explicit_findings': [],
+      'unclassified_lines_observed': lastLine - 2,
+      'unclassified_line_ranges': [
+        {'start': 3, 'end': lastLine},
+      ],
+    };
+
+    for (final entry in releases.entries) {
+      test('registers complete reviewed coverage for ${entry.key}', () {
+        final source = entry.value;
+        final review = reviewedPubPackageChangelog(
+          package: 'collection',
+          version: entry.key,
+          archiveDigest: source.archiveDigest,
+          changelogDigest: source.changelogDigest,
+        );
+        expect(review, isNotNull);
+        final report = review!.report(exactSection(source.lastLine));
+        expect(report, isNotNull);
+        expect(report!['status'], 'complete');
+        expect(report['publisher_lines'], source.lastLine - 2);
+        expect(report['structural_lines'], source.structural);
+        expect(report['unclassified_lines_remaining'], 0);
+        final findings = (report['findings'] as List).cast<Map>();
+        expect(
+          findings.map(
+            (finding) => (
+              finding['category'],
+              finding['start_line'],
+              finding['end_line'],
+            ),
+          ),
+          source.findings,
+        );
+        expect(
+          findings.map((finding) => finding['summary']),
+          everyElement(isNotEmpty),
+        );
+      });
+    }
+
+    test('requires the exact package, version and both verified digests', () {
+      final source = releases['1.19.0']!;
+      final different = releases['1.19.1']!;
+      for (final (package, version, archiveDigest, changelogDigest) in [
+        (_package, '1.19.0', source.archiveDigest, source.changelogDigest),
+        (
+          'collection',
+          '1.19.0+1',
+          source.archiveDigest,
+          source.changelogDigest,
+        ),
+        ('collection', '1.19.1', source.archiveDigest, source.changelogDigest),
+        (
+          'collection',
+          '1.19.0',
+          different.archiveDigest,
+          source.changelogDigest,
+        ),
+        (
+          'collection',
+          '1.19.0',
+          source.archiveDigest,
+          different.changelogDigest,
+        ),
+      ]) {
+        expect(
+          reviewedPubPackageChangelog(
+            package: package,
+            version: version,
+            archiveDigest: archiveDigest,
+            changelogDigest: changelogDigest,
+          ),
+          isNull,
+        );
+      }
+    });
+
+    test(
+      'withholds coverage after section heading or line evidence drifts',
+      () {
+        final source = releases['1.19.0']!;
+        final review = reviewedPubPackageChangelog(
+          package: 'collection',
+          version: '1.19.0',
+          archiveDigest: source.archiveDigest,
+          changelogDigest: source.changelogDigest,
+        )!;
+        final section = exactSection(source.lastLine);
+        for (final drift in [
+          {'status': 'ambiguous_section'},
+          {'section_line': 2},
+          {
+            'explicit_findings': [
+              {'line': 3, 'category': 'optional_modernization'},
+            ],
+          },
+          {'unclassified_lines_observed': 13},
+          {
+            'unclassified_line_ranges': [
+              {'start': 4, 'end': 17},
+            ],
+          },
+          {'unclassified_lines_omitted': 1},
+          {'findings_truncated': true},
+          {'scan_truncated': true},
+        ]) {
+          expect(
+            review.report({...section, ...drift}),
+            isNull,
+            reason: '$drift',
+          );
+        }
+      },
+    );
+
+    test(
+      'withholds coverage for a substituted archive with matching heading',
+      () {
+        const version = '1.19.1';
+        final archive = _tar([
+          _entry(
+            'CHANGELOG.md',
+            utf8.encode('## $version\n\n- Fixture text\n'),
+          ),
+        ]);
+        final report = load(
+          archive,
+          digest: sha256.convert(archive).toString(),
+          package: 'collection',
+          version: version,
+        ).report;
+        expect(
+          report['archive'],
+          containsPair('status', 'verified_against_metadata'),
+        );
+        expect(report['changelog_status'], 'available');
+        expect((report['changelog'] as Map)['exact_section'], {
+          'status': 'section_found',
+          'section_line': 1,
+          'explicit_findings': [],
+          'unclassified_lines_observed': 1,
+        });
+      },
+    );
   });
 
   group('selected archives in an offline Flutter upgrade plan', () {

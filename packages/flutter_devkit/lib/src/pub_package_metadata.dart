@@ -286,6 +286,11 @@ _ArchiveMetadata? _archiveMetadata(String name, String version, Map release) {
 
 bool _hasClassifiedNotes(Object? changelog) {
   if (changelog case {
+    'exact_section': {'reviewed_coverage': {'status': 'complete'}},
+  }) {
+    return true;
+  }
+  if (changelog case {
     'exact_section':
         final Map section &&
         {

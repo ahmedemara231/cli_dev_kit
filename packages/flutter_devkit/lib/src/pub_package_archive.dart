@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import 'pub_package_reviewed_guidance.dart';
 import 'sdk_changelog_sections.dart';
 
 const _maxTarBytes = 32 * 1024 * 1024;
@@ -27,9 +28,10 @@ final _crcTable = List.generate(256, (byte) {
 Map<String, Object?> inspectPubPackageChangelog(
   List<int> compressed, {
   required String version,
+  ({String package, String digest})? verifiedArchive,
 }) {
   try {
-    return _inspectTar(_inflateGzip(compressed), version);
+    return _inspectTar(_inflateGzip(compressed), version, verifiedArchive);
   } on _ArchiveLimit {
     return {'status': 'too_large'};
   } on FormatException {
@@ -112,7 +114,11 @@ final class _GzipOutput extends ByteConversionSink {
   void close() {}
 }
 
-Map<String, Object?> _inspectTar(Uint8List tar, String version) {
+Map<String, Object?> _inspectTar(
+  Uint8List tar,
+  String version,
+  ({String package, String digest})? verifiedArchive,
+) {
   if (tar.length < 2 * _blockBytes || tar.length % _blockBytes != 0) {
     throw _invalid;
   }
@@ -129,7 +135,7 @@ Map<String, Object?> _inspectTar(Uint8List tar, String version) {
       }
       if (candidates > 1) return {'status': 'ambiguous'};
       if (changelog == null) return {'status': status};
-      return _changelogReport(changelog, version);
+      return _changelogReport(changelog, version, verifiedArchive);
     }
     if (++entries > _maxEntries) throw _tooLarge;
     _validateHeaderChecksum(header);
@@ -180,19 +186,40 @@ Map<String, Object?> _inspectTar(Uint8List tar, String version) {
   throw _invalid;
 }
 
-Map<String, Object?> _changelogReport(Uint8List bytes, String version) {
+Map<String, Object?> _changelogReport(
+  Uint8List bytes,
+  String version,
+  ({String package, String digest})? verifiedArchive,
+) {
   final String markdown;
   try {
     markdown = utf8.decode(bytes);
   } on FormatException {
     return {'status': 'invalid_utf8'};
   }
+  final digest = sha256.convert(bytes).toString();
+  final review = verifiedArchive == null
+      ? null
+      : reviewedPubPackageChangelog(
+          package: verifiedArchive.package,
+          version: version,
+          archiveDigest: verifiedArchive.digest,
+          changelogDigest: digest,
+        );
+  final section = pubPackageChangelogSection(
+    markdown,
+    version,
+    includeUnclassifiedCoordinates: review != null,
+  );
+  if (review?.report(section) case final coverage?) {
+    section['reviewed_coverage'] = coverage;
+  }
   return {
     'status': 'available',
     'path': _changelogPath,
-    'sha256': sha256.convert(bytes).toString(),
+    'sha256': digest,
     'bytes': bytes.length,
-    'exact_section': pubPackageChangelogSection(markdown, version),
+    'exact_section': section,
   };
 }
 

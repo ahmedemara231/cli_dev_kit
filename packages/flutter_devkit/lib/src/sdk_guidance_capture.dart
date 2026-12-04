@@ -341,6 +341,10 @@ void _attachPubArchive(
   final changelog = inspectPubPackageChangelog(
     compressed,
     version: report['version'] as String,
+    verifiedArchive: (
+      package: report['package'] as String,
+      digest: artifact.digest,
+    ),
   );
   report['archive'] = {
     'url': artifact.uri.toString(),

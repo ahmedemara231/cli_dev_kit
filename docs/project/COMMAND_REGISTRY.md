@@ -179,6 +179,8 @@ Use `upgrade flutter --to VERSION --package-intervals FILE [--candidate-lockfile
 
 For a downgrade recorded in the candidate lockfile, provide the higher package version as `from` and the lower version as `to` in either Flutter plan selection. The report marks the direction and orders source evidence from the baseline through the target. Publisher findings describe the releases that originally introduced the changes. Upgrade resolution and runtime compatibility remain pending. Standalone `upgrade package-releases` continues to require a forward interval.
 
+Reviewed `collection` 1.19.0 and 1.19.1 archive sections include `reviewed_coverage` when the public package identity, version, archive digest, root changelog digest and exact source coordinates match. The scan still reports the lines the publisher did not explicitly classify. The separate coverage record gives the classified findings, structural lines and remaining unclassified count.
+
 Exact SDK source reviews in `upgrade releases` and `upgrade flutter` include the selected source URL, digest, version heading line and up to 32 contiguous ranges of unclassified material. An omitted-line count describes coordinates beyond the cap.
 
 Reviewed Flutter and Dart patch rows add `patch_line_review` with the source digest, matching finding IDs, categories, line references and remaining material. Publisher classifications and the original source status remain visible.
