@@ -155,7 +155,7 @@ Commands
       [--release-archive FILE [--from VERSION] [--arch ARCH] [--archive-platform HOST]
        [--dart-archive FILE] [--guidance FILE ...]]
       [--package-listing FILE --package-from VERSION --package-to VERSION
-       [--package-guidance FILE ...]]
+       [--package-guidance FILE ...] [--candidate-lockfile FILE]]
                                             Produce a read-only upgrade plan
   upgrade fetch-archive HOST OUTPUT [--dry-run]
                                             Capture an official host release index
@@ -3258,7 +3258,8 @@ final class DevKitCli {
     const syntax =
         'upgrade flutter [--mode safe|modernize|full] [--to VERSION] '
         '[--release-archive FILE [--from VERSION] [--arch ARCH] [--archive-platform HOST] [--dart-archive FILE] [--guidance FILE ...]] '
-        '[--package-listing FILE --package-from VERSION --package-to VERSION [--package-guidance FILE ...]]';
+        '[--package-listing FILE --package-from VERSION --package-to VERSION '
+        '[--package-guidance FILE ...] [--candidate-lockfile FILE]]';
     if (arguments.isEmpty || arguments.first != 'flutter') {
       throw const FormatException('Usage: devkit $syntax');
     }
@@ -3277,6 +3278,7 @@ final class DevKitCli {
               ..addOption('package-from')
               ..addOption('package-to')
               ..addMultiOption('package-guidance', splitCommas: false)
+              ..addOption('candidate-lockfile')
               ..addOption(
                 'archive-platform',
                 allowed: FlutterReleaseCatalog.supportedPlatforms,
@@ -3328,6 +3330,7 @@ final class DevKitCli {
       dartArchive: local.option('dart-archive'),
       sdkGuidance: local.multiOption('guidance'),
       packageRange: packageRange,
+      candidateLockfile: local.option('candidate-lockfile'),
     );
     return _Result.error(
       4,

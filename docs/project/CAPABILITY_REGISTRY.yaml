@@ -2745,6 +2745,12 @@ capabilities:
       declaration on a matching upgrade range, preserving missing evidence and pending browser behavior.
     specification_section: 68
     status: verified
+  - id: C38.32
+    requirement: Compare the target endpoint of an explicitly selected public package interval with a
+      bounded project-local candidate lockfile. Verify source, exact version and available archive
+      digest independently of the existing baseline and preserve pending execution and compatibility.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2793,7 +2799,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009e50
+    source_revision: T-009e51
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2854,6 +2860,7 @@ capabilities:
     - T-009e48/Flutter 3.50.0 gradients and embedder Other changes range
     - T-009e49/Flutter 3.50.0 renderer and dependencies Other changes range
     - T-009e50/Complete Flutter 3.50.0 exact minor release notes
+    - T-009e51/Explicit candidate lockfile endpoint
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2869,7 +2876,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Match an explicit candidate lockfile to the reviewed package interval target under T-009e51.
+  next_action: Report bounded baseline and candidate lockfile changes to identify package evidence gaps under T-009e52.
 - id: C39
   name: Code Modernization
   specification_refs:

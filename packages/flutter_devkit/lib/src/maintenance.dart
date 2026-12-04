@@ -344,6 +344,7 @@ final class MaintenanceService {
     List<String> sdkGuidance = const [],
     ({String listing, String from, String to, List<String> guidance})?
     packageRange,
+    String? candidateLockfile,
   }) async {
     if (!const {'safe', 'modernize', 'full'}.contains(mode)) {
       throw const FormatException(
@@ -374,6 +375,23 @@ final class MaintenanceService {
       throw const FormatException(
         'Provide an explicit Flutter target with a package interval.',
       );
+    }
+    if (candidateLockfile != null) {
+      if (packageRange == null) {
+        throw const FormatException(
+          '--candidate-lockfile requires --package-listing, --package-from '
+          'and --package-to.',
+        );
+      }
+      const invalidPath = FormatException(
+        'Provide a safe project-relative candidate lockfile path.',
+      );
+      if (containsRecognizedCredential(candidateLockfile)) throw invalidPath;
+      try {
+        validateRelativePath(candidateLockfile);
+      } on FormatException {
+        throw invalidPath;
+      }
     }
     final pubspecFile = File(project.resolve('pubspec.yaml'));
     final pubspec = pubspecFile.existsSync()
@@ -433,6 +451,13 @@ final class MaintenanceService {
             selectedPackageRange != null
         ? PackageLockEvidence.observe(project, lockfileStatus)
         : null;
+    final candidate = candidateLockfile == null
+        ? null
+        : PackageLockEvidence.observe(
+            project,
+            _nativeDeclaration(candidateLockfile),
+            relativePath: candidateLockfile,
+          );
     final androidPolicy = target == null
         ? null
         : AndroidReleaseGuidance.forVersion(target);
@@ -484,7 +509,11 @@ final class MaintenanceService {
       if (selectedArchives != null)
         _publicPackageArchiveAssessment(selectedArchives, lockfile!),
       if (selectedPackageRange != null)
-        _publicPackageRangeAssessment(selectedPackageRange, lockfile!),
+        _publicPackageRangeAssessment(
+          selectedPackageRange,
+          lockfile!,
+          candidate,
+        ),
       if (androidPolicy != null &&
           (target == '3.50.1' || androidSource != null) &&
           platforms.any((entry) => entry['platform'] == 'android'))
@@ -942,32 +971,51 @@ final class MaintenanceService {
   Map<String, Object?> _publicPackageRangeAssessment(
     Map<String, Object?> range,
     PackageLockEvidence lockfile,
+    PackageLockEvidence? candidate,
   ) {
-    final from = range['from'] as String;
     final releases = (range['releases'] as List).cast<Map>();
-    final baseline = releases.firstWhere((row) => row['version'] == from);
-    final digest = (baseline['archive'] as Map?)?['sha256'] as String?;
-    final match = baseline['metadata_status'] == 'available'
-        ? lockfile.pubPackageMatch(
-            range['package'] as String,
-            from,
-            expectedArchiveDigest: digest,
-          )
-        : {'status': 'metadata_unavailable'};
-    return {
-      'id': 'public_package_release_interval',
-      'classification': 'dependency_evidence',
-      'status': range['status'] == 'available' && match['status'] == 'matched'
-          ? 'observed'
-          : 'partial',
-      'lockfile': lockfile.report(),
-      'baseline': {
+    final name = range['package'] as String;
+
+    Map<String, Object?> matchEndpoint(
+      String version,
+      PackageLockEvidence evidence,
+    ) {
+      final release = releases.firstWhere((row) => row['version'] == version);
+      if (release['metadata_status'] != 'available') {
+        return {'status': 'metadata_unavailable'};
+      }
+      final digest = (release['archive'] as Map?)?['sha256'] as String?;
+      final match = evidence.pubPackageMatch(
+        name,
+        version,
+        expectedArchiveDigest: digest,
+      );
+      return {
         ...match,
         if (match['status'] == 'matched')
           'match_basis': digest == null
               ? 'source_version'
               : 'source_version_digest',
-      },
+      };
+    }
+
+    final baseline = matchEndpoint(range['from'] as String, lockfile);
+    final target = candidate == null
+        ? null
+        : matchEndpoint(range['to'] as String, candidate);
+    return {
+      'id': 'public_package_release_interval',
+      'classification': 'dependency_evidence',
+      'status':
+          range['status'] == 'available' &&
+              baseline['status'] == 'matched' &&
+              (target == null || target['status'] == 'matched')
+          ? 'observed'
+          : 'partial',
+      'lockfile': lockfile.report(),
+      'baseline': baseline,
+      if (candidate != null && target != null)
+        'candidate': {'lockfile': candidate.report(), ...target},
       'range': range,
       'target_resolution': 'pending',
       'compatibility_status': 'pending',

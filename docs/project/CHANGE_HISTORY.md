@@ -215,3 +215,4 @@
 | T-009e48 | Classify Flutter 3.50.0 Other changes lines 1069–1118 and record the shipped gradient reland, engine and benchmark changes. |
 | T-009e49 | Classify Flutter 3.50.0 Other changes lines 1119–1168 and distinguish the square-corner revert, shipped rendering and repository scope. |
 | T-009e50 | Complete the exact Flutter 3.50.0 release-note review and verify the combined offline range with all 354 Other changes lines. |
+| T-009e51 | Match an explicit candidate lockfile to the target endpoint of a reviewed public package interval. |

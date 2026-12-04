@@ -6,27 +6,39 @@ import 'snapshot_reader.dart';
 
 /// Observes recorded package versions independently of target resolution.
 final class PackageLockEvidence {
-  PackageLockEvidence._(this.status, [this.sha256, this._packages]);
+  PackageLockEvidence._(
+    this.status,
+    this._relativePath, [
+    this.sha256,
+    this._packages,
+  ]);
 
   static const path = 'pubspec.lock';
   static const _unreadable = FormatException('Unavailable package lockfile.');
 
   final String status;
   final String? sha256;
+  final String _relativePath;
   final Map? _packages;
 
-  static PackageLockEvidence observe(Project project, String pathStatus) {
-    if (pathStatus != 'present') return PackageLockEvidence._(pathStatus);
+  static PackageLockEvidence observe(
+    Project project,
+    String pathStatus, {
+    String relativePath = path,
+  }) {
+    if (pathStatus != 'present') {
+      return PackageLockEvidence._(pathStatus, relativePath);
+    }
     final ({Map<String, Object?> record, String sha256}) snapshot;
     try {
       snapshot = readSnapshotRecord(
         project,
-        path,
+        relativePath,
         (bytes) => {'content': bytes},
         _unreadable,
       );
     } on FormatException {
-      return PackageLockEvidence._('unavailable');
+      return PackageLockEvidence._('unavailable', relativePath);
     }
     try {
       final document = decodeProjectYamlObject(
@@ -36,17 +48,22 @@ final class PackageLockEvidence {
       );
       final packages = document['packages'];
       return packages is Map
-          ? PackageLockEvidence._('observed', snapshot.sha256, packages)
-          : PackageLockEvidence._('invalid');
+          ? PackageLockEvidence._(
+              'observed',
+              relativePath,
+              snapshot.sha256,
+              packages,
+            )
+          : PackageLockEvidence._('invalid', relativePath);
     } on FormatException {
-      return PackageLockEvidence._('invalid');
+      return PackageLockEvidence._('invalid', relativePath);
     } on StackOverflowError {
-      return PackageLockEvidence._('invalid');
+      return PackageLockEvidence._('invalid', relativePath);
     }
   }
 
   Map<String, Object?> report() => {
-    'path': path,
+    'path': _relativePath,
     'status': status,
     if (sha256 != null) 'sha256': sha256,
   };

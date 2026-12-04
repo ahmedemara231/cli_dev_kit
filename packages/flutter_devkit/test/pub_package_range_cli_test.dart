@@ -11,12 +11,14 @@ const _baseline = '1.2.3-alpha.2';
 const _retracted = '1.2.3-alpha.10';
 const _build = '1.2.3+2';
 const _target = '1.2.3+10';
+const _targetWithoutDigest = '1.2.4';
 const _retrievedAt = '2026-12-02T04:30:00.000Z';
 
 void main() {
   late Directory root;
   late List<int> listing;
   late String archiveDigest;
+  late String targetDigest;
   const classifiedText = 'Publisher fixture text';
 
   setUp(() {
@@ -25,7 +27,7 @@ void main() {
     final archive = _archive('## $_build\n- Breaking: $classifiedText\n');
     archiveDigest = sha256.convert(archive).toString();
     listing = _listing(_package, [
-      _release(_package, '1.2.4'),
+      _release(_package, _targetWithoutDigest),
       _release(_package, _target, digest: 'a' * 64),
       _release(_package, _retracted, digest: 'b' * 64, retracted: true),
       _release(_package, _build, digest: archiveDigest),
@@ -34,13 +36,11 @@ void main() {
     ]);
     _writeCache(root, 'listing.json', _package, _baseline, listing);
     _writeArchive(root, 'build.json', _package, _build, archive);
-    _writeArchive(
-      root,
-      'target.json',
-      _package,
-      _target,
-      _archive('## $_target\n- Deprecated: $classifiedText\n'),
+    final targetArchive = _archive(
+      '## $_target\n- Deprecated: $classifiedText\n',
     );
+    targetDigest = sha256.convert(targetArchive).toString();
+    _writeArchive(root, 'target.json', _package, _target, targetArchive);
     _writeArchive(root, 'other.json', 'other_fixture', _build, archive);
   });
 
@@ -51,15 +51,21 @@ void main() {
     to,
   ];
 
+  Map<String, Object?> snapshot() => {
+    for (final entry in root.listSync(recursive: true, followLinks: false))
+      p.relative(entry.path, from: root.path): switch (entry) {
+        File() => base64Encode(entry.readAsBytesSync()),
+        Link() => entry.targetSync(),
+        _ => null,
+      },
+  };
+
   Future<Map<String, dynamic>> run(
     List<String> options,
     int expected, {
     List<String> command = const ['package-releases', 'listing.json'],
   }) async {
-    final before = {
-      for (final file in root.listSync().whereType<File>())
-        p.basename(file.path): file.readAsBytesSync(),
-    };
+    final before = snapshot();
     final out = StringBuffer();
     final errors = StringBuffer();
     var httpRequested = false;
@@ -79,22 +85,13 @@ void main() {
       },
     );
     expect(httpRequested, isFalse);
-    expect(
-      root.listSync().map((entry) => p.basename(entry.path)),
-      unorderedEquals(before.keys),
-    );
-    for (final entry in before.entries) {
-      expect(
-        File(p.join(root.path, entry.key)).readAsBytesSync(),
-        entry.value,
-        reason: entry.key,
-      );
-    }
+    expect(snapshot(), before);
     expect(code, expected, reason: '$out\n$errors');
     expect(errors.toString(), isEmpty);
     expect(out.toString(), isNot(contains(classifiedText)));
-    return (jsonDecode(out.toString()) as Map<String, dynamic>)['data']
-        as Map<String, dynamic>;
+    final report = jsonDecode(out.toString()) as Map<String, dynamic>;
+    if (expected == 2) expect(report['status'], 'invalid_input');
+    return report['data'] as Map<String, dynamic>;
   }
 
   test(
@@ -235,15 +232,19 @@ void main() {
   group('offline Flutter upgrade plan', () {
     const flutter = ['flutter', '--to', '3.50.1'];
     const listingOption = ['--package-listing', 'listing.json'];
+    const pubDev = 'https://pub.dev';
     const privateHost = 'packages.example.invalid/private-registry';
 
-    void writeLockfile({
+    File writeLockfile({
+      String path = 'pubspec.lock',
       String version = _baseline,
-      String url = 'https://pub.dev',
+      String url = pubDev,
       String? digest,
     }) {
       final digestField = digest == null ? '' : ', sha256: "$digest"';
-      File(p.join(root.path, 'pubspec.lock')).writeAsStringSync('''
+      final file = File(p.joinAll([root.path, ...path.split('/')]));
+      file.parent.createSync(recursive: true);
+      return file..writeAsStringSync('''
 packages:
   $_package:
     dependency: transitive
@@ -257,6 +258,7 @@ packages:
       String from = _baseline,
       String to = _target,
       List<String> guidance = const [],
+      String? candidate,
     }) async {
       final plan = await run(
         [
@@ -266,6 +268,7 @@ packages:
           '--package-to',
           to,
           for (final file in guidance) ...['--package-guidance', file],
+          if (candidate != null) ...['--candidate-lockfile', candidate],
         ],
         4,
         command: flutter,
@@ -306,6 +309,7 @@ packages:
         expect(row['range'], range);
         expect(row['target_resolution'], 'pending');
         expect(row['compatibility_status'], 'pending');
+        expect(row.containsKey('candidate'), isFalse);
       },
     );
 
@@ -378,6 +382,194 @@ packages:
       expect(
         (await run([], 4, command: flutter))['migration_assessments'],
         isNull,
+      );
+    });
+
+    group('explicit candidate lockfile', () {
+      const candidatePath = 'review/candidate.lock';
+
+      Map<String, Object?> observedLockfile(File file) => {
+        'path': candidatePath,
+        'status': 'observed',
+        'sha256': sha256.convert(file.readAsBytesSync()).toString(),
+      };
+
+      group('with verified release evidence for both endpoints', () {
+        setUp(() {
+          final bytes = _listing(_package, [
+            _release(_package, _build, digest: archiveDigest),
+            _release(_package, _target, digest: targetDigest),
+          ]);
+          _writeCache(root, 'listing.json', _package, _build, bytes);
+          writeLockfile(version: _build, digest: archiveDigest);
+        });
+
+        Future<Map> reviewedAssessment({String? candidate = candidatePath}) =>
+            assessment(
+              from: _build,
+              guidance: ['build.json', 'target.json'],
+              candidate: candidate,
+            );
+
+        test(
+          'matches the exact target digest independently of the baseline',
+          () async {
+            final candidate = writeLockfile(
+              path: candidatePath,
+              version: _target,
+              digest: targetDigest,
+            );
+            final defaultRow = await reviewedAssessment(candidate: null);
+            expect(defaultRow['status'], 'observed');
+            expect(defaultRow.containsKey('candidate'), isFalse);
+            final row = await reviewedAssessment();
+            expect(row.remove('candidate'), {
+              'lockfile': observedLockfile(candidate),
+              'status': 'matched',
+              'locked_version': _target,
+              'source': 'pub_dev',
+              'match_basis': 'source_version_digest',
+            });
+            expect(row, defaultRow);
+            expect(row['target_resolution'], 'pending');
+            expect(row['compatibility_status'], 'pending');
+
+            File(p.join(root.path, 'pubspec.lock')).deleteSync();
+            final withoutBaseline = await reviewedAssessment();
+            expect(withoutBaseline['status'], 'partial');
+            expect(withoutBaseline['baseline'], {
+              'status': 'lockfile_unavailable',
+            });
+            expect(
+              withoutBaseline['candidate'],
+              containsPair('status', 'matched'),
+            );
+          },
+        );
+
+        test('keeps source, version and digest conflicts partial', () async {
+          for (final (version, url, digest, source, status) in [
+            (
+              _target,
+              'https://$privateHost',
+              targetDigest,
+              'alternate_hosted',
+              'source_unmatched',
+            ),
+            (_build, pubDev, targetDigest, 'pub_dev', 'version_unmatched'),
+            (_target, pubDev, 'c' * 64, 'pub_dev', 'digest_mismatch'),
+            (_target, pubDev, null, 'pub_dev', 'digest_unavailable'),
+          ]) {
+            final file = writeLockfile(
+              path: candidatePath,
+              version: version,
+              url: url,
+              digest: digest,
+            );
+            final row = await reviewedAssessment();
+            expect(row['status'], 'partial');
+            expect(row['baseline'], containsPair('status', 'matched'));
+            expect(row['range'], containsPair('status', 'available'));
+            expect(row['candidate'], {
+              'lockfile': observedLockfile(file),
+              'status': status,
+              'locked_version': version,
+              'source': source,
+            });
+          }
+        });
+      });
+
+      test(
+        'matches source and version when target metadata has no digest',
+        () async {
+          writeLockfile();
+          final file = writeLockfile(
+            path: candidatePath,
+            version: _targetWithoutDigest,
+          );
+          final row = await assessment(
+            to: _targetWithoutDigest,
+            candidate: candidatePath,
+          );
+          expect(row['candidate'], {
+            'lockfile': observedLockfile(file),
+            'status': 'matched',
+            'locked_version': _targetWithoutDigest,
+            'source': 'pub_dev',
+            'match_basis': 'source_version',
+          });
+        },
+      );
+
+      test('distinguishes absent, malformed and unavailable files', () async {
+        writeLockfile();
+        final folder = Directory(p.join(root.path, 'review'))..createSync();
+        File(p.join(folder.path, 'malformed.lock'))
+            .writeAsStringSync('packages: [\n');
+        Directory(p.join(folder.path, 'directory.lock')).createSync();
+        for (final (name, status) in [
+          ('missing.lock', 'absent'),
+          ('malformed.lock', 'invalid'),
+          ('directory.lock', 'unavailable'),
+        ]) {
+          final path = 'review/$name';
+          final row = await assessment(candidate: path);
+          expect(row['candidate'], {
+            'lockfile': {'path': path, 'status': status},
+            'status': 'lockfile_unavailable',
+          });
+        }
+      });
+
+      test('rejects missing scope and unsafe candidate paths', () async {
+        const from = ['--package-from', _baseline];
+        const to = ['--package-to', _target];
+        const candidate = ['--candidate-lockfile', candidatePath];
+        for (final options in [
+          candidate,
+          [...from, ...to, ...candidate],
+          [...listingOption, ...to, ...candidate],
+          [...listingOption, ...from, ...candidate],
+        ]) {
+          await run(options, 2, command: flutter);
+        }
+        await run(
+          [...listingOption, ...from, ...to, ...candidate],
+          2,
+          command: ['flutter'],
+        );
+        for (final path in [
+          '../candidate.lock',
+          p.join(root.path, 'candidate.lock'),
+        ]) {
+          await run(
+            [...listingOption, ...from, ...to, '--candidate-lockfile', path],
+            2,
+            command: flutter,
+          );
+        }
+      });
+
+      test(
+        'does not follow candidate lockfile links',
+        () async {
+          final file = writeLockfile(
+            path: 'original.lock',
+            version: _target,
+            digest: 'a' * 64,
+          );
+          final link = Link(p.join(root.path, 'candidate.lock'))
+            ..createSync(file.path);
+          final row = await assessment(candidate: p.basename(link.path));
+          expect(row['candidate'], {
+            'lockfile': {'path': 'candidate.lock', 'status': 'unavailable'},
+            'status': 'lockfile_unavailable',
+          });
+        },
+        skip: Platform.isWindows
+            ? 'Symlink creation can require elevation.'
+            : false,
       );
     });
   });
