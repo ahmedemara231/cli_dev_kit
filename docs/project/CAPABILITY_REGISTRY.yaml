@@ -2793,6 +2793,12 @@ capabilities:
       explicit and preserve pending dependency resolution and runtime compatibility.
     specification_section: 68
     status: verified
+  - id: C38.40
+    requirement: Compare a selected public dependency's Flutter environment declaration with the
+      explicit Flutter target under reviewed Pub dependency constraint semantics. Preserve bounds,
+      missing and conflicting evidence, and the separate Dart and runtime verification status.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2845,7 +2851,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009e58
+    source_revision: T-009e59
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2914,6 +2920,7 @@ capabilities:
     - T-009e56/Complete exact collection archive review
     - T-009e57/Complete exact http archive interval review
     - T-009e58/Selected package target Dart constraint review
+    - T-009e59/Selected package target Flutter constraint review
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2929,7 +2936,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Verify package Flutter environment constraints against Flutter's version policy under T-009e59.
+  next_action: Reconcile official flutter_svg 2.2.3 and 2.2.4 archive reviews under T-009e60.
 - id: C39
   name: Code Modernization
   specification_refs:

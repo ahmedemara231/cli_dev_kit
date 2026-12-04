@@ -223,3 +223,4 @@
 | T-009e56 | Bind reviewed collection 1.19.0 and 1.19.1 findings to exact verified archive digests and source coverage. |
 | T-009e57 | Reconcile the exact http 1.5.0–1.6.0 archive interval and preserve publisher-labeled multiline breaking evidence. |
 | T-009e58 | Compare captured package target Dart constraints with the bundled target Dart evidence in Flutter plans. |
+| T-009e59 | Compare selected package Flutter constraints using exact reviewed Pub dependency policy and independent metadata evidence. |

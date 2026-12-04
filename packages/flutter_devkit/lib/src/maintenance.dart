@@ -17,6 +17,11 @@ import 'security.dart';
 import 'web_safe_area_assessment.dart';
 
 typedef _TargetDart = ({String version, String source});
+typedef _PackageSdkTarget = ({String flutter, _TargetDart? dart});
+
+const _pubFlutterDependencyPolicy =
+    'https://github.com/dart-lang/pub/blob/'
+    'eca8f8ada939be70f0be3189db31e421dd0be7fd/lib/src/pubspec.dart#L809-L832';
 
 /// Scoped path evidence from a local worktree or committed comparison.
 final class GitChangeSet {
@@ -430,9 +435,12 @@ final class MaintenanceService {
             sdkGuidance: sdkGuidance,
             cachedVersion: sdk['flutter_version'] as String?,
           );
-    final targetDart = target == null
+    final targetSdk = target == null
         ? null
-        : _targetDartEvidence(target, sdk, releaseEvidence);
+        : (
+            flutter: target,
+            dart: _targetDartEvidence(target, sdk, releaseEvidence),
+          );
     final platforms = _platforms();
     final lockfileStatus = _nativeDeclaration(PackageLockEvidence.path);
     final selectedPackageRange = packageRange == null
@@ -444,7 +452,7 @@ final class MaintenanceService {
             to: packageRange.to,
             guidance: packageRange.guidance,
             allowDescending: true,
-            includeTargetDartConstraint: true,
+            includeTargetSdkConstraints: true,
           );
     final manifest = packageIntervals == null
         ? null
@@ -519,14 +527,14 @@ final class MaintenanceService {
           selectedPackageRange,
           lockfile!,
           candidate,
-          targetDart,
+          targetSdk!,
         ),
       if (manifest != null)
         _publicPackageIntervalsAssessment(
           manifest,
           lockfile!,
           candidate,
-          targetDart,
+          targetSdk!,
         ),
       if (androidPolicy != null &&
           (target == '3.50.1' || androidSource != null) &&
@@ -632,7 +640,7 @@ final class MaintenanceService {
         'target_constraints': _targetConstraints(
           constraints,
           target,
-          targetDart,
+          targetSdk?.dart,
         ),
       'lockfile_present': lockfileStatus == 'present',
       'lockfile_status': lockfileStatus,
@@ -1011,13 +1019,13 @@ final class MaintenanceService {
     Map<String, Object?> range,
     PackageLockEvidence lockfile,
     PackageLockEvidence? candidate,
-    _TargetDart? targetDart,
+    _PackageSdkTarget targetSdk,
   ) {
     final endpoints = _packageIntervalEndpoints(
       range,
       lockfile,
       candidate,
-      targetDart,
+      targetSdk,
     );
     final target = endpoints['candidate'] as Map<String, Object?>?;
     final comparison = candidate == null
@@ -1034,6 +1042,8 @@ final class MaintenanceService {
       if (comparison != null) 'lockfile_changes': comparison,
       'range': range,
       'target_dart_constraint_check': endpoints['target_dart_constraint_check'],
+      'target_flutter_constraint_check':
+          endpoints['target_flutter_constraint_check'],
       'target_resolution': 'pending',
       'compatibility_status': 'pending',
     };
@@ -1043,7 +1053,7 @@ final class MaintenanceService {
     PackageIntervalManifest manifest,
     PackageLockEvidence lockfile,
     PackageLockEvidence? candidate,
-    _TargetDart? targetDart,
+    _PackageSdkTarget targetSdk,
   ) {
     final packages = <String>{};
     final intervals = <Map<String, Object?>>[];
@@ -1055,7 +1065,7 @@ final class MaintenanceService {
         to: interval.to,
         guidance: interval.guidance,
         allowDescending: true,
-        includeTargetDartConstraint: true,
+        includeTargetSdkConstraints: true,
       );
       if (!packages.add(range['package'] as String)) {
         throw const FormatException(
@@ -1063,7 +1073,7 @@ final class MaintenanceService {
         );
       }
       intervals.add(
-        _packageIntervalEndpoints(range, lockfile, candidate, targetDart),
+        _packageIntervalEndpoints(range, lockfile, candidate, targetSdk),
       );
     }
     return {
@@ -1092,7 +1102,7 @@ final class MaintenanceService {
     Map<String, Object?> range,
     PackageLockEvidence lockfile,
     PackageLockEvidence? candidate,
-    _TargetDart? targetDart,
+    _PackageSdkTarget targetSdk,
   ) {
     final releases = (range['releases'] as List).cast<Map>();
     final name = range['package'] as String;
@@ -1139,13 +1149,50 @@ final class MaintenanceService {
         ..._constraintCheck(
           'sdk',
           declaration['constraint'] as String?,
-          targetDart?.version,
-          targetDart?.source,
+          targetSdk.dart?.version,
+          targetSdk.dart?.source,
         ),
         if (declaration['status'] != 'declared')
           'status': declaration['status'],
         'package_version': range['to'],
       },
+      'target_flutter_constraint_check': _packageFlutterConstraintCheck(
+        range['target_flutter_constraint'] as Map<String, Object?>,
+        range['to'] as String,
+        targetSdk.flutter,
+      ),
+    };
+  }
+
+  Map<String, Object?> _packageFlutterConstraintCheck(
+    Map<String, Object?> declaration,
+    String packageVersion,
+    String flutterVersion,
+  ) {
+    final evidence = {
+      'field': 'flutter',
+      'package_version': packageVersion,
+      'target_version': flutterVersion,
+      'version_source': 'explicit_target',
+    };
+    if (declaration['status'] != 'declared') {
+      return {...evidence, 'status': declaration['status']};
+    }
+    final constraint = VersionConstraint.parse(
+      declaration['constraint'] as String,
+    );
+    final effective = constraint is VersionRange
+        ? VersionRange(min: constraint.min, includeMin: constraint.includeMin)
+        : constraint;
+    return {
+      ...evidence,
+      'status': effective.allows(Version.parse(flutterVersion))
+          ? 'allows_effective_constraint'
+          : 'outside_effective_constraint',
+      'effective_constraint': effective.toString(),
+      if (constraint is VersionRange && constraint.max != null)
+        'declared_upper_bound_ignored': true,
+      'policy_source': _pubFlutterDependencyPolicy,
     };
   }
 

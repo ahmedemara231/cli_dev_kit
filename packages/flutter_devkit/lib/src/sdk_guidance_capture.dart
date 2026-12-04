@@ -162,7 +162,7 @@ final class SdkGuidanceCapture {
     required String to,
     List<String> guidance = const [],
     bool allowDescending = false,
-    bool includeTargetDartConstraint = false,
+    bool includeTargetSdkConstraints = false,
   }) {
     if (guidance.length > 64) {
       throw const FormatException('Select up to 64 package archive captures.');
@@ -171,7 +171,7 @@ final class SdkGuidanceCapture {
       project,
       path,
       retainPubMetadata: true,
-      includeDartConstraint: includeTargetDartConstraint,
+      includeSdkConstraints: includeTargetSdkConstraints,
     );
     final metadata = listing._pubMetadata;
     final name = _pubPackageName(listing.sdk);
@@ -186,7 +186,7 @@ final class SdkGuidanceCapture {
       final capture = _load(
         project,
         source,
-        includeDartConstraint: includeTargetDartConstraint,
+        includeSdkConstraints: includeTargetSdkConstraints,
       );
       if (capture.sdk != '$pubArchiveSourcePrefix$name') {
         throw const FormatException(
@@ -210,7 +210,7 @@ final class SdkGuidanceCapture {
         listing.report['retrieved_at'] as String,
         archives.values,
         allowDescending: allowDescending,
-        includeTargetDartConstraint: includeTargetDartConstraint,
+        includeTargetSdkConstraints: includeTargetSdkConstraints,
       ),
       'project_applicability': 'unverified',
       'compatibility_status': 'pending',
@@ -221,7 +221,7 @@ final class SdkGuidanceCapture {
     Project project,
     String path, {
     bool retainPubMetadata = false,
-    bool includeDartConstraint = false,
+    bool includeSdkConstraints = false,
   }) {
     final absolute = project.resolve(path);
     if (FileSystemEntity.typeSync(absolute, followLinks: false) !=
@@ -276,7 +276,7 @@ final class SdkGuidanceCapture {
         version,
         bytes,
         date,
-        includeDartConstraint: includeDartConstraint && includesPubArchive,
+        includeSdkConstraints: includeSdkConstraints && includesPubArchive,
       );
       if (includesPubArchive) {
         final artifact = _publishedPubArchive(report);

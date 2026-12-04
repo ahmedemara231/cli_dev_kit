@@ -183,6 +183,8 @@ Reviewed `collection` 1.19.0 and 1.19.1 and `http` 1.5.0 and 1.6.0 archive secti
 
 Each selected Flutter plan interval reports the target package's declared Dart range and a `target_dart_constraint_check`. The check uses the exact bundled Dart version from the selected release archive row or a matching Flutter SDK cache. Missing, invalid, conflicting and unresolved evidence have distinct statuses. Resolver and runtime verification remain pending.
 
+The same interval reports the target package's Flutter declaration and a `target_flutter_constraint_check`. For a dependency, the pinned Pub policy preserves a parsed range's lower bound and omits its upper bound. The report gives the effective constraint, explicit Flutter target and policy source. SDK availability, root rules and actual solver behavior require separate evidence.
+
 Exact SDK source reviews in `upgrade releases` and `upgrade flutter` include the selected source URL, digest, version heading line and up to 32 contiguous ranges of unclassified material. An omitted-line count describes coordinates beyond the cap.
 
 Reviewed Flutter and Dart patch rows add `patch_line_review` with the source digest, matching finding IDs, categories, line references and remaining material. Publisher classifications and the original source status remain visible.

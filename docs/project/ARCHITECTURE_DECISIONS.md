@@ -178,7 +178,9 @@ Package version section evidence derives from the verified root changelog during
 
 Package interval inspection uses one original registry listing as the observed inventory. It requires exact endpoint identities and matches each optional archive to the digest in its corresponding listing row. Archive guidance gaps and retractions remain visible for all observed intervening releases. The recorded inventory date bounds the observation.
 
-Flutter upgrade planning can attach the identical package interval report from explicitly selected inputs. It compares the baseline with the same scoped lockfile snapshot used for other package evidence. A published baseline digest is required for a digest match, and a source/version match is labeled when the listing omits that digest. Package selection and target compatibility remain distinct.
+Flutter upgrade planning reuses the package interval evidence from explicitly selected inputs. It compares the baseline with the same scoped lockfile snapshot used for other package evidence. A published baseline digest is required for a digest match, and a source/version match is labeled when the listing omits that digest. Package selection and target compatibility remain distinct.
+
+The selected package target exposes separate captured Dart and Flutter declarations. Dart uses exact bundled version evidence. Flutter compares the explicit target with Pub's dependency policy at the pinned source revision. For a parsed version range, the check preserves its minimum and inclusivity and omits its maximum. This comparison describes the selected public package as a dependency. Configured overrides, root policy, SDK detection and solving require separate evidence. [Pinned Pub implementation](https://github.com/dart-lang/pub/blob/eca8f8ada939be70f0be3189db31e421dd0be7fd/lib/src/pubspec.dart#L809-L832)
 
 Unclassified SDK note coordinates derive from the same scan as the existing counts and carry the selected exact source digest. Supplemental coordinates attach to the supplemental source and preserve the original missing section. The scanner retains 32 contiguous ranges and counts omitted lines.
 

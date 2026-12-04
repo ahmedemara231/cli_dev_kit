@@ -10,7 +10,8 @@ const pubPackageSourcePrefix = 'pub-package:';
 const pubArchiveSourcePrefix = 'pub-archive:';
 const _maxRangeRows = 1024;
 const _maxListingBytes = 2 * 1024 * 1024;
-const _maxDartConstraintLength = 256;
+const _maxSdkConstraintLength = 256;
+const _sdkEnvironmentFields = {'dart': 'sdk', 'flutter': 'flutter'};
 
 final _packageName = RegExp(r'^[A-Za-z_][A-Za-z0-9_]{0,63}(?![\s\S])');
 final _archiveSha256 = RegExp(r'^[0-9a-f]{64}(?![\s\S])');
@@ -43,7 +44,7 @@ Map<String, Object?> pubPackageVersionReport(
   String version,
   List<int> bytes,
   String retrievedAt, {
-  bool includeDartConstraint = false,
+  bool includeSdkConstraints = false,
 }) {
   final source = pubPackageMetadataUri(name, version);
   final matching = _listingRecords(
@@ -64,8 +65,9 @@ Map<String, Object?> pubPackageVersionReport(
     'retraction_status': release.retractionStatus,
     'authenticity': 'recorded_local_cache',
     'source': _listingSource(source, bytes),
-    if (includeDartConstraint)
-      'dart_sdk_constraint': _dartSdkConstraint(record['pubspec'] as Map),
+    if (includeSdkConstraints)
+      for (final sdk in _sdkEnvironmentFields.keys)
+        '${sdk}_sdk_constraint': _sdkConstraint(record['pubspec'] as Map, sdk),
     'archive': {
       'url': release.url,
       if (release.digest != null) 'sha256': release.digest,
@@ -87,7 +89,7 @@ Map<String, Object?> pubPackageRangeReport(
   String retrievedAt,
   Iterable<Map<String, Object?>> archives, {
   bool allowDescending = false,
-  bool includeTargetDartConstraint = false,
+  bool includeTargetSdkConstraints = false,
 }) {
   final source = pubPackageMetadataUri(name, from);
   final first = _orderedVersion(from);
@@ -215,27 +217,34 @@ Map<String, Object?> pubPackageRangeReport(
     if (descending) 'direction': 'descending',
     'retrieved_at': retrievedAt,
     'source': listingSource,
-    if (includeTargetDartConstraint)
-      'target_dart_constraint': _targetDartConstraint(
-        metadata[to] == null ? null : rows[to]!.record?['pubspec'] as Map?,
-        matchedArchives[to],
-        listingSource['sha256']!,
-      ),
+    if (includeTargetSdkConstraints)
+      for (final sdk in _sdkEnvironmentFields.keys)
+        'target_${sdk}_constraint': _targetSdkConstraint(
+          sdk,
+          metadata[to] == null ? null : rows[to]!.record?['pubspec'] as Map?,
+          matchedArchives[to],
+          listingSource['sha256']!,
+        ),
     if (invalidMetadataRecords != 0)
       'invalid_metadata_records': invalidMetadataRecords,
     'releases': releases,
   };
 }
 
-Map<String, Object?> _dartSdkConstraint(Map pubspec) {
+Map<String, Object?> _sdkConstraint(Map pubspec, String sdk) {
   const invalid = {'status': 'invalid_constraint'};
   const notDeclared = {'status': 'not_declared'};
   if (!pubspec.containsKey('environment')) return notDeclared;
   final environment = pubspec['environment'];
   if (environment is! Map) return invalid;
-  if (!environment.containsKey('sdk')) return notDeclared;
-  final value = environment['sdk'];
-  if (value is! String || value.length > _maxDartConstraintLength) {
+  final field = _sdkEnvironmentFields[sdk]!;
+  if (!environment.containsKey(field)) return notDeclared;
+  final value = environment[field];
+  // Pub treats an explicit null Flutter constraint as allowing any version.
+  if (sdk == 'flutter' && value == null) {
+    return {'status': 'declared', 'constraint': 'any'};
+  }
+  if (value is! String || value.length > _maxSdkConstraintLength) {
     return invalid;
   }
   final constraint = value.trim().replaceAll(_constraintWhitespace, ' ');
@@ -251,15 +260,16 @@ Map<String, Object?> _dartSdkConstraint(Map pubspec) {
   return {'status': 'declared', 'constraint': constraint};
 }
 
-Map<String, Object?> _targetDartConstraint(
+Map<String, Object?> _targetSdkConstraint(
+  String sdk,
   Map? pubspec,
   Map<String, Object?>? matchedArchive,
   String listingDigest,
 ) {
   if (pubspec == null) return {'status': 'metadata_unavailable'};
-  final listing = _dartSdkConstraint(pubspec);
-  final archive = matchedArchive?['dart_sdk_constraint'];
-  if (archive is! Map || _sameDartConstraint(listing, archive)) return listing;
+  final listing = _sdkConstraint(pubspec, sdk);
+  final archive = matchedArchive?['${sdk}_sdk_constraint'];
+  if (archive is! Map || _sameSdkConstraint(listing, archive)) return listing;
   return {
     'status': 'conflicting_metadata',
     'listing_sha256': listingDigest,
@@ -269,14 +279,14 @@ Map<String, Object?> _targetDartConstraint(
   };
 }
 
-bool _sameDartConstraint(Map listing, Map archive) {
+bool _sameSdkConstraint(Map listing, Map archive) {
   if (listing['status'] != archive['status']) return false;
   final listed = listing['constraint'];
   final archived = archive['constraint'];
   if (listed == archived) return true;
   if (listed is! String ||
       archived is! String ||
-      archived.length > _maxDartConstraintLength) {
+      archived.length > _maxSdkConstraintLength) {
     return false;
   }
   try {
