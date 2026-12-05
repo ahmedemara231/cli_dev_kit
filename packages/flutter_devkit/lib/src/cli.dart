@@ -187,6 +187,7 @@ Commands
   l10n audit SOURCE TARGET [TARGET...]      Check Flutter ARB catalog coverage
   l10n missing | duplicates | validate      Check configured Flutter ARB catalogs
   l10n duplicates --include-values           Report identical ARB values by key
+  l10n unused --path FILE [--path FILE ...]  Find unused candidates in selected Dart files
   api generate KIND NAME --contract CONTRACT --operation ID
                                             Generate a Flutter list or form
   mock generate FILE [--seed N] [--scenario success|empty]
@@ -2373,6 +2374,7 @@ final class DevKitCli {
 
   Future<_Result> _localization(Project project, List<String> arguments) async {
     final service = LocalizationService(project);
+    const usage = 'l10n unused --path FILE [--path FILE ...]';
     final data = switch (arguments) {
       ['missing'] => await service.missing(),
       ['duplicates'] => await service.duplicates(),
@@ -2380,12 +2382,18 @@ final class DevKitCli {
         includeValues: true,
       ),
       ['validate'] => await service.validate(),
+      ['unused', ...final options] => await service.unused(() {
+        final local = (ArgParser()..addMultiOption('path', splitCommas: false))
+            .parse(options);
+        _requireCount(local.rest, 0, usage);
+        return local.multiOption('path');
+      }()),
       ['audit', final source, final target, ...final others] => service.audit(
         source,
         [target, ...others],
       ),
       _ => throw const FormatException(
-        'Usage: devkit l10n missing | duplicates [--include-values] | validate | audit SOURCE TARGET [TARGET...]',
+        'Usage: devkit l10n missing | duplicates [--include-values] | validate | audit SOURCE TARGET [TARGET...] | $usage',
       ),
     };
     return switch (data['status']) {

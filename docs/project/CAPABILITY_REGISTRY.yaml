@@ -1801,16 +1801,24 @@ capabilities:
       within each configured catalog, preserving files and exposing invalid or ambiguous coverage.
     specification_section: 39
     status: verified
+  - id: C22.10
+    requirement: Report bounded advisory unused message candidates from explicitly selected Dart files
+      and verified configured Flutter accessor references, with incomplete-coverage evidence and
+      unchanged sources and translations.
+    specification_section: 39
+    status: verified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
   implementation_paths:
   - packages/flutter_devkit/lib/src/localization.dart
   - packages/flutter_devkit/lib/src/arb_message_syntax.dart
+  - packages/flutter_devkit/lib/src/localization_usage.dart
   commands:
   - l10n audit
   - l10n missing
   - l10n duplicates
   - l10n duplicates --include-values
+  - l10n unused --path FILE
   - l10n validate
   tests:
   - packages/flutter_devkit/test/localization_test.dart
@@ -1822,15 +1830,17 @@ capabilities:
     - T-006f/Flutter ARB syntax and placeholder compatibility
     - T-006g/Configured Flutter localization runtime
     - T-006h/Configured ARB duplicate values
-    source_revision: T-006h
+    - T-006i/Selected Dart Flutter localization accessor usage
+    source_revision: T-006i
   limitations:
   - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
     Runtime evidence covers the synthetic English and Arabic fixture on Linux.
-    Usage analysis, other adapters and safe editing remain open.
+    Usage analysis covers explicit Dart files with matched generated accessors. Dynamic or out-of-scope
+    usage, additional adapters and safe catalog editing require further evidence.
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Assess unused message candidates from explicitly scoped generated accessor use under T-006i.
+  next_action: Scope safe configured ARB key creation and untranslated-state evidence.
 - id: C23
   name: AI Agent Integration
   specification_refs:

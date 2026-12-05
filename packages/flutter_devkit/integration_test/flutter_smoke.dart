@@ -187,6 +187,32 @@ Future<void> _verifyLocalization(
   if (!generated.existsSync()) {
     throw StateError('Flutter did not generate AppLocalizations.');
   }
+  const usageScope = 'lib/scoped_usage.dart';
+  final scopedUsage = File(p.join(project.path, usageScope))
+    ..writeAsStringSync('''
+import 'strings/app_localizations.dart';
+String scopedGreeting(AppLocalizations strings) => strings.greeting('Sam');
+''');
+  final generatedBytes = base64Encode(generated.readAsBytesSync());
+  final usageBytes = base64Encode(scopedUsage.readAsBytesSync());
+  final usage =
+      jsonDecode(await devkit(['l10n', 'unused', '--path', usageScope])) as Map;
+  final data = usage['data'] as Map;
+  final evidence = data['generated'] as Map;
+  if (data['status'] != 'passed' ||
+      evidence['status'] != 'matched' ||
+      evidence['path'] != 'lib/strings/app_localizations.dart' ||
+      evidence['class'] != 'AppLocalizations' ||
+      (data['used_keys'] as List).single != 'greeting' ||
+      (data['unused_candidates'] as List).single != 'issuedOn' ||
+      (data['references'] as List).cast<Map>().single['path'] != usageScope ||
+      base64Encode(generated.readAsBytesSync()) != generatedBytes ||
+      base64Encode(scopedUsage.readAsBytesSync()) != usageBytes) {
+    throw StateError(
+      'Scoped usage did not match the real generated accessors.',
+    );
+  }
+  verifyCatalogBytes();
   await _run(flutter, ['analyze', '--no-pub'], project);
   await _run(flutter, ['test', '--no-pub', '--reporter', 'expanded'], project);
   verifyCatalogBytes();

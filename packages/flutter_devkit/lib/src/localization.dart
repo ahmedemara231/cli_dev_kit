@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
 import 'arb_message_syntax.dart';
+import 'localization_usage.dart';
 import 'project.dart';
 
 /// Audits Flutter ARB catalogs without changing translations.
@@ -37,6 +38,77 @@ final class LocalizationService {
   /// Validates supported message syntax and source placeholder compatibility.
   Future<Map<String, Object?>> validate() =>
       _inspectConfigured(_ConfiguredCheck.validate);
+
+  /// Reports advisory unused message candidates within exact Dart files.
+  Future<Map<String, Object?>> unused(List<String> paths) async {
+    final scope = localizationUsageScope(paths);
+    final inventory = await _discover(includeTargets: false);
+    final result = <String, Object?>{
+      'scope': scope,
+      'configuration': inventory?.configuration,
+      'limitations': const [
+        'Candidates reflect resolved generated accessor references in the selected Dart files.',
+        'Usage outside the selected files, through indirect runtime dispatch or under another conditional configuration can remain unobserved.',
+      ],
+    };
+
+    Map<String, Object?> unavailable(String kind) => {
+      ...result,
+      'status': 'review_required',
+      'generated': null,
+      'unused_candidate_count': null,
+      'unused_candidates': const [],
+      'gaps': [
+        {'kind': kind},
+      ],
+    };
+
+    if (inventory == null) {
+      return unavailable('flutter_arb_configuration_not_detected');
+    }
+    final source = _inspectCatalog(
+      inventory.source,
+      duplicates: false,
+      includeValues: false,
+    );
+    result['source'] = source.report;
+    final catalog = source.catalog;
+    if (catalog == null || catalog.messages.isEmpty) {
+      return unavailable('source_catalog_unavailable');
+    }
+    if (_boolOption(inventory.options, 'synthetic-package')) {
+      return unavailable('synthetic_package_scope_unsupported');
+    }
+    final outputDirectory = _configuredPath(
+      inventory.options,
+      'output-dir',
+      inventory.configuration['arb_directory']!,
+      allowRoot: true,
+    );
+    final outputFile = _configuredPath(
+      inventory.options,
+      'output-localization-file',
+      'app_localizations.dart',
+    );
+    final className = inventory.options['output-class'] ?? 'AppLocalizations';
+    if (!outputFile.endsWith('.dart') ||
+        className is! String ||
+        !_identifier.hasMatch(className)) {
+      return unavailable('generated_accessor_configuration_unsupported');
+    }
+    return {
+      ...result,
+      ...await inspectLocalizationUsage(
+        project,
+        scope: scope,
+        entrypoint: outputDirectory == '.'
+            ? outputFile
+            : '$outputDirectory/$outputFile',
+        className: className,
+        messageKeys: catalog.messages.keys.toSet(),
+      ),
+    };
+  }
 
   Future<Map<String, Object?>> _inspectConfigured(
     _ConfiguredCheck check, {
@@ -292,7 +364,7 @@ final class LocalizationService {
         },
       );
 
-  Future<_ArbInventory?> _discover() async {
+  Future<_ArbInventory?> _discover({bool includeTargets = true}) async {
     const configuration = 'l10n.yaml';
     final file = File(project.resolve(configuration));
     final type = FileSystemEntity.typeSync(file.path, followLinks: false);
@@ -343,12 +415,22 @@ final class LocalizationService {
     String inDirectory(String name) =>
         directory == '.' ? name : '$directory/$name';
     final source = inDirectory(template);
+    final report = {'source': configurationSource, 'arb_directory': directory};
+    final gaps = <Map<String, String>>[];
+    final targets = <String>[];
+    if (!includeTargets) {
+      return (
+        configuration: report,
+        options: options,
+        source: source,
+        targets: targets,
+        gaps: gaps,
+      );
+    }
     project.resolve(source);
     final absolute = directory == '.'
         ? project.path
         : project.resolve(directory);
-    final gaps = <Map<String, String>>[];
-    final targets = <String>[];
     if (FileSystemEntity.typeSync(absolute, followLinks: false) !=
         FileSystemEntityType.directory) {
       gaps.add({'kind': 'catalog_directory_unavailable', 'path': directory});
@@ -384,10 +466,7 @@ final class LocalizationService {
       }
     }
     return (
-      configuration: {
-        'source': configurationSource,
-        'arb_directory': directory,
-      },
+      configuration: report,
       options: options,
       source: source,
       targets: targets,
