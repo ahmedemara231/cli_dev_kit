@@ -53,6 +53,8 @@ void main() {
   const properties = 'android/gradle.properties';
   const kotlinSettings = 'android/settings.gradle.kts';
   const groovySettings = 'android/settings.gradle';
+  const kotlinApp = 'android/app/build.gradle.kts';
+  const groovyApp = 'android/app/build.gradle';
 
   String settings({String agp = '"9.3.1"', String kgp = '"2.4.20"'}) =>
       '''
@@ -152,6 +154,87 @@ plugins {
     kotlin = assess();
     expect(kotlin['declaration'], containsPair('status', 'conflicting'));
     expect(kotlin['comparison'], isNot(contains('declared_version')));
+  });
+
+  test('observes applied Kotlin and Groovy app plugin literals', () {
+    write(kotlinSettings, settings());
+    write(properties, 'android.builtInKotlin=false\n');
+    write(kotlinApp, '''
+plugins {
+  id("com.android.application")
+  id("org.jetbrains.kotlin.android")
+}
+''');
+    var kotlin = assess();
+    expect(
+      kotlin['app_application'],
+      allOf(
+        containsPair('status', 'declared'),
+        containsPair('path', kotlinApp),
+      ),
+    );
+    final comparison = kotlin['comparison'];
+    File(p.joinAll([root.path, ...kotlinApp.split('/')])).deleteSync();
+    write(groovyApp, '''
+plugins {
+  id 'com.android.application'
+  id 'kotlin-android'
+}
+''');
+    kotlin = assess();
+    expect(
+      kotlin['app_application'],
+      allOf(
+        containsPair('status', 'declared'),
+        containsPair('path', groovyApp),
+      ),
+    );
+    expect(kotlin['comparison'], comparison);
+  });
+
+  test('keeps settings-only, commented and disabled app plugins distinct', () {
+    write(kotlinSettings, settings());
+    write(properties, 'android.builtInKotlin=false\n');
+    write(kotlinApp, '''
+plugins {
+  id("com.android.application")
+  // id("org.jetbrains.kotlin.android")
+}
+kotlin {
+  compilerOptions {
+    jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+  }
+}
+''');
+    var kotlin = assess();
+    expect(kotlin['declaration'], containsPair('declared_version', '2.4.20'));
+    expect(kotlin['app_application'], containsPair('status', 'not_declared'));
+    final comparison = kotlin['comparison'];
+    write(kotlinApp, '''
+plugins {
+  id("org.jetbrains.kotlin.android") apply false
+}
+''');
+    kotlin = assess();
+    expect(kotlin['app_application'], containsPair('status', 'not_applied'));
+    expect(kotlin['comparison'], comparison);
+  });
+
+  test('withholds app application evidence from aliases and dynamic apply', () {
+    write(kotlinSettings, settings());
+    write(properties, 'android.builtInKotlin=false\n');
+    for (final declaration in [
+      'alias(libs.plugins.kotlin.android)',
+      'id("org.jetbrains.kotlin.android") apply choice',
+    ]) {
+      write(kotlinApp, 'plugins {\n  $declaration\n}\n');
+      final kotlin = assess();
+      expect(kotlin['app_application'], containsPair('status', 'unresolved'));
+      expect(
+        kotlin['comparison'],
+        containsPair('status', 'meets_reviewed_range'),
+      );
+    }
   });
 
   test(

@@ -259,6 +259,7 @@ Map<String, Object?> _kotlinAssessment(
       if (kgp.version != null) 'declared_version': kgp.version,
     },
     'built_in_kotlin': builtIn,
+    'app_application': _appKotlinApplication(project),
     'comparison': _check(
       'kgp',
       applicability == 'external_comparison'
@@ -268,6 +269,76 @@ Map<String, Object?> _kotlinAssessment(
       policy.kgpWarning,
     ),
     'runtime_status': 'pending',
+  };
+}
+
+final _pluginsBlock = RegExp(r'^plugins\s*\{$');
+final _applyPlugin = RegExp(r'^apply\b');
+final _literalPluginId = RegExp(
+  r'''^id(?:\s*\(\s*(['"])[a-zA-Z0-9_.-]+\1\s*\)|\s+(['"])[a-zA-Z0-9_.-]+\2)(?:\s|$)''',
+);
+
+Map<String, Object?> _appKotlinApplication(Project project) {
+  final files = [
+    for (final path in [
+      'android/app/build.gradle',
+      'android/app/build.gradle.kts',
+    ])
+      (path: path, input: _read(project, path)),
+  ].where((file) => file.input.status != 'missing').toList();
+  if (files.isEmpty) return {'status': 'missing'};
+  if (files.length != 1) return {'status': 'conflicting'};
+  final file = files.single;
+  final text = file.input.text;
+  final result = <String, Object?>{'path': file.path};
+  if (text == null) return {...result, 'status': file.input.status};
+
+  var inPlugins = false;
+  var sawPlugins = false;
+  var unresolved = false;
+  var depth = 0;
+  final declarations = <String>[];
+  for (final raw in const LineSplitter().convert(text)) {
+    final parsed = _settingsCode(raw);
+    if (parsed == null) return {...result, 'status': 'unresolved'};
+    final code = parsed.trim();
+    if (inPlugins) {
+      if (code == '}') {
+        inPlugins = false;
+      } else if (_kgpId.firstMatch(code) case final match?) {
+        declarations.add(switch (code.substring(match.end).trim()) {
+          '' || 'apply true' || 'apply(true)' => 'declared',
+          'apply false' || 'apply(false)' => 'not_applied',
+          _ => 'unresolved',
+        });
+      } else if (code.isNotEmpty && !_literalPluginId.hasMatch(code)) {
+        unresolved = true;
+      }
+      continue;
+    }
+    if (depth == 0 && _pluginsBlock.hasMatch(code)) {
+      if (sawPlugins) return {...result, 'status': 'conflicting'};
+      inPlugins = sawPlugins = true;
+    } else {
+      if (_applyPlugin.hasMatch(code) || code.startsWith('plugins')) {
+        unresolved = true;
+      }
+      // Count only braces outside the same quoted tokens used above.
+      final structural = code.replaceAll(_gradleTokens, '');
+      depth +=
+          '{'.allMatches(structural).length - '}'.allMatches(structural).length;
+      if (depth < 0) return {...result, 'status': 'unresolved'};
+    }
+  }
+  return {
+    ...result,
+    'status': switch (declarations) {
+      _ when inPlugins || depth != 0 => 'unresolved',
+      [final status] when !unresolved => status,
+      [] when !unresolved => 'not_declared',
+      [] || [_] => 'unresolved',
+      _ => 'conflicting',
+    },
   };
 }
 
