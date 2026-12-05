@@ -1,0 +1,234 @@
+# Flutter DevKit
+
+DevKit is a local Dart CLI for generating and checking code in Flutter and Dart projects. The minimal profile includes Dart and Flutter generators. You can also supply project-local templates. The commands run without an AI account or provider.
+
+This is a development release. See the supported commands below and [supported inputs and limits](doc/usage.md).
+
+## Install and try it
+
+Use Dart 3.13 or newer. From the checkout, activate the executable and then run it from your project.
+
+```sh
+dart pub get
+dart pub global activate --source=path .
+devkit --version
+devkit --project /path/to/your/project init --non-interactive
+devkit --project /path/to/your/project make model user --dry-run --json
+devkit --project /path/to/your/project make model user
+```
+
+If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devkit`. DevKit uses the nearest ancestor with a `devkit.yaml` or `pubspec.yaml` when `--project` is omitted.
+
+## Local commands
+
+| Command | Use |
+| --- | --- |
+| `init [--core-root PATH] [--protect PATH] [--profile ID] [--profile-version VERSION]` | Create versioned settings and confirm any infrastructure paths. |
+| `doctor`, `status`, `config show\|validate` | Inspect the toolchain or project settings. |
+| `profile list\|inspect [ID VERSION]`, `profile validate [ID VERSION]`, `profile import FILE` | Inspect, check or install local profile versions. |
+| `generator list`, `make list` | Inspect compatible generator types. |
+| `template list` | List effective custom generator template sources. Missing and invalid paths yield partial output and exit code 4. |
+| `template inspect GENERATOR`, `template validate GENERATOR` | Inspect an exact effective custom template and check nonempty UTF-8 source and declared placeholders. Validation covers up to 16 MiB of source. |
+| `template extract SOURCE OUTPUT --replace NAME=LITERAL` | Extract a template from one selected Dart file using exact literal replacements. `--dry-run` previews the create-only output. |
+| `template create OUTPUT --from-skills NAME --example PATH [--skill-version VERSION] --replace NAME=LITERAL` | Create a template from one selected Dart example in an active or exact-version local skill. |
+| `make TYPE NAME [--var KEY=VALUE] [--journal]` | Generate from a built-in or configured Dart template. |
+| `api import FILE`, `api list`, `api operations ID`, `api diff OLD NEW` | Import and compare local OpenAPI operations. |
+| `api model CONTRACT COMPONENT NAME` | Generate a typed Dart model from a supported OpenAPI component. |
+| `api generate list\|form NAME --contract ID --operation OP` | Generate Flutter UI from a supported local schema. |
+| `mock generate FILE [--seed N] [--scenario success\|empty]` | Produce deterministic synthetic JSON from a supported local schema. |
+| `skill list\|inspect NAME\|validate [NAME]`, `rule list\|inspect ID\|validate`, `validate [--fast\|--deep]` | Inspect local guidance and check manifests, deterministic rules and evidence gaps. |
+| `rule explain ID` | Evaluate one exact effective rule and report its definition, findings and evidence status. |
+| `rule add FILE` | Install a validated exact local rule version. `--dry-run` previews create-only output. |
+| `rule inspect ID VERSION`, `rule list --versions` | Inspect one installed rule or list bounded managed metadata. |
+| `decision add FILE\|list\|search QUERY\|inspect ID` | Record and query local architecture decisions and supersession. |
+| `decision inspect ID --verify-links` | Check exact local links to features, related decisions, effective rules, active skill manifests and configured template files. A partial report exits with code 4. |
+| `feature import FILE`, `feature list\|pending`, `feature inspect SCOPE NAME` | Record feature requirements and pending enhancements. |
+| `feature spec validate FILE`, `feature spec validate SCOPE NAME` | Check a draft or exact stored feature schema and report identity and counts. |
+| `feature spec migrate FILE OUTPUT` | Create a v2 migration candidate outside the active catalog. Use `--dry-run` to preview the output and digest. |
+| `feature export SCOPE NAME [--max-bytes N] [--include-decisions]` | Write a portable, scoped handoff to stdout. |
+| `core discover\|validate`, `core find SYMBOL` | Resolve local declarations and configured infrastructure roles. |
+| `architecture discover` | Report local architecture observations and unresolved evidence. |
+| `inspect project` | Summarize scoped resolved libraries, source files, public declarations, roles, and coverage. |
+| `inspect symbol NAME_OR_ID [--snapshot ID]`, `inspect class NAME_OR_ID [--snapshot ID]` | Query compact resolved declaration evidence and disambiguate by qualified identity. Select a saved graph to query historical evidence independently of current source and configuration. |
+| `inspect file PROJECT_RELATIVE_PATH [--snapshot ID]` | Query exact resolved file membership, library identities, and compact declarations. |
+| `inspect feature NAME_OR_SCOPE/NAME` | Query compact recorded feature evidence and disambiguate by scope. |
+| `index [--changed-only]` | Fingerprint Dart sources in configured roots, optionally limited to local Git changes. |
+| `index --rebuild [--snapshot ID]` | Rebuild configured resolved evidence and optionally save a core graph snapshot. |
+| `core index ID`, `core snapshots`, `core diff OLD NEW` | Save and compare immutable local core snapshots. |
+| `core graph`, `graph --all`, `graph --cycles` | Inspect dependencies and cycles within configured resolved libraries. |
+| `impact SYMBOL` | Report potential direct and indirect library importers of a resolved declaration. |
+| `impact --git-diff [--base SHA [--base-snapshot ID]]` | Report current Git change impact and optional historical impact for removed paths. |
+| `l10n audit SOURCE TARGET [TARGET...]` | Audit Flutter ARB translation coverage. |
+| `mcp serve` | Serve scoped read-only MCP tools over stdio. |
+| `workflow validate\|run FILE` | Validate or execute an allowlisted, read-only dependency graph. |
+| `security secrets [--path PATH]` | Check supported files for known credential shapes. |
+| `changes`, `upgrade flutter [--mode MODE] [--to VERSION]` | Report Git changes and prepare a read-only SDK migration plan. |
+| `upgrade releases FILE --from VERSION --to VERSION [--arch ARCH]` | Inspect stable Flutter Linux releases from a local archive snapshot. |
+| `transaction list\|inspect ID\|plan-recovery ID` | Inspect recorded creates and assess recovery evidence. |
+
+Write commands are create-only and refuse an existing target. For make, feature import, and API writes, the dry-run result records paths and SHA-256 of the formatted bytes. Use `--json` to receive one structured result, including on errors. Use `--offline --no-ai` to make these local modes explicit.
+
+Use `--quiet` to suppress successful human summaries and `--verbose` to report
+operation start and completion on stderr. `--no-color` disables ANSI error
+coloring on supported terminals. JSON results and required prompts remain available.
+
+`doctor` reports the Flutter launcher found on the path separately from
+`flutter_sdk`, which describes bounded local SDK cache and project pin evidence.
+The check runs offline and leaves runtime compatibility and native build
+readiness unverified.
+
+`config show` displays the effective configuration with recognized
+credential values redacted. Environment reference names stay visible.
+Use `profile diff ID BEFORE AFTER` to see which fields, generators and rules
+changed between exact local versions. The comparison leaves the active profile
+and project files intact. Use `profile use ID VERSION --dry-run` to preview
+that exact pin and the effective generator, rule and protection changes.
+Apply with the reviewed `--expect-baseline`, `--expect-candidate` and
+`--expect-profile` SHA-256 values. The edit preserves unrelated configuration
+values and reports a local backup. Use `profile update ID VERSION --dry-run`
+to compare a newer exact installed version of the active pinned profile.
+Apply that update with its three reviewed digests.
+
+Initialization can observe explicit local Pub workspace members and bounded
+`prefix/*` declarations. This evidence does not select a workspace root or
+alter the generated configuration. It also reports existing local skill, rule,
+API contract, design and localization locations without reading their contents.
+The running Dart version and any valid local Dart SDK constraint are reported
+as advisory compatibility evidence. Init also shows available exact local
+profile versions and keeps the profile choice explicit.
+
+Slow asynchronous commands report activity on terminal stderr. JSON, quiet and
+non-interactive invocations omit these updates.
+
+Use `config validate --file PATH` to check an explicit project-local candidate
+against the same configuration, profile and rule validation as the active file.
+Use `config edit --from PATH --dry-run` to preview replacing an existing
+configuration. It checks the exact captured files and current protections,
+then reports both SHA-256 digests and whether the bytes differ.
+On Linux with GNU `cp` and `stat`, on macOS with the system BSD tools, and
+on Windows with NTFS, use `config edit --from PATH
+--expect-baseline SHA --expect-candidate SHA` with the two reviewed digests to
+apply the edit. The result reports the retained prior file in local backup
+storage. Keep that backup private. macOS apply requires basic owner, group and
+mode permissions and refuses extended ACLs and BSD file flags. Windows apply
+checks owner, group and the discretionary ACL and uses an individually private
+backup file. The macOS and Windows native tests are in the GitHub Actions matrix.
+
+For historical impact, capture a graph with `core index ID --include-graph` while
+the project's Git scope is clean at the intended base. Then run
+`impact --git-diff --base SHA --base-snapshot ID` after committing the changes to
+compare. The `historical_impact` result covers deletions and old rename paths in
+the captured roots. Its provenance records observed Git state. The current
+graph and its status are reported independently.
+
+Add `--include-declarations` to a Git impact query to list public declarations
+on exact current changed paths. An indexed file can have an empty declaration
+list. The evidence describes declarations on changed files. Individual edits
+and references require separate analysis.
+
+Use `core graph --snapshot ID --check-current` to compare the capture's
+recorded Git state with the current project. The report distinguishes an exact
+clean revision match, uncommitted changes, a different HEAD, and unavailable
+evidence. The command reads the saved graph and checks Git. Ignored files and
+analyzer inputs remain outside that comparison.
+
+Use `index plan-resolved-refresh REFRESH_ID GRAPH_ID` to identify affected
+libraries from a saved source refresh. The command checks its source baseline
+digest, clean base revision and matching graph roots. The plan reports broader
+analysis requirements for unindexed or partially covered base files. Eligible
+committed additions enter scoped reanalysis.
+Use `index reanalyze REFRESH_ID GRAPH_ID` to resolve the eligible affected
+paths and report scoped coverage after verifying the current revision and
+source fingerprints.
+Add `--preview-graph` to check exact live scoped membership and recorded
+source fingerprints and preview the graph with per-unit provenance.
+Use `--snapshot ID` to save an eligible result, or use `--dry-run` with
+that option to preview its digest. Read a saved result with
+`index inspect-resolved-refresh ID`.
+Add `--check-baseline BASE` to check whether a recorded source baseline
+matches the graph’s captured source refresh for a subsequent cycle.
+Use `index plan-resolved-refresh REFRESH_ID --resolved-base ID` to plan that
+cycle from the compatible saved graph.
+The same `--resolved-base ID` selector works with `index reanalyze` for
+guarded analysis, preview and save.
+When the base graph records analyzer inputs, a preview or save requires
+those exact observations to match the live inputs around resolution.
+Saved graphs carry the evidence forward, and `index inspect-resolved-refresh`
+reads it independently of the current project files.
+
+Use `index --rebuild --snapshot ID --source-baseline BASE` to link a new
+resolved graph to a complete source baseline at the same clean Git revision.
+Capture verifies scoped source membership and fingerprints around analysis.
+It checks matching observations of five project paths before and after
+analysis: `.dart_tool/package_config.json`, `analysis_options.yaml`,
+`devkit.yaml`, `pubspec.lock`, and `pubspec.yaml`. Capture refuses to save
+if these observations change or any of the paths cannot be safely read.
+`core graph --snapshot ID` reports recorded absence or the observed byte
+count and SHA-256 for each input. Included options, workspace ancestors,
+external packages, and SDK inputs are outside this check.
+Add `--check-analyzer-inputs` to `core graph --snapshot ID` or
+`index inspect-resolved-refresh ID` to compare those records with the live
+project. The comparison reports added, removed, changed, and unavailable
+paths. It returns exit 4 if the inputs differ or the evidence is unavailable.
+`core graph` can also report Git evidence via `--check-current` in the same call.
+
+Saved graphs report conditional import and export declarations when captured.
+Older graph records report this evidence as unavailable.
+
+Add `--include-graph` to `core diff OLD NEW` to compare conditional declaration
+shapes alongside captured library nodes,
+source membership, imports, and exports alongside the contract diff. Indexed
+and outside-scope edges have separate deltas. Differences in capture scope or
+analysis findings yield partial graph evidence.
+
+The changed-only index inventory uses staged, unstaged, and untracked Git
+paths. It reads current worktree bytes, up to 128 candidates and 1 MiB per
+file. It reports unsafe paths and candidates above either bound without
+updating a stored index. It also lists changes to Git-visible project inputs
+that can invalidate an index, including dependency manifests, the lockfile,
+DevKit and analyzer configuration, and tracked package configuration. The
+report retains those changes if the current DevKit configuration is unreadable.
+The initial `index` inventory scans configured roots without Git and reports
+incomplete traversal when traversal would exceed the 4,096-entry limit. Both modes return
+observed fingerprints and leave project files unchanged.
+
+Use `index --snapshot ID --dry-run` to preview an immutable source baseline
+and `index --snapshot ID` to save it. Then `index inspect ID` reads the saved
+fingerprints, coverage, and digest independently of the current source files
+and configuration. A partial capture keeps its findings and returns exit 4.
+Add `--include-git` to record the observed scoped Git revision and worktree
+state in the saved baseline. Inspection remains compatible with earlier records.
+`index diff ID` compares the baseline against current scoped fingerprints.
+It reports additions and removals when both inventories cover the same roots
+without gaps, and retains known digest comparisons when coverage is partial.
+Add `--changed-only` to compare only Git-visible changed candidates and report
+dependency and configuration inputs independently.
+Use `index diff ID --committed` to compare paths between the baseline's
+recorded clean Git revision and current HEAD. Digests describe observed
+worktree bytes. A dirty or unstable current observation keeps membership
+evidence partial.
+`index refresh ID` previews an incremental refresh from a clean recorded
+revision. It labels newly read and carried hashes. Configuration changes,
+incomplete comparison evidence, or a file count above the baseline limit
+produce a partial preview.
+Add `--snapshot ID` to save an eligible refresh as a new immutable record.
+`index inspect-refresh ID` validates the record and displays its baseline
+digest, Git revisions, and observed and carried entries.
+
+## No-AI Flutter workflow
+
+The synthetic OpenAPI fixture contains a reviewed projection for a GET list and a separate JSON request schema for a form. Copy [contract.yaml](integration_test/fixtures/openapi/contract.yaml) to the root of an existing Flutter project, then run:
+
+```sh
+devkit init
+devkit api import contract.yaml
+devkit api generate list item --contract contract --operation listItems
+devkit api generate form edit_item --contract contract --operation addItem
+devkit validate --fast
+```
+
+Import the generated files under `lib/devkit_generated/`. Pass a loading callback to the list and a submission callback to the form. Your application owns transport, auth, pagination, localization, navigation, and business behavior.
+
+The [Flutter smoke test](integration_test/flutter_smoke.dart) exercises these commands with real Flutter analysis and widget tests. Run `dart run integration_test/flutter_smoke.dart` with Flutter 3.50.1 on your path. Add `--build-web` to compile the generated fixture for Web.
+
+Exit codes, configuration examples, and verification limits are in [the usage guide](doc/usage.md). File access and trust boundaries are in [SECURITY.md](SECURITY.md).

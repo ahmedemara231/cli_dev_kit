@@ -1,0 +1,234 @@
+# Checkpoint history
+
+| Task | Parent | Change |
+| --- | --- | --- |
+| Existing implementation | `5c38f7d` | `29ca1f0` added resolved core tooling, feature handoffs and verification workflows. |
+| T-000 | `29ca1f0` | Record the canonical specification, owner instructions, capability register, initial evidence and continuation plan. Find the commit by its task ID on the implementation branch. |
+| T-001 | `c1cf06c` | Verify Linux Dart baseline, report local upstream divergence and isolate Git fixtures from ambient config while retaining the filter guard. |
+| T-001b | `87adcf6` | Generate analyzer-clean nullable JSON map entries while preserving optional omission and false values. |
+| T-002a | `ca392d5` | Add active and exact installed profile validation through the CLI and Dart service. |
+| T-004a | `5ecbcdf` | Compare inherited OpenAPI parameters only where operations actually use them. |
+| T-001c | `d746879` | Record successful Windows, macOS and Linux Dart checks plus Flutter analysis and widget tests in the generated Web fixture. |
+| T-003b | `8b9a89b` | Fail create-only plans before writing when parent directories differ only in letter case. |
+| T-002b | `3ef382b` | Inspect exact local skill and rule definitions and validate skill manifest metadata offline. |
+| T-001d | `f0127a7` | Compile the actual Flutter Web fixture and require generated Web output when requested. |
+| T-003a | `84e8c97` | Record, query and supersede project-local architecture decision records with create-only writes. |
+| T-001e | `576ef2c` | Verify the corrected Flutter Web build locally and in GitHub Actions. |
+| T-003d | `982eb87` | Include accepted feature-linked architecture decisions in an explicitly requested handoff. |
+| T-002c | `56a59f0` | Bound skill front matter scanning and avoid decoding unrelated body bytes. |
+| T-003c | `304e816` | Record opt-in create plans and successful-write receipts and inspect current output conflicts. |
+| T-004b | `0fbc4b9` | Report effective OpenAPI parameter metadata without exposing raw references or examples. |
+| T-004b fixture | `cadc152` | Add schemas to positive OpenAPI parameter fixtures to reflect valid Parameter Objects. |
+| T-002d | `7a69887` | Discover possible infrastructure roots and protect only roots explicitly selected during init. |
+| T-003e | `dfac0ba` | Assess interrupted creates using current protection, receipt conflicts, and file fingerprints. |
+| T-004c | `c6b6fb8` | Generate seeded synthetic success and empty JSON fixtures from explicit local schemas. |
+| T-005a | `4438f92` | Report observed architecture, configured infrastructure and explicitly tentative convention evidence. |
+| T-012a | `8060a24` | Verify Linux path activation and clean-checkout regression, and record scenario A–L coverage. |
+| T-012b | `497aaba` | Verify the complete activated CLI no-AI scenario against a generated Flutter project. |
+| T-005b | `4696900` | Report scoped resolved library dependencies, outside-scope imports and strongly connected cycles. |
+- T-R01 restored the verified GitHub branch, integrated the recovered core bindings without replacing newer remote features, and retained both Web artifact assertions while reusing one CLI snapshot in the smoke test.
+- T-008a added offline Flutter Linux release-range inspection and verified the real 3.44.0–3.50.1 archive metadata.
+- T-005c added scoped reverse import impact and verified a resolved three-library fixture through the CLI.
+- T-008b integrated stable archive metadata into the read-only SDK plan, retaining explicit baseline and cache mismatch evidence.
+- T-003f strengthened same-handle recovery reads and documented the unresolved portable ownership requirement.
+- T-008c verified official Flutter guidance sources and added traceable references to offline release reports.
+- T-004d added typed Dart model generation and executable serialization fixtures for supported OpenAPI components.
+- T-008d applied official Flutter 3.50 deprecation guidance to bounded Dart directive scanning in read-only plans.
+- Recorded the verified T-008d source matrix, Dart 3.13 floor, package dry run, and current T-004e continuation starting point.
+- T-004e added typed nested OpenAPI DTOs with bounded local component reference resolution and an executable Flutter fixture assertion.
+- T-007b added optional AI capability report and preflight contracts, plus read-only CLI inventory output.
+- T-008e added target constraint checks and verified actual Flutter dependency and platform limitations in an isolated starter checkout.
+- T-008f surfaced reviewed Android Gradle and AGP version policy in read-only Flutter 3.50.1 plans.
+- T-002e added bounded opt-in path inventory for local skill references, examples, assets and scripts.
+- T-002f added bounded read-only comparison of two exact project-local skill bundles.
+- T-002g added protected create-only local skill installation with byte-preserving resource writes.
+- T-002h added exact versioned local skill storage and inspection without changing active selection.
+- T-002i added managed skill listings and exact validation with partial catalog diagnostics.
+- T-002j added exact, idempotent project-local skill synchronization.
+- T-003g adds read-only recorded feature planning with applicable accepted ADRs and pending evidence.
+- T-003h adds optional exact local feature and related ADR link checks to decision inspection.
+- T-003i resolves exact ADR rule links through the effective rule registry, including project overrides.
+- T-003j verifies selected local skill manifests and reports stale and unselected paths without disclosing manifest contents.
+- T-003k verifies exact configured template file references without reading or rendering templates.
+- T-003l adds a read-only inventory of effective custom generator template sources.
+- T-003m adds exact custom template inspection and bounded source and placeholder checks.
+- T-003n adds read-only schema validation for feature drafts and exact stored records.
+- T-003o accepts feature schema v2 with explicit recorded profile provenance and preserves v1 records.
+- T-003p adds dry-run and create-only migration of v1 specifications to v2 candidates.
+- T-003q compares recorded feature profile provenance with effective settings and flags unresolved evidence.
+- T-003r bounds expanded feature document text and normalized output before writing.
+- T-003s adds guarded developer-guided extraction of single-file Dart templates.
+- T-003t adds deterministic template creation from an exact selected local skill example.
+- T-003u adds read-only scoped explanation and evidence for one exact effective rule.
+- T-003v adds protected create-only installation of exact managed local rule versions.
+- T-003w adds exact managed rule inspection and bounded metadata inventory.
+- T-003x activates exact managed rules through explicit project configuration pins.
+- T-003y adds selected managed rule version and manifest provenance to rule and ADR evidence.
+- T-003z adds deterministic forbidden Dart import checks with bounded, scoped evidence.
+- T-006a adds lexical Dart import namespace rules with shared manifest validation.
+- T-006b evaluates fast rules from an opt-in local Git change set and adds protected-path change findings.
+- T-006c enforces lexical Dart export boundaries with separate export rule declarations.
+- T-006d evaluates direct Dart inheritance clauses through the bounded source validation pipeline.
+- T-005d adds scoped dependency impact from local Git worktree paths.
+- T-005e reports indexed test candidates separately from library impact and test execution.
+- T-005f includes resolved library and part files in dependency evidence without changing public symbol lookup.
+- T-005g adds resolved export edges and traces impact through re-export barrels.
+- T-005h includes scoped project-local imports from libraries outside package URI space.
+- T-005i adds scoped conditional import and export declaration evidence to the graph.
+- T-005j adds explicit committed Git comparisons for scoped dependency impact.
+- T-005k adds bounded, immutable version 2 core snapshots with opt-in graph capture and legacy contract compatibility.
+- T-005l records scoped Git provenance with opt-in graph snapshots.
+- T-005m adds opt-in historical Git impact for removed and renamed sources.
+- T-005n adds opt-in indexed public declaration candidates on exact current changed paths.
+- T-005o adds an opt-in current Git observation when inspecting captured core graphs.
+- T-005p adds opt-in node, source and edge deltas to captured core graph comparisons.
+- T-005q adds a read-only changed-only Dart source fingerprint inventory.
+- T-005r reports Git-visible indexing invalidation inputs independently of changed Dart paths.
+- T-005s adds bounded initial Dart source inventory outside Git.
+- T-005t saves and inspects immutable source fingerprint baselines through guarded creates.
+- T-005u compares captured source fingerprints against current scoped evidence.
+- T-005v adds Git changed-only source baseline comparison.
+- T-005w adds opt-in observed Git provenance to immutable source baselines.
+- T-005x compares committed Git candidates against an explicitly selected clean source baseline.
+- T-005y previews scoped incremental refresh while retaining carried-source provenance.
+- T-005z saves and inspects eligible immutable source refresh records.
+- T-005aa adds compact resolved project inspection.
+- T-005ab adds compact exact symbol and class queries.
+- T-005ac adds compact exact feature catalog inspection.
+- T-005ad rebuilds configured resolved evidence with optional guarded core graph capture.
+- T-005ae adds exact compact symbol and class lookup from resolved graph snapshots.
+- T-005af retains declared conditional imports and exports in resolved graph captures.
+- T-005ag compares conditional declaration shapes across graph snapshots.
+- T-005ah adds exact configured and captured resolved file inspection.
+- T-005ai plans resolved invalidation from a persisted source refresh and compatible base graph.
+- T-005aj adds guarded analyzer resolution of affected source paths.
+- T-005ak previews an incremental dependency graph with per-unit provenance.
+- T-005al saves eligible incremental dependency graphs and supports exact historical inspection.
+- T-005am binds opt-in graph captures to exact source baselines.
+- T-005an verifies a saved graph against a candidate next source baseline.
+- T-005ao plans a subsequent refresh from a compatible saved incremental graph.
+- T-005ap reanalyzes and records subsequent graph refreshes from a compatible saved graph.
+- T-005aq includes verified added Dart files in scoped incremental graphs.
+- T-005ar verifies live scoped Dart membership before graph preview and save.
+- T-005as records bounded fingerprints and absence for exact known analyzer inputs in bound graph rebuilds.
+- T-005at guards incremental graph publication with the captured inputs and carries the evidence through saved graph chains.
+- T-005au adds opt-in live input comparison to historical core and incremental graph inspection.
+- T-001f exposes bounded Flutter cache and pin observations through doctor without launching Flutter.
+- T-001g observes package, platform and cached SDK metadata before initialization confirmation.
+- T-001h redacts recognized credential values and links in config show output.
+- T-001i adds quiet, verbose and color controls with independent diagnostic and protocol streams.
+- T-001j treats unconfirmed terminal EOF as an init interruption.
+- T-001k closes owned Git pipes when a probe times out.
+- T-001l validates explicit project-local configuration candidates independently of the active file.
+- T-001m previews validated configuration replacements with exact byte digests and effective protections.
+- T-001na applies reviewed configuration replacements on Linux with an OS lock and a private backup.
+- T-001nb1 retains macOS read-only mode and expanded access-control regression checks.
+| T-001nb | Enable BSD configuration apply through the existing POSIX transaction and exercise process interruption in native CI. |
+| T-001nc1 | Add native Windows file identity and refusal checks for the upcoming guarded configuration writer. |
+| T-001nc2 | Create and verify individually private Windows recovery files and directories. |
+| T-001nb | Correct macOS staging verification to compare stable directory identity and permission evidence after adding files. |
+| T-001nc3 | Integrate guarded NTFS configuration replacement with native owner, group and DACL verification and private backup recovery. |
+| T-001o | Report delayed activity for slow human terminal commands and verify clean unattended output. |
+| T-001p | Return and document a stable approval-required result for unreviewed configuration apply. |
+| T-001nc3 | Apply original owner and group to a private Windows staging file and verify the native metadata before replacement. |
+| T-001q | Observe explicit local Pub workspace manifests during initialization without widening write scope. |
+| T-001nc3 | Apply and verify the DACL on an exclusive Windows staging handle before native rename. |
+| T-001r | Observe bounded immediate-child workspace wildcards before project initialization. |
+| T-001o | Verify terminal activity when hosted Git inventory declines executable filters. |
+| T-001s | Show recognized local guidance, API, design and localization locations before initialization. |
+| T-001t | Report the running Dart SDK and observed local constraint compatibility during initialization. |
+| T-001u | Observe exact installed local profile versions before initialization. |
+| T-001v | Reuse strict local platform directory evidence in both doctor and init. |
+| T-002k | Compare two exact local profile versions without changing active configuration. |
+| T-002l | Preview an exact local profile pin and its effective settings before any configuration changes. |
+| T-002m | Apply a profile pin only after explicit digest review, preserving unrelated YAML and retaining private recovery. |
+| T-002n | Preview exact newer versions of the active pinned profile and report comparison and review evidence. |
+| T-002o | Apply a reviewed exact profile update through the shared configuration transaction. |
+| T-002p | Support validated optional Dart SDK constraints on exact local profiles. |
+| T-002q | Report advisory Flutter SDK compatibility for exact local profiles using cache evidence. |
+| T-003aa | Audit the 50 partial capability groups and resolve exact logical ADR template IDs. |
+| T-003ab | Report unresolved decision authority links and pending rejected-pattern review in feature plans. |
+| T-003ac | Serialize ADR publication and atomically create complete catalog records without overwriting existing destinations. |
+| T-002r | Create explicit importable local profile manifests through protected create-only writes. |
+| T-003ad | Close C06 after scoped requirement reconciliation and all four cross-platform CI jobs passed. |
+| T-009a | Inspect exact local Flutter release evidence across Linux, macOS and Windows archive hosts. |
+| T-009b | Capture explicit bounded official archive indexes and replay original bytes and dated provenance offline. |
+| T-009c1 | Classify reviewed Flutter and Dart guidance by release and distinguish independently published Dart patches and missing review. |
+| T-009c2a | Capture paginated stable Dart inventory and attach the exact independently published version range to offline release reports. |
+| T-009c2b | Capture exact Flutter and Dart release note sources with dated digests and replay only matching sections and explicit publisher labels. |
+| T-002s | Export an exact installed local profile as a deterministic importable manifest through protected create-only writes. |
+| T-009d1 | Capture pinned Android Gradle and AGP rules and replay exact revision matches in release ranges and upgrade plans. |
+| T-009d2 | Capture exact reviewed standalone Material and Cupertino changelogs and compare declared package constraints without resolving dependencies. |
+| T-009e1 | Reconcile exact SDK captures and independent inventory into observed release rows with source gaps and classification evidence. |
+| T-006e | Discover configured Flutter ARB files and report missing and duplicate decoded keys without changing translations. |
+| T-009e2 | Replay the pinned Flutter breaking-change index and exact 3.50.0 announcement findings alongside release evidence. |
+| T-009e3 | Capture and replay all six indexed official Flutter 3.50 SDK migration guides. |
+| T-006f | Validate supported strict Flutter ARB message syntax and source-to-target placeholder compatibility without changing translations. |
+| T-009e4 | Replay the pinned supplemental Flutter 3.47.8 notes while preserving the original tagged changelog gap. |
+| T-009e5 | Replay exact Xcode policy for five reviewed Flutter releases and attach it to detected Apple targets. |
+| T-009e6 | Replay exact CocoaPods policy and report scoped Apple Podfile declarations. |
+| T-011a | Inspect a bounded local versioned profile bundle, verify exact SHA-256 members and report an occupied immutable destination. |
+| T-006g | Verify real configured Flutter localization generation, English and Arabic formatting, bidirectional widgets and byte-exact ARB preservation. |
+| T-009e7 | Replay exact Flutter Visual Studio policy and attach matching source to scoped Windows targets. |
+| T-009e8 | Replay the exact Flutter Linux app template build declarations and report Linux CMake file presence. |
+| T-006h | Report exact duplicate Flutter ARB values as key-only groups within each catalog. |
+| T-011b | Export a deterministic local bundle with an exact installed profile, selected resources and create-only protections. |
+| T-009e9 | Extend exact Android toolchain replay with Gradle JVM Java and conditional external KGP policy and record the combined release evidence gate. |
+| T-009e10 | Bind reviewed design package advisories to observed local lockfile versions and source classes. |
+| T-009e11 | Capture and replay official pub.dev metadata for explicitly selected exact public package versions. |
+| T-009e12 | Capture original public package archives and replay publisher digest and bounded root changelog evidence. |
+| T-009e13 | Match selected public archive evidence against exact local pub.dev lockfile versions and digests. |
+| T-009e14 | Report exact public package changelog sections and explicit classification with original line evidence. |
+| T-009e15 | Inspect inclusive observed public package release intervals and exact per-version evidence gaps offline. |
+| T-009e16 | Attach a reviewed package interval to the Flutter upgrade plan and compare its baseline with the observed lockfile. |
+| T-009e17 | Report bounded source-line ranges for unclassified official Flutter and Dart release notes. |
+| T-009e18 | Reconcile reviewed Flutter 3.47.8 and 3.50.1 findings against exact patch source lines. |
+| T-009e19 | Verify reviewed Flutter 3.47.7 and 3.47.9 patch line coverage and replay all four patch releases together. |
+| T-009e20 | Verify Dart 3.13.5–3.13.7 line coverage through the shared patch review and combined offline SDK replay. |
+| T-009e21 | Bind the existing Dart 3.14.0 findings to exact minor-release changelog coordinates. |
+| T-009e22 | Review Dart 3.14.0 library changes from the exact pinned changelog and preserve remaining tools coverage. |
+| T-009e23 | Complete exact Dart 3.14.0 line reconciliation and verify reviewed coordinates beyond the raw range cap. |
+| T-009e24 | Reconcile exact Flutter 3.50.0 release-note anchors with the reviewed findings and migration sources. |
+| T-009e25 | Verify the exact Flutter 3.50.0 Android note section while preserving the separate shipped toolchain policy. |
+| T-009e26 | Verify exact Flutter 3.50.0 Windows and Linux note coverage alongside scoped desktop policy captures. |
+| T-009e27 | Classify the exact Flutter 3.50.0 Web release-note section and preserve browser selection scope. |
+| T-009e28 | Compare the verified Web safe-area guide with a bounded static project viewport declaration. |
+| T-009e29 | Classify the exact Flutter 3.50.0 iOS release notes and verify separate Apple toolchain policy. |
+| T-009e30 | Classify the exact Flutter 3.50.0 Material notes and verify separate standalone design-package evidence. |
+| T-009e31 | Classify Flutter 3.50.0 Documentation notes and account for contributor credits as structural evidence. |
+| T-009e32 | Classify the first 43 Flutter 3.50.0 Tooling notes and preserve CLI option, host and workspace scope. |
+| T-009e33 | Classify Flutter 3.50.0 Tooling lines 617–655 and distinguish shipped CLI, workspace, host and daemon behavior. |
+| T-009e34 | Classify Flutter 3.50.0 Tooling lines 656–695, including analyzer migration, generated locale fallback and Flutter run deprecations. |
+| T-009e35 | Classify Flutter 3.50.0 Tooling lines 696–735, including Android logging and license behavior, build output and analyzer plugin options. |
+| T-009e36 | Classify Flutter 3.50.0 Tooling lines 736–775, including shipped Web content hashing, iOS native assets and localization validation. |
+| T-009e37 | Complete exact coverage of the Flutter 3.50.0 Tooling section and retain the shipped Widget Preview, native assets, template and Web evidence. |
+| T-009e38 | Classify the first 50 Flutter 3.50.0 Framework notes, including scoped windowing, rendering and dialog API evidence. |
+| T-009e39 | Classify Flutter 3.50.0 Framework lines 63–112, including accessibility, rendering, analyzer and Android input evidence. |
+| T-009e40 | Classify Flutter 3.50.0 Framework lines 113–162, including tagged rendering and navigation behavior and scoped reversions. |
+| T-009e41 | Classify Flutter 3.50.0 Framework lines 163–212 and verify shipped tooltip, keyboard and Web behavior. |
+| T-009e42 | Classify Flutter 3.50.0 Framework lines 213–262, with slider semantics, renderer reversions and platform input evidence. |
+| T-009e43 | Complete all exact Flutter 3.50.0 Framework notes and rerun the combined offline release-range verification. |
+| T-009e44 | Classify the first 50 Flutter 3.50.0 Other changes notes against shipped renderer, dependency and repository evidence. |
+| T-009e45 | Classify Flutter 3.50.0 Other changes lines 919–968, including Impeller and Vulkan behavior and CI reversions. |
+| T-009e46 | Classify Flutter 3.50.0 Other changes lines 969–1018, including engine changes and the shipped Gradle CI cache history. |
+| T-009e47 | Classify Flutter 3.50.0 Other changes lines 1019–1068 and retain the publisher label on the legacy generator deprecation. |
+| T-009e48 | Classify Flutter 3.50.0 Other changes lines 1069–1118 and record the shipped gradient reland, engine and benchmark changes. |
+| T-009e49 | Classify Flutter 3.50.0 Other changes lines 1119–1168 and distinguish the square-corner revert, shipped rendering and repository scope. |
+| T-009e50 | Complete the exact Flutter 3.50.0 release-note review and verify the combined offline range with all 354 Other changes lines. |
+| T-009e51 | Match an explicit candidate lockfile to the target endpoint of a reviewed public package interval. |
+| T-009e52 | Compare a baseline lockfile with an explicit candidate and report recorded package changes and needed interval evidence. |
+| T-009e53 | Attach the observed package comparison to Flutter plans and associate the reviewed interval with its matching recorded change. |
+| T-009e54 | Accept an explicit manifest of reviewed public package intervals and independently associate each matching interval with the shared lockfile comparison. |
+| T-009e55 | Replay descending package transitions in explicit Flutter plans and verify observed baseline and candidate roles and intervening releases. |
+| T-009e56 | Bind reviewed collection 1.19.0 and 1.19.1 findings to exact verified archive digests and source coverage. |
+| T-009e57 | Reconcile the exact http 1.5.0–1.6.0 archive interval and preserve publisher-labeled multiline breaking evidence. |
+| T-009e58 | Compare captured package target Dart constraints with the bundled target Dart evidence in Flutter plans. |
+| T-009e59 | Compare selected package Flutter constraints using exact reviewed Pub dependency policy and independent metadata evidence. |
+| T-009e60 | Bind the published flutter_svg 2.2.3 and 2.2.4 changelog findings to official archive and source digests. |
+| T-009e61 | Verify the complete reviewed flutter_svg package transition against lockfiles from actual Flutter 3.50.1 Pub resolution. |
+| T-009e62 | Assess the baseline and candidate lockfile SDK requirements independently from package metadata and SDK origin. |
+| T-009e63 | Refresh the combined offline release intelligence gate with actual Flutter locks and exact target platform evidence. |
+| T-009e64 | Derive primary SDK capture filenames from the selected inventories and replay an explicit local guidance directory. |
+| T-009e65 | Select applicable pinned Flutter supplemental, migration and native sources through the same bounded directory. |
+| T-009e66 | Acquire missing range-selected SDK captures with preview, offline policy and individual create-only results. |
+| T-009e67 | Compare literal Linux CMake, C++ and GTK declarations with the exact pinned target policy. |

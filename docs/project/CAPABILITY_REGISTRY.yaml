@@ -1,0 +1,5095 @@
+version: 1
+specification: MASTER_SPECIFICATION.md
+capabilities:
+- id: C01
+  name: CLI Foundation
+  specification_refs:
+  - 9
+  - 10
+  - 86
+  - 89
+  priority: P0
+  phase: 1
+  dependencies: []
+  status: partially_implemented
+  subrequirements:
+  - id: C01.1
+    requirement: Apply section 9 (CLI foundation) to CLI Foundation.
+    specification_section: 9
+    status: not_started
+  - id: C01.2
+    requirement: Apply section 10 (Project initialization and configuration) to CLI Foundation.
+    specification_section: 10
+    status: not_started
+  - id: C01.3
+    requirement: Apply section 86 (Configuration and versioning) to CLI Foundation.
+    specification_section: 86
+    status: not_started
+  - id: C01.4
+    requirement: Apply section 89 (Cross-platform requirements) to CLI Foundation.
+    specification_section: 89
+    status: not_started
+  - id: C01.5
+    requirement: Run terminal initialization prompts only in interactive human-output mode and preserve deterministic
+      unattended and JSON output.
+    specification_section: 9
+    status: verified
+  - id: C01.6
+    requirement: Report bounded, read-only Flutter SDK version and project pin evidence in doctor using the
+      same local observations as upgrade planning, independently of launcher and runtime availability.
+    specification_section: 9
+    status: verified
+  - id: C01.7
+    requirement: Observe project identity, platform directories and local SDK evidence before init confirmation
+      without auto-selecting architecture paths or requiring an existing Flutter project. Doctor shares the platform directory check.
+    specification_section: 10
+    status: verified
+  - id: C01.8
+    requirement: Provide applicable quiet, verbose and color controls with separate diagnostic and result
+      streams, stable machine output and unchanged configured writes.
+    specification_section: 9
+    status: verified
+  - id: C01.9
+    requirement: Treat end of interactive initialization input before an explicit confirmation as interruption
+      with a documented exit and no created configuration.
+    specification_section: 9
+    status: verified
+  - id: C01.10
+    requirement: Close CLI-owned Git pipes on timeout and retain unavailable evidence without waiting on
+      inherited output handles.
+    specification_section: 9
+    status: verified
+  - id: C01.11
+    requirement: Validate an explicit project-local configuration candidate against the active schema and
+      exact profile and rule references independently of devkit.yaml and without changing either file.
+    specification_section: 86
+    status: verified
+  - id: C01.12
+    requirement: Preview a proposed configuration replacement using verified active and candidate byte evidence,
+      applicable protections and validated effective settings, without publishing the candidate.
+    specification_section: 9
+    status: verified
+  - id: C01.13
+    requirement: Apply an explicitly approved configuration replacement with exact review preconditions,
+      effective protections, serialized CLI writes, preserved permissions and recoverable original bytes.
+    specification_section: 9
+    status: partially_implemented
+  - id: C01.14
+    requirement: Report activity for slow asynchronous human commands on terminal stderr, without affecting
+      machine or unattended streams, and cancel the activity timer when dispatch completes.
+    specification_section: 9
+    status: verified
+  - id: C01.15
+    requirement: Give unreviewed configuration apply a stable approval-required exit and machine status without
+      reading or writing configuration files, and document approval and interruption exits.
+    specification_section: 9
+    status: verified
+  - id: C01.16
+    requirement: Observe bounded local Pub workspace members from explicit paths and immediate-child patterns
+      plus member resolution declarations before initialization without changing project scope or generated configuration.
+    specification_section: 10
+    status: verified
+  - id: C01.17
+    requirement: Report existing recognized local guidance, contract, design and localization resource locations
+      before initialization without reading their contents or adopting them.
+    specification_section: 10
+    status: verified
+  - id: C01.18
+    requirement: Compare a bounded local Dart SDK constraint with the running SDK before initialization
+      and report compatibility evidence without invoking a launcher or selecting tooling.
+    specification_section: 10
+    status: verified
+  - id: C01.19
+    requirement: Observe bounded available exact local profile versions before initialization
+      without publishing diagnostics with manifest content or changing explicit profile selection.
+    specification_section: 10
+    status: verified
+  acceptance_criteria:
+  - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
+    and cancellation.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/cli.dart
+  - packages/flutter_devkit/lib/src/project.dart
+  - packages/flutter_devkit/lib/src/build_info.dart
+  - packages/flutter_devkit/lib/src/maintenance.dart
+  - packages/flutter_devkit/lib/src/config_edit_writer.dart
+  - packages/flutter_devkit/lib/src/windows_file_identity.dart
+  commands:
+  - init
+  - doctor
+  - status
+  - config show
+  - config validate
+  tests:
+  - packages/flutter_devkit/test/foundation_test.dart
+  - packages/flutter_devkit/test/cli_workflow_test.dart
+  - packages/flutter_devkit/test/init_cli_test.dart
+  - packages/flutter_devkit/test/project_discovery_test.dart
+  - packages/flutter_devkit/test/cli_output_test.dart
+  - packages/flutter_devkit/test/doctor_sdk_cli_test.dart
+  - packages/flutter_devkit/test/maintenance_test.dart
+  - packages/flutter_devkit/test/git_timeout_cli_test.dart
+  - packages/flutter_devkit/test/config_candidate_cli_test.dart
+  - packages/flutter_devkit/test/config_edit_cli_test.dart
+  - packages/flutter_devkit/test/config_edit_writer_test.dart
+  - packages/flutter_devkit/test/windows_file_identity_test.dart
+  - packages/flutter_devkit/test/project_config_test.dart
+  verification:
+    status: partial
+    evidence:
+    - T-002d/Interactive-init
+    - T-001f/Read-only Flutter SDK discovery
+    - T-001g/Pre-confirmation project discovery
+    - T-001i/CLI output controls
+    - T-001j/Initialization EOF interruption
+    - T-001k/Git timeout pipe cleanup
+    - T-001l/Configuration candidate validation
+    - T-001m/Guarded configuration edit preview
+    - T-001na/Native Linux configuration apply
+    - T-001nb/Native macOS configuration apply
+    - T-001nc1/Native Windows file identity
+    - T-001nc2/Native Windows private recovery storage
+    - T-001nc3/Native Windows configuration apply
+    - T-001o/Terminal activity feedback
+    - T-001p/Approval-required exit
+    - T-001q/Pub workspace discovery
+    - T-001r/Pub workspace child wildcards
+    - T-001s/Initialization resource locations
+    - T-001t/Initialization Dart SDK compatibility
+    - T-001u/Initialization exact profile inventory
+    - T-001v/Shared platform directory observation
+    - T-001w/Linux terminal interrupt
+    source_revision: T-001na
+  limitations:
+  - SDK cache and pin observations do not verify launcher behavior, SDK compatibility, or native builds.
+  - Reviewed replacement is verified on Linux and macOS. macOS rejects extended ACLs and file flags. The NTFS Windows writer passed scoped native CI. Other filesystem or security metadata remains unsupported. Config migration, progress during synchronous or phase-aware operations, and broader interruption acceptance remain open.
+  blockers: []
+  remaining_tasks:
+  - Stable exit codes and JSON across interactive and noninteractive runs, applicable flags, config discovery, timeouts
+    and cancellation.
+  next_action: Verify macOS and Windows native terminal interruption when those hosts are available.
+- id: C02
+  name: Custom Architecture Profiles
+  specification_refs:
+  - 11
+  - 86
+  - 92
+  priority: P0
+  phase: 1
+  dependencies:
+  - C01
+  status: partially_implemented
+  subrequirements:
+  - id: C02.1
+    requirement: Apply section 11 (Architecture profiles) to Custom Architecture Profiles.
+    specification_section: 11
+    status: not_started
+  - id: C02.2
+    requirement: Apply section 86 (Configuration and versioning) to Custom Architecture Profiles.
+    specification_section: 86
+    status: not_started
+  - id: C02.3
+    requirement: Apply section 92 (Architecture independence acceptance) to Custom Architecture Profiles.
+    specification_section: 92
+    status: not_started
+  - id: C02.4
+    requirement: Validate active project profile definitions and exact installed versions independently without
+      writes.
+    specification_section: 11
+    status: verified
+  - id: C02.5
+    requirement: Compare independently validated exact installed versions of a local profile and report changed fields
+      and named generator and rule deltas without including manifest bodies or modifying active configuration.
+    specification_section: 11
+    status: verified
+  - id: C02.6
+    requirement: Preview explicit selection of an exact installed profile and its effective generators, rules and
+      protections without editing configuration or application files.
+    specification_section: 11
+    status: verified
+  - id: C02.7
+    requirement: Apply an exact reviewed profile pin using guarded configuration replacement, preserving unrelated
+      settings and application bytes and retaining a private original backup.
+    specification_section: 11
+    status: verified
+  - id: C02.8
+    requirement: Preview a newer exact installed version of the same active pinned profile with comparison
+      and approval evidence, preserving project files and refusing equal semantic precedence.
+    specification_section: 11
+    status: verified
+  - id: C02.9
+    requirement: Apply an explicitly reviewed newer exact profile version after rechecking the active pin and
+      approval preconditions under the write lock, with private recovery and unchanged application source.
+    specification_section: 11
+    status: verified
+  - id: C02.10
+    requirement: Validate optional local profile Dart SDK constraints and report advisory evidence during exact and
+      active validation, comparison and profile selection.
+    specification_section: 11
+    status: verified
+  - id: C02.11
+    requirement: Validate optional local profile Flutter SDK constraints and report advisory compatibility
+      against bounded observed SDK versions during profile validation and selection.
+    specification_section: 11
+    status: verified
+  - id: C02.12
+    requirement: Create a valid explicit local profile manifest through a protected create-only pipeline
+      with matching dry-run evidence and independent catalog import.
+    specification_section: 11
+    status: verified
+  - id: C02.13
+    requirement: Export an exact installed local profile as a deterministic importable manifest,
+      with protected create-only output and no change to catalog storage or active selection.
+    specification_section: 11
+    status: verified
+  acceptance_criteria:
+  - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
+    sources.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/profiles.dart
+  - packages/flutter_devkit/lib/src/project.dart
+  commands:
+  - profile list
+  - profile inspect
+  - profile create ID VERSION OUTPUT
+  - profile import
+  - profile export ID VERSION OUTPUT [--dry-run]
+  - generator list
+  - make list
+  - make TYPE NAME
+  - profile validate [ID VERSION]
+  - profile diff ID BEFORE AFTER
+  - profile use ID VERSION --dry-run
+  - profile use ID VERSION --expect-baseline SHA --expect-candidate SHA --expect-profile SHA
+  - profile update ID VERSION --dry-run
+  - profile update ID VERSION --expect-baseline SHA --expect-candidate SHA --expect-profile SHA
+  tests:
+  - packages/flutter_devkit/test/profiles_test.dart
+  - packages/flutter_devkit/test/cli_workflow_test.dart
+  verification:
+    status: partial
+    evidence:
+    - T-002a/Profile-validation
+    - T-002k/Exact profile comparison
+    - T-002l/Exact profile selection preview
+    - T-002m/Linux reviewed profile pin
+    - T-002n/Exact local profile update preview
+    - T-002o/Linux reviewed profile update
+    - T-002p/Local profile Dart SDK constraints
+    - T-002q/Local profile Flutter SDK constraints
+    - T-002o/Cross-platform reviewed profile gates
+    - T-002r/Local profile manifest creation
+    - T-002s/Exact local profile manifest export
+    source_revision: T-002s checkpoint
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
+    sources.
+  next_action: Preview exact local bundle installation under T-011c.
+- id: C03
+  name: Skill Management
+  specification_refs:
+  - 12
+  - 26
+  priority: P0
+  phase: 1
+  dependencies:
+  - C01
+  status: partially_implemented
+  subrequirements:
+  - id: C03.1
+    requirement: Apply section 12 (Skill management) to Skill Management.
+    specification_section: 12
+    status: not_started
+  - id: C03.2
+    requirement: Apply section 26 (Smart context engine) to Skill Management.
+    specification_section: 26
+    status: not_started
+  - id: C03.3
+    requirement: Validate local manifests and inspect one exact scoped skill without evaluating scripts or returning
+      skill bodies.
+    specification_section: 12
+    status: verified
+  - id: C03.4
+    requirement: Read bounded front matter for manifest inventory and inspection, with metadata diagnostics that
+      omit parser excerpts.
+    specification_section: 12
+    status: verified
+  - id: C03.5
+    requirement: Inspect bounded support file paths within the selected skill without reading files, traversing
+      symbolic links or running scripts.
+    specification_section: 12
+    status: verified
+  - id: C03.6
+    requirement: Compare two explicitly selected local skill copies and report observed metadata, instruction
+      and support file differences with bounds and without exposing content.
+    specification_section: 12
+    status: verified
+  - id: C03.7
+    requirement: Install an exact project-local skill bundle through bounded create-only writes, preserving
+      binary support files, protected paths and configured discovery.
+    specification_section: 12
+    status: verified
+  - id: C03.8
+    requirement: Preserve distinct exact local skill versions with validated metadata and explicit selection.
+    specification_section: 86
+    status: verified
+  - id: C03.9
+    requirement: List bounded managed skill versions and validate one exact record with explicit selection
+      evidence and redacted incomplete-record diagnostics.
+    specification_section: 12
+    status: verified
+  - id: C03.10
+    requirement: Synchronize exact local managed skill versions with idempotent byte comparison and
+      conflicts that preserve the installed version and active selection.
+    specification_section: 12
+    status: verified
+  acceptance_criteria:
+  - Import, validate and synchronize versioned skills with progressive loading and trusted scripts.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/guidance.dart
+  - packages/flutter_devkit/lib/src/changes.dart
+  commands:
+  - skill list
+  - rule list
+  - rule validate
+  - validate
+  - skill inspect NAME / skill validate [NAME]
+  - skill inspect NAME --resources
+  - skill diff BEFORE AFTER
+  - skill add SOURCE [--versioned]
+  - skill inspect NAME VERSION
+  - skill list --versions
+  - skill validate NAME VERSION
+  - skill sync SOURCE
+  tests:
+  - packages/flutter_devkit/test/guidance_test.dart
+  - packages/flutter_devkit/test/cli_workflow_test.dart
+  - packages/flutter_devkit/test/skill_add_cli_test.dart
+  - packages/flutter_devkit/test/skill_versions_cli_test.dart
+  - packages/flutter_devkit/test/skill_sync_cli_test.dart
+  verification:
+    status: partial
+    evidence:
+    - T-002b/Guidance-commands
+    - T-002c/Bounded-skill-scan
+    - T-002e/Skill resource inventory
+    - T-002f/Skill comparison
+    - T-002g/Skill installation
+    - T-002h/Skill versions
+    - T-002i/Managed skill inventory
+    - T-002j/Local skill synchronization
+    source_revision: T-002j
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - A scoped local install preserves manifest and conventional support bytes. Exact versioned records coexist.
+    Remote synchronization, config updates and removal, task-specific loading and trusted execution remain open.
+  blockers: []
+  remaining_tasks:
+  - Import, validate and synchronize versioned skills with progressive loading and trusted scripts.
+  next_action: Decompose safe updates and unselection separately from destructive bundle removal and trusted execution.
+- id: C04
+  name: Custom Rules
+  specification_refs:
+  - 13
+  - 55
+  priority: P0
+  phase: 1
+  dependencies:
+  - C01
+  status: partially_implemented
+  subrequirements:
+  - id: C04.1
+    requirement: Apply section 13 (Rules engine) to Custom Rules.
+    specification_section: 13
+    status: not_started
+  - id: C04.2
+    requirement: Apply section 55 (Architecture validation) to Custom Rules.
+    specification_section: 55
+    status: not_started
+  - id: C04.3
+    requirement: Inspect an exact validated rule definition without running it.
+    specification_section: 13
+    status: verified
+  - id: C04.4
+    requirement: Explain one exact effective rule using its validated definition and scoped findings,
+      including pending evidence and severity-sensitive exit status.
+    specification_section: 13
+    status: verified
+  - id: C04.5
+    requirement: Install a validated exact local rule version to a portable create-only catalog while preserving
+      active rule selection and configured write protections.
+    specification_section: 13
+    status: verified
+  - id: C04.6
+    requirement: Inspect exact managed rule versions and list a bounded inventory with deterministic order,
+      hashed identity checks and redacted partial diagnostics.
+    specification_section: 13
+    status: verified
+  - id: C04.7
+    requirement: Activate installed rule definitions via explicit exact project version pins with grounded
+      override precedence, conflict evidence and missing-version recovery.
+    specification_section: 86
+    status: verified
+  - id: C04.8
+    requirement: Report an active managed rule's exact version and verified manifest path in rule definitions
+      and opt-in ADR link evidence.
+    specification_section: 13
+    status: verified
+  - id: C04.9
+    requirement: Enforce configured exact forbidden Dart import URIs across scoped direct and conditional
+      directives with file, line and pending-source evidence.
+    specification_section: 13
+    status: verified
+  - id: C04.10
+    requirement: Enforce explicit lexical URI prefixes for scoped Dart imports with combined exact selectors,
+      one finding per matching literal, and shared validation for inline, profile and managed rules.
+    specification_section: 13
+    status: verified
+  - id: C04.11
+    requirement: Evaluate scoped protected path selectors against local Git changes, including deletions,
+      both rename locations and configured exceptions.
+    specification_section: 13
+    status: verified
+  - id: C04.12
+    requirement: Enforce scoped Dart export URI boundaries with exact and prefix selectors, conditional
+      clauses, independent import behavior and changed-only coverage.
+    specification_section: 55
+    status: verified
+  - id: C04.13
+    requirement: Enforce explicit scoped direct Dart inheritance type name rules with clause and file-line
+      evidence, shared declarations and incomplete syntax protection.
+    specification_section: 13
+    status: verified
+  acceptance_criteria:
+  - Enforce versioned scoped deterministic, semantic, behavioral and manual rules with evidence.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/guidance.dart
+  - packages/flutter_devkit/lib/src/cli.dart
+  - packages/flutter_devkit/lib/src/rule_catalog.dart
+  - packages/flutter_devkit/lib/src/dart_directive_checks.dart
+  - packages/flutter_devkit/lib/src/dart_inheritance_checks.dart
+  - packages/flutter_devkit/lib/src/dart_source_checks.dart
+  commands:
+  - skill list
+  - rule list
+  - rule validate
+  - validate
+  - rule inspect ID
+  - rule explain ID
+  - rule add FILE
+  - rule inspect ID VERSION
+  - rule list --versions
+  tests:
+  - packages/flutter_devkit/test/guidance_test.dart
+  - packages/flutter_devkit/test/cli_workflow_test.dart
+  - packages/flutter_devkit/test/rule_explain_cli_test.dart
+  - packages/flutter_devkit/test/rule_catalog_cli_test.dart
+  - packages/flutter_devkit/test/import_rule_cli_test.dart
+  - packages/flutter_devkit/test/inheritance_rule_cli_test.dart
+  - packages/flutter_devkit/test/changed_validation_cli_test.dart
+  verification:
+    status: partial
+    evidence:
+    - T-002b/Guidance-commands
+    - T-003u/Rule explanation
+    - T-003v/Versioned rule installation
+    - T-003w/Managed rule inspection and inventory
+    - T-003x/Managed rule activation
+    - T-003y/Active rule provenance
+    - T-003z/Forbidden Dart import rules
+    - T-006a/Import namespace rules
+    - T-006b/Changed-only validation
+    - T-006c/Dart export boundaries
+    - T-006d/Direct inheritance rules
+    source_revision: T-006d
+  limitations:
+  - Exact managed versions can be selected through project settings with inspection and decision link
+    provenance. Import validation checks exact literals and lexical prefixes. Protected path rules support
+    fast local Git change evidence. Export and direct inheritance validation are lexical. Resolved
+    dependency and inheritance checks and review evidence ingestion remain open.
+  blockers: []
+  remaining_tasks:
+  - Enforce versioned scoped deterministic, semantic, behavioral and manual rules with evidence.
+  next_action: Define evidence intake for applicable semantic, behavioral and manual rules.
+- id: C05
+  name: Architecture Discovery
+  specification_refs:
+  - 24
+  - 25
+  - 92
+  priority: P0
+  phase: 2
+  dependencies:
+  - E04
+  status: partially_implemented
+  subrequirements:
+  - id: C05.1
+    requirement: Apply section 24 (Architecture discovery) to Architecture Discovery.
+    specification_section: 24
+    status: not_started
+  - id: C05.2
+    requirement: Apply section 25 (Project intelligence and indexing) to Architecture Discovery.
+    specification_section: 25
+    status: not_started
+  - id: C05.3
+    requirement: Apply section 92 (Architecture independence acceptance) to Architecture Discovery.
+    specification_section: 92
+    status: not_started
+  - id: C05.4
+    requirement: Report observed local layout, dependency names and resolved configured infrastructure independently
+      of tentative convention inference.
+    specification_section: 24
+    status: verified
+  acceptance_criteria:
+  - Reports separate discovered patterns, interpretation, debt and reviewed architecture rules.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/architecture.dart
+  - packages/flutter_devkit/lib/src/cli.dart
+  commands:
+  - architecture discover
+  tests:
+  - packages/flutter_devkit/test/architecture_test.dart
+  - packages/flutter_devkit/test/cli_workflow_test.dart
+  verification:
+    status: partial
+    evidence:
+    - T-005a/Architecture-discovery
+    source_revision: T-005a checkpoint
+  limitations:
+  - Analysis is limited to configured core roots and selected metadata. Profile drafts and broader application-pattern
+    discovery remain open.
+  blockers: []
+  remaining_tasks:
+  - Reports separate discovered patterns, interpretation, debt and reviewed architecture rules.
+  next_action: Add scoped dependency evidence without inferring unapproved architecture or exporting raw dependency
+    values.
+- id: C06
+  name: Architecture Decision Records
+  specification_refs:
+  - 61
+  - 87
+  priority: P1
+  phase: 5
+  dependencies:
+  - C01
+  status: verified
+  subrequirements:
+  - id: C06.1
+    requirement: Apply section 61 (Architecture decision records) to Architecture Decision Records.
+    specification_section: 61
+    status: verified
+  - id: C06.2
+    requirement: Apply section 87 (Sources of truth and conflicts) to Architecture Decision Records.
+    specification_section: 87
+    status: verified
+  - id: C06.3
+    requirement: Record immutable project-local ADR versions and query effective status, supersession and rationale.
+    specification_section: 61
+    status: verified
+  - id: C06.4
+    requirement: Select unsuperseded accepted decisions linked to the exact feature for opt-in portable context.
+    specification_section: 61
+    status: verified
+  - id: C06.5
+    requirement: Load effective accepted decisions and rejected alternatives into the exact recorded
+      feature plan with redacted provenance and explicit review status.
+    specification_section: 61
+    status: verified
+  - id: C06.6
+    requirement: Inspect recorded feature and related ADR references against exact local catalog identities
+      and distinguish missing, invalid and unsupported references without changing decision status.
+    specification_section: 61
+    status: verified
+  - id: C06.7
+    requirement: Verify exact ADR rule references through the effective rule registry and report missing,
+      invalid or unavailable evidence without exposing rule content or executing validators.
+    specification_section: 61
+    status: verified
+  - id: C06.8
+    requirement: Verify exact active ADR skill manifest paths through configured or default discovery,
+      distinguishing missing, invalid and unselected entries without exposing content.
+    specification_section: 61
+    status: verified
+  - id: C06.9
+    requirement: Verify exact template file paths declared by effective custom generators, distinguishing
+      unregistered, missing and unsafe targets without rendering or reading templates.
+    specification_section: 61
+    status: verified
+  - id: C06.10
+    requirement: Resolve explicit logical template generator identities and legacy template paths against the
+      effective registered catalog without reading or rendering template sources.
+    specification_section: 61
+    status: verified
+  - id: C06.11
+    requirement: Identify affected ADR-linked resources when canonical evidence disagrees, preserve code, and require
+      resolution or explicit new approval when a plan would revisit a recorded rejected alternative.
+    specification_section: 87
+    status: verified
+  - id: C06.12
+    requirement: Serialize cooperating decision publications and revalidate supersession at publication so competing
+      accepted successors cannot both be recorded through the supported writer.
+    specification_section: 61
+    status: verified
+  acceptance_criteria:
+  - Persist and query decisions with lifecycle, provenance, supersession and reference links.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/decisions.dart
+  - packages/flutter_devkit/lib/src/features.dart
+  - packages/flutter_devkit/lib/src/guidance.dart
+  - packages/flutter_devkit/lib/src/generation.dart
+  - packages/flutter_devkit/lib/src/handoff.dart
+  - packages/flutter_devkit/lib/src/cli.dart
+  commands:
+  - decision add | list | search | inspect
+  - decision inspect ID --verify-links
+  - feature plan SCOPE NAME
+  tests:
+  - packages/flutter_devkit/test/decisions_test.dart
+  - packages/flutter_devkit/test/decision_cli_test.dart
+  - packages/flutter_devkit/test/handoff_test.dart
+  - packages/flutter_devkit/test/feature_plan_cli_test.dart
+  verification:
+    status: verified
+    evidence:
+    - T-003a/Decision-records
+    - T-003d/Decision-context
+    - T-003g/Feature planning
+    - T-003h/Decision links
+    - T-003i/Decision rule links
+    - T-003j/Decision skill links
+    - T-003k/Decision template links
+    - T-003aa/Logical ADR templates
+    - T-003ab/Decision planning authority evidence
+    - T-003ac/Linux ADR publication
+    - T-003ad/ADR capability closure
+    source_revision: 2cfb617
+  limitations:
+  - Plans use exact recorded links and recorded acceptance status. Closure evidence covers logical and file
+    templates, authority discrepancies, reviewed rejected alternatives and competing native successors.
+  blockers: []
+  remaining_tasks: []
+  next_action: Maintain the verified ADR contract and reopen affected requirements if evidence changes.
+- id: C07
+  name: Architecture Versioning and Migration
+  specification_refs:
+  - 74
+  - 86
+  priority: P1
+  phase: 8
+  dependencies:
+  - C02
+  - C06
+  status: not_started
+  subrequirements:
+  - id: C07.1
+    requirement: Apply section 74 (Architecture and ecosystem migration) to Architecture Versioning and Migration.
+    specification_section: 74
+    status: not_started
+  - id: C07.2
+    requirement: Apply section 86 (Configuration and versioning) to Architecture Versioning and Migration.
+    specification_section: 86
+    status: not_started
+  acceptance_criteria:
+  - Compare and safely migrate approved versioned architecture resources.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Compare and safely migrate approved versioned architecture resources.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C08
+  name: Custom Feature Types
+  specification_refs:
+  - 19
+  - 21
+  priority: P0
+  phase: 2
+  dependencies:
+  - C02
+  - E02
+  status: not_started
+  subrequirements:
+  - id: C08.1
+    requirement: Apply section 19 (Custom generator registry) to Custom Feature Types.
+    specification_section: 19
+    status: not_started
+  - id: C08.2
+    requirement: Apply section 21 (Custom feature types) to Custom Feature Types.
+    specification_section: 21
+    status: not_started
+  acceptance_criteria:
+  - Resolve registered custom feature types with selected workflow, wizard, skills and templates.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Resolve registered custom feature types with selected workflow, wizard, skills and templates.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C09
+  name: Interactive Feature Wizards
+  specification_refs:
+  - 22
+  - 23
+  priority: P0
+  phase: 2
+  dependencies:
+  - C08
+  - C10
+  status: not_started
+  subrequirements:
+  - id: C09.1
+    requirement: Apply section 22 (Interactive feature wizards) to Interactive Feature Wizards.
+    specification_section: 22
+    status: not_started
+  - id: C09.2
+    requirement: Apply section 23 (Feature specifications) to Interactive Feature Wizards.
+    specification_section: 23
+    status: not_started
+  acceptance_criteria:
+  - Run conditional, resumable or noninteractive wizards with validated answers and pre-apply review.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Run conditional, resumable or noninteractive wizards with validated answers and pre-apply review.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C10
+  name: Feature Specifications
+  specification_refs:
+  - 23
+  - 86
+  priority: P0
+  phase: 2
+  dependencies:
+  - C01
+  status: partially_implemented
+  subrequirements:
+  - id: C10.1
+    requirement: Apply section 23 (Feature specifications) to Feature Specifications.
+    specification_section: 23
+    status: not_started
+  - id: C10.2
+    requirement: Apply section 86 (Configuration and versioning) to Feature Specifications.
+    specification_section: 86
+    status: not_started
+  - id: C10.3
+    requirement: Validate an explicit feature draft or exact stored record against the import schema with bounded
+      reads, exact identity checking and metadata-only evidence.
+    specification_section: 23
+    status: verified
+  - id: C10.4
+    requirement: Store and validate versioned feature profile provenance, preserving v1 records and explicit
+      unknowns and carrying recorded v2 fields through bounded portable context.
+    specification_section: 86
+    status: verified
+  - id: C10.5
+    requirement: Explicitly migrate a v1 specification to a create-only v2 candidate while preserving content,
+      unknowns and configured write protections.
+    specification_section: 86
+    status: verified
+  - id: C10.6
+    requirement: Identify recorded versus effective profile disagreements and unknown values in v2 feature plans
+      without disclosing project configuration or inferring new provenance.
+    specification_section: 23
+    status: verified
+  - id: C10.7
+    requirement: Bound feature specification alias-expanded input and normalized output with redacted
+      diagnostics and refusal before publishing records or candidates outside reader limits.
+    specification_section: 23
+    status: verified
+  acceptance_criteria:
+  - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/features.dart
+  - packages/flutter_devkit/lib/src/cli.dart
+  - packages/flutter_devkit/lib/src/handoff.dart
+  commands:
+  - feature import
+  - feature list
+  - feature inspect
+  - feature pending
+  - feature export
+  - feature plan
+  - feature spec validate FILE | SCOPE NAME
+  - feature spec migrate FILE OUTPUT
+  tests:
+  - packages/flutter_devkit/test/features_test.dart
+  - packages/flutter_devkit/test/feature_spec_cli_test.dart
+  - packages/flutter_devkit/test/feature_plan_cli_test.dart
+  - packages/flutter_devkit/test/handoff_test.dart
+  - packages/flutter_devkit/test/mcp_cli_test.dart
+  verification:
+    status: partial
+    evidence:
+    - T-003n/Feature specification validation
+    - T-003o/Feature schema profile provenance
+    - T-003p/Feature schema migration
+    - T-003q/Feature plan profile comparison
+    - T-003r/Feature document limits
+    source_revision: T-003r
+  limitations:
+  - Schemas 1 and 2 have validated storage identities. Schema 2 adds recorded profile provenance. Explicit
+    v1-to-v2 migration creates a separate candidate. Active record replacement and remaining feature fields
+    are open.
+  blockers: []
+  remaining_tasks:
+  - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
+  next_action: Decompose remaining typed feature fields and active record editing against the safe write prerequisites.
+- id: C11
+  name: Code Generation
+  specification_refs:
+  - 17
+  - 18
+  - 19
+  - 20
+  priority: P0
+  phase: 2
+  dependencies:
+  - C02
+  - E01
+  - E02
+  status: partially_implemented
+  subrequirements:
+  - id: C11.1
+    requirement: Apply section 17 (Core-first generation and implementation) to Code Generation.
+    specification_section: 17
+    status: not_started
+  - id: C11.2
+    requirement: Apply section 18 (Basic code generation) to Code Generation.
+    specification_section: 18
+    status: not_started
+  - id: C11.3
+    requirement: Apply section 19 (Custom generator registry) to Code Generation.
+    specification_section: 19
+    status: not_started
+  - id: C11.4
+    requirement: Apply section 20 (Template engine and extraction) to Code Generation.
+    specification_section: 20
+    status: not_started
+  - id: C11.5
+    requirement: Generate nested typed Dart DTOs that enforce field presence, nullability and value types.
+    specification_section: 18
+    status: verified
+  acceptance_criteria:
+  - Generate profile-compatible code with resolved roles, imports, conflict checks and verification.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/generation.dart
+  - packages/flutter_devkit/lib/src/changes.dart
+  - packages/flutter_devkit/lib/src/api_models.dart
+  - packages/flutter_devkit/lib/src/cli.dart
+  commands:
+  - profile list
+  - profile inspect
+  - profile import
+  - generator list
+  - make list
+  - make TYPE NAME
+  - api model CONTRACT COMPONENT NAME
+  tests:
+  - packages/flutter_devkit/test/generation_test.dart
+  - packages/flutter_devkit/test/api_models_test.dart
+  - packages/flutter_devkit/test/api_model_cli_test.dart
+  - packages/flutter_devkit/integration_test/flutter_smoke.dart
+  verification:
+    status: partial
+    source_revision: T-004e
+    evidence:
+    - T-004e/Nested DTOs
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - DTOs support selected finite local component graphs with nested objects and arrays. Composition,
+    recursion, external references and additional schema constraints remain open.
+  blockers: []
+  remaining_tasks:
+  - Generate profile-compatible code with resolved roles, imports, conflict checks and verification.
+  next_action: Verify additional supported generation paths against this capability’s acceptance.
+- id: C12
+  name: Template Extraction and Builder
+  specification_refs:
+  - 20
+  - 49
+  priority: P0
+  phase: 2
+  dependencies:
+  - C11
+  status: partially_implemented
+  subrequirements:
+  - id: C12.1
+    requirement: Apply section 20 (Template engine and extraction) to Template Extraction and Builder.
+    specification_section: 20
+    status: not_started
+  - id: C12.2
+    requirement: Apply section 49 (Mandatory fallback matrix) to Template Extraction and Builder.
+    specification_section: 49
+    status: not_started
+  - id: C12.3
+    requirement: List effective custom generator template sources with exact file path evidence and no
+      template content, preserving the precedence of project definitions over installed profile defaults.
+    specification_section: 20
+    status: verified
+  - id: C12.4
+    requirement: Inspect an exact effective template and verify bounded UTF-8 source, placeholder syntax and declarations
+      with metadata-only diagnostics and explicit unavailable evidence.
+    specification_section: 20
+    status: verified
+  - id: C12.5
+    requirement: Extract a template from explicitly selected local Dart source using exact approved literals,
+      guarded create-only writes and reproducible generation from the extracted source.
+    specification_section: 20
+    status: verified
+  - id: C12.6
+    requirement: Create a deterministic template from an explicitly selected active or exact-version local
+      skill example using bounded reads and guarded creation.
+    specification_section: 20
+    status: verified
+  acceptance_criteria:
+  - Extract safe parameterized templates with guided variables and reproducible golden outputs.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/generation.dart
+  - packages/flutter_devkit/lib/src/cli.dart
+  commands:
+  - template list
+  - template inspect GENERATOR
+  - template validate GENERATOR
+  - template extract SOURCE OUTPUT --replace NAME=LITERAL
+  - template create OUTPUT --from-skills NAME --example PATH --replace NAME=LITERAL
+  tests:
+  - packages/flutter_devkit/test/template_cli_test.dart
+  verification:
+    status: partial
+    evidence:
+    - T-003l/Template inventory
+    - T-003m/Template inspection and validation
+    - T-003s/Guided template extraction
+    - T-003t/Template creation from skill examples
+    source_revision: T-003t
+  limitations:
+  - Checks cover effective custom generator definitions, exact local file presence, bounded UTF-8 and recognized
+    placeholder declarations. Guided extraction covers one explicitly selected Dart file or skill example.
+    Feature-wide extraction, other catalog sources and distribution remain open.
+  blockers: []
+  remaining_tasks:
+  - Extend template registration and validate rendered output with approved variables and golden fixtures.
+  - Extend guided extraction to whole selected features and reviewed multidocument inputs.
+  next_action: Decompose exact feature source selection and golden fixture requirements for multi-file extraction.
+- id: C13
+  name: Project Intelligence
+  specification_refs:
+  - 25
+  - 29
+  priority: P1
+  phase: 4
+  dependencies:
+  - E04
+  status: partially_implemented
+  subrequirements:
+  - id: C13.1
+    requirement: Apply section 25 (Project intelligence and indexing) to Project Intelligence.
+    specification_section: 25
+    status: not_started
+  - id: C13.2
+    requirement: Apply section 29 (Impact analysis and dependency graph) to Project Intelligence.
+    specification_section: 29
+    status: not_started
+  - id: C13.3
+    requirement: Store and inspect immutable versioned scoped library graph snapshots with exact
+      digests, bounded reads and version 1 contract compatibility.
+    specification_section: 25
+    status: verified
+  - id: C13.4
+    requirement: Capture observed Git revision and scoped worktree state with library graphs, preserving
+      legacy snapshot compatibility and reporting unavailable or unstable evidence.
+    specification_section: 25
+    status: verified
+  - id: C13.5
+    requirement: Compare captured graph Git provenance with the currently observed scoped revision
+      and cleanliness without live source discovery, and disclose the limits of that evidence.
+    specification_section: 25
+    status: verified
+  - id: C13.6
+    requirement: Compare captured library graphs by node membership, source paths and import and export
+      edges, with explicit coverage and scope limitations.
+    specification_section: 25
+    status: verified
+  - id: C13.7
+    requirement: Report bounded content fingerprints and removal evidence for configured Dart sources
+      on exact local Git changed paths for incremental refresh.
+    specification_section: 25
+    status: verified
+  - id: C13.8
+    requirement: Report exact observed dependency and configuration inputs that can invalidate scoped
+      Dart indexing, including changes with no Dart source candidates.
+    specification_section: 25
+    status: verified
+  - id: C13.9
+    requirement: Enumerate bounded initial Dart source candidates and observed content fingerprints
+      within configured roots without depending on Git worktree changes.
+    specification_section: 25
+    status: verified
+  - id: C13.10
+    requirement: Save and inspect an explicitly selected immutable source fingerprint baseline within
+      the project using guarded creates, stable digests and bounded validated reads.
+    specification_section: 25
+    status: verified
+  - id: C13.11
+    requirement: Compare exact captured source fingerprints with current configured evidence and expose
+      coverage gaps without inferring additions or removals from partial scope.
+    specification_section: 25
+    status: verified
+  - id: C13.12
+    requirement: Compare an exact source baseline to only safe Git-visible changed Dart candidates
+      without rewalking unaffected sources, and retain configuration and scope coverage limits.
+    specification_section: 25
+    status: verified
+  - id: C13.13
+    requirement: Optionally record observed scoped Git provenance in source fingerprint baselines
+      and preserve inspection of earlier records.
+    specification_section: 25
+    status: verified
+  - id: C13.14
+    requirement: Compare scoped candidates from an exact clean recorded Git base to the current commit
+      with explicit dirty worktree, unavailable Git and configuration evidence.
+    specification_section: 25
+    status: verified
+  - id: C13.15
+    requirement: Produce a read-only incremental refresh preview that distinguishes newly observed
+      digests from carried baseline evidence and reports work that requires broader refresh.
+    specification_section: 25
+    status: verified
+  - id: C13.16
+    requirement: Persist an eligible incremental refresh outcome through a guarded immutable write
+      with stable references and separate provenance for observed and carried entries.
+    specification_section: 25
+    status: verified
+  - id: C13.17
+    requirement: Query a compact resolved project summary with explicit configured scope and analysis
+      coverage through the normal CLI.
+    specification_section: 25
+    status: verified
+  - id: C13.18
+    requirement: Query exact compact resolved public symbol or class evidence with qualified identities
+      and explicit missing, ambiguous or partial scope.
+    specification_section: 25
+    status: verified
+  - id: C13.19
+    requirement: Query compact recorded feature evidence by exact name or scoped identity and report
+      ambiguous or incomplete catalog coverage.
+    specification_section: 25
+    status: verified
+  - id: C13.20
+    requirement: Rebuild configured resolved index evidence explicitly, with scoped coverage and guarded
+      persistence using the existing resolved snapshot format.
+    specification_section: 25
+    status: verified
+  - id: C13.21
+    requirement: Query captured resolved symbol and class metadata independently of current configuration
+      using validated compact snapshot evidence and explicit coverage.
+    specification_section: 25
+    status: verified
+  - id: C13.22
+    requirement: Persist configured conditional import and export declarations in resolved graph
+      captures and distinguish older snapshots without captured directive evidence.
+    specification_section: 25
+    status: verified
+  - id: C13.23
+    requirement: Compare captured conditional declaration shapes and preserve explicit scope,
+      partial evidence and legacy gaps in graph deltas.
+    specification_section: 25
+    status: verified
+  - id: C13.24
+    requirement: Query exact resolved file membership and compact declaration evidence from
+      configured or explicitly captured roots, including declaration-free files and partial coverage.
+    specification_section: 25
+    status: verified
+  - id: C13.25
+    requirement: Plan resolved index invalidation from a persisted source refresh and a compatible
+      base graph, retaining known dependent candidates and gaps that require broader analysis.
+    specification_section: 25
+    status: verified
+  - id: C13.26
+    requirement: Reanalyze only affected scoped Dart paths from an eligible resolved refresh plan
+      and verify current evidence against the recorded revision and path fingerprints.
+    specification_section: 25
+    status: verified
+  - id: C13.27
+    requirement: Preview an incremental dependency graph from guarded reanalysis and exact carried
+      base units with separate provenance and explicit coverage limits.
+    specification_section: 25
+    status: verified
+  - id: C13.28
+    requirement: Persist eligible incremental dependency graph results through guarded creation
+      and inspect bounded exact records independently of current source and configuration.
+    specification_section: 25
+    status: verified
+  - id: C13.29
+    requirement: Bind a new resolved graph capture to an exact eligible source fingerprint baseline
+      by verifying revision, scope, source membership and observed bytes around analysis.
+    specification_section: 25
+    status: verified
+  - id: C13.30
+    requirement: Verify a saved incremental graph against its exact source refresh and a candidate
+      source baseline to establish evidence for a subsequent refresh cycle.
+    specification_section: 25
+    status: verified
+  - id: C13.31
+    requirement: Use an explicitly selected compatible saved incremental graph as the base for
+      planning the next resolved refresh, preserving exact independent record provenance.
+    specification_section: 25
+    status: verified
+  - id: C13.32
+    requirement: Reanalyze and persist a subsequent resolved refresh from an explicitly selected
+      compatible saved graph with verifiable immediate provenance.
+    specification_section: 25
+    status: verified
+  - id: C13.33
+    requirement: Include bounded newly added Dart sources in eligible incremental graph resolution
+      and guarded persistence while retaining explicit scope and fingerprint evidence.
+    specification_section: 25
+    status: verified
+  - id: C13.34
+    requirement: Verify bounded live Dart inventory membership around incremental graph previews
+      so unrecorded scoped additions and unsafe inputs cannot be carried into persisted evidence.
+    specification_section: 25
+    status: verified
+  - id: C13.35
+    requirement: Capture bounded exact known analyzer input fingerprints with an explicitly bound
+      graph snapshot, including unavailable or absent project inputs and historical provenance.
+    specification_section: 25
+    status: verified
+  - id: C13.36
+    requirement: Compare captured known analyzer input fingerprints around guarded incremental graph
+      resolution and persistence, propagating the matched observations through saved refreshes.
+    specification_section: 25
+    status: verified
+  - id: C13.37
+    requirement: Compare recorded known analyzer inputs of a historical graph with live project paths,
+      identifying presence, byte and availability differences independently of Git state.
+    specification_section: 25
+    status: verified
+  acceptance_criteria:
+  - Incrementally index resolved project entities with staleness, provenance and query support.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/analyzer_inputs.dart
+  - packages/flutter_devkit/lib/src/source_fingerprints.dart
+  - packages/flutter_devkit/lib/src/resolved_refresh_plan.dart
+  - packages/flutter_devkit/lib/src/resolved_graph_snapshots.dart
+  - packages/flutter_devkit/lib/src/project_inspection.dart
+  - packages/flutter_devkit/lib/src/features.dart
+  - packages/flutter_devkit/lib/src/resolved_symbols.dart
+  - packages/flutter_devkit/lib/src/source_snapshots.dart
+  - packages/flutter_devkit/lib/src/git_provenance.dart
+  - packages/flutter_devkit/lib/src/core_snapshots.dart
+  - packages/flutter_devkit/lib/src/infrastructure.dart
+  - packages/flutter_devkit/lib/src/dependency_graph.dart
+  - packages/flutter_devkit/lib/src/cli.dart
+  commands:
+  - core index ID --include-graph
+  - core graph --snapshot ID
+  - core graph --snapshot ID --check-current
+  - core diff OLD NEW --include-graph
+  - index
+  - index --changed-only
+  - index --rebuild
+  - index --rebuild --snapshot ID [--source-baseline BASE]
+  - index --snapshot ID
+  - index --snapshot ID --include-git
+  - index inspect ID
+  - index diff ID
+  - index diff ID --changed-only
+  - index diff ID --committed
+  - index refresh ID
+  - index refresh BASE --snapshot ID
+  - index inspect-refresh ID
+  - index plan-resolved-refresh REFRESH_ID GRAPH_ID
+  - index plan-resolved-refresh REFRESH_ID --resolved-base ID
+  - index reanalyze REFRESH_ID (GRAPH_ID | --resolved-base ID) [--preview-graph | --snapshot ID]
+  - index inspect-resolved-refresh ID [--check-baseline BASE]
+  - inspect project
+  - inspect feature NAME_OR_SCOPE/NAME
+  - inspect symbol NAME_OR_ID
+  - inspect class NAME_OR_ID
+  - inspect symbol NAME_OR_ID --snapshot ID
+  - inspect class NAME_OR_ID --snapshot ID
+  - inspect file PROJECT_RELATIVE_PATH [--snapshot ID]
+  tests:
+  - packages/flutter_devkit/test/analyzer_inputs_test.dart
+  - packages/flutter_devkit/test/captured_inspection_cli_test.dart
+  - packages/flutter_devkit/test/resolved_file_inspection_cli_test.dart
+  - packages/flutter_devkit/test/resolved_refresh_plan_cli_test.dart
+  - packages/flutter_devkit/test/resolved_reanalysis_cli_test.dart
+  - packages/flutter_devkit/test/added_source_refresh_cli_test.dart
+  - packages/flutter_devkit/test/resolved_graph_snapshots_test.dart
+  - packages/flutter_devkit/test/source_baseline_binding_test.dart
+  - packages/flutter_devkit/test/bound_graph_capture_cli_test.dart
+  - packages/flutter_devkit/test/infrastructure_scoped_discovery_test.dart
+  - packages/flutter_devkit/test/captured_conditional_cli_test.dart
+  - packages/flutter_devkit/test/core_snapshots_test.dart
+  - packages/flutter_devkit/test/cli_workflow_test.dart
+  - packages/flutter_devkit/test/dependency_committed_impact_cli_test.dart
+  - packages/flutter_devkit/test/dependency_git_impact_cli_test.dart
+  verification:
+    status: partial
+    evidence:
+    - T-005k/Versioned graph snapshots
+    - T-005l/Graph snapshot Git provenance
+    - T-005o/Snapshot current Git check
+    - T-005p/Captured graph comparison
+    - T-005q/Changed-source fingerprints
+    - T-005r/Index invalidation inputs
+    - T-005s/Initial source inventory
+    - T-005t/Source fingerprint baselines
+    - T-005u/Source baseline comparison
+    - T-005v/Git changed-only baseline comparison
+    - T-005w/Source baseline Git provenance
+    - T-005x/Committed source baseline comparison
+    - T-005y/Incremental refresh preview
+    - T-005z/Guarded source refresh records
+    - T-005aa/Compact resolved project inspection
+    - T-005ab/Compact symbol and class queries
+    - T-005ac/Compact feature catalog inspection
+    - T-005ad/Configured resolved index rebuild
+    - T-005ae/Captured declaration queries
+    - T-005af/Captured conditional directives
+    - T-005ag/Conditional declaration shape deltas
+    - T-005ah/Exact resolved file evidence
+    - T-005ai/Resolved refresh planning
+    - T-005aj/Guarded scoped reanalysis
+    - T-005ak/Incremental dependency graph preview
+    - T-005al/Persisted incremental dependency graph
+    - T-005am/Exact source baseline graph binding
+    - T-005an/Next source baseline compatibility
+    - T-005ao/Plan from a saved incremental graph
+    - T-005ap/Chained guarded graph refresh
+    - T-005aq/Incremental added Dart files
+    - T-005ar/Live scope membership for graph refresh
+    - T-005as/Known analyzer input evidence
+    - T-005at/Guarded analyzer input propagation
+    - T-005au/Explicit historical analyzer input comparison
+    source_revision: T-005au
+  limitations:
+  - Graph snapshots cover configured resolved units and observed local Git state. Incremental invalidation,
+    indirect analyzer-input freshness and application-wide project entity queries remain open.
+  - Bound rebuilds and eligible incremental graphs preserve five exact known analyzer inputs. Indirect
+    analyzer or workspace inputs remain open.
+  - A matching observed Git revision and clean scope leave ignored files, analyzer inputs and graph
+    freshness unverified.
+  - Changed-only fingerprints cover Git-visible Dart candidates in configured roots and bounded worktree
+    bytes. Exact Git-visible dependency and config changes are separate invalidation inputs. Persisted
+    incremental indexes, ignored tooling inputs and full package graph invalidation remain open.
+  blockers: []
+  remaining_tasks:
+  - Incrementally index resolved project entities with staleness, provenance and query support.
+  next_action: Decompose workspace and indirect analyzer input coverage and the remaining resolved project entity queries.
+- id: C14
+  name: Smart Context
+  specification_refs:
+  - 26
+  - 53
+  priority: P1
+  phase: 4
+  dependencies:
+  - C10
+  - C13
+  - C03
+  status: partially_implemented
+  subrequirements:
+  - id: C14.1
+    requirement: Apply section 26 (Smart context engine) to Smart Context.
+    specification_section: 26
+    status: not_started
+  - id: C14.2
+    requirement: Apply section 53 (Handoff and deferred tasks) to Smart Context.
+    specification_section: 53
+    status: not_started
+  - id: C14.3
+    requirement: Include scoped effective ADR context with provenance, link redaction and payload budget checks.
+    specification_section: 26
+    status: verified
+  - id: C14.4
+    requirement: Avoid loading skill bodies when only front matter metadata is needed.
+    specification_section: 26
+    status: verified
+  acceptance_criteria:
+  - Build bounded redacted context with resource manifest, provenance, budgets and preserved mandatory rules.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/handoff.dart
+  commands:
+  - feature export SCOPE NAME --include-decisions
+  tests:
+  - packages/flutter_devkit/test/handoff_test.dart
+  verification:
+    status: partial
+    evidence:
+    - T-003d/Decision-context
+    - T-002c/Bounded-skill-scan
+    source_revision: T-002c checkpoint
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Build bounded redacted context with resource manifest, provenance, budgets and preserved mandatory rules.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C15
+  name: Token Optimization
+  specification_refs:
+  - 26
+  - 27
+  priority: P1
+  phase: 4
+  dependencies:
+  - C14
+  status: partially_implemented
+  subrequirements:
+  - id: C15.1
+    requirement: Apply section 26 (Smart context engine) to Token Optimization.
+    specification_section: 26
+    status: not_started
+  - id: C15.2
+    requirement: Apply section 27 (Token optimization) to Token Optimization.
+    specification_section: 27
+    status: not_started
+  acceptance_criteria:
+  - Report measured, estimated or unavailable usage and optimize by selection, deduplication and valid caching.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/handoff.dart
+  commands: []
+  tests:
+  - packages/flutter_devkit/test/handoff_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Report measured, estimated or unavailable usage and optimize by selection, deduplication and valid caching.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C16
+  name: API Contract Intelligence
+  specification_refs:
+  - 28
+  - 90
+  priority: P0
+  phase: 3
+  dependencies:
+  - C01
+  status: partially_implemented
+  subrequirements:
+  - id: C16.1
+    requirement: Apply section 28 (API contract intelligence) to API Contract Intelligence.
+    specification_section: 28
+    status: not_started
+  - id: C16.2
+    requirement: Apply section 90 (Mandatory end-to-end experiences) to API Contract Intelligence.
+    specification_section: 90
+    status: not_started
+  - id: C16.3
+    requirement: Compare path-level parameter inheritance after accounting for operation overrides matched
+      by name and location.
+    specification_section: 28
+    status: verified
+  - id: C16.4
+    requirement: Inspect effective operation URL parameter descriptors with deterministic ordering and
+      explicit redacted diagnostics.
+    specification_section: 28
+    status: verified
+  - id: C16.5
+    requirement: Generate typed JSON codecs for selected declared OpenAPI object properties.
+    specification_section: 28
+    status: verified
+  - id: C16.6
+    requirement: Resolve reviewed local OpenAPI schema component references for DTO generation and
+      reject unsafe, unsupported or recursive graphs before writing.
+    specification_section: 28
+    status: verified
+  acceptance_criteria:
+  - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
+    and generate supported models.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/contracts.dart
+  - packages/flutter_devkit/lib/src/contract_catalog.dart
+  - packages/flutter_devkit/lib/src/api_models.dart
+  - packages/flutter_devkit/lib/src/cli.dart
+  commands:
+  - api import
+  - api list
+  - api operations
+  - api diff
+  - api generate list
+  - api generate form
+  - api operations CONTRACT
+  - api model CONTRACT COMPONENT NAME
+  tests:
+  - packages/flutter_devkit/test/contracts_test.dart
+  - packages/flutter_devkit/test/contract_catalog_test.dart
+  - packages/flutter_devkit/test/cli_workflow_test.dart
+  - packages/flutter_devkit/test/api_models_test.dart
+  - packages/flutter_devkit/test/api_model_cli_test.dart
+  - packages/flutter_devkit/integration_test/flutter_smoke.dart
+  verification:
+    status: partial
+    source_revision: T-004e
+    evidence:
+    - T-004e/Nested DTOs
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
+    and generated model compatibility remain incomplete.
+  - Parameter inspection includes names, locations and required flags. It does not validate schema serialization
+    or path-template binding.
+  - DTOs support selected finite local component graphs with nested objects and arrays. Composition,
+    recursion, external references and additional schema constraints remain open.
+  blockers: []
+  remaining_tasks:
+  - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
+    and generate supported models.
+  next_action: Decompose full schema constraint and compatible model evolution support.
+- id: C17
+  name: Impact Analysis and Dependency Graph
+  specification_refs:
+  - 29
+  - 65
+  priority: P1
+  phase: 4
+  dependencies:
+  - C13
+  status: partially_implemented
+  subrequirements:
+  - id: C17.1
+    requirement: Apply section 29 (Impact analysis and dependency graph) to Impact Analysis and Dependency
+      Graph.
+    specification_section: 29
+    status: not_started
+  - id: C17.2
+    requirement: Apply section 65 (Safe refactoring) to Impact Analysis and Dependency Graph.
+    specification_section: 65
+    status: not_started
+  - id: C17.3
+    requirement: Report resolved indexed library dependencies and strongly connected groups with explicit
+      outside-scope targets and limitations.
+    specification_section: 29
+    status: verified
+  - id: C17.4
+    requirement: Trace local Git changed paths to current indexed libraries, separate direct from indirect
+      importers, and expose removed and unindexed paths without inferring identities.
+    specification_section: 29
+    status: verified
+  - id: C17.5
+    requirement: Report conventional indexed test paths with scoped coverage and explicit relationships
+      to changed, direct and indirect library groups.
+    specification_section: 29
+    status: verified
+  - id: C17.6
+    requirement: Include configured resolved library and part files in dependency and changed-file
+      evidence independently of public declaration coverage.
+    specification_section: 29
+    status: verified
+  - id: C17.7
+    requirement: Report resolved export edges separately and trace impact and cycles through indexed
+      export and import dependencies, including declaration-free barrels.
+    specification_section: 29
+    status: verified
+  - id: C17.8
+    requirement: Include resolved project-relative import edges with indexed and outside-root endpoints
+      while preserving package identities and public symbol dependencies.
+    specification_section: 29
+    status: verified
+  - id: C17.9
+    requirement: Report scoped conditional import and export URI declarations independently of active
+      resolved edges with source evidence, safe target identities and comparison value redaction.
+    specification_section: 25
+    status: verified
+  - id: C17.10
+    requirement: Compare exact local commit paths for Git impact, keeping committed path provenance
+      distinct from current graph evidence and reporting dirty worktree limitations.
+    specification_section: 29
+    status: verified
+  - id: C17.11
+    requirement: Trace removed and old rename paths through an explicitly selected graph with clean
+      observed Git provenance at the exact base commit, separate from current impact.
+    specification_section: 29
+    status: verified
+  - id: C17.12
+    requirement: Report opt-in indexed public declaration candidates on exact current changed source
+      paths and disclose coverage for unresolved paths and indexed paths without public declarations.
+    specification_section: 29
+    status: verified
+  acceptance_criteria:
+  - Compute resolved dependency and impact graphs with cycles, affected tests and uncertainty disclosure.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/dependency_graph.dart
+  - packages/flutter_devkit/lib/src/infrastructure.dart
+  - packages/flutter_devkit/lib/src/cli.dart
+  - packages/flutter_devkit/lib/src/dependency_impact.dart
+  - packages/flutter_devkit/lib/src/maintenance.dart
+  commands:
+  - core graph
+  - graph --all
+  - graph --cycles
+  - impact SYMBOL
+  - impact --git-diff
+  - impact --git-diff --base SHA
+  - impact --git-diff --base SHA --base-snapshot ID
+  - impact --git-diff --include-declarations
+  tests:
+  - packages/flutter_devkit/test/dependency_graph_test.dart
+  - packages/flutter_devkit/test/cli_workflow_test.dart
+  - packages/flutter_devkit/test/dependency_impact_test.dart
+  - packages/flutter_devkit/test/dependency_impact_cli_test.dart
+  - packages/flutter_devkit/test/dependency_git_impact_cli_test.dart
+  - packages/flutter_devkit/test/dependency_committed_impact_cli_test.dart
+  verification:
+    status: partial
+    source_revision: T-005n
+    evidence:
+    - T-005b/Dependency-graph
+    - T-005c/Reverse impact
+    - T-005d/Git change impact
+    - T-005e/Indexed test candidates
+    - T-005f/Resolved library units
+    - T-005g/Resolved export edges
+    - T-005h/Project-local import edges
+    - T-005i/Conditional dependency declarations
+    - T-005j/Committed Git impact
+    - T-005m/Historical Git impact
+    - T-005n/Changed declaration candidates
+  limitations:
+  - Nodes require resolved source units in configured roots. Runtime dependencies, unselected conditional
+    edges, and equal URIs in distinct package contexts remain unresolved.
+  - Reverse import and export evidence is limited to indexed libraries. Test candidates cover conventional
+    paths inside configured test roots. Symbol references, complete test coverage and runtime dependencies
+    require separate evidence.
+  - Historical evidence uses captured configured roots and observed clean Git provenance. The snapshot
+    digest identifies the stored bytes. Capture does not attest ignored inputs or analyzer environment.
+  - Current declaration candidates identify public declarations on indexed changed files. Changed
+    declarations, references, historical declarations and runtime dependencies require separate evidence.
+  blockers: []
+  remaining_tasks:
+  - Add affected symbol, feature, contract, and broader test evidence.
+  next_action: Decompose exact semantic reference coverage and its index dependencies.
+- id: C18
+  name: Figma Intelligence
+  specification_refs:
+  - 33
+  - 50
+  - 56
+  priority: P1
+  phase: 7
+  dependencies:
+  - C19
+  - E22
+  status: not_started
+  subrequirements:
+  - id: C18.1
+    requirement: Apply section 33 (Figma integration) to Figma Intelligence.
+    specification_section: 33
+    status: not_started
+  - id: C18.2
+    requirement: Apply section 50 (Capability negotiation) to Figma Intelligence.
+    specification_section: 50
+    status: not_started
+  - id: C18.3
+    requirement: Apply section 56 (AI visual validation) to Figma Intelligence.
+    specification_section: 56
+    status: not_started
+  acceptance_criteria:
+  - Sync selected authorized Figma nodes and preserve manual, cached and no-design paths.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers:
+  - BLK-02
+  remaining_tasks:
+  - Sync selected authorized Figma nodes and preserve manual, cached and no-design paths.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C19
+  name: Design System Registry
+  specification_refs:
+  - 30
+  - 31
+  priority: P1
+  phase: 4
+  dependencies:
+  - E04
+  - E05
+  status: not_started
+  subrequirements:
+  - id: C19.1
+    requirement: Apply section 30 (Design system intelligence) to Design System Registry.
+    specification_section: 30
+    status: not_started
+  - id: C19.2
+    requirement: Apply section 31 (Extensible design languages) to Design System Registry.
+    specification_section: 31
+    status: not_started
+  acceptance_criteria:
+  - Discover reusable components and tokens with signatures, ownership, conventions and evidence.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Discover reusable components and tokens with signatures, ownership, conventions and evidence.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C20
+  name: Component Catalog
+  specification_refs:
+  - 37
+  - 56
+  priority: P1
+  phase: 7
+  dependencies:
+  - C19
+  status: not_started
+  subrequirements:
+  - id: C20.1
+    requirement: Apply section 37 (Component catalog and preview) to Component Catalog.
+    specification_section: 37
+    status: not_started
+  - id: C20.2
+    requirement: Apply section 56 (AI visual validation) to Component Catalog.
+    specification_section: 56
+    status: not_started
+  acceptance_criteria:
+  - Preview reusable components through an isolated development harness and relevant render variants.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Preview reusable components through an isolated development harness and relevant render variants.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C21
+  name: Mock Data and Feature Preview
+  specification_refs:
+  - 37
+  - 38
+  - 49
+  priority: P0
+  phase: 3
+  dependencies:
+  - C16
+  status: partially_implemented
+  subrequirements:
+  - id: C21.1
+    requirement: Apply section 37 (Component catalog and preview) to Mock Data and Feature Preview.
+    specification_section: 37
+    status: not_started
+  - id: C21.2
+    requirement: Apply section 38 (Mock data) to Mock Data and Feature Preview.
+    specification_section: 38
+    status: not_started
+  - id: C21.3
+    requirement: Apply section 49 (Mandatory fallback matrix) to Mock Data and Feature Preview.
+    specification_section: 49
+    status: not_started
+  - id: C21.4
+    requirement: Generate deterministic, explicitly synthetic JSON for supported flat schemas and success or empty
+      scenarios.
+    specification_section: 38
+    status: verified
+  acceptance_criteria:
+  - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/mock_data.dart
+  - packages/flutter_devkit/lib/src/cli.dart
+  commands:
+  - mock generate FILE
+  tests:
+  - packages/flutter_devkit/test/mock_data_test.dart
+  - packages/flutter_devkit/test/mock_cli_test.dart
+  verification:
+    status: partial
+    evidence:
+    - T-004c/Synthetic-fixtures
+    source_revision: T-004c checkpoint
+  limitations:
+  - Inputs are caller-selected standalone schemas. Richer constraints, enum handling, non-success scenarios and
+    interactive previews remain open.
+  blockers: []
+  remaining_tasks:
+  - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
+  next_action: Add supported error and pagination fixtures and recorded contract provenance before integrating previews.
+- id: C22
+  name: Localization
+  specification_refs:
+  - 39
+  - 49
+  priority: P1
+  phase: 5
+  dependencies:
+  - C01
+  status: partially_implemented
+  subrequirements:
+  - id: C22.1
+    requirement: Apply section 39 (Localization) to Localization.
+    specification_section: 39
+    status: partially_implemented
+  - id: C22.2
+    requirement: Apply section 49 (Mandatory fallback matrix) to Localization.
+    specification_section: 49
+    status: not_started
+  - id: C22.3
+    requirement: Discover and inventory bounded project-local Flutter ARB catalogs from explicit
+      localization configuration or confirmed Flutter generation defaults.
+    specification_section: 39
+    status: verified
+  - id: C22.4
+    requirement: Report missing message keys across the configured template and targets, preserving
+      every source and translation file and surfacing inventory and validation gaps.
+    specification_section: 39
+    status: verified
+  - id: C22.5
+    requirement: Identify duplicate decoded ARB object keys, including escaped equivalent names
+      and nested metadata evidence, while excluding message values.
+    specification_section: 39
+    status: verified
+  - id: C22.6
+    requirement: Validate the supported strict Flutter ARB subset for ordinary arguments, plural,
+      select, date and time, escaping, malformed choices and nesting, with explicit review gaps.
+    specification_section: 39
+    status: verified
+  - id: C22.7
+    requirement: Compare Flutter ARB source and translation placeholder names, inferred roles and
+      declared types without editing or exposing message values.
+    specification_section: 39
+    status: verified
+  - id: C22.8
+    requirement: Verify actual configured Flutter localization generation and English LTR and Arabic RTL
+      widget rendering with typed messages, locale-specific dates and unchanged catalogs.
+    specification_section: 39
+    status: verified
+  - id: C22.9
+    requirement: Report bounded advisory groups of exact decoded duplicate ARB values by message key,
+      within each configured catalog, preserving files and exposing invalid or ambiguous coverage.
+    specification_section: 39
+    status: verified
+  acceptance_criteria:
+  - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/localization.dart
+  - packages/flutter_devkit/lib/src/arb_message_syntax.dart
+  commands:
+  - l10n audit
+  - l10n missing
+  - l10n duplicates
+  - l10n duplicates --include-values
+  - l10n validate
+  tests:
+  - packages/flutter_devkit/test/localization_test.dart
+  - packages/flutter_devkit/integration_test/flutter_smoke.dart
+  verification:
+    status: partial
+    evidence:
+    - T-006e/Configured Flutter ARB inventory and diagnostics
+    - T-006f/Flutter ARB syntax and placeholder compatibility
+    - T-006g/Configured Flutter localization runtime
+    - T-006h/Configured ARB duplicate values
+    source_revision: T-006h
+  limitations:
+  - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
+    Runtime evidence covers the synthetic English and Arabic fixture on Linux.
+    Usage analysis, other adapters and safe editing remain open.
+  blockers: []
+  remaining_tasks:
+  - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
+  next_action: Assess unused message candidates from explicitly scoped generated accessor use under T-006i.
+- id: C23
+  name: AI Agent Integration
+  specification_refs:
+  - 40
+  - 41
+  - 42
+  - 43
+  priority: P1
+  phase: 6
+  dependencies:
+  - E14
+  - E19
+  status: partially_implemented
+  subrequirements:
+  - id: C23.1
+    requirement: Apply section 40 (Hybrid AI architecture) to AI Agent Integration.
+    specification_section: 40
+    status: not_started
+  - id: C23.2
+    requirement: Apply section 41 (AI integrations) to AI Agent Integration.
+    specification_section: 41
+    status: not_started
+  - id: C23.3
+    requirement: Apply section 42 (AI interfaces) to AI Agent Integration.
+    specification_section: 42
+    status: not_started
+  - id: C23.4
+    requirement: Apply section 43 (AI setup and model routing) to AI Agent Integration.
+    specification_section: 43
+    status: not_started
+  - id: C23.5
+    requirement: Validate and serialize versioned capability and readiness reports from trusted adapters,
+      distinguishing reasoning, coding agents and manual handoff.
+    specification_section: 42
+    status: verified
+  acceptance_criteria:
+  - Integrate optional verified local, remote and manual adapters with explicit capabilities and real auth reporting.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/cli.dart
+  - packages/flutter_devkit/lib/src/ai_capabilities.dart
+  commands:
+  - ai status
+  tests:
+  - packages/flutter_devkit/test/ai_capabilities_test.dart
+  - packages/flutter_devkit/test/foundation_test.dart
+  verification:
+    status: partial
+    evidence:
+    - T-007b/Adapter reports
+    source_revision: T-007b
+  limitations:
+  - CLI inventory is empty in this build. Controlled evidence tests cover the report and preflight.
+    Real adapter discovery, auth, capabilities and routing remain open.
+  blockers:
+  - BLK-02
+  remaining_tasks:
+  - Integrate optional verified local, remote and manual adapters with explicit capabilities and real auth reporting.
+  next_action: Define scoped provider discovery after E14 and E19 dependencies have executable contracts.
+- id: C24
+  name: Agent Orchestration
+  specification_refs:
+  - 46
+  - 79
+  priority: P1
+  phase: 6
+  dependencies:
+  - E20
+  - C50
+  status: not_started
+  subrequirements:
+  - id: C24.1
+    requirement: Apply section 46 (AI orchestration engine (product feature)) to Agent Orchestration.
+    specification_section: 46
+    status: not_started
+  - id: C24.2
+    requirement: Apply section 79 (Custom workflow engine) to Agent Orchestration.
+    specification_section: 79
+    status: not_started
+  acceptance_criteria:
+  - Execute dependency-aware agent tasks with bounded repairs, budgets, approval and resume.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Execute dependency-aware agent tasks with bounded repairs, budgets, approval and resume.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C25
+  name: Agent Guardrails
+  specification_refs:
+  - 45
+  - 57
+  - 62
+  - 88
+  priority: P1
+  phase: 5
+  dependencies:
+  - C32
+  status: partially_implemented
+  subrequirements:
+  - id: C25.1
+    requirement: Apply section 45 (Controlled action execution) to Agent Guardrails.
+    specification_section: 45
+    status: not_started
+  - id: C25.2
+    requirement: Apply section 57 (Guardrails) to Agent Guardrails.
+    specification_section: 57
+    status: not_started
+  - id: C25.3
+    requirement: Apply section 62 (Security and privacy) to Agent Guardrails.
+    specification_section: 62
+    status: not_started
+  - id: C25.4
+    requirement: Apply section 88 (File safety and transactions) to Agent Guardrails.
+    specification_section: 88
+    status: not_started
+  - id: C25.5
+    requirement: Apply current protected paths and conflicting ownership evidence when planning any recovery changes.
+    specification_section: 57
+    status: verified
+  acceptance_criteria:
+  - Enforce scoped permissions and approval checks before edits with attributable post-diff evidence.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/changes.dart
+  - packages/flutter_devkit/lib/src/project.dart
+  - packages/flutter_devkit/lib/src/security.dart
+  commands: []
+  tests:
+  - packages/flutter_devkit/test/security_test.dart
+  verification:
+    status: partial
+    evidence:
+    - T-003e/Recovery-evidence
+    source_revision: T-003e checkpoint
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Enforce scoped permissions and approval checks before edits with attributable post-diff evidence.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C26
+  name: Agent Sessions and Handoffs
+  specification_refs:
+  - 46
+  - 53
+  priority: P1
+  phase: 6
+  dependencies:
+  - C14
+  - E32
+  status: partially_implemented
+  subrequirements:
+  - id: C26.1
+    requirement: Apply section 46 (AI orchestration engine (product feature)) to Agent Sessions and Handoffs.
+    specification_section: 46
+    status: not_started
+  - id: C26.2
+    requirement: Apply section 53 (Handoff and deferred tasks) to Agent Sessions and Handoffs.
+    specification_section: 53
+    status: not_started
+  acceptance_criteria:
+  - Persist portable task state, requirements, context and fingerprints independent of provider sessions.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/handoff.dart
+  - packages/flutter_devkit/lib/src/features.dart
+  commands:
+  - feature import
+  - feature list
+  - feature inspect
+  - feature pending
+  - feature export
+  tests:
+  - packages/flutter_devkit/test/handoff_test.dart
+  - packages/flutter_devkit/test/features_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Persist portable task state, requirements, context and fingerprints independent of provider sessions.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C27
+  name: MCP Server
+  specification_refs:
+  - 80
+  - 81
+  priority: P1
+  phase: 10
+  dependencies:
+  - C01
+  - C25
+  status: partially_implemented
+  subrequirements:
+  - id: C27.1
+    requirement: Apply section 80 (DevKit MCP server) to MCP Server.
+    specification_section: 80
+    status: not_started
+  - id: C27.2
+    requirement: Apply section 81 (Plugin and extension SDK) to MCP Server.
+    specification_section: 81
+    status: not_started
+  acceptance_criteria:
+  - Expose verified protocol capabilities through shared scoped services with safe policy enforcement.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/mcp.dart
+  commands:
+  - l10n audit
+  - mcp serve
+  - security secrets
+  - changes
+  - upgrade flutter
+  - workflow validate
+  - workflow run
+  tests:
+  - packages/flutter_devkit/test/mcp_test.dart
+  - packages/flutter_devkit/test/mcp_cli_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Expose verified protocol capabilities through shared scoped services with safe policy enforcement.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C28
+  name: Architecture Validation
+  specification_refs:
+  - 13
+  - 55
+  - 56
+  priority: P1
+  phase: 5
+  dependencies:
+  - C04
+  - E05
+  status: partially_implemented
+  subrequirements:
+  - id: C28.1
+    requirement: Apply section 13 (Rules engine) to Architecture Validation.
+    specification_section: 13
+    status: not_started
+  - id: C28.2
+    requirement: Apply section 55 (Architecture validation) to Architecture Validation.
+    specification_section: 55
+    status: not_started
+  - id: C28.3
+    requirement: Apply section 56 (AI visual validation) to Architecture Validation.
+    specification_section: 56
+    status: not_started
+  - id: C28.4
+    requirement: Support fast changed-only validation over scoped local Git evidence with project-wide
+      required path checks and explicit incomplete inventory.
+    specification_section: 55
+    status: verified
+  acceptance_criteria:
+  - Report tiered rule evidence without treating missing mandatory semantic, behavioral or manual checks as passes.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/guidance.dart
+  - packages/flutter_devkit/lib/src/cli.dart
+  - packages/flutter_devkit/lib/src/maintenance.dart
+  commands:
+  - skill list
+  - rule list
+  - rule validate
+  - validate
+  - validate --changed-only
+  tests:
+  - packages/flutter_devkit/test/guidance_test.dart
+  - packages/flutter_devkit/test/cli_workflow_test.dart
+  - packages/flutter_devkit/test/changed_validation_cli_test.dart
+  verification:
+    status: partial
+    evidence:
+    - T-006b/Changed-only validation
+    source_revision: T-006b
+  limitations:
+  - Changed-only covers local index and worktree paths. Committed ranges, feature ownership, smart
+    and deep scoped validation, and review evidence remain open.
+  blockers: []
+  remaining_tasks:
+  - Report tiered rule evidence without treating missing mandatory semantic, behavioral or manual checks as passes.
+  next_action: Establish explicit feature ownership evidence before feature-scoped validation.
+- id: C29
+  name: Testing Intelligence
+  specification_refs:
+  - 58
+  - 90
+  - 91
+  priority: P1
+  phase: 5
+  dependencies:
+  - C10
+  - C16
+  status: not_started
+  subrequirements:
+  - id: C29.1
+    requirement: Apply section 58 (Testing intelligence) to Testing Intelligence.
+    specification_section: 58
+    status: not_started
+  - id: C29.2
+    requirement: Apply section 90 (Mandatory end-to-end experiences) to Testing Intelligence.
+    specification_section: 90
+    status: not_started
+  - id: C29.3
+    requirement: Apply section 91 (Test strategy for DevKit) to Testing Intelligence.
+    specification_section: 91
+    status: not_started
+  acceptance_criteria:
+  - Generate meaningful contract and behavioral tests, select affected tests and disclose limits.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Generate meaningful contract and behavioral tests, select affected tests and disclose limits.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C30
+  name: Definition of Done
+  specification_refs:
+  - 59
+  - 60
+  priority: P1
+  phase: 5
+  dependencies:
+  - C28
+  - C29
+  status: not_started
+  subrequirements:
+  - id: C30.1
+    requirement: Apply section 59 (Definition of Done) to Definition of Done.
+    specification_section: 59
+    status: not_started
+  - id: C30.2
+    requirement: Apply section 60 (Feature lifecycle) to Definition of Done.
+    specification_section: 60
+    status: not_started
+  acceptance_criteria:
+  - Require current fingerprinted evidence and approved acceptance before completion.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Require current fingerprinted evidence and approved acceptance before completion.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C31
+  name: Feature Lifecycle
+  specification_refs:
+  - 51
+  - 53
+  - 60
+  priority: P1
+  phase: 5
+  dependencies:
+  - C10
+  status: partially_implemented
+  subrequirements:
+  - id: C31.1
+    requirement: Apply section 51 (Progressive implementation) to Feature Lifecycle.
+    specification_section: 51
+    status: not_started
+  - id: C31.2
+    requirement: Apply section 53 (Handoff and deferred tasks) to Feature Lifecycle.
+    specification_section: 53
+    status: not_started
+  - id: C31.3
+    requirement: Apply section 60 (Feature lifecycle) to Feature Lifecycle.
+    specification_section: 60
+    status: not_started
+  acceptance_criteria:
+  - Track independent lifecycle dimensions, status, reopen and maintenance across sessions.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/features.dart
+  commands:
+  - feature import
+  - feature list
+  - feature inspect
+  - feature pending
+  - feature export
+  tests:
+  - packages/flutter_devkit/test/features_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Track independent lifecycle dimensions, status, reopen and maintenance across sessions.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C32
+  name: Security and Privacy
+  specification_refs:
+  - 5
+  - 57
+  - 62
+  - 88
+  priority: P0
+  phase: 1
+  dependencies:
+  - C01
+  status: partially_implemented
+  subrequirements:
+  - id: C32.1
+    requirement: Apply section 5 (Public product and private architecture separation) to Security and
+      Privacy.
+    specification_section: 5
+    status: not_started
+  - id: C32.2
+    requirement: Apply section 57 (Guardrails) to Security and Privacy.
+    specification_section: 57
+    status: not_started
+  - id: C32.3
+    requirement: Apply section 62 (Security and privacy) to Security and Privacy.
+    specification_section: 62
+    status: not_started
+  - id: C32.4
+    requirement: Apply section 88 (File safety and transactions) to Security and Privacy.
+    specification_section: 88
+    status: not_started
+  - id: C32.5
+    requirement: Reject ambiguous planned parent directories by portable spelling before any project write.
+    specification_section: 88
+    status: verified
+  - id: C32.6
+    requirement: Refuse unsafe journal records or paths and honor configured protections when writing
+      journal evidence.
+    specification_section: 62
+    status: verified
+  - id: C32.7
+    requirement: Redact recognized literal credential fields, known credential shapes and credential-bearing
+      links in config show output while retaining environment references and leaving source data intact.
+    specification_section: 62
+    status: verified
+  acceptance_criteria:
+  - Protect local trust boundaries, redact secrets and verify hostile inputs, paths, symlinks and output
+    handling.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/security.dart
+  - packages/flutter_devkit/lib/src/changes.dart
+  - packages/flutter_devkit/lib/src/create_journal.dart
+  - packages/flutter_devkit/lib/src/cli.dart
+  commands:
+  - l10n audit
+  - mcp serve
+  - security secrets
+  - changes
+  - upgrade flutter
+  - workflow validate
+  - workflow run
+  tests:
+  - packages/flutter_devkit/test/security_test.dart
+  - packages/flutter_devkit/test/foundation_test.dart
+  - packages/flutter_devkit/test/journal_cli_test.dart
+  - packages/flutter_devkit/test/create_journal_test.dart
+  verification:
+    status: partial
+    evidence:
+    - T-003b/Portable-file-plan
+    - T-003c/Create-journal
+    - T-001h/Configuration display redaction
+    - docs/project/VERIFICATION_REPORT.md#verification-report
+    source_revision: T-001h
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - Same-handle reads strengthen byte consistency. File ownership and conditional deletion remain unverified,
+    so recovery is read-only.
+  blockers: []
+  remaining_tasks:
+  - Protect local trust boundaries, redact secrets and verify hostile inputs, paths, symlinks and output
+    handling.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced
+    sections.
+- id: C33
+  name: Performance Intelligence
+  specification_refs:
+  - 32
+  - 63
+  priority: P1
+  phase: 9
+  dependencies:
+  - C13
+  status: not_started
+  subrequirements:
+  - id: C33.1
+    requirement: Apply section 32 (Liquid Glass support) to Performance Intelligence.
+    specification_section: 32
+    status: not_started
+  - id: C33.2
+    requirement: Apply section 63 (Performance intelligence) to Performance Intelligence.
+    specification_section: 63
+    status: not_started
+  acceptance_criteria:
+  - Separate static performance candidates from measured traces and verified findings.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Separate static performance candidates from measured traces and verified findings.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C34
+  name: Project Health and Technical Debt
+  specification_refs:
+  - 64
+  priority: P1
+  phase: 9
+  dependencies:
+  - C28
+  - C29
+  status: not_started
+  subrequirements:
+  - id: C34.1
+    requirement: Apply section 64 (Project health and technical debt) to Project Health and Technical Debt.
+    specification_section: 64
+    status: not_started
+  acceptance_criteria:
+  - Prioritize evidenced health and debt findings with unknown dimensions visible.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Prioritize evidenced health and debt findings with unknown dimensions visible.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C35
+  name: Safe Refactoring
+  specification_refs:
+  - 29
+  - 65
+  - 88
+  priority: P1
+  phase: 9
+  dependencies:
+  - C17
+  - C25
+  status: not_started
+  subrequirements:
+  - id: C35.1
+    requirement: Apply section 29 (Impact analysis and dependency graph) to Safe Refactoring.
+    specification_section: 29
+    status: not_started
+  - id: C35.2
+    requirement: Apply section 65 (Safe refactoring) to Safe Refactoring.
+    specification_section: 65
+    status: not_started
+  - id: C35.3
+    requirement: Apply section 88 (File safety and transactions) to Safe Refactoring.
+    specification_section: 88
+    status: not_started
+  acceptance_criteria:
+  - Plan and verify semantic refactors with conflict-aware scoped recovery.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Plan and verify semantic refactors with conflict-aware scoped recovery.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C36
+  name: Git and Change Management
+  specification_refs:
+  - 66
+  - 88
+  - 90
+  priority: P0
+  phase: 1
+  dependencies:
+  - C01
+  status: partially_implemented
+  subrequirements:
+  - id: C36.1
+    requirement: Apply section 66 (Git and change management) to Git and Change Management.
+    specification_section: 66
+    status: not_started
+  - id: C36.2
+    requirement: Apply section 88 (File safety and transactions) to Git and Change Management.
+    specification_section: 88
+    status: not_started
+  - id: C36.3
+    requirement: Apply section 90 (Mandatory end-to-end experiences) to Git and Change Management.
+    specification_section: 90
+    status: not_started
+  - id: C36.4
+    requirement: Report upstream and local divergence beside scoped worktree changes.
+    specification_section: 66
+    status: verified
+  - id: C36.5
+    requirement: Verify change inventory and upstream reporting on Linux, macOS and Windows with actual
+      Git fixtures.
+    specification_section: 89
+    status: verified
+  - id: C36.6
+    requirement: Persist a create plan and observed per-file successful writes and compare current files
+      with recorded hashes after interruption.
+    specification_section: 88
+    status: verified
+  - id: C36.7
+    requirement: Plan recovery by comparing current protected paths, valid observed receipts, competing
+      claims and file fingerprints.
+    specification_section: 88
+    status: verified
+  acceptance_criteria:
+  - Track staged, unstaged and untracked work and recover only operation-owned changes.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/maintenance.dart
+  - packages/flutter_devkit/lib/src/changes.dart
+  - packages/flutter_devkit/lib/src/create_journal.dart
+  - packages/flutter_devkit/lib/src/cli.dart
+  commands:
+  - l10n audit
+  - mcp serve
+  - security secrets
+  - changes
+  - upgrade flutter
+  - workflow validate
+  - workflow run
+  - make --journal / transaction list / transaction inspect ID
+  - transaction plan-recovery ID
+  tests:
+  - packages/flutter_devkit/test/maintenance_test.dart
+  - packages/flutter_devkit/test/create_journal_test.dart
+  - packages/flutter_devkit/test/journal_cli_test.dart
+  verification:
+    status: partial
+    evidence:
+    - T-001/Git-inventory
+    - T-001c/CI-matrix
+    - T-003c/Create-journal
+    - T-003e/Recovery-evidence
+    - docs/project/VERIFICATION_REPORT.md#verification-report
+    source_revision: T-003f
+  limitations:
+  - Git inventory is read-only and uses local upstream refs. Executable Git filters defer inventory.
+  - Owned change checkpoints, journals and conflict-aware recovery remain pending.
+  - Journal is opt-in for make. It has no automatic rollback, disk power-loss guarantee, or prevention
+    of arbitrary concurrent file replacement.
+  - A valid receipt and matching bytes are local review evidence and cannot establish present file identity.
+  - Same-handle reads strengthen byte consistency. File ownership and conditional deletion remain unverified,
+    so recovery is read-only.
+  blockers: []
+  remaining_tasks:
+  - Track staged, unstaged and untracked work and recover only operation-owned changes.
+  next_action: Define durable ownership and revalidation for a separately authorized recovery mutation.
+- id: C37
+  name: Flutter SDK Upgrade
+  specification_refs:
+  - 67
+  - 70
+  priority: P1
+  phase: 8
+  dependencies:
+  - C38
+  - C40
+  - C43
+  status: partially_implemented
+  subrequirements:
+  - id: C37.1
+    requirement: Apply section 67 (Flutter SDK upgrade) to Flutter SDK Upgrade.
+    specification_section: 67
+    status: partially_implemented
+  - id: C37.2
+    requirement: Apply section 70 (Migration execution workflow) to Flutter SDK Upgrade.
+    specification_section: 70
+    status: not_started
+  - id: C37.3
+    requirement: Assess declared Dart and Flutter ranges against a selected Flutter target and its
+      bundled Dart with explicit cold-cache and archive provenance.
+    specification_section: 67
+    status: verified
+  acceptance_criteria:
+  - Plan and execute authorized project-pinned Flutter upgrades across supported targets with actual verification.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/maintenance.dart
+  - packages/flutter_devkit/lib/src/flutter_releases.dart
+  - packages/flutter_devkit/lib/src/cli.dart
+  - packages/flutter_devkit/lib/src/security.dart
+  commands:
+  - l10n audit
+  - mcp serve
+  - security secrets
+  - changes
+  - upgrade flutter
+  - workflow validate
+  - workflow run
+  - upgrade releases
+  - upgrade flutter --release-archive
+  tests:
+  - packages/flutter_devkit/test/maintenance_test.dart
+  - packages/flutter_devkit/test/flutter_releases_test.dart
+  - packages/flutter_devkit/test/flutter_releases_cli_test.dart
+  verification:
+    status: partial
+    source_revision: T-008e
+    evidence:
+    - T-008d/Design import review
+    - T-008e/Declared constraints
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - The release catalog reads project-local Linux metadata. Downloaded archives, release notes, project
+    compatibility, and migration execution require separate verification.
+  - The static plan can assess declared SDK constraints and report version provenance. The starter target
+    rehearsal is separate evidence. Complete compatibility, migration execution and recovery remain open.
+  blockers:
+  - BLK-07
+  remaining_tasks:
+  - Collect authoritative release and breaking-change notes, check project and native compatibility, and
+    implement isolated execution and recovery.
+  next_action: Add reviewed static checks for independently verified migration guidance and verify target
+    compatibility in an isolated project.
+- id: C38
+  name: Release Intelligence
+  specification_refs:
+  - 68
+  priority: P1
+  phase: 8
+  dependencies:
+  - C01
+  status: partially_implemented
+  subrequirements:
+  - id: C38.1
+    requirement: Apply section 68 (Release intelligence) to Release Intelligence.
+    specification_section: 68
+    status: partially_implemented
+  - id: C38.2
+    requirement: Inspect bounded official-format local Linux, macOS and Windows archive indexes over an exact
+      inclusive stable range with host, architecture, digest, ambiguity and gap evidence.
+    specification_section: 68
+    status: verified
+  - id: C38.3
+    requirement: Explicitly acquire authoritative host archive metadata with bounded transport, dated provenance,
+      integrity evidence and offline cache replay.
+    specification_section: 68
+    status: verified
+  - id: C38.4
+    requirement: Resolve relevant intervening Flutter and Dart official release guidance and classify each verified
+      change and unresolved coverage gap.
+    specification_section: 68
+    status: partially_implemented
+  - id: C38.5
+    requirement: Integrate applicable package and native toolchain sources with versioned provenance, compatibility
+      classification and explicit incomplete evidence across the requested range.
+    specification_section: 68
+    status: partially_implemented
+  - id: C38.6
+    requirement: Capture and replay the official independent stable Dart archive inventory across an exact range
+      with bounded pagination, dated source digests and explicit version and guidance gaps.
+    specification_section: 68
+    status: verified
+  - id: C38.7
+    requirement: Acquire explicit exact Flutter or Dart release note sources with dated evidence and verified
+      digests, replay matched release sections offline and classify formally labeled publisher changes.
+    specification_section: 68
+    status: verified
+  - id: C38.8
+    requirement: Capture and replay revision-pinned Android Gradle and AGP policy for the reviewed
+      Flutter 3.47.7–3.50.1 releases. Verify exact archive binding, enforcement and warning
+      thresholds, gaps and read-only Android declaration assessment.
+    specification_section: 68
+    status: verified
+  - id: C38.9
+    requirement: Capture and replay exact published standalone Material and Cupertino changelogs in the
+      reviewed Flutter 3.50 transition. Report missing sources, distinguish declared constraints and
+      overrides, and leave dependency resolution pending.
+    specification_section: 68
+    status: verified
+  - id: C38.10
+    requirement: Reconcile exact source capture and publisher-classified findings with each observed
+      stable Flutter and Dart release, including independent Dart inventory-only versions. Report absent
+      and missing sections, unclassified and truncated content, and source coverage separately.
+    specification_section: 68
+    status: verified
+  - id: C38.11
+    requirement: Capture and replay official Flutter breaking-change series references and exact
+      announcement findings with pinned provenance, distinguishing package guidance and patch gaps.
+    specification_section: 68
+    status: verified
+  - id: C38.12
+    requirement: Acquire and replay all six reviewed Flutter SDK 3.50 index-linked migration guides
+      with individual provenance, timeline, exact release matching and explicit missing guide evidence.
+    specification_section: 68
+    status: verified
+  - id: C38.13
+    requirement: Attach the precise Flutter 3.47.8 section from the later official 3.47.9 pinned
+      changelog, with separate original-tag gap evidence, date and digest and exact offline selection.
+    specification_section: 68
+    status: verified
+  - id: C38.14
+    requirement: Capture revision-pinned required and recommended Xcode policy for every reviewed
+      Flutter release, match archive revisions and attach verified sources to detected Apple targets.
+    specification_section: 68
+    status: verified
+  - id: C38.15
+    requirement: Capture exact CocoaPods requirements and recommendations in the reviewed Flutter range,
+      attach matching target evidence and report present, absent or unavailable Podfile declarations.
+    specification_section: 68
+    status: verified
+  - id: C38.16
+    requirement: Capture exact Windows Visual Studio support, workload and component selection, CMake
+      generator mappings and Windows SDK detection, with revision-bound replay and scoped planning.
+    specification_section: 68
+    status: verified
+  - id: C38.17
+    requirement: Capture Flutter's exact stock Linux application template CMake, C++ and GTK declarations,
+      match the archive revision and report declaration presence for detected Linux targets.
+    specification_section: 68
+    status: verified
+  - id: C38.18
+    requirement: Replay revision-bound Gradle JVM Java and external Kotlin Gradle Plugin thresholds with
+      explicit applicability, preserving pending runtime evidence for the selected Android project.
+    specification_section: 68
+    status: verified
+  - id: C38.19
+    requirement: Observe selected design package lockfile versions and provenance, match only reviewed
+      public changelog rows, and preserve pending target resolution and original lockfile bytes.
+    specification_section: 68
+    status: verified
+  - id: C38.20
+    requirement: Acquire and replay bounded official metadata for explicitly selected public package
+      versions, validating exact registry identity, canonical archive URL and declared integrity.
+    specification_section: 68
+    status: verified
+  - id: C38.21
+    requirement: Acquire and replay explicitly selected original pub.dev archives with the published
+      digest, bounded in-memory regular root changelog inspection and explicit archive or changelog gaps.
+    specification_section: 68
+    status: verified
+  - id: C38.22
+    requirement: Associate selected public archives with observed pub.dev lockfile entries only when
+      exact name, version, source and digest match, distinguishing missing evidence and target resolution.
+    specification_section: 68
+    status: verified
+  - id: C38.23
+    requirement: Read unambiguous exact public package version headings and report explicit classified
+      findings and unclassified or unavailable changelog evidence without assigning project applicability.
+    specification_section: 68
+    status: verified
+  - id: C38.24
+    requirement: Replay an inclusive exact public package interval from observed registry listing bytes,
+      preserving intervening release identities, retraction and digest-bound evidence or explicit gaps.
+    specification_section: 68
+    status: verified
+  - id: C38.25
+    requirement: Attach an explicitly selected package interval to offline upgrade planning and compare its
+      baseline with the observed pub.dev lockfile source, version and available published digest.
+    specification_section: 68
+    status: verified
+  - id: C38.26
+    requirement: Expose bounded source-line ranges for unclassified material in exact official SDK changelog
+      sections, including selected document URL and digest, omitted-line count and separate source gaps.
+    specification_section: 68
+    status: verified
+  - id: C38.27
+    requirement: Bind reviewed Flutter 3.47.7–3.47.9 and 3.50.1 patch findings to exact matching source
+      lines and digests, preserving remaining unclassified evidence and original publisher gaps.
+    specification_section: 68
+    status: verified
+  - id: C38.28
+    requirement: Reconcile reviewed Dart 3.13.5–3.13.7 patch findings with their exact revision-pinned
+      changelog lines and digest, separating structural lines and missing or mismatched evidence.
+    specification_section: 68
+    status: verified
+  - id: C38.29
+    requirement: Reconcile the exact Dart 3.14.0 library and tools changelog against the pinned digest,
+      separating publisher labels, verified review coordinates beyond the raw cap and release-date uncertainty.
+    specification_section: 68
+    status: verified
+  - id: C38.30
+    requirement: Reconcile all Flutter 3.50.0 publisher release notes with exact coordinates and digest.
+      Preserve structural contributor credits, publisher categories and distinct evidence from migration
+      guides and native toolchain policies.
+    specification_section: 68
+    status: verified
+  - id: C38.31
+    requirement: Assess the captured Flutter 3.50 Web safe-area guide against a bounded static project viewport
+      declaration on a matching upgrade range, preserving missing evidence and pending browser behavior.
+    specification_section: 68
+    status: verified
+  - id: C38.32
+    requirement: Compare the target endpoint of an explicitly selected public package interval with a
+      bounded project-local candidate lockfile. Verify source, exact version and available archive
+      digest independently of the existing baseline and preserve pending execution and compatibility.
+    specification_section: 68
+    status: verified
+  - id: C38.33
+    requirement: Compare bounded baseline and candidate package lockfile inventories and identify recorded
+      package changes that need interval evidence. Preserve unknown sources and invalid entries without
+      disclosing lockfile source descriptors, and verify read-only behavior.
+    specification_section: 68
+    status: verified
+  - id: C38.34
+    requirement: Attach paired-lockfile changes to Flutter upgrade planning when explicitly selected and
+      associate a reviewed interval only with its matching observed public package change. Preserve
+      unrelated evidence gaps and pending migration compatibility.
+    specification_section: 68
+    status: verified
+  - id: C38.35
+    requirement: Replay a bounded manifest of distinct reviewed public package intervals in one
+      Flutter plan. Verify each pair of observed lockfile endpoints independently, preserve other
+      evidence gaps and keep the existing single-interval entry point compatible.
+    specification_section: 68
+    status: verified
+  - id: C38.36
+    requirement: Verify descending public package transitions observed in Flutter candidate locks,
+      with exact baseline and target roles, all intervening release evidence and preserved
+      standalone forward range behavior.
+    specification_section: 68
+    status: verified
+  - id: C38.37
+    requirement: Verify exact archived collection 1.19.0 and 1.19.1 publisher changelog coverage
+      with archive and changelog digests, reviewed source coordinates and independent offline replay
+      in both observed directions. Keep project applicability and runtime compatibility pending.
+    specification_section: 68
+    status: verified
+  - id: C38.38
+    requirement: Verify all published versions and exact archived changelog lines in the http
+      1.5.0–1.6.0 interval, preserving publisher breaking classification and proving independent
+      replay of both reviewed package intervals with actual observed Pub locks.
+    specification_section: 68
+    status: verified
+  - id: C38.39
+    requirement: Compare selected public package target Dart constraints with the exact Dart version
+      supported by the selected Flutter target evidence. Keep missing and conflicting declarations
+      explicit and preserve pending dependency resolution and runtime compatibility.
+    specification_section: 68
+    status: verified
+  - id: C38.40
+    requirement: Compare a selected public dependency's Flutter environment declaration with the
+      explicit Flutter target under reviewed Pub dependency constraint semantics. Preserve bounds,
+      missing and conflicting evidence, and the separate Dart and runtime verification status.
+    specification_section: 68
+    status: verified
+  - id: C38.41
+    requirement: Reconcile every published flutter_svg 2.2.3–2.2.4 changelog line with exact
+      archive and changelog digests. Verify source replay with the selected package's independent
+      Flutter and Dart constraint evidence.
+    specification_section: 68
+    status: verified
+  - id: C38.42
+    requirement: Compare bounded recorded baseline and candidate lockfile SDK constraints with exact
+      selected Flutter and bundled Dart evidence. Preserve absent, malformed and legacy declarations,
+      and separate the locked constraints from actual SDK origin and runtime compatibility.
+    specification_section: 68
+    status: verified
+  - id: C38.43
+    requirement: Derive primary Flutter and Dart guidance identities from the selected stable
+      archive range and optional Dart inventory and replay only the exact bounded directory captures.
+      Preserve explicit selection, missing and conflicting evidence, and read-only operation.
+    specification_section: 68
+    status: verified
+  - id: C38.44
+    requirement: Derive applicable reviewed supplemental Flutter notes, migration sources and native
+      policies for the selected release range. Verify exact archive revision matching for native
+      policies and replay the pinned directory selection while preserving source and applicability gaps.
+    specification_section: 68
+    status: verified
+  - id: C38.45
+    requirement: Explicitly acquire missing bounded range guidance through the existing
+      official capture flow, preserving read-only preview and offline refusal, existing files,
+      protected destinations, independent partial results and stable retries.
+    specification_section: 68
+    status: verified
+  - id: C38.46
+    requirement: Compare bounded Linux CMake, C++ standard and GTK module declarations with the
+      exact captured Flutter target policy. Preserve source digest, line evidence and unresolved
+      declarations separately from installed tools and native build verification.
+    specification_section: 68
+    status: verified
+  acceptance_criteria:
+  - Resolve relevant intervening releases from official sources with provenance and offline behavior.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/flutter_releases.dart
+  - packages/flutter_devkit/lib/src/flutter_archive_download.dart
+  - packages/flutter_devkit/lib/src/dart_release_inventory.dart
+  - packages/flutter_devkit/lib/src/sdk_release_guidance.dart
+  - packages/flutter_devkit/lib/src/sdk_guidance_types.dart
+  - packages/flutter_devkit/lib/src/sdk_guidance_capture.dart
+  - packages/flutter_devkit/lib/src/sdk_guidance_directory.dart
+  - packages/flutter_devkit/lib/src/android_release_guidance.dart
+  - packages/flutter_devkit/lib/src/xcode_release_guidance.dart
+  - packages/flutter_devkit/lib/src/cocoapods_release_guidance.dart
+  - packages/flutter_devkit/lib/src/visual_studio_release_guidance.dart
+  - packages/flutter_devkit/lib/src/linux_desktop_release_guidance.dart
+  - packages/flutter_devkit/lib/src/linux_cmake_declarations.dart
+  - packages/flutter_devkit/lib/src/linux_desktop_assessment.dart
+  - packages/flutter_devkit/lib/src/package_release_guidance.dart
+  - packages/flutter_devkit/lib/src/package_interval_manifest.dart
+  - packages/flutter_devkit/lib/src/package_lock_evidence.dart
+  - packages/flutter_devkit/lib/src/pub_package_metadata.dart
+  - packages/flutter_devkit/lib/src/pub_package_archive.dart
+  - packages/flutter_devkit/lib/src/pub_package_reviewed_guidance.dart
+  - packages/flutter_devkit/lib/src/android_upgrade_assessment.dart
+  - packages/flutter_devkit/lib/src/sdk_changelog_sections.dart
+  - packages/flutter_devkit/lib/src/dart_guidance_source.dart
+  - packages/flutter_devkit/lib/src/flutter_guidance_data.dart
+  - packages/flutter_devkit/lib/src/flutter_migration_guidance.dart
+  - packages/flutter_devkit/lib/src/dart_guidance_data.dart
+  - packages/flutter_devkit/lib/src/cli.dart
+  - packages/flutter_devkit/lib/src/maintenance.dart
+  - packages/flutter_devkit/lib/src/web_safe_area_assessment.dart
+  - packages/flutter_devkit/lib/src/security.dart
+  commands:
+  - upgrade releases
+  - upgrade releases --guidance-directory
+  - upgrade fetch-archive
+  - upgrade fetch-dart-archive
+  - upgrade fetch-guidance
+  - upgrade fetch-guidance-range
+  - upgrade package-locks
+  - upgrade flutter --release-archive
+  - upgrade flutter --package-intervals
+  tests:
+  - packages/flutter_devkit/test/flutter_releases_test.dart
+  - packages/flutter_devkit/test/flutter_archive_download_test.dart
+  - packages/flutter_devkit/test/dart_release_inventory_test.dart
+  - packages/flutter_devkit/test/sdk_guidance_capture_test.dart
+  - packages/flutter_devkit/test/pub_package_archive_test.dart
+  - packages/flutter_devkit/test/pub_package_range_cli_test.dart
+  - packages/flutter_devkit/test/web_safe_area_assessment_test.dart
+  - packages/flutter_devkit/test/sdk_changelog_sections_test.dart
+  - packages/flutter_devkit/test/dart_guidance_source_test.dart
+  - packages/flutter_devkit/test/flutter_releases_cli_test.dart
+  - packages/flutter_devkit/test/maintenance_test.dart
+  - packages/flutter_devkit/test/linux_desktop_assessment_test.dart
+  verification:
+    status: partial
+    source_revision: T-009e67
+    evidence:
+    - docs/project/VERIFICATION_REPORT.md#verification-report
+    - T-009a/Official host archive smoke
+    - T-009b/Live metadata capture and offline replay
+    - T-009c1/Reviewed exact SDK findings
+    - T-009c2a/Independent live Dart inventory
+    - T-009c2b/Live exact SDK note sources
+    - T-009d1/Official Android toolchain policy range
+    - T-009d2/Official standalone design package sources
+    - T-009e1/Exact SDK source reconciliation
+    - T-009e2/Official Flutter breaking index and announcement
+    - T-009e3/Official Flutter 3.50 migration guides
+    - T-009e4/Exact Flutter 3.47.8 supplemental changelog
+    - T-009e5/Exact Xcode guidance and Apple target planning
+    - T-009e6/Exact CocoaPods guidance and declaration evidence
+    - T-009e7/Exact Visual Studio guidance and Windows target planning
+    - T-009e8/Exact Linux desktop template guidance and target planning
+    - T-009e/Combined release inspection and project planning
+    - T-009e9/Exact Android Java and KGP policy replay
+    - T-009e10/Observed exact design package lockfile evidence
+    - T-009e11/Exact public package metadata acquisition and replay
+    - T-009e12/Verified public package archive and root changelog
+    - T-009e13/Observed lockfile match for exact public package archives
+    - T-009e14/Exact public package changelog section and categories
+    - T-009e15/Observed public package interval
+    - T-009e16/Upgrade plan package interval and lockfile baseline
+    - T-009e17/Unclassified SDK changelog source coordinates
+    - T-009e18/Reviewed exact Flutter patch line coverage
+    - T-009e19/Flutter 3.47.7 and 3.47.9 exact patch line coverage
+    - T-009e20/Dart 3.13.5–3.13.7 exact patch line coverage
+    - T-009e21/Dart 3.14.0 existing reviewed note coordinates
+    - T-009e22/Dart 3.14.0 exact library note coverage
+    - T-009e23/Dart 3.14.0 exact tools and compiler note coverage
+    - T-009e24/Flutter 3.50.0 source and migration anchor reconciliation
+    - T-009e25/Flutter 3.50.0 exact Android note coverage
+    - T-009e26/Flutter 3.50.0 exact desktop note coverage
+    - T-009e27/Flutter 3.50.0 exact Web note coverage
+    - T-009e28/Web safe-area guide and project viewport evidence
+    - T-009e29/Flutter 3.50.0 exact iOS note coverage
+    - T-009e30/Flutter 3.50.0 exact Material note coverage
+    - T-009e31/Flutter 3.50.0 documentation and contributor credit coverage
+    - T-009e32/Flutter 3.50.0 first Tooling range
+    - T-009e33/Flutter 3.50.0 workspace and host Tooling range
+    - T-009e34/Flutter 3.50.0 analysis and application Tooling range
+    - T-009e35/Flutter 3.50.0 build and Android Tooling range
+    - T-009e36/Flutter 3.50.0 Web and localization Tooling range
+    - T-009e37/Flutter 3.50.0 complete exact Tooling section
+    - T-009e38/Flutter 3.50.0 first Framework range
+    - T-009e39/Flutter 3.50.0 accessibility and input Framework range
+    - T-009e40/Flutter 3.50.0 rendering and navigation Framework range
+    - T-009e41/Flutter 3.50.0 accessibility and relands Framework range
+    - T-009e42/Flutter 3.50.0 semantics and platform input Framework range
+    - T-009e43/Flutter 3.50.0 complete exact Framework section
+    - T-009e44/Flutter 3.50.0 initial Other changes range
+    - T-009e45/Flutter 3.50.0 renderer and Vulkan Other changes range
+    - T-009e46/Flutter 3.50.0 engine and CI Other changes range
+    - T-009e47/Flutter 3.50.0 engine and deprecation Other changes range
+    - T-009e48/Flutter 3.50.0 gradients and embedder Other changes range
+    - T-009e49/Flutter 3.50.0 renderer and dependencies Other changes range
+    - T-009e50/Complete Flutter 3.50.0 exact minor release notes
+    - T-009e51/Explicit candidate lockfile endpoint
+    - T-009e52/Bounded baseline and candidate package inventory
+    - T-009e53/Observed package change inventory and reviewed interval association
+    - T-009e54/Bounded manifest of independently reviewed package intervals
+    - T-009e55/Observed descending package transitions
+    - T-009e56/Complete exact collection archive review
+    - T-009e57/Complete exact http archive interval review
+    - T-009e58/Selected package target Dart constraint review
+    - T-009e59/Selected package target Flutter constraint review
+    - T-009e60/Complete exact flutter_svg archive interval review
+    - T-009e61/Actual Flutter Pub lockfile release evidence gate
+    - T-009e62/Baseline and candidate lockfile SDK constraint evidence
+    - T-009e63/Combined release and project evidence gate
+    - T-009e64/Inventory-derived SDK guidance directory replay
+    - T-009e65/Range-selected reviewed Flutter sources
+    - T-009e66/Bounded range guidance acquisition
+    - T-009e67/Linux project declarations against captured target policy
+  limitations:
+  - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
+    SDK binaries, project compatibility and migration execution require separate verification.
+  - T-009c1 reports exact reviewed findings for Flutter 3.47.7–3.50.1 and Dart 3.13.5–3.14.0.
+    Exact note capture supports explicit Flutter and Dart versions. Unlabeled changes, range coverage,
+    broader package and other native sources, and project applicability remain pending. The Android
+    capture verifies Gradle and AGP policy in the reviewed five-release range only.
+  - Flutter 3.50 assessment locates parsed legacy design-library directives and observes direct package
+    declarations. Pinned standalone changelogs cover reviewed Material 1.0.0 and 1.1.0 and Cupertino
+    1.0.0. Explicit public archives provide byte and root changelog evidence. Project applicability,
+    broader change classification, migration execution, target resolution and compatibility remain pending.
+  blockers: []
+  remaining_tasks:
+  - Extract and review applicable migration requirements from reference material and verify project and
+    native compatibility.
+  next_action: Verify scoped Android Kotlin plugin declaration and applicability evidence under T-009e68.
+- id: C39
+  name: Code Modernization
+  specification_refs:
+  - 69
+  - 71
+  priority: P1
+  phase: 8
+  dependencies:
+  - C38
+  - C43
+  status: not_started
+  subrequirements:
+  - id: C39.1
+    requirement: Apply section 69 (SDK upgrade modes) to Code Modernization.
+    specification_section: 69
+    status: not_started
+  - id: C39.2
+    requirement: Apply section 71 (Code modernization) to Code Modernization.
+    specification_section: 71
+    status: not_started
+  acceptance_criteria:
+  - Propose and apply tested compatible modernization while preserving behavior and public contracts.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Propose and apply tested compatible modernization while preserving behavior and public contracts.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C40
+  name: SDK Upgrade Modes
+  specification_refs:
+  - 69
+  - 70
+  priority: P1
+  phase: 8
+  dependencies:
+  - C38
+  status: partially_implemented
+  subrequirements:
+  - id: C40.1
+    requirement: Apply section 69 (SDK upgrade modes) to SDK Upgrade Modes.
+    specification_section: 69
+    status: not_started
+  - id: C40.2
+    requirement: Apply section 70 (Migration execution workflow) to SDK Upgrade Modes.
+    specification_section: 70
+    status: not_started
+  acceptance_criteria:
+  - Apply safe, modernize and full policies to actual candidate selection and review.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/maintenance.dart
+  commands: []
+  tests:
+  - packages/flutter_devkit/test/maintenance_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Apply safe, modernize and full policies to actual candidate selection and review.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C41
+  name: Dependency Upgrade
+  specification_refs:
+  - 72
+  priority: P1
+  phase: 8
+  dependencies:
+  - C38
+  - C43
+  status: partially_implemented
+  subrequirements:
+  - id: C41.1
+    requirement: Apply section 72 (Dependency upgrades) to Dependency Upgrade.
+    specification_section: 72
+    status: not_started
+  - id: C41.2
+    requirement: Keep the static upgrade plan’s dependency resolution status pending and verify target
+      lockfile enforcement and package resolution independently in an isolated checkout.
+    specification_section: 72
+    status: verified
+  acceptance_criteria:
+  - Resolve selective dependency upgrades and verify compatibility and regression effects.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/maintenance.dart
+  commands:
+  - upgrade flutter --to VERSION
+  tests:
+  - packages/flutter_devkit/test/maintenance_test.dart
+  verification:
+    status: partial
+    evidence:
+    - T-008e/Declared constraints
+    source_revision: T-008e
+  limitations:
+  - Declared ranges are static evidence. Selective dependency planning and resolution are open.
+  blockers:
+  - BLK-07
+  remaining_tasks:
+  - Resolve selective dependency upgrades and verify compatibility and regression effects.
+  next_action: Plan selective dependency review and preserve C38 and C43 dependency requirements.
+- id: C42
+  name: Native Platform Migration
+  specification_refs:
+  - 73
+  priority: P1
+  phase: 8
+  dependencies:
+  - C37
+  - C43
+  status: partially_implemented
+  subrequirements:
+  - id: C42.1
+    requirement: Apply section 73 (Native platform migration) to Native Platform Migration.
+    specification_section: 73
+    status: not_started
+  - id: C42.2
+    requirement: Identify reviewed Gradle and AGP risks from static Android declarations for Flutter 3.50.1
+      and distinguish unresolved metadata from runtime and native build verification.
+    specification_section: 73
+    status: verified
+  acceptance_criteria:
+  - Migrate enabled platform configs without losing custom settings, and verify only on available toolchains.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/android_upgrade_assessment.dart
+  - packages/flutter_devkit/lib/src/maintenance.dart
+  commands:
+  - upgrade flutter --to VERSION
+  tests:
+  - packages/flutter_devkit/test/android_upgrade_assessment_test.dart
+  verification:
+    status: partial
+    evidence:
+    - T-008f/Android declarations
+    source_revision: T-008f
+  limitations:
+  - Covers static Gradle wrapper and AGP literals for Flutter 3.50.1. Effective plugin and toolchain
+    resolution, other versions, other native targets and migrations remain open.
+  blockers:
+  - BLK-03
+  - BLK-07
+  remaining_tasks:
+  - Migrate enabled platform configs without losing custom settings, and verify only on available toolchains.
+  next_action: Accumulate official target policy and supported native toolchain evidence before any migration.
+- id: C43
+  name: Migration Verification and Recovery
+  specification_refs:
+  - 70
+  - 75
+  - 88
+  priority: P1
+  phase: 8
+  dependencies:
+  - C36
+  - C25
+  status: not_started
+  subrequirements:
+  - id: C43.1
+    requirement: Apply section 70 (Migration execution workflow) to Migration Verification and Recovery.
+    specification_section: 70
+    status: not_started
+  - id: C43.2
+    requirement: Apply section 75 (Migration safety and recovery) to Migration Verification and Recovery.
+    specification_section: 75
+    status: not_started
+  - id: C43.3
+    requirement: Apply section 88 (File safety and transactions) to Migration Verification and Recovery.
+    specification_section: 88
+    status: not_started
+  acceptance_criteria:
+  - Persist evidence and recover authorized migration steps with interruption and later-edit conflict tests.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Persist evidence and recover authorized migration steps with interruption and later-edit conflict tests.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C44
+  name: Profile and Template Modernization
+  specification_refs:
+  - 74
+  - 85
+  - 86
+  priority: P1
+  phase: 8
+  dependencies:
+  - C07
+  - C38
+  status: not_started
+  subrequirements:
+  - id: C44.1
+    requirement: Apply section 74 (Architecture and ecosystem migration) to Profile and Template Modernization.
+    specification_section: 74
+    status: not_started
+  - id: C44.2
+    requirement: Apply section 85 (SDK Migration Skill) to Profile and Template Modernization.
+    specification_section: 85
+    status: not_started
+  - id: C44.3
+    requirement: Apply section 86 (Configuration and versioning) to Profile and Template Modernization.
+    specification_section: 86
+    status: not_started
+  acceptance_criteria:
+  - Audit and migrate approved profile, skill, base and template versions compatibly.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Audit and migrate approved profile, skill, base and template versions compatibly.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C45
+  name: Project Bootstrap
+  specification_refs:
+  - 77
+  - 90
+  priority: P1
+  phase: 9
+  dependencies:
+  - C02
+  - C11
+  status: not_started
+  subrequirements:
+  - id: C45.1
+    requirement: Apply section 77 (Project bootstrap) to Project Bootstrap.
+    specification_section: 77
+    status: not_started
+  - id: C45.2
+    requirement: Apply section 90 (Mandatory end-to-end experiences) to Project Bootstrap.
+    specification_section: 90
+    status: not_started
+  acceptance_criteria:
+  - Bootstrap independently authored or authorized pinned bases safely and validate generated targets.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Bootstrap independently authored or authorized pinned bases safely and validate generated targets.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C46
+  name: Service and Integration Generators
+  specification_refs:
+  - 76
+  priority: P1
+  phase: 9
+  dependencies:
+  - C11
+  - E07
+  status: not_started
+  subrequirements:
+  - id: C46.1
+    requirement: Apply section 76 (Service and integration generators) to Service and Integration Generators.
+    specification_section: 76
+    status: not_started
+  acceptance_criteria:
+  - Generate verified profile-compatible service integrations, or report missing authoritative contracts.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Generate verified profile-compatible service integrations, or report missing authoritative contracts.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C47
+  name: CI/CD Integration
+  specification_refs:
+  - 78
+  - 89
+  priority: P1
+  phase: 9
+  dependencies:
+  - C28
+  - C29
+  status: not_started
+  subrequirements:
+  - id: C47.1
+    requirement: Apply section 78 (CI/CD and release automation) to CI/CD Integration.
+    specification_section: 78
+    status: not_started
+  - id: C47.2
+    requirement: Apply section 89 (Cross-platform requirements) to CI/CD Integration.
+    specification_section: 89
+    status: not_started
+  acceptance_criteria:
+  - Generate and validate CI gates and surface cross-platform verification evidence.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Generate and validate CI gates and surface cross-platform verification evidence.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C48
+  name: Release Management
+  specification_refs:
+  - 78
+  - 96
+  - 97
+  - 98
+  priority: P1
+  phase: 9
+  dependencies:
+  - C47
+  - C43
+  status: not_started
+  subrequirements:
+  - id: C48.1
+    requirement: Apply section 78 (CI/CD and release automation) to Release Management.
+    specification_section: 78
+    status: not_started
+  - id: C48.2
+    requirement: Apply section 96 (Package distribution) to Release Management.
+    specification_section: 96
+    status: not_started
+  - id: C48.3
+    requirement: Apply section 97 (GitHub repository and publication) to Release Management.
+    specification_section: 97
+    status: not_started
+  - id: C48.4
+    requirement: Apply section 98 (Final verification) to Release Management.
+    specification_section: 98
+    status: not_started
+  acceptance_criteria:
+  - Check and prepare release builds and review artifacts with publication separately authorized.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Check and prepare release builds and review artifacts with publication separately authorized.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C49
+  name: Plugin System
+  specification_refs:
+  - 81
+  - 82
+  priority: P1
+  phase: 10
+  dependencies:
+  - C51
+  - C32
+  status: not_started
+  subrequirements:
+  - id: C49.1
+    requirement: Apply section 81 (Plugin and extension SDK) to Plugin System.
+    specification_section: 81
+    status: not_started
+  - id: C49.2
+    requirement: Apply section 82 (Profile sharing and community) to Plugin System.
+    specification_section: 82
+    status: not_started
+  acceptance_criteria:
+  - Validate trust, integrity and version compatibility before installing or updating extensions.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Validate trust, integrity and version compatibility before installing or updating extensions.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C50
+  name: Custom Workflows
+  specification_refs:
+  - 36
+  - 79
+  priority: P1
+  phase: 5
+  dependencies:
+  - C25
+  status: partially_implemented
+  subrequirements:
+  - id: C50.1
+    requirement: Apply section 36 (Declarative business workflows) to Custom Workflows.
+    specification_section: 36
+    status: not_started
+  - id: C50.2
+    requirement: Apply section 79 (Custom workflow engine) to Custom Workflows.
+    specification_section: 79
+    status: not_started
+  acceptance_criteria:
+  - Validate versioned workflow DAGs and run registered scoped steps with conditions, evidence and recovery.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/workflows.dart
+  commands:
+  - l10n audit
+  - mcp serve
+  - security secrets
+  - changes
+  - upgrade flutter
+  - workflow validate
+  - workflow run
+  tests:
+  - packages/flutter_devkit/test/workflows_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Validate versioned workflow DAGs and run registered scoped steps with conditions, evidence and recovery.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: C51
+  name: Extensibility SDK
+  specification_refs:
+  - 6
+  - 81
+  priority: P1
+  phase: 10
+  dependencies:
+  - C02
+  - C25
+  status: not_started
+  subrequirements:
+  - id: C51.1
+    requirement: Apply section 6 (High-level architecture) to Extensibility SDK.
+    specification_section: 6
+    status: not_started
+  - id: C51.2
+    requirement: Apply section 81 (Plugin and extension SDK) to Extensibility SDK.
+    specification_section: 81
+    status: not_started
+  acceptance_criteria:
+  - Expose stable extension contracts with tested compatibility and trustworthy execution strategies.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Expose stable extension contracts with tested compatibility and trustworthy execution strategies.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: C52
+  name: Profile Sharing and Distribution
+  specification_refs:
+  - 11
+  - 82
+  priority: P1
+  phase: 10
+  dependencies:
+  - C02
+  - C49
+  status: partially_implemented
+  subrequirements:
+  - id: C52.1
+    requirement: Apply section 11 (Architecture profiles) to Profile Sharing and Distribution.
+    specification_section: 11
+    status: not_started
+  - id: C52.2
+    requirement: Apply section 82 (Profile sharing and community) to Profile Sharing and Distribution.
+    specification_section: 82
+    status: not_started
+  - id: C52.3
+    requirement: Inspect a versioned local bundle and its exact scoped member bytes and immutable catalog destination before installation.
+    specification_section: 82
+    status: verified
+  - id: C52.4
+    requirement: Export an exact installed version and explicitly selected resource bytes as a deterministic
+      portable local bundle with create-only protection and independent inspection.
+    specification_section: 82
+    status: verified
+  acceptance_criteria:
+  - Share and explicitly update pinned versioned profiles across local, Git and approved sources.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/profiles.dart
+  - packages/flutter_devkit/lib/src/profile_bundle.dart
+  commands:
+  - profile inspect-bundle FILE
+  - profile export-bundle ID VERSION OUTPUT
+  tests:
+  - packages/flutter_devkit/test/profiles_test.dart
+  - packages/flutter_devkit/test/profile_bundle_cli_test.dart
+  verification:
+    status: partial
+    evidence:
+    - T-011a/Local profile bundle inspection
+    - T-011b/Exact local profile bundle export
+    source_revision: T-011b
+  limitations:
+  - Local inspection checks exact declared bytes and reports catalog collision evidence.
+  - Local export includes only explicit resources and leaves active selection unchanged.
+  - Publisher trust, installed compatibility, resource installation and Git or package distribution remain open.
+  blockers: []
+  remaining_tasks:
+  - Share and explicitly update pinned versioned profiles across local, Git and approved sources.
+  next_action: Preview exact local bundle installation and protected destination conflicts under T-011c.
+- id: C53
+  name: Community Ecosystem
+  specification_refs:
+  - 82
+  - 94
+  priority: P1
+  phase: 10
+  dependencies:
+  - C52
+  status: not_started
+  subrequirements:
+  - id: C53.1
+    requirement: Apply section 82 (Profile sharing and community) to Community Ecosystem.
+    specification_section: 82
+    status: not_started
+  - id: C53.2
+    requirement: Apply section 94 (Dependency-aware implementation roadmap) to Community Ecosystem.
+    specification_section: 94
+    status: not_started
+  acceptance_criteria:
+  - Provide a discovery abstraction and local or Git-backed integration. A centralized marketplace is approved future
+    scope.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Provide a discovery abstraction and local or Git-backed integration. A centralized marketplace is approved future
+    scope.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E01
+  name: Basic Generators
+  specification_refs:
+  - 18
+  - 54
+  priority: P0
+  phase: 2
+  dependencies:
+  - C02
+  status: partially_implemented
+  subrequirements:
+  - id: E01.1
+    requirement: Apply section 18 (Basic code generation) to Basic Generators.
+    specification_section: 18
+    status: not_started
+  - id: E01.2
+    requirement: Apply section 54 (Built-in minimal profile) to Basic Generators.
+    specification_section: 54
+    status: not_started
+  acceptance_criteria:
+  - Generate the requested compatible basic types deterministically with dry-run and no unauthorized overwrite.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/generation.dart
+  commands:
+  - profile list
+  - profile inspect
+  - profile import
+  - generator list
+  - make list
+  - make TYPE NAME
+  tests:
+  - packages/flutter_devkit/test/generation_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Generate the requested compatible basic types deterministically with dry-run and no unauthorized overwrite.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E02
+  name: Dynamic Custom Generator Registry
+  specification_refs:
+  - 19
+  - 20
+  priority: P0
+  phase: 2
+  dependencies:
+  - C02
+  status: partially_implemented
+  subrequirements:
+  - id: E02.1
+    requirement: Apply section 19 (Custom generator registry) to Dynamic Custom Generator Registry.
+    specification_section: 19
+    status: not_started
+  - id: E02.2
+    requirement: Apply section 20 (Template engine and extraction) to Dynamic Custom Generator Registry.
+    specification_section: 20
+    status: not_started
+  acceptance_criteria:
+  - Register arbitrary compatible generators with versioned templates, validation, conditional inputs and role bindings.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/generation.dart
+  - packages/flutter_devkit/lib/src/profiles.dart
+  commands:
+  - profile list
+  - profile inspect
+  - profile import
+  - generator list
+  - make list
+  - make TYPE NAME
+  tests:
+  - packages/flutter_devkit/test/generation_test.dart
+  - packages/flutter_devkit/test/profiles_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Register arbitrary compatible generators with versioned templates, validation, conditional inputs and role bindings.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E03
+  name: Core Infrastructure Configuration
+  specification_refs:
+  - 10
+  - 14
+  - 17
+  priority: P0
+  phase: 1
+  dependencies:
+  - C01
+  status: partially_implemented
+  subrequirements:
+  - id: E03.1
+    requirement: Apply section 10 (Project initialization and configuration) to Core Infrastructure Configuration.
+    specification_section: 10
+    status: not_started
+  - id: E03.2
+    requirement: Apply section 14 (Core infrastructure configuration) to Core Infrastructure Configuration.
+    specification_section: 14
+    status: not_started
+  - id: E03.3
+    requirement: Apply section 17 (Core-first generation and implementation) to Core Infrastructure Configuration.
+    specification_section: 17
+    status: not_started
+  - id: E03.4
+    requirement: Discover advisory local infrastructure roots and explicitly confirm selected paths without applying
+      suggestions to unattended projects.
+    specification_section: 14
+    status: verified
+  acceptance_criteria:
+  - Discover and explicitly confirm local roots, workspace packages, external approval and protection policies.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/project.dart
+  - packages/flutter_devkit/lib/src/cli.dart
+  commands:
+  - init
+  - doctor
+  - status
+  - config show
+  - config validate
+  tests:
+  - packages/flutter_devkit/test/foundation_test.dart
+  - packages/flutter_devkit/test/cli_workflow_test.dart
+  - packages/flutter_devkit/test/init_cli_test.dart
+  verification:
+    status: partial
+    evidence:
+    - T-002d/Interactive-init
+    source_revision: T-002d checkpoint
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Discover and explicitly confirm local roots, workspace packages, external approval and protection policies.
+  next_action: Add workspace shared-package and explicitly approved external infrastructure configuration with scoped
+    discovery.
+- id: E04
+  name: Core Infrastructure Discovery
+  specification_refs:
+  - 15
+  - 17
+  - 25
+  priority: P0
+  phase: 2
+  dependencies:
+  - E03
+  status: partially_implemented
+  subrequirements:
+  - id: E04.1
+    requirement: Apply section 15 (Core infrastructure discovery and registry) to Core Infrastructure Discovery.
+    specification_section: 15
+    status: not_started
+  - id: E04.2
+    requirement: Apply section 17 (Core-first generation and implementation) to Core Infrastructure Discovery.
+    specification_section: 17
+    status: not_started
+  - id: E04.3
+    requirement: Apply section 25 (Project intelligence and indexing) to Core Infrastructure Discovery.
+    specification_section: 25
+    status: not_started
+  acceptance_criteria:
+  - Discover actual resolved public symbols and provenance across configured infrastructure roots.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/infrastructure.dart
+  commands:
+  - core discover
+  - core validate
+  - core find
+  - core index
+  - core snapshots
+  - core diff
+  tests:
+  - packages/flutter_devkit/test/infrastructure_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Discover actual resolved public symbols and provenance across configured infrastructure roots.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E05
+  name: Infrastructure Contract Registry
+  specification_refs:
+  - 15
+  - 16
+  - 17
+  priority: P0
+  phase: 2
+  dependencies:
+  - E04
+  status: partially_implemented
+  subrequirements:
+  - id: E05.1
+    requirement: Apply section 15 (Core infrastructure discovery and registry) to Infrastructure Contract Registry.
+    specification_section: 15
+    status: not_started
+  - id: E05.2
+    requirement: Apply section 16 (Infrastructure role mapping) to Infrastructure Contract Registry.
+    specification_section: 16
+    status: not_started
+  - id: E05.3
+    requirement: Apply section 17 (Core-first generation and implementation) to Infrastructure Contract Registry.
+    specification_section: 17
+    status: not_started
+  acceptance_criteria:
+  - Persist qualified public signatures, contracts, exports, fingerprints and visibility without guessing.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/infrastructure.dart
+  - packages/flutter_devkit/lib/src/core_snapshots.dart
+  commands:
+  - core discover
+  - core validate
+  - core find
+  - core index
+  - core snapshots
+  - core diff
+  tests:
+  - packages/flutter_devkit/test/infrastructure_test.dart
+  - packages/flutter_devkit/test/core_snapshots_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Persist qualified public signatures, contracts, exports, fingerprints and visibility without guessing.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E06
+  name: Infrastructure Role Mapping
+  specification_refs:
+  - 16
+  - 17
+  priority: P0
+  phase: 2
+  dependencies:
+  - E05
+  - C02
+  status: partially_implemented
+  subrequirements:
+  - id: E06.1
+    requirement: Apply section 16 (Infrastructure role mapping) to Infrastructure Role Mapping.
+    specification_section: 16
+    status: not_started
+  - id: E06.2
+    requirement: Apply section 17 (Core-first generation and implementation) to Infrastructure Role Mapping.
+    specification_section: 17
+    status: partially_implemented
+  acceptance_criteria:
+  - Resolve logical roles by exported identity, enforce contracts and surface missing or ambiguous bindings.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/infrastructure.dart
+  - packages/flutter_devkit/lib/src/core_bindings.dart
+  - packages/flutter_devkit/lib/src/cli.dart
+  commands:
+  - core discover
+  - core validate
+  - core find
+  - core index
+  - core snapshots
+  - core diff
+  - make TYPE NAME
+  tests:
+  - packages/flutter_devkit/test/infrastructure_test.dart
+  - packages/flutter_devkit/test/core_bindings_test.dart
+  - packages/flutter_devkit/test/cli_workflow_test.dart
+  verification:
+    status: partial
+    evidence:
+    - docs/project/VERIFICATION_REPORT.md#verification-report
+    source_revision: T-R01
+  limitations:
+  - Explicit template variables accept resolved public identity. Automatic schema UI reuse and signature
+    compatibility review remain open.
+  blockers: []
+  remaining_tasks:
+  - Validate declared capabilities and reuse compatible shared components during schema-driven generation.
+  next_action: Define and verify contracts for schema-driven component reuse.
+- id: E07
+  name: Core-First Implementation
+  specification_refs:
+  - 17
+  - 34
+  priority: P0
+  phase: 2
+  dependencies:
+  - E06
+  - C11
+  status: partially_implemented
+  subrequirements:
+  - id: E07.1
+    requirement: Apply section 17 (Core-first generation and implementation) to Core-First Implementation.
+    specification_section: 17
+    status: partially_implemented
+  - id: E07.2
+    requirement: Apply section 34 (Default UI generation (mandatory P0)) to Core-First Implementation.
+    specification_section: 34
+    status: not_started
+  acceptance_criteria:
+  - Reuse suitable public contracts in generated code and protect shared sources.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/core_bindings.dart
+  - packages/flutter_devkit/lib/src/cli.dart
+  commands:
+  - make TYPE NAME
+  tests:
+  - packages/flutter_devkit/test/core_bindings_test.dart
+  - packages/flutter_devkit/test/cli_workflow_test.dart
+  verification:
+    status: partial
+    evidence:
+    - docs/project/VERIFICATION_REPORT.md#verification-report
+    source_revision: T-R01
+  limitations:
+  - Explicit template variables accept resolved public identity. Automatic schema UI reuse and signature
+    compatibility review remain open.
+  blockers: []
+  remaining_tasks:
+  - Validate declared capabilities and reuse compatible shared components during schema-driven generation.
+  next_action: Define and verify contracts for schema-driven component reuse.
+- id: E08
+  name: Core Contract Change Detection
+  specification_refs:
+  - 17
+  - 25
+  - 29
+  - 90
+  priority: P1
+  phase: 4
+  dependencies:
+  - E05
+  - C13
+  status: partially_implemented
+  subrequirements:
+  - id: E08.1
+    requirement: Apply section 17 (Core-first generation and implementation) to Core Contract Change Detection.
+    specification_section: 17
+    status: not_started
+  - id: E08.2
+    requirement: Apply section 25 (Project intelligence and indexing) to Core Contract Change Detection.
+    specification_section: 25
+    status: not_started
+  - id: E08.3
+    requirement: Apply section 29 (Impact analysis and dependency graph) to Core Contract Change Detection.
+    specification_section: 29
+    status: not_started
+  - id: E08.4
+    requirement: Apply section 90 (Mandatory end-to-end experiences) to Core Contract Change Detection.
+    specification_section: 90
+    status: not_started
+  acceptance_criteria:
+  - Detect changes, affected consumers and invalidated evidence from relevant public contract fingerprints.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/core_snapshots.dart
+  commands:
+  - core discover
+  - core validate
+  - core find
+  - core index
+  - core snapshots
+  - core diff
+  tests:
+  - packages/flutter_devkit/test/core_snapshots_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Detect changes, affected consumers and invalidated evidence from relevant public contract fingerprints.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E09
+  name: External Shared Package Support
+  specification_refs:
+  - 14
+  - 15
+  - 17
+  priority: P0
+  phase: 2
+  dependencies:
+  - E03
+  - E04
+  status: partially_implemented
+  subrequirements:
+  - id: E09.1
+    requirement: Apply section 14 (Core infrastructure configuration) to External Shared Package Support.
+    specification_section: 14
+    status: not_started
+  - id: E09.2
+    requirement: Apply section 15 (Core infrastructure discovery and registry) to External Shared Package Support.
+    specification_section: 15
+    status: not_started
+  - id: E09.3
+    requirement: Apply section 17 (Core-first generation and implementation) to External Shared Package Support.
+    specification_section: 17
+    status: not_started
+  acceptance_criteria:
+  - Support approved workspace and external packages through safe scope and actual exports.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/infrastructure.dart
+  - packages/flutter_devkit/lib/src/project.dart
+  commands: []
+  tests:
+  - packages/flutter_devkit/test/infrastructure_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Support approved workspace and external packages through safe scope and actual exports.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E10
+  name: Extensible Design Languages
+  specification_refs:
+  - 30
+  - 31
+  priority: P1
+  phase: 7
+  dependencies:
+  - C19
+  - C02
+  status: not_started
+  subrequirements:
+  - id: E10.1
+    requirement: Apply section 30 (Design system intelligence) to Extensible Design Languages.
+    specification_section: 30
+    status: not_started
+  - id: E10.2
+    requirement: Apply section 31 (Extensible design languages) to Extensible Design Languages.
+    specification_section: 31
+    status: not_started
+  acceptance_criteria:
+  - Extend independent design languages with compatible tokens, policies and renderers.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Extend independent design languages with compatible tokens, policies and renderers.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E11
+  name: Liquid Glass Design Profile
+  specification_refs:
+  - 31
+  - 32
+  - 90
+  priority: P1
+  phase: 7
+  dependencies:
+  - E10
+  status: not_started
+  subrequirements:
+  - id: E11.1
+    requirement: Apply section 31 (Extensible design languages) to Liquid Glass Design Profile.
+    specification_section: 31
+    status: not_started
+  - id: E11.2
+    requirement: Apply section 32 (Liquid Glass support) to Liquid Glass Design Profile.
+    specification_section: 32
+    status: not_started
+  - id: E11.3
+    requirement: Apply section 90 (Mandatory end-to-end experiences) to Liquid Glass Design Profile.
+    specification_section: 90
+    status: not_started
+  acceptance_criteria:
+  - Provide functional opt-in Liquid Glass with explicitly supported fallback and verified render claims.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers:
+  - BLK-03
+  remaining_tasks:
+  - Provide functional opt-in Liquid Glass with explicitly supported fallback and verified render claims.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E12
+  name: Adaptive Design Rendering
+  specification_refs:
+  - 31
+  - 32
+  - 50
+  priority: P1
+  phase: 7
+  dependencies:
+  - E10
+  - E22
+  status: not_started
+  subrequirements:
+  - id: E12.1
+    requirement: Apply section 31 (Extensible design languages) to Adaptive Design Rendering.
+    specification_section: 31
+    status: not_started
+  - id: E12.2
+    requirement: Apply section 32 (Liquid Glass support) to Adaptive Design Rendering.
+    specification_section: 32
+    status: not_started
+  - id: E12.3
+    requirement: Apply section 50 (Capability negotiation) to Adaptive Design Rendering.
+    specification_section: 50
+    status: not_started
+  acceptance_criteria:
+  - Select compatible renderers and fallback from actual platform and accessibility capabilities.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Select compatible renderers and fallback from actual platform and accessibility capabilities.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E13
+  name: Liquid Glass Accessibility and Performance
+  specification_refs:
+  - 32
+  - 56
+  - 63
+  priority: P1
+  phase: 7
+  dependencies:
+  - E11
+  - E12
+  status: not_started
+  subrequirements:
+  - id: E13.1
+    requirement: Apply section 32 (Liquid Glass support) to Liquid Glass Accessibility and Performance.
+    specification_section: 32
+    status: not_started
+  - id: E13.2
+    requirement: Apply section 56 (AI visual validation) to Liquid Glass Accessibility and Performance.
+    specification_section: 56
+    status: not_started
+  - id: E13.3
+    requirement: Apply section 63 (Performance intelligence) to Liquid Glass Accessibility and Performance.
+    specification_section: 63
+    status: not_started
+  acceptance_criteria:
+  - Verify accessibility and adaptive fallback, and distinguish profiling measurements from static candidates.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers:
+  - BLK-03
+  remaining_tasks:
+  - Verify accessibility and adaptive fallback, and distinguish profiling measurements from static candidates.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E14
+  name: Hybrid AI Architecture
+  specification_refs:
+  - 40
+  - 41
+  - 42
+  priority: P1
+  phase: 6
+  dependencies:
+  - C01
+  - E21
+  status: not_started
+  subrequirements:
+  - id: E14.1
+    requirement: Apply section 40 (Hybrid AI architecture) to Hybrid AI Architecture.
+    specification_section: 40
+    status: not_started
+  - id: E14.2
+    requirement: Apply section 41 (AI integrations) to Hybrid AI Architecture.
+    specification_section: 41
+    status: not_started
+  - id: E14.3
+    requirement: Apply section 42 (AI interfaces) to Hybrid AI Architecture.
+    specification_section: 42
+    status: not_started
+  acceptance_criteria:
+  - Separate deterministic execution, advisory providers and execution-capable agents behind tested contracts.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Separate deterministic execution, advisory providers and execution-capable agents behind tested contracts.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E15
+  name: Local Coding Agent Integration
+  specification_refs:
+  - 41
+  - 42
+  - 43
+  priority: P1
+  phase: 6
+  dependencies:
+  - E14
+  status: not_started
+  subrequirements:
+  - id: E15.1
+    requirement: Apply section 41 (AI integrations) to Local Coding Agent Integration.
+    specification_section: 41
+    status: not_started
+  - id: E15.2
+    requirement: Apply section 42 (AI interfaces) to Local Coding Agent Integration.
+    specification_section: 42
+    status: not_started
+  - id: E15.3
+    requirement: Apply section 43 (AI setup and model routing) to Local Coding Agent Integration.
+    specification_section: 43
+    status: not_started
+  acceptance_criteria:
+  - Verify installed agent invocation, official auth, limits and structured output against actual protocol.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers:
+  - BLK-02
+  remaining_tasks:
+  - Verify installed agent invocation, official auth, limits and structured output against actual protocol.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E16
+  name: Bring Your Own API Key
+  specification_refs:
+  - 41
+  - 42
+  - 43
+  priority: P1
+  phase: 6
+  dependencies:
+  - E14
+  status: not_started
+  subrequirements:
+  - id: E16.1
+    requirement: Apply section 41 (AI integrations) to Bring Your Own API Key.
+    specification_section: 41
+    status: not_started
+  - id: E16.2
+    requirement: Apply section 42 (AI interfaces) to Bring Your Own API Key.
+    specification_section: 42
+    status: not_started
+  - id: E16.3
+    requirement: Apply section 43 (AI setup and model routing) to Bring Your Own API Key.
+    specification_section: 43
+    status: not_started
+  acceptance_criteria:
+  - Support optional direct API adapters with approved credentials, provider-specific capabilities and redacted
+    errors.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers:
+  - BLK-02
+  remaining_tasks:
+  - Support optional direct API adapters with approved credentials, provider-specific capabilities and redacted
+    errors.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E17
+  name: Local Model Integration
+  specification_refs:
+  - 41
+  - 42
+  - 43
+  priority: P1
+  phase: 6
+  dependencies:
+  - E14
+  status: not_started
+  subrequirements:
+  - id: E17.1
+    requirement: Apply section 41 (AI integrations) to Local Model Integration.
+    specification_section: 41
+    status: not_started
+  - id: E17.2
+    requirement: Apply section 42 (AI interfaces) to Local Model Integration.
+    specification_section: 42
+    status: not_started
+  - id: E17.3
+    requirement: Apply section 43 (AI setup and model routing) to Local Model Integration.
+    specification_section: 43
+    status: not_started
+  acceptance_criteria:
+  - Discover and use supported local models without automatic unapproved downloads or invented capabilities.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers:
+  - BLK-02
+  remaining_tasks:
+  - Discover and use supported local models without automatic unapproved downloads or invented capabilities.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E18
+  name: Task-Based Model Routing
+  specification_refs:
+  - 43
+  - 50
+  priority: P1
+  phase: 6
+  dependencies:
+  - E14
+  - E22
+  status: not_started
+  subrequirements:
+  - id: E18.1
+    requirement: Apply section 43 (AI setup and model routing) to Task-Based Model Routing.
+    specification_section: 43
+    status: not_started
+  - id: E18.2
+    requirement: Apply section 50 (Capability negotiation) to Task-Based Model Routing.
+    specification_section: 50
+    status: not_started
+  acceptance_criteria:
+  - Route tasks based on policy, budgets and discovered capabilities without silent paid switching.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Route tasks based on policy, budgets and discovered capabilities without silent paid switching.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E19
+  name: Structured AI Decisions
+  specification_refs:
+  - 44
+  - 45
+  priority: P1
+  phase: 6
+  dependencies:
+  - E14
+  status: not_started
+  subrequirements:
+  - id: E19.1
+    requirement: Apply section 44 (Structured AI decisions) to Structured AI Decisions.
+    specification_section: 44
+    status: not_started
+  - id: E19.2
+    requirement: Apply section 45 (Controlled action execution) to Structured AI Decisions.
+    specification_section: 45
+    status: not_started
+  acceptance_criteria:
+  - Validate versioned structured outputs, scope, paths and evidence before accepting or resolving proposed actions.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Validate versioned structured outputs, scope, paths and evidence before accepting or resolving proposed actions.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E20
+  name: Controlled Action Execution
+  specification_refs:
+  - 45
+  - 57
+  - 88
+  priority: P1
+  phase: 6
+  dependencies:
+  - C25
+  - E19
+  status: not_started
+  subrequirements:
+  - id: E20.1
+    requirement: Apply section 45 (Controlled action execution) to Controlled Action Execution.
+    specification_section: 45
+    status: not_started
+  - id: E20.2
+    requirement: Apply section 57 (Guardrails) to Controlled Action Execution.
+    specification_section: 57
+    status: not_started
+  - id: E20.3
+    requirement: Apply section 88 (File safety and transactions) to Controlled Action Execution.
+    specification_section: 88
+    status: not_started
+  acceptance_criteria:
+  - Authorize bounded registered actions with approvals bound to current fingerprints and verification.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Authorize bounded registered actions with approvals bound to current fingerprints and verification.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E21
+  name: AI Optional Architecture
+  specification_refs:
+  - 40
+  - 47
+  - 49
+  - 90
+  priority: P0
+  phase: 1
+  dependencies:
+  - C01
+  status: partially_implemented
+  subrequirements:
+  - id: E21.1
+    requirement: Apply section 40 (Hybrid AI architecture) to AI Optional Architecture.
+    specification_section: 40
+    status: not_started
+  - id: E21.2
+    requirement: Apply section 47 (AI-optional architecture) to AI Optional Architecture.
+    specification_section: 47
+    status: not_started
+  - id: E21.3
+    requirement: Apply section 49 (Mandatory fallback matrix) to AI Optional Architecture.
+    specification_section: 49
+    status: not_started
+  - id: E21.4
+    requirement: Apply section 90 (Mandatory end-to-end experiences) to AI Optional Architecture.
+    specification_section: 90
+    status: not_started
+  acceptance_criteria:
+  - Run deterministic work with AI disabled, fail required checks explicitly and preserve deferred or manual work.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/cli.dart
+  - packages/flutter_devkit/lib/src/features.dart
+  commands:
+  - init
+  - doctor
+  - status
+  - config show
+  - config validate
+  tests:
+  - packages/flutter_devkit/test/cli_workflow_test.dart
+  - packages/flutter_devkit/test/features_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Run deterministic work with AI disabled, fail required checks explicitly and preserve deferred or manual work.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E22
+  name: Capability Negotiation
+  specification_refs:
+  - 43
+  - 50
+  priority: P0
+  phase: 3
+  dependencies:
+  - C01
+  - E21
+  status: partially_implemented
+  subrequirements:
+  - id: E22.1
+    requirement: Apply section 43 (AI setup and model routing) to Capability Negotiation.
+    specification_section: 43
+    status: not_started
+  - id: E22.2
+    requirement: Apply section 50 (Capability negotiation) to Capability Negotiation.
+    specification_section: 50
+    status: not_started
+  - id: E22.3
+    requirement: Evaluate reported AI availability and capabilities against no-AI and offline policy and
+      report the local adapter inventory without starting providers.
+    specification_section: 50
+    status: verified
+  acceptance_criteria:
+  - Preflight real capabilities and explain unsupported toolchains, contracts, designs and permissions.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/cli.dart
+  - packages/flutter_devkit/lib/src/ai_capabilities.dart
+  commands:
+  - ai status
+  - init
+  - doctor
+  - status
+  - config show
+  - config validate
+  tests:
+  - packages/flutter_devkit/test/ai_capabilities_test.dart
+  - packages/flutter_devkit/test/foundation_test.dart
+  - packages/flutter_devkit/test/cli_workflow_test.dart
+  verification:
+    status: partial
+    evidence:
+    - T-007b/Adapter reports
+    source_revision: T-007b
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - CLI inventory is empty in this build. Controlled evidence tests cover the report and preflight.
+    Real adapter discovery, auth, capabilities and routing remain open.
+  blockers: []
+  remaining_tasks:
+  - Preflight real capabilities and explain unsupported toolchains, contracts, designs and permissions.
+  next_action: Extend preflight with actual supported provider and project capability evidence as adapters become available.
+- id: E23
+  name: Deterministic Fallback Registry
+  specification_refs:
+  - 48
+  - 49
+  priority: P0
+  phase: 3
+  dependencies:
+  - E21
+  - E22
+  status: not_started
+  subrequirements:
+  - id: E23.1
+    requirement: Apply section 48 (Deterministic fallback registry) to Deterministic Fallback Registry.
+    specification_section: 48
+    status: not_started
+  - id: E23.2
+    requirement: Apply section 49 (Mandatory fallback matrix) to Deterministic Fallback Registry.
+    specification_section: 49
+    status: not_started
+  acceptance_criteria:
+  - Resolve extensible ordered fallback entries with prerequisites, verification, limits and pending requirements.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Resolve extensible ordered fallback entries with prerequisites, verification, limits and pending requirements.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E24
+  name: Schema-Driven Default UI
+  specification_refs:
+  - 34
+  - 49
+  - 90
+  priority: P0
+  phase: 3
+  dependencies:
+  - C10
+  - C16
+  - E06
+  status: partially_implemented
+  subrequirements:
+  - id: E24.1
+    requirement: Apply section 34 (Default UI generation (mandatory P0)) to Schema-Driven Default UI.
+    specification_section: 34
+    status: not_started
+  - id: E24.2
+    requirement: Apply section 49 (Mandatory fallback matrix) to Schema-Driven Default UI.
+    specification_section: 49
+    status: not_started
+  - id: E24.3
+    requirement: Apply section 90 (Mandatory end-to-end experiences) to Schema-Driven Default UI.
+    specification_section: 90
+    status: not_started
+  acceptance_criteria:
+  - Generate functional default UI from reviewed fields and compatible components, excluding sensitive fields by
+    default.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/contracts.dart
+  commands:
+  - api import
+  - api list
+  - api operations
+  - api diff
+  - api generate list
+  - api generate form
+  tests:
+  - packages/flutter_devkit/test/contracts_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Generate functional default UI from reviewed fields and compatible components, excluding sensitive fields by
+    default.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E25
+  name: Schema-Driven Forms
+  specification_refs:
+  - 35
+  - 49
+  - 90
+  priority: P0
+  phase: 3
+  dependencies:
+  - C10
+  - C16
+  - E06
+  status: partially_implemented
+  subrequirements:
+  - id: E25.1
+    requirement: Apply section 35 (Default form generation) to Schema-Driven Forms.
+    specification_section: 35
+    status: not_started
+  - id: E25.2
+    requirement: Apply section 49 (Mandatory fallback matrix) to Schema-Driven Forms.
+    specification_section: 49
+    status: not_started
+  - id: E25.3
+    requirement: Apply section 90 (Mandatory end-to-end experiences) to Schema-Driven Forms.
+    specification_section: 90
+    status: not_started
+  - id: E25.4
+    requirement: Omit null optional fields while keeping submitted false and zero values and generating analyzer-compatible
+      Dart.
+    specification_section: 35
+    status: verified
+  - id: E25.5
+    requirement: Verify generated primitive schema form submission and optional value omission in Flutter widget
+      tests.
+    specification_section: 35
+    status: verified
+  - id: E25.6
+    requirement: Build the synthetic schema-driven Flutter fixture for Web and verify actual output artifacts.
+    specification_section: 90
+    status: verified
+  acceptance_criteria:
+  - Generate and verify forms from authoritative schema with validation, safe submission and state feedback.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/contracts.dart
+  commands:
+  - api import
+  - api list
+  - api operations
+  - api diff
+  - api generate list
+  - api generate form
+  tests:
+  - packages/flutter_devkit/test/contracts_test.dart
+  verification:
+    status: partial
+    evidence:
+    - T-001b/Form-generator
+    - T-001c/CI-matrix
+    - T-001e/Actual-Web-build
+    source_revision: T-001e checkpoint
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - Targeted Dart checks passed at T-001b. Flutter widget tests passed at T-001c for the synthetic fixture.
+  blockers: []
+  remaining_tasks:
+  - Generate and verify forms from authoritative schema with validation, safe submission and state feedback.
+  next_action: Expand the supported request schema and profile-specific form bindings with actual behavior tests.
+- id: E26
+  name: Declarative Business Behaviors
+  specification_refs:
+  - 36
+  - 49
+  - 79
+  priority: P0
+  phase: 3
+  dependencies:
+  - C50
+  - C16
+  status: not_started
+  subrequirements:
+  - id: E26.1
+    requirement: Apply section 36 (Declarative business workflows) to Declarative Business Behaviors.
+    specification_section: 36
+    status: not_started
+  - id: E26.2
+    requirement: Apply section 49 (Mandatory fallback matrix) to Declarative Business Behaviors.
+    specification_section: 49
+    status: not_started
+  - id: E26.3
+    requirement: Apply section 79 (Custom workflow engine) to Declarative Business Behaviors.
+    specification_section: 79
+    status: not_started
+  acceptance_criteria:
+  - Compile supported business actions with profile bindings and preserve unresolved logic for review.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Compile supported business actions with profile bindings and preserve unresolved logic for review.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E27
+  name: Progressive Implementation
+  specification_refs:
+  - 51
+  - 60
+  priority: P0
+  phase: 3
+  dependencies:
+  - C10
+  status: partially_implemented
+  subrequirements:
+  - id: E27.1
+    requirement: Apply section 51 (Progressive implementation) to Progressive Implementation.
+    specification_section: 51
+    status: not_started
+  - id: E27.2
+    requirement: Apply section 60 (Feature lifecycle) to Progressive Implementation.
+    specification_section: 60
+    status: not_started
+  acceptance_criteria:
+  - Track independent readiness and only advance milestones with evidence.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/features.dart
+  commands: []
+  tests:
+  - packages/flutter_devkit/test/features_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Track independent readiness and only advance milestones with evidence.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E28
+  name: Feature Enhancement
+  specification_refs:
+  - 52
+  - 53
+  - 90
+  priority: P1
+  phase: 7
+  dependencies:
+  - E27
+  - E29
+  - E30
+  status: not_started
+  subrequirements:
+  - id: E28.1
+    requirement: Apply section 52 (Feature enhancement) to Feature Enhancement.
+    specification_section: 52
+    status: not_started
+  - id: E28.2
+    requirement: Apply section 53 (Handoff and deferred tasks) to Feature Enhancement.
+    specification_section: 53
+    status: not_started
+  - id: E28.3
+    requirement: Apply section 90 (Mandatory end-to-end experiences) to Feature Enhancement.
+    specification_section: 90
+    status: not_started
+  acceptance_criteria:
+  - Resume stale-checked pending enhancement with scoped apply, verification and problem reporting.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Resume stale-checked pending enhancement with scoped apply, verification and problem reporting.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E29
+  name: Pending Enhancement Tracking
+  specification_refs:
+  - 51
+  - 52
+  - 53
+  priority: P0
+  phase: 3
+  dependencies:
+  - C10
+  status: partially_implemented
+  subrequirements:
+  - id: E29.1
+    requirement: Apply section 51 (Progressive implementation) to Pending Enhancement Tracking.
+    specification_section: 51
+    status: not_started
+  - id: E29.2
+    requirement: Apply section 52 (Feature enhancement) to Pending Enhancement Tracking.
+    specification_section: 52
+    status: not_started
+  - id: E29.3
+    requirement: Apply section 53 (Handoff and deferred tasks) to Pending Enhancement Tracking.
+    specification_section: 53
+    status: not_started
+  acceptance_criteria:
+  - Track pending enhancement scope, reasons, readiness, requirements and repeatable resumption.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/features.dart
+  commands:
+  - feature import
+  - feature list
+  - feature inspect
+  - feature pending
+  - feature export
+  tests:
+  - packages/flutter_devkit/test/features_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Track pending enhancement scope, reasons, readiness, requirements and repeatable resumption.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E30
+  name: Non-Destructive UI Replacement
+  specification_refs:
+  - 52
+  - 57
+  - 88
+  - 90
+  priority: P1
+  phase: 7
+  dependencies:
+  - C25
+  - E27
+  status: not_started
+  subrequirements:
+  - id: E30.1
+    requirement: Apply section 52 (Feature enhancement) to Non-Destructive UI Replacement.
+    specification_section: 52
+    status: not_started
+  - id: E30.2
+    requirement: Apply section 57 (Guardrails) to Non-Destructive UI Replacement.
+    specification_section: 57
+    status: not_started
+  - id: E30.3
+    requirement: Apply section 88 (File safety and transactions) to Non-Destructive UI Replacement.
+    specification_section: 88
+    status: not_started
+  - id: E30.4
+    requirement: Apply section 90 (Mandatory end-to-end experiences) to Non-Destructive UI Replacement.
+    specification_section: 90
+    status: not_started
+  acceptance_criteria:
+  - Apply UI-only changes after fingerprint checks while preserving API, business logic and unrelated edits.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Apply UI-only changes after fingerprint checks while preserving API, business logic and unrelated edits.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E31
+  name: Manual Implementation
+  specification_refs:
+  - 47
+  - 49
+  - 52
+  - 53
+  priority: P0
+  phase: 3
+  dependencies:
+  - C10
+  - C14
+  status: partially_implemented
+  subrequirements:
+  - id: E31.1
+    requirement: Apply section 47 (AI-optional architecture) to Manual Implementation.
+    specification_section: 47
+    status: not_started
+  - id: E31.2
+    requirement: Apply section 49 (Mandatory fallback matrix) to Manual Implementation.
+    specification_section: 49
+    status: not_started
+  - id: E31.3
+    requirement: Apply section 52 (Feature enhancement) to Manual Implementation.
+    specification_section: 52
+    status: not_started
+  - id: E31.4
+    requirement: Apply section 53 (Handoff and deferred tasks) to Manual Implementation.
+    specification_section: 53
+    status: not_started
+  acceptance_criteria:
+  - Support scoped manual workflows with requirements, remaining work and verified reconciliation.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/handoff.dart
+  commands: []
+  tests:
+  - packages/flutter_devkit/test/handoff_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Support scoped manual workflows with requirements, remaining work and verified reconciliation.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E32
+  name: Portable AI Handoff
+  specification_refs:
+  - 53
+  - 90
+  priority: P1
+  phase: 6
+  dependencies:
+  - C14
+  - C32
+  status: partially_implemented
+  subrequirements:
+  - id: E32.1
+    requirement: Apply section 53 (Handoff and deferred tasks) to Portable AI Handoff.
+    specification_section: 53
+    status: not_started
+  - id: E32.2
+    requirement: Apply section 90 (Mandatory end-to-end experiences) to Portable AI Handoff.
+    specification_section: 90
+    status: not_started
+  - id: E32.3
+    requirement: Export applicable accepted ADRs only by explicit opt-in, within the existing payload budget.
+    specification_section: 53
+    status: verified
+  acceptance_criteria:
+  - Export safe portable implementation context with selected authorized artifacts and provenance.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/handoff.dart
+  commands:
+  - feature import
+  - feature list
+  - feature inspect
+  - feature pending
+  - feature export
+  tests:
+  - packages/flutter_devkit/test/handoff_test.dart
+  verification:
+    status: partial
+    evidence:
+    - T-003d/Decision-context
+    source_revision: T-003d checkpoint
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Export safe portable implementation context with selected authorized artifacts and provenance.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E33
+  name: Deferred AI Execution
+  specification_refs:
+  - 47
+  - 53
+  priority: P1
+  phase: 6
+  dependencies:
+  - E29
+  - E32
+  status: not_started
+  subrequirements:
+  - id: E33.1
+    requirement: Apply section 47 (AI-optional architecture) to Deferred AI Execution.
+    specification_section: 47
+    status: not_started
+  - id: E33.2
+    requirement: Apply section 53 (Handoff and deferred tasks) to Deferred AI Execution.
+    specification_section: 53
+    status: not_started
+  acceptance_criteria:
+  - Persist resumable deferred execution with stable identity, dependencies and stale-context recovery.
+  implementation_paths: []
+  commands: []
+  tests: []
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations: []
+  blockers: []
+  remaining_tasks:
+  - Persist resumable deferred execution with stable identity, dependencies and stale-context recovery.
+  next_action: Implement this capability once its prerequisites support the acceptance criteria.
+- id: E34
+  name: Partial Verification Reporting
+  specification_refs:
+  - 55
+  - 59
+  - 98
+  priority: P1
+  phase: 5
+  dependencies:
+  - C28
+  status: partially_implemented
+  subrequirements:
+  - id: E34.1
+    requirement: Apply section 55 (Architecture validation) to Partial Verification Reporting.
+    specification_section: 55
+    status: not_started
+  - id: E34.2
+    requirement: Apply section 59 (Definition of Done) to Partial Verification Reporting.
+    specification_section: 59
+    status: not_started
+  - id: E34.3
+    requirement: Apply section 98 (Final verification) to Partial Verification Reporting.
+    specification_section: 98
+    status: not_started
+  acceptance_criteria:
+  - Report partial, blocked, skipped, stale and manual-required independently and fail required CI gates.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/cli.dart
+  - packages/flutter_devkit/lib/src/guidance.dart
+  commands:
+  - skill list
+  - rule list
+  - rule validate
+  - validate
+  tests:
+  - packages/flutter_devkit/test/cli_workflow_test.dart
+  - packages/flutter_devkit/test/guidance_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Report partial, blocked, skipped, stale and manual-required independently and fail required CI gates.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+- id: E35
+  name: Built-In Minimal Profile
+  specification_refs:
+  - 34
+  - 54
+  - 90
+  - 92
+  priority: P0
+  phase: 3
+  dependencies:
+  - C02
+  - E01
+  - E24
+  - E25
+  status: partially_implemented
+  subrequirements:
+  - id: E35.1
+    requirement: Apply section 34 (Default UI generation (mandatory P0)) to Built-In Minimal Profile.
+    specification_section: 34
+    status: not_started
+  - id: E35.2
+    requirement: Apply section 54 (Built-in minimal profile) to Built-In Minimal Profile.
+    specification_section: 54
+    status: not_started
+  - id: E35.3
+    requirement: Apply section 90 (Mandatory end-to-end experiences) to Built-In Minimal Profile.
+    specification_section: 90
+    status: not_started
+  - id: E35.4
+    requirement: Apply section 92 (Architecture independence acceptance) to Built-In Minimal Profile.
+    specification_section: 92
+    status: not_started
+  acceptance_criteria:
+  - Use an independent public profile for verified no-AI generation, UI, forms, validation and examples.
+  implementation_paths:
+  - packages/flutter_devkit/lib/src/profiles.dart
+  - packages/flutter_devkit/lib/src/generation.dart
+  - packages/flutter_devkit/lib/src/contracts.dart
+  commands: []
+  tests:
+  - packages/flutter_devkit/test/profiles_test.dart
+  - packages/flutter_devkit/test/generation_test.dart
+  - packages/flutter_devkit/test/contracts_test.dart
+  verification:
+    status: not_run
+    evidence: []
+    source_revision: null
+  limitations:
+  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  blockers: []
+  remaining_tasks:
+  - Use an independent public profile for verified no-AI generation, UI, forms, validation and examples.
+  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.

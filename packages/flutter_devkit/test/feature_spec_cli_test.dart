@@ -1,0 +1,508 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter_devkit/src/cli.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+void main() {
+  late Directory root;
+
+  setUp(
+    () => root = Directory.systemTemp.createTempSync('devkit feature spec '),
+  );
+  tearDown(() => root.deleteSync(recursive: true));
+
+  File write(String relative, String content) {
+    final file = File(p.joinAll([root.path, ...relative.split('/')]));
+    file.parent.createSync(recursive: true);
+    return file..writeAsStringSync(content);
+  }
+
+  Map<String, String> snapshot() => {
+    for (final entry in root.listSync(recursive: true, followLinks: false))
+      p.relative(entry.path, from: root.path): switch (entry) {
+        File() => base64Encode(entry.readAsBytesSync()),
+        Directory() => 'directory',
+        Link() => entry.targetSync(),
+        _ => throw StateError('Unexpected fixture entry type.'),
+      },
+  };
+
+  Future<Map<String, dynamic>> cli(List<String> args, int expected) async {
+    final output = StringBuffer();
+    final errors = StringBuffer();
+    final code = await DevKitCli(
+      stdout: output,
+      stderr: errors,
+    ).run(['--project', root.path, '--json', '--offline', '--no-ai', ...args]);
+    final result = jsonDecode(output.toString()) as Map<String, dynamic>;
+    expect(errors.toString(), isEmpty);
+    expect(code, expected, reason: result.toString());
+    expect(result['exit_code'], expected);
+    return result;
+  }
+
+  Future<Map<String, dynamic>> run(List<String> args, int expected) =>
+      cli(['feature', 'spec', 'validate', ...args], expected);
+
+  test(
+    'validates an explicit draft without initializing or importing it',
+    () async {
+      write('draft space/inventory.yaml', _spec);
+      final before = snapshot();
+
+      final result = await run(['draft space/inventory.yaml'], 0);
+      expect(result['data'], {..._summary, 'source': 'draft'});
+      expect(jsonEncode(result), isNot(contains('_marker')));
+      expect(jsonEncode(result), isNot(contains('figma.com')));
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
+    'validates a recorded feature only at its matching scope and name',
+    () async {
+      write('.devkit/features/catalog/inventory.yaml', _spec);
+      write('.devkit/features/other/inventory.yaml', _spec);
+      write('.devkit/features/catalog/archived.yaml', _spec);
+      final aliased = write(
+        '.devkit/features/catalog/alias.yaml',
+        _spec.replaceFirst('name: inventory', 'name: alias'),
+      );
+      aliased
+          .renameSync(p.join(aliased.parent.path, 'alias.tmp'))
+          .renameSync(p.join(aliased.parent.path, 'Alias.yaml'));
+      final before = snapshot();
+
+      final result = await run(['catalog', 'inventory'], 0);
+      expect(result['data'], {..._summary, 'source': 'stored'});
+      expect(jsonEncode(result), isNot(contains('_marker')));
+      await run(['other', 'inventory'], 2);
+      await run(['catalog', 'archived'], 2);
+      await run(['catalog', 'alias'], 2);
+      await run(['catalog', 'missing'], 2);
+      expect(snapshot(), before);
+    },
+  );
+
+  test('rejects malformed, unsupported, and out-of-scope input', () async {
+    write('malformed.yaml', 'requirements: [unclosed_content_marker\n');
+    write(
+      'unsupported.yaml',
+      _spec.replaceFirst('schema_version: 1', 'schema_version: 3'),
+    );
+    write(
+      'empty_acceptance.yaml',
+      _spec.replaceFirst('[Acceptance_marker.]', '[]'),
+    );
+    final before = snapshot();
+
+    final malformed = await run(['malformed.yaml'], 2);
+    expect(jsonEncode(malformed), isNot(contains('unclosed_content_marker')));
+    await run(['unsupported.yaml'], 2);
+    await run(['empty_acceptance.yaml'], 2);
+    await run(['../outside.yaml'], 2);
+    await run(['../catalog', 'inventory'], 2);
+    await run([], 2);
+    await run(['catalog', 'inventory', 'extra'], 2);
+    expect(snapshot(), before);
+  });
+
+  test('rejects a spec document larger than the shared read limit', () async {
+    final source = write('oversized.yaml', _spec);
+    final handle = source.openSync(mode: FileMode.append);
+    try {
+      handle.truncateSync(16 * 1024 * 1024 + 1);
+    } finally {
+      handle.closeSync();
+    }
+    final before = source.statSync();
+
+    final result = await run(['oversized.yaml'], 2);
+    expect(result['message'], contains('document size limit'));
+    expect(source.lengthSync(), before.size);
+    expect(source.lastModifiedSync(), before.modified);
+    expect(root.listSync(), hasLength(1));
+  });
+
+  test(
+    'rejects linked drafts and linked stored records',
+    () async {
+      final target = write('real.yaml', _spec);
+      Link(p.join(root.path, 'draft.yaml')).createSync(target.path);
+      final catalog = Directory(
+        p.join(root.path, '.devkit', 'features', 'catalog'),
+      )..createSync(recursive: true);
+      Link(p.join(catalog.path, 'inventory.yaml')).createSync(target.path);
+      final before = snapshot();
+
+      final draft = await run(['draft.yaml'], 2);
+      final stored = await run(['catalog', 'inventory'], 2);
+      expect(jsonEncode(draft), isNot(contains('_marker')));
+      expect(jsonEncode(stored), isNot(contains('_marker')));
+      expect(snapshot(), before);
+    },
+    skip: Platform.isWindows
+        ? 'Creating symbolic links may require privileges.'
+        : false,
+  );
+
+  test(
+    'keeps exact recorded profile provenance in a mixed spec catalog',
+    () async {
+      write('profile.yaml', 'schema_version: 1\nid: active\nversion: 9.8.7\n');
+      await cli(['profile', 'import', 'profile.yaml'], 0);
+      write(
+        'devkit.yaml',
+        'schema_version: 1\nprofile: active\nprofile_version: 9.8.7\n',
+      );
+      write('v1.yaml', _spec);
+      await cli(['feature', 'import', 'v1.yaml'], 0);
+      final legacy = File(
+        p.join(root.path, '.devkit', 'features', 'catalog', 'inventory.yaml'),
+      );
+      final originalV1 = legacy.readAsBytesSync();
+      const version = '1.2.3-rc.1+Build.4';
+      final sources = <String, (String?, String?)>{
+        'recorded': ('team_reference', version),
+        'unversioned': ('team_reference', null),
+        'unknown': (null, null),
+      };
+      for (final MapEntry(key: name, value: (profile, profileVersion))
+          in sources.entries) {
+        write(
+          '$name.yaml',
+          _v2Spec(name, 'profile: $profile\nprofile_version: $profileVersion'),
+        );
+        final before = snapshot();
+        final draft = await run(['$name.yaml'], 0);
+        expect(draft['data'], {
+          ..._summary,
+          'schema_version': 2,
+          'name': name,
+          'profile': profile,
+          'profile_version': profileVersion,
+          'source': 'draft',
+        });
+        expect(snapshot(), before);
+        await cli(['feature', 'import', '$name.yaml'], 0);
+      }
+
+      final before = snapshot();
+      final listed = await cli(['feature', 'list'], 0);
+      final entries = ((listed['data'] as Map)['features'] as List).cast<Map>();
+      expect(entries.map((entry) => entry['name']), [
+        'inventory',
+        'recorded',
+        'unknown',
+        'unversioned',
+      ]);
+      final v1 = await run(['catalog', 'inventory'], 0);
+      expect(v1['data'], {..._summary, 'source': 'stored'});
+      for (final MapEntry(key: name, value: (profile, profileVersion))
+          in sources.entries) {
+        final stored = await run(['catalog', name], 0);
+        expect(stored['data'], {
+          ..._summary,
+          'schema_version': 2,
+          'name': name,
+          'profile': profile,
+          'profile_version': profileVersion,
+          'source': 'stored',
+        });
+        expect(jsonEncode(stored), isNot(contains('_marker')));
+      }
+      expect(legacy.readAsBytesSync(), originalV1);
+      expect(snapshot(), before);
+    },
+  );
+
+  test('rejects invalid v2 provenance and v2-only fields on v1', () async {
+    const credential = 'sk-abcdefghijklmnopqrstuvwxyz';
+    final rejected = <String, String>{
+      'missing_profile': 'profile_version: null',
+      'missing_version': 'profile: minimal',
+      'invalid_profile': 'profile: Invalid\nprofile_version: null',
+      'invalid_profile_type': 'profile: 2\nprofile_version: null',
+      'partial_version': 'profile: minimal\nprofile_version: 1.2',
+      'version_range': 'profile: minimal\nprofile_version: ^1.2.3',
+      'version_without_profile': 'profile: null\nprofile_version: 1.2.3',
+      'credential_profile': 'profile: $credential\nprofile_version: null',
+      'credential_version':
+          'profile: minimal\nprofile_version: 1.2.3+$credential',
+    };
+    for (final entry in rejected.entries) {
+      write('${entry.key}.yaml', _v2Spec('inventory', entry.value));
+    }
+    write(
+      'v1_with_provenance.yaml',
+      '$_spec\nprofile: minimal\nprofile_version: null\n',
+    );
+    final before = snapshot();
+
+    for (final name in [...rejected.keys, 'v1_with_provenance']) {
+      final result = await run(['$name.yaml'], 2);
+      expect(jsonEncode(result), isNot(contains(credential)));
+    }
+    expect(snapshot(), before);
+  });
+
+  test(
+    'previews and creates a normalized v2 candidate without replacing v1',
+    () async {
+      await cli(['init'], 0);
+      const originalPath = '.devkit/features/catalog/inventory.yaml';
+      const candidatePath = 'draft space/inventory_v2.yaml';
+      const original = '# Author comment.\n$_spec';
+      final source = write(originalPath, original);
+      final before = snapshot();
+      const command = [
+        'feature',
+        'spec',
+        'migrate',
+        originalPath,
+        candidatePath,
+      ];
+
+      final preview = await cli([...command, '--dry-run'], 0);
+      final proposed = preview['data'] as Map;
+      expect(proposed['files'], [candidatePath]);
+      expect(proposed['dry_run'], isTrue);
+      expect(snapshot(), before);
+
+      final applied = await cli(command, 0);
+      final receipt = applied['data'] as Map;
+      expect(receipt['files'], proposed['files']);
+      expect(receipt['sha256'], proposed['sha256']);
+      expect(receipt['dry_run'], isFalse);
+      for (final result in [preview, applied]) {
+        expect(jsonEncode(result), isNot(contains('_marker')));
+        expect(jsonEncode(result), isNot(contains('figma.com')));
+      }
+
+      final candidate = File(
+        p.joinAll([root.path, ...candidatePath.split('/')]),
+      );
+      final bytes = candidate.readAsBytesSync();
+      expect(receipt['sha256'], {
+        candidatePath: sha256.convert(bytes).toString(),
+      });
+      expect(jsonDecode(utf8.decode(bytes)), {
+        'schema_version': 2,
+        'scope': 'catalog',
+        'name': 'inventory',
+        'type': 'read',
+        'profile': null,
+        'profile_version': null,
+        'requirements': [
+          'First_requirement_marker.',
+          'Second_requirement_marker.',
+        ],
+        'acceptance': ['Acceptance_marker.'],
+        'unknowns': ['Unknown_marker.'],
+        'pending_enhancements': [
+          {
+            'id': 'check_layout',
+            'area': 'ui',
+            'reason': 'Enhancement_marker.',
+            'required_inputs': [],
+          },
+        ],
+        'design_refs': [
+          {
+            'url': 'https://www.figma.com/design/a1b2c3/Fixture?node-id=1-2',
+            'role': 'empty_state',
+          },
+        ],
+      });
+      final validated = await run([candidatePath], 0);
+      expect(validated['data'], {
+        ..._summary,
+        'schema_version': 2,
+        'profile': null,
+        'profile_version': null,
+        'source': 'draft',
+      });
+      expect((await run(['catalog', 'inventory'], 0))['data'], {
+        ..._summary,
+        'source': 'stored',
+      });
+      expect(source.readAsStringSync(), original);
+
+      final after = snapshot();
+      await cli(command, 2);
+      expect(snapshot(), after);
+    },
+  );
+
+  test('rejects unsafe destinations and ineligible migration sources without writes', () async {
+    write('v1.yaml', _spec);
+    const prefix = ['feature', 'spec', 'migrate'];
+    final uninitialized = snapshot();
+    await cli([...prefix, 'v1.yaml', 'candidate.yaml'], 2);
+    expect(snapshot(), uninitialized);
+
+    await cli(['init', '--protect', 'protected'], 0);
+    write(
+      'v2.yaml',
+      _v2Spec('inventory', 'profile: null\nprofile_version: null'),
+    );
+    write('invalid.yaml', 'requirements: [unclosed_migration_marker\n');
+    write('existing.yaml', 'Keep this user file.');
+    final before = snapshot();
+    for (final (input, output) in [
+      ('v1.yaml', 'existing.yaml'),
+      ('v1.yaml', '../outside.yaml'),
+      ('v1.yaml', 'protected/candidate.yaml'),
+      ('v1.yaml', '.devkit/features/catalog/candidate.yaml'),
+      ('v1.yaml', '.DevKit/Features/catalog/candidate.yaml'),
+      ('v1.yaml', '.devkit/features'),
+      ('../v1.yaml', 'candidate.yaml'),
+      ('invalid.yaml', 'candidate.yaml'),
+      ('v2.yaml', 'candidate.yaml'),
+    ]) {
+      final result = await cli([...prefix, input, output], 2);
+      expect(jsonEncode(result), isNot(contains('unclosed_migration_marker')));
+    }
+    await cli([
+      ...prefix,
+      'v1.yaml',
+      'protected/candidate.yaml',
+      '--dry-run',
+    ], 2);
+    expect(snapshot(), before);
+  });
+
+  test('validates and imports ordinary short YAML aliases', () async {
+    const requirement = 'List items using the project callback.';
+    write('aliased.yaml', _aliasedSpec(requirement, 2));
+    final before = snapshot();
+    final validated = await run(['aliased.yaml'], 0);
+    expect((validated['data'] as Map)['requirements'], 2);
+    expect(snapshot(), before);
+
+    await cli(['init'], 0);
+    await cli(['feature', 'import', 'aliased.yaml'], 0);
+    final recorded = await cli([
+      'feature',
+      'inspect',
+      'catalog',
+      'inventory',
+    ], 0);
+    expect((recorded['data'] as Map)['requirements'], [
+      requirement,
+      requirement,
+    ]);
+  });
+
+  test(
+    'rejects excessive expanded YAML alias text without publishing',
+    () async {
+      await cli(['init'], 0);
+      const marker = 'expanded_text_marker';
+      final source = write(
+        'aliased.yaml',
+        _aliasedSpec('$marker${'x' * (1024 * 1024)}', 17),
+      );
+      expect(source.lengthSync(), lessThan(16 * 1024 * 1024));
+      final before = snapshot();
+
+      final validation = await run(['aliased.yaml'], 2);
+      final imported = await cli(['feature', 'import', 'aliased.yaml'], 2);
+      final migrated = await cli([
+        'feature',
+        'spec',
+        'migrate',
+        'aliased.yaml',
+        'candidate.yaml',
+      ], 2);
+      for (final result in [validation, imported, migrated]) {
+        expect(result['message'], 'Expanded document text exceeds its limit.');
+        expect(jsonEncode(result), isNot(contains(marker)));
+      }
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
+    'rejects normalized JSON with excessive escaped output before publishing',
+    () async {
+      await cli(['init'], 0);
+      const marker = 'escaped_text_marker';
+      const copies = 11;
+      final source = write(
+        'escaped.yaml',
+        _aliasedSpec('$marker${r'\x01' * (256 * 1024)}', copies),
+      );
+      expect(source.lengthSync(), lessThan(16 * 1024 * 1024));
+      final before = snapshot();
+
+      final validation = await run(['escaped.yaml'], 0);
+      expect((validation['data'] as Map)['requirements'], copies);
+      final imported = await cli(['feature', 'import', 'escaped.yaml'], 2);
+      final migrated = await cli([
+        'feature',
+        'spec',
+        'migrate',
+        'escaped.yaml',
+        'candidate.yaml',
+      ], 2);
+      for (final result in [imported, migrated]) {
+        expect(
+          result['message'],
+          'Normalized feature specification exceeds the document size limit.',
+        );
+        expect(jsonEncode(result), isNot(contains(marker)));
+      }
+      expect(snapshot(), before);
+    },
+  );
+}
+
+const _summary = {
+  'valid': true,
+  'validation_scope': 'schema',
+  'schema_version': 1,
+  'scope': 'catalog',
+  'name': 'inventory',
+  'type': 'read',
+  'requirements': 2,
+  'acceptance': 1,
+  'unknowns': 1,
+  'pending_enhancements': 1,
+};
+
+const _spec = '''
+schema_version: 1
+scope: catalog
+name: inventory
+type: read
+requirements: [First_requirement_marker., Second_requirement_marker.]
+acceptance: [Acceptance_marker.]
+unknowns: [Unknown_marker.]
+pending_enhancements:
+  - id: check_layout
+    area: ui
+    reason: Enhancement_marker.
+design_refs:
+  - url: https://www.figma.com/design/a1b2c3/Fixture?node-id=1-2
+    role: empty_state
+''';
+
+String _v2Spec(String name, String provenance) => _spec
+    .replaceFirst('schema_version: 1', 'schema_version: 2\n$provenance')
+    .replaceFirst('name: inventory', 'name: $name');
+
+String _aliasedSpec(String scalar, int copies) =>
+    '''
+schema_version: 1
+scope: catalog
+name: inventory
+type: read
+requirements:
+  - &requirement "$scalar"
+${List.filled(copies - 1, '  - *requirement').join('\n')}
+acceptance: [Show an empty state.]
+''';

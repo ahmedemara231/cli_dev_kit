@@ -1,0 +1,383 @@
+import 'dart:io';
+
+import 'package:flutter_devkit/src/generation.dart';
+import 'package:path/path.dart' as path;
+import 'package:test/test.dart';
+
+void main() {
+  late Directory root;
+
+  File writeFixture(String relativePath, String contents) {
+    final file = File(path.joinAll([root.path, ...relativePath.split('/')]));
+    file.parent.createSync(recursive: true);
+    file.writeAsStringSync(contents);
+    return file;
+  }
+
+  setUp(() {
+    root = Directory.systemTemp.createTempSync('devkit generator fixture ');
+  });
+
+  tearDown(() => root.deleteSync(recursive: true));
+
+  test('renders and runs a model outside the repository', () async {
+    final generator = GenerationService(root, {});
+    final plan = generator.render('model', 'user_account');
+
+    expect(plan.keys, ['lib/model/user_account_model.dart']);
+    expect(root.listSync(), isEmpty);
+    writeFixture(plan.keys.single, plan.values.single);
+    final verification = writeFixture('verify.dart', '''
+import 'lib/model/user_account_model.dart';
+
+void main() {
+  final account = UserAccountModel.fromJson({'id': 'example'});
+  if (account.toJson()['id'] != 'example') {
+    throw StateError('JSON round trip failed.');
+  }
+  try {
+    UserAccountModel.fromJson({'id': 1});
+  } on FormatException {
+    return;
+  }
+  throw StateError('Invalid JSON field was accepted.');
+}
+''');
+
+    final result = await Process.run(Platform.resolvedExecutable, [
+      verification.path,
+    ], workingDirectory: root.path);
+    expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+  });
+
+  test('offers Flutter generators only for a real Flutter SDK dependency', () {
+    final generator = GenerationService(root, {});
+
+    expect(generator.types, contains('model'));
+    expect(generator.types, isNot(contains('screen')));
+    expect(
+      () => generator.render('screen', 'account'),
+      throwsA(isA<FormatException>()),
+    );
+
+    writeFixture('pubspec.yaml', '''
+name: fixture
+dependencies:
+  flutter:
+    sdk: flutter
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+''');
+
+    expect(generator.types, containsAll(['screen', 'form', 'feature', 'test']));
+    final screen = generator.render('feature', 'user_account');
+    expect(screen.keys, ['lib/features/user_account/user_account_screen.dart']);
+    expect(screen.values.single, contains('class UserAccountScreen'));
+    expect(
+      screen.values.single,
+      contains("import 'package:flutter/material.dart';"),
+    );
+    final test = generator.render('test', 'user_account').values.single;
+    expect(test, contains("import 'package:flutter_test/flutter_test.dart';"));
+    expect(test, contains('skip: '));
+  });
+
+  test(
+    'resolves exact logical generator identities without reading templates',
+    () {
+      const location = 'templates/receipt.dart.tmpl';
+      final file = writeFixture(location, '')..writeAsBytesSync([0xff]);
+      final generator = GenerationService(root, {
+        'generators': {
+          'model': {
+            'content': '{{missing}}',
+            'output': 'lib',
+            'naming': '{{name}}.dart',
+          },
+          'receipt': {
+            'template': location,
+            'output': 'lib',
+            'naming': '{{name}}.dart',
+          },
+        },
+      });
+      expect(
+        GenerationService.logicalTemplateId('generator:receipt'),
+        'receipt',
+      );
+      expect(GenerationService.logicalTemplateId(location), isNull);
+      for (final reference in [
+        'generator:',
+        'generator:Receipt',
+        'generator:list',
+        'generator:../receipt',
+        'generator:receipt\n',
+      ]) {
+        expect(
+          () => GenerationService.logicalTemplateId(reference),
+          throwsFormatException,
+        );
+      }
+      expect(generator.logicalTemplateReferenceEvidence('model'), {
+        'source': 'effective_generator_catalog',
+        'generator': 'model',
+        'template_source': 'inline',
+        'status': 'resolved',
+      });
+      expect(generator.logicalTemplateReferenceEvidence('receipt'), {
+        'source': 'effective_generator_catalog',
+        'generator': 'receipt',
+        'template_source': 'file',
+        'status': 'resolved',
+        'path': location,
+      });
+      expect(
+        generator.templateReferenceStatuses(['generator:receipt', location]),
+        {'generator:receipt': 'invalid_scope', location: 'resolved'},
+      );
+      expect(file.readAsBytesSync(), [0xff]);
+      file.deleteSync();
+      expect(
+        generator.logicalTemplateReferenceEvidence('receipt')['status'],
+        'missing',
+      );
+      expect(
+        generator.logicalTemplateReferenceEvidence('receipts')['status'],
+        'unregistered',
+      );
+    },
+  );
+
+  test('reports only compatible built-in generator identities as resolved', () {
+    final generator = GenerationService(root, {});
+    expect(generator.logicalTemplateReferenceEvidence('model'), {
+      'source': 'effective_generator_catalog',
+      'generator': 'model',
+      'template_source': 'built-in',
+      'status': 'resolved',
+    });
+    expect(
+      generator.logicalTemplateReferenceEvidence('screen')['status'],
+      'unavailable',
+    );
+    final pubspec = writeFixture('pubspec.yaml', '''
+name: fixture
+dependencies:
+  flutter:
+    sdk: flutter
+''');
+    expect(
+      generator.logicalTemplateReferenceEvidence('screen')['status'],
+      'resolved',
+    );
+    final custom = GenerationService(root, {'profile': 'custom'});
+    expect(
+      custom.logicalTemplateReferenceEvidence('screen')['status'],
+      'unavailable',
+    );
+    pubspec.writeAsStringSync('name: [invalid');
+    expect(
+      generator.logicalTemplateReferenceEvidence('screen')['status'],
+      'unavailable',
+    );
+  });
+
+  test('requires explicit enum business values and validates identifiers', () {
+    final generator = GenerationService(root, {});
+
+    expect(
+      () => generator.render('enum', 'property_status'),
+      throwsA(isA<FormatException>()),
+    );
+    for (final values in ['open, open', 'closed, default', 'new-status', '']) {
+      expect(
+        () => generator.render(
+          'enum',
+          'property_status',
+          variables: {'values': values},
+        ),
+        throwsA(isA<FormatException>()),
+      );
+    }
+
+    final enumPlan = generator.render(
+      'enum',
+      'property_status',
+      variables: {'values': 'forSale, sold'},
+    );
+    expect(enumPlan.values.single, contains('{ forSale, sold }'));
+  });
+
+  test('requires explicit architecture-specific definitions', () {
+    final generator = GenerationService(root, {});
+    for (final type in [
+      'cubit',
+      'bloc',
+      'provider',
+      'notifier',
+      'interceptor',
+    ]) {
+      expect(generator.types, isNot(contains(type)));
+      expect(
+        () => generator.render(type, 'account'),
+        throwsA(isA<FormatException>()),
+      );
+    }
+  });
+
+  test(
+    'loads a local template and resolves declared variables and defaults',
+    () {
+      writeFixture('templates/receipt.dart.tmpl', '''
+final class {{ class_name }}Receipt {
+  const {{ class_name }}Receipt();
+
+  static const event = '{{event}}';
+}
+''');
+      final generator = GenerationService(root, {
+        'profile': 'custom',
+        'generators': {
+          'command_receipt': {
+            'template': 'templates/receipt.dart.tmpl',
+            'output': '{{feature_path}}/{{directory}}',
+            'naming': '{{name}}_receipt.dart',
+            'variables': {'directory': 'data/models', 'event': null},
+          },
+        },
+      });
+
+      expect(generator.types, ['command_receipt']);
+      final plan = generator.render(
+        'command_receipt',
+        'log_out',
+        variables: {'event': 'logout'},
+      );
+      expect(plan.keys, [
+        'lib/features/log_out/data/models/log_out_receipt.dart',
+      ]);
+      expect(plan.values.single, contains('class LogOutReceipt'));
+      expect(plan.values.single, contains("event = 'logout'"));
+      expect(
+        () => generator.render('command_receipt', 'log_out'),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => generator.render(
+          'command_receipt',
+          'log_out',
+          variables: {'event': 'logout', 'unknown': 'value'},
+        ),
+        throwsA(isA<FormatException>()),
+      );
+    },
+  );
+
+  test('blocks traversal and invalid file names in each plan component', () {
+    final generator = GenerationService(root, {
+      'generators': {
+        'custom': {
+          'content': 'class {{class_name}} {}',
+          'output': '{{directory}}',
+          'naming': '{{filename}}',
+          'variables': {'directory': 'lib', 'filename': 'custom.dart'},
+        },
+      },
+    });
+
+    for (final directory in [
+      '../outside',
+      '/tmp',
+      'C:/Temp',
+      r'lib\nested',
+      'lib/CON',
+    ]) {
+      expect(
+        () => generator.render(
+          'custom',
+          'safe',
+          variables: {'directory': directory},
+        ),
+        throwsA(isA<FormatException>()),
+      );
+    }
+    for (final filename in [
+      '../outside.dart',
+      'a/b.dart',
+      'example.yaml',
+      'nul.dart',
+    ]) {
+      expect(
+        () => generator.render(
+          'custom',
+          'safe',
+          variables: {'filename': filename},
+        ),
+        throwsA(isA<FormatException>()),
+      );
+    }
+    expect(
+      () => generator.render('custom', 'bad-name'),
+      throwsA(isA<FormatException>()),
+    );
+    expect(root.listSync(), isEmpty);
+  });
+
+  test('rejects executable directives, malformed placeholders and missing templates', () {
+    GenerationService create(Map<String, Object> source) {
+      return GenerationService(root, {
+        'generators': {
+          'custom': {'output': 'lib', 'naming': 'custom.dart', ...source},
+        },
+      });
+    }
+
+    expect(
+      () => create({
+        'content': 'class Safe {}',
+        'hooks': ['dart some_script.dart'],
+      }),
+      throwsA(isA<FormatException>()),
+    );
+    for (final source in [
+      {'content': 'class {{missing}} {}'},
+      {'content': 'class {{!invalid}} {}'},
+      {'template': 'missing.dart'},
+      {'template': '../outside.dart'},
+    ]) {
+      expect(
+        () => create(source).render('custom', 'safe'),
+        throwsA(isA<FormatException>()),
+      );
+    }
+  });
+
+  test(
+    'does not traverse symlinked template directories',
+    () {
+      final realFile = writeFixture('real/template.dart', 'class Safe {}');
+      Link(path.join(root.path, 'linked')).createSync(realFile.parent.path);
+      final generator = GenerationService(root, {
+        'generators': {
+          'custom': {
+            'output': 'lib',
+            'naming': 'custom.dart',
+            'template': 'linked/template.dart',
+          },
+        },
+      });
+
+      expect(
+        () => generator.render('custom', 'safe'),
+        throwsA(isA<FormatException>()),
+      );
+      final evidence = generator.logicalTemplateReferenceEvidence('custom');
+      expect(evidence['status'], 'invalid_record');
+      expect(evidence, isNot(contains('path')));
+    },
+    skip: Platform.isWindows
+        ? 'Windows link creation needs a developer-mode or privileged runner.'
+        : false,
+  );
+}

@@ -2,6 +2,10 @@
 
 Flutter starter with shared CRUD, navigation, storage, widgets, Arabic and English localization, and the Sokoun dependency and plugin versions.
 
+## Flutter DevKit CLI
+
+The standalone Dart CLI lives in [packages/flutter_devkit](packages/flutter_devkit/README.md).
+
 ## Run
 
 Use Flutter 3.44 or newer with the compatible Dart SDK. Start an Android device or open the project from macOS to run on iOS.

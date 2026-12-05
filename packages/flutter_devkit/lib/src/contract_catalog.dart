@@ -1,0 +1,562 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+
+import 'contracts.dart';
+import 'json_pointer.dart';
+import 'project.dart';
+import 'security.dart';
+
+/// Inspects and compares project-owned OpenAPI documents without network access.
+final class ContractCatalog {
+  ContractCatalog(this._project);
+
+  static const storageDirectory = '.devkit/contracts';
+  static const _directory = storageDirectory;
+  static final _validId = RegExp(r'^[a-z][a-z0-9_]*$');
+
+  final Project _project;
+
+  static String pathFor(String id) {
+    if (!_validId.hasMatch(id)) {
+      throw const FormatException('Expected a lowercase contract identifier.');
+    }
+    final path = '$_directory/$id.json';
+    validateRelativePath(path);
+    return path;
+  }
+
+  /// Lists sorted identifiers of regular JSON files in the catalog.
+  ///
+  /// Documents are parsed and checked on [load], [operations], or [diff].
+  List<String> list() {
+    final path = _project.resolve(_directory);
+    final type = FileSystemEntity.typeSync(path, followLinks: false);
+    if (type == FileSystemEntityType.notFound) return [];
+    if (type != FileSystemEntityType.directory) {
+      throw const FormatException('The contract catalog must be a directory.');
+    }
+    final ids = <String>[];
+    for (final entry in Directory(path).listSync(followLinks: false)) {
+      if (entry is! File || p.extension(entry.path) != '.json') continue;
+      final id = p.basenameWithoutExtension(entry.path);
+      try {
+        pathFor(id);
+      } on FormatException {
+        continue;
+      }
+      ids.add(id);
+    }
+    return ids..sort();
+  }
+
+  ContractService load(String id) => _load(id).service;
+
+  /// Reads a fresh copy of the validated, project-local OpenAPI document.
+  Map<String, dynamic> document(String id) => _load(id).document;
+
+  /// Lists operations with effective parameter descriptors and diagnostics.
+  ///
+  /// Descriptors report the name, location, and requiredness of each parameter,
+  /// sorted by location and name. Diagnostics use fixed codes and zero-based
+  /// indexes into the original parameter arrays.
+  List<Map<String, Object?>> operations(String id) {
+    final contract = _load(id);
+    final paths = contract.document['paths'] as Map<String, dynamic>;
+    final resolver = _FragmentResolver(contract.document);
+    return [
+      for (final summary in contract.operations)
+        {...summary, ..._parameterSummary(summary, paths, resolver)},
+    ];
+  }
+
+  /// Compares exact method and path pairs and follows reachable local refs.
+  ///
+  /// Operation parameters override inherited parameters with the same name
+  /// and location when their identities can be established locally.
+  /// Map key ordering is ignored. Array ordering, references, and extension
+  /// values are structural input. Only document-local JSON pointers are
+  /// resolved. External, scoped, and dynamic references require human review.
+  Map<String, Object?> diff(String before, String after) {
+    final previous = _load(before);
+    final current = _load(after);
+    final previousOperations = _snapshot(previous);
+    final currentOperations = _snapshot(current);
+    final keys =
+        {...previousOperations.keys, ...currentOperations.keys}.toList()
+          ..sort((a, b) {
+            final difference = a.path.compareTo(b.path);
+            return difference != 0 ? difference : a.method.compareTo(b.method);
+          });
+
+    final added = <Map<String, Object?>>[];
+    final removed = <Map<String, Object?>>[];
+    final changed = <Map<String, Object?>>[];
+    final unresolved = <Map<String, Object?>>[];
+    var unchanged = 0;
+    for (final key in keys) {
+      final old = previousOperations[key];
+      final next = currentOperations[key];
+      final oldUnresolved = old?.unresolvedReferences ?? 0;
+      final nextUnresolved = next?.unresolvedReferences ?? 0;
+      if (oldUnresolved != 0 || nextUnresolved != 0) {
+        unresolved.add({
+          'method': key.method,
+          'path': key.path,
+          'before': oldUnresolved,
+          'after': nextUnresolved,
+        });
+      }
+      if (old == null) {
+        added.add(next!.summary);
+      } else if (next == null) {
+        removed.add(old.summary);
+      } else {
+        final fields = _changedKeys(old.structure, next.structure);
+        if (fields.isEmpty) {
+          unchanged++;
+        } else {
+          final oldStatuses = old.summary['responses'] as List<String>;
+          final nextStatuses = next.summary['responses'] as List<String>;
+          changed.add({
+            'method': key.method,
+            'path': key.path,
+            'before': old.summary,
+            'after': next.summary,
+            'changed_fields': fields,
+            'added_statuses': [
+              for (final code in nextStatuses)
+                if (!oldStatuses.contains(code)) code,
+            ],
+            'removed_statuses': [
+              for (final code in oldStatuses)
+                if (!nextStatuses.contains(code)) code,
+            ],
+            'potential_breaking': fields.any(
+              (field) => !_metadataFields.contains(field),
+            ),
+          });
+        }
+      }
+    }
+
+    final metadata = [
+      for (final key in ['info', 'openapi'])
+        if (_canonical(previous.document[key]) !=
+            _canonical(current.document[key]))
+          key,
+    ];
+    final potentialBreaking =
+        metadata.contains('openapi') ||
+        removed.isNotEmpty ||
+        changed.any((operation) => operation['potential_breaking'] == true);
+    return {
+      'before': before,
+      'after': after,
+      'added': added,
+      'removed': removed,
+      'changed': changed,
+      'unchanged': unchanged,
+      'metadata_changes': metadata,
+      'unresolved_references': unresolved,
+      'potential_breaking': potentialBreaking,
+      'review_required': potentialBreaking || unresolved.isNotEmpty,
+    };
+  }
+
+  _StoredContract _load(String id) {
+    final path = _project.resolve(pathFor(id));
+    if (FileSystemEntity.typeSync(path, followLinks: false) !=
+        FileSystemEntityType.file) {
+      throw FormatException('Unknown imported contract: $id.');
+    }
+
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(
+        File(path).readAsStringSync(),
+        reviver: (_, value) {
+          if (value is num && !value.isFinite) {
+            throw const FormatException(
+              'Number is outside the supported range.',
+            );
+          }
+          return value;
+        },
+      );
+    } on FormatException {
+      throw FormatException('Imported contract $id must contain valid JSON.');
+    }
+    if (decoded is! Map<String, dynamic>) {
+      throw FormatException('Imported contract $id must contain an object.');
+    }
+    final service = ContractService(decoded);
+    return _StoredContract(decoded, service, service.operations());
+  }
+}
+
+typedef _OperationKey = ({String method, String path});
+typedef _ParameterKey = ({String name, String location});
+
+final class _ParameterEntry {
+  const _ParameterEntry(this.raw, {this.key, this.required, this.diagnostic});
+
+  final Object? raw;
+  final _ParameterKey? key;
+  final Object? required;
+  final String? diagnostic;
+}
+
+final class _StoredContract {
+  const _StoredContract(this.document, this.service, this.operations);
+
+  final Map<String, dynamic> document;
+  final ContractService service;
+  final List<Map<String, Object?>> operations;
+}
+
+final class _OperationSnapshot {
+  const _OperationSnapshot(
+    this.summary,
+    this.structure,
+    this.unresolvedReferences,
+  );
+
+  final Map<String, Object?> summary;
+  final Map<String, String> structure;
+  final int unresolvedReferences;
+}
+
+const _metadataFields = {
+  'operation.summary',
+  'operation.description',
+  'operation.tags',
+  'operation.externalDocs',
+  'operation.deprecated',
+  'path_item.summary',
+  'path_item.description',
+};
+
+const _methods = {
+  'get',
+  'put',
+  'post',
+  'delete',
+  'options',
+  'head',
+  'patch',
+  'trace',
+};
+
+final _unsafeParameterName = RegExp(
+  r'[\x00-\x20\x7F-\x9F\u2028-\u202E\u2066-\u2069=]|://',
+);
+
+Map<String, Object?> _parameterSummary(
+  Map<String, Object?> summary,
+  Map<String, dynamic> paths,
+  _FragmentResolver resolver,
+) {
+  final (path, operation) = resolver.operationObjects(paths, summary);
+  final inherited = resolver.parameters(path['parameters']);
+  final declared = resolver.parameters(operation['parameters']);
+  final diagnostics = <Map<String, Object?>>[];
+  final described = <_ParameterEntry>{};
+
+  void describe(
+    String scope,
+    Map<String, dynamic> owner,
+    List<_ParameterEntry> entries,
+  ) {
+    if (owner.containsKey('parameters') && owner['parameters'] is! List) {
+      diagnostics.add({'code': 'malformed_parameters', 'scope': scope});
+    }
+    final seen = <_ParameterKey, _ParameterEntry>{};
+    for (final (index, entry) in entries.indexed) {
+      final key = entry.key;
+      var issue = entry.diagnostic;
+      if (key != null) {
+        final first = seen.putIfAbsent(key, () => entry);
+        if (!identical(first, entry)) {
+          described.remove(first);
+          issue = 'duplicate_parameter';
+        } else if (_unsafeParameterName.hasMatch(key.name) ||
+            secretFindings(key.name, 'parameter.name').isNotEmpty) {
+          issue = 'unsafe_parameter_name';
+        } else if (entry.required is! bool ||
+            (key.location == 'path' && entry.required != true)) {
+          issue = 'malformed_parameter';
+        } else {
+          described.add(entry);
+        }
+      }
+      if (issue != null) {
+        diagnostics.add({'code': issue, 'scope': scope, 'index': index});
+      }
+    }
+  }
+
+  describe('path_item', path, inherited);
+  describe('operation', operation, declared);
+  final effective =
+      [
+        ...resolver.inheritedParameters(inherited, declared),
+        ...declared,
+      ].where(described.contains).toList()..sort((a, b) {
+        final left = a.key!;
+        final right = b.key!;
+        final location = left.location.compareTo(right.location);
+        return location == 0 ? left.name.compareTo(right.name) : location;
+      });
+  return {
+    'parameters': effective.map((entry) {
+      final key = entry.key!;
+      return {
+        'name': key.name,
+        'in': key.location,
+        'required': entry.required == true,
+      };
+    }).toList(),
+    'parameter_diagnostics': diagnostics,
+  };
+}
+
+Map<_OperationKey, _OperationSnapshot> _snapshot(_StoredContract contract) {
+  final paths = contract.document['paths'] as Map<String, dynamic>;
+  final resolver = _FragmentResolver(contract.document);
+  return {
+    for (final summary in contract.operations)
+      (method: summary['method'] as String, path: summary['path'] as String):
+          _snapshotOperation(summary, paths, resolver),
+  };
+}
+
+_OperationSnapshot _snapshotOperation(
+  Map<String, Object?> summary,
+  Map<String, dynamic> paths,
+  _FragmentResolver resolver,
+) {
+  final (path, operation) = resolver.operationObjects(paths, summary);
+  final security = operation.containsKey('security')
+      ? operation['security']
+      : resolver.document['security'];
+  final schemes = resolver.securitySchemes(security);
+  final servers = operation.containsKey('servers')
+      ? operation['servers']
+      : path['servers'] ?? resolver.document['servers'];
+  final values = <String, Object?>{
+    for (final entry in operation.entries)
+      'operation.${entry.key}': entry.value,
+    for (final entry in path.entries)
+      if (!_methods.contains(entry.key)) 'path_item.${entry.key}': entry.value,
+    'effective_security': security,
+    'effective_servers': servers,
+    'security_schemes': schemes,
+  };
+  final pathParameters = path['parameters'];
+  if (pathParameters is List<Object?>) {
+    final operationParameters = operation['parameters'];
+    final inherited =
+        pathParameters.isEmpty ||
+            operationParameters is! List ||
+            operationParameters.isEmpty
+        ? pathParameters
+        : resolver
+              .inheritedParameters(
+                resolver.parameters(pathParameters),
+                resolver.parameters(operationParameters),
+              )
+              .map((entry) => entry.raw)
+              .toList();
+    if (inherited.isEmpty) {
+      values.remove('path_item.parameters');
+    } else {
+      values['path_item.parameters'] = inherited;
+    }
+  }
+  final refs = resolver.collect(values);
+  return _OperationSnapshot(summary, {
+    for (final entry in values.entries) entry.key: _canonical(entry.value),
+    'referenced_definitions': _canonical(refs.targets),
+  }, refs.unresolved + schemes.values.where((scheme) => scheme == null).length);
+}
+
+List<String> _changedKeys(
+  Map<String, String> before,
+  Map<String, String> after,
+) => {
+  ...before.keys,
+  ...after.keys,
+}.where((key) => before[key] != after[key]).toList()..sort();
+
+String _canonical(Object? value) => jsonEncode(_ordered(value));
+
+Object? _ordered(Object? value) {
+  if (value is Map<String, dynamic>) {
+    return {
+      for (final key in value.keys.toList()..sort()) key: _ordered(value[key]),
+    };
+  }
+  if (value is List) return value.map(_ordered).toList();
+  return value;
+}
+
+final class _FragmentResolver {
+  const _FragmentResolver(this.document);
+
+  final Map<String, dynamic> document;
+
+  (Map<String, dynamic>, Map<String, dynamic>) operationObjects(
+    Map<String, dynamic> paths,
+    Map<String, Object?> summary,
+  ) {
+    // The service already validates Path Item references during inventory.
+    var route = paths[summary['path']] as Map<String, dynamic>;
+    while (route.containsKey(r'$ref')) {
+      route = _target(route[r'$ref'] as String)!.value as Map<String, dynamic>;
+    }
+    final method = (summary['method'] as String).toLowerCase();
+    return (route, route[method] as Map<String, dynamic>);
+  }
+
+  List<_ParameterEntry> parameters(Object? input) => input is List
+      ? [for (final parameter in input) _resolveParameter(parameter)]
+      : const [];
+
+  List<_ParameterEntry> inheritedParameters(
+    List<_ParameterEntry> pathParameters,
+    List<_ParameterEntry> operationParameters,
+  ) {
+    if (pathParameters.isEmpty || operationParameters.isEmpty) {
+      return pathParameters;
+    }
+    final overriding = operationParameters
+        .map((entry) => entry.key)
+        .whereType<_ParameterKey>()
+        .toSet();
+    if (overriding.isEmpty) return pathParameters;
+    return [
+      for (final parameter in pathParameters)
+        if (!overriding.contains(parameter.key)) parameter,
+    ];
+  }
+
+  _ParameterEntry _resolveParameter(Object? parameter) {
+    var value = parameter;
+    final visited = <String>{};
+    while (value is Map<String, dynamic>) {
+      if (value[r'$id'] is String ||
+          value[r'$dynamicRef'] is String ||
+          value[r'$recursiveRef'] is String) {
+        return _ParameterEntry(parameter, diagnostic: 'unresolved_reference');
+      }
+      if (!value.containsKey(r'$ref')) {
+        final name = value['name'];
+        final location = value['in'];
+        if (name is String &&
+            name.isNotEmpty &&
+            location is String &&
+            const {'path', 'query', 'header', 'cookie'}.contains(location)) {
+          return _ParameterEntry(
+            parameter,
+            key: (name: name, location: location),
+            required: value.containsKey('required') ? value['required'] : false,
+          );
+        }
+        break;
+      }
+      final reference = value[r'$ref'];
+      if (reference is! String) break;
+      final target = _target(reference);
+      if (target == null || !visited.add(target.pointer)) {
+        return _ParameterEntry(parameter, diagnostic: 'unresolved_reference');
+      }
+      value = target.value;
+    }
+    return _ParameterEntry(parameter, diagnostic: 'malformed_parameter');
+  }
+
+  Map<String, Object?> securitySchemes(Object? requirements) {
+    if (requirements is! List) return {};
+    final components = document['components'];
+    final schemes = components is Map ? components['securitySchemes'] : null;
+    return {
+      for (final requirement in requirements.whereType<Map<String, dynamic>>())
+        for (final name in requirement.keys)
+          name: schemes is Map ? schemes[name] : null,
+    };
+  }
+
+  ({Map<String, Object?> targets, int unresolved}) collect(
+    Map<String, Object?> values,
+  ) {
+    final pending = <({Object? value, bool unknownScope})>[
+      (value: values, unknownScope: false),
+    ];
+    final targets = <String, Object?>{};
+    final accessed = <({String keyword, String value, bool unknownScope})>{};
+    var unresolved = 0;
+    while (pending.isNotEmpty) {
+      final item = pending.removeLast();
+      final current = item.value;
+      if (current is List) {
+        pending.addAll(
+          current.map(
+            (value) => (value: value, unknownScope: item.unknownScope),
+          ),
+        );
+      }
+      if (current is! Map<String, dynamic>) continue;
+      final unknownScope = item.unknownScope || current[r'$id'] is String;
+      pending.addAll(
+        current.values.map(
+          (value) => (value: value, unknownScope: unknownScope),
+        ),
+      );
+      for (final keyword in const [r'$ref', r'$dynamicRef', r'$recursiveRef']) {
+        final reference = current[keyword];
+        if (reference is! String ||
+            !accessed.add((
+              keyword: keyword,
+              value: reference,
+              unknownScope: unknownScope,
+            ))) {
+          continue;
+        }
+        final target = keyword == r'$ref' && !unknownScope
+            ? _target(reference)
+            : null;
+        if (target == null) {
+          unresolved++;
+        } else if (!targets.containsKey(target.pointer)) {
+          targets[target.pointer] = target.value;
+          pending.add((value: target.value, unknownScope: false));
+        }
+      }
+    }
+    return (targets: targets, unresolved: unresolved);
+  }
+
+  ({String pointer, Object? value})? _target(String reference) {
+    final tokens = localJsonPointerTokens(reference);
+    if (tokens == null) return null;
+    Object? target = document;
+    for (final key in tokens) {
+      if (target is Map<String, dynamic> && target.containsKey(key)) {
+        target = target[key];
+      } else if (target is List &&
+          RegExp(r'^(?:0|[1-9][0-9]*)$').hasMatch(key)) {
+        final index = int.tryParse(key);
+        if (index == null || index >= target.length) return null;
+        target = target[index];
+      } else {
+        return null;
+      }
+    }
+    final pointer = tokens
+        .map((key) => key.replaceAll('~', '~0').replaceAll('/', '~1'))
+        .join('/');
+    return (pointer: '/$pointer', value: target);
+  }
+}

@@ -1,0 +1,576 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_devkit/src/contract_catalog.dart';
+import 'package:flutter_devkit/src/project.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+Map<String, Object?> _openApi(
+  Map<String, Object?> paths, {
+  Map<String, Object?> extras = const {},
+}) => {
+  'openapi': '3.1.0',
+  'info': {'title': 'Demo', 'version': '1'},
+  'paths': paths,
+  ...extras,
+};
+
+Map<String, Object?> _operation({
+  String? id,
+  List<String> statuses = const ['200'],
+  Map<String, Object?> extras = const {},
+}) => {
+  if (id != null) 'operationId': id,
+  'responses': {
+    for (final code in statuses) code: {'description': 'HTTP $code'},
+  },
+  ...extras,
+};
+
+List<Map<String, Object?>> _operations(Map<String, Object?> diff, String key) =>
+    diff[key] as List<Map<String, Object?>>;
+
+void main() {
+  late Directory root;
+  late ContractCatalog catalog;
+
+  File stored(String id) =>
+      File(p.join(root.path, ContractCatalog.pathFor(id)));
+
+  void save(String id, Map<String, Object?> data) {
+    stored(id)
+      ..createSync(recursive: true)
+      ..writeAsStringSync(jsonEncode(data));
+  }
+
+  setUp(() {
+    root = Directory.systemTemp.createTempSync('devkit_contract_catalog_');
+    catalog = ContractCatalog(Project.find(path: root.path));
+  });
+
+  tearDown(() => root.deleteSync(recursive: true));
+
+  test(
+    'lists only sorted regular catalog files whose identifiers are valid',
+    () {
+      expect(catalog.list(), isEmpty);
+      save('zeta', _openApi({}));
+      save('alpha', _openApi({}));
+      final folder = stored('alpha').parent.path;
+      File(p.join(folder, 'Upper.json')).createSync();
+      File(p.join(folder, 'notes.yaml')).createSync();
+      File(p.join(folder, 'bad.name.json')).createSync();
+      Directory(p.join(folder, 'nested.json')).createSync();
+      File(p.join(folder, 'broken.json')).writeAsStringSync('{');
+
+      expect(catalog.list(), ['alpha', 'broken', 'zeta']);
+      expect(() => catalog.load('broken'), throwsFormatException);
+    },
+  );
+
+  test('validates local JSON structure and loads indexed operations', () {
+    save(
+      'alpha',
+      _openApi({
+        '/items': {'get': _operation(id: 'listItems')},
+      }),
+    );
+    expect(catalog.load('alpha').operations().single['id'], 'listItems');
+    final unreadable = stored('alpha');
+    unreadable.writeAsStringSync('[]');
+    expect(() => catalog.load('alpha'), throwsFormatException);
+    unreadable.writeAsStringSync(
+      '{"openapi":"3.1.0","paths":{},"x-n":1e999999}',
+    );
+    expect(() => catalog.load('alpha'), throwsFormatException);
+    expect(() => catalog.load('missing'), throwsFormatException);
+    for (final id in ['../outside', r'a\outside', 'Name', 'nul']) {
+      expect(() => catalog.load(id), throwsFormatException, reason: id);
+    }
+  });
+
+  test('inspects effective parameters from path items and operations', () {
+    Map<String, Object?> parameter(
+      String name,
+      String location, {
+      bool? required,
+    }) => {
+      'name': name,
+      'in': location,
+      if (required != null) 'required': required,
+      'schema': {'type': 'string'},
+    };
+
+    save(
+      'items',
+      _openApi(
+        {
+          '/items/{id}': {r'$ref': '#/components/pathItems/Items'},
+        },
+        extras: {
+          'components': {
+            'pathItems': {
+              'Items': {
+                'parameters': [
+                  {r'$ref': '#/components/parameters/Base~1Limit'},
+                  parameter('id', 'path', required: true),
+                ],
+                'get': _operation(id: 'getItem'),
+                'patch': _operation(
+                  id: 'updateItem',
+                  extras: {
+                    'parameters': [
+                      {r'$ref': '#/components/parameters/Override'},
+                      parameter('limit', 'header'),
+                      parameter('session', 'cookie'),
+                    ],
+                  },
+                ),
+              },
+            },
+            'parameters': {
+              'Base/Limit': {
+                'name': 'limit',
+                'in': 'query',
+                'schema': {'type': 'integer', 'default': 42},
+                'example': 'unpublished-example',
+              },
+              'Override': {r'$ref': '#/components/parameters/Limit'},
+              'Limit': parameter('limit', 'query', required: true),
+            },
+          },
+        },
+      ),
+    );
+
+    final summaries = catalog.load('items').operations();
+    final operations = catalog.operations('items');
+    expect(operations, [
+      {
+        ...summaries[0],
+        'parameters': [
+          {'name': 'id', 'in': 'path', 'required': true},
+          {'name': 'limit', 'in': 'query', 'required': false},
+        ],
+        'parameter_diagnostics': [],
+      },
+      {
+        ...summaries[1],
+        'parameters': [
+          {'name': 'session', 'in': 'cookie', 'required': false},
+          {'name': 'limit', 'in': 'header', 'required': false},
+          {'name': 'id', 'in': 'path', 'required': true},
+          {'name': 'limit', 'in': 'query', 'required': true},
+        ],
+        'parameter_diagnostics': [],
+      },
+    ]);
+  });
+
+  test('reports unsafe or unknown parameters without publishing inputs', () {
+    final credentialName = 'ghp_${List.filled(36, 'a').join()}';
+    save(
+      'items',
+      _openApi(
+        {
+          '/items': {
+            'parameters': {'private': 'unpublished-list'},
+            'get': _operation(
+              extras: {
+                'parameters': [
+                  {r'$ref': 'https://example.invalid?token=unpublished-url'},
+                  {r'$ref': 'file:///unpublished-file.json'},
+                  {r'$ref': '#/components/parameters/UnpublishedMissing'},
+                  {r'$ref': '#/components/parameters/Cycle'},
+                  {r'$dynamicRef': '#unpublished-target'},
+                  {r'$ref': 12},
+                  {'name': 'private', 'in': 'query', 'required': null},
+                  {'name': 'id', 'in': 'path', 'required': false},
+                  {'name': credentialName, 'in': 'header'},
+                  {'name': 'Bearer unpublished-credential', 'in': 'header'},
+                  {'name': 'dup', 'in': 'query'},
+                  {'name': 'dup', 'in': 'query', 'required': true},
+                  {'name': 'visible', 'in': 'query'},
+                ],
+              },
+            ),
+          },
+        },
+        extras: {
+          'components': {
+            'parameters': {
+              'Cycle': {r'$ref': '#/components/parameters/%43ycle'},
+            },
+          },
+        },
+      ),
+    );
+
+    final operation = catalog.operations('items').single;
+    expect(operation['parameters'], [
+      {'name': 'visible', 'in': 'query', 'required': false},
+    ]);
+    expect(operation['parameter_diagnostics'], [
+      {'code': 'malformed_parameters', 'scope': 'path_item'},
+      for (var index = 0; index <= 4; index++)
+        {'code': 'unresolved_reference', 'scope': 'operation', 'index': index},
+      for (var index = 5; index <= 7; index++)
+        {'code': 'malformed_parameter', 'scope': 'operation', 'index': index},
+      for (var index = 8; index <= 9; index++)
+        {'code': 'unsafe_parameter_name', 'scope': 'operation', 'index': index},
+      {'code': 'duplicate_parameter', 'scope': 'operation', 'index': 11},
+    ]);
+    final encoded = jsonEncode(operation);
+    expect(encoded, isNot(contains('unpublished')));
+    expect(encoded, isNot(contains(credentialName)));
+  });
+
+  test('rejects symlinked files and catalog directories', () {
+    save('regular', _openApi({}));
+    Link(stored('linked').path).createSync(stored('regular').path);
+    expect(catalog.list(), ['regular']);
+    expect(() => catalog.load('linked'), throwsFormatException);
+
+    final folder = stored('regular').parent;
+    final target = folder.renameSync(p.join(root.path, 'target'));
+    Link(folder.path).createSync(target.path);
+    expect(catalog.list, throwsFormatException);
+    expect(() => catalog.load('regular'), throwsFormatException);
+  }, skip: Platform.isWindows);
+
+  test('matches operations without operation IDs by exact method and path', () {
+    save(
+      'before',
+      _openApi({
+        '/items': {'get': _operation()},
+        '/gone': {
+          'delete': _operation(statuses: ['204']),
+        },
+      }),
+    );
+    save(
+      'after',
+      _openApi({
+        '/items': {
+          'get': _operation(),
+          'put': _operation(statuses: ['201']),
+        },
+      }),
+    );
+    final diff = catalog.diff('before', 'after');
+    final added = _operations(diff, 'added').single;
+    expect(added['method'], 'PUT');
+    expect(added['path'], '/items');
+    expect(added['id'], isNull);
+    final removed = _operations(diff, 'removed').single;
+    expect(removed['method'], 'DELETE');
+    expect(removed['path'], '/gone');
+    expect(diff['unchanged'], 1);
+    expect(diff['potential_breaking'], isTrue);
+    expect(diff['review_required'], isTrue);
+  });
+
+  test(
+    'reports operation ID, request body presence, and response status changes',
+    () {
+      save(
+        'before',
+        _openApi({
+          '/items': {
+            'post': _operation(id: 'create', statuses: ['200', '400']),
+          },
+        }),
+      );
+      save(
+        'after',
+        _openApi({
+          '/items': {
+            'post': _operation(
+              id: 'createItem',
+              statuses: ['201', '400'],
+              extras: {
+                'requestBody': {'description': 'Input'},
+              },
+            ),
+          },
+        }),
+      );
+      final change = _operations(
+        catalog.diff('before', 'after'),
+        'changed',
+      ).single;
+      expect(change['changed_fields'], [
+        'operation.operationId',
+        'operation.requestBody',
+        'operation.responses',
+      ]);
+      expect(change['added_statuses'], ['201']);
+      expect(change['removed_statuses'], ['200']);
+      expect((change['before'] as Map)['requestBody'], isFalse);
+      expect((change['after'] as Map)['requestBody'], isTrue);
+      expect(change['potential_breaking'], isTrue);
+    },
+  );
+
+  test(
+    'ignores map key ordering and treats description changes as metadata',
+    () {
+      save(
+        'before',
+        _openApi({
+          '/items': {
+            'get': _operation(
+              statuses: ['200', '400'],
+              extras: {
+                'description': 'Old description',
+                'tags': ['one', 'two'],
+              },
+            ),
+          },
+        }),
+      );
+      save(
+        'after',
+        _openApi(
+          {
+            '/items': {
+              'get': _operation(
+                statuses: ['400', '200'],
+                extras: {
+                  'tags': ['one', 'two'],
+                  'description': 'New description',
+                },
+              ),
+            },
+          },
+          extras: {
+            'info': {'title': 'Renamed demo', 'version': '1'},
+          },
+        ),
+      );
+      final diff = catalog.diff('before', 'after');
+      expect(diff['metadata_changes'], ['info']);
+      final change = _operations(diff, 'changed').single;
+      expect(change['changed_fields'], ['operation.description']);
+      expect(change['added_statuses'], isEmpty);
+      expect(change['removed_statuses'], isEmpty);
+      expect(diff['potential_breaking'], isFalse);
+      expect(diff['review_required'], isFalse);
+    },
+  );
+
+  test('follows recursive local references and ignores unused components', () {
+    Map<String, Object?> spec(String type, String unrelated) => _openApi(
+      {
+        '/items': {r'$ref': '#/components/pathItems/Items'},
+      },
+      extras: {
+        'components': {
+          'pathItems': {
+            'Items': {
+              'get': _operation(
+                extras: {
+                  'responses': {
+                    '200': {r'$ref': '#/components/responses/Result'},
+                  },
+                },
+              ),
+            },
+          },
+          'responses': {
+            'Result': {
+              'content': {
+                'application/json': {
+                  'schema': {r'$ref': '#/components/schemas/Tree~1Node'},
+                },
+              },
+            },
+          },
+          'schemas': {
+            'Tree/Node': {
+              'type': 'object',
+              'properties': {
+                'child': {r'$ref': '#/components/schemas/Tree~1Node'},
+                'value': {r'$ref': '#/components/schemas/Value'},
+              },
+            },
+            'Value': {'type': type},
+            'Unused': {'type': unrelated},
+          },
+        },
+      },
+    );
+
+    save('before', spec('integer', 'number'));
+    save('ignored', spec('integer', 'boolean'));
+    save('after', spec('string', 'number'));
+    expect(catalog.diff('before', 'ignored')['unchanged'], 1);
+    final diff = catalog.diff('before', 'after');
+    expect(diff['unresolved_references'], isEmpty);
+    expect(_operations(diff, 'changed').single['changed_fields'], [
+      'referenced_definitions',
+    ]);
+    expect(diff['potential_breaking'], isTrue);
+  });
+
+  test('reports unresolved references without publishing URL values', () {
+    Map<String, Object?> spec() => _openApi({
+      '/items': {
+        'get': _operation(
+          extras: {
+            'responses': {
+              '200': {r'$ref': 'https://example.invalid/spec?private=example'},
+              '400': {r'$ref': '#/components/responses/Missing'},
+              '401': {r'$ref': '#/components/responses/%'},
+            },
+          },
+        ),
+      },
+    });
+    save('before', spec());
+    save('after', spec());
+    final diff = catalog.diff('before', 'after');
+    expect(diff['unresolved_references'], [
+      {'method': 'GET', 'path': '/items', 'before': 3, 'after': 3},
+    ]);
+    expect(diff['unchanged'], 1);
+    expect(diff['review_required'], isTrue);
+    expect(jsonEncode(diff), isNot(contains('private=example')));
+  });
+
+  test('reports inherited security scheme changes only where in use', () {
+    Map<String, Object?> spec(String header) => _openApi(
+      {
+        '/anonymous': {
+          'get': _operation(extras: {'security': []}),
+        },
+        '/private': {'get': _operation()},
+      },
+      extras: {
+        'security': [
+          {'key': []},
+        ],
+        'components': {
+          'securitySchemes': {
+            'key': {'type': 'apiKey', 'in': 'header', 'name': header},
+          },
+        },
+      },
+    );
+    save('before', spec('Origin-Key'));
+    save('after', spec('New-Key'));
+    final diff = catalog.diff('before', 'after');
+    expect(diff['unchanged'], 1);
+    final change = _operations(diff, 'changed').single;
+    expect(change['path'], '/private');
+    expect(change['changed_fields'], ['security_schemes']);
+  });
+
+  test('compares inherited parameters only where they apply', () {
+    Map<String, Object?> parameter(String location, String type) => {
+      'name': 'limit',
+      'in': location,
+      'schema': {'type': type},
+    };
+    const shared = {r'$ref': '#/components/parameters/SharedLimit'};
+    const override = {r'$ref': '#/components/parameters/OverrideLimit'};
+    Map<String, Object?> spec(String type, {required bool includeShadowed}) =>
+        _openApi(
+          {
+            '/items': {
+              'parameters': [shared],
+              'get': _operation(),
+              'put': _operation(
+                extras: {
+                  'parameters': [parameter('query', 'integer')],
+                },
+              ),
+              'post': _operation(
+                extras: {
+                  'parameters': [override],
+                },
+              ),
+              'delete': _operation(
+                extras: {
+                  'parameters': [parameter('header', 'integer')],
+                },
+              ),
+            },
+            '/shadowed': {
+              if (includeShadowed) 'parameters': [parameter('query', type)],
+              'get': _operation(
+                extras: {
+                  'parameters': [override],
+                },
+              ),
+            },
+          },
+          extras: {
+            'components': {
+              'parameters': {
+                'SharedLimit': parameter('query', type),
+                'OverrideLimit': {r'$ref': '#/components/parameters/Limit'},
+                'Limit': parameter('query', 'integer'),
+              },
+            },
+          },
+        );
+
+    save('before', spec('integer', includeShadowed: false));
+    save('after', spec('string', includeShadowed: true));
+    final diff = catalog.diff('before', 'after');
+    expect(diff['unchanged'], 3);
+    expect(diff['unresolved_references'], isEmpty);
+    final changes = _operations(diff, 'changed');
+    expect(changes.map((change) => change['method']), ['DELETE', 'GET']);
+    for (final change in changes) {
+      expect(change['path'], '/items');
+      expect(change['changed_fields'], ['referenced_definitions']);
+      expect(change['potential_breaking'], isTrue);
+    }
+  });
+
+  test('keeps inherited parameters when overrides cannot be resolved', () {
+    Map<String, Object?> spec(String type) => _openApi(
+      {
+        '/items': {
+          'parameters': [
+            {
+              'name': 'limit',
+              'in': 'query',
+              'schema': {'type': type},
+            },
+          ],
+          'get': _operation(
+            extras: {
+              'parameters': [
+                {r'$ref': 'https://example.invalid/params?private=example'},
+                {r'$ref': '#/components/parameters/Cycle'},
+              ],
+            },
+          ),
+        },
+      },
+      extras: {
+        'components': {
+          'parameters': {
+            'Cycle': {r'$ref': '#/components/parameters/Cycle'},
+          },
+        },
+      },
+    );
+
+    save('before', spec('integer'));
+    save('after', spec('string'));
+    final diff = catalog.diff('before', 'after');
+    expect(_operations(diff, 'changed').single['changed_fields'], [
+      'path_item.parameters',
+    ]);
+    expect(diff['unresolved_references'], [
+      {'method': 'GET', 'path': '/items', 'before': 1, 'after': 1},
+    ]);
+    expect(diff['review_required'], isTrue);
+    expect(jsonEncode(diff), isNot(contains('private=example')));
+  });
+}

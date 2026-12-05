@@ -1,0 +1,1119 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as path;
+import 'package:yaml/yaml.dart';
+
+import 'project.dart' show validateRelativePath;
+import 'security.dart' show secretFindings;
+
+/// Resolves project-local generators into a plan of relative Dart paths.
+///
+/// The caller owns path policy, Dart formatting, dry runs, and writes. This
+/// service neither runs template hooks nor writes project files.
+final class GenerationService {
+  GenerationService(this.root, Map<String, dynamic> config)
+    : profile = _profileName(config['profile']),
+      _custom = _customDefinitions(config['generators']);
+
+  static final _identifier = RegExp(r'^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$');
+  static final _placeholder = RegExp(r'\{\{\s*([a-z][a-z0-9_]*)\s*\}\}');
+  static final _unsafePathCharacters = RegExp(r'[\x00-\x1f<>:"\\|?*]');
+  static final _windowsDevice = RegExp(
+    r'^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)',
+    caseSensitive: false,
+  );
+  static const _standardVariables = {
+    'name',
+    'class_name',
+    'camel_name',
+    'feature_path',
+  };
+  static const _maxTemplateBytes = 16 * 1024 * 1024;
+
+  final Directory root;
+  final String profile;
+  final Map<String, _Definition> _custom;
+
+  /// Lists compatible minimal generators and the project's custom generators.
+  List<String> get types {
+    final names = <String>{..._custom.keys};
+    if (profile == 'minimal') {
+      final project = _dependencies();
+      names.addAll(
+        _builtIn.entries
+            .where((entry) => entry.value.isCompatible(project))
+            .map((entry) => entry.key),
+      );
+    }
+    return names.toList()..sort();
+  }
+
+  /// Lists effective custom template metadata in generator name order.
+  List<Map<String, Object?>> listCustomTemplates() {
+    final generators = _custom.keys.toList()..sort();
+    final statuses = templateReferenceStatuses([
+      for (final definition in _custom.values)
+        if (definition.template case final reference?) reference,
+    ]);
+    return [
+      for (final generator in generators)
+        _customTemplateEntry(generator, _custom[generator]!, statuses),
+    ];
+  }
+
+  /// Inspects one exact custom template, optionally validating placeholders.
+  Map<String, Object?> inspectCustomTemplate(
+    String generator, {
+    bool validate = false,
+  }) {
+    final definition = _custom[generator];
+    if (definition == null) {
+      throw const FormatException('Unknown custom template generator.');
+    }
+    final reference = definition.template;
+    final entries = reference == null
+        ? const <String, String>{}
+        : templateReferenceStatuses([reference]);
+    final metadata = _customTemplateEntry(generator, definition, entries);
+    return {
+      ...metadata,
+      if (validate)
+        'validation': _validateTemplate(
+          definition,
+          metadata['status'] as String,
+        ),
+    };
+  }
+
+  static Map<String, Object?> _customTemplateEntry(
+    String generator,
+    _Definition definition,
+    Map<String, String> statuses,
+  ) {
+    final reference = definition.template;
+    final status = reference == null ? 'configured' : statuses[reference]!;
+    return {
+      'generator': generator,
+      'source': reference == null ? 'inline' : 'file',
+      'status': status,
+      if (reference != null && status != 'invalid_scope') 'path': reference,
+    };
+  }
+
+  Map<String, Object?> _validateTemplate(
+    _Definition definition,
+    String status,
+  ) {
+    final (source, sourceIssue) = _validationSource(definition, status);
+    if (source == null) {
+      return {
+        'status': sourceIssue == 'invalid_utf8' ? 'invalid' : 'unavailable',
+        'issues': [
+          {'kind': sourceIssue, 'field': 'source'},
+        ],
+      };
+    }
+    final allowed = {..._standardVariables, ...definition.variables.keys};
+    final issues = <Map<String, Object?>>[
+      if (source.trim().isEmpty) {'kind': 'empty_source', 'field': 'source'},
+    ];
+    for (final (field, value) in [
+      ('source', source),
+      ('output', definition.output),
+      ('naming', definition.naming),
+    ]) {
+      var recognized = 0;
+      var unknown = 0;
+      for (final match in _placeholder.allMatches(value)) {
+        recognized++;
+        if (!allowed.contains(match.group(1))) unknown++;
+      }
+      final malformed = _malformedPlaceholderCount(value, recognized);
+      if (malformed != 0) {
+        issues.add({
+          'kind': 'malformed_placeholder',
+          'field': field,
+          'count': malformed,
+        });
+      }
+      if (unknown > 0) {
+        issues.add({
+          'kind': 'unknown_placeholder',
+          'field': field,
+          'count': unknown,
+        });
+      }
+    }
+    return {'status': issues.isEmpty ? 'valid' : 'invalid', 'issues': issues};
+  }
+
+  (String?, String?) _validationSource(_Definition definition, String status) {
+    if (definition.content case final source?) {
+      if (source.length > _maxTemplateBytes ||
+          utf8.encode(source).length > _maxTemplateBytes) {
+        return (null, 'source_too_large');
+      }
+      return (source, null);
+    }
+    if (status != 'resolved') return (null, 'source_unavailable');
+    return _readBoundedTemplate(_pathSegments(definition.template!));
+  }
+
+  (String?, String?) _readBoundedTemplate(List<String> segments) {
+    try {
+      final target = _templateTarget(segments, exactEntries: {});
+      if (target.filePath == null) return (null, 'source_unavailable');
+      final input = File(target.filePath!).openSync();
+      try {
+        final bytes = input.readSync(_maxTemplateBytes + 1);
+        if (bytes.length > _maxTemplateBytes) return (null, 'source_too_large');
+        return (utf8.decode(bytes), null);
+      } finally {
+        input.closeSync();
+      }
+    } on FileSystemException {
+      return (null, 'unreadable_source');
+    } on FormatException {
+      return (null, 'invalid_utf8');
+    }
+  }
+
+  /// Plans a template from explicitly selected Dart source and literal values.
+  Map<String, String> extractTemplate(
+    String source,
+    String output,
+    Map<String, String> replacements,
+  ) {
+    validateRelativePath(source);
+    validateRelativePath(output);
+    final segments = _pathSegments(source);
+    _pathSegments(output);
+    if (!source.endsWith('.dart') || output.toLowerCase().endsWith('.dart')) {
+      throw const FormatException(
+        'Choose Dart source and a non-Dart template output file.',
+      );
+    }
+    if (replacements.isEmpty) {
+      throw const FormatException('Select at least one literal replacement.');
+    }
+    final variablesByLiteral = <String, String>{};
+    for (final MapEntry(key: name, value: literal) in replacements.entries) {
+      if (_placeholder.firstMatch('{{$name}}')?.group(1) != name ||
+          literal.isEmpty ||
+          variablesByLiteral.containsKey(literal)) {
+        throw const FormatException(
+          'Use valid template variable names and distinct nonempty literals.',
+        );
+      }
+      variablesByLiteral[literal] = name;
+    }
+    final (text, issue) = _readBoundedTemplate(segments);
+    if (text == null) {
+      throw FormatException('Cannot read selected Dart source ($issue).');
+    }
+    if (text.contains('{{') || secretFindings(text, source).isNotEmpty) {
+      throw const FormatException(
+        'Selected source contains template syntax or possible credentials.',
+      );
+    }
+
+    final literals = variablesByLiteral.keys.toList()
+      ..sort((first, second) => second.length.compareTo(first.length));
+    final pattern = RegExp(literals.map(RegExp.escape).join('|'));
+    final matched = <String>{};
+    final draft = StringBuffer();
+    var offset = 0;
+    for (final match in pattern.allMatches(text)) {
+      final literal = match.group(0)!;
+      final name = variablesByLiteral[literal]!;
+      draft
+        ..write(text.substring(offset, match.start))
+        ..write('{{$name}}');
+      if (draft.length > _maxTemplateBytes) {
+        throw const FormatException('Extracted template exceeds 16 MiB.');
+      }
+      matched.add(literal);
+      offset = match.end;
+    }
+    if (matched.length != variablesByLiteral.length) {
+      throw const FormatException(
+        'At least one selected literal has no replacement site.',
+      );
+    }
+    draft.write(text.substring(offset));
+    final content = draft.toString();
+    if (content.length > _maxTemplateBytes ||
+        utf8.encode(content).length > _maxTemplateBytes) {
+      throw const FormatException('Extracted template exceeds 16 MiB.');
+    }
+    return {output: content};
+  }
+
+  /// Checks exact configured template file paths without opening the files.
+  Map<String, String> templateReferenceStatuses(List<String> paths) {
+    final registered = _custom.values
+        .map((item) => item.template)
+        .whereType<String>()
+        .toSet();
+    final entries = <String, Set<String>>{};
+    final results = <String, String>{};
+    for (final reference in paths.toSet()) {
+      final List<String> segments;
+      try {
+        validateRelativePath(reference);
+        segments = _pathSegments(reference);
+      } on FormatException {
+        results[reference] = 'invalid_scope';
+        continue;
+      }
+      if (!registered.contains(reference)) {
+        results[reference] = 'unregistered';
+        continue;
+      }
+      try {
+        results[reference] = _templateTarget(
+          segments,
+          exactEntries: entries,
+        ).status;
+      } on FileSystemException {
+        results[reference] = 'invalid_record';
+      }
+    }
+    return results;
+  }
+
+  /// Parses an exact generator reference separately from a legacy file path.
+  static String? logicalTemplateId(String reference) {
+    const prefix = 'generator:';
+    if (!reference.startsWith(prefix)) return null;
+    final id = reference.substring(prefix.length);
+    if (_identifier.stringMatch(id) != id || id == 'list') {
+      throw const FormatException(
+        'Expected generator: followed by an exact generator ID.',
+      );
+    }
+    return id;
+  }
+
+  /// Reports which template the effective generator selects without rendering it.
+  Map<String, String> logicalTemplateReferenceEvidence(String id) {
+    final evidence = {'source': 'effective_generator_catalog', 'generator': id};
+    if (_custom[id] case final definition?) {
+      final reference = definition.template;
+      if (reference == null) {
+        return {...evidence, 'template_source': 'inline', 'status': 'resolved'};
+      }
+      final status = templateReferenceStatuses([reference])[reference]!;
+      return {
+        ...evidence,
+        'template_source': 'file',
+        'status': status,
+        if (status == 'resolved' || status == 'missing') 'path': reference,
+      };
+    }
+    final builtIn = _builtIn[id];
+    if (builtIn == null) return {...evidence, 'status': 'unregistered'};
+    return {
+      ...evidence,
+      'template_source': 'built-in',
+      'status': _availableBuiltInTemplate(builtIn) ? 'resolved' : 'unavailable',
+    };
+  }
+
+  bool _availableBuiltInTemplate(_BuiltIn builtIn) {
+    if (profile != 'minimal') return false;
+    try {
+      return builtIn.isCompatible(
+        builtIn.requiresDependencies
+            ? _dependencies()
+            : _ProjectDependencies.none,
+      );
+    } on FormatException {
+      return false;
+    } on FileSystemException {
+      return false;
+    }
+  }
+
+  /// Renders a generator for a snake_case [name].
+  ///
+  /// A custom definition can supply inline `content` or a project-relative
+  /// `template` file along with `output`, `naming`, and optional `variables`.
+  /// A null variable value declares a required argument. String values declare
+  /// defaults. The placeholders are substituted once.
+  Map<String, String> render(
+    String type,
+    String name, {
+    Map<String, String> variables = const {},
+  }) {
+    if (!_identifier.hasMatch(name)) {
+      throw FormatException('Expected a lower_snake_case name, got "$name".');
+    }
+    final className = name
+        .split('_')
+        .map((word) => '${word[0].toUpperCase()}${word.substring(1)}')
+        .join();
+    final values = <String, String>{
+      'name': name,
+      'class_name': className,
+      'camel_name': '${className[0].toLowerCase()}${className.substring(1)}',
+      'feature_path': 'lib/features/$name',
+    };
+    final definition = _custom[type];
+    if (definition != null) {
+      return _renderDefinition(definition, values, variables);
+    }
+    final builtIn = profile == 'minimal' ? _builtIn[type] : null;
+    if (builtIn == null) {
+      throw FormatException(
+        'Generator "$type" is unavailable in profile "$profile". '
+        'Choose a listed generator or configure a compatible template.',
+      );
+    }
+    final project = builtIn.requiresDependencies
+        ? _dependencies()
+        : _ProjectDependencies.none;
+    if (!builtIn.isCompatible(project)) {
+      throw FormatException(
+        'Generator "$type" requires ${builtIn.requirement} in pubspec.yaml.',
+      );
+    }
+    final effectiveVariables = Map<String, String>.of(variables);
+    if (type == 'enum') {
+      effectiveVariables['values'] = _enumValues(variables['values']);
+    }
+    if (type == 'extension') {
+      final target = variables['target_type'] ?? _coreTypes[name];
+      if (target == null ||
+          !RegExp(r'^[A-Za-z][A-Za-z0-9]*$').hasMatch(target)) {
+        throw const FormatException(
+          'Use a supported core type name or pass target_type as a Dart type '
+          'identifier. Use a custom generator for additional imports.',
+        );
+      }
+      effectiveVariables['target_type'] = target;
+    }
+    values['test_package'] = project.testPackage ?? 'test';
+    values['material_package'] = project.runtime.containsKey('material_ui')
+        ? 'material_ui/material_ui.dart'
+        : 'flutter/material.dart';
+    return _renderDefinition(builtIn.definition, values, effectiveVariables);
+  }
+
+  Map<String, String> _renderDefinition(
+    _Definition definition,
+    Map<String, String> values,
+    Map<String, String> variables,
+  ) {
+    for (final key in variables.keys) {
+      if (!definition.variables.containsKey(key)) {
+        throw FormatException('Unknown generator variable "$key".');
+      }
+    }
+    for (final entry in definition.variables.entries) {
+      final value = variables[entry.key] ?? entry.value;
+      if (value == null) {
+        throw FormatException('Required generator variable "${entry.key}".');
+      }
+      values[entry.key] = value;
+    }
+    final output = _renderText(definition.output, values);
+    final filename = _renderText(definition.naming, values);
+    final fileSegments = _pathSegments(filename);
+    if (fileSegments.length != 1 || !filename.endsWith('.dart')) {
+      throw const FormatException(
+        'Generator naming must yield a Dart file name.',
+      );
+    }
+    final destination = [..._pathSegments(output), filename].join('/');
+    final source = definition.content ?? _readTemplate(definition.template!);
+    final content = _renderText(source, values);
+    if (content.trim().isEmpty) {
+      throw const FormatException(
+        'A generator must produce non-empty Dart code.',
+      );
+    }
+    return {destination: content};
+  }
+
+  String _readTemplate(String relativePath) {
+    final target = _templateTarget(_pathSegments(relativePath));
+    if (target.filePath == null) {
+      throw FormatException(
+        'Template "$relativePath" must be a regular project file with no '
+        'symbolic link components.',
+      );
+    }
+    return File(target.filePath!).readAsStringSync();
+  }
+
+  ({String status, String? filePath}) _templateTarget(
+    List<String> segments, {
+    Map<String, Set<String>>? exactEntries,
+  }) {
+    var absolutePath = root.absolute.path;
+    for (var index = 0; index < segments.length; index++) {
+      final segment = segments[index];
+      final child = path.join(absolutePath, segment);
+      final type = FileSystemEntity.typeSync(child, followLinks: false);
+      if (type == FileSystemEntityType.notFound) {
+        return (status: 'missing', filePath: null);
+      }
+      if (exactEntries != null) {
+        final names = exactEntries.putIfAbsent(
+          absolutePath,
+          () =>
+              Directory(absolutePath)
+                  .listSync(followLinks: false)
+                  .map((entry) => path.basename(entry.path))
+                  .toSet(),
+        );
+        if (!names.contains(segment)) {
+          return (status: 'missing', filePath: null);
+        }
+      }
+      final expected = index == segments.length - 1
+          ? FileSystemEntityType.file
+          : FileSystemEntityType.directory;
+      if (type != expected) {
+        return (status: 'invalid_record', filePath: null);
+      }
+      absolutePath = child;
+    }
+    return (status: 'resolved', filePath: absolutePath);
+  }
+
+  _ProjectDependencies _dependencies() {
+    final file = File(path.join(root.absolute.path, 'pubspec.yaml'));
+    final kind = FileSystemEntity.typeSync(file.path, followLinks: false);
+    if (kind == FileSystemEntityType.notFound) {
+      return _ProjectDependencies.none;
+    }
+    if (kind != FileSystemEntityType.file) {
+      throw const FormatException(
+        'pubspec.yaml must be a regular project file.',
+      );
+    }
+    final Object? document;
+    try {
+      document = loadYaml(file.readAsStringSync());
+    } on YamlException {
+      throw const FormatException('pubspec.yaml contains invalid YAML.');
+    }
+    if (document is! Map) {
+      throw const FormatException('pubspec.yaml must be a YAML mapping.');
+    }
+    return _ProjectDependencies(
+      _dependencyMap(document['dependencies']),
+      _dependencyMap(document['dev_dependencies']),
+    );
+  }
+
+  static Map<Object?, Object?> _dependencyMap(Object? value) {
+    if (value == null) return const {};
+    if (value is Map) return value;
+    throw const FormatException('pubspec dependencies must be a YAML mapping.');
+  }
+
+  static String _profileName(Object? value) {
+    if (value == null) return 'minimal';
+    if (value is String && value.isNotEmpty) return value;
+    throw const FormatException('profile must be a non-empty string.');
+  }
+
+  static Map<String, _Definition> _customDefinitions(Object? value) {
+    if (value == null) return const {};
+    if (value is! Map) {
+      throw const FormatException('generators must be a YAML mapping.');
+    }
+    return {
+      for (final entry in value.entries)
+        _customName(entry.key): _customDefinition(
+          entry.key as String,
+          entry.value,
+        ),
+    };
+  }
+
+  static String _customName(Object? key) {
+    if (key is String && _identifier.hasMatch(key) && key != 'list') return key;
+    throw FormatException('Invalid or reserved generator type "$key".');
+  }
+
+  static _Definition _customDefinition(String type, Object? value) {
+    const fields = {'content', 'template', 'output', 'naming', 'variables'};
+    if (value is! Map) {
+      throw FormatException('Generator "$type" must be a YAML mapping.');
+    }
+    for (final key in value.keys) {
+      if (!fields.contains(key)) {
+        throw FormatException('Unsupported field "$key" in generator "$type".');
+      }
+    }
+    final content = value['content'];
+    final template = value['template'];
+    final invalidTemplate = content == null
+        ? template is! String
+        : template != null || content is! String;
+    if (invalidTemplate) {
+      throw FormatException(
+        'Generator "$type" requires exactly one string content or template.',
+      );
+    }
+    final output = value['output'];
+    final naming = value['naming'];
+    if (output is! String || naming is! String) {
+      throw FormatException(
+        'Generator "$type" needs string output and naming.',
+      );
+    }
+    return _Definition(
+      output: output,
+      naming: naming,
+      content: content as String?,
+      template: template as String?,
+      variables: _customVariables(value['variables']),
+    );
+  }
+
+  static Map<String, String?> _customVariables(Object? value) {
+    if (value == null) return const {};
+    if (value is! Map) {
+      throw const FormatException(
+        'Generator variables must be a YAML mapping.',
+      );
+    }
+    final variables = <String, String?>{};
+    for (final entry in value.entries) {
+      final key = entry.key;
+      final defaultValue = entry.value;
+      if (key is! String ||
+          !_identifier.hasMatch(key) ||
+          _standardVariables.contains(key) ||
+          (defaultValue != null && defaultValue is! String)) {
+        throw FormatException('Invalid generator variable "$key".');
+      }
+      variables[key] = defaultValue as String?;
+    }
+    return variables;
+  }
+
+  static String _renderText(String source, Map<String, String> values) {
+    if (_malformedPlaceholderCount(
+          source,
+          _placeholder.allMatches(source).length,
+        ) !=
+        0) {
+      throw const FormatException(
+        'Malformed or unsupported generator placeholder.',
+      );
+    }
+    return source.replaceAllMapped(_placeholder, (match) {
+      final key = match.group(1)!;
+      final value = values[key];
+      if (value == null) {
+        throw FormatException('Unknown generator placeholder "$key".');
+      }
+      return value;
+    });
+  }
+
+  static int _malformedPlaceholderCount(String source, int recognized) =>
+      '{{'.allMatches(source).length - recognized;
+
+  static List<String> _pathSegments(String value) {
+    final segments = value.split('/');
+    if (segments.any(
+      (segment) =>
+          segment.isEmpty ||
+          segment == '.' ||
+          segment == '..' ||
+          segment.endsWith('.') ||
+          segment.trim() != segment ||
+          _unsafePathCharacters.hasMatch(segment) ||
+          _windowsDevice.hasMatch(segment),
+    )) {
+      throw FormatException(
+        'Expected a portable project-relative path, got "$value".',
+      );
+    }
+    return segments;
+  }
+
+  static String _enumValues(String? value) {
+    if (value == null) {
+      throw const FormatException(
+        'Supply explicit enum values via the values variable.',
+      );
+    }
+    final values = value.split(',').map((value) => value.trim()).toList();
+    final dartName = RegExp(r'^[a-z][A-Za-z0-9]*$');
+    if (values.any(
+          (value) => !dartName.hasMatch(value) || _enumReserved.contains(value),
+        ) ||
+        values.toSet().length != values.length) {
+      throw const FormatException(
+        'Enum values must be unique Dart lowerCamelCase identifiers.',
+      );
+    }
+    return values.join(', ');
+  }
+
+  static const _coreTypes = {
+    'bool': 'bool',
+    'date_time': 'DateTime',
+    'double': 'double',
+    'duration': 'Duration',
+    'int': 'int',
+    'num': 'num',
+    'object': 'Object',
+    'string': 'String',
+    'uri': 'Uri',
+  };
+
+  // Includes reserved Dart tokens and names provided by the enum interface.
+  static const _enumReserved = {
+    'abstract',
+    'as',
+    'assert',
+    'async',
+    'await',
+    'base',
+    'break',
+    'case',
+    'catch',
+    'class',
+    'const',
+    'continue',
+    'covariant',
+    'default',
+    'deferred',
+    'do',
+    'dynamic',
+    'else',
+    'enum',
+    'export',
+    'extends',
+    'extension',
+    'external',
+    'factory',
+    'false',
+    'final',
+    'finally',
+    'for',
+    'get',
+    'hide',
+    'if',
+    'implements',
+    'import',
+    'in',
+    'index',
+    'interface',
+    'is',
+    'late',
+    'library',
+    'mixin',
+    'name',
+    'new',
+    'null',
+    'of',
+    'on',
+    'operator',
+    'part',
+    'required',
+    'rethrow',
+    'return',
+    'sealed',
+    'set',
+    'show',
+    'static',
+    'super',
+    'switch',
+    'sync',
+    'this',
+    'throw',
+    'true',
+    'try',
+    'type',
+    'typedef',
+    'var',
+    'values',
+    'void',
+    'when',
+    'while',
+    'with',
+    'yield',
+    'hashCode',
+    'runtimeType',
+    'toString',
+    'noSuchMethod',
+  };
+}
+
+final class _Definition {
+  const _Definition({
+    required this.output,
+    required this.naming,
+    this.content,
+    this.template,
+    this.variables = const {},
+  });
+
+  final String output;
+  final String naming;
+  final String? content;
+  final String? template;
+  final Map<String, String?> variables;
+}
+
+final class _ProjectDependencies {
+  const _ProjectDependencies(this.runtime, this.development);
+
+  static const none = _ProjectDependencies({}, {});
+
+  final Map<Object?, Object?> runtime;
+  final Map<Object?, Object?> development;
+
+  bool get flutter {
+    final dependency = runtime['flutter'];
+    return dependency is Map && dependency['sdk'] == 'flutter';
+  }
+
+  String? get testPackage {
+    if (runtime.containsKey('test') || development.containsKey('test')) {
+      return 'test';
+    }
+    final dependency = development['flutter_test'] ?? runtime['flutter_test'];
+    return dependency is Map && dependency['sdk'] == 'flutter'
+        ? 'flutter_test'
+        : null;
+  }
+}
+
+enum _Dependency {
+  flutter('a Flutter SDK dependency'),
+  test('a test or Flutter SDK flutter_test dependency');
+
+  const _Dependency(this.description);
+
+  final String description;
+}
+
+final class _BuiltIn {
+  const _BuiltIn(this.definition, [this.dependency]);
+
+  final _Definition definition;
+  final _Dependency? dependency;
+
+  bool get requiresDependencies => dependency != null;
+  String get requirement => dependency!.description;
+
+  bool isCompatible(_ProjectDependencies project) => switch (dependency) {
+    _Dependency.flutter => project.flutter,
+    _Dependency.test => project.testPackage != null,
+    null => true,
+  };
+}
+
+_BuiltIn _dart(
+  String type,
+  String body, {
+  Map<String, String?> variables = const {},
+}) => _BuiltIn(
+  _Definition(
+    output: 'lib/$type',
+    naming: '{{name}}_$type.dart',
+    content: body,
+    variables: variables,
+  ),
+);
+
+_BuiltIn _flutter(String type, String body, {String? output, String? naming}) =>
+    _BuiltIn(
+      _Definition(
+        output: output ?? 'lib/$type',
+        naming: naming ?? '{{name}}_$type.dart',
+        content: "import 'package:{{material_package}}';\n\n$body",
+      ),
+      _Dependency.flutter,
+    );
+
+final _builtIn = <String, _BuiltIn>{
+  'model': _dart('model', r'''
+final class {{class_name}}Model {
+  const {{class_name}}Model({required this.id});
+
+  factory {{class_name}}Model.fromJson(Map<String, Object?> json) {
+    final id = json['id'];
+    if (id is! String) {
+      throw const FormatException('Expected a string id.');
+    }
+    return {{class_name}}Model(id: id);
+  }
+
+  final String id;
+
+  Map<String, Object?> toJson() => {'id': id};
+}
+'''),
+  'entity': _dart('entity', r'''
+final class {{class_name}}Entity {
+  const {{class_name}}Entity({required this.id});
+
+  final String id;
+
+  @override
+  bool operator ==(Object other) =>
+      other is {{class_name}}Entity && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
+}
+'''),
+  'repository': _dart('repository', r'''
+abstract interface class {{class_name}}Repository<T> {
+  Future<T?> findById(String id);
+  Future<void> save(T value);
+}
+'''),
+  'datasource': _dart('datasource', r'''
+abstract interface class {{class_name}}Datasource {
+  Future<Map<String, Object?>?> read(String id);
+  Future<void> write(String id, Map<String, Object?> data);
+}
+'''),
+  'service': _dart('service', r'''
+final class {{class_name}}Service<T> {
+  const {{class_name}}Service(this._load);
+
+  final Future<T> Function() _load;
+
+  Future<T> load() => _load();
+}
+'''),
+  'usecase': _dart('usecase', r'''
+final class {{class_name}}UseCase<Input, Output> {
+  const {{class_name}}UseCase(this._execute);
+
+  final Future<Output> Function(Input input) _execute;
+
+  Future<Output> call(Input input) => _execute(input);
+}
+'''),
+  'enum': _dart(
+    'enum',
+    r'''
+enum {{class_name}}Value { {{values}} }
+''',
+    variables: {'values': null},
+  ),
+  'extension': _dart(
+    'extension',
+    r'''
+extension {{class_name}}Extension on {{target_type}} {
+  R mapValue<R>(R Function({{target_type}} value) convert) => convert(this);
+}
+''',
+    variables: {'target_type': null},
+  ),
+  'mixin': _dart('mixin', r'''
+mixin {{class_name}}Mixin {
+  String? requiredText(String? value) {
+    return value == null || value.trim().isEmpty ? 'Enter a value.' : null;
+  }
+}
+'''),
+  'interface': _dart('interface', r'''
+abstract interface class {{class_name}}Interface<Input, Output> {
+  Future<Output> execute(Input input);
+}
+'''),
+  'mapper': _dart('mapper', r'''
+final class {{class_name}}Mapper<Input, Output> {
+  const {{class_name}}Mapper({required this.decode, required this.encode});
+
+  final Output Function(Input value) decode;
+  final Input Function(Output value) encode;
+}
+'''),
+  'validator': _dart('validator', r'''
+final class {{class_name}}Validator {
+  const {{class_name}}Validator({
+    required this.isValid,
+    required this.errorMessage,
+  });
+
+  final bool Function(String value) isValid;
+  final String errorMessage;
+
+  String? call(String? input) {
+    final value = input?.trim() ?? '';
+    return value.isNotEmpty && isValid(value) ? null : errorMessage;
+  }
+}
+'''),
+  'exception': _dart('exception', r'''
+final class {{class_name}}Exception implements Exception {
+  const {{class_name}}Exception(this.message, {this.cause});
+
+  final String message;
+  final Object? cause;
+
+  @override
+  String toString() => '{{class_name}}Exception: $message';
+}
+'''),
+  'failure': _dart('failure', r'''
+final class {{class_name}}Failure {
+  const {{class_name}}Failure(this.message, {this.cause});
+
+  final String message;
+  final Object? cause;
+}
+'''),
+  'screen': _flutter('screen', _screenTemplate),
+  'feature': _flutter(
+    'feature',
+    _screenTemplate,
+    output: '{{feature_path}}',
+    naming: '{{name}}_screen.dart',
+  ),
+  'widget': _flutter('widget', r'''
+class {{class_name}}Widget extends StatelessWidget {
+  const {{class_name}}Widget({
+    required this.label,
+    required this.onPressed,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton(onPressed: onPressed, child: Text(label));
+  }
+}
+'''),
+  'route': _flutter('route', r'''
+Route<T> build{{class_name}}Route<T>(WidgetBuilder builder) {
+  return MaterialPageRoute<T>(builder: builder);
+}
+'''),
+  'dialog': _flutter('dialog', r'''
+Future<bool> show{{class_name}}Dialog({
+  required BuildContext context,
+  required String title,
+  required String message,
+  required String confirmLabel,
+}) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(title),
+      content: Text(message),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(confirmLabel),
+        ),
+      ],
+    ),
+  );
+  return confirmed ?? false;
+}
+'''),
+  'form': _flutter('form', r'''
+class {{class_name}}Form extends StatefulWidget {
+  const {{class_name}}Form({
+    required this.label,
+    required this.submitLabel,
+    required this.onSubmit,
+    required this.validator,
+    this.initialValue,
+    super.key,
+  });
+
+  final String label;
+  final String submitLabel;
+  final ValueChanged<String> onSubmit;
+  final FormFieldValidator<String> validator;
+  final String? initialValue;
+
+  @override
+  State<{{class_name}}Form> createState() => _{{class_name}}FormState();
+}
+
+class _{{class_name}}FormState extends State<{{class_name}}Form> {
+  final _form = GlobalKey<FormState>();
+  final _field = GlobalKey<FormFieldState<String>>();
+
+  void _submit() {
+    if (_form.currentState?.validate() ?? false) {
+      widget.onSubmit(_field.currentState?.value ?? '');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Form(
+      key: _form,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextFormField(
+            key: _field,
+            initialValue: widget.initialValue,
+            decoration: InputDecoration(labelText: widget.label),
+            validator: widget.validator,
+            onFieldSubmitted: (_) => _submit(),
+          ),
+          FilledButton(onPressed: _submit, child: Text(widget.submitLabel)),
+        ],
+      ),
+    );
+  }
+}
+'''),
+  'test': _BuiltIn(
+    _Definition(
+      output: 'test',
+      naming: '{{name}}_test.dart',
+      content: r'''
+import 'package:{{test_package}}/{{test_package}}.dart';
+
+void main() {
+  test(
+    '{{name}}',
+    () => fail('Replace this scaffold with assertions from the feature spec.'),
+    skip: 'Feature behavior and acceptance assertions still need to be defined.',
+  );
+}
+''',
+    ),
+    _Dependency.test,
+  ),
+};
+
+const _screenTemplate = r'''
+class {{class_name}}Screen extends StatelessWidget {
+  const {{class_name}}Screen({
+    required this.title,
+    required this.body,
+    super.key,
+  });
+
+  final String title;
+  final Widget body;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(appBar: AppBar(title: Text(title)), body: body);
+  }
+}
+''';
