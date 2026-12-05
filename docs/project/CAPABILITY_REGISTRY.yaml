@@ -287,7 +287,7 @@ capabilities:
   remaining_tasks:
   - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
     sources.
-  next_action: Observe pinned Git bundle evidence in T-011e.
+  next_action: Apply a reviewed pinned Git bundle in T-011f.
 - id: C03
   name: Skill Management
   specification_refs:
@@ -3538,6 +3538,11 @@ capabilities:
       retry. Preserve the active profile selection and prove interruption and competition behavior.
     specification_section: 82
     status: verified
+  - id: C52.7
+    requirement: Inspect one exact commit-backed profile bundle and verify regular Git object identity,
+      scoped member SHA-256, catalog collision and zero writes to the index and worktree.
+    specification_section: 82
+    status: verified
   acceptance_criteria:
   - Share and explicitly update pinned versioned profiles across local, Git and approved sources.
   implementation_paths:
@@ -3546,6 +3551,7 @@ capabilities:
   - packages/flutter_devkit/lib/src/profile_bundle_install.dart
   commands:
   - profile inspect-bundle FILE
+  - profile inspect-bundle FILE --from-commit SHA
   - profile export-bundle ID VERSION OUTPUT
   - profile install FILE --dry-run
   - profile install FILE --expect-descriptor SHA
@@ -3553,6 +3559,7 @@ capabilities:
   - packages/flutter_devkit/test/profiles_test.dart
   - packages/flutter_devkit/test/profile_bundle_cli_test.dart
   - packages/flutter_devkit/test/profile_bundle_install_test.dart
+  - packages/flutter_devkit/test/profile_bundle_git_test.dart
   verification:
     status: partial
     evidence:
@@ -3560,7 +3567,8 @@ capabilities:
     - T-011b/Exact local profile bundle export
     - T-011c/Exact local profile bundle installation preview
     - T-011d/Reviewed local profile bundle publication and interruption
-    source_revision: T-011d
+    - T-011e/Exact Git profile bundle inspection
+    source_revision: T-011e
   limitations:
   - Local inspection checks exact declared bytes and reports catalog collision evidence.
   - Local export includes only explicit resources and leaves active selection unchanged.
@@ -3568,7 +3576,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Share and explicitly update pinned versioned profiles across local, Git and approved sources.
-  next_action: Inspect one bundle from an exact local Git commit under T-011e.
+  next_action: Apply one reviewed exact Git bundle under T-011f.
 - id: C53
   name: Community Ecosystem
   specification_refs:

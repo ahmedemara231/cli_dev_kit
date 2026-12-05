@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:pub_semver/pub_semver.dart';
 
@@ -20,6 +21,11 @@ import 'web_safe_area_assessment.dart';
 
 typedef _TargetDart = ({String version, String source});
 typedef _PackageSdkTarget = ({String flutter, _TargetDart? dart});
+typedef CommittedBlob = ({String id, List<int> bytes});
+typedef CommittedBlobReader = Future<CommittedBlob> Function(
+  String path,
+  int maxBytes,
+);
 
 const _pubFlutterDependencyPolicy =
     'https://github.com/dart-lang/pub/blob/'
@@ -288,6 +294,78 @@ final class MaintenanceService {
   static final _commitId = RegExp(
     r'^(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})(?![\s\S])',
   );
+
+  /// Opens a read-only blob reader rooted at an exact local project commit.
+  Future<CommittedBlobReader> committedBlobReader(String revision) async {
+    const unavailable = FormatException(
+      'Expected an available full Git commit ID.',
+    );
+    final commit = revision.toLowerCase();
+    if (!_commitId.hasMatch(commit) || await _resolveCommit(commit) != commit) {
+      throw unavailable;
+    }
+    final rootResult = await _git([
+      'rev-parse',
+      '--show-toplevel',
+    ], maxBytes: 4096);
+    final rootPath = _singleLine(rootResult.stdout);
+    if (rootResult.code != 0 || !p.isAbsolute(rootPath)) throw unavailable;
+    final root = Directory(rootPath).resolveSymbolicLinksSync();
+    final atRoot = p.equals(root, project.path);
+    if (!atRoot && !p.isWithin(root, project.path)) throw unavailable;
+    final scope = atRoot
+        ? ''
+        : p.split(p.relative(project.path, from: root)).join('/');
+    if (scope.isNotEmpty) {
+      validateRelativePath(scope);
+    }
+    return (relative, maxBytes) async {
+      validateRelativePath(relative);
+      final path = atRoot ? relative : '$scope/$relative';
+      const invalid = FormatException(
+        'Expected an exact regular blob in the selected commit.',
+      );
+      final listing = await _git([
+        '--no-replace-objects',
+        '--literal-pathspecs',
+        'ls-tree',
+        '--full-tree',
+        '-z',
+        commit,
+        '--',
+        path,
+      ], maxBytes: 4096);
+      final entry = utf8.decode(listing.stdout).split('\u0000');
+      if (listing.code != 0 || entry.length != 2 || entry.last.isNotEmpty) {
+        throw invalid;
+      }
+      final parts = entry.first.split('\t');
+      if (parts.length != 2 || parts.last != path) throw invalid;
+      final fields = parts.first.split(' ');
+      if (fields.length != 3 ||
+          !const {'100644', '100755'}.contains(fields.first) ||
+          fields[1] != 'blob' ||
+          !_commitId.hasMatch(fields.last)) {
+        throw invalid;
+      }
+      final id = fields.last;
+      final blob = await _git([
+        '--no-replace-objects',
+        'cat-file',
+        'blob',
+        id,
+      ], maxBytes: maxBytes);
+      if (blob.code != 0) throw invalid;
+      final hash = id.length == 40 ? sha1 : sha256;
+      final objectBytes =
+          (BytesBuilder(copy: false)
+                ..add(ascii.encode('blob ${blob.stdout.length}\u0000'))
+                ..add(blob.stdout))
+              .takeBytes();
+      if (hash.convert(objectBytes).toString() != id) throw invalid;
+      return (id: id, bytes: blob.stdout);
+    };
+  }
 
   GitChangeSet _scopedChanges(
     String prefix,
@@ -1298,7 +1376,10 @@ final class MaintenanceService {
     };
   }
 
-  Future<({int code, List<int> stdout})> _git(List<String> args) async {
+  Future<({int code, List<int> stdout})> _git(
+    List<String> args, {
+    int? maxBytes,
+  }) async {
     final process = await Process.start(
       'git',
       ['--no-optional-locks', '-c', 'core.fsmonitor=false', ...args],
@@ -1322,7 +1403,20 @@ final class MaintenanceService {
       },
     );
     final stdout = BytesBuilder(copy: false);
-    final output = process.stdout.listen(stdout.add);
+    var exceeded = false;
+    void stop() => process.kill(
+      Platform.isWindows ? ProcessSignal.sigterm : ProcessSignal.sigkill,
+    );
+
+    final output = process.stdout.listen((bytes) {
+      if (exceeded) return;
+      if (maxBytes != null && stdout.length + bytes.length > maxBytes) {
+        exceeded = true;
+        stop();
+      } else {
+        stdout.add(bytes);
+      }
+    });
     final errors = process.stderr.listen((_) {});
     process.stdin.close().ignore();
     try {
@@ -1332,11 +1426,12 @@ final class MaintenanceService {
         process.exitCode.then<void>((_) {}),
       ]).timeout(timeout);
     } on TimeoutException {
-      process.kill(
-        Platform.isWindows ? ProcessSignal.sigterm : ProcessSignal.sigkill,
-      );
+      stop();
       await Future.wait<void>([output.cancel(), errors.cancel()]);
       rethrow;
+    }
+    if (exceeded) {
+      throw const FormatException('Git response exceeds its byte limit.');
     }
     return (code: await process.exitCode, stdout: stdout.takeBytes());
   }

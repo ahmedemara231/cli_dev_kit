@@ -75,7 +75,8 @@ Commands
   profile export ID VERSION OUTPUT          Export an exact installed profile manifest
   profile export-bundle ID VERSION OUTPUT [--resource PATH ...] [--license ID] [--dry-run]
                                             Export an exact local profile bundle
-  profile inspect-bundle FILE               Inspect an exact local profile bundle
+  profile inspect-bundle FILE [--from-commit SHA]
+                                            Inspect an exact profile bundle
   profile install FILE --dry-run            Preview local profile bundle installation
   profile install FILE --expect-descriptor SHA
                                             Install the reviewed local profile bundle
@@ -1673,8 +1674,19 @@ final class DevKitCli {
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
     final catalog = ProfileCatalog(project);
     if (arguments.first == 'inspect-bundle') {
-      _requireCount(arguments, 2, 'profile inspect-bundle FILE');
-      final evidence = ProfileBundleInspection(project).inspect(arguments[1]);
+      final options = (ArgParser()..addOption('from-commit')).parse(
+        arguments.skip(1),
+      );
+      _requireCount(
+        options.rest,
+        1,
+        'profile inspect-bundle FILE [--from-commit SHA]',
+      );
+      final inspection = ProfileBundleInspection(project);
+      final commit = options.option('from-commit');
+      final evidence = commit == null
+          ? inspection.inspect(options.rest.single)
+          : await inspection.inspectCommit(options.rest.single, commit);
       if (evidence['status'] == 'collision') {
         return _Result.error(
           4,

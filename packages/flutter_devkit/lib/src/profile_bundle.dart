@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -5,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import 'changes.dart';
+import 'maintenance.dart';
 import 'profiles.dart';
 import 'project.dart';
 import 'security.dart';
@@ -137,32 +139,10 @@ final class ProfileBundleInspection {
         ),
         _invalid,
       );
-      final document = descriptor.record;
-      final license = document['license'];
-      final resources = document['resources'];
-      if (document['schema_version'] is! int ||
-          document['schema_version'] != 1 ||
-          document.keys.any(
-            (key) => !const {
-              'schema_version',
-              'profile',
-              'resources',
-              'license',
-            }.contains(key),
-          ) ||
-          resources is! List ||
-          resources.length > _maxResources ||
-          (document.containsKey('license') &&
-              (license is! String || !_license.hasMatch(license)))) {
-        throw _invalid;
-      }
-      final profile = _member(document['profile']);
-      final resourceMembers = resources.map(_member).toList();
-      _checkBundlePaths([
-        p.posix.basename(descriptorPath),
-        profile.path,
-        ...resourceMembers.map((member) => member.path),
-      ], _invalid);
+      final (:license, :profile, resources: resourceMembers) = _parseDescriptor(
+        descriptorPath,
+        descriptor.record,
+      );
 
       final directory = p.posix.dirname(descriptorPath);
       var remaining = maxProjectDocumentBytes;
@@ -187,16 +167,9 @@ final class ProfileBundleInspection {
       }
 
       final profileEvidence = read(profile, manifestEvidence: manifestEvidence);
-      return {
-        'status': profileEvidence['destination_status'] == 'occupied'
-            ? 'collision'
-            : 'available',
-        'schema_version': 1,
-        'descriptor_sha256': descriptor.sha256,
-        'profile': profileEvidence,
-        'resources': [for (final member in resourceMembers) read(member)],
-        if (license != null) 'license': license,
-      };
+      return _report(descriptor.sha256, profileEvidence, [
+        for (final member in resourceMembers) read(member),
+      ], license);
     } on FormatException {
       throw _invalid;
     } on FileSystemException {
@@ -205,6 +178,125 @@ final class ProfileBundleInspection {
       throw _invalid;
     }
   }
+
+  /// Inspects raw regular Git blobs without using the index or worktree.
+  Future<Map<String, Object?>> inspectCommit(
+    String descriptorPath,
+    String commit,
+  ) async {
+    try {
+      final read = await MaintenanceService(project)
+          .committedBlobReader(commit);
+      final descriptor = await read(descriptorPath, maxProjectDocumentBytes);
+      final (:license, :profile, :resources) = _parseDescriptor(
+        descriptorPath,
+        decodeProjectYamlObject(
+          descriptor.bytes,
+          'Profile bundle descriptor',
+          boundExpandedText: true,
+        ),
+      );
+      final directory = p.posix.dirname(descriptorPath);
+      var remaining = maxProjectDocumentBytes;
+      Future<Map<String, Object?>> memberEvidence(_BundleMember member) async {
+        final relative = directory == '.'
+            ? member.path
+            : '$directory/${member.path}';
+        final blob = await read(relative, remaining);
+        final observed = sha256.convert(blob.bytes).toString();
+        if (observed != member.sha256) throw _invalid;
+        remaining -= blob.bytes.length;
+        return {
+          'path': member.path,
+          'sha256': observed,
+          'bytes': blob.bytes.length,
+          'git_blob': blob.id,
+          if (member == profile)
+            ...ProfileCatalog(project).bundleManifestEvidence(blob.bytes),
+        };
+      }
+
+      final profileEvidence = await memberEvidence(profile);
+      final resourceEvidence = [
+        for (final member in resources) await memberEvidence(member),
+      ];
+      return {
+        ..._report(
+          sha256.convert(descriptor.bytes).toString(),
+          profileEvidence,
+          resourceEvidence,
+          license,
+        ),
+        'source': 'git_commit',
+        'git_commit': commit.toLowerCase(),
+        'git_descriptor_blob': descriptor.id,
+      };
+    } on FormatException {
+      throw _invalid;
+    } on FileSystemException {
+      throw _invalid;
+    } on ProcessException {
+      throw _invalid;
+    } on TimeoutException {
+      throw _invalid;
+    } on StackOverflowError {
+      throw _invalid;
+    }
+  }
+
+  static ({
+    String? license,
+    _BundleMember profile,
+    List<_BundleMember> resources,
+  })
+  _parseDescriptor(String descriptorPath, Map<String, Object?> document) {
+    final license = document['license'];
+    final resources = document['resources'];
+    if (document['schema_version'] is! int ||
+        document['schema_version'] != 1 ||
+        document.keys.any(
+          (key) => !const {
+            'schema_version',
+            'profile',
+            'resources',
+            'license',
+          }.contains(key),
+        ) ||
+        resources is! List ||
+        resources.length > _maxResources ||
+        (document.containsKey('license') &&
+            (license is! String || !_license.hasMatch(license)))) {
+      throw _invalid;
+    }
+    final profile = _member(document['profile']);
+    final resourceMembers = resources.map(_member).toList();
+    _checkBundlePaths([
+      p.posix.basename(descriptorPath),
+      profile.path,
+      ...resourceMembers.map((member) => member.path),
+    ], _invalid);
+    return (
+      license: license as String?,
+      profile: profile,
+      resources: resourceMembers,
+    );
+  }
+
+  static Map<String, Object?> _report(
+    String descriptorDigest,
+    Map<String, Object?> profile,
+    List<Map<String, Object?>> resources,
+    String? license,
+  ) => {
+    'status': profile['destination_status'] == 'occupied'
+        ? 'collision'
+        : 'available',
+    'schema_version': 1,
+    'descriptor_sha256': descriptorDigest,
+    'profile': profile,
+    'resources': resources,
+    if (license != null) 'license': license,
+  };
 
   static _BundleMember _member(Object? value) {
     if (value is! Map || value.length != 2) throw _invalid;
