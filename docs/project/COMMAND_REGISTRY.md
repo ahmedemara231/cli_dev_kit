@@ -193,6 +193,8 @@ Add `--guidance-directory DIR` to either command with a local Flutter release ar
 
 Use `upgrade fetch-guidance-range FILE --from VERSION --to VERSION --guidance-directory DIR` to acquire missing exact captures. It accepts the release inspection options and `--dry-run`. Preview reports eligible files without making requests or writes. An offline request with eligible missing captures returns exit 5. Existing files stay intact, including malformed and mismatched captures. Partial acquisition returns exit 4 with individual statuses and successfully created file digests. Retry fills eligible gaps while preserving completed captures. The same directory replays offline through `upgrade releases` and `upgrade flutter`.
 
+With an exact captured Linux target policy, `upgrade flutter` reports `linux_desktop_toolchain.project_declarations` from a bounded `linux/CMakeLists.txt` snapshot. It compares literal CMake minimum, C++ standard and GTK module declarations with the reviewed stock requirements. The result includes SHA-256 and line coordinates. Dynamic, ambiguous and missing observations remain explicit, while effective configuration and installed tools stay pending.
+
 Reviewed Flutter and Dart patch rows add `patch_line_review` with the source digest, matching finding IDs, categories, line references and remaining material. Publisher classifications and the original source status remain visible.
 
 The Dart 3.14.0 and Flutter 3.50.0 rows include a `minor_line_review`. If a reviewed classification agrees with a publisher label, the report records that publisher line and leaves it outside the count of newly covered unclassified lines.

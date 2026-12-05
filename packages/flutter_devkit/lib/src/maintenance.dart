@@ -9,6 +9,8 @@ import 'package:pub_semver/pub_semver.dart';
 import 'android_release_guidance.dart';
 import 'android_upgrade_assessment.dart';
 import 'flutter_releases.dart';
+import 'linux_cmake_declarations.dart';
+import 'linux_desktop_assessment.dart';
 import 'package_interval_manifest.dart';
 import 'package_lock_evidence.dart';
 import 'project.dart';
@@ -611,22 +613,11 @@ final class MaintenanceService {
                 entry['platform'] == 'linux' &&
                 entry['status'] != 'path_unverified',
           ))
-        {
-          'id': 'linux_desktop_toolchain',
-          'classification': 'toolchain',
-          'status': 'policy_captured',
-          'platforms': ['linux'],
-          'captured_source': linuxDesktopSource,
-          'cmake_declaration': _nativeDeclaration('linux/CMakeLists.txt'),
-          'runtime_status': 'pending',
-          'verification': const {
-            'installed_cmake': 'pending',
-            'installed_cxx': 'pending',
-            'installed_gtk': 'pending',
-            'effective_project_requirements': 'pending',
-            'native_builds': 'pending',
-          },
-        },
+        flutterLinuxDesktopAssessment(
+          project,
+          pathStatus: _nativeDeclaration(linuxCmakeDocument),
+          capturedSource: linuxDesktopSource,
+        ),
     ];
     final git = await changes();
     return {
