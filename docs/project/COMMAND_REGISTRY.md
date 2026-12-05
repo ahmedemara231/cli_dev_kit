@@ -20,6 +20,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C52.5 | `profile install FILE --dry-run` | `test/profile_bundle_cli_test.dart`. Reports reviewed digests and version-scoped destinations. Exit 4 reports blocked destinations. |
 | C52.6 | `profile install FILE --expect-descriptor SHA` | Installs an exact reviewed local bundle. The same descriptor digest resumes an interrupted publication or verifies an already installed copy. |
 | C52.7 | `profile inspect-bundle FILE --from-commit SHA` | Inspects exact regular blobs from a full local Git commit ID, reporting object IDs and bundle digests. Collision still returns exit 4. |
+| C52.8 | `profile install FILE --from-commit SHA [--dry-run or --expect-descriptor SHA]` | Reviews and installs immutable bundle blobs. Recovery requires the same commit, descriptor path and digest. Profile activation remains separately reviewed. |
 | E04–E06, E08 | `core discover`, `core validate`, `core find`, `core index`, `core snapshots`, `core diff` | infrastructure and core snapshot tests |
 | C03, C04, C28, E34 | `skill list`, `rule list`, `rule validate`, `validate` | guidance and CLI workflow tests |
 | C10, C26, C31, E29, E32 | `feature import`, `feature list`, `feature inspect`, `feature pending`, `feature export` | feature and handoff tests |

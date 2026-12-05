@@ -28,6 +28,27 @@ final class ProfileBundleInstallation {
   );
 
   Map<String, Object?> apply(String descriptorPath, String expectedDescriptor) {
+    _validateApproval(expectedDescriptor);
+    final plan = ProfileBundleInspection(project)
+        .installPlan(descriptorPath, protectedPaths: protectedPaths());
+    return _apply(plan, expectedDescriptor);
+  }
+
+  Future<Map<String, Object?>> applyCommit(
+    String descriptorPath,
+    String commit,
+    String expectedDescriptor,
+  ) async {
+    _validateApproval(expectedDescriptor);
+    final plan = await ProfileBundleInspection(project).installCommitPlan(
+      descriptorPath,
+      commit,
+      protectedPaths: protectedPaths(),
+    );
+    return _apply(plan, expectedDescriptor);
+  }
+
+  static void _validateApproval(String expectedDescriptor) {
     if (!_digest.hasMatch(expectedDescriptor)) {
       throw const FormatException(
         'Expected a lowercase SHA-256 descriptor digest.',
@@ -38,8 +59,12 @@ final class ProfileBundleInstallation {
         'Profile installation requires native create-only publication.',
       );
     }
-    final plan = ProfileBundleInspection(project)
-        .installPlan(descriptorPath, protectedPaths: protectedPaths());
+  }
+
+  Map<String, Object?> _apply(
+    ProfileBundleInstallPlan plan,
+    String expectedDescriptor,
+  ) {
     if (plan.report['descriptor_sha256'] != expectedDescriptor) {
       throw const FormatException(
         'Profile bundle descriptor changed after review.',
@@ -51,9 +76,14 @@ final class ProfileBundleInstallation {
         digest: sha256.convert(bytes).toString(),
       )),
     );
-    final receipt = utf8.encode(
-      '${jsonEncode({'schema_version': 1, 'descriptor_sha256': expectedDescriptor, 'outputs': outputs.map((path, output) => MapEntry(path, output.digest))})}\n',
-    );
+    final receiptRecord = {
+      'schema_version': 1,
+      'descriptor_sha256': expectedDescriptor,
+      if (plan.report['source'] == 'git_commit')
+        'git_source': _gitSource(plan.report),
+      'outputs': outputs.map((path, output) => MapEntry(path, output.digest)),
+    };
+    final receipt = utf8.encode('${jsonEncode(receiptRecord)}\n');
     if (receipt.length > maxProjectDocumentBytes) {
       throw const FormatException(
         'Profile bundle installation receipt exceeds its size limit.',
@@ -105,6 +135,20 @@ final class ProfileBundleInstallation {
 
   CreateFiles _create() =>
       CreateFiles(project, protectedPaths: protectedPaths());
+
+  static Map<String, Object?> _gitSource(Map<String, Object?> report) {
+    final profile = report['profile'] as Map<String, Object?>;
+    final resources = report['resources'] as List<Map<String, Object?>>;
+    return {
+      'commit': report['git_commit'],
+      'descriptor_path': report['source_path'],
+      'descriptor_blob': report['git_descriptor_blob'],
+      'member_blobs': {
+        for (final member in [profile, ...resources])
+          member['path'] as String: member['git_blob'],
+      },
+    };
+  }
 
   void _requireReceipt(String path, _Output receipt) {
     if (_create().destinationStatus(path) ==

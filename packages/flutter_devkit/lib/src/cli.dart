@@ -77,9 +77,10 @@ Commands
                                             Export an exact local profile bundle
   profile inspect-bundle FILE [--from-commit SHA]
                                             Inspect an exact profile bundle
-  profile install FILE --dry-run            Preview local profile bundle installation
-  profile install FILE --expect-descriptor SHA
-                                            Install the reviewed local profile bundle
+  profile install FILE [--from-commit SHA] --dry-run
+                                            Preview profile bundle installation
+  profile install FILE [--from-commit SHA] --expect-descriptor SHA
+                                            Install the reviewed profile bundle
   profile diff ID BEFORE AFTER              Compare two exact installed versions
   profile use ID VERSION --dry-run          Preview explicit local profile selection
   profile use ID VERSION --expect-baseline SHA --expect-candidate SHA --expect-profile SHA
@@ -1702,21 +1703,24 @@ final class DevKitCli {
       return _Result.ok(catalog.diff(arguments[1], arguments[2], arguments[3]));
     }
     if (arguments.first == 'install') {
-      final options = (ArgParser()..addOption('expect-descriptor')).parse(
-        arguments.skip(1),
-      );
+      final options =
+          (ArgParser()
+                ..addOption('from-commit')
+                ..addOption('expect-descriptor'))
+              .parse(arguments.skip(1));
       _requireCount(
         options.rest,
         1,
-        'profile install FILE [--dry-run | --expect-descriptor SHA]',
+        'profile install FILE [--from-commit SHA] [--dry-run | --expect-descriptor SHA]',
       );
       final descriptor = options.rest.single;
+      final commit = options.option('from-commit');
       final expected = options.option('expect-descriptor');
       if (!dryRun && expected == null) {
         return _Result.error(
           7,
           'approval_required',
-          'Use --dry-run to review the local profile bundle installation.',
+          'Use --dry-run to review the profile bundle installation.',
         );
       }
       List<String> protections() => _protectedPaths(
@@ -1728,15 +1732,24 @@ final class DevKitCli {
             'Choose either preview or descriptor approval.',
           );
         }
+        final install = ProfileBundleInstallation(
+          project,
+          protectedPaths: protections,
+        );
         return _Result.ok(
-          ProfileBundleInstallation(
-            project,
-            protectedPaths: protections,
-          ).apply(descriptor, expected),
+          commit == null
+              ? install.apply(descriptor, expected)
+              : await install.applyCommit(descriptor, commit, expected),
         );
       }
-      final preview = ProfileBundleInspection(project)
-          .previewInstall(descriptor, protectedPaths: protections());
+      final inspection = ProfileBundleInspection(project);
+      final preview = commit == null
+          ? inspection.previewInstall(descriptor, protectedPaths: protections())
+          : (await inspection.installCommitPlan(
+              descriptor,
+              commit,
+              protectedPaths: protections(),
+            )).report;
       if (preview['status'] == 'blocked') {
         return _Result.error(
           4,

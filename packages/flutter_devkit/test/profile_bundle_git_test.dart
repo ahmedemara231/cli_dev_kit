@@ -499,6 +499,274 @@ void main() {
         }
       },
     );
+
+    group('reviewed installation', () {
+      const receipt = '.devkit/profile-installs/$id/$version.json';
+      const resourceDestination =
+          '.devkit/profile-resources/$id/$version/$resource';
+
+      File projectFile(String path) => File(absolute('$project/$path'));
+
+      Future<Map<String, Object?>> install(
+        int expected, {
+        String? revision,
+        String? review,
+        String path = descriptor,
+        bool dryRun = false,
+      }) => run([
+        'install',
+        path,
+        if (revision != null) ...['--from-commit', revision],
+        if (review != null) ...['--expect-descriptor', review],
+        if (dryRun) '--dry-run',
+      ], expected);
+
+      Future<void> rejectInstall({
+        String? revision,
+        required String review,
+        String path = descriptor,
+        bool dryRun = false,
+      }) async {
+        final before = snapshot();
+        final report = await install(
+          2,
+          revision: revision,
+          review: review,
+          path: path,
+          dryRun: dryRun,
+        );
+        expect(report['status'], 'invalid_input');
+        expect(snapshot(), before);
+      }
+
+      test('previews and publishes historical bytes without changing the index or active selection', () async {
+        final original = writeBundle();
+        final approved = commit();
+        writeBundle(description: 'New working version', resourceBytes: [0x12]);
+        final head = commit();
+        const older = 'incoming/older.yaml';
+        write(
+          '$project/$older',
+          utf8.encode('schema_version: 1\nid: $id\nversion: 1.0.0\n'),
+        );
+        await run(['import', older], 0);
+        write(
+          '$project/$configurationFile',
+          utf8.encode(
+            'schema_version: 1\nprofile: $id\nprofile_version: 1.0.0\n',
+          ),
+        );
+        write('$project/$descriptor', utf8.encode('stage only fixture'));
+        git(['add', '--', '$project/$descriptor']);
+        projectFile(descriptor).deleteSync();
+        projectFile(profile).deleteSync();
+        write('$project/incoming/$resource', [0x34]);
+        final originalIndex = File(absolute('.git/index')).readAsBytesSync();
+        final before = snapshot();
+
+        final preview =
+            (await install(
+                  0,
+                  revision: approved.toUpperCase(),
+                  dryRun: true,
+                ))['data']
+                as Map;
+
+        expect(preview['status'], 'preview');
+        expect(preview['dry_run'], isTrue);
+        expect(preview['source'], 'git_commit');
+        expect(preview['source_path'], descriptor);
+        expect(preview['git_commit'], approved);
+        expect(preview['descriptor_sha256'], digest(original.descriptorBytes));
+        expect(
+          preview['git_descriptor_blob'],
+          git(['rev-parse', '$approved:$project/$descriptor']),
+        );
+        final profileEvidence = preview['profile'] as Map;
+        final resourceEvidence = (preview['resources'] as List).single as Map;
+        expect(
+          profileEvidence['git_blob'],
+          git(['rev-parse', '$approved:$project/$profile']),
+        );
+        expect(profileEvidence['sha256'], digest(original.profileBytes));
+        expect(
+          resourceEvidence['git_blob'],
+          git(['rev-parse', '$approved:$project/incoming/$resource']),
+        );
+        expect(resourceEvidence['sha256'], digest(originalResource));
+        expect(resourceEvidence['destination'], resourceDestination);
+        expect(snapshot(), before);
+
+        final review = preview['descriptor_sha256'] as String;
+        final installed =
+            (await install(0, revision: approved, review: review))['data']
+                as Map;
+
+        expect(installed['status'], 'installed');
+        expect(installed['dry_run'], isFalse);
+        for (final field in [
+          'source',
+          'source_path',
+          'git_commit',
+          'git_descriptor_blob',
+          'descriptor_sha256',
+        ]) {
+          expect(installed[field], preview[field], reason: field);
+        }
+        expect(installed['profile'], {
+          ...profileEvidence,
+          'destination_status': 'published',
+        });
+        expect((installed['resources'] as List).single, {
+          ...resourceEvidence,
+          'destination_status': 'published',
+        });
+        expect(
+          digest(projectFile(catalog).readAsBytesSync()),
+          profileEvidence['normalized_sha256'],
+        );
+        expect(
+          projectFile(resourceDestination).readAsBytesSync(),
+          originalResource,
+        );
+        final receiptText = projectFile(receipt).readAsStringSync();
+        expect(jsonDecode(receiptText), {
+          'schema_version': 1,
+          'descriptor_sha256': review,
+          'git_source': {
+            'commit': approved,
+            'descriptor_path': descriptor,
+            'descriptor_blob': preview['git_descriptor_blob'],
+            'member_blobs': {
+              'profile.yaml': profileEvidence['git_blob'],
+              resource: resourceEvidence['git_blob'],
+            },
+          },
+          'outputs': {
+            resourceDestination: digest(originalResource),
+            catalog: profileEvidence['normalized_sha256'],
+          },
+        });
+        expect(receiptText, isNot(contains(privateDescription)));
+        expect(receiptText, isNot(contains(root.path)));
+        expect(File(absolute('.git/index')).readAsBytesSync(), originalIndex);
+        expect(git(['rev-parse', 'HEAD']), head);
+        final after = snapshot();
+        for (final entry in before.entries) {
+          expect(after[entry.key], entry.value, reason: entry.key);
+        }
+        final active = (await run(['list'], 0))['data'] as Map;
+        expect(active['active'], id);
+        expect(active['active_version'], '1.0.0');
+        expect(active['installed'], hasLength(2));
+      });
+
+      test(
+        'refuses a wrong approval and a commit with a mismatched member',
+        () async {
+          final original = writeBundle();
+          final approved = commit();
+          final review = digest(original.descriptorBytes);
+          final before = snapshot();
+
+          expect(
+            (await install(7, revision: approved))['status'],
+            'approval_required',
+          );
+          expect(snapshot(), before);
+          await rejectInstall(revision: approved, review: '0' * 64);
+          await rejectInstall(revision: approved, review: review, dryRun: true);
+
+          write('$project/incoming/$resource', [0x99]);
+          final mismatched = commit();
+          await rejectInstall(revision: mismatched, review: review);
+          expect(projectFile(receipt).existsSync(), isFalse);
+          expect(projectFile(resourceDestination).existsSync(), isFalse);
+          expect(projectFile(catalog).existsSync(), isFalse);
+        },
+      );
+
+      test('resumes only the same commit and descriptor path', () async {
+        final original = writeBundle();
+        const alternate = 'incoming/copy [shared].json';
+        write('$project/$alternate', original.descriptorBytes);
+        final approved = commit();
+        write('$project/unrelated.txt', [0x61]);
+        final anotherCommit = commit();
+        final blob = git(['rev-parse', '$approved:$project/$descriptor']);
+        expect(git(['rev-parse', '$approved:$project/$alternate']), blob);
+        expect(git(['rev-parse', '$anotherCommit:$project/$descriptor']), blob);
+        final review = digest(original.descriptorBytes);
+        await install(0, revision: approved, review: review);
+        final savedCatalog = projectFile(catalog).readAsBytesSync();
+        final savedReceipt = projectFile(receipt).readAsBytesSync();
+
+        // Recreate the pre-publication receipt state in this isolated fixture.
+        // The installed resource has landed and the catalog marker is missing.
+        projectFile(catalog).deleteSync();
+        final retained = projectFile(resourceDestination);
+        retained.setLastModifiedSync(DateTime.utc(2024, 1, 2, 3, 4, 6));
+        final retainedTime = retained.lastModifiedSync();
+
+        await rejectInstall(revision: anotherCommit, review: review);
+        await rejectInstall(
+          revision: approved,
+          review: review,
+          path: alternate,
+        );
+        await rejectInstall(review: review);
+        expect(projectFile(catalog).existsSync(), isFalse);
+
+        final recovered =
+            (await install(
+                  0,
+                  revision: approved.toUpperCase(),
+                  review: review,
+                ))['data']
+                as Map;
+
+        expect(recovered['status'], 'installed');
+        expect(recovered['git_commit'], approved);
+        expect(projectFile(catalog).readAsBytesSync(), savedCatalog);
+        expect(projectFile(receipt).readAsBytesSync(), savedReceipt);
+        expect(retained.readAsBytesSync(), originalResource);
+        expect(retained.lastModifiedSync(), retainedTime);
+
+        final completed = snapshot();
+        await rejectInstall(revision: anotherCommit, review: review);
+        final repeat =
+            (await install(0, revision: approved, review: review))['data']
+                as Map;
+        expect(repeat['status'], 'already_installed');
+        expect(snapshot(), completed);
+      });
+
+      test('keeps the original local receipt encoding and rejects Git substitution', () async {
+        final original = writeBundle();
+        final approved = commit();
+        final review = digest(original.descriptorBytes);
+        await install(0, review: review);
+        final catalogBytes = projectFile(catalog).readAsBytesSync();
+        final expectedReceipt = jsonEncode({
+          'schema_version': 1,
+          'descriptor_sha256': review,
+          'outputs': {
+            resourceDestination: digest(originalResource),
+            catalog: digest(catalogBytes),
+          },
+        });
+        expect(
+          projectFile(receipt).readAsBytesSync(),
+          utf8.encode('$expectedReceipt\n'),
+        );
+
+        await rejectInstall(revision: approved, review: review);
+        final before = snapshot();
+        final local = (await install(0, review: review))['data'] as Map;
+        expect(local['status'], 'already_installed');
+        expect(snapshot(), before);
+      });
+    });
   }, skip: !gitAvailable ? 'Git executable unavailable.' : false);
 }
 

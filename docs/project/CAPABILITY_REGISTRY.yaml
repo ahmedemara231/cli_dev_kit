@@ -287,7 +287,7 @@ capabilities:
   remaining_tasks:
   - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
     sources.
-  next_action: Apply a reviewed pinned Git bundle in T-011f.
+  next_action: Verify installed profile and resource compatibility and trust across approved sources.
 - id: C03
   name: Skill Management
   specification_refs:
@@ -3014,7 +3014,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Reconcile residual official guidance and project applicability in the T-009e closure gate.
+  next_action: Compare scoped Android app catalog Kotlin versions under T-009e71 and retain actual runtime checks.
 - id: C39
   name: Code Modernization
   specification_refs:
@@ -3543,6 +3543,11 @@ capabilities:
       scoped member SHA-256, catalog collision and zero writes to the index and worktree.
     specification_section: 82
     status: verified
+  - id: C52.8
+    requirement: Install exact reviewed Git bundle blobs from a pinned project commit with source-bound
+      receipts and unchanged Git and active profile state. Verify a separately reviewed exact update.
+    specification_section: 82
+    status: verified
   acceptance_criteria:
   - Share and explicitly update pinned versioned profiles across local, Git and approved sources.
   implementation_paths:
@@ -3555,6 +3560,8 @@ capabilities:
   - profile export-bundle ID VERSION OUTPUT
   - profile install FILE --dry-run
   - profile install FILE --expect-descriptor SHA
+  - profile install FILE --from-commit SHA --dry-run
+  - profile install FILE --from-commit SHA --expect-descriptor SHA
   tests:
   - packages/flutter_devkit/test/profiles_test.dart
   - packages/flutter_devkit/test/profile_bundle_cli_test.dart
@@ -3568,15 +3575,16 @@ capabilities:
     - T-011c/Exact local profile bundle installation preview
     - T-011d/Reviewed local profile bundle publication and interruption
     - T-011e/Exact Git profile bundle inspection
-    source_revision: T-011e
+    - T-011f/Reviewed exact Git profile bundle publication and update
+    source_revision: T-011f
   limitations:
   - Local inspection checks exact declared bytes and reports catalog collision evidence.
   - Local export includes only explicit resources and leaves active selection unchanged.
-  - Publisher trust, installed compatibility, activation and Git or package distribution remain open.
+  - Publisher trust, installed compatibility, approved external repositories and package distribution remain open.
   blockers: []
   remaining_tasks:
   - Share and explicitly update pinned versioned profiles across local, Git and approved sources.
-  next_action: Apply one reviewed exact Git bundle under T-011f.
+  next_action: Verify trust and compatibility for approved external profile sources after C02 and C49 contracts.
 - id: C53
   name: Community Ecosystem
   specification_refs:

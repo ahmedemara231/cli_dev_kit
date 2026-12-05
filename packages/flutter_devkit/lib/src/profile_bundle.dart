@@ -46,81 +46,29 @@ final class ProfileBundleInspection {
     String descriptorPath, {
     required Iterable<String> protectedPaths,
   }) {
-    final catalog = ProfileCatalog(project);
-    final create = CreateFiles(project, protectedPaths: protectedPaths);
-    String status(String destination) {
-      try {
-        return create.destinationStatus(destination).name;
-      } on FormatException {
-        return 'unsafe';
-      } on FileSystemException {
-        return 'unsafe';
-      }
-    }
-
-    final payload = <String, List<int>>{};
-    late final List<int> normalized;
+    final capture = _InstallPlanCapture(project, protectedPaths);
     final evidence = _inspect(
       descriptorPath,
-      (bytes) {
-        final manifest = catalog.bundleManifest(bytes);
-        normalized = utf8.encode(manifest.normalized);
-        if (normalized.length > maxProjectDocumentBytes) throw _invalid;
-        return {
-          'id': manifest.id,
-          'version': manifest.version,
-          'destination': manifest.destination,
-          'destination_status': status(manifest.destination),
-          'normalized_sha256': sha256.convert(normalized).toString(),
-          'normalized_bytes': normalized.length,
-        };
-      },
-      captureResource: (path, bytes) {
-        payload[path] = bytes;
-      },
+      capture.profile,
+      captureResource: capture.resource,
     );
-    final profile = evidence['profile'] as Map<String, Object?>;
-    final identity = '${profile['id']}/${profile['version']}';
-    final resourceRoot = '.devkit/profile-resources/$identity';
-    final receiptPath = '.devkit/profile-installs/$identity.json';
-    final resources = <Map<String, Object?>>[];
-    for (final resource
-        in evidence['resources'] as List<Map<String, Object?>>) {
-      final destination = '$resourceRoot/${resource['path']}';
-      resources.add({
-        ...resource,
-        'destination': destination,
-        'destination_status': status(destination),
-      });
-    }
-    resources.sort(
-      (a, b) => (a['path'] as String).compareTo(b['path'] as String),
+    return capture.plan(evidence);
+  }
+
+  /// Captures a reviewed install plan from one exact project's Git commit.
+  Future<ProfileBundleInstallPlan> installCommitPlan(
+    String descriptorPath,
+    String commit, {
+    required Iterable<String> protectedPaths,
+  }) async {
+    final capture = _InstallPlanCapture(project, protectedPaths);
+    final evidence = await _inspectCommit(
+      descriptorPath,
+      commit,
+      capture.profile,
+      captureResource: capture.resource,
     );
-    final receiptStatus = status(receiptPath);
-    final available =
-        receiptStatus == 'available' &&
-        [
-          profile,
-          ...resources,
-        ].every((member) => member['destination_status'] == 'available');
-    return (
-      report: {
-        ...evidence,
-        'status': available ? 'preview' : 'blocked',
-        'dry_run': true,
-        'resources': resources,
-        'receipt_path': receiptPath,
-        'receipt_status': receiptStatus,
-        'trust_status': 'pending',
-        'compatibility_status': 'pending',
-      },
-      files: {
-        for (final resource in resources)
-          resource['destination'] as String: payload[resource['path']]!,
-        profile['destination'] as String: normalized,
-      },
-      receiptPath: receiptPath,
-    );
+    return capture.plan(evidence);
   }
 
   Map<String, Object?> _inspect(
@@ -183,7 +131,18 @@ final class ProfileBundleInspection {
   Future<Map<String, Object?>> inspectCommit(
     String descriptorPath,
     String commit,
-  ) async {
+  ) => _inspectCommit(
+    descriptorPath,
+    commit,
+    ProfileCatalog(project).bundleManifestEvidence,
+  );
+
+  Future<Map<String, Object?>> _inspectCommit(
+    String descriptorPath,
+    String commit,
+    Map<String, Object?> Function(List<int>) manifestEvidence, {
+    void Function(String, List<int>)? captureResource,
+  }) async {
     try {
       final read = await MaintenanceService(project)
           .committedBlobReader(commit);
@@ -206,13 +165,14 @@ final class ProfileBundleInspection {
         final observed = sha256.convert(blob.bytes).toString();
         if (observed != member.sha256) throw _invalid;
         remaining -= blob.bytes.length;
+        final isProfile = member == profile;
+        if (!isProfile) captureResource?.call(member.path, blob.bytes);
         return {
           'path': member.path,
           'sha256': observed,
           'bytes': blob.bytes.length,
           'git_blob': blob.id,
-          if (member == profile)
-            ...ProfileCatalog(project).bundleManifestEvidence(blob.bytes),
+          if (isProfile) ...manifestEvidence(blob.bytes),
         };
       }
 
@@ -228,6 +188,7 @@ final class ProfileBundleInspection {
           license,
         ),
         'source': 'git_commit',
+        'source_path': descriptorPath,
         'git_commit': commit.toLowerCase(),
         'git_descriptor_blob': descriptor.id,
       };
@@ -306,6 +267,90 @@ final class ProfileBundleInspection {
       throw _invalid;
     }
     return (path: path, sha256: checksum);
+  }
+}
+
+final class _InstallPlanCapture {
+  _InstallPlanCapture(Project project, Iterable<String> protectedPaths)
+    : _catalog = ProfileCatalog(project),
+      _create = CreateFiles(project, protectedPaths: protectedPaths);
+
+  final ProfileCatalog _catalog;
+  final CreateFiles _create;
+  final _payload = <String, List<int>>{};
+  late final List<int> _normalized;
+
+  Map<String, Object?> profile(List<int> bytes) {
+    final manifest = _catalog.bundleManifest(bytes);
+    _normalized = utf8.encode(manifest.normalized);
+    if (_normalized.length > maxProjectDocumentBytes) {
+      throw ProfileBundleInspection._invalid;
+    }
+    return {
+      'id': manifest.id,
+      'version': manifest.version,
+      'destination': manifest.destination,
+      'destination_status': _status(manifest.destination),
+      'normalized_sha256': sha256.convert(_normalized).toString(),
+      'normalized_bytes': _normalized.length,
+    };
+  }
+
+  void resource(String path, List<int> bytes) => _payload[path] = bytes;
+
+  ProfileBundleInstallPlan plan(Map<String, Object?> evidence) {
+    final profile = evidence['profile'] as Map<String, Object?>;
+    final identity = '${profile['id']}/${profile['version']}';
+    final resourceRoot = '.devkit/profile-resources/$identity';
+    final receiptPath = '.devkit/profile-installs/$identity.json';
+    final resources = <Map<String, Object?>>[];
+    for (final resource
+        in evidence['resources'] as List<Map<String, Object?>>) {
+      final destination = '$resourceRoot/${resource['path']}';
+      resources.add({
+        ...resource,
+        'destination': destination,
+        'destination_status': _status(destination),
+      });
+    }
+    resources.sort(
+      (a, b) => (a['path'] as String).compareTo(b['path'] as String),
+    );
+    final receiptStatus = _status(receiptPath);
+    final available =
+        receiptStatus == 'available' &&
+        [
+          profile,
+          ...resources,
+        ].every((member) => member['destination_status'] == 'available');
+    return (
+      report: {
+        ...evidence,
+        'status': available ? 'preview' : 'blocked',
+        'dry_run': true,
+        'resources': resources,
+        'receipt_path': receiptPath,
+        'receipt_status': receiptStatus,
+        'trust_status': 'pending',
+        'compatibility_status': 'pending',
+      },
+      files: {
+        for (final resource in resources)
+          resource['destination'] as String: _payload[resource['path']]!,
+        profile['destination'] as String: _normalized,
+      },
+      receiptPath: receiptPath,
+    );
+  }
+
+  String _status(String destination) {
+    try {
+      return _create.destinationStatus(destination).name;
+    } on FormatException {
+      return 'unsafe';
+    } on FileSystemException {
+      return 'unsafe';
+    }
   }
 }
 
