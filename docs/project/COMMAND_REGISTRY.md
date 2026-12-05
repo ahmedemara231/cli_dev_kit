@@ -202,3 +202,5 @@ The Dart 3.14.0 and Flutter 3.50.0 rows include a `minor_line_review`. If a revi
 For matching pinned minor notes, the exact section also reports verified review coordinates omitted from the raw 32-range view. The raw omission count remains visible alongside the reviewed result.
 
 An offline `upgrade flutter` plan crossing Flutter 3.50.0 can attach `flutter_3_50_0_web_safe_area` for a detected Web project. Pass the verified `flutter-guide:viewport-fit-cover-safe-area` capture with `--guidance`. The assessment fingerprints bounded static viewport evidence and requests review for an observed `viewport-fit=cover` declaration. Browser/layout verification remains pending.
+
+The Android target assessment reports scoped Kotlin plugin and built-in Kotlin declarations under `kotlin_gradle_plugin`. The comparison uses the reviewed target checker. Actual plugin application and Gradle resolution require separate evidence.

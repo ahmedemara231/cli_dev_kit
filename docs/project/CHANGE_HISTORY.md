@@ -232,3 +232,4 @@
 | T-009e65 | Select applicable pinned Flutter supplemental, migration and native sources through the same bounded directory. |
 | T-009e66 | Acquire missing range-selected SDK captures with preview, offline policy and individual create-only results. |
 | T-009e67 | Compare literal Linux CMake, C++ and GTK declarations with the exact pinned target policy. |
+| T-009e68 | Assess external Kotlin plugin declarations and built-in applicability against reviewed Android target policy. |

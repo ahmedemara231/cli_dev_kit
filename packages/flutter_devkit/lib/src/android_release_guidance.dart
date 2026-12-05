@@ -27,6 +27,9 @@ final class AndroidReleaseGuidance {
   String get gradleWarning => _policy.gradleWarning;
   String get agpMinimum => _policy.agpMinimum;
   String get agpWarning => _policy.agpWarning;
+  String get kgpMinimum => _policy.kgpMinimum;
+  String get kgpWarning => _policy.kgpWarning;
+  bool get skipsBuiltInKotlin => _policy.skipsBuiltInKotlin;
   int? get agpFirstUnsupportedMajor => _policy.agpFirstUnsupportedMajor;
 
   Uri get uri => Uri.https(

@@ -12,6 +12,11 @@ Map<String, Object?> flutterAndroidAssessment(
   AndroidReleaseGuidance policy, {
   Map<String, Object?>? capturedSource,
 }) {
+  final settings = [
+    for (final path in _settingsPaths)
+      (path: path, input: _read(project, path)),
+  ];
+  final agp = _settingsDeclaration(settings, _agpId);
   final checks = [
     _check(
       'gradle',
@@ -21,30 +26,40 @@ Map<String, Object?> flutterAndroidAssessment(
     ),
     _check(
       'agp',
-      _agp(project),
+      agp,
       policy.agpMinimum,
       policy.agpWarning,
       unsupportedMajor: policy.agpFirstUnsupportedMajor,
     ),
   ];
-  final statuses = checks.map((check) => check['status']);
+  final kotlin = _kotlinAssessment(
+    project,
+    policy,
+    agp,
+    _settingsDeclaration(settings, _kgpId, absent: 'not_declared'),
+  );
+  final kotlinComparison = kotlin['comparison'] as Map<String, Object?>;
+  final needsReview =
+      checks.any((check) => _requiresReview.contains(check['status'])) ||
+      _requiresReview.contains(kotlinComparison['status']);
   return {
     'id': 'flutter_${policy.version.replaceAll('.', '_')}_android_toolchain',
     'classification': 'review_declared_toolchain_versions',
     'source_url': policy.uri.toString(),
     if (capturedSource != null) 'captured_source': capturedSource,
-    'status': statuses.any(_requiresReview.contains)
+    'status': needsReview
         ? 'review_required'
         : checks.every((check) => check['declared_version'] != null)
         ? 'observed'
         : 'partial',
     'runtime_status': 'pending',
     'checks': checks,
+    'kotlin_gradle_plugin': kotlin,
     'runtime_checks': [
       for (final check in policy.runtimeChecks) {...check, 'status': 'pending'},
     ],
     'limitations': [
-      'Checks stable wrapper and Android application plugin declarations only.',
+      'Checks scoped wrapper, Android application plugin and Kotlin declarations.',
       'Runtime Java and external KGP thresholds describe the reviewed Flutter source.',
       'Effective Gradle JVM, Kotlin plugin resolution, built-in Kotlin, '
           'Android SDK and builds require separate verification.',
@@ -126,7 +141,7 @@ const _settingsPaths = [
 final _agpId = RegExp(
   r'''^id(?:\s*\(\s*(['"])com\.android\.application\1\s*\)|\s+(['"])com\.android\.application\2)\s*''',
 );
-final _agpVersion = RegExp(
+final _pluginVersion = RegExp(
   r'''^version(?:\s*\(\s*['"]('''
   '$_stable'
   r''')['"]\s*\)|\s+['"]('''
@@ -134,11 +149,16 @@ final _agpVersion = RegExp(
   r''')['"])(?:\s+apply(?:\s+(?:false|true)|\s*\(\s*(?:false|true)\s*\)))?\s*;?$''',
 );
 
-_Declaration _agp(Project project) {
-  final files = [
-    for (final path in _settingsPaths)
-      (path: path, input: _read(project, path)),
-  ].where((file) => file.input.status != 'missing');
+final _kgpId = RegExp(
+  r"""^id(?:\s*\(\s*(['"])(?:org\.jetbrains\.kotlin\.android|kotlin-android)\1\s*\)|\s+(['"])(?:org\.jetbrains\.kotlin\.android|kotlin-android)\2)\s*""",
+);
+
+_Declaration _settingsDeclaration(
+  List<({String path, ({String? text, String status}) input})> settings,
+  RegExp pluginId, {
+  String absent = 'unresolved',
+}) {
+  final files = settings.where((file) => file.input.status != 'missing');
   if (files.isEmpty) return (version: null, status: 'missing', path: null);
   final blocked = files.where((file) => file.input.status == 'blocked_path');
   if (blocked.isNotEmpty) {
@@ -158,9 +178,9 @@ _Declaration _agp(Project project) {
     if (code == null) {
       return (version: null, status: 'unresolved', path: file.path);
     }
-    final id = _agpId.firstMatch(code.trimLeft());
+    final id = pluginId.firstMatch(code.trimLeft());
     if (id != null) {
-      final version = _agpVersion.firstMatch(
+      final version = _pluginVersion.firstMatch(
         code.trimLeft().substring(id.end).trim(),
       );
       declarations.add(version?.group(1) ?? version?.group(2));
@@ -170,9 +190,85 @@ _Declaration _agp(Project project) {
       ? (version: null, status: 'conflicting', path: file.path)
       : (
           version: declarations.firstOrNull,
-          status: 'unresolved',
+          status: declarations.isEmpty ? absent : 'unresolved',
           path: file.path,
         );
+}
+
+const _gradleProperties = 'android/gradle.properties';
+final _builtInKotlinKey = RegExp(
+  r'^android\.builtInKotlin(?:\s*[=:]\s*|\s+|$)(.*)$',
+);
+final _propertyKey = RegExp(r'^[^\s=:]+');
+
+Map<String, Object?> _builtInKotlin(Project project) {
+  final input = _read(project, _gradleProperties);
+  final result = <String, Object?>{'path': _gradleProperties};
+  final text = input.text;
+  if (text == null) return {...result, 'status': input.status};
+  final entries = <({String value, int line})>[];
+  for (final (index, raw) in const LineSplitter().convert(text).indexed) {
+    final line = raw.trim();
+    if (line.startsWith('#') || line.startsWith('!')) continue;
+    if (line.endsWith(r'\') ||
+        (_propertyKey.stringMatch(line)?.contains(r'\') ?? false)) {
+      return {...result, 'status': 'unresolved'};
+    }
+    if (_builtInKotlinKey.firstMatch(line) case final match?) {
+      entries.add((value: match[1]!.trim(), line: index + 1));
+    }
+  }
+  if (entries.isEmpty) return {...result, 'status': 'not_declared'};
+  if (entries.length != 1) return {...result, 'status': 'conflicting'};
+  final (:value, :line) = entries.single;
+  return {
+    ...result,
+    'line': line,
+    'status': const {'true', 'false'}.contains(value)
+        ? 'declared'
+        : 'unresolved',
+    if (const {'true', 'false'}.contains(value)) 'enabled': value == 'true',
+  };
+}
+
+Map<String, Object?> _kotlinAssessment(
+  Project project,
+  AndroidReleaseGuidance policy,
+  _Declaration agp,
+  _Declaration kgp,
+) {
+  final builtIn = _builtInKotlin(project);
+  final agpMajor = agp.version == null
+      ? null
+      : Version.parse(agp.version!).major;
+  final unsupported = policy.agpFirstUnsupportedMajor;
+  final applicability = switch (agpMajor) {
+    _ when !policy.skipsBuiltInKotlin => 'external_comparison',
+    null => 'applicability_unresolved',
+    _ when unsupported != null && agpMajor >= unsupported =>
+      'applicability_unresolved',
+    < 9 => 'external_comparison',
+    _ when builtIn['enabled'] == false => 'external_comparison',
+    _ when builtIn['enabled'] == true => 'built_in_kotlin_declared',
+    _ => 'applicability_unresolved',
+  };
+  return {
+    'declaration': {
+      'status': kgp.version == null ? kgp.status : 'declared',
+      if (kgp.path != null) 'path': kgp.path,
+      if (kgp.version != null) 'declared_version': kgp.version,
+    },
+    'built_in_kotlin': builtIn,
+    'comparison': _check(
+      'kgp',
+      applicability == 'external_comparison'
+          ? kgp
+          : (version: null, status: applicability, path: kgp.path),
+      policy.kgpMinimum,
+      policy.kgpWarning,
+    ),
+    'runtime_status': 'pending',
+  };
 }
 
 // Accept simple single-line quotes and comments. Unsupported multiline or

@@ -2835,6 +2835,10 @@ capabilities:
       declarations separately from installed tools and native build verification.
     specification_section: 68
     status: verified
+  - id: C38.47
+    requirement: Compare scoped Android external Kotlin plugin declarations under reviewed built-in Kotlin applicability rules while preserving actual Gradle and runtime verification.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2893,7 +2897,7 @@ capabilities:
   - packages/flutter_devkit/test/linux_desktop_assessment_test.dart
   verification:
     status: partial
-    source_revision: T-009e67
+    source_revision: T-009e68
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2971,6 +2975,7 @@ capabilities:
     - T-009e65/Range-selected reviewed Flutter sources
     - T-009e66/Bounded range guidance acquisition
     - T-009e67/Linux project declarations against captured target policy
+    - T-009e68/Android Kotlin plugin declarations and applicability
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2986,7 +2991,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Verify scoped Android Kotlin plugin declaration and applicability evidence under T-009e68.
+  next_action: Observe app-level Kotlin plugin application evidence under T-009e69.
 - id: C39
   name: Code Modernization
   specification_refs:
