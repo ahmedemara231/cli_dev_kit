@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_devkit/src/android_release_guidance.dart';
 import 'package:flutter_devkit/src/android_upgrade_assessment.dart';
 import 'package:flutter_devkit/src/project.dart';
@@ -55,6 +56,20 @@ void main() {
   const groovySettings = 'android/settings.gradle';
   const kotlinApp = 'android/app/build.gradle.kts';
   const groovyApp = 'android/app/build.gradle';
+  const catalog = 'android/gradle/libs.versions.toml';
+  const kotlinAlias = 'alias(libs.plugins.kotlin.android)';
+  const kotlinCatalog = '''
+[versions]
+kotlin = "2.3.10"
+
+[plugins]
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+android-application = { id = "com.android.application", version = "9.3.1" }
+''';
+
+  void appPlugins(String declarations, {String script = kotlinApp}) {
+    write(script, 'plugins {\n$declarations\n}\n');
+  }
 
   String settings({String agp = '"9.3.1"', String kgp = '"2.4.20"'}) =>
       '''
@@ -220,11 +235,11 @@ plugins {
     expect(kotlin['comparison'], comparison);
   });
 
-  test('withholds app application evidence from aliases and dynamic apply', () {
+  test('withholds app evidence for missing catalogs and dynamic apply', () {
     write(kotlinSettings, settings());
     write(properties, 'android.builtInKotlin=false\n');
     for (final declaration in [
-      'alias(libs.plugins.kotlin.android)',
+      kotlinAlias,
       'id("org.jetbrains.kotlin.android") apply choice',
     ]) {
       write(kotlinApp, 'plugins {\n  $declaration\n}\n');
@@ -236,6 +251,221 @@ plugins {
       );
     }
   });
+
+  test('binds a literal app alias to the conventional catalog and version', () {
+    write(kotlinSettings, settings());
+    write(properties, 'android.builtInKotlin=false\n');
+    write(catalog, kotlinCatalog);
+    const app =
+        '''
+plugins {
+  alias(libs.plugins.android.application)
+  $kotlinAlias
+}
+''';
+    write(kotlinApp, app);
+
+    final kotlin = assess();
+    expect(
+      kotlin['app_application'],
+      allOf([
+        containsPair('status', 'declared'),
+        containsPair('path', kotlinApp),
+        containsPair('line', 3),
+        containsPair('sha256', sha256.convert(utf8.encode(app)).toString()),
+        containsPair('catalog_path', catalog),
+        containsPair(
+          'catalog_sha256',
+          sha256.convert(utf8.encode(kotlinCatalog)).toString(),
+        ),
+        containsPair('catalog_alias', 'kotlin-android'),
+        containsPair('plugin_id', 'org.jetbrains.kotlin.android'),
+        containsPair('declared_version', '2.3.10'),
+      ]),
+    );
+    expect(kotlin['declaration'], containsPair('declared_version', '2.4.20'));
+    expect(
+      kotlin['comparison'],
+      allOf(
+        containsPair('status', 'meets_reviewed_range'),
+        containsPair('declared_version', '2.4.20'),
+      ),
+    );
+  });
+
+  test('normalizes version references and reports competing keys', () {
+    write(kotlinSettings, settings());
+    appPlugins('  $kotlinAlias');
+    const plugin = '''
+[plugins]
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin_version" }
+''';
+    const versions = '''
+[versions]
+kotlin-version = "2.3.10"
+''';
+    write(catalog, '$versions$plugin');
+    expect(
+      assess()['app_application'],
+      allOf(
+        containsPair('status', 'declared'),
+        containsPair('declared_version', '2.3.10'),
+      ),
+    );
+
+    write(catalog, '$versions\nkotlin_version = "2.4.20"\n$plugin');
+    final application = assess()['app_application'];
+    expect(application, containsPair('status', 'conflicting'));
+    expect(application, isNot(contains('declared_version')));
+  });
+
+  test(
+    'recognizes a Groovy app alias with an inline version and apply false',
+    () {
+      write(groovySettings, '// Conventional Gradle project settings.\n');
+      write(catalog, '''
+[plugins]
+kotlin_android = { id = "org.jetbrains.kotlin.android", version = "2.4.10" }
+''');
+      appPlugins('  $kotlinAlias apply false', script: groovyApp);
+
+      expect(
+        assess()['app_application'],
+        allOf(
+          containsPair('status', 'not_applied'),
+          containsPair('path', groovyApp),
+          containsPair('catalog_alias', 'kotlin_android'),
+          containsPair('declared_version', '2.4.10'),
+        ),
+      );
+    },
+  );
+
+  test('keeps known non-Kotlin aliases separate from unknown accessors', () {
+    write(kotlinSettings, settings());
+    write(catalog, kotlinCatalog);
+    appPlugins('  alias(libs.plugins.android.application)');
+    expect(assess()['app_application'], containsPair('status', 'not_declared'));
+
+    appPlugins('  $kotlinAlias\n  alias(libs.plugins.unknown)');
+    expect(assess()['app_application'], containsPair('status', 'unresolved'));
+  });
+
+  test('detects competing Kotlin declarations and normalized aliases', () {
+    write(kotlinSettings, settings());
+    write(catalog, kotlinCatalog);
+    appPlugins('  $kotlinAlias\n  id("org.jetbrains.kotlin.android")');
+    expect(assess()['app_application'], containsPair('status', 'conflicting'));
+
+    appPlugins('  $kotlinAlias');
+    write(catalog, '''$kotlinCatalog
+kotlin_android = { id = "org.jetbrains.kotlin.android", version = "2.4.20" }
+''');
+    final application = assess()['app_application'];
+    expect(application, containsPair('status', 'conflicting'));
+    expect(application, isNot(contains('declared_version')));
+  });
+
+  test('keeps custom and dynamic app accessors unresolved', () {
+    write(kotlinSettings, settings());
+    write(catalog, '''$kotlinCatalog
+kotlin-class = { id = "org.jetbrains.kotlin.android", version = "2.4.20" }
+''');
+    for (final declaration in [
+      'alias(customLibs.plugins.kotlin.android)',
+      'alias(libs.plugins.kotlin.android.get())',
+      'alias libs.plugins.kotlin.android',
+      'alias(libs.plugins.kotlin.class)',
+      '$kotlinAlias apply choice',
+    ]) {
+      appPlugins('  $declaration');
+      final application = assess()['app_application'];
+      expect(application, containsPair('status', 'unresolved'));
+      expect(application, isNot(contains('declared_version')));
+    }
+  });
+
+  test(
+    'withholds catalog evidence when settings override the libs extension',
+    () {
+      write(kotlinSettings, '''${settings()}
+dependencyResolutionManagement {
+  defaultLibrariesExtensionName = "customLibs"
+}
+''');
+      write(catalog, kotlinCatalog);
+      appPlugins('  $kotlinAlias');
+
+      final application = assess()['app_application'];
+      expect(application, containsPair('status', 'unresolved'));
+      expect(application, isNot(contains('declared_version')));
+    },
+  );
+
+  test('does not bind an Android catalog without Android settings', () {
+    write('settings.gradle.kts', 'include(":android:app")\n');
+    write(
+      'gradle/libs.versions.toml',
+      kotlinCatalog.replaceAll('2.3.10', '2.4.20'),
+    );
+    write(catalog, kotlinCatalog);
+    appPlugins('  $kotlinAlias');
+
+    final application = assess()['app_application'];
+    expect(application, containsPair('status', 'unresolved'));
+    expect(application, isNot(contains('declared_version')));
+  });
+
+  test(
+    'does not use catalogs outside the Android Gradle root or version bounds',
+    () {
+      write(kotlinSettings, settings());
+      write('gradle/libs.versions.toml', kotlinCatalog);
+      appPlugins('  $kotlinAlias');
+      expect(assess()['app_application'], containsPair('status', 'unresolved'));
+
+      for (final contents in [
+        '[plugins\nkotlin-android = "2.4.20"',
+        '''
+[plugins]
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "absent" }
+''',
+        '''
+[versions]
+kotlin = { strictly = "[2.4, 3.0[", prefer = "2.4.20" }
+
+[plugins]
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+''',
+        '$kotlinCatalog\n# ${'x' * (64 * 1024)}',
+      ]) {
+        write(catalog, contents);
+        final application = assess()['app_application'];
+        expect(application, containsPair('status', 'unresolved'));
+        expect(application, isNot(contains('declared_version')));
+      }
+    },
+  );
+
+  test(
+    'does not resolve a symlinked catalog',
+    () {
+      write(kotlinSettings, settings());
+      write('fixture.toml', kotlinCatalog);
+      final link = Link(p.joinAll([root.path, ...catalog.split('/')]));
+      final target = p.join(root.path, 'fixture.toml');
+      link.createSync(target, recursive: true);
+      appPlugins('  $kotlinAlias');
+
+      final application = assess()['app_application'];
+      expect(application, containsPair('status', 'unresolved'));
+      expect(application, isNot(contains('declared_version')));
+      expect(link.targetSync(), target);
+    },
+    skip: Platform.isWindows
+        ? 'Creating symlinks may require elevation.'
+        : false,
+  );
 
   test(
     'leaves linked Gradle properties outside the comparison',

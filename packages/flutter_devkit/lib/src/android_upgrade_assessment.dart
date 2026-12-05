@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:pub_semver/pub_semver.dart';
+import 'package:toml/toml.dart';
 
 import 'android_release_guidance.dart';
 import 'project.dart';
@@ -37,6 +39,7 @@ Map<String, Object?> flutterAndroidAssessment(
     policy,
     agp,
     _settingsDeclaration(settings, _kgpId, absent: 'not_declared'),
+    settings,
   );
   final kotlinComparison = kotlin['comparison'] as Map<String, Object?>;
   final needsReview =
@@ -60,6 +63,7 @@ Map<String, Object?> flutterAndroidAssessment(
     ],
     'limitations': [
       'Checks scoped wrapper, Android application plugin and Kotlin declarations.',
+      'App aliases use literal entries from the conventional Android version catalog.',
       'Runtime Java and external KGP thresholds describe the reviewed Flutter source.',
       'Effective Gradle JVM, Kotlin plugin resolution, built-in Kotlin, '
           'Android SDK and builds require separate verification.',
@@ -74,6 +78,8 @@ const _requiresReview = {
 };
 
 typedef _Declaration = ({String? version, String status, String? path});
+typedef _AndroidInput = ({String? text, String status, String? sha256});
+typedef _AndroidSource = ({String path, _AndroidInput input});
 
 Map<String, Object?> _check(
   String id,
@@ -154,7 +160,7 @@ final _kgpId = RegExp(
 );
 
 _Declaration _settingsDeclaration(
-  List<({String path, ({String? text, String status}) input})> settings,
+  List<_AndroidSource> settings,
   RegExp pluginId, {
   String absent = 'unresolved',
 }) {
@@ -236,6 +242,7 @@ Map<String, Object?> _kotlinAssessment(
   AndroidReleaseGuidance policy,
   _Declaration agp,
   _Declaration kgp,
+  List<_AndroidSource> settings,
 ) {
   final builtIn = _builtInKotlin(project);
   final agpMajor = agp.version == null
@@ -259,7 +266,7 @@ Map<String, Object?> _kotlinAssessment(
       if (kgp.version != null) 'declared_version': kgp.version,
     },
     'built_in_kotlin': builtIn,
-    'app_application': _appKotlinApplication(project),
+    'app_application': _appKotlinApplication(project, settings),
     'comparison': _check(
       'kgp',
       applicability == 'external_comparison'
@@ -277,14 +284,151 @@ final _applyPlugin = RegExp(r'^apply\b');
 final _literalPluginId = RegExp(
   r'''^id(?:\s*\(\s*(['"])[a-zA-Z0-9_.-]+\1\s*\)|\s+(['"])[a-zA-Z0-9_.-]+\2)(?:\s|$)''',
 );
+const _catalogPath = 'android/gradle/libs.versions.toml';
+const _aliasAccessor =
+    r'libs\.plugins\.([A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*)*)';
+final _parenthesizedAlias = RegExp(
+  '^alias\\s*\\(\\s*$_aliasAccessor\\s*\\)(?=\\s|;|\$)',
+);
+final _groovyAlias = RegExp('^alias\\s+$_aliasAccessor(?=\\s|;|\$)');
+final _catalogAlias = RegExp(
+  r'^[A-Za-z][A-Za-z0-9]*(?:[._-][A-Za-z][A-Za-z0-9]*)*$',
+);
+final _catalogSeparators = RegExp(r'[._-]');
+final _catalogPluginId = RegExp(r'^[a-zA-Z0-9_.-]+$');
+final _catalogVersion = RegExp('^$_stable\$');
+final _customCatalog = RegExp(
+  r'\b(?:defaultLibrariesExtensionName|versionCatalogs)\b',
+);
+const _kotlinPluginIds = {'org.jetbrains.kotlin.android', 'kotlin-android'};
+const _reservedAccessorParts = {'class', 'convention', 'extensions'};
 
-Map<String, Object?> _appKotlinApplication(Project project) {
+Iterable<String> _matchingCatalogNames(
+  Map<String, Object?> entries,
+  String accessor,
+) => entries.keys.where(
+  (name) =>
+      _catalogAlias.hasMatch(name) &&
+      name.replaceAll(_catalogSeparators, '.') == accessor,
+);
+
+bool _conventionalCatalogScope(List<_AndroidSource> settings) {
+  final available = settings.where((file) => file.input.status != 'missing');
+  if (available.length != 1) return false;
+  final text = available.single.input.text;
+  if (text == null) return false;
+  for (final raw in const LineSplitter().convert(text)) {
+    final code = _settingsCode(raw);
+    if (code == null ||
+        _applyPlugin.hasMatch(code.trimLeft()) ||
+        _customCatalog.hasMatch(code.replaceAll(_gradleTokens, ''))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+final class _AndroidPluginCatalog {
+  _AndroidPluginCatalog(Project project)
+    : input = _read(project, _catalogPath, digest: true) {
+    if (input.text case final text?) {
+      try {
+        tables = TomlDocument.parse(text).toMap();
+      } on TomlException {
+        // Invalid and duplicate definitions leave the catalog unresolved.
+      } on FormatException {
+        // A value the decoder cannot represent is unresolved as well.
+      } on StackOverflowError {
+        // A deeply nested catalog can exceed the parser's recursion limit.
+      }
+    }
+  }
+
+  final _AndroidInput input;
+  Map<String, Object?>? tables;
+
+  Map<String, Object?> resolve(String accessor) {
+    final evidence = <String, Object?>{
+      'catalog_path': _catalogPath,
+      if (input.sha256 case final hash?) 'catalog_sha256': hash,
+    };
+    final plugins = tables?['plugins'];
+    if (plugins is! Map<String, Object?> ||
+        accessor.split('.').any(_reservedAccessorParts.contains)) {
+      return {...evidence, 'status': 'unresolved'};
+    }
+    final names = _matchingCatalogNames(plugins, accessor).take(2).toList();
+    if (names.length != 1) {
+      return {
+        ...evidence,
+        'status': names.isEmpty ? 'unresolved' : 'conflicting',
+      };
+    }
+    final alias = names.single;
+    final plugin = plugins[alias];
+    if (plugin is! Map<String, Object?> ||
+        plugin.length != 2 ||
+        !plugin.containsKey('version') ||
+        plugin['id'] is! String ||
+        !_catalogPluginId.hasMatch(plugin['id'] as String)) {
+      return {...evidence, 'status': 'unresolved'};
+    }
+    final pluginId = plugin['id'] as String;
+    if (!_kotlinPluginIds.contains(pluginId)) return {'status': 'other_plugin'};
+    final versions = tables?['versions'];
+    var version = plugin['version'];
+    if (version is Map<String, Object?> &&
+        version.length == 1 &&
+        versions is Map<String, Object?> &&
+        version['ref'] is String) {
+      final ref = version['ref'] as String;
+      final matches = _matchingCatalogNames(
+        versions,
+        ref.replaceAll(_catalogSeparators, '.'),
+      ).take(2).toList();
+      if (matches.length > 1) return {...evidence, 'status': 'conflicting'};
+      version = versions[matches.firstOrNull];
+    }
+    if (version is! String || !_catalogVersion.hasMatch(version)) {
+      return {...evidence, 'status': 'unresolved'};
+    }
+    return {
+      ...evidence,
+      'status': 'resolved',
+      'catalog_alias': alias,
+      'plugin_id': pluginId,
+      'declared_version': version,
+    };
+  }
+}
+
+final _literalApply = RegExp(
+  r'^apply(?:\s+(true|false)|\s*\(\s*(true|false)\s*\))$',
+);
+
+String _applicationStatus(String suffix) {
+  final code = suffix.endsWith(';')
+      ? suffix.substring(0, suffix.length - 1).trimRight()
+      : suffix;
+  if (code.isEmpty) return 'declared';
+  final match = _literalApply.firstMatch(code);
+  return switch (match?[1] ?? match?[2]) {
+    'true' => 'declared',
+    'false' => 'not_applied',
+    _ => 'unresolved',
+  };
+}
+
+Map<String, Object?> _appKotlinApplication(
+  Project project,
+  List<_AndroidSource> settings,
+) {
   final files = [
     for (final path in [
       'android/app/build.gradle',
       'android/app/build.gradle.kts',
     ])
-      (path: path, input: _read(project, path)),
+      (path: path, input: _read(project, path, digest: true)),
   ].where((file) => file.input.status != 'missing').toList();
   if (files.isEmpty) return {'status': 'missing'};
   if (files.length != 1) return {'status': 'conflicting'};
@@ -297,8 +441,12 @@ Map<String, Object?> _appKotlinApplication(Project project) {
   var sawPlugins = false;
   var unresolved = false;
   var depth = 0;
-  final declarations = <String>[];
-  for (final raw in const LineSplitter().convert(text)) {
+  final declarations = <Map<String, Object?>>[];
+  Map<String, Object?>? unresolvedAlias;
+  late final conventionalScope = _conventionalCatalogScope(settings);
+  final groovy = file.path.endsWith('.gradle');
+  _AndroidPluginCatalog? catalog;
+  for (final (index, raw) in const LineSplitter().convert(text).indexed) {
     final parsed = _settingsCode(raw);
     if (parsed == null) return {...result, 'status': 'unresolved'};
     final code = parsed.trim();
@@ -306,11 +454,35 @@ Map<String, Object?> _appKotlinApplication(Project project) {
       if (code == '}') {
         inPlugins = false;
       } else if (_kgpId.firstMatch(code) case final match?) {
-        declarations.add(switch (code.substring(match.end).trim()) {
-          '' || 'apply true' || 'apply(true)' => 'declared',
-          'apply false' || 'apply(false)' => 'not_applied',
-          _ => 'unresolved',
+        declarations.add({
+          'status': _applicationStatus(code.substring(match.end).trim()),
         });
+      } else if ((_parenthesizedAlias.firstMatch(code) ??
+              (groovy ? _groovyAlias.firstMatch(code) : null))
+          case final match?) {
+        final status = _applicationStatus(code.substring(match.end).trim());
+        if (!conventionalScope || status == 'unresolved') {
+          unresolved = true;
+          continue;
+        }
+        final resolved = (catalog ??= _AndroidPluginCatalog(
+          project,
+        )).resolve(match[1]!);
+        if (resolved['status'] == 'other_plugin') continue;
+        final evidence = {
+          ...resolved,
+          'line': index + 1,
+          'sha256': file.input.sha256,
+        };
+        switch (resolved['status']) {
+          case 'resolved':
+            declarations.add({...evidence, 'status': status});
+          case 'conflicting':
+            declarations.add(evidence);
+          default:
+            unresolvedAlias ??= evidence;
+            unresolved = true;
+        }
       } else if (code.isNotEmpty && !_literalPluginId.hasMatch(code)) {
         unresolved = true;
       }
@@ -332,12 +504,13 @@ Map<String, Object?> _appKotlinApplication(Project project) {
   }
   return {
     ...result,
-    'status': switch (declarations) {
-      _ when inPlugins || depth != 0 => 'unresolved',
-      [final status] when !unresolved => status,
-      [] when !unresolved => 'not_declared',
-      [] || [_] => 'unresolved',
-      _ => 'conflicting',
+    ...switch (declarations) {
+      _ when inPlugins || depth != 0 => {'status': 'unresolved'},
+      [final declaration] when !unresolved => declaration,
+      [] when !unresolved => {'status': 'not_declared'},
+      [] => unresolvedAlias ?? {'status': 'unresolved'},
+      [_] => {'status': 'unresolved'},
+      _ => {'status': 'conflicting'},
     },
   };
 }
@@ -361,31 +534,35 @@ String? _settingsCode(String line) {
   return _multilineQuotes.hasMatch(line) ? null : line;
 }
 
-({String? text, String status}) _read(Project project, String relative) {
+_AndroidInput _read(Project project, String relative, {bool digest = false}) {
   const maxBytes = 64 * 1024;
   try {
     final path = project.resolve(relative);
     final type = FileSystemEntity.typeSync(path, followLinks: false);
     if (type == FileSystemEntityType.notFound) {
-      return (text: null, status: 'missing');
+      return (text: null, status: 'missing', sha256: null);
     }
     if (type != FileSystemEntityType.file) {
-      return (text: null, status: 'blocked_path');
+      return (text: null, status: 'blocked_path', sha256: null);
     }
     final input = File(path).openSync();
     try {
       final bytes = input.readSync(maxBytes + 1);
       return bytes.length > maxBytes
-          ? (text: null, status: 'unresolved')
-          : (text: utf8.decode(bytes), status: 'read');
+          ? (text: null, status: 'unresolved', sha256: null)
+          : (
+              text: utf8.decode(bytes),
+              status: 'read',
+              sha256: digest ? sha256.convert(bytes).toString() : null,
+            );
     } on FormatException {
-      return (text: null, status: 'unresolved');
+      return (text: null, status: 'unresolved', sha256: null);
     } finally {
       input.closeSync();
     }
   } on FormatException {
-    return (text: null, status: 'blocked_path');
+    return (text: null, status: 'blocked_path', sha256: null);
   } on FileSystemException {
-    return (text: null, status: 'unreadable');
+    return (text: null, status: 'unreadable', sha256: null);
   }
 }

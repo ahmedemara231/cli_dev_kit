@@ -2844,6 +2844,12 @@ capabilities:
       version evidence and preserve missing, conflicting or dynamic application evidence.
     specification_section: 68
     status: verified
+  - id: C38.49
+    requirement: Observe literal Android app Kotlin aliases from the conventional Gradle version
+      catalog. Verify the app and catalog bytes, version reference identity, and conflicting or
+      unsupported cases independently from effective Gradle resolution.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2902,7 +2908,7 @@ capabilities:
   - packages/flutter_devkit/test/linux_desktop_assessment_test.dart
   verification:
     status: partial
-    source_revision: T-009e69
+    source_revision: T-009e70
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2982,6 +2988,7 @@ capabilities:
     - T-009e67/Linux project declarations against captured target policy
     - T-009e68/Android Kotlin plugin declarations and applicability
     - T-009e69/Scoped Android app Kotlin declarations
+    - T-009e70/Conventional Android Kotlin catalog aliases
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2997,7 +3004,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Resolve scoped Android Kotlin version-catalog aliases under T-009e70.
+  next_action: Reconcile residual official guidance and project applicability in the T-009e closure gate.
 - id: C39
   name: Code Modernization
   specification_refs:

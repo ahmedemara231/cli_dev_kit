@@ -157,6 +157,48 @@ android {
   );
 
   test(
+    'attaches conventional Kotlin catalog evidence to the Flutter plan',
+    () async {
+      const catalogPath = 'android/gradle/libs.versions.toml';
+      const catalog = '''
+[versions]
+kotlin = "2.4.20"
+[plugins]
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+''';
+      write(_wrapper, _distribution('9.5.0'));
+      write(_kotlin, '''
+plugins {
+    id("com.android.application") version "9.3.1" apply false
+}
+''');
+      write('android/app/build.gradle.kts', '''
+plugins {
+    alias(libs.plugins.kotlin.android)
+}
+''');
+      write(catalogPath, catalog);
+
+      final result = await upgrade();
+      final assessment = _assessments(result).single;
+      final kotlin = assessment['kotlin_gradle_plugin'] as Map;
+      expect(kotlin['app_application'], containsPair('status', 'declared'));
+      expect(
+        kotlin['app_application'],
+        containsPair('catalog_path', catalogPath),
+      );
+      expect(
+        kotlin['app_application'],
+        containsPair('declared_version', '2.4.20'),
+      );
+      expect(kotlin['declaration'], containsPair('status', 'not_declared'));
+      expect(kotlin['runtime_status'], 'pending');
+      expect(result['status'], 'partial');
+      expect(File(path(catalogPath)).readAsStringSync(), catalog);
+    },
+  );
+
+  test(
     'leaves aliases, dynamic values and block comments unresolved',
     () async {
       write(

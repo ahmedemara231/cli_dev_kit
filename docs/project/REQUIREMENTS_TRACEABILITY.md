@@ -275,3 +275,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C38.46 | §68 | T-009e67 checks literal Linux target CMake, C++ and GTK declarations against exact reviewed policy. Generated and modified scaffold replay verifies source lines, digests, comparison outcomes and read-only behavior, while native runtime remains pending. |
 | C38.47 | §68 | T-009e68 verifies scoped Android Kotlin plugin comparisons, including explicit built-in behavior and unresolved declarations. |
 | C38.48 | §68 | T-009e69 verifies literal scoped app-level Kotlin declarations, disabled application, settings-only evidence and unresolved aliases. |
+| C38.49 | §68 | T-009e70 verifies scoped Kotlin plugin alias and version evidence from the conventional Android catalog, including normalized references, conflicting keys and input digests. Effective Gradle resolution remains pending. |

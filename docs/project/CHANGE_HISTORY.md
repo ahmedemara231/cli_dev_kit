@@ -234,3 +234,4 @@
 | T-009e67 | Compare literal Linux CMake, C++ and GTK declarations with the exact pinned target policy. |
 | T-009e68 | Assess external Kotlin plugin declarations and built-in applicability against reviewed Android target policy. |
 | T-009e69 | Observe Android app Kotlin plugin declarations independently from settings version declarations. |
+| T-009e70 | Observe conventional Android Kotlin version-catalog aliases in read-only Flutter upgrade plans. |
