@@ -11,6 +11,11 @@ import 'security.dart';
 import 'snapshot_reader.dart';
 
 typedef _BundleMember = ({String path, String sha256});
+typedef ProfileBundleInstallPlan = ({
+  Map<String, Object?> report,
+  Map<String, List<int>> files,
+  String receiptPath,
+});
 const _maxResources = 128;
 final _license = RegExp(r'^[A-Za-z0-9][A-Za-z0-9 .+()-]{0,127}(?![\s\S])');
 
@@ -32,6 +37,12 @@ final class ProfileBundleInspection {
   Map<String, Object?> previewInstall(
     String descriptorPath, {
     required Iterable<String> protectedPaths,
+  }) => installPlan(descriptorPath, protectedPaths: protectedPaths).report;
+
+  /// Captures verified install bytes with resource files before the profile.
+  ProfileBundleInstallPlan installPlan(
+    String descriptorPath, {
+    required Iterable<String> protectedPaths,
   }) {
     final catalog = ProfileCatalog(project);
     final create = CreateFiles(project, protectedPaths: protectedPaths);
@@ -45,22 +56,31 @@ final class ProfileBundleInspection {
       }
     }
 
-    final evidence = _inspect(descriptorPath, (bytes) {
-      final manifest = catalog.bundleManifest(bytes);
-      final normalized = utf8.encode(manifest.normalized);
-      if (normalized.length > maxProjectDocumentBytes) throw _invalid;
-      return {
-        'id': manifest.id,
-        'version': manifest.version,
-        'destination': manifest.destination,
-        'destination_status': status(manifest.destination),
-        'normalized_sha256': sha256.convert(normalized).toString(),
-        'normalized_bytes': normalized.length,
-      };
-    });
+    final payload = <String, List<int>>{};
+    late final List<int> normalized;
+    final evidence = _inspect(
+      descriptorPath,
+      (bytes) {
+        final manifest = catalog.bundleManifest(bytes);
+        normalized = utf8.encode(manifest.normalized);
+        if (normalized.length > maxProjectDocumentBytes) throw _invalid;
+        return {
+          'id': manifest.id,
+          'version': manifest.version,
+          'destination': manifest.destination,
+          'destination_status': status(manifest.destination),
+          'normalized_sha256': sha256.convert(normalized).toString(),
+          'normalized_bytes': normalized.length,
+        };
+      },
+      captureResource: (path, bytes) {
+        payload[path] = bytes;
+      },
+    );
     final profile = evidence['profile'] as Map<String, Object?>;
-    final resourceRoot =
-        '.devkit/profile-resources/${profile['id']}/${profile['version']}';
+    final identity = '${profile['id']}/${profile['version']}';
+    final resourceRoot = '.devkit/profile-resources/$identity';
+    final receiptPath = '.devkit/profile-installs/$identity.json';
     final resources = <Map<String, Object?>>[];
     for (final resource
         in evidence['resources'] as List<Map<String, Object?>>) {
@@ -74,24 +94,38 @@ final class ProfileBundleInspection {
     resources.sort(
       (a, b) => (a['path'] as String).compareTo(b['path'] as String),
     );
-    final available = [
-      profile,
-      ...resources,
-    ].every((member) => member['destination_status'] == 'available');
-    return {
-      ...evidence,
-      'status': available ? 'preview' : 'blocked',
-      'dry_run': true,
-      'resources': resources,
-      'trust_status': 'pending',
-      'compatibility_status': 'pending',
-    };
+    final receiptStatus = status(receiptPath);
+    final available =
+        receiptStatus == 'available' &&
+        [
+          profile,
+          ...resources,
+        ].every((member) => member['destination_status'] == 'available');
+    return (
+      report: {
+        ...evidence,
+        'status': available ? 'preview' : 'blocked',
+        'dry_run': true,
+        'resources': resources,
+        'receipt_path': receiptPath,
+        'receipt_status': receiptStatus,
+        'trust_status': 'pending',
+        'compatibility_status': 'pending',
+      },
+      files: {
+        for (final resource in resources)
+          resource['destination'] as String: payload[resource['path']]!,
+        profile['destination'] as String: normalized,
+      },
+      receiptPath: receiptPath,
+    );
   }
 
   Map<String, Object?> _inspect(
     String descriptorPath,
-    Map<String, Object?> Function(List<int>) manifestEvidence,
-  ) {
+    Map<String, Object?> Function(List<int>) manifestEvidence, {
+    void Function(String, List<int>)? captureResource,
+  }) {
     try {
       final descriptor = readSnapshotRecord(
         project,
@@ -143,6 +177,7 @@ final class ProfileBundleInspection {
         if (observed.sha256 != member.sha256) throw _invalid;
         final bytes = observed.bytes;
         remaining -= bytes.length;
+        if (manifestEvidence == null) captureResource?.call(member.path, bytes);
         return {
           'path': member.path,
           'sha256': observed.sha256,

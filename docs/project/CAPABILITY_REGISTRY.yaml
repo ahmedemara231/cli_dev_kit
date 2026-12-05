@@ -287,7 +287,7 @@ capabilities:
   remaining_tasks:
   - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
     sources.
-  next_action: Apply a reviewed exact local bundle installation under T-011d.
+  next_action: Observe pinned Git bundle evidence in T-011e.
 - id: C03
   name: Skill Management
   specification_refs:
@@ -3532,33 +3532,43 @@ capabilities:
       resources with digests, effective protections, conflict evidence and unchanged project bytes.
     specification_section: 82
     status: verified
+  - id: C52.6
+    requirement: Install a reviewed local bundle with exact approved descriptor and member bytes,
+      create-only destination protection, persistent receipt, catalog-last publication and non-destructive
+      retry. Preserve the active profile selection and prove interruption and competition behavior.
+    specification_section: 82
+    status: verified
   acceptance_criteria:
   - Share and explicitly update pinned versioned profiles across local, Git and approved sources.
   implementation_paths:
   - packages/flutter_devkit/lib/src/profiles.dart
   - packages/flutter_devkit/lib/src/profile_bundle.dart
+  - packages/flutter_devkit/lib/src/profile_bundle_install.dart
   commands:
   - profile inspect-bundle FILE
   - profile export-bundle ID VERSION OUTPUT
   - profile install FILE --dry-run
+  - profile install FILE --expect-descriptor SHA
   tests:
   - packages/flutter_devkit/test/profiles_test.dart
   - packages/flutter_devkit/test/profile_bundle_cli_test.dart
+  - packages/flutter_devkit/test/profile_bundle_install_test.dart
   verification:
     status: partial
     evidence:
     - T-011a/Local profile bundle inspection
     - T-011b/Exact local profile bundle export
     - T-011c/Exact local profile bundle installation preview
-    source_revision: T-011c
+    - T-011d/Reviewed local profile bundle publication and interruption
+    source_revision: T-011d
   limitations:
   - Local inspection checks exact declared bytes and reports catalog collision evidence.
   - Local export includes only explicit resources and leaves active selection unchanged.
-  - Publisher trust, installed compatibility, resource installation and Git or package distribution remain open.
+  - Publisher trust, installed compatibility, activation and Git or package distribution remain open.
   blockers: []
   remaining_tasks:
   - Share and explicitly update pinned versioned profiles across local, Git and approved sources.
-  next_action: Apply the reviewed bundle with guarded local publication and recoverability under T-011d.
+  next_action: Inspect one bundle from an exact local Git commit under T-011e.
 - id: C53
   name: Community Ecosystem
   specification_refs:

@@ -38,6 +38,7 @@ import 'maintenance.dart';
 import 'mcp.dart';
 import 'mock_data.dart';
 import 'profile_bundle.dart';
+import 'profile_bundle_install.dart';
 import 'profiles.dart';
 import 'project.dart';
 import 'project_inspection.dart';
@@ -76,6 +77,8 @@ Commands
                                             Export an exact local profile bundle
   profile inspect-bundle FILE               Inspect an exact local profile bundle
   profile install FILE --dry-run            Preview local profile bundle installation
+  profile install FILE --expect-descriptor SHA
+                                            Install the reviewed local profile bundle
   profile diff ID BEFORE AFTER              Compare two exact installed versions
   profile use ID VERSION --dry-run          Preview explicit local profile selection
   profile use ID VERSION --expect-baseline SHA --expect-candidate SHA --expect-profile SHA
@@ -1666,7 +1669,7 @@ final class DevKitCli {
     bool dryRun,
   ) async {
     const syntax =
-        'profile list | inspect [ID VERSION] | inspect-bundle FILE | validate [ID VERSION] | create ID VERSION OUTPUT | import FILE | export ID VERSION OUTPUT | export-bundle ID VERSION OUTPUT | install FILE --dry-run | diff ID BEFORE AFTER | use ID VERSION | update ID VERSION --dry-run';
+        'profile list | inspect [ID VERSION] | inspect-bundle FILE | validate [ID VERSION] | create ID VERSION OUTPUT | import FILE | export ID VERSION OUTPUT | export-bundle ID VERSION OUTPUT | install FILE [--dry-run | --expect-descriptor SHA] | diff ID BEFORE AFTER | use ID VERSION | update ID VERSION --dry-run';
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
     final catalog = ProfileCatalog(project);
     if (arguments.first == 'inspect-bundle') {
@@ -1687,19 +1690,41 @@ final class DevKitCli {
       return _Result.ok(catalog.diff(arguments[1], arguments[2], arguments[3]));
     }
     if (arguments.first == 'install') {
-      _requireCount(arguments, 2, 'profile install FILE --dry-run');
-      if (!dryRun) {
+      final options = (ArgParser()..addOption('expect-descriptor')).parse(
+        arguments.skip(1),
+      );
+      _requireCount(
+        options.rest,
+        1,
+        'profile install FILE [--dry-run | --expect-descriptor SHA]',
+      );
+      final descriptor = options.rest.single;
+      final expected = options.option('expect-descriptor');
+      if (!dryRun && expected == null) {
         return _Result.error(
           7,
           'approval_required',
           'Use --dry-run to review the local profile bundle installation.',
         );
       }
-      final config = project.config(required: false);
-      final preview = ProfileBundleInspection(project).previewInstall(
-        arguments[1],
-        protectedPaths: _protectedPaths(catalog.effectiveConfig(config)),
+      List<String> protections() => _protectedPaths(
+        catalog.effectiveConfig(project.config(required: false)),
       );
+      if (expected != null) {
+        if (dryRun) {
+          throw const FormatException(
+            'Choose either preview or descriptor approval.',
+          );
+        }
+        return _Result.ok(
+          ProfileBundleInstallation(
+            project,
+            protectedPaths: protections,
+          ).apply(descriptor, expected),
+        );
+      }
+      final preview = ProfileBundleInspection(project)
+          .previewInstall(descriptor, protectedPaths: protections());
       if (preview['status'] == 'blocked') {
         return _Result.error(
           4,

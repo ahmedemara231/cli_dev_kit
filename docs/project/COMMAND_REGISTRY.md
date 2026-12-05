@@ -18,6 +18,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C52.3 | `profile inspect-bundle FILE` | `test/profile_bundle_cli_test.dart`. Checks the descriptor and exact project-scoped bundle member bytes. Exit 4 reports an occupied exact profile destination. |
 | C52.4 | `profile export-bundle ID VERSION OUTPUT [--resource PATH ...] [--license ID] [--dry-run]` | `test/profile_bundle_cli_test.dart`. Exports a deterministic descriptor and byte-exact selected resources through protected create-only writes. |
 | C52.5 | `profile install FILE --dry-run` | `test/profile_bundle_cli_test.dart`. Reports reviewed digests and version-scoped destinations. Exit 4 reports blocked destinations. |
+| C52.6 | `profile install FILE --expect-descriptor SHA` | Installs an exact reviewed local bundle. The same descriptor digest resumes an interrupted publication or verifies an already installed copy. |
 | E04–E06, E08 | `core discover`, `core validate`, `core find`, `core index`, `core snapshots`, `core diff` | infrastructure and core snapshot tests |
 | C03, C04, C28, E34 | `skill list`, `rule list`, `rule validate`, `validate` | guidance and CLI workflow tests |
 | C10, C26, C31, E29, E32 | `feature import`, `feature list`, `feature inspect`, `feature pending`, `feature export` | feature and handoff tests |
