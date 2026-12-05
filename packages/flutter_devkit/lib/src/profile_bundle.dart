@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
+import 'changes.dart';
 import 'profiles.dart';
 import 'project.dart';
 import 'security.dart';
@@ -23,7 +24,74 @@ final class ProfileBundleInspection {
     'Invalid, unavailable, or inconsistent local profile bundle.',
   );
   static final _digest = RegExp(r'^[0-9a-f]{64}(?![\s\S])');
-  Map<String, Object?> inspect(String descriptorPath) {
+
+  Map<String, Object?> inspect(String descriptorPath) =>
+      _inspect(descriptorPath, ProfileCatalog(project).bundleManifestEvidence);
+
+  /// Reports install inputs and exact proposed destinations without writes.
+  Map<String, Object?> previewInstall(
+    String descriptorPath, {
+    required Iterable<String> protectedPaths,
+  }) {
+    final catalog = ProfileCatalog(project);
+    final create = CreateFiles(project, protectedPaths: protectedPaths);
+    String status(String destination) {
+      try {
+        return create.destinationStatus(destination).name;
+      } on FormatException {
+        return 'unsafe';
+      } on FileSystemException {
+        return 'unsafe';
+      }
+    }
+
+    final evidence = _inspect(descriptorPath, (bytes) {
+      final manifest = catalog.bundleManifest(bytes);
+      final normalized = utf8.encode(manifest.normalized);
+      if (normalized.length > maxProjectDocumentBytes) throw _invalid;
+      return {
+        'id': manifest.id,
+        'version': manifest.version,
+        'destination': manifest.destination,
+        'destination_status': status(manifest.destination),
+        'normalized_sha256': sha256.convert(normalized).toString(),
+        'normalized_bytes': normalized.length,
+      };
+    });
+    final profile = evidence['profile'] as Map<String, Object?>;
+    final resourceRoot =
+        '.devkit/profile-resources/${profile['id']}/${profile['version']}';
+    final resources = <Map<String, Object?>>[];
+    for (final resource
+        in evidence['resources'] as List<Map<String, Object?>>) {
+      final destination = '$resourceRoot/${resource['path']}';
+      resources.add({
+        ...resource,
+        'destination': destination,
+        'destination_status': status(destination),
+      });
+    }
+    resources.sort(
+      (a, b) => (a['path'] as String).compareTo(b['path'] as String),
+    );
+    final available = [
+      profile,
+      ...resources,
+    ].every((member) => member['destination_status'] == 'available');
+    return {
+      ...evidence,
+      'status': available ? 'preview' : 'blocked',
+      'dry_run': true,
+      'resources': resources,
+      'trust_status': 'pending',
+      'compatibility_status': 'pending',
+    };
+  }
+
+  Map<String, Object?> _inspect(
+    String descriptorPath,
+    Map<String, Object?> Function(List<int>) manifestEvidence,
+  ) {
     try {
       final descriptor = readSnapshotRecord(
         project,
@@ -83,10 +151,7 @@ final class ProfileBundleInspection {
         };
       }
 
-      final profileEvidence = read(
-        profile,
-        manifestEvidence: ProfileCatalog(project).bundleManifestEvidence,
-      );
+      final profileEvidence = read(profile, manifestEvidence: manifestEvidence);
       return {
         'status': profileEvidence['destination_status'] == 'occupied'
             ? 'collision'

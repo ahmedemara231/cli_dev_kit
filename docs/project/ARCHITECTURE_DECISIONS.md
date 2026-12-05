@@ -205,3 +205,5 @@ Flutter breaking-change index snapshots describe publisher series and package re
 ## ADR-010 — Versioned local profile bundle
 
 The descriptor binds one exact normalized installed profile and explicit resource bytes using SHA-256. Export delegates profile normalization to the local catalog, preserves each selected resource's project-relative layout inside the bundle, orders resource records by path and writes the descriptor after its members. The existing create-only preflight supplies effective path protections. A failed write can leave previously created files for review. Inspection requires intact matching bytes and a safe project scope. Future installation must recheck captured inputs, intended destinations and trust separately.
+
+Local install preview uses the immutable catalog path and scopes resource destinations under `.devkit/profile-resources/ID/VERSION/`. The review binds the exact descriptor and source member digests and reports the normalized catalog digest separately. It uses the same create-only destination and effective protection checks as existing writes. Publisher trust, compatibility and publication require subsequent evidence.

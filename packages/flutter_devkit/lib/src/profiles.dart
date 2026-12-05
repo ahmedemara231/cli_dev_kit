@@ -81,16 +81,7 @@ final class ProfileCatalog {
 
   /// Checks the exact profile member without installing or selecting it.
   Map<String, Object?> bundleManifestEvidence(List<int> bytes) {
-    final manifest = _parse(
-      decodeProjectYamlObject(
-        bytes,
-        'Profile bundle member',
-        boundExpandedText: true,
-      ),
-    );
-    final id = manifest['id'] as String;
-    final version = manifest['version'] as String;
-    final destination = _path(id, version);
+    final (:id, :version, :destination, normalized: _) = bundleManifest(bytes);
     final absolute = project.resolve(destination);
     final occupied =
         FileSystemEntity.typeSync(absolute, followLinks: false) !=
@@ -101,6 +92,26 @@ final class ProfileCatalog {
       'destination': destination,
       'destination_status': occupied ? 'occupied' : 'available',
     };
+  }
+
+  /// Validates a bundle's profile and identifies its exact catalog record.
+  ({String id, String version, String destination, String normalized})
+  bundleManifest(List<int> bytes) {
+    final manifest = _parse(
+      decodeProjectYamlObject(
+        bytes,
+        'Profile bundle member',
+        boundExpandedText: true,
+      ),
+    );
+    final id = manifest['id'] as String;
+    final version = manifest['version'] as String;
+    return (
+      id: id,
+      version: version,
+      destination: _path(id, version),
+      normalized: _encodeManifest(manifest),
+    );
   }
 
   /// Lists installed profiles in lexical identifier and version order.

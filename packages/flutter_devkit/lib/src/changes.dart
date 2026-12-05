@@ -4,6 +4,8 @@ import 'package:path/path.dart' as p;
 
 import 'project.dart';
 
+enum CreateDestinationStatus { available, protected, occupied }
+
 /// Preflights and creates files. Each target is reserved exclusively before
 /// writing. Earlier files remain on disk if a later write fails.
 final class CreateFiles {
@@ -12,6 +14,20 @@ final class CreateFiles {
 
   final Project project;
   final Set<String> _protected;
+
+  /// Checks one destination without creating it. Unsafe paths fail resolution.
+  CreateDestinationStatus destinationStatus(String relative) =>
+      _destinationStatus(relative.toLowerCase(), project.resolve(relative));
+
+  CreateDestinationStatus _destinationStatus(String key, String target) {
+    if (_protected.any((root) => key == root || key.startsWith('$root/'))) {
+      return CreateDestinationStatus.protected;
+    }
+    return FileSystemEntity.typeSync(target, followLinks: false) ==
+            FileSystemEntityType.notFound
+        ? CreateDestinationStatus.available
+        : CreateDestinationStatus.occupied;
+  }
 
   List<String> preflight(Iterable<String> paths, {String? publishLast}) {
     final names = <String>{};
@@ -23,12 +39,13 @@ final class CreateFiles {
       if (!names.add(key)) {
         throw FormatException('Output paths conflict: $relative');
       }
-      if (_protected.any((root) => key == root || key.startsWith('$root/'))) {
-        throw FormatException('Output targets a protected path: $relative');
-      }
-      if (FileSystemEntity.typeSync(target, followLinks: false) !=
-          FileSystemEntityType.notFound) {
-        throw FormatException('Output already exists: $relative');
+      switch (_destinationStatus(key, target)) {
+        case CreateDestinationStatus.protected:
+          throw FormatException('Output targets a protected path: $relative');
+        case CreateDestinationStatus.occupied:
+          throw FormatException('Output already exists: $relative');
+        case CreateDestinationStatus.available:
+          break;
       }
       final parentParts = relative.split('/')..removeLast();
       var parent = '';

@@ -75,6 +75,7 @@ Commands
   profile export-bundle ID VERSION OUTPUT [--resource PATH ...] [--license ID] [--dry-run]
                                             Export an exact local profile bundle
   profile inspect-bundle FILE               Inspect an exact local profile bundle
+  profile install FILE --dry-run            Preview local profile bundle installation
   profile diff ID BEFORE AFTER              Compare two exact installed versions
   profile use ID VERSION --dry-run          Preview explicit local profile selection
   profile use ID VERSION --expect-baseline SHA --expect-candidate SHA --expect-profile SHA
@@ -470,6 +471,7 @@ final class DevKitCli {
                   'import',
                   'export',
                   'export-bundle',
+                  'install',
                   'use',
                   'update',
                 }.contains(command.elementAtOrNull(1)))) {
@@ -1663,7 +1665,7 @@ final class DevKitCli {
     bool dryRun,
   ) async {
     const syntax =
-        'profile list | inspect [ID VERSION] | inspect-bundle FILE | validate [ID VERSION] | create ID VERSION OUTPUT | import FILE | export ID VERSION OUTPUT | export-bundle ID VERSION OUTPUT | diff ID BEFORE AFTER | use ID VERSION | update ID VERSION --dry-run';
+        'profile list | inspect [ID VERSION] | inspect-bundle FILE | validate [ID VERSION] | create ID VERSION OUTPUT | import FILE | export ID VERSION OUTPUT | export-bundle ID VERSION OUTPUT | install FILE --dry-run | diff ID BEFORE AFTER | use ID VERSION | update ID VERSION --dry-run';
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
     final catalog = ProfileCatalog(project);
     if (arguments.first == 'inspect-bundle') {
@@ -1682,6 +1684,30 @@ final class DevKitCli {
     if (arguments.first == 'diff') {
       _requireCount(arguments, 4, 'profile diff ID BEFORE AFTER');
       return _Result.ok(catalog.diff(arguments[1], arguments[2], arguments[3]));
+    }
+    if (arguments.first == 'install') {
+      _requireCount(arguments, 2, 'profile install FILE --dry-run');
+      if (!dryRun) {
+        return _Result.error(
+          7,
+          'approval_required',
+          'Use --dry-run to review the local profile bundle installation.',
+        );
+      }
+      final config = project.config(required: false);
+      final preview = ProfileBundleInspection(project).previewInstall(
+        arguments[1],
+        protectedPaths: _protectedPaths(catalog.effectiveConfig(config)),
+      );
+      if (preview['status'] == 'blocked') {
+        return _Result.error(
+          4,
+          'partial',
+          'One or more bundle installation destinations are unavailable.',
+          preview,
+        );
+      }
+      return _Result.ok(preview);
     }
     if (const {'use', 'update'}.contains(arguments.first)) {
       final updating = arguments.first == 'update';

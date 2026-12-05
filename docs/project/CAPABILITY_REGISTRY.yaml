@@ -287,7 +287,7 @@ capabilities:
   remaining_tasks:
   - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
     sources.
-  next_action: Preview exact local bundle installation under T-011c.
+  next_action: Apply a reviewed exact local bundle installation under T-011d.
 - id: C03
   name: Skill Management
   specification_refs:
@@ -3503,11 +3503,11 @@ capabilities:
   - id: C52.1
     requirement: Apply section 11 (Architecture profiles) to Profile Sharing and Distribution.
     specification_section: 11
-    status: not_started
+    status: partially_implemented
   - id: C52.2
     requirement: Apply section 82 (Profile sharing and community) to Profile Sharing and Distribution.
     specification_section: 82
-    status: not_started
+    status: partially_implemented
   - id: C52.3
     requirement: Inspect a versioned local bundle and its exact scoped member bytes and immutable catalog destination before installation.
     specification_section: 82
@@ -3515,6 +3515,11 @@ capabilities:
   - id: C52.4
     requirement: Export an exact installed version and explicitly selected resource bytes as a deterministic
       portable local bundle with create-only protection and independent inspection.
+    specification_section: 82
+    status: verified
+  - id: C52.5
+    requirement: Preview the exact local bundle descriptor, normalized catalog record and version-scoped
+      resources with digests, effective protections, conflict evidence and unchanged project bytes.
     specification_section: 82
     status: verified
   acceptance_criteria:
@@ -3525,6 +3530,7 @@ capabilities:
   commands:
   - profile inspect-bundle FILE
   - profile export-bundle ID VERSION OUTPUT
+  - profile install FILE --dry-run
   tests:
   - packages/flutter_devkit/test/profiles_test.dart
   - packages/flutter_devkit/test/profile_bundle_cli_test.dart
@@ -3533,7 +3539,8 @@ capabilities:
     evidence:
     - T-011a/Local profile bundle inspection
     - T-011b/Exact local profile bundle export
-    source_revision: T-011b
+    - T-011c/Exact local profile bundle installation preview
+    source_revision: T-011c
   limitations:
   - Local inspection checks exact declared bytes and reports catalog collision evidence.
   - Local export includes only explicit resources and leaves active selection unchanged.
@@ -3541,7 +3548,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Share and explicitly update pinned versioned profiles across local, Git and approved sources.
-  next_action: Preview exact local bundle installation and protected destination conflicts under T-011c.
+  next_action: Apply the reviewed bundle with guarded local publication and recoverability under T-011d.
 - id: C53
   name: Community Ecosystem
   specification_refs:

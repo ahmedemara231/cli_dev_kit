@@ -14,6 +14,7 @@ void main() {
   const id = 'team-app';
   const version = '1.2.3-rc.1+build.4';
   const destination = '.devkit/profiles/team-app/1.2.3-rc.1+build.4.json';
+  const resourceRoot = '.devkit/profile-resources/$id/$version';
   const privateDetail = 'internal fixture profile detail';
   late Directory root;
   late File profile;
@@ -32,16 +33,18 @@ void main() {
     'sha256': digest(file.readAsBytesSync()),
   };
 
-  File descriptor(List<Map<String, Object?>> resources) => write(
-    descriptorPath,
-    utf8.encode(
-      jsonEncode({
-        'schema_version': 1,
-        'profile': member('profile.yaml', profile),
-        'resources': resources,
-      }),
-    ),
-  );
+  File descriptor(List<Map<String, Object?>> resources, {String? license}) =>
+      write(
+        descriptorPath,
+        utf8.encode(
+          jsonEncode({
+            'schema_version': 1,
+            'profile': member('profile.yaml', profile),
+            'resources': resources,
+            if (license != null) 'license': license,
+          }),
+        ),
+      );
 
   Future<Map<String, Object?>> run(
     List<String> arguments,
@@ -65,6 +68,29 @@ void main() {
     int expected, {
     String path = descriptorPath,
   }) => run(['inspect-bundle', path], expected);
+
+  Future<Map<String, Object?>> previewInstall(
+    int expected, {
+    String path = descriptorPath,
+  }) => run(['install', path, '--dry-run'], expected);
+
+  Future<void> selectOlderProfile({String? protectedPath}) async {
+    const olderPath = 'incoming/older.yaml';
+    write(
+      olderPath,
+      utf8.encode('''
+schema_version: 1
+id: $id
+version: 1.0.0
+${protectedPath == null ? '' : 'protected_paths: [$protectedPath]'}
+'''),
+    );
+    await run(['import', olderPath], 0);
+    write(
+      configurationFile,
+      utf8.encode('schema_version: 1\nprofile: $id\nprofile_version: 1.0.0\n'),
+    );
+  }
 
   List<String> exportArguments(
     String descriptor,
@@ -258,6 +284,233 @@ $privateDetail: true
 
     expect((await inspect(2))['status'], 'invalid_input');
   });
+
+  test(
+    'previews exact normalized and resource bytes beside the active version',
+    () async {
+      const binary = 'assets/sample.bin';
+      const empty = 'assets/empty.txt';
+      final binaryBytes = [0, 0x0d, 0x0a, 0xff, 0x80];
+      final binaryFile = write('incoming/$binary', binaryBytes);
+      final emptyFile = write('incoming/$empty', []);
+      final manifest = descriptor([
+        member(binary, binaryFile),
+        member(empty, emptyFile),
+      ], license: 'MIT');
+      await selectOlderProfile();
+
+      final receiver = Directory.systemTemp.createTempSync(
+        'devkit bundle oracle ',
+      );
+      addTearDown(() => receiver.deleteSync(recursive: true));
+      profile.copySync(p.join(receiver.path, 'profile.yaml'));
+      await run(['import', 'profile.yaml'], 0, projectPath: receiver.path);
+      final normalized = File(
+        p.joinAll([receiver.path, ...destination.split('/')]),
+      ).readAsBytesSync();
+      final before = snapshot();
+
+      final report = await previewInstall(0);
+
+      expect(report['status'], 'ok');
+      final data = report['data'] as Map;
+      expect(data['status'], 'preview');
+      expect(data['dry_run'], isTrue);
+      expect(data['descriptor_sha256'], digest(manifest.readAsBytesSync()));
+      expect(data['trust_status'], 'pending');
+      expect(data['compatibility_status'], 'pending');
+      expect(data['license'], 'MIT');
+      final profileBytes = profile.readAsBytesSync();
+      final proposedProfile = data['profile'] as Map;
+      expect(proposedProfile['path'], 'profile.yaml');
+      expect(proposedProfile['sha256'], digest(profileBytes));
+      expect(proposedProfile['bytes'], profileBytes.length);
+      expect(proposedProfile['normalized_sha256'], digest(normalized));
+      expect(
+        proposedProfile['normalized_sha256'],
+        isNot(proposedProfile['sha256']),
+      );
+      expect(proposedProfile['normalized_bytes'], normalized.length);
+      expect(proposedProfile['id'], id);
+      expect(proposedProfile['version'], version);
+      expect(proposedProfile['destination'], destination);
+      expect(proposedProfile['destination_status'], 'available');
+      expect(
+        data['resources'],
+        unorderedEquals([
+          {
+            'path': binary,
+            'sha256': digest(binaryBytes),
+            'bytes': binaryBytes.length,
+            'destination': '$resourceRoot/$binary',
+            'destination_status': 'available',
+          },
+          {
+            'path': empty,
+            'sha256': digest([]),
+            'bytes': 0,
+            'destination': '$resourceRoot/$empty',
+            'destination_status': 'available',
+          },
+        ]),
+      );
+      expect(jsonEncode(report), isNot(contains(privateDetail)));
+      expect(jsonEncode(report), isNot(contains(root.path)));
+      expect(snapshot(), before);
+      final active = (await run(['list'], 0))['data'] as Map;
+      expect(active['active'], id);
+      expect(active['active_version'], '1.0.0');
+      expect(active['installed'], hasLength(1));
+    },
+  );
+
+  test(
+    'previews profile-only bundles and requires approval without dry run',
+    () async {
+      descriptor([]);
+      final before = snapshot();
+
+      final report = await previewInstall(0);
+      final data = report['data'] as Map;
+      expect(data['status'], 'preview');
+      expect(data['resources'], isEmpty);
+      expect(data, isNot(contains('license')));
+
+      final apply = await run(['install', descriptorPath], 7);
+      expect(apply['status'], 'approval_required');
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
+    'refuses missing and mismatched bundle inputs and escaping members',
+    () async {
+      const resource = 'sample.bin';
+      final asset = write('incoming/$resource', [1, 2, 3]);
+      final expected = member(resource, asset);
+      descriptor([expected]);
+      asset.writeAsBytesSync([4, 5, 6]);
+      var before = snapshot();
+      expect((await previewInstall(2))['status'], 'invalid_input');
+      expect(snapshot(), before);
+
+      asset.deleteSync();
+      before = snapshot();
+      expect((await previewInstall(2))['status'], 'invalid_input');
+      expect(
+        (await previewInstall(2, path: 'missing.json'))['status'],
+        'invalid_input',
+      );
+      expect(snapshot(), before);
+
+      final outside = write('outside.bin', [7]);
+      descriptor([member('../outside.bin', outside)]);
+      before = snapshot();
+      final report = await previewInstall(2);
+      expect(report['status'], 'invalid_input');
+      expect(jsonEncode(report), isNot(contains(root.path)));
+      expect(snapshot(), before);
+    },
+  );
+
+  test('reports effective project and active-profile protections', () async {
+    const protected = 'assets/protected/sample.bin';
+    const available = 'assets/available.bin';
+    final blockedFile = write('incoming/$protected', [1]);
+    final allowedFile = write('incoming/$available', [2]);
+    descriptor([
+      member(protected, blockedFile),
+      member(available, allowedFile),
+    ]);
+    await selectOlderProfile(protectedPath: '$resourceRoot/assets/protected');
+    write(
+      configurationFile,
+      utf8.encode('''
+schema_version: 1
+profile: $id
+profile_version: 1.0.0
+protected_paths: [$destination]
+'''),
+    );
+    final before = snapshot();
+
+    final report = await previewInstall(4);
+
+    final data = report['data'] as Map;
+    expect(data['status'], 'blocked');
+    expect(data['profile'], containsPair('destination_status', 'protected'));
+    final resources = {
+      for (final item in data['resources'] as List) item['path']: item,
+    };
+    expect(
+      resources[protected],
+      containsPair('destination_status', 'protected'),
+    );
+    expect(
+      resources[available],
+      containsPair('destination_status', 'available'),
+    );
+    expect(snapshot(), before);
+  });
+
+  test(
+    'reports occupied profile and resource destinations before any writes',
+    () async {
+      const resource = 'assets/sample.bin';
+      final asset = write('incoming/$resource', [1, 2, 3]);
+      descriptor([member(resource, asset)]);
+      await run(['import', profilePath], 0);
+      write('$resourceRoot/$resource', [1, 2, 3]);
+      final before = snapshot();
+
+      final report = await previewInstall(4);
+
+      final data = report['data'] as Map;
+      expect(data['status'], 'blocked');
+      expect(data['profile'], containsPair('destination_status', 'occupied'));
+      expect(
+        (data['resources'] as List).single,
+        containsPair('destination_status', 'occupied'),
+      );
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
+    'reports linked profile destinations and resource parents as unsafe',
+    () async {
+      const resource = 'assets/sample.bin';
+      final source = write('incoming/$resource', [1, 2, 3]);
+      final retainedFile = write('existing/profile.json', [4]);
+      final retainedAsset = write('existing/assets/sample.bin', [5]);
+      descriptor([member(resource, source)]);
+      final profileLink = Link(
+        p.joinAll([root.path, ...destination.split('/')]),
+      );
+      profileLink.createSync(retainedFile.path, recursive: true);
+      final assetsLink = Link(
+        p.joinAll([root.path, ...resourceRoot.split('/'), 'assets']),
+      );
+      assetsLink.createSync(retainedAsset.parent.path, recursive: true);
+      final before = snapshot();
+
+      final report = await previewInstall(4);
+
+      final data = report['data'] as Map;
+      expect(data['status'], 'blocked');
+      expect(data['profile'], containsPair('destination_status', 'unsafe'));
+      expect(
+        (data['resources'] as List).single,
+        containsPair('destination_status', 'unsafe'),
+      );
+      expect(profileLink.targetSync(), retainedFile.path);
+      expect(assetsLink.targetSync(), retainedAsset.parent.path);
+      expect(snapshot(), before);
+    },
+    skip: Platform.isWindows
+        ? 'Windows link creation needs a developer-mode or privileged runner.'
+        : false,
+  );
 
   test(
     'exports deterministic bytes and round-trips into another project',
