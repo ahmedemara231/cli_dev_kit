@@ -230,3 +230,4 @@
 | T-009e63 | Refresh the combined offline release intelligence gate with actual Flutter locks and exact target platform evidence. |
 | T-009e64 | Derive primary SDK capture filenames from the selected inventories and replay an explicit local guidance directory. |
 | T-009e65 | Select applicable pinned Flutter supplemental, migration and native sources through the same bounded directory. |
+| T-009e66 | Acquire missing range-selected SDK captures with preview, offline policy and individual create-only results. |

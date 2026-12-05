@@ -186,6 +186,8 @@ Observed lockfile SDK declarations describe the effective intersection of the lo
 
 The local SDK guidance directory opens only the canonical filenames derived from exact selected releases, inventory-backed Dart endpoints and applicable pinned Flutter guidance. Native capture selection requires the observed archive revision to match the reviewed revision. Each recognized input retains the same verified capture parser as explicit selection. Explicit captures take priority, and malformed files and identity mismatches remain visible in the selection report. Publisher coverage and archive availability are evaluated separately.
 
+Range acquisition uses the same inventory-derived selection and the existing protected, create-only capture writer for each missing file. Valid and invalid existing inputs stay available for review. Preview preflights destinations without requests or writes. A failed source leaves independent successful files available for replay. An incomplete write remains visible and subsequent acquisition preserves it for explicit review.
+
 Unclassified SDK note coordinates derive from the same scan as the existing counts and carry the selected exact source digest. Supplemental coordinates attach to the supplemental source and preserve the original missing section. The scanner retains 32 contiguous ranges and counts omitted lines.
 
 Reviewed patch line coverage reuses the stable Flutter and Dart findings and matches an immutable source digest, exact heading and observed line coordinates before attaching each classification. A separately recorded structural line may count toward coverage. Publisher classifications, primary source gaps and scoped reviewed coverage remain distinct.

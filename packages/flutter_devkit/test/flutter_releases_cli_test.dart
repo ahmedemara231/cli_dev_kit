@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -705,6 +706,213 @@ void main() {
         expect(explicitOnly.containsKey('guidance_selection'), isFalse);
       },
     );
+
+    const fetchRange = ['upgrade', 'fetch-guidance-range', 'archive.json'];
+    const fetchBaseline = [
+      ...fetchRange,
+      '--from',
+      baseline,
+      '--to',
+      baseline,
+      ...directory,
+    ];
+    const baselineDart = '3.12.0';
+    const baselineDartPath = 'guidance/dart-$baselineDart.json';
+
+    List<Map> rangeSources(Map report) =>
+        (report['sources'] as List).cast<Map>();
+
+    List<Map> sourceIdentities(Map report) => [
+      for (final row in rangeSources(report))
+        Map.of(row)
+          ..remove('sha256')
+          ..remove('retrieved_at')
+          ..remove('reason'),
+    ];
+
+    test('previews a range offline and declines offline creation', () async {
+      writeGuidance('selected-baseline.json', 'flutter', baseline);
+      const command = [
+        ...fetchBaseline,
+        '--guidance',
+        'selected-baseline.json',
+      ];
+      final preview = await _offlineCall(fixture, [...command, '--dry-run'], 0);
+      expect(preview, containsPair('archive_status', 'available'));
+      expect(preview, containsPair('from', baseline));
+      expect(preview, containsPair('to', baseline));
+      expect(preview, containsPair('guidance_directory', 'guidance'));
+      expect(preview, containsPair('dry_run', isTrue));
+      expect(preview['files'], [baselineDartPath]);
+      expect(preview['sources'], [
+        source('flutter', baseline, 'explicit'),
+        source('dart', baselineDart, 'planned'),
+      ]);
+
+      final offline = await _offlineCall(fixture, command, 5);
+      expect(offline['dry_run'], isFalse);
+      expect(offline['files'], isEmpty);
+      expect(sourceIdentities(offline), [
+        source('flutter', baseline, 'explicit'),
+        source('dart', baselineDart, 'offline'),
+      ]);
+    });
+
+    test('retains a file created while the publisher responds', () async {
+      const outputPath = 'guidance/flutter-$baseline.json';
+      const concurrentContents = 'Created concurrently by the user';
+      writeGuidance(baselineDartPath, 'dart', baselineDart);
+      final before = _fixtureSnapshot(fixture);
+      final requests = <Uri>[];
+      final official = SdkGuidanceCapture.initialSource('flutter', baseline);
+      final result = await _mockedRangeCall(
+        fixture,
+        fetchBaseline,
+        4,
+        requests,
+        {official: (HttpStatus.ok, '# Flutter $baseline release notes\n')},
+        onRequest: (_) => write(outputPath, concurrentContents),
+      );
+      expect(requests, [official]);
+      expect(result['files'], isEmpty);
+      expect(sourceIdentities(result), [
+        source('flutter', baseline, 'destination_unavailable'),
+        source('dart', baselineDart, 'loaded'),
+      ]);
+      expect(_fixtureSnapshot(fixture), {
+        ...before,
+        outputPath: base64.encode(utf8.encode(concurrentContents)),
+      });
+    });
+
+    test(
+      'preserves malformed, mismatched, and protected destinations',
+      () async {
+        write('guidance/flutter-$baseline.json', 'retained invalid capture');
+        writeGuidance('guidance/flutter-$target.json', 'flutter', baseline);
+        write(
+          'devkit.yaml',
+          'schema_version: 1\nprofile: minimal\n'
+              'protected_paths: [$baselineDartPath]\n',
+        );
+        const targetDart = '3.12.2';
+        writeGuidance('guidance/dart-$targetDart.json', 'dart', targetDart);
+        const command = [...fetchRange, ...endpoints, ...directory];
+        final preview = await _offlineCall(fixture, [
+          ...command,
+          '--dry-run',
+        ], 4);
+        final expectedSources = [
+          source('flutter', baseline, 'invalid'),
+          source('flutter', target, 'identity_mismatch'),
+          source('dart', baselineDart, 'destination_unavailable'),
+          source('dart', targetDart, 'loaded'),
+        ];
+        expect(preview['files'], isEmpty);
+        expect(preview['sources'], expectedSources);
+
+        final before = _fixtureSnapshot(fixture);
+        final requests = <Uri>[];
+        final live = await _mockedRangeCall(
+          fixture,
+          command,
+          4,
+          requests,
+          const {},
+        );
+        expect(live['files'], isEmpty);
+        expect(live['sources'], expectedSources);
+        expect(requests, isEmpty);
+        expect(_fixtureSnapshot(fixture), before);
+      },
+    );
+
+    test('keeps completed captures when another source fails and retries only the gap', () async {
+      const targetDart = '3.12.2';
+      const baselinePath = 'guidance/flutter-$baseline.json';
+      const targetPath = 'guidance/flutter-$target.json';
+      writeGuidance(baselineDartPath, 'dart', baselineDart);
+      writeGuidance('guidance/dart-$targetDart.json', 'dart', targetDart);
+      const command = [...fetchRange, ...endpoints, ...directory];
+      final baselineUrl = SdkGuidanceCapture.initialSource('flutter', baseline);
+      final targetUrl = SdkGuidanceCapture.initialSource('flutter', target);
+      final before = _fixtureSnapshot(fixture);
+      final requests = <Uri>[];
+      final partial = await _mockedRangeCall(fixture, command, 4, requests, {
+        baselineUrl: (
+          HttpStatus.ok,
+          '# Flutter $baseline release notes\n\n'
+              '## Framework\n- Fixture update.\n',
+        ),
+        targetUrl: (HttpStatus.serviceUnavailable, ''),
+      });
+      expect(requests, unorderedEquals([baselineUrl, targetUrl]));
+      expect(partial['files'], [baselinePath]);
+      expect(sourceIdentities(partial), [
+        source('flutter', baseline, 'captured'),
+        source('flutter', target, 'acquisition_unavailable'),
+        source('dart', baselineDart, 'loaded'),
+        source('dart', targetDart, 'loaded'),
+      ]);
+      final afterPartial = _fixtureSnapshot(fixture);
+      expect(
+        afterPartial.keys,
+        unorderedEquals([...before.keys, baselinePath]),
+      );
+      expect(Map.of(afterPartial)..remove(baselinePath), before);
+      expect(
+        rangeSources(partial).first['sha256'],
+        sha256.convert(base64.decode(afterPartial[baselinePath]!)).toString(),
+      );
+
+      requests.clear();
+      final completed = await _mockedRangeCall(fixture, command, 0, requests, {
+        targetUrl: (HttpStatus.ok, '### $target\n\n- Fixture update.\n'),
+      });
+      expect(requests, [targetUrl]);
+      expect(completed['files'], [targetPath]);
+      expect(sourceIdentities(completed), [
+        source('flutter', baseline, 'loaded'),
+        source('flutter', target, 'captured'),
+        source('dart', baselineDart, 'loaded'),
+        source('dart', targetDart, 'loaded'),
+      ]);
+      final afterCompleted = _fixtureSnapshot(fixture);
+      expect(
+        afterCompleted.keys,
+        unorderedEquals([...afterPartial.keys, targetPath]),
+      );
+      expect(Map.of(afterCompleted)..remove(targetPath), afterPartial);
+
+      requests.clear();
+      final repeated = await _mockedRangeCall(
+        fixture,
+        command,
+        0,
+        requests,
+        const {},
+      );
+      expect(requests, isEmpty);
+      expect(repeated['files'], isEmpty);
+      expect(repeated['sources'], [
+        source('flutter', baseline, 'loaded'),
+        source('flutter', target, 'loaded'),
+        source('dart', baselineDart, 'loaded'),
+        source('dart', targetDart, 'loaded'),
+      ]);
+      expect(_fixtureSnapshot(fixture), afterCompleted);
+
+      final replay = await _offlineCall(fixture, [
+        ...releases,
+        ...endpoints,
+        ...directory,
+      ], 0);
+      expect(replay['guidance_selection'], {
+        'path': 'guidance',
+        'status': 'available',
+        'sources': repeated['sources'],
+      });
+    });
   });
 }
 
@@ -721,15 +929,7 @@ Future<Map<String, dynamic>> _offlineCall(
   List<String> command,
   int expected,
 ) async {
-  Map<String, String?> snapshot() => {
-    for (final entry in fixture.listSync(recursive: true, followLinks: false))
-      p.relative(entry.path, from: fixture.path): switch (entry) {
-        File() => base64.encode(entry.readAsBytesSync()),
-        Link() => entry.targetSync(),
-        _ => null,
-      },
-  };
-  final before = snapshot();
+  final before = _fixtureSnapshot(fixture);
   final output = StringBuffer();
   final errors = StringBuffer();
   var httpRequested = false;
@@ -744,9 +944,112 @@ Future<Map<String, dynamic>> _offlineCall(
     },
   );
   expect(httpRequested, isFalse);
-  expect(snapshot(), before);
+  expect(_fixtureSnapshot(fixture), before);
   expect(code, expected, reason: output.toString());
   expect(errors.toString(), isEmpty);
   return (jsonDecode(output.toString()) as Map<String, dynamic>)['data']
       as Map<String, dynamic>;
+}
+
+Map<String, String?> _fixtureSnapshot(Directory fixture) => {
+  for (final entry in fixture.listSync(recursive: true, followLinks: false))
+    p
+        .relative(entry.path, from: fixture.path)
+        .replaceAll(p.separator, '/'): switch (entry) {
+      File() => base64.encode(entry.readAsBytesSync()),
+      Link() => entry.targetSync(),
+      _ => null,
+    },
+};
+
+Future<Map<String, dynamic>> _mockedRangeCall(
+  Directory fixture,
+  List<String> command,
+  int expected,
+  List<Uri> requests,
+  Map<Uri, (int, String)> responses, {
+  void Function(Uri)? onRequest,
+}) async {
+  final output = StringBuffer();
+  final errors = StringBuffer();
+  final exitCode = await HttpOverrides.runZoned(
+    () => DevKitCli(
+      stdout: output,
+      stderr: errors,
+    ).run(['--json', '--project', fixture.path, ...command]),
+    createHttpClient: (_) => _RangeClient((uri) {
+      requests.add(uri);
+      onRequest?.call(uri);
+      return responses[uri] ?? fail('Unexpected source request $uri');
+    }),
+  );
+  expect(exitCode, expected, reason: output.toString());
+  expect(errors.toString(), isEmpty);
+  return (jsonDecode(output.toString()) as Map<String, dynamic>)['data']
+      as Map<String, dynamic>;
+}
+
+final class _RangeClient implements HttpClient {
+  _RangeClient(this.respond);
+
+  final (int, String) Function(Uri) respond;
+
+  @override
+  Duration? connectionTimeout;
+
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async {
+    final (status, body) = respond(url);
+    return _RangeRequest(_RangeResponse(status, utf8.encode(body)));
+  }
+
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _RangeRequest implements HttpClientRequest {
+  _RangeRequest(this.response);
+
+  final HttpClientResponse response;
+
+  @override
+  bool followRedirects = true;
+
+  @override
+  Future<HttpClientResponse> close() async => response;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _RangeResponse extends Stream<List<int>>
+    implements HttpClientResponse {
+  _RangeResponse(this.statusCode, this.bytes);
+
+  final List<int> bytes;
+
+  @override
+  final int statusCode;
+
+  @override
+  int get contentLength => bytes.length;
+
+  @override
+  StreamSubscription<List<int>> listen(
+    void Function(List<int>)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) => Stream.value(bytes).listen(
+    onData,
+    onError: onError,
+    onDone: onDone,
+    cancelOnError: cancelOnError,
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

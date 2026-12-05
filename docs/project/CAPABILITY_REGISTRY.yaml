@@ -2823,6 +2823,12 @@ capabilities:
       policies and replay the pinned directory selection while preserving source and applicability gaps.
     specification_section: 68
     status: verified
+  - id: C38.45
+    requirement: Explicitly acquire missing bounded range guidance through the existing
+      official capture flow, preserving read-only preview and offline refusal, existing files,
+      protected destinations, independent partial results and stable retries.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2860,6 +2866,7 @@ capabilities:
   - upgrade fetch-archive
   - upgrade fetch-dart-archive
   - upgrade fetch-guidance
+  - upgrade fetch-guidance-range
   - upgrade package-locks
   - upgrade flutter --release-archive
   - upgrade flutter --package-intervals
@@ -2877,7 +2884,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009e65
+    source_revision: T-009e66
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2953,6 +2960,7 @@ capabilities:
     - T-009e63/Combined release and project evidence gate
     - T-009e64/Inventory-derived SDK guidance directory replay
     - T-009e65/Range-selected reviewed Flutter sources
+    - T-009e66/Bounded range guidance acquisition
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2968,7 +2976,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Add explicit bounded acquisition of missing directory captures under T-009e66.
+  next_action: Verify Linux desktop project declarations with exact captured target policy under T-009e67.
 - id: C39
   name: Code Modernization
   specification_refs:

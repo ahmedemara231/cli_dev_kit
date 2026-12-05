@@ -170,6 +170,9 @@ Commands
                flutter-migration,
                flutter-guide:ID, flutter-supplement, flutter-breaking-index
                (use a snapshot date as VERSION for flutter-breaking-index)
+  upgrade fetch-guidance-range FILE --from VERSION --to VERSION --guidance-directory DIR
+      [--arch ARCH] [--platform HOST] [--dart-archive FILE] [--guidance FILE ...] [--dry-run]
+                                            Capture missing expected SDK guidance
   upgrade releases FILE --from VERSION --to VERSION [--arch ARCH] [--platform HOST]
       [--dart-archive FILE] [--guidance FILE ...] [--guidance-directory DIR]
                                             Inspect a local Flutter release archive
@@ -459,6 +462,7 @@ final class DevKitCli {
                   'fetch-archive',
                   'fetch-dart-archive',
                   'fetch-guidance',
+                  'fetch-guidance-range',
                 }.contains(command.elementAtOrNull(1)) ||
             verb == 'profile' &&
                 const {
@@ -3230,9 +3234,12 @@ final class DevKitCli {
             )
           : _Result.ok(data);
     }
-    if (arguments.firstOrNull == 'releases') {
-      const syntax =
-          'upgrade releases FILE --from VERSION --to VERSION [--arch ARCH] [--platform HOST] [--dart-archive FILE] [--guidance FILE ...] [--guidance-directory DIR]';
+    final acquireRange = arguments.firstOrNull == 'fetch-guidance-range';
+    if (arguments.firstOrNull == 'releases' || acquireRange) {
+      final syntax =
+          'upgrade ${arguments.first} FILE --from VERSION --to VERSION '
+          '[--arch ARCH] [--platform HOST] [--dart-archive FILE] [--guidance FILE ...] '
+          '${acquireRange ? '--guidance-directory DIR [--dry-run]' : '[--guidance-directory DIR]'}';
       final local =
           (ArgParser()
                 ..addOption('from')
@@ -3257,6 +3264,11 @@ final class DevKitCli {
       if (from == null || to == null) {
         throw const FormatException('Provide --from and --to stable versions.');
       }
+      final directory = local.option('guidance-directory');
+      if (acquireRange && directory == null) {
+        throw const FormatException('Select a --guidance-directory.');
+      }
+      final guidance = local.multiOption('guidance');
       final data = FlutterReleaseCatalog(project).inspect(
         local.rest.single,
         from: from,
@@ -3264,9 +3276,18 @@ final class DevKitCli {
         architecture: local.option('arch')!,
         platform: local.option('platform')!,
         dartArchive: local.option('dart-archive'),
-        guidance: local.multiOption('guidance'),
-        guidanceDirectory: local.option('guidance-directory'),
+        guidance: guidance,
+        guidanceDirectory: directory,
       );
+      if (acquireRange) {
+        return _captureSdkGuidanceRange(
+          project,
+          data,
+          explicitCount: guidance.length,
+          offline: offline,
+          dryRun: dryRun,
+        );
+      }
       if (data['status'] == 'partial') {
         return _Result.error(
           4,
@@ -3416,6 +3437,111 @@ final class DevKitCli {
         );
       },
     );
+  }
+
+  Future<_Result> _captureSdkGuidanceRange(
+    Project project,
+    Map<String, Object?> archive, {
+    required int explicitCount,
+    required bool offline,
+    required bool dryRun,
+  }) async {
+    final selection = archive['guidance_selection'] as Map<String, Object?>;
+    final sources = selection['sources'] as List<Map<String, Object?>>;
+    final directoryCount = sources
+        .where(
+          (source) => const {'loaded', 'missing'}.contains(source['status']),
+        )
+        .length;
+    if (directoryCount + explicitCount > 64) {
+      throw const FormatException('Select up to 64 SDK guidance captures.');
+    }
+
+    final files = <String>[];
+    final results = <Map<String, Object?>>[];
+    for (final source in sources) {
+      if (source['status'] != 'missing') {
+        results.add(source);
+        continue;
+      }
+      final path = source['path'] as String;
+      final sdk = source['sdk'] as String;
+      final version = source['version'] as String;
+      try {
+        final capture = await _captureUpgradeEvidence(
+          project,
+          path,
+          sourceName: 'SDK release guidance',
+          evidence: const {},
+          offline: offline,
+          dryRun: dryRun,
+          acquire: () => SdkGuidanceCapture.capture(sdk, version),
+        );
+        if (capture.code == 0) {
+          files.add(path);
+          final hashes = capture.data['sha256'] as Map?;
+          results.add({
+            ...source,
+            'status': dryRun ? 'planned' : 'captured',
+            if (hashes?[path] case final String digest) 'sha256': digest,
+            if (capture.data['retrieved_at'] case final String date)
+              'retrieved_at': date,
+          });
+        } else {
+          results.add({
+            ...source,
+            'status': offline ? 'offline' : 'acquisition_unavailable',
+            if (capture.message case final String reason) 'reason': reason,
+          });
+        }
+      } on WriteFailure catch (error) {
+        results.add({
+          ...source,
+          'status': error.created.isEmpty
+              ? 'destination_unavailable'
+              : 'write_incomplete',
+          if (error.created.isNotEmpty) 'incomplete_files': error.created,
+        });
+      } on FormatException {
+        results.add({...source, 'status': 'destination_unavailable'});
+      } on FileSystemException {
+        results.add({...source, 'status': 'destination_unavailable'});
+      }
+    }
+    final data = {
+      'archive_status': archive['status'],
+      'archive_source': archive['source'],
+      'from': archive['from'],
+      'to': archive['to'],
+      'guidance_directory': selection['path'],
+      'dry_run': dryRun,
+      'files': files,
+      'sources': results,
+    };
+    if (results.any((source) => source['status'] == 'offline')) {
+      return _Result.error(
+        5,
+        'unavailable',
+        'Missing SDK guidance acquisition requires network access.',
+        data,
+      );
+    }
+    if (results.any(
+      (source) => !const {
+        'loaded',
+        'explicit',
+        'planned',
+        'captured',
+      }.contains(source['status']),
+    )) {
+      return _Result.error(
+        4,
+        'partial',
+        'Some SDK guidance needs review.',
+        data,
+      );
+    }
+    return _Result.ok(data);
   }
 
   Future<_Result> _captureUpgradeEvidence(
