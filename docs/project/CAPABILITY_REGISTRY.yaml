@@ -2817,6 +2817,12 @@ capabilities:
       Preserve explicit selection, missing and conflicting evidence, and read-only operation.
     specification_section: 68
     status: verified
+  - id: C38.44
+    requirement: Derive applicable reviewed supplemental Flutter notes, migration sources and native
+      policies for the selected release range. Verify exact archive revision matching for native
+      policies and replay the pinned directory selection while preserving source and applicability gaps.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2871,7 +2877,7 @@ capabilities:
   - packages/flutter_devkit/test/maintenance_test.dart
   verification:
     status: partial
-    source_revision: T-009e64
+    source_revision: T-009e65
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2946,6 +2952,7 @@ capabilities:
     - T-009e62/Baseline and candidate lockfile SDK constraint evidence
     - T-009e63/Combined release and project evidence gate
     - T-009e64/Inventory-derived SDK guidance directory replay
+    - T-009e65/Range-selected reviewed Flutter sources
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -2961,7 +2968,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Derive known revision-pinned supplemental, migration and platform guidance in the directory selection under T-009e65.
+  next_action: Add explicit bounded acquisition of missing directory captures under T-009e66.
 - id: C39
   name: Code Modernization
   specification_refs:

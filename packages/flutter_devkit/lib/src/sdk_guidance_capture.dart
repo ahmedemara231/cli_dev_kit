@@ -385,7 +385,7 @@ typedef _PinnedGuidance = ({
 
 _PinnedGuidance? _pinnedGuidance(String sdk, String version) {
   if (sdk == 'flutter-supplement') {
-    if (version != '3.47.8') {
+    if (version != flutter347HotfixVersion) {
       throw const FormatException(
         'No reviewed supplemental changelog is available for that Flutter release.',
       );

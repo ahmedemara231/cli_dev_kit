@@ -153,7 +153,7 @@ final class FlutterReleaseCatalog {
         : SdkGuidanceDirectory.load(
             _project,
             guidanceDirectory,
-            expected: primarySdkGuidanceSources(guidanceInputs, dartInventory),
+            expected: sdkGuidanceSources(guidanceInputs, dartInventory),
             explicit: explicit,
           );
     return {

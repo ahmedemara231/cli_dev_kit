@@ -21,8 +21,13 @@ typedef FlutterGuidanceInput = ({
   Set<String> revisions,
 });
 
-/// Selects primary publisher sources identified by the exact release inventories.
-Iterable<({String sdk, String version})> primarySdkGuidanceSources(
+const _breakingIndexKey = (
+  'flutter-breaking-index',
+  FlutterMigrationGuidance.indexSnapshot,
+);
+
+/// Selects primary inventory sources and applicable reviewed Flutter sources.
+Iterable<({String sdk, String version})> sdkGuidanceSources(
   List<FlutterGuidanceInput> releases,
   DartReleaseInventory? inventory,
 ) sync* {
@@ -39,6 +44,36 @@ Iterable<({String sdk, String version})> primarySdkGuidanceSources(
   }.map(Version.parse).toList()..sort();
   for (final version in versions) {
     yield (sdk: 'dart', version: version.toString());
+  }
+  for (final release in releases) {
+    final version = release.version;
+    if (version == flutter347HotfixVersion) {
+      yield (sdk: 'flutter-supplement', version: version);
+    }
+    if (FlutterMigrationGuidance.forSource('flutter-migration', version) !=
+        null) {
+      yield (sdk: 'flutter-migration', version: version);
+    }
+    for (final slug in FlutterMigrationGuidance.guideSlugs(version)) {
+      yield (sdk: 'flutter-guide:$slug', version: version);
+    }
+    if (release.revisions.length == 1) {
+      for (final MapEntry(:key, :value) in _nativeToolchainRevisions(
+        version,
+      ).entries) {
+        if (value == release.revisions.single) {
+          yield (sdk: key, version: version);
+        }
+      }
+    }
+  }
+  final index = FlutterMigrationGuidance.forSource(
+    _breakingIndexKey.$1,
+    _breakingIndexKey.$2,
+  )!;
+  final series = index.report()['series'] as Map;
+  if (releases.any((release) => series.containsKey(_flutterSeries(release)))) {
+    yield (sdk: _breakingIndexKey.$1, version: _breakingIndexKey.$2);
   }
 }
 
@@ -101,12 +136,13 @@ Map<String, Object?> sdkReleaseGuidance(
     );
     final capture = sources.remove(('flutter', release.version));
     final supplement = sources.remove(('flutter-supplement', release.version));
+    final nativeRevisions = _nativeToolchainRevisions(release.version);
     android.add(
       _nativeToolchainRelease(
         release,
         sources,
         'flutter-android',
-        AndroidReleaseGuidance.forVersion(release.version)?.revision,
+        nativeRevisions['flutter-android'],
       ),
     );
     xcode.add(
@@ -114,7 +150,7 @@ Map<String, Object?> sdkReleaseGuidance(
         release,
         sources,
         'flutter-xcode',
-        XcodeReleaseGuidance.forVersion(release.version)?.revision,
+        nativeRevisions['flutter-xcode'],
       ),
     );
     cocoaPods.add(
@@ -122,7 +158,7 @@ Map<String, Object?> sdkReleaseGuidance(
         release,
         sources,
         'flutter-cocoapods',
-        CocoaPodsReleaseGuidance.forVersion(release.version)?.revision,
+        nativeRevisions['flutter-cocoapods'],
       ),
     );
     visualStudio.add(
@@ -130,7 +166,7 @@ Map<String, Object?> sdkReleaseGuidance(
         release,
         sources,
         'flutter-visual-studio',
-        VisualStudioReleaseGuidance.forVersion(release.version)?.revision,
+        nativeRevisions['flutter-visual-studio'],
       ),
     );
     linuxDesktop.add(
@@ -138,7 +174,7 @@ Map<String, Object?> sdkReleaseGuidance(
         release,
         sources,
         'flutter-linux-desktop',
-        LinuxDesktopReleaseGuidance.forVersion(release.version)?.revision,
+        nativeRevisions['flutter-linux-desktop'],
       ),
     );
     flutter.add({
@@ -380,6 +416,16 @@ Map<String, Object?> sdkReleaseGuidance(
   };
 }
 
+Map<String, String?> _nativeToolchainRevisions(String version) => {
+  'flutter-android': AndroidReleaseGuidance.forVersion(version)?.revision,
+  'flutter-xcode': XcodeReleaseGuidance.forVersion(version)?.revision,
+  'flutter-cocoapods': CocoaPodsReleaseGuidance.forVersion(version)?.revision,
+  'flutter-visual-studio': VisualStudioReleaseGuidance.forVersion(version)
+      ?.revision,
+  'flutter-linux-desktop': LinuxDesktopReleaseGuidance.forVersion(version)
+      ?.revision,
+};
+
 Map<String, Object?> _nativeToolchainRelease(
   FlutterGuidanceInput release,
   Map<(String, String), SdkGuidanceCapture> sources,
@@ -406,17 +452,13 @@ Map<String, Object?> _flutterMigrationRange(
   List<FlutterGuidanceInput> releases,
   Map<(String, String), SdkGuidanceCapture> sources,
 ) {
-  const indexKey = (
-    'flutter-breaking-index',
-    FlutterMigrationGuidance.indexSnapshot,
-  );
-  final index = sources[indexKey];
+  final index = sources[_breakingIndexKey];
   final indexedSeries = index?.report['series'] as Map?;
   final rows = <Map<String, Object?>>[];
   final matchedSeries = <String>{};
   var linkedSources = false;
   for (final release in releases) {
-    final series = release.version.split('.').take(2).join('.');
+    final series = _flutterSeries(release);
     final inIndex = indexedSeries?.containsKey(series) == true;
     if (inIndex) matchedSeries.add(series);
     final announcement = sources.remove(('flutter-migration', release.version));
@@ -462,7 +504,7 @@ Map<String, Object?> _flutterMigrationRange(
       if (guideRows.isNotEmpty) 'linked_guides': guideRows,
     });
   }
-  if (matchedSeries.isNotEmpty) sources.remove(indexKey);
+  if (matchedSeries.isNotEmpty) sources.remove(_breakingIndexKey);
   return {
     'status': matchedSeries.isEmpty && !linkedSources
         ? 'unavailable'
@@ -475,6 +517,9 @@ Map<String, Object?> _flutterMigrationRange(
     ],
   };
 }
+
+String _flutterSeries(FlutterGuidanceInput release) =>
+    release.version.split('.').take(2).join('.');
 
 Map<String, Object?> _sourceReview(
   SdkGuidanceCapture? source,

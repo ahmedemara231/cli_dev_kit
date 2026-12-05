@@ -229,3 +229,4 @@
 | T-009e62 | Assess the baseline and candidate lockfile SDK requirements independently from package metadata and SDK origin. |
 | T-009e63 | Refresh the combined offline release intelligence gate with actual Flutter locks and exact target platform evidence. |
 | T-009e64 | Derive primary SDK capture filenames from the selected inventories and replay an explicit local guidance directory. |
+| T-009e65 | Select applicable pinned Flutter supplemental, migration and native sources through the same bounded directory. |

@@ -239,24 +239,33 @@ void main() {
           .writeAsStringSync(contents);
     }
 
-    void writeArchive(List<String> versions) => write(
+    void writeArchive(
+      List<String> versions, {
+      Map<String, List<String>> revisions = const {},
+      Map<String, String> bundledDart = const {},
+    }) => write(
       'archive.json',
       jsonEncode({
         'base_url':
             'https://storage.googleapis.com/flutter_infra_release/releases',
-        'current_release': {'stable': 'a' * 40},
+        'current_release': {
+          'stable': revisions[versions.first]?.first ?? 'a' * 40,
+        },
         'releases': [
           for (final version in versions)
-            {
-              'hash': 'a' * 40,
-              'channel': 'stable',
-              'version': version,
-              'dart_sdk_arch': 'x64',
-              'dart_sdk_version': version == target ? '3.12.2' : '3.12.0',
-              'release_date': retrieval,
-              'archive': 'stable/linux/flutter_linux_$version-stable.tar.xz',
-              'sha256': 'b' * 64,
-            },
+            for (final revision in revisions[version] ?? ['a' * 40])
+              {
+                'hash': revision,
+                'channel': 'stable',
+                'version': version,
+                'dart_sdk_arch': 'x64',
+                'dart_sdk_version':
+                    bundledDart[version] ??
+                    (version == target ? '3.12.2' : '3.12.0'),
+                'release_date': retrieval,
+                'archive': 'stable/linux/flutter_linux_$version-stable.tar.xz',
+                'sha256': 'b' * 64,
+              },
         ],
       }),
     );
@@ -306,7 +315,7 @@ void main() {
     Map<String, String> source(String sdk, String version, String status) => {
       'sdk': sdk,
       'version': version,
-      'path': 'guidance/$sdk-$version.json',
+      'path': 'guidance/${sdk.replaceFirst(':', '-')}-$version.json',
       if (status != 'unsupported_version')
         'official_url': SdkGuidanceCapture.initialSource(
           sdk,
@@ -500,6 +509,171 @@ void main() {
       skip: Platform.isWindows
           ? 'Creating symlinks may require elevation.'
           : false,
+    );
+
+    const reviewed = '3.50.0';
+    const reviewedRevision = 'ab2912035e160d9cad6306df307576da6128ebdb';
+    const nativeRanges = {
+      'flutter-android': 'android_toolchain_range',
+      'flutter-xcode': 'xcode_toolchain_range',
+      'flutter-cocoapods': 'cocoapods_toolchain_range',
+      'flutter-visual-studio': 'visual_studio_toolchain_range',
+      'flutter-linux-desktop': 'linux_desktop_toolchain_range',
+    };
+
+    test('selects the exact cataloged Flutter policies and guides', () async {
+      const guideIds = [
+        'material-ui-and-cupertino-ui',
+        'restrict-android-engine-flags-release-mode',
+        'soft-hyphen-rendering',
+        'stricter-android-entrypoint-intent-verification',
+        'viewport-fit-cover-safe-area',
+        'widgetspan-rtl-bidi-order',
+      ];
+      const indexDate = '2026-11-30';
+      const dartVersion = '3.14.0';
+      writeArchive(
+        [reviewed],
+        revisions: {
+          reviewed: [reviewedRevision],
+        },
+        bundledDart: {reviewed: dartVersion},
+      );
+      write('guidance/flutter-android-$reviewed.json', 'invalid policy');
+      write(
+        'guidance/flutter-guide-${guideIds.first}-$reviewed.json',
+        'invalid guide',
+      );
+      write('guidance/flutter-breaking-index-$indexDate.json', 'invalid index');
+      final result = await _offlineCall(fixture, [
+        ...releases,
+        '--from',
+        reviewed,
+        '--to',
+        reviewed,
+        ...directory,
+      ], 0);
+      final selection = result['guidance_selection'] as Map;
+      final sources = (selection['sources'] as List).cast<Map>();
+      expect(selection['status'], 'partial');
+      expect(sources.take(2), [
+        source('flutter', reviewed, 'missing'),
+        source('dart', dartVersion, 'missing'),
+      ]);
+      expect(
+        sources.skip(2),
+        unorderedEquals([
+          for (final kind in nativeRanges.keys)
+            source(
+              kind,
+              reviewed,
+              kind == 'flutter-android' ? 'invalid' : 'missing',
+            ),
+          source('flutter-migration', reviewed, 'missing'),
+          for (final id in guideIds)
+            source(
+              'flutter-guide:$id',
+              reviewed,
+              id == guideIds.first ? 'invalid' : 'missing',
+            ),
+          source('flutter-breaking-index', indexDate, 'invalid'),
+        ]),
+      );
+      expect(sources.last['sdk'], 'flutter-breaking-index');
+
+      final guidance = result['release_guidance'] as Map;
+      for (final range in nativeRanges.values) {
+        expect((guidance[range] as Map)['releases'], [
+          {
+            'flutter_version': reviewed,
+            'role': 'baseline_and_target',
+            'status': 'not_captured',
+          },
+        ]);
+      }
+      final migration =
+          (guidance['flutter_migration_range'] as Map)['releases'] as List;
+      final migrationRow = migration.single as Map;
+      expect(migrationRow['migration_source_status'], 'not_selected');
+      expect(migrationRow['linked_guides_status'], 'incomplete');
+      expect(migrationRow['linked_guides'], [
+        for (final id in guideIds) {'id': id, 'status': 'not_captured'},
+      ]);
+    });
+
+    test(
+      'keeps an exact supplemental source distinct from primary notes',
+      () async {
+        const hotfix = '3.47.8';
+        const hotfixRevision = '737ba8f885dc774b53b442759999a312c9461e4e';
+        writeArchive(
+          [hotfix],
+          revisions: {
+            hotfix: [hotfixRevision],
+          },
+          bundledDart: {hotfix: '3.13.7'},
+        );
+        writeGuidance('guidance/flutter-$hotfix.json', 'flutter', hotfix);
+        write('guidance/flutter-supplement-$hotfix.json', 'invalid supplement');
+        final result = await _offlineCall(fixture, [
+          ...releases,
+          '--from',
+          hotfix,
+          '--to',
+          hotfix,
+          ...directory,
+        ], 0);
+        final selection = result['guidance_selection'] as Map;
+        final sources = (selection['sources'] as List).cast<Map>();
+        expect(
+          sources,
+          containsAll([
+            source('flutter', hotfix, 'loaded'),
+            source('flutter-supplement', hotfix, 'invalid'),
+            source('flutter-breaking-index', '2026-11-30', 'missing'),
+          ]),
+        );
+        expect(
+          sources.map((row) => row['sdk']),
+          isNot(contains('flutter-migration')),
+        );
+      },
+    );
+
+    test(
+      'skips native captures for mismatched or unresolved revisions',
+      () async {
+        write('guidance/flutter-android-$reviewed.json', 'unselected policy');
+        for (final (revisions, exitCode, expectedStatus) in [
+          (['c' * 40], 0, 'archive_revision_mismatch'),
+          ([reviewedRevision, 'c' * 40], 4, 'archive_revision_unresolved'),
+        ]) {
+          writeArchive(
+            [reviewed],
+            revisions: {reviewed: revisions},
+            bundledDart: {reviewed: '3.14.0'},
+          );
+          final result = await _offlineCall(fixture, [
+            ...releases,
+            '--from',
+            reviewed,
+            '--to',
+            reviewed,
+            ...directory,
+          ], exitCode);
+          final selection = result['guidance_selection'] as Map;
+          final sources = (selection['sources'] as List).cast<Map>();
+          expect(
+            sources.where((row) => nativeRanges.containsKey(row['sdk'])),
+            isEmpty,
+          );
+          final guidance = result['release_guidance'] as Map;
+          for (final range in nativeRanges.values) {
+            final rows = (guidance[range] as Map)['releases'] as List;
+            expect(rows.single, containsPair('status', expectedStatus));
+          }
+        }
+      },
     );
 
     test(

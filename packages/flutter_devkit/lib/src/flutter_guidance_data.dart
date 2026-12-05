@@ -11,6 +11,7 @@ const _patch3477 = SdkGuidanceSource(
 );
 
 /// Pinned 3.47.9 changelog that also documents earlier 3.47 hotfixes.
+const flutter347HotfixVersion = '3.47.8';
 const flutter347HotfixRevision = 'c197ca5199e9ee5661e865596c9c07294dfab51c';
 
 const flutter347HotfixChangelog = SdkGuidanceSource(

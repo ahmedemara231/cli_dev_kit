@@ -8,6 +8,21 @@ import 'semantic_version.dart';
 /// Selects only the exact SDK captures named by a requested release range.
 abstract final class SdkGuidanceDirectory {
   static const _limit = 64;
+  static const _breakingIndex = 'flutter-breaking-index';
+  static const _sourceKinds = {
+    'flutter',
+    'dart',
+    'flutter-supplement',
+    _breakingIndex,
+    'flutter-migration',
+    'flutter-android',
+    'flutter-xcode',
+    'flutter-cocoapods',
+    'flutter-visual-studio',
+    'flutter-linux-desktop',
+  };
+  static final _guideKind = RegExp(r'^flutter-guide:[a-z0-9]+(?:-[a-z0-9]+)*$');
+  static final _snapshotDate = RegExp(r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
   static const _invalidDirectory = FormatException(
     'Expected a safe project-local SDK guidance directory.',
   );
@@ -38,16 +53,20 @@ abstract final class SdkGuidanceDirectory {
     };
     final sources = <Map<String, Object?>>[];
     for (final (:sdk, :version) in requested) {
-      if (!const {'flutter', 'dart'}.contains(sdk)) {
-        throw const FormatException('Expected a Flutter or Dart SDK identity.');
+      if ((!_sourceKinds.contains(sdk) && _guideKind.stringMatch(sdk) != sdk) ||
+          containsRecognizedCredential(sdk)) {
+        throw const FormatException(
+          'Expected a supported SDK guidance source.',
+        );
       }
       if (version.length > 64 ||
-          !isExactSemanticVersion(version) ||
+          !_isVersionForSource(sdk, version) ||
           containsRecognizedCredential(version)) {
         sources.add({'sdk': sdk, 'status': 'unsupported_version'});
         continue;
       }
-      final path = '$directory/$sdk-$version.json';
+      final filenameKind = sdk.replaceFirst(':', '-');
+      final path = '$directory/$filenameKind-$version.json';
       final url = _initialSource(sdk, version);
       final String status;
       if (url == null) {
@@ -86,6 +105,11 @@ abstract final class SdkGuidanceDirectory {
       },
     );
   }
+
+  static bool _isVersionForSource(String sdk, String version) =>
+      sdk == _breakingIndex
+      ? _snapshotDate.stringMatch(version) == version
+      : isExactSemanticVersion(version);
 
   static void _validateDirectory(Project project, String directory) {
     try {
