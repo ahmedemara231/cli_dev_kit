@@ -184,6 +184,8 @@ The selected package target exposes separate captured Dart and Flutter declarati
 
 Observed lockfile SDK declarations describe the effective intersection of the locked packages' constraints. Replay compares the recorded ranges with the selected versions and retains the original bounds. Modern `sdks.dart` takes precedence over the historical Dart `sdk` field. The lockfile digest links the result to the observed bytes. Origin of SDK-sourced packages remains independently unverified. [Pinned Pub lockfile implementation](https://github.com/dart-lang/pub/blob/eca8f8ada939be70f0be3189db31e421dd0be7fd/lib/src/lock_file.dart#L113-L145)
 
+The local SDK guidance directory opens only the canonical filenames derived from exact selected releases and inventory-backed Dart endpoints. Each recognized input retains the same verified capture parser as explicit selection. Explicit captures take priority, and malformed files and identity mismatches remain visible in the selection report. Publisher coverage and archive availability are evaluated separately.
+
 Unclassified SDK note coordinates derive from the same scan as the existing counts and carry the selected exact source digest. Supplemental coordinates attach to the supplemental source and preserve the original missing section. The scanner retains 32 contiguous ranges and counts omitted lines.
 
 Reviewed patch line coverage reuses the stable Flutter and Dart findings and matches an immutable source digest, exact heading and observed line coordinates before attaching each classification. A separately recorded structural line may count toward coverage. Publisher classifications, primary source gaps and scoped reviewed coverage remain distinct.

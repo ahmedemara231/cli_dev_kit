@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'dart_release_inventory.dart';
 import 'project.dart';
 import 'sdk_guidance_capture.dart';
+import 'sdk_guidance_directory.dart';
 import 'sdk_release_guidance.dart';
 
 /// Examines an existing project-local copy of an official Flutter archive index.
@@ -63,6 +64,7 @@ final class FlutterReleaseCatalog {
     String platform = 'linux',
     String? dartArchive,
     List<String> guidance = const [],
+    String? guidanceDirectory,
   }) {
     if (guidance.length > 64) {
       throw const FormatException('Select up to 64 SDK guidance captures.');
@@ -140,6 +142,20 @@ final class FlutterReleaseCatalog {
       releases.addAll(distinct.map((row) => row.report(role, _baseUrl)));
     }
 
+    final dartInventory = dartArchive == null
+        ? null
+        : DartReleaseInventory.load(_project, dartArchive);
+    final explicit = [
+      for (final path in guidance) SdkGuidanceCapture.load(_project, path),
+    ];
+    final selected = guidanceDirectory == null
+        ? null
+        : SdkGuidanceDirectory.load(
+            _project,
+            guidanceDirectory,
+            expected: primarySdkGuidanceSources(guidanceInputs, dartInventory),
+            explicit: explicit,
+          );
     return {
       'status': gaps.isEmpty && unspecified.isEmpty && ambiguous.isEmpty
           ? 'available'
@@ -166,14 +182,11 @@ final class FlutterReleaseCatalog {
       'release_notes': _guidanceReferences(
         entries.map((records) => records.first.version!),
       ),
+      if (selected != null) 'guidance_selection': selected.report,
       'release_guidance': sdkReleaseGuidance(
         guidanceInputs,
-        dartInventory: dartArchive == null
-            ? null
-            : DartReleaseInventory.load(_project, dartArchive),
-        captures: [
-          for (final path in guidance) SdkGuidanceCapture.load(_project, path),
-        ],
+        dartInventory: dartInventory,
+        captures: selected?.captures ?? explicit,
       ),
       'project_compatibility': {
         'status': 'unknown',

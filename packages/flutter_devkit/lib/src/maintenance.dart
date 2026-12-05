@@ -350,6 +350,7 @@ final class MaintenanceService {
     String releasePlatform = 'linux',
     String? dartArchive,
     List<String> sdkGuidance = const [],
+    String? sdkGuidanceDirectory,
     ({String listing, String from, String to, List<String> guidance})?
     packageRange,
     String? packageIntervals,
@@ -370,7 +371,8 @@ final class MaintenanceService {
             releaseArchitecture != 'x64' ||
             releasePlatform != 'linux' ||
             dartArchive != null ||
-            sdkGuidance.isNotEmpty)) {
+            sdkGuidance.isNotEmpty ||
+            sdkGuidanceDirectory != null)) {
       throw const FormatException(
         'Archive baseline, architecture and platform require a release archive.',
       );
@@ -433,6 +435,7 @@ final class MaintenanceService {
             releasePlatform: releasePlatform,
             dartArchive: dartArchive,
             sdkGuidance: sdkGuidance,
+            sdkGuidanceDirectory: sdkGuidanceDirectory,
             cachedVersion: sdk['flutter_version'] as String?,
           );
     final targetSdk = target == null
@@ -786,6 +789,7 @@ final class MaintenanceService {
     required String releasePlatform,
     required String? dartArchive,
     required List<String> sdkGuidance,
+    required String? sdkGuidanceDirectory,
     required String? cachedVersion,
   }) {
     final baseline = releaseBaseline ?? cachedVersion;
@@ -809,6 +813,7 @@ final class MaintenanceService {
       platform: releasePlatform,
       dartArchive: dartArchive,
       guidance: sdkGuidance,
+      guidanceDirectory: sdkGuidanceDirectory,
     );
     return {
       ...evidence,

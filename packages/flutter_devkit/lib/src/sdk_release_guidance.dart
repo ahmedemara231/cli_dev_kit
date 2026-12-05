@@ -21,6 +21,27 @@ typedef FlutterGuidanceInput = ({
   Set<String> revisions,
 });
 
+/// Selects primary publisher sources identified by the exact release inventories.
+Iterable<({String sdk, String version})> primarySdkGuidanceSources(
+  List<FlutterGuidanceInput> releases,
+  DartReleaseInventory? inventory,
+) sync* {
+  for (final release in releases) {
+    yield (sdk: 'flutter', version: release.version);
+  }
+  final (:bundled, :indexed, from: _, to: _) = _dartGuidanceRange(
+    releases,
+    inventory,
+  );
+  final versions = {
+    ...bundled.where((version) => parseStableDartVersion(version) != null),
+    ...indexed,
+  }.map(Version.parse).toList()..sort();
+  for (final version in versions) {
+    yield (sdk: 'dart', version: version.toString());
+  }
+}
+
 Map<String, Object?> sdkReleaseGuidance(
   List<FlutterGuidanceInput> releases, {
   DartReleaseInventory? dartInventory,
@@ -150,15 +171,11 @@ Map<String, Object?> sdkReleaseGuidance(
     });
   }
 
-  final from = _exactDartEndpoint(releases.first.bundledDart);
-  final to = _exactDartEndpoint(releases.last.bundledDart);
+  final (:from, :to, :bundled, indexed: indexedVersions) = _dartGuidanceRange(
+    releases,
+    dartInventory,
+  );
   final hasRange = from != null && to != null && from <= to;
-  final bundled = releases.expand((row) => row.bundledDart.nonNulls).toSet();
-  final indexedVersions = <String>{
-    if (dartInventory != null && hasRange)
-      for (final version in dartInventory.versions)
-        if (version >= from && version <= to) version.toString(),
-  };
   final endpointGaps = <String>[
     if (dartInventory != null && hasRange)
       for (final endpoint in {from.toString(), to.toString()})
@@ -617,6 +634,25 @@ List<String> _versionsWithReview(
   for (final row in rows)
     if (matches((row['source_review'] as Map)[key])) row['version'] as String,
 ];
+
+({Version? from, Version? to, Set<String> bundled, Set<String> indexed})
+_dartGuidanceRange(
+  List<FlutterGuidanceInput> releases,
+  DartReleaseInventory? inventory,
+) {
+  final from = _exactDartEndpoint(releases.first.bundledDart);
+  final to = _exactDartEndpoint(releases.last.bundledDart);
+  return (
+    from: from,
+    to: to,
+    bundled: releases.expand((row) => row.bundledDart.nonNulls).toSet(),
+    indexed: {
+      if (inventory != null && from != null && to != null && from <= to)
+        for (final version in inventory.versions)
+          if (version >= from && version <= to) version.toString(),
+    },
+  );
+}
 
 Version? _exactDartEndpoint(Set<String?> versions) {
   if (versions.length != 1) return null;

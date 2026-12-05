@@ -189,6 +189,8 @@ Selected Flutter plan intervals also report `lockfile_sdk_constraints` once for 
 
 Exact SDK source reviews in `upgrade releases` and `upgrade flutter` include the selected source URL, digest, version heading line and up to 32 contiguous ranges of unclassified material. An omitted-line count describes coordinates beyond the cap.
 
+Add `--guidance-directory DIR` to either command with a local Flutter release archive. Populate the project-relative directory with `flutter-VERSION.json` and `dart-VERSION.json` files from `upgrade fetch-guidance`. Selection uses the exact Flutter archive range and bundled Dart versions. With `--dart-archive FILE`, it also selects inventory-only Dart versions between known endpoints. Each report gives the expected filename, source URL and result. Explicit `--guidance` files take precedence. Directory selection has a 64-source bound and considers only expected primary files. The original archive and guidance coverage statuses remain independent.
+
 Reviewed Flutter and Dart patch rows add `patch_line_review` with the source digest, matching finding IDs, categories, line references and remaining material. Publisher classifications and the original source status remain visible.
 
 The Dart 3.14.0 and Flutter 3.50.0 rows include a `minor_line_review`. If a reviewed classification agrees with a publisher label, the report records that publisher line and leaves it outside the count of newly covered unclassified lines.

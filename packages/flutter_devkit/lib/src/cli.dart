@@ -153,7 +153,7 @@ Commands
   mcp serve                                 Start a scoped read-only MCP stdio server
   upgrade flutter [--mode MODE] [--to VERSION]
       [--release-archive FILE [--from VERSION] [--arch ARCH] [--archive-platform HOST]
-       [--dart-archive FILE] [--guidance FILE ...]]
+       [--dart-archive FILE] [--guidance FILE ...] [--guidance-directory DIR]]
       [--package-listing FILE --package-from VERSION --package-to VERSION
        [--package-guidance FILE ...] | --package-intervals FILE]
       [--candidate-lockfile FILE]
@@ -171,7 +171,7 @@ Commands
                flutter-guide:ID, flutter-supplement, flutter-breaking-index
                (use a snapshot date as VERSION for flutter-breaking-index)
   upgrade releases FILE --from VERSION --to VERSION [--arch ARCH] [--platform HOST]
-      [--dart-archive FILE] [--guidance FILE ...]
+      [--dart-archive FILE] [--guidance FILE ...] [--guidance-directory DIR]
                                             Inspect a local Flutter release archive
   upgrade package-releases FILE --from VERSION --to VERSION [--guidance FILE ...]
                                             Inspect a captured pub.dev package interval
@@ -3232,13 +3232,14 @@ final class DevKitCli {
     }
     if (arguments.firstOrNull == 'releases') {
       const syntax =
-          'upgrade releases FILE --from VERSION --to VERSION [--arch ARCH] [--platform HOST] [--dart-archive FILE] [--guidance FILE ...]';
+          'upgrade releases FILE --from VERSION --to VERSION [--arch ARCH] [--platform HOST] [--dart-archive FILE] [--guidance FILE ...] [--guidance-directory DIR]';
       final local =
           (ArgParser()
                 ..addOption('from')
                 ..addOption('to')
                 ..addOption('dart-archive')
                 ..addMultiOption('guidance', splitCommas: false)
+                ..addOption('guidance-directory')
                 ..addOption(
                   'platform',
                   allowed: FlutterReleaseCatalog.supportedPlatforms,
@@ -3264,6 +3265,7 @@ final class DevKitCli {
         platform: local.option('platform')!,
         dartArchive: local.option('dart-archive'),
         guidance: local.multiOption('guidance'),
+        guidanceDirectory: local.option('guidance-directory'),
       );
       if (data['status'] == 'partial') {
         return _Result.error(
@@ -3277,7 +3279,7 @@ final class DevKitCli {
     }
     const syntax =
         'upgrade flutter [--mode safe|modernize|full] [--to VERSION] '
-        '[--release-archive FILE [--from VERSION] [--arch ARCH] [--archive-platform HOST] [--dart-archive FILE] [--guidance FILE ...]] '
+        '[--release-archive FILE [--from VERSION] [--arch ARCH] [--archive-platform HOST] [--dart-archive FILE] [--guidance FILE ...] [--guidance-directory DIR]] '
         '[--package-listing FILE --package-from VERSION --package-to VERSION '
         '[--package-guidance FILE ...] | --package-intervals FILE] '
         '[--candidate-lockfile FILE]';
@@ -3295,6 +3297,7 @@ final class DevKitCli {
               ..addOption('release-archive')
               ..addOption('dart-archive')
               ..addMultiOption('guidance', splitCommas: false)
+              ..addOption('guidance-directory')
               ..addOption('package-listing')
               ..addOption('package-from')
               ..addOption('package-to')
@@ -3311,6 +3314,12 @@ final class DevKitCli {
             .parse(arguments.skip(1).toList());
     _requireCount(local.rest, 0, syntax);
     final archive = local.option('release-archive');
+    final guidanceDirectory = local.option('guidance-directory');
+    if (archive == null && guidanceDirectory != null) {
+      throw const FormatException(
+        '--guidance-directory requires --release-archive.',
+      );
+    }
     if (archive == null &&
         (local.wasParsed('from') ||
             local.wasParsed('arch') ||
@@ -3358,6 +3367,7 @@ final class DevKitCli {
       releasePlatform: local.option('archive-platform')!,
       dartArchive: local.option('dart-archive'),
       sdkGuidance: local.multiOption('guidance'),
+      sdkGuidanceDirectory: guidanceDirectory,
       packageRange: packageRange,
       packageIntervals: packageIntervals,
       candidateLockfile: local.option('candidate-lockfile'),

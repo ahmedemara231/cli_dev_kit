@@ -228,3 +228,4 @@
 | T-009e61 | Verify the complete reviewed flutter_svg package transition against lockfiles from actual Flutter 3.50.1 Pub resolution. |
 | T-009e62 | Assess the baseline and candidate lockfile SDK requirements independently from package metadata and SDK origin. |
 | T-009e63 | Refresh the combined offline release intelligence gate with actual Flutter locks and exact target platform evidence. |
+| T-009e64 | Derive primary SDK capture filenames from the selected inventories and replay an explicit local guidance directory. |
