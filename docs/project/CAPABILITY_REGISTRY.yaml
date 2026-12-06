@@ -830,6 +830,12 @@ capabilities:
       Preserve the public v1-to-v2 migration workflow and older record shapes.
     specification_section: 86
     status: verified
+  - id: C10.10
+    requirement: Preview a candidate edit for an exact active feature identity. Validate both
+      inputs, bind their raw digests, report only changed field names, and preserve the catalog
+      under invalid inputs and effective write protection.
+    specification_section: 23
+    status: verified
   acceptance_criteria:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
   implementation_paths:
@@ -846,9 +852,11 @@ capabilities:
   - feature spec validate FILE | SCOPE NAME
   - feature spec migrate FILE OUTPUT
   - feature spec migrate FILE OUTPUT --to 3
+  - feature edit SCOPE NAME FILE --dry-run
   tests:
   - packages/flutter_devkit/test/features_test.dart
   - packages/flutter_devkit/test/feature_spec_cli_test.dart
+  - packages/flutter_devkit/test/feature_edit_cli_test.dart
   - packages/flutter_devkit/test/feature_plan_cli_test.dart
   - packages/flutter_devkit/test/handoff_test.dart
   - packages/flutter_devkit/test/mcp_cli_test.dart
@@ -861,7 +869,8 @@ capabilities:
     - T-003q/Feature plan profile comparison
     - T-003r/Feature document limits
     - T-003ae/Typed feature requirements and migration
-    source_revision: T-003ae
+    - T-003af/Exact active feature edit preview
+    source_revision: T-003af
   limitations:
   - Schemas 1 through 3 have validated storage identities. Schema 3 adds declarative navigation and
     permission requirements with pending plan review. Migration creates a separate candidate. Active
@@ -869,7 +878,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
-  next_action: Verify read-only review of an exact active feature edit candidate under T-003af.
+  next_action: Implement reviewed active feature edit application and recovery under T-003ag.
 - id: C11
   name: Code Generation
   specification_refs:

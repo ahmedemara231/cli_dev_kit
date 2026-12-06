@@ -121,6 +121,7 @@ Commands
   workflow validate | run FILE              Check or run allowlisted read-only steps
   feature import FILE | list | pending      Store and inspect local feature requirements
   feature inspect SCOPE NAME                Read the recorded feature specification
+  feature edit SCOPE NAME FILE --dry-run    Preview changes to a selected feature specification
   feature spec validate FILE | SCOPE NAME  Check a draft or stored specification schema
   feature spec migrate FILE OUTPUT [--to VERSION]
                                             Create a versioned migration candidate
@@ -443,6 +444,7 @@ final class DevKitCli {
                 ['import', 'generate', 'model'].contains(command[1]) ||
             verb == 'feature' &&
                 (command.elementAtOrNull(1) == 'import' ||
+                    command.elementAtOrNull(1) == 'edit' ||
                     (command.elementAtOrNull(1) == 'spec' &&
                         command.elementAtOrNull(2) == 'migrate')) ||
             verb == 'decision' && command.length > 1 && command[1] == 'add' ||
@@ -2588,7 +2590,7 @@ final class DevKitCli {
     bool dryRun,
   ) async {
     const syntax =
-        'feature import FILE | list | inspect SCOPE NAME | spec | plan SCOPE NAME | pending | export SCOPE NAME';
+        'feature import FILE | list | inspect SCOPE NAME | edit SCOPE NAME FILE --dry-run | spec | plan SCOPE NAME | pending | export SCOPE NAME';
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
     final service = FeatureService(project);
     if (arguments.first == 'spec') {
@@ -2610,6 +2612,18 @@ final class DevKitCli {
       case 'inspect':
         _requireCount(arguments, 3, 'feature inspect SCOPE NAME');
         return _Result.ok(service.inspect(arguments[1], arguments[2]));
+      case 'edit':
+        const usage = 'feature edit SCOPE NAME FILE --dry-run';
+        _requireCount(arguments, 4, usage);
+        if (!dryRun) throw const FormatException('Usage: devkit $usage');
+        return _Result.ok(
+          service.previewEdit(
+            arguments[1],
+            arguments[2],
+            arguments[3],
+            protectedPaths: _protectedPaths(config),
+          ),
+        );
       case 'pending':
         _requireCount(arguments, 1, 'feature pending');
         return _Result.ok({'enhancements': service.pending()});

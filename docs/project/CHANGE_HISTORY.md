@@ -58,6 +58,7 @@
 - T-003q compares recorded feature profile provenance with effective settings and flags unresolved evidence.
 - T-003r bounds expanded feature document text and normalized output before writing.
 - T-003ae adds typed navigation and permission requirements, explicit v3 migration, and bounded portable plan evidence.
+- T-003af previews edits to an exact stored feature with raw digests, metadata-only field changes and effective path protections.
 - T-003s adds guarded developer-guided extraction of single-file Dart templates.
 - T-003t adds deterministic template creation from an exact selected local skill example.
 - T-003u adds read-only scoped explanation and evidence for one exact effective rule.

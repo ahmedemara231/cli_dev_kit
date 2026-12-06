@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-003af, C10.1 and C10.2.** Preview reviewed active feature edits with an exact scoped identity and explicit local candidate. Verify source and candidate digests, metadata-only change evidence and protected paths.
+1. **T-003ag, C10.1 and C10.2.** Apply a reviewed feature edit with exact digest checks, effective path protections, native atomic replacement and a recoverable original.
 2. **T-009e, C38.1, C38.4 and C38.5.** The first combined gate at 63312c8 verified explicit missing cases. Five Flutter patch rows, five Dart patch rows and the exact Dart 3.14.0 changelog now have reconciled line evidence. Flutter 3.50.0 exact note classification is verified. Conventional app Kotlin aliases are verified as source declarations. The T-009e76 expanded gate verified all 30 native policy rows and real Flutter 3.50.1 and 3.50.2 Pub locks. Broader guidance, project applicability and the full capability closure remain open.
 3. Follow the full matrix for the current checkpoint and native regressions. All four jobs passed for the corrected Flutter localization checkpoint at 7775517.
 

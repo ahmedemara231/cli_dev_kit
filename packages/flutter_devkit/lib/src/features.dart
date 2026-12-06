@@ -4,9 +4,11 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
+import 'changes.dart';
 import 'profiles.dart';
 import 'project.dart';
 import 'semantic_version.dart';
+import 'snapshot_reader.dart';
 
 Map<String, Object?> featureRequirementEvidence(
   List<Map<String, String?>>? entries,
@@ -115,6 +117,66 @@ final class FeatureService {
   Map<String, dynamic> inspect(String scope, String name) {
     final spec = _readStored(scope, name);
     return {...spec.data, ...spec.summary};
+  }
+
+  /// Reviews exact, local bytes for replacing an existing feature record.
+  Map<String, Object?> previewEdit(
+    String scope,
+    String name,
+    String candidatePath, {
+    required Iterable<String> protectedPaths,
+  }) {
+    final path = _storedPath(scope, name, exactPath: true);
+    final active = _capture(path, 'active feature specification');
+    if (active.record['scope'] != scope || active.record['name'] != name) {
+      throw const FormatException(
+        'Stored feature scope and name must match its path.',
+      );
+    }
+    final candidate = _capture(candidatePath, 'feature edit candidate');
+    if (candidate.record['scope'] != scope ||
+        candidate.record['name'] != name) {
+      throw const FormatException(
+        'Feature edit candidate must have the selected scope and name.',
+      );
+    }
+    final unchanged = active.sha256 == candidate.sha256;
+    if (!unchanged &&
+        CreateFiles(
+              project,
+              protectedPaths: protectedPaths,
+            ).destinationStatus(path) ==
+            CreateDestinationStatus.protected) {
+      throw const FormatException(
+        'The active feature specification is protected.',
+      );
+    }
+    final fields = {...active.record.keys, ...candidate.record.keys};
+    final changed =
+        fields
+            .where(
+              (field) =>
+                  active.record.containsKey(field) !=
+                      candidate.record.containsKey(field) ||
+                  !sameProjectValue(
+                    active.record[field],
+                    candidate.record[field],
+                  ),
+            )
+            .toList()
+          ..sort();
+    return {
+      'dry_run': true,
+      'status': unchanged ? 'unchanged' : 'proposed',
+      'scope': scope,
+      'name': name,
+      'path': path,
+      'baseline_sha256': active.sha256,
+      'candidate_sha256': candidate.sha256,
+      'baseline_schema_version': active.record['schema_version'],
+      'candidate_schema_version': candidate.record['schema_version'],
+      'changed_fields': changed,
+    };
   }
 
   /// Finds compact recorded evidence for an exact name or scoped identity.
@@ -351,12 +413,7 @@ final class FeatureService {
     String name, {
     bool exactPath = false,
   }) {
-    _identifier(scope, 'scope');
-    _identifier(name, 'name');
-    final expected = '$_directory/$scope/$name.yaml';
-    if (exactPath && !_hasExactStoredPath(expected, scope)) {
-      throw const FormatException('Exact stored feature path was not found.');
-    }
+    final expected = _storedPath(scope, name, exactPath: exactPath);
     final spec = _read(expected);
     if (spec.path != expected) {
       throw const FormatException(
@@ -364,6 +421,35 @@ final class FeatureService {
       );
     }
     return spec;
+  }
+
+  String _storedPath(String scope, String name, {required bool exactPath}) {
+    _identifier(scope, 'scope');
+    _identifier(name, 'name');
+    final path = '$_directory/$scope/$name.yaml';
+    if (exactPath && !_hasExactStoredPath(path, scope)) {
+      throw const FormatException('Exact stored feature path was not found.');
+    }
+    return path;
+  }
+
+  ({Map<String, Object?> record, String sha256}) _capture(
+    String path,
+    String label,
+  ) {
+    final invalid = FormatException('Could not capture a valid $label.');
+    try {
+      return readSnapshotRecord(
+        project,
+        path,
+        (bytes) => _FeatureSpec.parse(
+          decodeProjectYamlObject(bytes, label, boundExpandedText: true),
+        ).data,
+        invalid,
+      );
+    } on YamlException {
+      throw invalid;
+    }
   }
 
   _FeatureSpec _read(String relativePath) {
