@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 
 import 'contracts.dart';
 import 'json_pointer.dart';
+import 'postman_request_inventory.dart';
 import 'project.dart';
 import 'security.dart';
 
@@ -70,6 +71,13 @@ final class ContractCatalog {
   ({List<Map<String, Object?>> operations, Map<String, Object?> metadata})
   operationInventory(String id) {
     final document = _readDocument(id);
+    if (document['devkit_kind'] == PostmanRequestInventory.storageKind) {
+      final report = PostmanRequestInventory.replay(document);
+      return (
+        operations: report['requests'] as List<Map<String, Object?>>,
+        metadata: {'source': report['source']},
+      );
+    }
     if (document['devkit_kind'] == SwaggerOperationInventory.storageKind) {
       final report = SwaggerOperationInventory.replay(document);
       return (
@@ -200,6 +208,11 @@ final class ContractCatalog {
   _StoredContract _load(String id) => _validatedOpenApi(_readDocument(id));
 
   _StoredContract _validatedOpenApi(Map<String, dynamic> document) {
+    if (document['devkit_kind'] == PostmanRequestInventory.storageKind) {
+      throw const FormatException(
+        'Postman catalog records support request inventory only.',
+      );
+    }
     if (document['devkit_kind'] == SwaggerOperationInventory.storageKind) {
       throw const FormatException(
         'Swagger 2 catalog records support operation inventory only.',

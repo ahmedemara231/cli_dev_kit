@@ -1486,6 +1486,12 @@ capabilities:
       running requests or scripts or emitting authentication data.
     specification_section: 28
     status: verified
+  - id: C16.12
+    requirement: Import an explicitly selected Postman v2.1 collection into a protected,
+      create-only local catalog. Replay its bounded request evidence offline with exact original
+      provenance and retain incomplete declarations while withholding raw request contents.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
@@ -1517,7 +1523,7 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004j
+    source_revision: T-004k
     evidence:
     - T-004e/Nested DTOs
     - T-004f/Offline Swagger 2 operation inventory
@@ -1525,6 +1531,7 @@ capabilities:
     - T-004h/Swagger 2 local response references
     - T-004i/Swagger 2 operation inventory comparison
     - T-004j/Bounded Postman request inspection
+    - T-004k/Postman request catalog import and replay
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
@@ -1539,7 +1546,7 @@ capabilities:
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Add guarded Postman v2.1 inventory import and replay under T-004k.
+  next_action: Inspect explicitly declared JSON example evidence under T-004l.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:

@@ -195,7 +195,7 @@ Commands
   upgrade package-locks FILE                 Compare baseline and candidate lockfiles
   upgrade fetch-package-guidance-range FILE --package-guidance-directory DIR [--dry-run]
                                             Capture guidance for observed hosted package transitions
-  api import FILE [--name NAME]             Import a local OpenAPI or Swagger contract
+  api import FILE [--name NAME]             Import a local OpenAPI, Swagger or Postman document
   api inspect FILE                          Inspect a local Swagger 2 or Postman v2.1 inventory
   api list | operations CONTRACT            List imported contracts or operations
   api diff OLD NEW                          Compare stored contract operations
@@ -3991,31 +3991,21 @@ final class DevKitCli {
             'The API contract must contain a mapping.',
           );
         }
+        if (PostmanRequestInventory.recognizes(input)) {
+          final report = PostmanRequestInventory.inspect(input, source, sha256);
+          return _saveApiInventory(project, config, name, (
+            record: PostmanRequestInventory.record(report),
+            report: report,
+          ), dryRun);
+        }
         if (input.containsKey('swagger')) {
-          final inventory = SwaggerOperationInventory.capture(
-            input,
-            source,
-            sha256,
+          return _saveApiInventory(
+            project,
+            config,
+            name,
+            SwaggerOperationInventory.capture(input, source, sha256),
+            dryRun,
           );
-          final content = const JsonEncoder.withIndent('  ')
-              .convert(inventory.record);
-          if (utf8.encode(content).length > maxProjectDocumentBytes) {
-            throw const FormatException(
-              'Stored Swagger inventory exceeds its document limit.',
-            );
-          }
-          final changes = await _apply(project, config, {
-            destination: content,
-          }, dryRun);
-          final data = {...changes.data, 'contract': name, ...inventory.report};
-          return data['status'] == 'partial'
-              ? _Result.error(
-                  4,
-                  'partial',
-                  'Some Swagger operation evidence needs review.',
-                  data,
-                )
-              : _Result.ok(data);
         }
         final document = normalizeProjectDocument(input);
         if (secretFindings(jsonEncode(document), source).isNotEmpty) {
@@ -4048,6 +4038,18 @@ final class DevKitCli {
           ...metadata,
           'operations': operations,
         };
+        if ((metadata['source'] as Map?)?['format'] == 'postman') {
+          return operations.any(
+                (request) => (request['diagnostics'] as List).isNotEmpty,
+              )
+              ? _Result.error(
+                  4,
+                  'partial',
+                  'Some Postman request evidence needs review.',
+                  data,
+                )
+              : _Result.ok(data);
+        }
         if (metadata.isNotEmpty &&
             operations.any(
               (operation) =>
@@ -4116,6 +4118,38 @@ final class DevKitCli {
       default:
         throw const FormatException('Usage: devkit $syntax');
     }
+  }
+
+  Future<_Result> _saveApiInventory(
+    Project project,
+    Map<String, dynamic> config,
+    String name,
+    ({Map<String, Object?> record, Map<String, Object?> report}) inventory,
+    bool dryRun,
+  ) async {
+    final content = const JsonEncoder.withIndent('  ')
+        .convert(inventory.record);
+    if (utf8.encode(content).length > maxProjectDocumentBytes) {
+      throw const FormatException(
+        'Stored API inventory exceeds its document limit.',
+      );
+    }
+    final changes = await _apply(project, config, {
+      ContractCatalog.pathFor(name): content,
+    }, dryRun);
+    final data = {...changes.data, 'contract': name, ...inventory.report};
+    if (data['status'] == 'partial') {
+      final postman = (data['source'] as Map)['format'] == 'postman';
+      return _Result.error(
+        4,
+        'partial',
+        postman
+            ? 'Some Postman request evidence needs review.'
+            : 'Some Swagger operation evidence needs review.',
+        data,
+      );
+    }
+    return _Result.ok(data);
   }
 
   static ({Object? input, String sha256}) _readApiSource(

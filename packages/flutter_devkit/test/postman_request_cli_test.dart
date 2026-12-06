@@ -21,34 +21,34 @@ void main() {
     'item': items,
   };
 
+  Future<Map> run(List<String> args, int expected) async {
+    final output = StringBuffer();
+    final errors = StringBuffer();
+    final result = await DevKitCli(
+      stdout: output,
+      stderr: errors,
+    ).run(['--project', root.path, '--json', '--offline', ...args]);
+    expect(errors.toString(), isEmpty);
+    expect(result, expected, reason: output.toString());
+    final report = jsonDecode(output.toString()) as Map;
+    return report['data'] as Map;
+  }
+
   Future<Map> inspect(Map data, int expected) async {
     final bytes = utf8.encode(jsonEncode(data));
     final file = File(p.join(root.path, path))..writeAsBytesSync(bytes);
-    final output = StringBuffer();
-    final errors = StringBuffer();
-    final result = await DevKitCli(stdout: output, stderr: errors).run([
-      '--project',
-      root.path,
-      '--json',
-      '--offline',
-      'api',
-      'inspect',
-      path,
-    ]);
-    expect(errors.toString(), isEmpty);
-    expect(result, expected, reason: output.toString());
+    final report = await run(['api', 'inspect', path], expected);
     expect(file.readAsBytesSync(), bytes);
     expect(root.listSync().map((entry) => entry.path), [file.path]);
-    final report = jsonDecode(output.toString()) as Map;
     if (expected != 2) {
-      expect(report['data']['source'], {
+      expect(report['source'], {
         'format': 'postman',
         'version': '2.1.0',
         'path': path,
         'sha256': sha256.convert(bytes).toString(),
       });
     }
-    return report['data'] as Map;
+    return report;
   }
 
   test(
@@ -190,4 +190,96 @@ void main() {
     }
     await inspect(collection(items), 2);
   });
+
+  test(
+    'imports and replays a projected Postman record without the original',
+    () async {
+      final document = collection([
+        {
+          'name': 'Read item',
+          'request': {
+            'method': 'GET',
+            'url': 'https://fixture.invalid/%C3%A9?id=withheld_query',
+            'auth': {
+              'type': 'bearer',
+              'bearer': [
+                {'value': 'withheld_auth'},
+              ],
+            },
+          },
+        },
+        {
+          'item': [
+            {
+              'request': {
+                'method': 'POST',
+                'url': '{{unresolved_host}}/items/{{item}}',
+              },
+              'event': [
+                {
+                  'script': {
+                    'exec': ['withheld_script'],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ]);
+      final report = await inspect(document, 4);
+      await run(['init'], 0);
+      const command = ['api', 'import', path, '--name', 'requests'];
+      final input = File(p.join(root.path, path));
+      final destination = File(
+        p.join(root.path, '.devkit', 'contracts', 'requests.json'),
+      );
+      final planned = await run([...command, '--dry-run'], 4);
+      expect(destination.existsSync(), isFalse);
+      final imported = await run(command, 4);
+      expect(imported['source'], report['source']);
+      expect(imported['requests'], report['requests']);
+      expect(imported['sha256'], planned['sha256']);
+      await run(command, 2);
+      expect((await run(['api', 'list'], 0))['contracts'], ['requests']);
+      expect(destination.readAsStringSync(), isNot(contains('withheld_')));
+      expect(
+        destination.readAsStringSync(),
+        isNot(contains('fixture.invalid')),
+      );
+      expect(input.readAsStringSync(), jsonEncode(document));
+      input.deleteSync();
+      final replay = await run(['api', 'operations', 'requests'], 4);
+      expect(replay['source'], report['source']);
+      expect(replay['operations'], report['requests']);
+      await run(['api', 'model', 'requests', 'Item', 'item'], 2);
+      await run(['api', 'diff', 'requests', 'requests'], 2);
+    },
+  );
+
+  test(
+    'checks effective protections and validates stored request evidence',
+    () async {
+      final document = collection([
+        {
+          'request': {'method': 'GET', 'url': '/items'},
+        },
+      ]);
+      await inspect(document, 0);
+      await run(['init', '--protect', '.devkit/contracts/sealed.json'], 0);
+      await run(['api', 'import', path, '--name', 'sealed'], 2);
+      expect(
+        File(p.join(root.path, '.devkit', 'contracts', 'sealed.json'))
+            .existsSync(),
+        isFalse,
+      );
+      await run(['api', 'import', path, '--name', 'stored'], 0);
+      final destination = File(
+        p.join(root.path, '.devkit', 'contracts', 'stored.json'),
+      );
+      final data = jsonDecode(destination.readAsStringSync()) as Map;
+      data['requests'][0]['path'] = '/private?token=withheld';
+      destination.writeAsStringSync(jsonEncode(data));
+      expect(await run(['api', 'operations', 'stored'], 2), isEmpty);
+    },
+  );
 }
