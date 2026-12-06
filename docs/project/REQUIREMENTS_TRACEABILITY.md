@@ -120,6 +120,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C16.8 | §§28, 88 | Create-only Swagger 2 import preserves source SHA-256 and stores a minimized, bounded contract projection. Offline replay retains concordant operation evidence and reports unresolved cases. |
 | C16.9 | §28 | Swagger 2 operation inventory resolves bounded local reusable responses on inspection and replay. Tests verify escaped identities and missing, external, malformed, cyclic and over-limit targets. |
 | C16.10 | §28 | Read-only Swagger 2 inventory comparison binds both captured sources and reports observed declaration changes, potential impact, incomplete evidence and pending schema compatibility. |
+| C16.11 | §§28, 62 | Bounded Postman v2.1 collection inspection reports exact raw provenance and declared request metadata. Tests verify redaction, incomplete evidence, no writes and no requests to fixture endpoints. |
 | C23.5 | §42 | `ai_capabilities.dart` and `ai_capabilities_test.dart` verify strict versioned reports and execution-kind boundaries. |
 | E22.3 | §50 | `ai_capabilities.dart`, `cli.dart`, and the T-007b report and foundation tests verify readiness, offline policy and read-only inventory output. |
 | C37.3 | §67 | `maintenance.dart` and `maintenance_test.dart` verify target ranges and provenance. The T-008e report records the actual Flutter target from a detached checkout. |

@@ -17,25 +17,6 @@ abstract final class SwaggerOperationInventory {
   );
   static final _status = RegExp(r'^(?:[1-5][0-9]{2}|default)$');
 
-  static Map<String, Object?> inspect(Project project, String path) {
-    if (containsRecognizedCredential(path)) {
-      throw const FormatException('Select a project-local Swagger document.');
-    }
-    final snapshot = readSnapshotRecord(
-      project,
-      path,
-      (bytes) => {'bytes': bytes},
-      const FormatException(
-        'Expected a readable, bounded local Swagger document.',
-      ),
-    );
-    return capture(
-      loadYaml(utf8.decode(snapshot.record['bytes'] as List<int>)),
-      path,
-      snapshot.sha256,
-    ).report;
-  }
-
   static ({Map<String, Object?> report, Map<String, Object?> record}) capture(
     Object? input,
     String path,

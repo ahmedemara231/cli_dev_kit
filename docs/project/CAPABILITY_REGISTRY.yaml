@@ -1480,6 +1480,12 @@ capabilities:
       unresolved evidence and unverified schema compatibility.
     specification_section: 28
     status: verified
+  - id: C16.11
+    requirement: Inspect explicit local Postman v2.1 collections. Report bounded request
+      declarations, exact source provenance and incomplete method or URL evidence without
+      running requests or scripts or emitting authentication data.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
@@ -1487,6 +1493,7 @@ capabilities:
   - packages/flutter_devkit/lib/src/contracts.dart
   - packages/flutter_devkit/lib/src/contract_catalog.dart
   - packages/flutter_devkit/lib/src/swagger_operation_inventory.dart
+  - packages/flutter_devkit/lib/src/postman_request_inventory.dart
   - packages/flutter_devkit/lib/src/api_models.dart
   - packages/flutter_devkit/lib/src/cli.dart
   commands:
@@ -1506,16 +1513,18 @@ capabilities:
   - packages/flutter_devkit/test/api_models_test.dart
   - packages/flutter_devkit/test/api_model_cli_test.dart
   - packages/flutter_devkit/test/swagger_operation_cli_test.dart
+  - packages/flutter_devkit/test/postman_request_cli_test.dart
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004i
+    source_revision: T-004j
     evidence:
     - T-004e/Nested DTOs
     - T-004f/Offline Swagger 2 operation inventory
     - T-004g/Swagger 2 catalog import and offline replay
     - T-004h/Swagger 2 local response references
     - T-004i/Swagger 2 operation inventory comparison
+    - T-004j/Bounded Postman request inspection
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
@@ -1530,7 +1539,7 @@ capabilities:
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Inspect bounded Postman collection request evidence under T-004j.
+  next_action: Add guarded Postman v2.1 inventory import and replay under T-004k.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:

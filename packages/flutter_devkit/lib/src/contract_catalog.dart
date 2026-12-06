@@ -2,13 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:yaml/yaml.dart';
 
 import 'contracts.dart';
 import 'json_pointer.dart';
 import 'project.dart';
 import 'security.dart';
-import 'snapshot_reader.dart';
 
 part 'swagger_operation_inventory.dart';
 

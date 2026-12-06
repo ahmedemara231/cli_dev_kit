@@ -38,6 +38,7 @@ import 'maintenance.dart';
 import 'mcp.dart';
 import 'mock_data.dart';
 import 'package_guidance_directory.dart';
+import 'postman_request_inventory.dart';
 import 'profile_bundle.dart';
 import 'profile_bundle_install.dart';
 import 'profiles.dart';
@@ -195,7 +196,7 @@ Commands
   upgrade fetch-package-guidance-range FILE --package-guidance-directory DIR [--dry-run]
                                             Capture guidance for observed hosted package transitions
   api import FILE [--name NAME]             Import a local OpenAPI or Swagger contract
-  api inspect FILE                          Inspect a local Swagger 2 operation inventory
+  api inspect FILE                          Inspect a local Swagger 2 or Postman v2.1 inventory
   api list | operations CONTRACT            List imported contracts or operations
   api diff OLD NEW                          Compare stored contract operations
   api model CONTRACT COMPONENT NAME         Generate a typed Dart JSON model
@@ -3937,12 +3938,19 @@ final class DevKitCli {
     final rest = arguments.skip(1).toList();
     if (arguments.first == 'inspect') {
       _requireCount(rest, 1, 'api inspect FILE');
-      final data = SwaggerOperationInventory.inspect(project, rest.single);
+      final path = rest.single;
+      final (:input, :sha256) = _readApiSource(project, path);
+      final postman = PostmanRequestInventory.recognizes(input);
+      final data = postman
+          ? PostmanRequestInventory.inspect(input, path, sha256)
+          : SwaggerOperationInventory.capture(input, path, sha256).report;
       return data['status'] == 'partial'
           ? _Result.error(
               4,
               'partial',
-              'Some Swagger operation evidence needs review.',
+              postman
+                  ? 'Some Postman request evidence needs review.'
+                  : 'Some Swagger operation evidence needs review.',
               data,
             )
           : _Result.ok(data);
@@ -3977,15 +3985,7 @@ final class DevKitCli {
             'API contract source file was not found.',
           );
         }
-        final captured = readSnapshotRecord(
-          project,
-          source,
-          (bytes) => {'bytes': bytes},
-          const FormatException('Expected a bounded local API contract.'),
-        );
-        final input = loadYaml(
-          utf8.decode(captured.record['bytes'] as List<int>),
-        );
+        final (:input, :sha256) = _readApiSource(project, source);
         if (input is! Map) {
           throw const FormatException(
             'The API contract must contain a mapping.',
@@ -3995,7 +3995,7 @@ final class DevKitCli {
           final inventory = SwaggerOperationInventory.capture(
             input,
             source,
-            captured.sha256,
+            sha256,
           );
           final content = const JsonEncoder.withIndent('  ')
               .convert(inventory.record);
@@ -4116,6 +4116,22 @@ final class DevKitCli {
       default:
         throw const FormatException('Usage: devkit $syntax');
     }
+  }
+
+  static ({Object? input, String sha256}) _readApiSource(
+    Project project,
+    String path,
+  ) {
+    final captured = readSnapshotRecord(
+      project,
+      path,
+      (bytes) => {'bytes': bytes},
+      const FormatException('Expected a bounded local API contract.'),
+    );
+    return (
+      input: loadYaml(utf8.decode(captured.record['bytes'] as List<int>)),
+      sha256: captured.sha256,
+    );
   }
 
   _Result _mock(Project project, List<String> command) {
