@@ -69,6 +69,8 @@ An explicit v1 migration creates a separate v2 candidate through the existing pr
 
 Feature plans compare recorded v2 provenance with the effective project identity and exact version. A mismatch or unknown value adds a pending review step. Plans disclose the comparison result and keep active configuration out of portable output. An exact provenance match does not establish feature readiness.
 
+Schema v3 retains recorded profile provenance and requires explicit `navigation` and `permissions`. A section can be unknown, empty, or contain typed records. Explicit migration to v3 initializes both sections to unknown and retains provenance from v2. The migration command defaults to the existing v1-to-v2 path. Plans carry declarative requirements with pending review. Permission descriptions carry no authority to grant access. The existing portable envelope includes both sections in its redaction, fingerprint and byte budget.
+
 ## ADR-008 — Create-only managed rule versions
 
 Store validated exact rule manifests under `.devkit/rule-versions/`. The filename is the lowercase SHA-256 digest of the compact UTF-8 JSON array containing the exact ID and version. Both labels remain in the record. Digest filenames provide one portable path per exact identity, including labels that differ by case. The effective profile and project rule list continues to supply active definitions. Managed installation uses configured protections without changing active selection.

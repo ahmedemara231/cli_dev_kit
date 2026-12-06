@@ -818,6 +818,18 @@ capabilities:
       diagnostics and refusal before publishing records or candidates outside reader limits.
     specification_section: 23
     status: verified
+  - id: C10.8
+    requirement: Validate and retain typed navigation and permission requirements in schema v3.
+      Preserve unknown and empty states and carry review evidence through feature planning and
+      bounded portable context.
+    specification_section: 23
+    status: verified
+  - id: C10.9
+    requirement: Migrate schema v1 or v2 to a separate v3 candidate explicitly, preserving
+      prior requirements and provenance and recording unknown navigation and permission details.
+      Preserve the public v1-to-v2 migration workflow and older record shapes.
+    specification_section: 86
+    status: verified
   acceptance_criteria:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
   implementation_paths:
@@ -833,6 +845,7 @@ capabilities:
   - feature plan
   - feature spec validate FILE | SCOPE NAME
   - feature spec migrate FILE OUTPUT
+  - feature spec migrate FILE OUTPUT --to 3
   tests:
   - packages/flutter_devkit/test/features_test.dart
   - packages/flutter_devkit/test/feature_spec_cli_test.dart
@@ -847,15 +860,16 @@ capabilities:
     - T-003p/Feature schema migration
     - T-003q/Feature plan profile comparison
     - T-003r/Feature document limits
-    source_revision: T-003r
+    - T-003ae/Typed feature requirements and migration
+    source_revision: T-003ae
   limitations:
-  - Schemas 1 and 2 have validated storage identities. Schema 2 adds recorded profile provenance. Explicit
-    v1-to-v2 migration creates a separate candidate. Active record replacement and remaining feature fields
-    are open.
+  - Schemas 1 through 3 have validated storage identities. Schema 3 adds declarative navigation and
+    permission requirements with pending plan review. Migration creates a separate candidate. Active
+    record replacement and the remaining feature fields are open.
   blockers: []
   remaining_tasks:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
-  next_action: Decompose remaining typed feature fields and active record editing against the safe write prerequisites.
+  next_action: Verify read-only review of an exact active feature edit candidate under T-003af.
 - id: C11
   name: Code Generation
   specification_refs:

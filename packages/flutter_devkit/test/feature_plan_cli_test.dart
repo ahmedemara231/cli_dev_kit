@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_devkit/src/cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
@@ -160,6 +161,11 @@ pending_enhancements:
       expect(rendered, isNot(contains('Off-feature rejected decision')));
       expect(rendered, isNot(contains('Proposed decision')));
       expect(planning, isNot(contains('profile_comparison')));
+      expect(planning, isNot(contains('requirement_evidence')));
+      expect(
+        report['feature'],
+        isNot(anyOf(contains('navigation'), contains('permissions'))),
+      );
       final steps = (planning['steps'] as List).cast<Map>();
       expect(steps, everyElement(containsPair('status', 'pending')));
       final actions = {for (final step in steps) step['action']: step};
@@ -296,6 +302,11 @@ acceptance: [Show the empty state.]
       }) async {
         final report = await cli(['feature', 'plan', 'catalog', name], 0);
         final planning = report['planning'] as Map;
+        expect(planning, isNot(contains('requirement_evidence')));
+        expect(
+          report['feature'],
+          isNot(anyOf(contains('navigation'), contains('permissions'))),
+        );
         expect(planning['profile_comparison'], {
           'status': status,
           'identity': identity,
@@ -379,6 +390,208 @@ acceptance: [Show the empty state.]
         version: 'unknown',
       );
       expect(files(), unpinned);
+    },
+  );
+
+  test('plans v3 unknown, empty, partial and recorded requirements', () async {
+    write('devkit.yaml', 'schema_version: 1\nprofile: minimal\n');
+    const unknown = {
+      'status': 'unknown',
+      'entries': null,
+      'unknown_entries': null,
+    };
+    const none = {'status': 'none', 'entries': 0, 'unknown_entries': 0};
+    const partial = {'status': 'partial', 'entries': 1, 'unknown_entries': 1};
+    const recorded = {'status': 'recorded', 'entries': 1, 'unknown_entries': 0};
+    const fixtures = [
+      (
+        name: 'unknown_navigation',
+        navigation: null,
+        permissions: [],
+        navigationEvidence: unknown,
+        permissionEvidence: none,
+      ),
+      (
+        name: 'recorded_navigation',
+        navigation: [
+          {
+            'id': 'open_inventory',
+            'kind': 'entry',
+            'destination': '/inventory',
+          },
+        ],
+        permissions: [
+          {'id': 'verify_access', 'requirement': null},
+        ],
+        navigationEvidence: recorded,
+        permissionEvidence: partial,
+      ),
+      (
+        name: 'partial_navigation',
+        navigation: [
+          {'id': 'after_save', 'kind': 'post_success', 'destination': null},
+        ],
+        permissions: null,
+        navigationEvidence: partial,
+        permissionEvidence: unknown,
+      ),
+      (
+        name: 'none_navigation',
+        navigation: [],
+        permissions: [
+          {'id': 'view_inventory', 'requirement': 'Ask the inventory owner.'},
+        ],
+        navigationEvidence: none,
+        permissionEvidence: recorded,
+      ),
+    ];
+    for (final fixture in fixtures) {
+      write(
+        '.devkit/features/catalog/${fixture.name}.yaml',
+        jsonEncode({
+          'schema_version': 3,
+          'scope': 'catalog',
+          'name': fixture.name,
+          'type': 'read',
+          'profile': null,
+          'profile_version': null,
+          'requirements': ['Show project-owned inventory.'],
+          'acceptance': ['Show an empty state.'],
+          'navigation': fixture.navigation,
+          'permissions': fixture.permissions,
+        }),
+      );
+    }
+    final before = files();
+
+    for (final fixture in fixtures) {
+      final report = await cli(['feature', 'plan', 'catalog', fixture.name], 0);
+      final planning = report['planning'] as Map;
+      final evidence = planning['requirement_evidence'] as Map;
+      expect(evidence, {
+        'navigation': fixture.navigationEvidence,
+        'permissions': fixture.permissionEvidence,
+      });
+      final steps = (planning['steps'] as List).cast<Map>();
+      for (final (field, action) in [
+        ('navigation', 'review_navigation_requirements'),
+        ('permissions', 'review_permission_requirements'),
+      ]) {
+        final review = steps.where((step) => step['action'] == action);
+        if (evidence[field]['status'] == 'none') {
+          expect(review, isEmpty);
+        } else {
+          expect(review.single, containsPair('status', 'pending'));
+          expect(review.single, containsPair('source', 'feature.$field'));
+        }
+      }
+      final exported = await cli([
+        'feature',
+        'export',
+        'catalog',
+        fixture.name,
+      ], 0);
+      final feature = exported['feature'] as Map;
+      expect(feature, containsPair('navigation', fixture.navigation));
+      expect(feature, containsPair('permissions', fixture.permissions));
+      expect(report['feature'], feature);
+    }
+    expect(files(), before);
+  });
+
+  test(
+    'exports redacted v3 evidence with exact fingerprints and payload bytes',
+    () async {
+      const profile = 'inventory_fixture';
+      const version = '1.2.3-rc.1+build';
+      const path = '.devkit/features/catalog/inventory.yaml';
+      const command = ['feature', 'export', 'catalog', 'inventory'];
+      write(
+        'profile.yaml',
+        'schema_version: 1\nid: $profile\nversion: $version\n',
+      );
+      await cli(['profile', 'import', 'profile.yaml'], 0);
+      write('devkit.yaml', '''
+schema_version: 1
+profile: $profile
+profile_version: $version
+''');
+      write(path, '''
+schema_version: 3
+scope: catalog
+name: inventory
+type: write
+profile: $profile
+profile_version: $version
+requirements: [Update the displayed inventory.]
+acceptance: [Show the saved item.]
+navigation:
+  - id: show_item
+    kind: transition
+    destination: 'Open [prototype](https://www.figma.com/design/fixture) in München.'
+  - id: after_save
+    kind: post_success
+    destination: null
+permissions:
+  - id: review_editor_access
+    requirement: 'Ask [owner](https://fixture_handle@mirror.example.invalid/permission) before sharing.'
+''');
+      final before = files();
+
+      final exported = await cli(command, 0);
+      final feature = exported['feature'] as Map;
+      expect(exported['schema_version'], 1);
+      expect(feature['schema_version'], 3);
+      expect(feature['profile'], profile);
+      expect(feature['profile_version'], version);
+      expect(feature['navigation'], [
+        {
+          'id': 'show_item',
+          'kind': 'transition',
+          'destination': 'Open [prototype]([Figma link omitted]) in München.',
+        },
+        {'id': 'after_save', 'kind': 'post_success', 'destination': null},
+      ]);
+      expect(feature['permissions'], [
+        {
+          'id': 'review_editor_access',
+          'requirement':
+              'Ask [owner]([Credential-bearing link omitted]) before sharing.',
+        },
+      ]);
+      final manifest = exported['context_manifest'] as Map;
+      final resource = (manifest['resources'] as List).single as Map;
+      expect(resource['path'], path);
+      expect(resource['included_fields'], feature.keys.toList());
+      expect(
+        (resource['fingerprint'] as Map)['value'],
+        sha256.convert(utf8.encode(jsonEncode(feature))).toString(),
+      );
+      expect(manifest['redacted_figma_links'], 1);
+      expect(manifest['redacted_credential_links'], 1);
+      expect(
+        (manifest['budget'] as Map)['payload_bytes'],
+        utf8.encode(jsonEncode(exported)).length,
+      );
+      expect(jsonEncode(exported), isNot(contains('fixture_handle')));
+      expect(jsonEncode(exported), isNot(contains('figma.com')));
+
+      final plan = await cli(['feature', 'plan', 'catalog', 'inventory'], 0);
+      expect(plan['feature'], feature);
+      final planning = plan['planning'] as Map;
+      expect(planning['profile_comparison'], {
+        'status': 'match',
+        'identity': 'match',
+        'version': 'match',
+      });
+      final steps = (planning['steps'] as List).cast<Map>();
+      final permissionReview = steps.singleWhere(
+        (step) => step['action'] == 'review_permission_requirements',
+      );
+      expect(permissionReview, containsPair('status', 'pending'));
+      expect(permissionReview, containsPair('source', 'feature.permissions'));
+      await cli([...command, '--max-bytes', '1'], 2);
+      expect(files(), before);
     },
   );
 }

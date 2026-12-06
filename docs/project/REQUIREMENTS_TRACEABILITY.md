@@ -139,6 +139,8 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C10.5 | §§23, 86, 88 | `features.dart`, `cli.dart` and `feature_spec_cli_test.dart` verify explicit migration candidates, preservation, dry-run hash parity, candidate validation and guarded writes. |
 | C10.6 | §§23, 87 | `handoff.dart`, `cli.dart` and `feature_plan_cli_test.dart` verify profile comparisons, pending review, legacy compatibility and budgeted output. |
 | C10.7 | §§23, 62, 88 | `project.dart`, `features.dart` and `feature_spec_cli_test.dart` verify aggregate YAML text limits, normalized output limits, redaction and refusal before writes. |
+| C10.8 | §§23, 26, 53 | Schema v3 validates typed navigation and permissions, reports metadata-only status, and carries scoped requirements and pending review into plans and bounded portable context. |
+| C10.9 | §§23, 86, 88 | Explicit migration creates a separate v3 candidate from v1 or v2 with unknown new sections. Tests preserve source bytes, known v2 provenance and existing migration behavior. |
 | C12.5 | §§20, 49, 62, 88 | `generation.dart`, `cli.dart` and `template_cli_test.dart` verify explicit literal extraction, protected and previewed writes, and golden generation through `make`. |
 | C12.6 | §§12, 20, 49, 62, 88 | `guidance.dart`, `generation.dart`, `cli.dart` and `template_cli_test.dart` verify exact skill example selection, guarded extraction, and reproducible generation. |
 | C04.4 | §§13, 55 | `guidance.dart`, `cli.dart` and `rule_explain_cli_test.dart` verify exact rule explanation, effective profile overrides, scoped evidence and severity-sensitive exit behavior. |

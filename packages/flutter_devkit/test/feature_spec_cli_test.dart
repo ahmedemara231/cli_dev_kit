@@ -91,7 +91,7 @@ void main() {
     write('malformed.yaml', 'requirements: [unclosed_content_marker\n');
     write(
       'unsupported.yaml',
-      _spec.replaceFirst('schema_version: 1', 'schema_version: 3'),
+      _spec.replaceFirst('schema_version: 1', 'schema_version: 4'),
     );
     write(
       'empty_acceptance.yaml',
@@ -249,6 +249,172 @@ void main() {
     expect(snapshot(), before);
   });
 
+  test('round-trips typed v3 sections and reports only validation metadata', () async {
+    const firstNavigation = {
+      'id': 'open_inventory',
+      'kind': 'entry',
+      'destination': '/catalog/Navigation_destination_marker',
+    };
+    const transition = {
+      'id': 'open_details',
+      'kind': 'transition',
+      'destination': 'Details_destination_marker.',
+    };
+    const unknownNavigation = {
+      'id': 'after_create',
+      'kind': 'post_success',
+      'destination': null,
+    };
+    const knownPermission = {
+      'id': 'read_inventory',
+      'requirement': 'Permission_requirement_marker.',
+    };
+    const unknownPermission = {'id': 'edit_inventory', 'requirement': null};
+    const fixtures = [
+      ('recorded', [firstNavigation, transition], [knownPermission], 0, 0),
+      (
+        'partial',
+        [firstNavigation, unknownNavigation],
+        [knownPermission, unknownPermission],
+        1,
+        1,
+      ),
+      ('none', [], [], 0, 0),
+      ('unknown', null, null, null, null),
+    ];
+
+    Map<String, Object?> metadata(String status, List? entries, int? unknown) =>
+        {
+          'status': status,
+          'entries': entries?.length,
+          'unknown_entries': unknown,
+        };
+
+    Map<String, Object?> expected(
+      String name,
+      List? navigation,
+      List? permissions,
+      int? navUnknown,
+      int? permUnknown,
+      String source,
+    ) => {
+      ..._summary,
+      'schema_version': 3,
+      'name': name,
+      'profile': 'catalog_fixture',
+      'profile_version': '1.2.3-rc.1+Build.4',
+      'source': source,
+      'navigation': metadata(name, navigation, navUnknown),
+      'permissions': metadata(name, permissions, permUnknown),
+    };
+
+    for (final (name, navigation, permissions, navUnknown, permUnknown)
+        in fixtures) {
+      write(
+        '$name.yaml',
+        _v3Spec(
+          name,
+          'navigation: ${jsonEncode(navigation)}\npermissions: ${jsonEncode(permissions)}\n',
+          provenance:
+              'profile: catalog_fixture\nprofile_version: 1.2.3-rc.1+Build.4',
+        ),
+      );
+      final before = snapshot();
+      final draft = await run(['$name.yaml'], 0);
+      expect(
+        draft['data'],
+        expected(
+          name,
+          navigation,
+          permissions,
+          navUnknown,
+          permUnknown,
+          'draft',
+        ),
+      );
+      expect(jsonEncode(draft), isNot(contains('_marker')));
+      expect(snapshot(), before);
+    }
+
+    await cli(['init'], 0);
+    for (final (name, navigation, permissions, navUnknown, permUnknown)
+        in fixtures) {
+      final original = snapshot()['$name.yaml'];
+      await cli(['feature', 'import', '$name.yaml'], 0);
+      final before = snapshot();
+      final stored = await run(['catalog', name], 0);
+      expect(
+        stored['data'],
+        expected(
+          name,
+          navigation,
+          permissions,
+          navUnknown,
+          permUnknown,
+          'stored',
+        ),
+      );
+      expect(jsonEncode(stored), isNot(contains('_marker')));
+      final inspected =
+          (await cli(['feature', 'inspect', 'catalog', name], 0))['data']
+              as Map;
+      expect(inspected, containsPair('navigation', navigation));
+      expect(inspected, containsPair('permissions', permissions));
+      expect(inspected, containsPair('status', 'verification_pending'));
+      expect(before['$name.yaml'], original);
+      expect(snapshot(), before);
+    }
+  });
+
+  test('rejects malformed v3 typed entries without disclosing field values', () async {
+    await cli(['init'], 0);
+    const token = 'sk-abcdefghijklmnopqrstuvwxyz';
+    const validNavigation =
+        '{id: open_inventory, kind: entry, destination: /inventory}';
+    const validPermission = '{id: read_inventory, requirement: Read list}';
+    const invalid = {
+      'missing_navigation': 'permissions: null',
+      'missing_permissions': 'navigation: null',
+      'navigation_mapping': 'navigation: {}\npermissions: []',
+      'permission_mapping': 'navigation: []\npermissions: {}',
+      'unknown_kind': 'navigation: [{id: open_inventory, kind: private_kind_marker, destination: /inventory}]\npermissions: null',
+      'unknown_id': 'navigation: []\npermissions: [{id: Bad_Permission, requirement: null}]',
+      'missing_destination':
+          'navigation: [{id: open_inventory, kind: entry}]\npermissions: []',
+      'missing_requirement':
+          'navigation: []\npermissions: [{id: read_inventory}]',
+      'empty_destination': 'navigation: [{id: open_inventory, kind: entry, destination: "  "}]\npermissions: []',
+      'extra_permission_field': 'navigation: []\npermissions: [{id: read_inventory, requirement: null, grant: true}]',
+      'nontext_permission': 'navigation: []\npermissions: [{id: read_inventory, requirement: true}]',
+      'duplicate_navigation':
+          'navigation: [$validNavigation, $validNavigation]\npermissions: []',
+      'duplicate_permission':
+          'navigation: []\npermissions: [$validPermission, $validPermission]',
+      'credential_destination':
+          'navigation: [{id: open_inventory, kind: entry, destination: $token}]\npermissions: null',
+      'credential_permission':
+          'navigation: null\npermissions: [{id: read_inventory, requirement: $token}]',
+    };
+    for (final entry in invalid.entries) {
+      write('${entry.key}.yaml', _v3Spec('inventory', '${entry.value}\n'));
+    }
+    write(
+      'v2_typed.yaml',
+      '${_v2Spec('inventory', 'profile: null\nprofile_version: null')}navigation: null\npermissions: null\n',
+    );
+    final before = snapshot();
+
+    for (final name in [...invalid.keys, 'v2_typed']) {
+      final validation = await run(['$name.yaml'], 2);
+      final imported = await cli(['feature', 'import', '$name.yaml'], 2);
+      for (final report in [validation, imported]) {
+        expect(jsonEncode(report), isNot(contains(token)));
+        expect(jsonEncode(report), isNot(contains('private_kind_marker')));
+      }
+    }
+    expect(snapshot(), before);
+  });
+
   test(
     'previews and creates a normalized v2 candidate without replacing v1',
     () async {
@@ -334,6 +500,115 @@ void main() {
       final after = snapshot();
       await cli(command, 2);
       expect(snapshot(), after);
+    },
+  );
+
+  test(
+    'explicitly migrates v1 and v2 records to create-only v3 candidates',
+    () async {
+      await cli(['init', '--protect', 'protected'], 0);
+      const version = '1.2.3-rc.1+Build.4';
+      final fixtures = [
+        ('inventory', _spec, null, null),
+        (
+          'recorded',
+          _v2Spec(
+            'recorded',
+            'profile: catalog_fixture\nprofile_version: $version',
+          ),
+          'catalog_fixture',
+          version,
+        ),
+        (
+          'unknown',
+          _v2Spec('unknown', 'profile: null\nprofile_version: null'),
+          null,
+          null,
+        ),
+      ];
+      for (final (name, specification, profile, profileVersion) in fixtures) {
+        final sourcePath = '.devkit/features/catalog/$name.yaml';
+        final output = 'draft space/$name.yaml';
+        final original = write(sourcePath, '# Author comment.\n$specification');
+        final before = snapshot();
+        final command = [
+          'feature',
+          'spec',
+          'migrate',
+          sourcePath,
+          output,
+          '--to',
+          '3',
+        ];
+        final inspected =
+            (await cli(['feature', 'inspect', 'catalog', name], 0))['data']
+                as Map;
+        final previous = Map.of(inspected)
+          ..remove('path')
+          ..remove('status');
+
+        final preview = await cli([...command, '--dry-run'], 0);
+        expect(
+          preview['data'],
+          allOf(containsPair('files', [output]), containsPair('dry_run', true)),
+        );
+        expect(snapshot(), before);
+
+        final written = await cli(command, 0);
+        final receipt = written['data'] as Map;
+        expect(receipt['dry_run'], isFalse);
+        expect(receipt['sha256'], preview['data']['sha256']);
+        final bytes = File(p.joinAll([root.path, ...output.split('/')]))
+            .readAsBytesSync();
+        expect(receipt['sha256'], {output: sha256.convert(bytes).toString()});
+        expect(jsonDecode(utf8.decode(bytes)), {
+          ...previous,
+          'schema_version': 3,
+          'profile': profile,
+          'profile_version': profileVersion,
+          'navigation': null,
+          'permissions': null,
+        });
+        final validated = (await run([output], 0))['data'] as Map;
+        const explicitUnknown = {
+          'status': 'unknown',
+          'entries': null,
+          'unknown_entries': null,
+        };
+        expect(validated['navigation'], explicitUnknown);
+        expect(validated['permissions'], explicitUnknown);
+        expect(
+          original.readAsStringSync(),
+          '# Author comment.\n$specification',
+        );
+        for (final result in [preview, written]) {
+          expect(jsonEncode(result), isNot(contains('_marker')));
+          expect(jsonEncode(result), isNot(contains('figma.com')));
+        }
+
+        final after = snapshot();
+        await cli(command, 2);
+        await cli([
+          'feature',
+          'spec',
+          'migrate',
+          sourcePath,
+          'protected/$name.yaml',
+          '--to',
+          '3',
+          '--dry-run',
+        ], 2);
+        await cli([
+          'feature',
+          'spec',
+          'migrate',
+          output,
+          'unexpected.yaml',
+          '--to',
+          '3',
+        ], 2);
+        expect(snapshot(), after);
+      }
     },
   );
 
@@ -494,6 +769,13 @@ design_refs:
 String _v2Spec(String name, String provenance) => _spec
     .replaceFirst('schema_version: 1', 'schema_version: 2\n$provenance')
     .replaceFirst('name: inventory', 'name: $name');
+
+String _v3Spec(
+  String name,
+  String sections, {
+  String provenance = 'profile: null\nprofile_version: null',
+}) =>
+    '${_v2Spec(name, provenance).replaceFirst('schema_version: 2', 'schema_version: 3')}$sections';
 
 String _aliasedSpec(String scalar, int copies) =>
     '''

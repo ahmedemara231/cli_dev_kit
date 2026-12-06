@@ -67,7 +67,7 @@ final class HandoffService {
     }
 
     final recorded = _features.inspect(scope, name);
-    final profileComparison = planning && recorded['schema_version'] == 2
+    final profileComparison = planning && recorded.containsKey('profile')
         ? _compareProfile(recorded, effectiveProfile)
         : null;
     var redactedFigmaLinks = 0;
@@ -85,6 +85,16 @@ final class HandoffService {
       for (final value in values) portableText(value),
     ];
 
+    final typedRequirements = {
+      for (final section in ['navigation', 'permissions'])
+        if (recorded.containsKey(section))
+          section: recorded[section] as List<Map<String, String?>>?,
+    };
+    final requirementEvidence = {
+      if (planning)
+        for (final item in typedRequirements.entries)
+          item.key: featureRequirementEvidence(item.value),
+    };
     final pending =
         recorded['pending_enhancements'] as List<Map<String, Object?>>;
     final feature = <String, Object?>{
@@ -92,7 +102,7 @@ final class HandoffService {
       'scope': recorded['scope'],
       'name': recorded['name'],
       'type': recorded['type'],
-      if (recorded['schema_version'] == 2) ...{
+      if (recorded.containsKey('profile')) ...{
         'profile': recorded['profile'],
         'profile_version': recorded['profile_version'],
       },
@@ -100,6 +110,17 @@ final class HandoffService {
       'requirements': portableList(recorded['requirements'] as List<String>),
       'acceptance': portableList(recorded['acceptance'] as List<String>),
       'unknowns': portableList(recorded['unknowns'] as List<String>),
+      for (final item in typedRequirements.entries)
+        item.key: item.value == null
+            ? null
+            : [
+                for (final entry in item.value!)
+                  {
+                    for (final MapEntry(key: field, value: value)
+                        in entry.entries)
+                      field: value == null ? null : portableText(value),
+                  },
+              ],
       'pending_enhancements': [
         for (final item in pending)
           {
@@ -190,6 +211,8 @@ final class HandoffService {
             'rejected_decisions': rejectedDecisions,
           if (profileComparison != null)
             'profile_comparison': profileComparison,
+          if (requirementEvidence.isNotEmpty)
+            'requirement_evidence': requirementEvidence,
           'steps': [
             if (profileComparison != null &&
                 profileComparison['status'] != 'match')
@@ -204,6 +227,17 @@ final class HandoffService {
                 'status': 'pending',
                 'source': 'feature.unknowns',
               },
+            for (final (section, action) in const [
+              ('navigation', 'review_navigation_requirements'),
+              ('permissions', 'review_permission_requirements'),
+            ])
+              if (requirementEvidence[section] case final evidence?
+                  when evidence['status'] != 'none')
+                {
+                  'action': action,
+                  'status': 'pending',
+                  'source': 'feature.$section',
+                },
             if (decisions.isNotEmpty)
               {
                 'action': 'review_recorded_decisions',

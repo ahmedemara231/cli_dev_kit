@@ -8,6 +8,22 @@ import 'profiles.dart';
 import 'project.dart';
 import 'semantic_version.dart';
 
+Map<String, Object?> featureRequirementEvidence(
+  List<Map<String, String?>>? entries,
+) {
+  final unknown = entries?.where((entry) => entry.values.contains(null)).length;
+  return {
+    'status': switch (entries?.length) {
+      null => 'unknown',
+      0 => 'none',
+      _ when unknown == 0 => 'recorded',
+      _ => 'partial',
+    },
+    'entries': entries?.length,
+    'unknown_entries': unknown,
+  };
+}
+
 /// Validates project-local feature specifications and reads recorded work.
 ///
 /// Imported specifications record intent. Readiness stays pending until
@@ -28,11 +44,21 @@ final class FeatureService {
     return {spec.path: _serialize(spec)};
   }
 
-  /// Plans a create-only migration candidate outside the active catalog.
+  /// Plans a version 2 candidate from a version 1 specification.
   Map<String, String> migrateToV2(
     String relativeSource,
     String relativeOutput,
-  ) {
+  ) => migrate(relativeSource, relativeOutput, targetVersion: 2);
+
+  /// Plans a create-only migration candidate outside the active catalog.
+  Map<String, String> migrate(
+    String relativeSource,
+    String relativeOutput, {
+    required int targetVersion,
+  }) {
+    if (targetVersion != 2 && targetVersion != 3) {
+      throw const FormatException('Expected feature migration target 2 or 3.');
+    }
     final parts = validateRelativePath(relativeOutput);
     if (parts.length >= 2 &&
         parts[0].toLowerCase() == '.devkit' &&
@@ -42,14 +68,19 @@ final class FeatureService {
       );
     }
     final source = _read(relativeSource);
-    if (source.data['schema_version'] != 1) {
-      throw const FormatException('Migration requires a schema v1 source.');
+    final sourceVersion = source.data['schema_version'] as int;
+    if (sourceVersion >= targetVersion) {
+      throw FormatException(
+        targetVersion == 2
+            ? 'Migration requires a schema v1 source.'
+            : 'Migration requires a schema v1 or v2 source.',
+      );
     }
     final candidate = _FeatureSpec.parse({
       ...source.data,
-      'schema_version': 2,
-      'profile': null,
-      'profile_version': null,
+      'schema_version': targetVersion,
+      if (sourceVersion == 1) ...{'profile': null, 'profile_version': null},
+      if (targetVersion == 3) ...{'navigation': null, 'permissions': null},
     });
     return {relativeOutput: _serialize(candidate)};
   }
@@ -376,14 +407,16 @@ final class _FeatureSpec {
       'design_refs',
     };
     final schema = input['schema_version'];
-    if (schema is! int || (schema != 1 && schema != 2)) {
-      throw const FormatException('Expected feature schema_version: 1 or 2.');
+    if (schema is! int || schema < 1 || schema > 3) {
+      throw const FormatException(
+        'Expected feature schema_version: 1, 2 or 3.',
+      );
     }
-    _checkFields(
-      input,
-      schema == 1 ? fields : {...fields, 'profile', 'profile_version'},
-      'feature specification',
-    );
+    _checkFields(input, {
+      ...fields,
+      if (schema >= 2) ...{'profile', 'profile_version'},
+      if (schema == 3) ...{'navigation', 'permissions'},
+    }, 'feature specification');
     final name = FeatureService._identifier(input['name'], 'name');
     final scope = FeatureService._identifier(input['scope'], 'scope');
     // Check platform-specific reserved names before returning any plan.
@@ -394,7 +427,7 @@ final class _FeatureSpec {
       'name': name,
       'scope': scope,
       'type': FeatureService._identifier(input['type'], 'type'),
-      if (schema == 2) ..._profileProvenance(input),
+      if (schema >= 2) ..._profileProvenance(input),
       'requirements': _texts(
         input['requirements'],
         'requirements',
@@ -404,6 +437,10 @@ final class _FeatureSpec {
       'unknowns': _texts(input['unknowns'], 'unknowns'),
       'pending_enhancements': _enhancements(input['pending_enhancements']),
       'design_refs': _designRefs(input['design_refs']),
+      if (schema == 3) ...{
+        'navigation': _requirements(input, 'navigation', 'destination'),
+        'permissions': _requirements(input, 'permissions', 'requirement'),
+      },
     });
   }
 
@@ -426,7 +463,7 @@ final class _FeatureSpec {
     'source': source,
     for (final field in ['schema_version', 'scope', 'name', 'type'])
       field: data[field],
-    if (data['schema_version'] == 2) ...{
+    if (data.containsKey('profile')) ...{
       'profile': data['profile'],
       'profile_version': data['profile_version'],
     },
@@ -437,13 +474,19 @@ final class _FeatureSpec {
       'pending_enhancements',
     ])
       field: (data[field] as List).length,
+    if (data['schema_version'] == 3)
+      for (final field in ['navigation', 'permissions'])
+        field: featureRequirementEvidence(
+          data[field] as List<Map<String, String?>>?,
+        ),
   };
 
   static Map<String, String?> _profileProvenance(Map<String, dynamic> input) {
     if (!input.containsKey('profile') ||
         !input.containsKey('profile_version')) {
-      throw const FormatException(
-        'Feature schema version 2 requires profile and profile_version. '
+      throw FormatException(
+        'Feature schema version ${input['schema_version']} requires profile '
+        'and profile_version. '
         'Use null for unknown values.',
       );
     }
@@ -467,6 +510,48 @@ final class _FeatureSpec {
           ? null
           : _text(version, 'profile_version'),
     };
+  }
+
+  static List<Map<String, String?>>? _requirements(
+    Map<String, dynamic> input,
+    String section,
+    String detail,
+  ) {
+    if (!input.containsKey(section)) {
+      throw FormatException('Specify $section or use null for unknown.');
+    }
+    final value = input[section];
+    if (value == null) return null;
+
+    final navigation = section == 'navigation';
+    final fields = {'id', if (navigation) 'kind', detail};
+    final ids = <String>{};
+    final entries = <Map<String, String?>>[];
+    for (final entry in _objects(value, section)) {
+      _checkFields(entry, fields, section);
+      final id = FeatureService._identifier(entry['id'], '$section id');
+      if (!ids.add(id)) throw FormatException('$section ids must be unique.');
+      final kind = entry['kind'];
+      if (navigation &&
+          (kind is! String ||
+              !const {'entry', 'transition', 'post_success'}.contains(kind))) {
+        throw const FormatException(
+          'Navigation kind must be entry, transition or post_success.',
+        );
+      }
+      if (!entry.containsKey(detail)) {
+        throw FormatException(
+          'Specify $section $detail or use null for unknown.',
+        );
+      }
+      final text = entry[detail];
+      entries.add({
+        'id': id,
+        if (navigation) 'kind': kind as String,
+        detail: text == null ? null : _text(text, '$section $detail'),
+      });
+    }
+    return entries;
   }
 
   static List<Map<String, Object?>> _enhancements(Object? input) {

@@ -8,7 +8,7 @@ Use the [closure audit](CAPABILITY_CLOSURE_AUDIT.md) to select a batch. Rank par
 
 For each batch, record stable task and requirement IDs, dependencies, outputs, acceptance tests, and the gate for fully verified status. Expand section-wide placeholders into independently traceable requirements as their acceptance becomes concrete. Retain canonical section links and record denominator changes with each checkpoint. Keep parent workstreams outside actionable task totals. When native, live, or approval evidence is unavailable, record the exact limitation and take a dependency-ready batch using the required evidence sources.
 
-The first closure batch verified C06 after the catalog lookup, conflict handling, planning and cross-platform publication gates passed. T-002r completed independently during CI. The next ranked batch is C38, starting with T-009a.
+The first closure batch verified C06 after the catalog lookup, conflict handling, planning and cross-platform publication gates passed. T-002r completed independently during CI. The next ranked batch is C38, starting with T-009a. C10 is the current independent implementation batch while C38 has open native and coverage gates. The C10 closure gate requires typed §23 content, guarded active edits, legacy migration and end-to-end feature consumption.
 
 | ID | Scope and prerequisite | Deliverable and acceptance | Status |
 | --- | --- | --- | --- |
@@ -24,7 +24,8 @@ These tasks extend decomposition of the 11 parent workstreams. Readiness follows
 | ID | Parent and prerequisite | Deliverable and acceptance | Status |
 | --- | --- | --- | --- |
 | T-002s | T-002, C02, T-002r | Preview and export an exact local profile as an importable declarative manifest. Verify deterministic round-trip, protected destination refusal, and explicit selection. | Local verified |
-| T-003ae | T-003, C10, T-003r | Add typed feature navigation and permission requirements through validation, migration and plan evidence. Verify explicit unknowns and roundtrip. | Queued |
+| T-003ae | T-003, C10.8–.9, T-003r | Add typed feature navigation and permission requirements through validation, migration and plan evidence. Verify explicit unknowns and roundtrip. | Complete for schema v3 requirements and explicit create-only migration. |
+| T-003af | T-003, C10.1, C10.2, T-003ae | Preview a reviewed active feature edit from an exact scoped record and explicit local candidate. Bind both inputs, protect the active path, report metadata-only changes and verify read-only operation. | Ready |
 | T-004f | T-004, C16, T-004e | Normalize an explicit Swagger 2 local contract into bounded operation inventory. Verify source provenance and unsupported or malformed constructs. | Queued |
 | T-005av | T-005, C13, T-005au | Capture bounded in-project analyzer options includes in graph evidence. Verify indirect drift, unsafe links and absent or cyclic includes. | Queued |
 | T-006e | T-006, C22, T-001 | Detect existing ARB localization configuration and report missing and duplicate keys. Verify scoped catalogs and preserved translations. | Local verified |

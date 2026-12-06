@@ -122,7 +122,8 @@ Commands
   feature import FILE | list | pending      Store and inspect local feature requirements
   feature inspect SCOPE NAME                Read the recorded feature specification
   feature spec validate FILE | SCOPE NAME  Check a draft or stored specification schema
-  feature spec migrate FILE OUTPUT         Create a version 2 migration candidate
+  feature spec migrate FILE OUTPUT [--to VERSION]
+                                            Create a versioned migration candidate
   feature plan SCOPE NAME [--max-bytes N]   Plan work from the specification and linked ADRs
   feature export SCOPE NAME [--max-bytes N] Build a portable implementation handoff
                  [--include-decisions]      Include accepted ADRs linked to the feature
@@ -2670,16 +2671,31 @@ final class DevKitCli {
           ),
         };
       case 'migrate':
-        _requireCount(arguments, 3, 'feature spec migrate FILE OUTPUT');
+        const syntax = 'feature spec migrate FILE OUTPUT [--to VERSION]';
+        final local = (ArgParser()..addOption('to', defaultsTo: '2')).parse(
+          arguments.skip(1),
+        );
+        _requireCount(local.rest, 2, syntax);
+        final targetVersion = switch (local.option('to')) {
+          '2' => 2,
+          '3' => 3,
+          _ => throw const FormatException(
+            'Expected feature migration target 2 or 3.',
+          ),
+        };
         return _apply(
           project,
           _effectiveConfig(project),
-          service.migrateToV2(arguments[1], arguments[2]),
+          service.migrate(
+            local.rest[0],
+            local.rest[1],
+            targetVersion: targetVersion,
+          ),
           dryRun,
         );
       default:
         throw const FormatException(
-          'Usage: devkit feature spec validate FILE | SCOPE NAME | migrate FILE OUTPUT',
+          'Usage: devkit feature spec validate FILE | SCOPE NAME | migrate FILE OUTPUT [--to VERSION]',
         );
     }
   }
