@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_devkit/src/maintenance.dart';
 import 'package:flutter_devkit/src/project.dart';
 import 'package:path/path.dart' as p;
@@ -10,6 +11,8 @@ const _assessmentId = 'flutter_3_50_1_android_toolchain';
 const _wrapper = 'android/gradle/wrapper/gradle-wrapper.properties';
 const _kotlin = 'android/settings.gradle.kts';
 const _groovy = 'android/settings.gradle';
+const _app = 'android/app/build.gradle.kts';
+const _catalog = 'android/gradle/libs.versions.toml';
 
 void main() {
   late Directory root;
@@ -30,6 +33,31 @@ void main() {
         sdkEnvironment: const <String, String>{},
         gitEnvironment: const <String, String>{},
       ).upgradePlan(mode: 'safe', target: target);
+
+  Map<String, String> snapshot() => {
+    for (final file in root.listSync(recursive: true).whereType<File>())
+      p.relative(file.path, from: root.path): base64.encode(
+        file.readAsBytesSync(),
+      ),
+  };
+
+  Future<Map> assessUnchanged() async {
+    final before = snapshot();
+    final assessment = _assessments(await upgrade()).single;
+    expect(snapshot(), before);
+    expect(assessment['runtime_status'], 'pending');
+    expect(
+      assessment['android_application_plugin'],
+      containsPair('runtime_status', 'pending'),
+    );
+    expect(
+      (assessment['runtime_checks'] as List).map(
+        (check) => (check as Map)['status'],
+      ),
+      everyElement('pending'),
+    );
+    return assessment;
+  }
 
   test(
     'reports below-floor Kotlin and wrapper declarations without edits',
@@ -221,6 +249,163 @@ plugins {
   );
 
   test(
+    'compares an applied app AGP alias independently of settings AGP',
+    () async {
+      const script = '''
+plugins {
+    alias(libs.plugins.android.application)
+}
+''';
+      write(_wrapper, _distribution('9.5.0'));
+      write(_kotlin, '''
+plugins {
+    id("com.android.application") version "9.4.0" apply false
+}
+''');
+      write(_app, script);
+
+      for (final (version, status, topStatus) in [
+        ('9.1.0', 'below_required', 'review_required'),
+        ('9.1.1', 'below_recommended', 'review_required'),
+        ('9.3.1', 'meets_reviewed_range', 'observed'),
+        ('10.0.0', 'unsupported_major', 'review_required'),
+      ]) {
+        final catalog =
+            '''
+[versions]
+agp = "$version"
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+''';
+        write(_catalog, catalog);
+
+        final assessment = await assessUnchanged();
+
+        expect(assessment['status'], topStatus);
+        _expectCheck(assessment, 'gradle', 'meets_reviewed_range', '9.5.0');
+        _expectCheck(assessment, 'agp', 'meets_reviewed_range', '9.4.0');
+        expect(_check(assessment, 'agp'), containsPair('path', _kotlin));
+        final agp = assessment['android_application_plugin'] as Map;
+        expect(
+          agp['app_application'],
+          allOf([
+            containsPair('status', 'declared'),
+            containsPair('path', _app),
+            containsPair('line', 2),
+            containsPair('sha256', _sha256(script)),
+            containsPair('catalog_path', _catalog),
+            containsPair('catalog_sha256', _sha256(catalog)),
+            containsPair('catalog_alias', 'android-application'),
+            containsPair('plugin_id', 'com.android.application'),
+            containsPair('declared_version', version),
+          ]),
+        );
+        expect(
+          agp['app_comparison'],
+          allOf([
+            containsPair('id', 'agp'),
+            containsPair('status', status),
+            containsPair('declared_version', version),
+            containsPair('minimum', '9.1.1'),
+            containsPair('recommended', '9.3.1'),
+            containsPair('first_unsupported_major', 10),
+          ]),
+        );
+      }
+    },
+  );
+
+  test('records a disabled AGP alias and leaves unknown catalog metadata unresolved', () async {
+    write(_wrapper, _distribution('9.5.0'));
+    write(_kotlin, '''
+plugins {
+    id("com.android.application") version "9.3.1" apply false
+}
+''');
+    write(_catalog, '''
+[plugins]
+android-application = { id = "com.android.application", version = "10.0.0" }
+''');
+    write(_app, '''
+plugins {
+    alias(libs.plugins.android.application) apply false
+}
+''');
+
+    final disabledAssessment = await assessUnchanged();
+    final disabled = disabledAssessment['android_application_plugin'] as Map;
+    expect(disabledAssessment['status'], 'observed');
+    expect(
+      disabled['app_application'],
+      allOf(
+        containsPair('status', 'not_applied'),
+        containsPair('declared_version', '10.0.0'),
+      ),
+    );
+    expect(disabled['app_comparison'], containsPair('status', 'not_applied'));
+    expect(disabled['app_comparison'], isNot(contains('declared_version')));
+
+    for (final invocation in [
+      'alias(libs.plugins.android.unknown)',
+      'alias(libs.plugins.android.application) apply choice',
+    ]) {
+      write(_app, 'plugins {\n    $invocation\n}\n');
+      final unknownAssessment = await assessUnchanged();
+      final unknown = unknownAssessment['android_application_plugin'] as Map;
+      expect(unknownAssessment['status'], 'observed');
+      _expectCheck(unknownAssessment, 'agp', 'meets_reviewed_range', '9.3.1');
+      expect(unknown['app_application'], containsPair('status', 'unresolved'));
+      expect(unknown['app_application'], isNot(contains('declared_version')));
+      expect(unknown, isNot(contains('app_comparison')));
+    }
+  });
+
+  test('does not infer Kotlin applicability from an app AGP alias', () async {
+    write(_wrapper, _distribution('9.5.0'));
+    write('android/gradle.properties', 'android.builtInKotlin=false\n');
+    write(_kotlin, '''
+plugins {
+    id("org.jetbrains.kotlin.android") version "2.4.20" apply false
+}
+''');
+    write(_catalog, '''
+[plugins]
+android-application = { id = "com.android.application", version = "9.3.1" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version = "2.4.9" }
+''');
+    write(_app, '''
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+}
+''');
+
+    final assessment = await assessUnchanged();
+
+    expect(assessment['status'], 'partial');
+    _expectCheck(assessment, 'agp', 'unresolved', null);
+    final agp = assessment['android_application_plugin'] as Map;
+    expect(
+      agp['app_comparison'],
+      allOf(
+        containsPair('status', 'meets_reviewed_range'),
+        containsPair('declared_version', '9.3.1'),
+      ),
+    );
+    final kotlin = assessment['kotlin_gradle_plugin'] as Map;
+    expect(
+      kotlin['app_application'],
+      containsPair('declared_version', '2.4.9'),
+    );
+    expect(kotlin['declaration'], containsPair('declared_version', '2.4.20'));
+    for (final field in ['comparison', 'app_comparison']) {
+      expect(kotlin[field], containsPair('status', 'applicability_unresolved'));
+      expect(kotlin[field], isNot(contains('declared_version')));
+    }
+    expect(kotlin['runtime_status'], 'pending');
+  });
+
+  test(
     'leaves aliases, dynamic values and block comments unresolved',
     () async {
       write(
@@ -283,6 +468,8 @@ plugins {
         : false,
   );
 }
+
+String _sha256(String text) => sha256.convert(utf8.encode(text)).toString();
 
 String _distribution(String version, {bool escaped = true}) =>
     'distributionUrl=https${escaped ? r'\' : ''}://services.gradle.org/distributions/gradle-$version-all.zip';

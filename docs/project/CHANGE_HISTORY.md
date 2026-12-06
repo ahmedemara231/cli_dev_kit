@@ -241,3 +241,4 @@
 | T-009e69 | Observe Android app Kotlin plugin declarations independently from settings version declarations. |
 | T-009e70 | Observe conventional Android Kotlin version-catalog aliases in read-only Flutter upgrade plans. |
 | T-009e71 | Compare applied Kotlin catalog versions independently against reviewed Flutter external KGP policy. |
+| T-009e72 | Compare conventional app Android Gradle Plugin aliases independently against the reviewed Flutter policy. |

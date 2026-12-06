@@ -19,6 +19,15 @@ Map<String, Object?> flutterAndroidAssessment(
       (path: path, input: _read(project, path)),
   ];
   final agp = _settingsDeclaration(settings, _agpId);
+  final app = _AndroidAppPluginInputs(project, settings);
+  final agpApplication = _appPluginApplication(app, _agpId, _agpPluginIds);
+  final agpComparison = _appPolicyComparison(
+    agpApplication,
+    'agp',
+    policy.agpMinimum,
+    policy.agpWarning,
+    unsupportedMajor: policy.agpFirstUnsupportedMajor,
+  );
   final checks = [
     _check(
       'gradle',
@@ -39,10 +48,11 @@ Map<String, Object?> flutterAndroidAssessment(
     policy,
     agp,
     _settingsDeclaration(settings, _kgpId, absent: 'not_declared'),
-    settings,
+    _appPluginApplication(app, _kgpId, _kotlinPluginIds),
   );
   final needsReview =
       checks.any((check) => _requiresReview.contains(check['status'])) ||
+      _requiresReview.contains(agpComparison?['status']) ||
       kotlin.needsReview;
   return {
     'id': 'flutter_${policy.version.replaceAll('.', '_')}_android_toolchain',
@@ -56,6 +66,11 @@ Map<String, Object?> flutterAndroidAssessment(
         : 'partial',
     'runtime_status': 'pending',
     'checks': checks,
+    'android_application_plugin': {
+      'app_application': agpApplication,
+      if (agpComparison != null) 'app_comparison': agpComparison,
+      'runtime_status': 'pending',
+    },
     'kotlin_gradle_plugin': kotlin.report,
     'runtime_checks': [
       for (final check in policy.runtimeChecks) {...check, 'status': 'pending'},
@@ -241,7 +256,7 @@ Map<String, Object?> _builtInKotlin(Project project) {
   AndroidReleaseGuidance policy,
   _Declaration agp,
   _Declaration kgp,
-  List<_AndroidSource> settings,
+  Map<String, Object?> application,
 ) {
   final builtIn = _builtInKotlin(project);
   final agpMajor = agp.version == null
@@ -266,25 +281,13 @@ Map<String, Object?> _builtInKotlin(Project project) {
     policy.kgpMinimum,
     policy.kgpWarning,
   );
-  final application = _appKotlinApplication(project, settings);
-  final appVersion = application['declared_version'] as String?;
-  final appApplicability = application['status'] == 'not_applied'
-      ? 'not_applied'
-      : applicability;
-  final appComparison = appVersion == null
-      ? null
-      : _check(
-          'kgp',
-          (
-            version: appApplicability == 'external_comparison'
-                ? appVersion
-                : null,
-            status: appApplicability,
-            path: application['path'] as String?,
-          ),
-          policy.kgpMinimum,
-          policy.kgpWarning,
-        );
+  final appComparison = _appPolicyComparison(
+    application,
+    'kgp',
+    policy.kgpMinimum,
+    policy.kgpWarning,
+    applicability: applicability,
+  );
   return (
     report: {
       'declaration': {
@@ -301,6 +304,32 @@ Map<String, Object?> _builtInKotlin(Project project) {
     needsReview:
         _requiresReview.contains(settingsComparison['status']) ||
         _requiresReview.contains(appComparison?['status']),
+  );
+}
+
+Map<String, Object?>? _appPolicyComparison(
+  Map<String, Object?> application,
+  String id,
+  String minimum,
+  String recommended, {
+  String applicability = 'external_comparison',
+  int? unsupportedMajor,
+}) {
+  final version = application['declared_version'] as String?;
+  if (version == null) return null;
+  final status = application['status'] == 'not_applied'
+      ? 'not_applied'
+      : applicability;
+  return _check(
+    id,
+    (
+      version: status == 'external_comparison' ? version : null,
+      status: status,
+      path: application['path'] as String?,
+    ),
+    minimum,
+    recommended,
+    unsupportedMajor: unsupportedMajor,
   );
 }
 
@@ -326,6 +355,7 @@ final _customCatalog = RegExp(
   r'\b(?:defaultLibrariesExtensionName|versionCatalogs)\b',
 );
 const _kotlinPluginIds = {'org.jetbrains.kotlin.android', 'kotlin-android'};
+const _agpPluginIds = {'com.android.application'};
 const _reservedAccessorParts = {'class', 'convention', 'extensions'};
 
 Iterable<String> _matchingCatalogNames(
@@ -372,7 +402,7 @@ final class _AndroidPluginCatalog {
   final _AndroidInput input;
   Map<String, Object?>? tables;
 
-  Map<String, Object?> resolve(String accessor) {
+  Map<String, Object?> resolve(String accessor, Set<String> pluginIds) {
     final evidence = <String, Object?>{
       'catalog_path': _catalogPath,
       if (input.sha256 case final hash?) 'catalog_sha256': hash,
@@ -399,7 +429,7 @@ final class _AndroidPluginCatalog {
       return {...evidence, 'status': 'unresolved'};
     }
     final pluginId = plugin['id'] as String;
-    if (!_kotlinPluginIds.contains(pluginId)) return {'status': 'other_plugin'};
+    if (!pluginIds.contains(pluginId)) return {'status': 'other_plugin'};
     final versions = tables?['versions'];
     var version = plugin['version'];
     if (version is Map<String, Object?> &&
@@ -444,17 +474,29 @@ String _applicationStatus(String suffix) {
   };
 }
 
-Map<String, Object?> _appKotlinApplication(
-  Project project,
-  List<_AndroidSource> settings,
-) {
-  final files = [
+final class _AndroidAppPluginInputs {
+  _AndroidAppPluginInputs(this.project, this.settings);
+
+  final Project project;
+  final List<_AndroidSource> settings;
+  late final files = [
     for (final path in [
       'android/app/build.gradle',
       'android/app/build.gradle.kts',
     ])
       (path: path, input: _read(project, path, digest: true)),
   ].where((file) => file.input.status != 'missing').toList();
+  late final catalog = _conventionalCatalogScope(settings)
+      ? _AndroidPluginCatalog(project)
+      : null;
+}
+
+Map<String, Object?> _appPluginApplication(
+  _AndroidAppPluginInputs app,
+  RegExp literalId,
+  Set<String> pluginIds,
+) {
+  final files = app.files;
   if (files.isEmpty) return {'status': 'missing'};
   if (files.length != 1) return {'status': 'conflicting'};
   final file = files.single;
@@ -468,9 +510,7 @@ Map<String, Object?> _appKotlinApplication(
   var depth = 0;
   final declarations = <Map<String, Object?>>[];
   Map<String, Object?>? unresolvedAlias;
-  late final conventionalScope = _conventionalCatalogScope(settings);
   final groovy = file.path.endsWith('.gradle');
-  _AndroidPluginCatalog? catalog;
   for (final (index, raw) in const LineSplitter().convert(text).indexed) {
     final parsed = _settingsCode(raw);
     if (parsed == null) return {...result, 'status': 'unresolved'};
@@ -478,7 +518,7 @@ Map<String, Object?> _appKotlinApplication(
     if (inPlugins) {
       if (code == '}') {
         inPlugins = false;
-      } else if (_kgpId.firstMatch(code) case final match?) {
+      } else if (literalId.firstMatch(code) case final match?) {
         declarations.add({
           'status': _applicationStatus(code.substring(match.end).trim()),
         });
@@ -486,13 +526,12 @@ Map<String, Object?> _appKotlinApplication(
               (groovy ? _groovyAlias.firstMatch(code) : null))
           case final match?) {
         final status = _applicationStatus(code.substring(match.end).trim());
-        if (!conventionalScope || status == 'unresolved') {
+        final catalog = status == 'unresolved' ? null : app.catalog;
+        if (catalog == null) {
           unresolved = true;
           continue;
         }
-        final resolved = (catalog ??= _AndroidPluginCatalog(
-          project,
-        )).resolve(match[1]!);
+        final resolved = catalog.resolve(match[1]!, pluginIds);
         if (resolved['status'] == 'other_plugin') continue;
         final evidence = {
           ...resolved,

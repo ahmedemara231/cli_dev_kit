@@ -282,3 +282,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C38.48 | §68 | T-009e69 verifies literal scoped app-level Kotlin declarations, disabled application, settings-only evidence and unresolved aliases. |
 | C38.49 | §68 | T-009e70 verifies scoped Kotlin plugin alias and version evidence from the conventional Android catalog, including normalized references, conflicting keys and input digests. Effective Gradle resolution remains pending. |
 | C38.50 | §68 | T-009e71 verifies independent external KGP policy results for the app catalog version and retains distinct settings, applicability and pending runtime evidence. |
+| C38.51 | §68 | T-009e72 verifies exact app AGP catalog provenance and policy, separate settings data and unresolved effective KGP and runtime evidence. |
