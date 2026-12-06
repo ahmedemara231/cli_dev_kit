@@ -246,3 +246,4 @@
 | T-009e74 | Capture and replay exact Flutter 3.50.2 native policy on Android, Apple, Windows and Linux target plans. |
 | T-009e75 | Assess exact Flutter 3.50.2 standalone UI localization delegate applicability and verify real generated output. |
 | T-009e76 | Verify the expanded combined official release, native policy and actual Flutter Pub lockfile gate. |
+| T-009e77 | Compare an explicit candidate lockfile in a Flutter plan before package interval selection. |

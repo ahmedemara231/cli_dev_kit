@@ -213,3 +213,5 @@ The Android target assessment reports scoped Kotlin plugin and built-in Kotlin d
 `android_application_plugin` reports the scoped app AGP alias and compares its declared version with the reviewed target policy. The settings AGP check remains available in `checks`. Effective AGP and Kotlin resolution remain open until actual Gradle verification.
 
 An `upgrade flutter` plan crossing to the exact Flutter 3.50.2 archive revision can report `flutter_3_50_2_localization_delegates`. Supply the captured 3.50.2 patch notes. The plan matches direct standalone dependencies and `flutter.generate` and reports the expected generated import and delegate spread. A missing capture or mismatched archive revision leaves the prediction absent.
+
+`upgrade flutter --to VERSION --candidate-lockfile FILE` can compare the two locks before selecting package intervals. It reports the bounded change and source inventory and recorded SDK constraints. Public version transitions retain their interval-review requirement until the appropriate source evidence is attached. Solver and runtime results remain pending.

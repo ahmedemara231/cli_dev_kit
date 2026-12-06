@@ -847,11 +847,177 @@ void main() {
         String path = candidatePath,
       }) => run([path], expected, command: ['package-locks']);
 
-      Map<String, Object?> observedLockfile(File file) => {
-        'path': candidatePath,
+      Map<String, Object?> observedLockfile(
+        File file, {
+        String path = candidatePath,
+      }) => {
+        'path': path,
         'status': 'observed',
         'sha256': sha256.convert(file.readAsBytesSync()).toString(),
       };
+
+      Future<Map> standaloneAssessment({
+        String path = candidatePath,
+        List<String> flutterOptions = const [],
+      }) async {
+        final plan = await run(
+          [...flutterOptions, '--candidate-lockfile', path],
+          4,
+          command: flutter,
+        );
+        final assessments = (plan['migration_assessments'] as List).cast<Map>();
+        expect(
+          assessments.map((row) => row['id']),
+          isNot(
+            anyOf(
+              contains('public_package_release_interval'),
+              contains('public_package_release_intervals'),
+            ),
+          ),
+        );
+        final row = assessments.singleWhere(
+          (row) => row['id'] == 'candidate_package_lockfile_comparison',
+        );
+        expect(row['classification'], 'dependency_evidence');
+        expect(row['target_resolution'], 'pending');
+        expect(row['compatibility_status'], 'pending');
+        return row;
+      }
+
+      test(
+        'compares candidate locks before selecting package release intervals',
+        () async {
+          final baseline = writeLockfile(
+            version: _build,
+            digest: archiveDigest,
+            sdkFields:
+                'sdks:\n  dart: ">=3.13.0 <4.0.0"\n  flutter: ">=3.50.0"\n',
+          );
+          final candidate = writeLockfile(
+            path: candidatePath,
+            version: _target,
+            digest: targetDigest,
+            sdkFields: 'sdks:\n  dart: ">=3.15.0"\n  flutter: ">3.50.1"\n',
+          );
+          final baselineEvidence = observedLockfile(
+            baseline,
+            path: 'pubspec.lock',
+          );
+          final candidateEvidence = observedLockfile(candidate);
+
+          final row = await standaloneAssessment();
+
+          expect(row['status'], 'observed');
+          final changes = row['lockfile_changes'] as Map;
+          expect(changes, await compare(0));
+          expect(changes['baseline'], baselineEvidence);
+          expect(changes['candidate'], candidateEvidence);
+          expect((changes['packages'] as List).single, {
+            'name': _package,
+            'baseline': {
+              'status': 'recorded',
+              'version': _build,
+              'source': 'pub_dev',
+              'archive_digest_status': 'recorded',
+            },
+            'candidate': {
+              'status': 'recorded',
+              'version': _target,
+              'source': 'pub_dev',
+              'archive_digest_status': 'recorded',
+            },
+            'changes': ['version_changed'],
+            'evidence_status': 'interval_review_required',
+          });
+
+          writeFlutterArchive('3.14.0');
+          final withArchive = await standaloneAssessment(
+            flutterOptions: flutterArchive,
+          );
+          expect(withArchive['lockfile_changes'], changes);
+          final constraints = withArchive['lockfile_sdk_constraints'] as Map;
+          expect(constraints['sdk_origin_status'], 'unverified');
+          for (final (
+                key,
+                evidence,
+                dartConstraint,
+                flutterConstraint,
+                checkStatus,
+              )
+              in [
+                (
+                  'baseline',
+                  baselineEvidence,
+                  '>=3.13.0 <4.0.0',
+                  '>=3.50.0',
+                  'allows_declared_constraint',
+                ),
+                (
+                  'candidate',
+                  candidateEvidence,
+                  '>=3.15.0',
+                  '>3.50.1',
+                  'outside_declared_constraint',
+                ),
+              ]) {
+            expect(constraints[key], {
+              'lockfile': evidence,
+              'checks': [
+                {
+                  'field': 'dart',
+                  'status': checkStatus,
+                  'source': 'sdks',
+                  'constraint': dartConstraint,
+                  'target_version': '3.14.0',
+                  'version_source': 'local_release_archive',
+                },
+                {
+                  'field': 'flutter',
+                  'status': checkStatus,
+                  'source': 'sdks',
+                  'constraint': flutterConstraint,
+                  'target_version': flutterTarget,
+                  'version_source': 'explicit_target',
+                },
+              ],
+            });
+          }
+        },
+      );
+
+      test(
+        'preserves candidate-only gaps for missing or unreadable locks',
+        () async {
+          final baseline = writeLockfile();
+          write('review/malformed.lock', 'packages: [\n');
+          Directory(p.join(root.path, 'review', 'directory.lock')).createSync();
+          for (final (path, status) in [
+            ('review/missing.lock', 'absent'),
+            ('review/malformed.lock', 'invalid'),
+            ('review/directory.lock', 'unavailable'),
+          ]) {
+            final row = await standaloneAssessment(path: path);
+            final changes = row['lockfile_changes'] as Map;
+            expect(row['status'], 'partial');
+            expect(changes['reason'], 'lockfile_unavailable');
+            expect(changes['packages'], isEmpty);
+            expect(
+              changes['baseline'],
+              observedLockfile(baseline, path: 'pubspec.lock'),
+            );
+            expect(changes['candidate'], {'path': path, 'status': status});
+            final sdk = row['lockfile_sdk_constraints'] as Map;
+            final candidateSdk = sdk['candidate'] as Map;
+            expect(candidateSdk['lockfile'], changes['candidate']);
+            expect(
+              (candidateSdk['checks'] as List).cast<Map>().map(
+                (check) => check['status'],
+              ),
+              everyElement('lockfile_unavailable'),
+            );
+          }
+        },
+      );
 
       group('with verified release evidence for both endpoints', () {
         setUp(() {
@@ -1079,34 +1245,39 @@ void main() {
         }
       });
 
-      test('rejects missing scope and unsafe candidate paths', () async {
-        const from = ['--package-from', _baseline];
-        const to = ['--package-to', _target];
-        const candidate = ['--candidate-lockfile', candidatePath];
-        for (final options in [
-          candidate,
-          [...from, ...to, ...candidate],
-          [...listingOption, ...to, ...candidate],
-          [...listingOption, ...from, ...candidate],
-        ]) {
-          await run(options, 2, command: flutter);
-        }
-        await run(
-          [...listingOption, ...from, ...to, ...candidate],
-          2,
-          command: ['flutter'],
-        );
-        for (final path in [
-          '../candidate.lock',
-          p.join(root.path, 'candidate.lock'),
-        ]) {
+      test(
+        'requires a target, complete supplied interval flags and safe paths',
+        () async {
+          const from = ['--package-from', _baseline];
+          const to = ['--package-to', _target];
+          const candidate = ['--candidate-lockfile', candidatePath];
+          for (final options in [
+            [...from, ...to, ...candidate],
+            [...listingOption, ...to, ...candidate],
+            [...listingOption, ...from, ...candidate],
+          ]) {
+            await run(options, 2, command: flutter);
+          }
+          await run(candidate, 4, command: flutter);
+          await run(candidate, 2, command: ['flutter']);
           await run(
-            [...listingOption, ...from, ...to, '--candidate-lockfile', path],
+            [...listingOption, ...from, ...to, ...candidate],
             2,
-            command: flutter,
+            command: ['flutter'],
           );
-        }
-      });
+          for (final path in [
+            '../candidate.lock',
+            p.join(root.path, 'candidate.lock'),
+          ]) {
+            await run(['--candidate-lockfile', path], 2, command: flutter);
+            await run(
+              [...listingOption, ...from, ...to, '--candidate-lockfile', path],
+              2,
+              command: flutter,
+            );
+          }
+        },
+      );
 
       test(
         'does not follow candidate lockfile links',
@@ -1123,6 +1294,13 @@ void main() {
             'lockfile': {'path': 'candidate.lock', 'status': 'unavailable'},
             'status': 'lockfile_unavailable',
           });
+          final standalone = await standaloneAssessment(
+            path: p.basename(link.path),
+          );
+          expect(
+            standalone['lockfile_changes'],
+            await compare(4, path: 'candidate.lock'),
+          );
         },
         skip: Platform.isWindows
             ? 'Symlink creation can require elevation.'

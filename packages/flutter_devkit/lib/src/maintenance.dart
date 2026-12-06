@@ -476,10 +476,9 @@ final class MaintenanceService {
       );
     }
     if (candidateLockfile != null) {
-      if (packageRange == null && packageIntervals == null) {
+      if (target == null) {
         throw const FormatException(
-          '--candidate-lockfile requires --package-intervals or the '
-          '--package-listing, --package-from and --package-to options.',
+          'Provide an explicit Flutter target with a candidate lockfile.',
         );
       }
       _validateCandidateLockfilePath(candidateLockfile);
@@ -555,7 +554,8 @@ final class MaintenanceService {
         crossesFlutter350 ||
             selectedArchives != null ||
             selectedPackageRange != null ||
-            manifest != null
+            manifest != null ||
+            candidateLockfile != null
         ? PackageLockEvidence.observe(project, lockfileStatus)
         : null;
     final candidate = candidateLockfile == null
@@ -630,6 +630,8 @@ final class MaintenanceService {
           candidate,
           targetSdk!,
         ),
+      if (candidate != null && selectedPackageRange == null && manifest == null)
+        _candidateLockfileAssessment(lockfile!, candidate, targetSdk!),
       if (androidPolicy != null &&
           (target == '3.50.1' || androidSource != null) &&
           platforms.any((entry) => entry['platform'] == 'android'))
@@ -1177,6 +1179,27 @@ final class MaintenanceService {
           endpoints['target_flutter_constraint_check'],
       'lockfile_sdk_constraints': _lockfileSdkConstraints(
         lockfile,
+        candidate,
+        targetSdk,
+      ),
+      'target_resolution': 'pending',
+      'compatibility_status': 'pending',
+    };
+  }
+
+  Map<String, Object?> _candidateLockfileAssessment(
+    PackageLockEvidence baseline,
+    PackageLockEvidence candidate,
+    _PackageSdkTarget targetSdk,
+  ) {
+    final comparison = baseline.compareWith(candidate);
+    return {
+      'id': 'candidate_package_lockfile_comparison',
+      'classification': 'dependency_evidence',
+      'status': comparison['status'],
+      'lockfile_changes': comparison,
+      'lockfile_sdk_constraints': _lockfileSdkConstraints(
+        baseline,
         candidate,
         targetSdk,
       ),
