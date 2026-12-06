@@ -2896,6 +2896,12 @@ capabilities:
       requirements, unresolved sources and read-only operation.
     specification_section: 68
     status: verified
+  - id: C38.56
+    requirement: Derive exact hosted version intervals from an observed Pub lock pair and select
+      bounded existing official listing and archive captures by exact path. Associate only endpoints
+      matched to published archive digests and preserve gaps and unsupported sources.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2906,6 +2912,7 @@ capabilities:
   - packages/flutter_devkit/lib/src/sdk_guidance_types.dart
   - packages/flutter_devkit/lib/src/sdk_guidance_capture.dart
   - packages/flutter_devkit/lib/src/sdk_guidance_directory.dart
+  - packages/flutter_devkit/lib/src/package_guidance_directory.dart
   - packages/flutter_devkit/lib/src/android_release_guidance.dart
   - packages/flutter_devkit/lib/src/xcode_release_guidance.dart
   - packages/flutter_devkit/lib/src/cocoapods_release_guidance.dart
@@ -2956,7 +2963,7 @@ capabilities:
   - packages/flutter_devkit/test/linux_desktop_assessment_test.dart
   verification:
     status: partial
-    source_revision: T-009e77
+    source_revision: T-009e78
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -3044,6 +3051,7 @@ capabilities:
     - T-009e75/Standalone UI localization delegate applicability
     - T-009e76/Expanded combined release and actual Pub lockfile gate
     - T-009e77/Independent candidate lockfile planning
+    - T-009e78/Directory-selected public package interval evidence
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -3059,7 +3067,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Select local package evidence for observed hosted transitions under T-009e78.
+  next_action: Acquire missing exact public package directory evidence under T-009e79.
 - id: C39
   name: Code Modernization
   specification_refs:

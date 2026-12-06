@@ -1019,6 +1019,425 @@ void main() {
         },
       );
 
+      group('local package guidance directory', () {
+        const directory = 'review/guidance';
+        const listingPath = '$directory/pub-package-$_package.json';
+        const baselineArchive =
+            '$directory/pub-archive-$_package-$_target.json';
+        const candidateArchive =
+            '$directory/pub-archive-$_package-$_build.json';
+        const directoryOptions = ['--package-guidance-directory', directory];
+
+        void writeListing() {
+          _writeCache(
+            root,
+            listingPath,
+            _package,
+            _target,
+            _listing(_package, [
+              _release(_package, _build, digest: archiveDigest),
+              _release(_package, _target, digest: targetDigest),
+            ]),
+          );
+        }
+
+        void writeBothArchives() {
+          _writeArchive(
+            root,
+            baselineArchive,
+            _package,
+            _target,
+            targetArchive,
+          );
+          File(p.join(root.path, 'build.json'))
+              .copySync(p.join(root.path, candidateArchive));
+        }
+
+        void writeTransition({String? candidateDigest}) {
+          writeLockfile(
+            version: _target,
+            digest: targetDigest,
+            otherPackages: [
+              _hostedPackage(
+                'alternate_fixture',
+                '1.0.0',
+                url: 'https://$privateHost',
+              ),
+              _hostedPackage('removed_fixture', '1.0.0'),
+            ],
+          );
+          writeLockfile(
+            path: candidatePath,
+            version: _build,
+            digest: candidateDigest ?? archiveDigest,
+            otherPackages: [
+              _hostedPackage(
+                'alternate_fixture',
+                '2.0.0',
+                url: 'https://$privateHost',
+              ),
+              _hostedPackage('added_fixture', '1.0.0'),
+            ],
+          );
+        }
+
+        Future<Map> select() =>
+            standaloneAssessment(flutterOptions: directoryOptions);
+
+        Map selection(Map row) {
+          final selected = row['package_guidance_selection'] as Map;
+          expect(selected['path'], directory);
+          expect(jsonEncode(row), isNot(contains(privateHost)));
+          return selected;
+        }
+
+        Map selectedPackage(Map row) =>
+            (selection(row)['packages'] as List).single as Map;
+
+        Map packageChange(Map row, String name) =>
+            (row['lockfile_changes']['packages'] as List)
+                .cast<Map>()
+                .singleWhere((item) => item['name'] == name);
+
+        setUp(() {
+          Directory(p.join(root.path, directory)).createSync(recursive: true);
+          writeTransition();
+        });
+
+        test(
+          'associates only the selected hosted transition in descending order',
+          () async {
+            writeListing();
+            writeBothArchives();
+            write(
+              '$directory/pub-package-alternate_fixture.json',
+              'ignored private fixture',
+            );
+            write(
+              '$directory/pub-package-removed_fixture.json',
+              'ignored removed fixture',
+            );
+            write(
+              '$directory/pub-package-added_fixture.json',
+              'ignored added fixture',
+            );
+
+            final row = await select();
+
+            final selected = selection(row);
+            expect(selected['status'], 'observed');
+            expect(selected['candidates'], 1);
+            expect(selected['omitted_count'], 0);
+            final package = selectedPackage(row);
+            expect(package['name'], _package);
+            expect(package['from'], _target);
+            expect(package['to'], _build);
+            expect(package['status'], 'observed');
+            expect(package['listing'], {
+              'path': listingPath,
+              'status': 'loaded',
+            });
+            expect(
+              package['archives'],
+              unorderedEquals([
+                {
+                  'version': _target,
+                  'path': baselineArchive,
+                  'status': 'loaded',
+                },
+                {
+                  'version': _build,
+                  'path': candidateArchive,
+                  'status': 'loaded',
+                },
+              ]),
+            );
+            final interval = (row['intervals'] as List).single as Map;
+            expect(interval['status'], 'observed');
+            expect(interval['association_status'], 'verified');
+            expect(interval['baseline'], containsPair('status', 'matched'));
+            expect(interval['candidate'], containsPair('status', 'matched'));
+            expect(
+              interval['range'],
+              allOf(
+                containsPair('direction', 'descending'),
+                containsPair('from', _target),
+                containsPair('to', _build),
+                containsPair('status', 'available'),
+              ),
+            );
+            expect(packageChange(row, _package)['interval_evidence'], {
+              'status': 'available',
+              'from': _target,
+              'to': _build,
+              'direction': 'descending',
+            });
+            expect(
+              packageChange(row, 'alternate_fixture')['evidence_status'],
+              'source_unverified',
+            );
+            expect(
+              packageChange(row, 'removed_fixture')['evidence_status'],
+              'package_removed',
+            );
+            expect(
+              packageChange(row, 'added_fixture')['evidence_status'],
+              'package_added',
+            );
+            expect(
+              packageChange(row, _package)['evidence_status'],
+              'interval_evidence_available',
+            );
+          },
+        );
+
+        test(
+          'preserves missing, invalid and unrelated listing evidence',
+          () async {
+            Future<void> unavailable(String status) async {
+              final row = await select();
+              expect(selection(row)['status'], 'partial');
+              final package = selectedPackage(row);
+              expect(package['status'], 'listing_unavailable');
+              expect(package['listing'], {
+                'path': listingPath,
+                'status': status,
+              });
+              expect(package, isNot(contains('archives')));
+              expect(row['intervals'], isEmpty);
+              expect(
+                packageChange(row, _package)['evidence_status'],
+                'interval_review_required',
+              );
+            }
+
+            await unavailable('missing');
+            write(listingPath, '{invalid');
+            await unavailable('invalid_capture');
+            _writeCache(
+              root,
+              listingPath,
+              'other_fixture',
+              _build,
+              _listing('other_fixture', [
+                _release('other_fixture', _build, digest: archiveDigest),
+              ]),
+            );
+            await unavailable('identity_mismatch');
+          },
+        );
+
+        test('retains partial intervals for unavailable or conflicting archive evidence', () async {
+          writeListing();
+          _writeArchive(
+            root,
+            baselineArchive,
+            _package,
+            _target,
+            targetArchive,
+          );
+          Future<void> partial(
+            String selectionStatus,
+            String digestStatus,
+          ) async {
+            final row = await select();
+            expect(selection(row)['status'], 'partial');
+            final package = selectedPackage(row);
+            expect(package['status'], 'partial');
+            expect(
+              package['archives'],
+              unorderedEquals([
+                {
+                  'version': _target,
+                  'path': baselineArchive,
+                  'status': 'loaded',
+                },
+                {
+                  'version': _build,
+                  'path': candidateArchive,
+                  'status': selectionStatus,
+                },
+              ]),
+            );
+            final interval = (row['intervals'] as List).single as Map;
+            expect(interval['status'], 'partial');
+            expect(interval['association_status'], 'verified');
+            expect(interval['baseline'], containsPair('status', 'matched'));
+            expect(interval['candidate'], containsPair('status', 'matched'));
+            final releases = (interval['range']['releases'] as List)
+                .cast<Map>();
+            expect(
+              releases.singleWhere(
+                (release) => release['version'] == _build,
+              )['archive_status'],
+              digestStatus,
+            );
+            expect(
+              packageChange(row, _package)['evidence_status'],
+              'interval_evidence_partial',
+            );
+          }
+
+          await partial('missing', 'missing');
+          File(p.join(root.path, 'other.json'))
+              .copySync(p.join(root.path, candidateArchive));
+          await partial('identity_mismatch', 'missing');
+          _writeArchive(
+            root,
+            candidateArchive,
+            _package,
+            _build,
+            _archive('## $_build\n- Different archive bytes.\n'),
+          );
+          await partial('loaded', 'metadata_mismatch');
+        });
+
+        test(
+          'leaves changes unassociated without both matching published digests',
+          () async {
+            writeListing();
+            writeBothArchives();
+            writeTransition(candidateDigest: 'f' * 64);
+
+            final row = await select();
+
+            final interval = (row['intervals'] as List).single as Map;
+            expect(interval['association_status'], 'unverified');
+            expect(interval['baseline'], containsPair('status', 'matched'));
+            expect(
+              interval['candidate'],
+              containsPair('status', 'digest_mismatch'),
+            );
+            expect(
+              packageChange(row, _package)['evidence_status'],
+              'interval_review_required',
+            );
+            expect(
+              packageChange(row, _package),
+              isNot(contains('interval_evidence')),
+            );
+
+            writeTransition();
+            _writeCache(
+              root,
+              listingPath,
+              _package,
+              _target,
+              _listing(_package, [
+                _release(_package, _build),
+                _release(_package, _target, digest: targetDigest),
+              ]),
+            );
+            final missingDigest = await select();
+            final unverified =
+                (missingDigest['intervals'] as List).single as Map;
+            expect(
+              unverified['candidate'],
+              allOf(
+                containsPair('status', 'matched'),
+                containsPair('match_basis', 'source_version'),
+              ),
+            );
+            expect(unverified['association_status'], 'unverified');
+            expect(
+              packageChange(missingDigest, _package)['evidence_status'],
+              'interval_review_required',
+            );
+          },
+        );
+
+        test(
+          'bounds automatic selection and keeps omitted changes unreviewed',
+          () async {
+            const count = 16;
+            String name(int index) =>
+                'transition_${index.toString().padLeft(2, '0')}';
+            writeLockfile(
+              version: _target,
+              digest: targetDigest,
+              otherPackages: [
+                for (var index = 0; index < count; index++)
+                  _hostedPackage(name(index), '1.0.0'),
+              ],
+            );
+            writeLockfile(
+              path: candidatePath,
+              version: _build,
+              digest: archiveDigest,
+              otherPackages: [
+                for (var index = 0; index < count; index++)
+                  _hostedPackage(name(index), '2.0.0'),
+              ],
+            );
+
+            final row = await select();
+
+            final selected = selection(row);
+            expect(selected['status'], 'partial');
+            expect(selected['candidates'], count + 1);
+            expect(selected['omitted_count'], 1);
+            expect(
+              (selected['packages'] as List).cast<Map>().map(
+                (package) => package['name'],
+              ),
+              [
+                _package,
+                for (var index = 0; index < count - 1; index++) name(index),
+              ],
+            );
+            expect(
+              packageChange(row, name(count - 1))['evidence_status'],
+              'interval_review_required',
+            );
+          },
+        );
+
+        test('requires a target and candidate and refuses manual intervals or unsafe paths', () async {
+          await run(directoryOptions, 2, command: flutter);
+          const candidate = ['--candidate-lockfile', candidatePath];
+          await run(
+            [...directoryOptions, ...candidate],
+            2,
+            command: ['flutter'],
+          );
+          const manifest = 'review/manual-intervals.yaml';
+          write(
+            manifest,
+            'schema_version: 1\nintervals:\n'
+            '  - {listing: listing.json, from: "$_build", to: "$_target"}\n',
+          );
+          for (final options in [
+            [
+              ...listingOption,
+              '--package-from',
+              _target,
+              '--package-to',
+              _build,
+            ],
+            ['--package-intervals', manifest],
+          ]) {
+            await run(
+              [...directoryOptions, ...candidate, ...options],
+              2,
+              command: flutter,
+            );
+          }
+          const fileDirectory = 'review/not-a-directory';
+          write(fileDirectory, 'fixture file');
+          for (final path in [
+            '../guidance',
+            p.join(root.path, directory),
+            fileDirectory,
+          ]) {
+            await run(
+              ['--package-guidance-directory', path, ...candidate],
+              2,
+              command: flutter,
+            );
+          }
+        });
+      });
+
       group('with verified release evidence for both endpoints', () {
         setUp(() {
           final bytes = _listing(_package, [

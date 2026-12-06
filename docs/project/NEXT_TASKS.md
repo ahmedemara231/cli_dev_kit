@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-009e78, C38.5, C38.35 and C38.55.** Select local official package listings and archive captures for observed hosted version changes. Verify exact package and digest matching, missing or unsupported evidence and read-only selection.
+1. **T-009e79, C38.5 and C38.56.** Acquire missing selected public package listing and archive captures from observed lockfile transitions. Verify preview, offline refusal, effective protections, independent partial failures and retry without overwriting existing evidence.
 2. **T-009e, C38.1, C38.4 and C38.5.** The first combined gate at 63312c8 verified explicit missing cases. Five Flutter patch rows, five Dart patch rows and the exact Dart 3.14.0 changelog now have reconciled line evidence. Flutter 3.50.0 exact note classification is verified. Conventional app Kotlin aliases are verified as source declarations. The T-009e76 expanded gate verified all 30 native policy rows and real Flutter 3.50.1 and 3.50.2 Pub locks. Broader guidance, project applicability and the full capability closure remain open.
 3. Follow the full matrix for the current checkpoint and native regressions. All four jobs passed for the corrected Flutter localization checkpoint at 7775517.
 

@@ -15,6 +15,7 @@ import 'flutter_localization_delegate_assessment.dart';
 import 'flutter_releases.dart';
 import 'linux_cmake_declarations.dart';
 import 'linux_desktop_assessment.dart';
+import 'package_guidance_directory.dart';
 import 'package_interval_manifest.dart';
 import 'package_lock_evidence.dart';
 import 'project.dart';
@@ -438,6 +439,7 @@ final class MaintenanceService {
     packageRange,
     String? packageIntervals,
     String? candidateLockfile,
+    String? packageGuidanceDirectory,
   }) async {
     if (!const {'safe', 'modernize', 'full'}.contains(mode)) {
       throw const FormatException(
@@ -482,6 +484,14 @@ final class MaintenanceService {
         );
       }
       _validateCandidateLockfilePath(candidateLockfile);
+    }
+    if (packageGuidanceDirectory != null &&
+        (candidateLockfile == null ||
+            packageRange != null ||
+            packageIntervals != null)) {
+      throw const FormatException(
+        'Use --package-guidance-directory with a candidate lockfile and no explicit package interval.',
+      );
     }
     final pubspecFile = File(project.resolve('pubspec.yaml'));
     final pubspec = pubspecFile.existsSync()
@@ -631,7 +641,12 @@ final class MaintenanceService {
           targetSdk!,
         ),
       if (candidate != null && selectedPackageRange == null && manifest == null)
-        _candidateLockfileAssessment(lockfile!, candidate, targetSdk!),
+        _candidateLockfileAssessment(
+          lockfile!,
+          candidate,
+          targetSdk!,
+          directory: packageGuidanceDirectory,
+        ),
       if (androidPolicy != null &&
           (target == '3.50.1' || androidSource != null) &&
           platforms.any((entry) => entry['platform'] == 'android'))
@@ -1163,7 +1178,9 @@ final class MaintenanceService {
     final target = endpoints['candidate'] as Map<String, Object?>?;
     final comparison = candidate == null
         ? null
-        : _comparePackageIntervals(lockfile, candidate, [endpoints]);
+        : _attachPackageIntervalEvidence(lockfile.compareWith(candidate), [
+            endpoints,
+          ]);
     return {
       'id': 'public_package_release_interval',
       'classification': 'dependency_evidence',
@@ -1190,14 +1207,51 @@ final class MaintenanceService {
   Map<String, Object?> _candidateLockfileAssessment(
     PackageLockEvidence baseline,
     PackageLockEvidence candidate,
-    _PackageSdkTarget targetSdk,
-  ) {
+    _PackageSdkTarget targetSdk, {
+    String? directory,
+  }) {
     final comparison = baseline.compareWith(candidate);
+    final selection = directory == null
+        ? null
+        : PackageGuidanceDirectory.load(project, directory, comparison);
+    final intervals = <Map<String, Object?>>[];
+    for (final range in selection?.ranges ?? const <Map<String, Object?>>[]) {
+      final endpoints = _packageIntervalEndpoints(
+        range,
+        baseline,
+        candidate,
+        targetSdk,
+      );
+      final exact = [endpoints['baseline'], endpoints['candidate']].every(
+        (endpoint) =>
+            endpoint is Map &&
+            endpoint['match_basis'] == 'source_version_digest',
+      );
+      intervals.add({
+        ...endpoints,
+        'association_status': exact ? 'verified' : 'unverified',
+      });
+    }
+    _attachPackageIntervalEvidence(comparison, [
+      for (final interval in intervals)
+        if (interval['association_status'] == 'verified') interval,
+    ]);
+    final hasGaps =
+        selection?.report['status'] == 'partial' ||
+        intervals.any(
+          (interval) =>
+              interval['status'] != 'observed' ||
+              interval['association_status'] != 'verified',
+        );
     return {
       'id': 'candidate_package_lockfile_comparison',
       'classification': 'dependency_evidence',
-      'status': comparison['status'],
+      'status': hasGaps ? 'partial' : comparison['status'],
       'lockfile_changes': comparison,
+      if (selection != null) ...{
+        'package_guidance_selection': selection.report,
+        'intervals': intervals,
+      },
       'lockfile_sdk_constraints': _lockfileSdkConstraints(
         baseline,
         candidate,
@@ -1251,9 +1305,8 @@ final class MaintenanceService {
       ),
       if (candidate != null) ...{
         'candidate_lockfile': candidate.report(),
-        'lockfile_changes': _comparePackageIntervals(
-          lockfile,
-          candidate,
+        'lockfile_changes': _attachPackageIntervalEvidence(
+          lockfile.compareWith(candidate),
           intervals,
         ),
       },
@@ -1393,11 +1446,11 @@ final class MaintenanceService {
     };
   }
 
-  Map<String, Object?> _comparePackageIntervals(
-    PackageLockEvidence lockfile,
-    PackageLockEvidence candidate,
+  Map<String, Object?> _attachPackageIntervalEvidence(
+    Map<String, Object?> comparison,
     List<Map<String, Object?>> intervals,
   ) {
+    if (intervals.isEmpty) return comparison;
     final matched = <String, Map<String, Object?>>{};
     for (final interval in intervals) {
       final baseline = interval['baseline'] as Map;
@@ -1407,7 +1460,6 @@ final class MaintenanceService {
         matched[range['package'] as String] = range;
       }
     }
-    final comparison = lockfile.compareWith(candidate);
     for (final row in comparison['packages'] as List<Map<String, Object?>>) {
       final range = matched[row['name']];
       if (range == null ||

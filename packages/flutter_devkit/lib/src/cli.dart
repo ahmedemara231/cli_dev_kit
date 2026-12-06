@@ -162,7 +162,7 @@ Commands
        [--dart-archive FILE] [--guidance FILE ...] [--guidance-directory DIR]]
       [--package-listing FILE --package-from VERSION --package-to VERSION
        [--package-guidance FILE ...] | --package-intervals FILE]
-      [--candidate-lockfile FILE]
+      [--candidate-lockfile FILE [--package-guidance-directory DIR]]
                                             Produce a read-only upgrade plan
   upgrade fetch-archive HOST OUTPUT [--dry-run]
                                             Capture an official host release index
@@ -3387,7 +3387,7 @@ final class DevKitCli {
         '[--release-archive FILE [--from VERSION] [--arch ARCH] [--archive-platform HOST] [--dart-archive FILE] [--guidance FILE ...] [--guidance-directory DIR]] '
         '[--package-listing FILE --package-from VERSION --package-to VERSION '
         '[--package-guidance FILE ...] | --package-intervals FILE] '
-        '[--candidate-lockfile FILE]';
+        '[--candidate-lockfile FILE [--package-guidance-directory DIR]]';
     if (arguments.isEmpty || arguments.first != 'flutter') {
       throw const FormatException('Usage: devkit $syntax');
     }
@@ -3409,6 +3409,7 @@ final class DevKitCli {
               ..addMultiOption('package-guidance', splitCommas: false)
               ..addOption('package-intervals')
               ..addOption('candidate-lockfile')
+              ..addOption('package-guidance-directory')
               ..addOption(
                 'archive-platform',
                 allowed: FlutterReleaseCatalog.supportedPlatforms,
@@ -3476,6 +3477,7 @@ final class DevKitCli {
       packageRange: packageRange,
       packageIntervals: packageIntervals,
       candidateLockfile: local.option('candidate-lockfile'),
+      packageGuidanceDirectory: local.option('package-guidance-directory'),
     );
     return _Result.error(
       4,

@@ -155,6 +155,17 @@ final class SdkGuidanceCapture {
   static SdkGuidanceCapture load(Project project, String path) =>
       _load(project, path);
 
+  static SdkGuidanceCapture loadPackageRangeEvidence(
+    Project project,
+    String path, {
+    bool retainListing = false,
+  }) => _load(
+    project,
+    path,
+    retainPubMetadata: retainListing,
+    includeSdkConstraints: true,
+  );
+
   static Map<String, Object?> inspectPubPackageRange(
     Project project,
     String path, {
@@ -200,15 +211,37 @@ final class SdkGuidanceCapture {
       }
       archives[capture.version] = capture.report;
     }
+    return listing.replayPackageRange(
+      from: from,
+      to: to,
+      archives: archives.values,
+      allowDescending: allowDescending,
+      includeTargetSdkConstraints: includeTargetSdkConstraints,
+    );
+  }
+
+  /// Replays one range using the same checked listing bytes across selections.
+  Map<String, Object?> replayPackageRange({
+    required String from,
+    required String to,
+    Iterable<Map<String, Object?>> archives = const [],
+    bool allowDescending = true,
+    bool includeTargetSdkConstraints = true,
+  }) {
+    final metadata = _pubMetadata;
+    final name = _pubPackageName(sdk);
+    if (name == null || metadata == null) {
+      throw const FormatException('Select a pub.dev package metadata capture.');
+    }
     return {
-      'path': path,
+      'path': report['path'],
       ...pubPackageRangeReport(
         name,
         from,
         to,
         metadata,
-        listing.report['retrieved_at'] as String,
-        archives.values,
+        report['retrieved_at'] as String,
+        archives,
         allowDescending: allowDescending,
         includeTargetSdkConstraints: includeTargetSdkConstraints,
       ),
