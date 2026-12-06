@@ -1474,6 +1474,12 @@ capabilities:
       malformed, absent, cyclic and over-limit targets.
     specification_section: 28
     status: verified
+  - id: C16.10
+    requirement: Compare two captured Swagger 2 operation inventories with exact input provenance.
+      Report observed route, parameter and status changes and their potential impact, preserving
+      unresolved evidence and unverified schema compatibility.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
@@ -1503,26 +1509,28 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004h
+    source_revision: T-004i
     evidence:
     - T-004e/Nested DTOs
     - T-004f/Offline Swagger 2 operation inventory
     - T-004g/Swagger 2 catalog import and offline replay
     - T-004h/Swagger 2 local response references
+    - T-004i/Swagger 2 operation inventory comparison
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
     and generated model compatibility remain incomplete.
   - Parameter inspection includes names, locations and required flags. It does not validate schema serialization
     or path-template binding. Swagger 2 inspection and import report a bounded operation inventory.
-    Response schema resolution, compatibility diff and generation remain open for that format.
+    Inventory comparison covers observed routes, parameters and statuses. Schema compatibility and
+    generation remain open for that format.
   - DTOs support selected finite local component graphs with nested objects and arrays. Composition,
     recursion, external references and additional schema constraints remain open.
   blockers: []
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Compare captured Swagger 2 operation compatibility evidence under T-004i.
+  next_action: Inspect bounded Postman collection request evidence under T-004j.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:

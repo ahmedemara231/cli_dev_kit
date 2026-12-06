@@ -28,6 +28,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C16.7 | `api inspect FILE` | Reads an explicit local Swagger 2.0 JSON or YAML file. Reports source SHA-256, operation identities, response status codes and parameter evidence. Unresolved references and conflicting body declarations return exit 4. |
 | C16.8 | `api import FILE`, `api list`, `api operations CONTRACT` | Imports a bounded Swagger 2 inventory projection with the original source digest. Replays captured operations from the catalog independently of the original file. |
 | C16.9 | `api inspect FILE`, `api operations CONTRACT` | Resolves Swagger 2 references to local reusable response definitions with a 32-entry chain limit. Lists resolved status codes and retains diagnostics for unresolved responses. |
+| C16.10 | `api diff OLD NEW` | Compares two stored Swagger 2 inventories by exact method and path. Reports changed parameters and response codes, potential breaking changes, unresolved evidence, and unverified schema compatibility. |
 | C22, C27, C32, C36, C37, C50 | `l10n audit`, `mcp serve`, `security secrets`, `changes`, `upgrade flutter`, `workflow validate`, `workflow run` | scoped package tests |
 | C02 | `profile validate [ID VERSION]` | `test/profiles_test.dart`, `test/cli_workflow_test.dart` |
 | C03, C04 | `skill inspect NAME`, `skill validate [NAME]`, `rule inspect ID` | `test/guidance_test.dart`, `test/cli_workflow_test.dart` |

@@ -39,6 +39,7 @@
 - T-004f adds bounded offline Swagger 2 inventory for explicit project-local inputs.
 - T-004g adds create-only Swagger 2 catalog import and offline replay with raw-input provenance.
 - T-004h resolves bounded Swagger 2 local response references and preserves external or unavailable response gaps.
+- T-004i compares captured Swagger 2 operation evidence with provenance, unresolved cases and pending schema review.
 - T-007b added optional AI capability report and preflight contracts, plus read-only CLI inventory output.
 - T-008e added target constraint checks and verified actual Flutter dependency and platform limitations in an isolated starter checkout.
 - T-008f surfaced reviewed Android Gradle and AGP version policy in read-only Flutter 3.50.1 plans.

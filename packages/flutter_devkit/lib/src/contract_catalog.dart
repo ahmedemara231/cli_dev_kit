@@ -94,8 +94,27 @@ final class ContractCatalog {
   /// values are structural input. Only document-local JSON pointers are
   /// resolved. External, scoped, and dynamic references require human review.
   Map<String, Object?> diff(String before, String after) {
-    final previous = _load(before);
-    final current = _load(after);
+    final beforeDocument = _readDocument(before);
+    final afterDocument = _readDocument(after);
+    final beforeSwagger =
+        beforeDocument['devkit_kind'] == SwaggerOperationInventory.storageKind;
+    final afterSwagger =
+        afterDocument['devkit_kind'] == SwaggerOperationInventory.storageKind;
+    if (beforeSwagger != afterSwagger) {
+      throw const FormatException(
+        'Compare two contracts of the same supported format.',
+      );
+    }
+    if (beforeSwagger) {
+      return _compareSwaggerInventories(
+        before,
+        after,
+        beforeDocument,
+        afterDocument,
+      );
+    }
+    final previous = _validatedOpenApi(beforeDocument);
+    final current = _validatedOpenApi(afterDocument);
     final previousOperations = _snapshot(previous);
     final currentOperations = _snapshot(current);
     final keys =

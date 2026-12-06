@@ -412,3 +412,131 @@ abstract final class SwaggerOperationInventory {
       !_unsafeText.hasMatch(value) &&
       !containsRecognizedCredential(value);
 }
+
+Map<String, Object?> _compareSwaggerInventories(
+  String before,
+  String after,
+  Map<String, dynamic> beforeDocument,
+  Map<String, dynamic> afterDocument,
+) {
+  final previous = SwaggerOperationInventory.replay(beforeDocument);
+  final current = SwaggerOperationInventory.replay(afterDocument);
+  final oldOperations = _swaggerOperations(previous);
+  final newOperations = _swaggerOperations(current);
+  final keys = {...oldOperations.keys, ...newOperations.keys}.toList()
+    ..sort((a, b) {
+      final path = a.path.compareTo(b.path);
+      return path == 0 ? a.method.compareTo(b.method) : path;
+    });
+  final added = <Map<String, Object?>>[];
+  final removed = <Map<String, Object?>>[];
+  final changed = <Map<String, Object?>>[];
+  final unresolved = <Map<String, Object?>>[];
+  var unchanged = 0;
+  for (final key in keys) {
+    final old = oldOperations[key];
+    final next = newOperations[key];
+    final oldGaps = _swaggerGaps(old);
+    final newGaps = _swaggerGaps(next);
+    if (oldGaps.isNotEmpty || newGaps.isNotEmpty) {
+      unresolved.add({
+        'method': key.method,
+        'path': key.path,
+        'before': oldGaps,
+        'after': newGaps,
+      });
+    }
+    if (old == null) {
+      added.add(next!);
+    } else if (next == null) {
+      removed.add(old);
+    } else if (sameProjectValue(old, next)) {
+      unchanged++;
+    } else {
+      changed.add(_compareSwaggerOperation(key, old, next));
+    }
+  }
+
+  return {
+    'before': before,
+    'after': after,
+    'before_source': previous['source'],
+    'after_source': current['source'],
+    'comparison_scope': 'swagger_operation_inventory',
+    'schema_compatibility': 'unverified',
+    'added': added,
+    'removed': removed,
+    'changed': changed,
+    'unchanged': unchanged,
+    'unresolved_operations': unresolved,
+    'potential_breaking':
+        removed.isNotEmpty ||
+        changed.any((operation) => operation['potential_breaking'] == true),
+    'review_required': true,
+  };
+}
+
+Map<_OperationKey, Map<String, Object?>> _swaggerOperations(
+  Map<String, Object?> report,
+) => {
+  for (final operation in report['operations'] as List<Map<String, Object?>>)
+    (method: operation['method'] as String, path: operation['path'] as String):
+        operation,
+};
+
+Map<String, Object?> _swaggerGaps(Map<String, Object?>? operation) => {
+  for (final field in ['parameter_diagnostics', 'response_diagnostics'])
+    if (operation?[field] case final List diagnostics
+        when diagnostics.isNotEmpty)
+      field: diagnostics,
+};
+
+Map<String, Object?> _compareSwaggerOperation(
+  _OperationKey key,
+  Map<String, Object?> old,
+  Map<String, Object?> next,
+) {
+  final oldStatuses = (old['responses'] as List<String>).toSet();
+  final newStatuses = (next['responses'] as List<String>).toSet();
+  final removedStatuses = oldStatuses.difference(newStatuses).toList();
+  final oldParameters = _swaggerParameters(old);
+  final newParameters = _swaggerParameters(next);
+  final parametersComplete =
+      (old['parameter_diagnostics'] as List).isEmpty &&
+      (next['parameter_diagnostics'] as List).isEmpty;
+  final requiredTightened =
+      parametersComplete &&
+      newParameters.entries.any(
+        (entry) => entry.value && oldParameters[entry.key] != true,
+      );
+  final parameterRemoved =
+      parametersComplete &&
+      oldParameters.keys.any(
+        (parameter) => !newParameters.containsKey(parameter),
+      );
+  return {
+    'method': key.method,
+    'path': key.path,
+    'before': old,
+    'after': next,
+    'changed_fields':
+        {...old.keys, ...next.keys}
+            .where((field) => !sameProjectValue(old[field], next[field]))
+            .toList()
+          ..sort(),
+    'added_statuses': newStatuses.difference(oldStatuses).toList(),
+    'removed_statuses': removedStatuses,
+    'parameter_evidence': parametersComplete ? 'observed' : 'partial',
+    'potential_breaking':
+        removedStatuses.isNotEmpty ||
+        (old['id'] != null && old['id'] != next['id']) ||
+        requiredTightened ||
+        parameterRemoved,
+  };
+}
+
+Map<_ParameterKey, bool> _swaggerParameters(Map<String, Object?> operation) => {
+  for (final parameter in operation['parameters'] as List<Map<String, Object?>>)
+    (name: parameter['name'] as String, location: parameter['in'] as String):
+        parameter['required'] as bool,
+};

@@ -207,7 +207,14 @@ paths:
         'inventory',
       ]);
       await run(command, 2);
-      await run(['api', 'diff', 'inventory', 'inventory'], 2);
+      final comparison = await run([
+        'api',
+        'diff',
+        'inventory',
+        'inventory',
+      ], 4);
+      expect(comparison['data']['unchanged'], 1);
+      expect(comparison['data']['schema_compatibility'], 'unverified');
       await run(['api', 'model', 'inventory', 'Item', 'item'], 2);
 
       file.writeAsStringSync('# modified after import\n');
@@ -221,6 +228,115 @@ paths:
         'source': inspected['source'],
         'operations': inspected['operations'],
       });
+    },
+  );
+
+  test(
+    'compares stored Swagger operation evidence with schema review pending',
+    () async {
+      await run(['init'], 0);
+      Map<String, Object?> get(
+        String id, {
+        List<String> statuses = const ['200'],
+        List<Map<String, Object?>> parameters = const [],
+      }) => {
+        'get': {
+          'operationId': id,
+          'parameters': parameters,
+          'responses': {
+            for (final status in statuses) status: {'description': 'Observed'},
+          },
+        },
+      };
+      Map<String, Object?> query(bool required) => {
+        'name': 'limit',
+        'in': 'query',
+        'required': required,
+      };
+      final baseline = write(
+        jsonEncode({
+          'swagger': '2.0',
+          'paths': {
+            '/same': get('same'),
+            '/retired': get('retired'),
+            '/items': get(
+              'items',
+              statuses: ['200', '404'],
+              parameters: [query(false)],
+            ),
+            '/search': get('search'),
+          },
+        }),
+      );
+      final baselineDigest = sha256
+          .convert(baseline.readAsBytesSync())
+          .toString();
+      await run(['api', 'import', source, '--name', 'baseline'], 0);
+      final candidate = write(
+        jsonEncode({
+          'swagger': '2.0',
+          'paths': {
+            '/same': get('same'),
+            '/introduced': get('introduced'),
+            '/items': get(
+              'items',
+              statuses: ['200', '202'],
+              parameters: [query(true)],
+            ),
+            '/search': get(
+              'search',
+              parameters: [
+                {r'$ref': 'https://example.invalid/unpublished_parameter'},
+                query(true),
+              ],
+            ),
+          },
+        }),
+      );
+      final candidateDigest = sha256
+          .convert(candidate.readAsBytesSync())
+          .toString();
+      await run(['api', 'import', source, '--name', 'candidate'], 4);
+      final result = await run(['api', 'diff', 'baseline', 'candidate'], 4);
+      final data = result['data'] as Map;
+      expect(data['comparison_scope'], 'swagger_operation_inventory');
+      expect(data['schema_compatibility'], 'unverified');
+      expect(data['before_source']['sha256'], baselineDigest);
+      expect(data['after_source']['sha256'], candidateDigest);
+      expect(data['unchanged'], 1);
+      expect(data['potential_breaking'], isTrue);
+      expect((data['added'] as List).single['path'], '/introduced');
+      expect((data['removed'] as List).single['path'], '/retired');
+      final changes = (data['changed'] as List).cast<Map>();
+      expect(changes.map((row) => row['path']), ['/items', '/search']);
+      expect(changes.first['changed_fields'], ['parameters', 'responses']);
+      expect(changes.first['removed_statuses'], ['404']);
+      expect(changes.first['added_statuses'], ['202']);
+      expect(changes.first['parameter_evidence'], 'observed');
+      expect(changes.first['potential_breaking'], isTrue);
+      expect(changes.last['parameter_evidence'], 'partial');
+      expect(changes.last['potential_breaking'], isFalse);
+      expect(data['unresolved_operations'], [
+        {
+          'method': 'GET',
+          'path': '/search',
+          'before': {},
+          'after': {
+            'parameter_diagnostics': [
+              {
+                'code': 'unresolved_reference',
+                'scope': 'operation',
+                'index': 0,
+              },
+            ],
+          },
+        },
+      ]);
+      expect(jsonEncode(result), isNot(contains('unpublished_parameter')));
+
+      write('openapi: 3.1.0\npaths: {}\n');
+      await run(['api', 'import', source, '--name', 'openapi'], 0);
+      await run(['api', 'diff', 'baseline', 'openapi'], 2);
     },
   );
 
