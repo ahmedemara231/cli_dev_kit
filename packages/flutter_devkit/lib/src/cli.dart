@@ -53,6 +53,7 @@ import 'security.dart';
 import 'snapshot_reader.dart';
 import 'source_fingerprints.dart';
 import 'source_snapshots.dart';
+import 'swagger_operation_inventory.dart';
 import 'workflows.dart';
 
 const _usage =
@@ -195,6 +196,7 @@ Commands
   upgrade fetch-package-guidance-range FILE --package-guidance-directory DIR [--dry-run]
                                             Capture guidance for observed hosted package transitions
   api import FILE [--name NAME]             Import a local OpenAPI contract
+  api inspect FILE                          Inspect a local Swagger 2 operation inventory
   api list | operations CONTRACT            List imported contracts or operations
   api diff OLD NEW                          Compare stored contract operations
   api model CONTRACT COMPONENT NAME         Generate a typed Dart JSON model
@@ -3931,10 +3933,22 @@ final class DevKitCli {
     bool dryRun,
   ) async {
     const syntax =
-        'api import FILE | operations CONTRACT | model CONTRACT COMPONENT NAME | generate KIND NAME';
+        'api import FILE | inspect FILE | operations CONTRACT | model CONTRACT COMPONENT NAME | generate KIND NAME';
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
-    final config = _effectiveConfig(project);
     final rest = arguments.skip(1).toList();
+    if (arguments.first == 'inspect') {
+      _requireCount(rest, 1, 'api inspect FILE');
+      final data = SwaggerOperationInventory.inspect(project, rest.single);
+      return data['status'] == 'partial'
+          ? _Result.error(
+              4,
+              'partial',
+              'Some Swagger operation evidence needs review.',
+              data,
+            )
+          : _Result.ok(data);
+    }
+    final config = _effectiveConfig(project);
     final catalog = ContractCatalog(project);
     switch (arguments.first) {
       case 'list':

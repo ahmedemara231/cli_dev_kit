@@ -63,12 +63,7 @@ final class ContractCatalog {
   /// indexes into the original parameter arrays.
   List<Map<String, Object?>> operations(String id) {
     final contract = _load(id);
-    final paths = contract.document['paths'] as Map<String, dynamic>;
-    final resolver = _FragmentResolver(contract.document);
-    return [
-      for (final summary in contract.operations)
-        {...summary, ..._parameterSummary(summary, paths, resolver)},
-    ];
+    return describeContractParameters(contract.document, contract.operations);
   }
 
   /// Compares exact method and path pairs and follows reachable local refs.
@@ -194,6 +189,20 @@ final class ContractCatalog {
     final service = ContractService(decoded);
     return _StoredContract(decoded, service, service.operations());
   }
+}
+
+/// Attaches effective parameter evidence to already validated operations.
+List<Map<String, Object?>> describeContractParameters(
+  Map<String, dynamic> document,
+  List<Map<String, Object?>> summaries, {
+  bool swagger2 = false,
+}) {
+  final paths = document['paths'] as Map<String, dynamic>;
+  final resolver = _FragmentResolver(document, swagger2: swagger2);
+  return [
+    for (final summary in summaries)
+      {...summary, ..._parameterSummary(summary, paths, resolver)},
+  ];
 }
 
 typedef _OperationKey = ({String method, String path});
@@ -403,9 +412,10 @@ Object? _ordered(Object? value) {
 }
 
 final class _FragmentResolver {
-  const _FragmentResolver(this.document);
+  const _FragmentResolver(this.document, {this.swagger2 = false});
 
   final Map<String, dynamic> document;
+  final bool swagger2;
 
   (Map<String, dynamic>, Map<String, dynamic>) operationObjects(
     Map<String, dynamic> paths,
@@ -454,10 +464,13 @@ final class _FragmentResolver {
       if (!value.containsKey(r'$ref')) {
         final name = value['name'];
         final location = value['in'];
+        final locations = swagger2
+            ? const {'path', 'query', 'header', 'body', 'formData'}
+            : const {'path', 'query', 'header', 'cookie'};
         if (name is String &&
             name.isNotEmpty &&
             location is String &&
-            const {'path', 'query', 'header', 'cookie'}.contains(location)) {
+            locations.contains(location)) {
           return _ParameterEntry(
             parameter,
             key: (name: name, location: location),
@@ -468,6 +481,15 @@ final class _FragmentResolver {
       }
       final reference = value[r'$ref'];
       if (reference is! String) break;
+      if (swagger2) {
+        final tokens = localJsonPointerTokens(reference);
+        if (tokens == null ||
+            tokens.length != 2 ||
+            tokens.first != 'parameters' ||
+            visited.length >= 32) {
+          return _ParameterEntry(parameter, diagnostic: 'unresolved_reference');
+        }
+      }
       final target = _target(reference);
       if (target == null || !visited.add(target.pointer)) {
         return _ParameterEntry(parameter, diagnostic: 'unresolved_reference');

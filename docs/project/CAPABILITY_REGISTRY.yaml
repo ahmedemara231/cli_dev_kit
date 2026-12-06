@@ -942,12 +942,14 @@ capabilities:
   - packages/flutter_devkit/test/generation_test.dart
   - packages/flutter_devkit/test/api_models_test.dart
   - packages/flutter_devkit/test/api_model_cli_test.dart
+  - packages/flutter_devkit/test/swagger_operation_cli_test.dart
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004e
+    source_revision: T-004f
     evidence:
     - T-004e/Nested DTOs
+    - T-004f/Offline Swagger 2 operation inventory
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - DTOs support selected finite local component graphs with nested objects and arrays. Composition,
@@ -1456,12 +1458,18 @@ capabilities:
       reject unsafe, unsupported or recursive graphs before writing.
     specification_section: 28
     status: verified
+  - id: C16.7
+    requirement: Inspect one exact local Swagger 2.0 document with bounded read-only operation
+      inventory, raw-source provenance, effective parameter identities and explicit replay gaps.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
   implementation_paths:
   - packages/flutter_devkit/lib/src/contracts.dart
   - packages/flutter_devkit/lib/src/contract_catalog.dart
+  - packages/flutter_devkit/lib/src/swagger_operation_inventory.dart
   - packages/flutter_devkit/lib/src/api_models.dart
   - packages/flutter_devkit/lib/src/cli.dart
   commands:
@@ -1472,6 +1480,7 @@ capabilities:
   - api generate list
   - api generate form
   - api operations CONTRACT
+  - api inspect FILE
   - api model CONTRACT COMPONENT NAME
   tests:
   - packages/flutter_devkit/test/contracts_test.dart
@@ -1490,14 +1499,15 @@ capabilities:
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
     and generated model compatibility remain incomplete.
   - Parameter inspection includes names, locations and required flags. It does not validate schema serialization
-    or path-template binding.
+    or path-template binding. Swagger 2 inspection reports a selected operation inventory. Stored import,
+    response schema resolution, compatibility diff and generation remain open for that format.
   - DTOs support selected finite local component graphs with nested objects and arrays. Composition,
     recursion, external references and additional schema constraints remain open.
   blockers: []
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Decompose full schema constraint and compatible model evolution support.
+  next_action: Add guarded Swagger 2 inventory import and stored replay under T-004g.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:
