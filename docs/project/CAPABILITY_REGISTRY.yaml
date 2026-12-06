@@ -2884,6 +2884,12 @@ capabilities:
       applicable target plans while keeping missing sources and actual runtime checks explicit.
     specification_section: 68
     status: verified
+  - id: C38.54
+    requirement: Verify the scoped Flutter 3.50.2 standalone UI localization delegate policy
+      from direct project declarations and the exact release finding. Confirm selection against
+      actual framework and standalone Flutter output and preserve missing source and runtime gaps.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2916,6 +2922,7 @@ capabilities:
   - packages/flutter_devkit/lib/src/cli.dart
   - packages/flutter_devkit/lib/src/maintenance.dart
   - packages/flutter_devkit/lib/src/web_safe_area_assessment.dart
+  - packages/flutter_devkit/lib/src/flutter_localization_delegate_assessment.dart
   - packages/flutter_devkit/lib/src/security.dart
   commands:
   - upgrade releases
@@ -2935,6 +2942,7 @@ capabilities:
   - packages/flutter_devkit/test/pub_package_archive_test.dart
   - packages/flutter_devkit/test/pub_package_range_cli_test.dart
   - packages/flutter_devkit/test/web_safe_area_assessment_test.dart
+  - packages/flutter_devkit/test/flutter_localization_delegate_assessment_test.dart
   - packages/flutter_devkit/test/sdk_changelog_sections_test.dart
   - packages/flutter_devkit/test/dart_guidance_source_test.dart
   - packages/flutter_devkit/test/flutter_releases_cli_test.dart
@@ -2942,7 +2950,7 @@ capabilities:
   - packages/flutter_devkit/test/linux_desktop_assessment_test.dart
   verification:
     status: partial
-    source_revision: T-009e74
+    source_revision: T-009e75
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -3027,6 +3035,7 @@ capabilities:
     - T-009e72/Reviewed app AGP catalog policy
     - T-009e73/Exact Flutter 3.50.2 and Dart 3.14 patch source review
     - T-009e74/Exact Flutter 3.50.2 native policy planning
+    - T-009e75/Standalone UI localization delegate applicability
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -3042,7 +3051,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Verify scoped standalone UI localization delegate applicability under T-009e75.
+  next_action: Reconcile the expanded combined release, native, package and project gate under T-009e76.
 - id: C39
   name: Code Modernization
   specification_refs:

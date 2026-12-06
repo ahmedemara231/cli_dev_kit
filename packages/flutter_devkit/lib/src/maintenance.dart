@@ -9,6 +9,9 @@ import 'package:pub_semver/pub_semver.dart';
 
 import 'android_release_guidance.dart';
 import 'android_upgrade_assessment.dart';
+import 'flutter_guidance_data.dart'
+    show flutter3502Changelog, flutter3502Revision;
+import 'flutter_localization_delegate_assessment.dart';
 import 'flutter_releases.dart';
 import 'linux_cmake_declarations.dart';
 import 'linux_desktop_assessment.dart';
@@ -541,6 +544,9 @@ final class MaintenanceService {
         ? null
         : PackageIntervalManifest.load(project, packageIntervals);
     final crossesFlutter350 = _crossesFlutter350Transition(releaseEvidence);
+    final localizationDelegateSource = _localizationDelegateSource(
+      releaseEvidence,
+    );
     final guidance = releaseEvidence?['release_guidance'] as Map?;
     final selectedArchives =
         (guidance?['selected_pub_package_archives'] as List?)
@@ -602,6 +608,11 @@ final class MaintenanceService {
               ? 'path_unverified'
               : _nativeDeclaration(webViewportDocument),
           capturedSource: _webSafeAreaGuide(guidance),
+        ),
+      if (localizationDelegateSource != null)
+        flutterLocalizationDelegateAssessment(
+          pubspec,
+          capturedSource: localizationDelegateSource,
         ),
       if (selectedArchives != null)
         _publicPackageArchiveAssessment(selectedArchives, lockfile!),
@@ -999,6 +1010,52 @@ final class MaintenanceService {
             )
             .firstOrNull?['source']
         as Map<String, Object?>?;
+  }
+
+  Map<String, Object?>? _localizationDelegateSource(
+    Map<String, Object?>? archive,
+  ) {
+    const version = '3.50.2';
+    const finding = 'flutter_3502_standalone_ui_localizations';
+    if (archive == null || archive['to'] != version) return null;
+    final targets = (archive['releases'] as List?)?.whereType<Map>().where(
+      (row) => row['version'] == version && row['role'] == 'target',
+    );
+    if (targets == null ||
+        targets.length != 1 ||
+        targets.single['revision'] != flutter3502Revision) {
+      return null;
+    }
+    final guidance = archive['release_guidance'] as Map?;
+    final release = (guidance?['flutter'] as List?)
+        ?.whereType<Map>()
+        .where((row) => row['version'] == version)
+        .firstOrNull;
+    if (release
+        case {
+          'source_review': {
+            'patch_line_review': {
+              'status': 'verified',
+              'source': final Map<String, Object?> source,
+              'findings': final List findings,
+            },
+          },
+        }
+        when source['sha256'] == flutter3502Changelog.sha256) {
+      if (findings.whereType<Map>().any(
+        (item) =>
+            item['id'] == finding &&
+            (item['lines'] as List?)?.contains(38) == true,
+      )) {
+        return {
+          ...source,
+          'revision': flutter3502Revision,
+          'finding_id': finding,
+          'line': 38,
+        };
+      }
+    }
+    return null;
   }
 
   Map<String, Object?> _designPackageAssessment(
