@@ -2860,6 +2860,12 @@ capabilities:
       unsupported cases independently from effective Gradle resolution.
     specification_section: 68
     status: verified
+  - id: C38.50
+    requirement: Compare the app Kotlin catalog version with the exact reviewed external Kotlin
+      policy independently of the settings version. Keep disabled or built-in applicability and
+      actual runtime evidence separate.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2918,7 +2924,7 @@ capabilities:
   - packages/flutter_devkit/test/linux_desktop_assessment_test.dart
   verification:
     status: partial
-    source_revision: T-009e70
+    source_revision: T-009e71
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -2999,6 +3005,7 @@ capabilities:
     - T-009e68/Android Kotlin plugin declarations and applicability
     - T-009e69/Scoped Android app Kotlin declarations
     - T-009e70/Conventional Android Kotlin catalog aliases
+    - T-009e71/Reviewed app Kotlin catalog applicability
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -3014,7 +3021,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Compare scoped Android app catalog Kotlin versions under T-009e71 and retain actual runtime checks.
+  next_action: Compare a scoped app Android Gradle Plugin catalog alias under T-009e72 and retain runtime gaps.
 - id: C39
   name: Code Modernization
   specification_refs:

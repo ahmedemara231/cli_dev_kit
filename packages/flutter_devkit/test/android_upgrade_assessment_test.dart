@@ -160,6 +160,7 @@ android {
     'attaches conventional Kotlin catalog evidence to the Flutter plan',
     () async {
       const catalogPath = 'android/gradle/libs.versions.toml';
+      const properties = 'android/gradle.properties';
       const catalog = '''
 [versions]
 kotlin = "2.4.20"
@@ -167,6 +168,7 @@ kotlin = "2.4.20"
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 ''';
       write(_wrapper, _distribution('9.5.0'));
+      write(properties, 'android.builtInKotlin=false');
       write(_kotlin, '''
 plugins {
     id("com.android.application") version "9.3.1" apply false
@@ -192,9 +194,29 @@ plugins {
         containsPair('declared_version', '2.4.20'),
       );
       expect(kotlin['declaration'], containsPair('status', 'not_declared'));
+      expect(
+        kotlin['app_comparison'],
+        containsPair('status', 'meets_reviewed_range'),
+      );
       expect(kotlin['runtime_status'], 'pending');
       expect(result['status'], 'partial');
       expect(File(path(catalogPath)).readAsStringSync(), catalog);
+
+      final belowMinimum = catalog.replaceFirst('2.4.20', '2.4.9');
+      write(catalogPath, belowMinimum);
+      final flagged = _assessments(await upgrade()).single;
+      final flaggedKotlin = flagged['kotlin_gradle_plugin'] as Map;
+      expect(flagged['status'], 'review_required');
+      expect(
+        flaggedKotlin['comparison'],
+        containsPair('status', 'not_declared'),
+      );
+      expect(
+        flaggedKotlin['app_comparison'],
+        containsPair('status', 'below_required'),
+      );
+      expect(flagged['runtime_status'], 'pending');
+      expect(File(path(catalogPath)).readAsStringSync(), belowMinimum);
     },
   );
 

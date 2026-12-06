@@ -41,10 +41,9 @@ Map<String, Object?> flutterAndroidAssessment(
     _settingsDeclaration(settings, _kgpId, absent: 'not_declared'),
     settings,
   );
-  final kotlinComparison = kotlin['comparison'] as Map<String, Object?>;
   final needsReview =
       checks.any((check) => _requiresReview.contains(check['status'])) ||
-      _requiresReview.contains(kotlinComparison['status']);
+      kotlin.needsReview;
   return {
     'id': 'flutter_${policy.version.replaceAll('.', '_')}_android_toolchain',
     'classification': 'review_declared_toolchain_versions',
@@ -57,7 +56,7 @@ Map<String, Object?> flutterAndroidAssessment(
         : 'partial',
     'runtime_status': 'pending',
     'checks': checks,
-    'kotlin_gradle_plugin': kotlin,
+    'kotlin_gradle_plugin': kotlin.report,
     'runtime_checks': [
       for (final check in policy.runtimeChecks) {...check, 'status': 'pending'},
     ],
@@ -237,7 +236,7 @@ Map<String, Object?> _builtInKotlin(Project project) {
   };
 }
 
-Map<String, Object?> _kotlinAssessment(
+({Map<String, Object?> report, bool needsReview}) _kotlinAssessment(
   Project project,
   AndroidReleaseGuidance policy,
   _Declaration agp,
@@ -259,24 +258,50 @@ Map<String, Object?> _kotlinAssessment(
     _ when builtIn['enabled'] == true => 'built_in_kotlin_declared',
     _ => 'applicability_unresolved',
   };
-  return {
-    'declaration': {
-      'status': kgp.version == null ? kgp.status : 'declared',
-      if (kgp.path != null) 'path': kgp.path,
-      if (kgp.version != null) 'declared_version': kgp.version,
+  final settingsComparison = _check(
+    'kgp',
+    applicability == 'external_comparison'
+        ? kgp
+        : (version: null, status: applicability, path: kgp.path),
+    policy.kgpMinimum,
+    policy.kgpWarning,
+  );
+  final application = _appKotlinApplication(project, settings);
+  final appVersion = application['declared_version'] as String?;
+  final appApplicability = application['status'] == 'not_applied'
+      ? 'not_applied'
+      : applicability;
+  final appComparison = appVersion == null
+      ? null
+      : _check(
+          'kgp',
+          (
+            version: appApplicability == 'external_comparison'
+                ? appVersion
+                : null,
+            status: appApplicability,
+            path: application['path'] as String?,
+          ),
+          policy.kgpMinimum,
+          policy.kgpWarning,
+        );
+  return (
+    report: {
+      'declaration': {
+        'status': kgp.version == null ? kgp.status : 'declared',
+        if (kgp.path != null) 'path': kgp.path,
+        if (kgp.version != null) 'declared_version': kgp.version,
+      },
+      'built_in_kotlin': builtIn,
+      'app_application': application,
+      'comparison': settingsComparison,
+      if (appComparison != null) 'app_comparison': appComparison,
+      'runtime_status': 'pending',
     },
-    'built_in_kotlin': builtIn,
-    'app_application': _appKotlinApplication(project, settings),
-    'comparison': _check(
-      'kgp',
-      applicability == 'external_comparison'
-          ? kgp
-          : (version: null, status: applicability, path: kgp.path),
-      policy.kgpMinimum,
-      policy.kgpWarning,
-    ),
-    'runtime_status': 'pending',
-  };
+    needsReview:
+        _requiresReview.contains(settingsComparison['status']) ||
+        _requiresReview.contains(appComparison?['status']),
+  );
 }
 
 final _pluginsBlock = RegExp(r'^plugins\s*\{$');

@@ -32,7 +32,7 @@ void main() {
       ),
   };
 
-  Map<String, Object?> assess() {
+  Map<String, Object?> assessAndroid() {
     final before = inputs();
     final report = HttpOverrides.runZoned(
       () => flutterAndroidAssessment(project, policy),
@@ -44,14 +44,26 @@ void main() {
       'gradle',
       'agp',
     ]);
+    expect(
+      (report['runtime_checks'] as List).map(
+        (check) => (check as Map)['status'],
+      ),
+      everyElement('pending'),
+    );
     final kotlin = report['kotlin_gradle_plugin'] as Map<String, Object?>;
     expect(kotlin['runtime_status'], 'pending');
     expect(kotlin['comparison'], containsPair('minimum', '2.4.10'));
     expect(kotlin['comparison'], containsPair('recommended', '2.4.20'));
-    return kotlin;
+    return report;
   }
 
+  Map<String, Object?> assess() =>
+      assessAndroid()['kotlin_gradle_plugin'] as Map<String, Object?>;
+
   const properties = 'android/gradle.properties';
+  const wrapper = 'android/gradle/wrapper/gradle-wrapper.properties';
+  const reviewedWrapper =
+      'distributionUrl=https://services.gradle.org/distributions/gradle-9.5.0-bin.zip\n';
   const kotlinSettings = 'android/settings.gradle.kts';
   const groovySettings = 'android/settings.gradle';
   const kotlinApp = 'android/app/build.gradle.kts';
@@ -291,6 +303,111 @@ plugins {
         containsPair('declared_version', '2.4.20'),
       ),
     );
+  });
+
+  test(
+    'checks the app catalog range independently from the settings version',
+    () {
+      write(wrapper, reviewedWrapper);
+      write(kotlinSettings, settings(kgp: '"2.4.21"'));
+      write(properties, 'android.builtInKotlin=false\n');
+      appPlugins('  $kotlinAlias');
+
+      for (final (version, appStatus, assessmentStatus) in [
+        ('2.4.9', 'below_required', 'review_required'),
+        ('2.4.10', 'below_recommended', 'review_required'),
+        ('2.4.20', 'meets_reviewed_range', 'observed'),
+      ]) {
+        write(catalog, kotlinCatalog.replaceFirst('2.3.10', version));
+
+        final report = assessAndroid();
+
+        expect(report['status'], assessmentStatus);
+        expect(
+          (report['checks'] as List).map((check) => (check as Map)['status']),
+          everyElement('meets_reviewed_range'),
+        );
+        final kotlin = report['kotlin_gradle_plugin'] as Map;
+        expect(
+          kotlin['app_application'],
+          containsPair('declared_version', version),
+        );
+        expect(
+          kotlin['app_comparison'],
+          allOf(
+            containsPair('status', appStatus),
+            containsPair('declared_version', version),
+            containsPair('minimum', '2.4.10'),
+            containsPair('recommended', '2.4.20'),
+          ),
+        );
+        expect(
+          kotlin['comparison'],
+          allOf(
+            containsPair('status', 'meets_reviewed_range'),
+            containsPair('declared_version', '2.4.21'),
+          ),
+        );
+      }
+
+      write(kotlinSettings, settings(kgp: '"2.4.9"'));
+      final report = assessAndroid();
+      final kotlin = report['kotlin_gradle_plugin'] as Map;
+      expect(report['status'], 'review_required');
+      expect(kotlin['comparison'], containsPair('status', 'below_required'));
+      expect(
+        kotlin['app_comparison'],
+        containsPair('status', 'meets_reviewed_range'),
+      );
+    },
+  );
+
+  test(
+    'retains app catalog evidence without comparing an inapplicable version',
+    () {
+      write(wrapper, reviewedWrapper);
+      write(kotlinSettings, settings());
+      write(catalog, kotlinCatalog);
+
+      for (final (apply, property, status) in [
+        (' apply false', 'false', 'not_applied'),
+        ('', 'true', 'built_in_kotlin_declared'),
+        ('', 'dynamic', 'applicability_unresolved'),
+      ]) {
+        write(properties, 'android.builtInKotlin=$property\n');
+        appPlugins('  $kotlinAlias$apply');
+
+        final report = assessAndroid();
+
+        expect(report['status'], isNot('review_required'));
+        final kotlin = report['kotlin_gradle_plugin'] as Map;
+        expect(
+          kotlin['app_application'],
+          containsPair('declared_version', '2.3.10'),
+        );
+        expect(kotlin['app_comparison'], containsPair('status', status));
+        expect(kotlin['app_comparison'], isNot(contains('declared_version')));
+      }
+    },
+  );
+
+  test('omits app comparisons without a resolved catalog version', () {
+    write(kotlinSettings, settings());
+    write(properties, 'android.builtInKotlin=false\n');
+    write(catalog, kotlinCatalog);
+
+    for (final (declaration, application) in [
+      ('alias(libs.plugins.unknown)', 'unresolved'),
+      ('$kotlinAlias apply choice', 'unresolved'),
+      ('id("org.jetbrains.kotlin.android")', 'declared'),
+    ]) {
+      appPlugins('  $declaration');
+      final kotlin = assess();
+      expect(kotlin['app_application'], containsPair('status', application));
+      expect(kotlin['app_application'], isNot(contains('declared_version')));
+      expect(kotlin, isNot(contains('app_comparison')));
+      expect(kotlin['comparison'], containsPair('declared_version', '2.4.20'));
+    }
   });
 
   test('normalizes version references and reports competing keys', () {
