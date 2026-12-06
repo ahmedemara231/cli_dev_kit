@@ -837,9 +837,9 @@ capabilities:
     specification_section: 23
     status: verified
   - id: C10.11
-    requirement: Apply and recover a reviewed active feature edit on Linux using exact candidate
+    requirement: Apply and recover a reviewed active feature edit using exact candidate
       bytes, both approved digests, effective protections, atomically published replacement and a
-      private original. Verify refusal of stale input and competing writers.
+      private original. Verify refusal of stale input and competing writers and pass native host CI.
     specification_section: 23
     status: verified
   acceptance_criteria:
@@ -878,16 +878,17 @@ capabilities:
     - T-003ae/Typed feature requirements and migration
     - T-003af/Exact active feature edit preview
     - T-003ag/Reviewed active feature edit and recovery
+    - T-003ag/Full CI
     source_revision: T-003ag
   limitations:
   - Schemas 1 through 3 have validated storage identities. Schema 3 adds declarative navigation and
     permission requirements with pending plan review. Migration creates a separate candidate. Active
-    record replacement is Linux-verified. macOS and Windows feature replacement verification and the
-    remaining feature fields are open.
+    record replacement has passed the Linux, macOS and Windows matrix. Remaining feature fields and
+    consuming CLI workflows are open.
   blockers: []
   remaining_tasks:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
-  next_action: Check the macOS and Windows T-003ag gates and continue the remaining typed feature fields.
+  next_action: Add remaining typed feature fields and verify spec-driven feature workflows.
 - id: C11
   name: Code Generation
   specification_refs:
@@ -942,14 +943,12 @@ capabilities:
   - packages/flutter_devkit/test/generation_test.dart
   - packages/flutter_devkit/test/api_models_test.dart
   - packages/flutter_devkit/test/api_model_cli_test.dart
-  - packages/flutter_devkit/test/swagger_operation_cli_test.dart
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004f
+    source_revision: T-004e
     evidence:
     - T-004e/Nested DTOs
-    - T-004f/Offline Swagger 2 operation inventory
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - DTOs support selected finite local component graphs with nested objects and arrays. Composition,
@@ -1463,6 +1462,12 @@ capabilities:
       inventory, raw-source provenance, effective parameter identities and explicit replay gaps.
     specification_section: 28
     status: verified
+  - id: C16.8
+    requirement: Import a selected Swagger 2.0 document into a create-only local catalog
+      with exact original-byte provenance and a bounded inventory projection. Replay operation
+      evidence offline with the original file unavailable and preserve OpenAPI readers.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
@@ -1488,26 +1493,29 @@ capabilities:
   - packages/flutter_devkit/test/cli_workflow_test.dart
   - packages/flutter_devkit/test/api_models_test.dart
   - packages/flutter_devkit/test/api_model_cli_test.dart
+  - packages/flutter_devkit/test/swagger_operation_cli_test.dart
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004e
+    source_revision: T-004g
     evidence:
     - T-004e/Nested DTOs
+    - T-004f/Offline Swagger 2 operation inventory
+    - T-004g/Swagger 2 catalog import and offline replay
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
     and generated model compatibility remain incomplete.
   - Parameter inspection includes names, locations and required flags. It does not validate schema serialization
-    or path-template binding. Swagger 2 inspection reports a selected operation inventory. Stored import,
-    response schema resolution, compatibility diff and generation remain open for that format.
+    or path-template binding. Swagger 2 inspection and import report a bounded operation inventory.
+    Response schema resolution, compatibility diff and generation remain open for that format.
   - DTOs support selected finite local component graphs with nested objects and arrays. Composition,
     recursion, external references and additional schema constraints remain open.
   blockers: []
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Add guarded Swagger 2 inventory import and stored replay under T-004g.
+  next_action: Resolve bounded Swagger 2 response references under T-004h.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:

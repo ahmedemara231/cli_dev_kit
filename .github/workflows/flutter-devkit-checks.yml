@@ -34,8 +34,8 @@ jobs:
       - run: dart pub get --enforce-lockfile
       - run: dart format --output=none --set-exit-if-changed bin lib test integration_test
       - run: dart analyze --fatal-infos
-      - name: Verify native configuration replacement
-        run: dart test --reporter expanded --concurrency=1 test/config_edit_cli_test.dart test/config_edit_writer_test.dart test/windows_file_identity_test.dart test/profiles_test.dart
+      - name: Verify native configuration and feature replacement
+        run: dart test --reporter expanded --concurrency=1 test/config_edit_cli_test.dart test/config_edit_writer_test.dart test/feature_edit_cli_test.dart test/windows_file_identity_test.dart test/profiles_test.dart
       - name: Verify ADR publication and planning
         run: dart test --reporter expanded --concurrency=1 test/exclusive_file_publication_test.dart test/decision_cli_test.dart test/feature_plan_cli_test.dart
       - run: dart test --reporter expanded

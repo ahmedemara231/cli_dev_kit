@@ -1,7 +1,7 @@
 # Next tasks
 
-1. **T-004g, C16.1.** Import a selected Swagger 2 contract into the project catalog with exact source provenance and bounded offline operation replay.
-2. **T-003ag, C10.11.** Linux apply and recovery passed. Check exact checkpoint CI for macOS and Windows feature edit coverage.
+1. **T-004h, C16.1.** Resolve bounded Swagger 2 document-local response references in both inspection and stored operation inventory.
+2. **C10.1 and C10.2.** Continue the remaining typed feature fields and spec-driven CLI workflows after T-003ag native CI passed.
 3. **T-009e, C38.1, C38.4 and C38.5.** The first combined gate at 63312c8 verified explicit missing cases. Five Flutter patch rows, five Dart patch rows and the exact Dart 3.14.0 changelog now have reconciled line evidence. Flutter 3.50.0 exact note classification is verified. Conventional app Kotlin aliases are verified as source declarations. The T-009e76 expanded gate verified all 30 native policy rows and real Flutter 3.50.1 and 3.50.2 Pub locks. Broader guidance, project applicability and the full capability closure remain open.
 4. Follow the full matrix for the current checkpoint and native regressions. All four jobs passed for the corrected Flutter localization checkpoint at 7775517.
 

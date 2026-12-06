@@ -53,7 +53,6 @@ import 'security.dart';
 import 'snapshot_reader.dart';
 import 'source_fingerprints.dart';
 import 'source_snapshots.dart';
-import 'swagger_operation_inventory.dart';
 import 'workflows.dart';
 
 const _usage =
@@ -195,7 +194,7 @@ Commands
   upgrade package-locks FILE                 Compare baseline and candidate lockfiles
   upgrade fetch-package-guidance-range FILE --package-guidance-directory DIR [--dry-run]
                                             Capture guidance for observed hosted package transitions
-  api import FILE [--name NAME]             Import a local OpenAPI contract
+  api import FILE [--name NAME]             Import a local OpenAPI or Swagger contract
   api inspect FILE                          Inspect a local Swagger 2 operation inventory
   api list | operations CONTRACT            List imported contracts or operations
   api diff OLD NEW                          Compare stored contract operations
@@ -3974,17 +3973,65 @@ final class DevKitCli {
         final destination = ContractCatalog.pathFor(name);
         final file = File(project.resolve(source));
         if (!file.existsSync()) {
-          throw const FormatException('OpenAPI source file was not found.');
+          throw const FormatException(
+            'API contract source file was not found.',
+          );
         }
-        final document = readYamlObject(file);
+        final captured = readSnapshotRecord(
+          project,
+          source,
+          (bytes) => {'bytes': bytes},
+          const FormatException('Expected a bounded local API contract.'),
+        );
+        final input = loadYaml(
+          utf8.decode(captured.record['bytes'] as List<int>),
+        );
+        if (input is! Map) {
+          throw const FormatException(
+            'The API contract must contain a mapping.',
+          );
+        }
+        if (input.containsKey('swagger')) {
+          final inventory = SwaggerOperationInventory.capture(
+            input,
+            source,
+            captured.sha256,
+          );
+          final content = const JsonEncoder.withIndent('  ')
+              .convert(inventory.record);
+          if (utf8.encode(content).length > maxProjectDocumentBytes) {
+            throw const FormatException(
+              'Stored Swagger inventory exceeds its document limit.',
+            );
+          }
+          final changes = await _apply(project, config, {
+            destination: content,
+          }, dryRun);
+          final data = {...changes.data, 'contract': name, ...inventory.report};
+          return data['status'] == 'partial'
+              ? _Result.error(
+                  4,
+                  'partial',
+                  'Some Swagger operation evidence needs review.',
+                  data,
+                )
+              : _Result.ok(data);
+        }
+        final document = normalizeProjectDocument(input);
         if (secretFindings(jsonEncode(document), source).isNotEmpty) {
           throw const FormatException(
             'Remove credential-shaped values from the contract before import.',
           );
         }
         final operations = ContractService(document).operations();
+        final content = const JsonEncoder.withIndent('  ').convert(document);
+        if (utf8.encode(content).length > maxProjectDocumentBytes) {
+          throw const FormatException(
+            'Stored OpenAPI contract exceeds its document limit.',
+          );
+        }
         final changes = await _apply(project, config, {
-          destination: const JsonEncoder.withIndent('  ').convert(document),
+          destination: content,
         }, dryRun);
         return _Result.ok({
           ...changes.data,
@@ -3993,8 +4040,27 @@ final class DevKitCli {
         });
       case 'operations':
         _requireCount(rest, 1, 'api operations CONTRACT');
-        final operations = catalog.operations(rest.single);
-        final data = {'contract': rest.single, 'operations': operations};
+        final (:operations, :metadata) = catalog.operationInventory(
+          rest.single,
+        );
+        final data = {
+          'contract': rest.single,
+          ...metadata,
+          'operations': operations,
+        };
+        if (metadata.isNotEmpty &&
+            operations.any(
+              (operation) =>
+                  (operation['parameter_diagnostics'] as List).isNotEmpty ||
+                  (operation['response_diagnostics'] as List).isNotEmpty,
+            )) {
+          return _Result.error(
+            4,
+            'partial',
+            'Some Swagger operation evidence needs review.',
+            data,
+          );
+        }
         if (operations.any(
           (operation) =>
               (operation['parameter_diagnostics'] as List).isNotEmpty,

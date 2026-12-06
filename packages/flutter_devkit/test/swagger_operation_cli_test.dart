@@ -16,22 +16,20 @@ void main() {
   File write(String contents) =>
       File(p.join(root.path, source))..writeAsStringSync(contents);
 
-  Future<Map<String, dynamic>> inspect(String file, int expected) async {
+  Future<Map<String, dynamic>> run(List<String> args, int expected) async {
     final output = StringBuffer();
     final errors = StringBuffer();
-    final status = await DevKitCli(stdout: output, stderr: errors).run([
-      '--project',
-      root.path,
-      '--json',
-      '--offline',
-      'api',
-      'inspect',
-      file,
-    ]);
+    final status = await DevKitCli(
+      stdout: output,
+      stderr: errors,
+    ).run(['--project', root.path, '--json', '--offline', ...args]);
     expect(errors.toString(), isEmpty);
     expect(status, expected, reason: output.toString());
     return jsonDecode(output.toString()) as Map<String, dynamic>;
   }
+
+  Future<Map<String, dynamic>> inspect(String file, int expected) =>
+      run(['api', 'inspect', file], expected);
 
   test(
     'normalizes ordered Swagger operations from exact selected YAML bytes',
@@ -172,4 +170,94 @@ ${validVersion}paths:
     await inspect('../outside.yaml', 2);
     expect(root.listSync(), hasLength(1));
   });
+
+  test(
+    'imports and replays minimized Swagger evidence after the source changes',
+    () async {
+      await run(['init'], 0);
+      final file = write(r'''
+swagger: '2.0'
+info: {title: Private_title_marker, version: '1'}
+paths:
+  /items:
+    get:
+      operationId: listItems
+      parameters:
+        - name: limit
+          in: query
+          description: Private_parameter_marker
+      responses:
+        200: {description: Private_response_marker}
+''');
+      final bytes = file.readAsBytesSync();
+      final inspected = (await inspect(source, 0))['data'];
+      const command = ['api', 'import', source, '--name', 'inventory'];
+      final stored = File(
+        p.join(root.path, '.devkit', 'contracts', 'inventory.json'),
+      );
+      final preview = (await run([...command, '--dry-run'], 0))['data'];
+      expect(stored.existsSync(), isFalse);
+      final imported = (await run(command, 0))['data'];
+      expect(imported['sha256'], preview['sha256']);
+      expect(imported['operations'], inspected['operations']);
+      expect(imported['source'], inspected['source']);
+      expect(file.readAsBytesSync(), bytes);
+      expect(stored.readAsStringSync(), isNot(contains('Private_')));
+      expect((await run(['api', 'list'], 0))['data']['contracts'], [
+        'inventory',
+      ]);
+      await run(command, 2);
+      await run(['api', 'diff', 'inventory', 'inventory'], 2);
+      await run(['api', 'model', 'inventory', 'Item', 'item'], 2);
+
+      file.writeAsStringSync('# modified after import\n');
+      final replayed = (await run([
+        'api',
+        'operations',
+        'inventory',
+      ], 0))['data'];
+      expect(replayed, {
+        'contract': 'inventory',
+        'source': inspected['source'],
+        'operations': inspected['operations'],
+      });
+    },
+  );
+
+  test(
+    'retains unresolved evidence and refuses protected catalog destinations',
+    () async {
+      await run(['init', '--protect', '.devkit/contracts/sealed.json'], 0);
+      write(r'''
+swagger: '2.0'
+paths:
+  /items:
+    get:
+      parameters:
+        - {$ref: 'https://example.invalid/hidden_parameter'}
+      responses:
+        200: {$ref: '#/responses/hidden_response'}
+''');
+      await run(['api', 'import', source, '--name', 'sealed'], 2);
+      expect(
+        File(p.join(root.path, '.devkit', 'contracts', 'sealed.json'))
+            .existsSync(),
+        isFalse,
+      );
+      final imported = (await run([
+        'api',
+        'import',
+        source,
+        '--name',
+        'items',
+      ], 4))['data'];
+      final stored = File(
+        p.join(root.path, '.devkit', 'contracts', 'items.json'),
+      );
+      expect(stored.readAsStringSync(), isNot(contains('hidden_')));
+      final replayed = (await run(['api', 'operations', 'items'], 4))['data'];
+      expect(replayed['operations'], imported['operations']);
+      expect(replayed['source'], imported['source']);
+    },
+  );
 }

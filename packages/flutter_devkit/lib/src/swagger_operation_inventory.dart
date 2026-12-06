@@ -1,14 +1,8 @@
-import 'dart:convert';
-
-import 'package:yaml/yaml.dart';
-
-import 'contract_catalog.dart';
-import 'project.dart';
-import 'security.dart';
-import 'snapshot_reader.dart';
+part of 'contract_catalog.dart';
 
 /// Inspects a selected local Swagger 2 document without following external refs.
 abstract final class SwaggerOperationInventory {
+  static const storageKind = 'swagger_operation_inventory';
   static const _methods = [
     'get',
     'put',
@@ -35,7 +29,65 @@ abstract final class SwaggerOperationInventory {
         'Expected a readable, bounded local Swagger document.',
       ),
     );
-    final document = _decode(snapshot.record['bytes'] as List<int>);
+    return capture(
+      loadYaml(utf8.decode(snapshot.record['bytes'] as List<int>)),
+      path,
+      snapshot.sha256,
+    ).report;
+  }
+
+  static ({Map<String, Object?> report, Map<String, Object?> record}) capture(
+    Object? input,
+    String path,
+    String digest,
+  ) {
+    final source = _source(path, digest);
+    final document = _normalize(input);
+    return (
+      report: _report(document, source),
+      record: {
+        'devkit_kind': storageKind,
+        'schema_version': 1,
+        'source': source,
+        'document': document,
+      },
+    );
+  }
+
+  static Map<String, Object?> replay(Map<String, dynamic> record) {
+    final source = record['source'];
+    if (record['schema_version'] != 1 ||
+        source is! Map ||
+        source['format'] != 'swagger' ||
+        source['version'] != '2.0') {
+      throw const FormatException(
+        'Invalid stored Swagger inventory provenance.',
+      );
+    }
+    final provenance = _source(source['path'], source['sha256']);
+    return _report(_normalize(record['document']), provenance);
+  }
+
+  static Map<String, Object?> _source(Object? path, Object? digest) {
+    if (path is! String ||
+        !_safeText(path, 2048) ||
+        digest is! String ||
+        !RegExp(r'^[0-9a-f]{64}(?![\s\S])').hasMatch(digest)) {
+      throw const FormatException('Invalid Swagger inventory provenance.');
+    }
+    validateRelativePath(path);
+    return {
+      'format': 'swagger',
+      'version': '2.0',
+      'path': path,
+      'sha256': digest,
+    };
+  }
+
+  static Map<String, Object?> _report(
+    Map<String, dynamic> document,
+    Map<String, Object?> source,
+  ) {
     final summaries = <Map<String, Object?>>[];
     final ids = <String>{};
     final paths = document['paths'] as Map<String, dynamic>;
@@ -126,18 +178,12 @@ abstract final class SwaggerOperationInventory {
     }
     return {
       'status': partial ? 'partial' : 'observed',
-      'source': {
-        'format': 'swagger',
-        'version': '2.0',
-        'path': path,
-        'sha256': snapshot.sha256,
-      },
+      'source': source,
       'operations': operations,
     };
   }
 
-  static Map<String, dynamic> _decode(List<int> bytes) {
-    final raw = loadYaml(utf8.decode(bytes));
+  static Map<String, dynamic> _normalize(Object? raw) {
     if (raw is! Map || raw['swagger'] != '2.0' || raw.containsKey('openapi')) {
       throw const FormatException('Expected a Swagger 2.0 document.');
     }
@@ -175,14 +221,27 @@ abstract final class SwaggerOperationInventory {
       }
       _checkParameters(item);
       observed[route] = {
-        if (item.containsKey('parameters')) 'parameters': item['parameters'],
+        if (item.containsKey('parameters'))
+          'parameters': _parameterArray(item['parameters']),
         for (final method in _methods)
           if (item.containsKey(method)) method: _operation(item[method]),
       };
     }
+    final parameters = raw['parameters'];
+    if (parameters is Map && parameters.length > 1024) {
+      throw const FormatException(
+        'Swagger allows up to 1,024 reusable parameters.',
+      );
+    }
     return normalizeProjectDocument({
+      'swagger': '2.0',
       'paths': observed,
-      if (raw.containsKey('parameters')) 'parameters': raw['parameters'],
+      if (parameters is Map)
+        'parameters': {
+          for (final entry in parameters.entries)
+            if (entry.key case final String key when _safeText(key, 2048))
+              key: _parameter(entry.value),
+        },
     }, boundExpandedText: true);
   }
 
@@ -217,16 +276,64 @@ abstract final class SwaggerOperationInventory {
       final response = entry.value;
       observed[key] = response is Map
           ? {
-              if (response.containsKey(r'$ref')) r'$ref': response[r'$ref'],
+              if (response.containsKey(r'$ref'))
+                r'$ref': response[r'$ref'] is String ? '' : null,
               if (response.containsKey('description'))
-                'description': response['description'],
+                'description': response['description'] is String ? '' : null,
             }
           : response;
     }
     return {
       if (value.containsKey('operationId')) 'operationId': value['operationId'],
-      if (value.containsKey('parameters')) 'parameters': value['parameters'],
+      if (value.containsKey('parameters'))
+        'parameters': _parameterArray(value['parameters']),
       'responses': observed,
+    };
+  }
+
+  static Object? _parameterArray(Object? value) =>
+      value is List ? [for (final item in value) _parameter(item)] : null;
+
+  static Object? _parameter(Object? value) {
+    if (value is! Map) return null;
+    final name = value['name'];
+    final location = value['in'];
+    final required = value['required'];
+    final reference = value[r'$ref'];
+    final tokens = reference is String && reference.length <= 2048
+        ? localJsonPointerTokens(reference)
+        : null;
+    return {
+      if (value.containsKey('name'))
+        'name': name is String
+            ? (_safeText(name, 2048) && !_unsafeParameterName.hasMatch(name)) ||
+                      name.isEmpty
+                  ? name
+                  : '='
+            : null,
+      if (value.containsKey('in'))
+        'in':
+            const {
+              'path',
+              'query',
+              'header',
+              'body',
+              'formData',
+            }.contains(location)
+            ? location
+            : null,
+      if (value.containsKey('required'))
+        'required': required is bool ? required : null,
+      if (value.containsKey(r'$ref'))
+        r'$ref': reference is! String
+            ? null
+            : tokens?.length == 2 &&
+                  tokens!.first == 'parameters' &&
+                  _safeText(tokens.last, 2048)
+            ? reference
+            : '',
+      for (final field in [r'$id', r'$dynamicRef', r'$recursiveRef'])
+        if (value[field] is String) field: '',
     };
   }
 
@@ -240,8 +347,8 @@ abstract final class SwaggerOperationInventory {
   }
 
   static bool _safeText(String value, int limit) =>
-      value.trim().isNotEmpty &&
       value.length <= limit &&
+      value.trim().isNotEmpty &&
       !_unsafeText.hasMatch(value) &&
       !containsRecognizedCredential(value);
 }

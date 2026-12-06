@@ -37,6 +37,7 @@
 - Recorded the verified T-008d source matrix, Dart 3.13 floor, package dry run, and current T-004e continuation starting point.
 - T-004e added typed nested OpenAPI DTOs with bounded local component reference resolution and an executable Flutter fixture assertion.
 - T-004f adds bounded offline Swagger 2 inventory for explicit project-local inputs.
+- T-004g adds create-only Swagger 2 catalog import and offline replay with raw-input provenance.
 - T-007b added optional AI capability report and preflight contracts, plus read-only CLI inventory output.
 - T-008e added target constraint checks and verified actual Flutter dependency and platform limitations in an isolated starter checkout.
 - T-008f surfaced reviewed Android Gradle and AGP version policy in read-only Flutter 3.50.1 plans.

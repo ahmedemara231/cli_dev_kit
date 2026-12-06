@@ -2,11 +2,15 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:yaml/yaml.dart';
 
 import 'contracts.dart';
 import 'json_pointer.dart';
 import 'project.dart';
 import 'security.dart';
+import 'snapshot_reader.dart';
+
+part 'swagger_operation_inventory.dart';
 
 /// Inspects and compares project-owned OpenAPI documents without network access.
 final class ContractCatalog {
@@ -62,8 +66,24 @@ final class ContractCatalog {
   /// sorted by location and name. Diagnostics use fixed codes and zero-based
   /// indexes into the original parameter arrays.
   List<Map<String, Object?>> operations(String id) {
-    final contract = _load(id);
-    return describeContractParameters(contract.document, contract.operations);
+    return operationInventory(id).operations;
+  }
+
+  ({List<Map<String, Object?>> operations, Map<String, Object?> metadata})
+  operationInventory(String id) {
+    final document = _readDocument(id);
+    if (document['devkit_kind'] == SwaggerOperationInventory.storageKind) {
+      final report = SwaggerOperationInventory.replay(document);
+      return (
+        operations: report['operations'] as List<Map<String, Object?>>,
+        metadata: {'source': report['source']},
+      );
+    }
+    final contract = _validatedOpenApi(document);
+    return (
+      operations: describeContractParameters(document, contract.operations),
+      metadata: const {},
+    );
   }
 
   /// Compares exact method and path pairs and follows reachable local refs.
@@ -160,7 +180,19 @@ final class ContractCatalog {
     };
   }
 
-  _StoredContract _load(String id) {
+  _StoredContract _load(String id) => _validatedOpenApi(_readDocument(id));
+
+  _StoredContract _validatedOpenApi(Map<String, dynamic> document) {
+    if (document['devkit_kind'] == SwaggerOperationInventory.storageKind) {
+      throw const FormatException(
+        'Swagger 2 catalog records support operation inventory only.',
+      );
+    }
+    final service = ContractService(document);
+    return _StoredContract(document, service, service.operations());
+  }
+
+  Map<String, dynamic> _readDocument(String id) {
     final path = _project.resolve(pathFor(id));
     if (FileSystemEntity.typeSync(path, followLinks: false) !=
         FileSystemEntityType.file) {
@@ -169,8 +201,21 @@ final class ContractCatalog {
 
     final Object? decoded;
     try {
+      final file = File(path);
+      final input = file.openSync();
+      final List<int> bytes;
+      try {
+        bytes = input.readSync(maxProjectDocumentBytes + 1);
+      } finally {
+        input.closeSync();
+      }
+      if (bytes.length > maxProjectDocumentBytes) {
+        throw const FormatException(
+          'Stored contract exceeds its document limit.',
+        );
+      }
       decoded = jsonDecode(
-        File(path).readAsStringSync(),
+        utf8.decode(bytes),
         reviver: (_, value) {
           if (value is num && !value.isFinite) {
             throw const FormatException(
@@ -186,8 +231,7 @@ final class ContractCatalog {
     if (decoded is! Map<String, dynamic>) {
       throw FormatException('Imported contract $id must contain an object.');
     }
-    final service = ContractService(decoded);
-    return _StoredContract(decoded, service, service.operations());
+    return decoded;
   }
 }
 

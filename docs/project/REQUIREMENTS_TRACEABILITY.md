@@ -117,6 +117,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C16.5 | §28 | `api_models.dart` and the T-004d and T-004e Dart codec tests verify typed selected component generation. |
 | C16.6 | §28 | `api_models.dart`, `json_pointer.dart` and the T-004e service and CLI tests verify scoped reference resolution and rejection before writing. |
 | C16.7 | §28 | Bounded read-only Swagger 2 operation inspection verifies exact source bytes, effective parameter identity and override, explicit unresolved references and malformed input refusal. |
+| C16.8 | §§28, 88 | Create-only Swagger 2 import preserves source SHA-256 and stores a minimized, bounded contract projection. Offline replay retains concordant operation evidence and reports unresolved cases. |
 | C23.5 | §42 | `ai_capabilities.dart` and `ai_capabilities_test.dart` verify strict versioned reports and execution-kind boundaries. |
 | E22.3 | §50 | `ai_capabilities.dart`, `cli.dart`, and the T-007b report and foundation tests verify readiness, offline policy and read-only inventory output. |
 | C37.3 | §67 | `maintenance.dart` and `maintenance_test.dart` verify target ranges and provenance. The T-008e report records the actual Flutter target from a detached checkout. |
@@ -143,7 +144,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C10.8 | §§23, 26, 53 | Schema v3 validates typed navigation and permissions, reports metadata-only status, and carries scoped requirements and pending review into plans and bounded portable context. |
 | C10.9 | §§23, 86, 88 | Explicit migration creates a separate v3 candidate from v1 or v2 with unknown new sections. Tests preserve source bytes, known v2 provenance and existing migration behavior. |
 | C10.10 | §§23, 86, 88 | Read-only active edit preview binds explicit candidate and exact stored identity, reports raw digests and changed field names, and honors effective protections. |
-| C10.11 | §§23, 86, 88, 89 | Linux compiled CLI and regression tests verify reviewed active replacement, exact candidate bytes, protected recovery storage, stale approval refusal, competing writers and reversible application. macOS and Windows gates remain pending. |
+| C10.11 | §§23, 86, 88, 89 | Linux compiled CLI and regression tests verify reviewed active replacement, exact candidate bytes, protected recovery storage, stale approval refusal, competing writers and reversible application. The Linux, macOS and Windows jobs and Flutter fallback passed. |
 | C12.5 | §§20, 49, 62, 88 | `generation.dart`, `cli.dart` and `template_cli_test.dart` verify explicit literal extraction, protected and previewed writes, and golden generation through `make`. |
 | C12.6 | §§12, 20, 49, 62, 88 | `guidance.dart`, `generation.dart`, `cli.dart` and `template_cli_test.dart` verify exact skill example selection, guarded extraction, and reproducible generation. |
 | C04.4 | §§13, 55 | `guidance.dart`, `cli.dart` and `rule_explain_cli_test.dart` verify exact rule explanation, effective profile overrides, scoped evidence and severity-sensitive exit behavior. |
