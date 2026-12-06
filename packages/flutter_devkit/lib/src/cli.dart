@@ -122,6 +122,8 @@ Commands
   feature import FILE | list | pending      Store and inspect local feature requirements
   feature inspect SCOPE NAME                Read the recorded feature specification
   feature edit SCOPE NAME FILE --dry-run    Preview changes to a selected feature specification
+  feature edit SCOPE NAME FILE --expect-baseline SHA --expect-candidate SHA
+                                            Apply a reviewed feature specification
   feature spec validate FILE | SCOPE NAME  Check a draft or stored specification schema
   feature spec migrate FILE OUTPUT [--to VERSION]
                                             Create a versioned migration candidate
@@ -2590,11 +2592,14 @@ final class DevKitCli {
     bool dryRun,
   ) async {
     const syntax =
-        'feature import FILE | list | inspect SCOPE NAME | edit SCOPE NAME FILE --dry-run | spec | plan SCOPE NAME | pending | export SCOPE NAME';
+        'feature import FILE | list | inspect SCOPE NAME | edit SCOPE NAME FILE | spec | plan SCOPE NAME | pending | export SCOPE NAME';
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
     final service = FeatureService(project);
     if (arguments.first == 'spec') {
       return _featureSpec(project, service, arguments.skip(1).toList(), dryRun);
+    }
+    if (arguments.first == 'edit') {
+      return _editFeature(project, service, arguments.skip(1), dryRun);
     }
     final config = _effectiveConfig(project);
     switch (arguments.first) {
@@ -2612,18 +2617,6 @@ final class DevKitCli {
       case 'inspect':
         _requireCount(arguments, 3, 'feature inspect SCOPE NAME');
         return _Result.ok(service.inspect(arguments[1], arguments[2]));
-      case 'edit':
-        const usage = 'feature edit SCOPE NAME FILE --dry-run';
-        _requireCount(arguments, 4, usage);
-        if (!dryRun) throw const FormatException('Usage: devkit $usage');
-        return _Result.ok(
-          service.previewEdit(
-            arguments[1],
-            arguments[2],
-            arguments[3],
-            protectedPaths: _protectedPaths(config),
-          ),
-        );
       case 'pending':
         _requireCount(arguments, 1, 'feature pending');
         return _Result.ok({'enhancements': service.pending()});
@@ -2666,6 +2659,97 @@ final class DevKitCli {
         );
       default:
         throw const FormatException('Usage: devkit $syntax');
+    }
+  }
+
+  Future<_Result> _editFeature(
+    Project project,
+    FeatureService service,
+    Iterable<String> arguments,
+    bool dryRun,
+  ) async {
+    final local =
+        (ArgParser()
+              ..addOption('expect-baseline')
+              ..addOption('expect-candidate'))
+            .parse(arguments);
+    _requireCount(
+      local.rest,
+      3,
+      'feature edit SCOPE NAME FILE [--dry-run | --expect-baseline SHA --expect-candidate SHA]',
+    );
+    final expectedBaseline = local.option('expect-baseline');
+    final expectedCandidate = local.option('expect-candidate');
+    if (!dryRun && expectedBaseline == null && expectedCandidate == null) {
+      return _Result.error(
+        7,
+        'approval_required',
+        'Preview the edit with --dry-run, then supply both reviewed SHA-256 digests.',
+      );
+    }
+    final checksDigests = expectedBaseline != null || expectedCandidate != null;
+    if (checksDigests &&
+        (!_sha256Digest.hasMatch(expectedBaseline ?? '') ||
+            !_sha256Digest.hasMatch(expectedCandidate ?? ''))) {
+      throw const FormatException('Supply both reviewed SHA-256 digests.');
+    }
+    final [scope, name, candidate] = local.rest;
+    final captured = service.captureEdit(
+      scope,
+      name,
+      candidate,
+      protectedPaths: _protectedPaths(_effectiveConfig(project)),
+    );
+    void verify(Map<String, Object?> evidence) {
+      if (checksDigests &&
+          (evidence['baseline_sha256'] != expectedBaseline ||
+              evidence['candidate_sha256'] != expectedCandidate)) {
+        throw const FormatException(
+          'Feature edit no longer matches the reviewed digests.',
+        );
+      }
+    }
+
+    verify(captured.evidence);
+    final evidence = {...captured.evidence, 'dry_run': dryRun};
+    if (dryRun || evidence['status'] == 'unchanged') {
+      return _Result.ok(evidence);
+    }
+    if (!ConfigEditWriter.isSupported) {
+      return _Result.error(
+        5,
+        'unavailable',
+        'Feature replacement is supported on Linux, macOS and Windows.',
+        evidence,
+      );
+    }
+    try {
+      final backup = await ConfigEditWriter.forFeature(project, scope, name)
+          .replace(
+            originalBytes: captured.baselineBytes,
+            candidateBytes: captured.candidateBytes,
+            recheck: () {
+              final protections = _protectedPaths(_effectiveConfig(project));
+              verify(
+                service.previewEdit(
+                  scope,
+                  name,
+                  candidate,
+                  protectedPaths: protections,
+                ),
+              );
+              return protections;
+            },
+          );
+      return _Result.ok({...evidence, 'status': 'applied', 'backup': backup});
+    } on ConfigEditWriteFailure catch (error) {
+      final backup = error.backupPath;
+      return _Result.error(
+        backup == null ? 6 : 4,
+        'feature_edit_failed',
+        error.reason,
+        {...evidence, if (backup != null) 'backup': backup},
+      );
     }
   }
 

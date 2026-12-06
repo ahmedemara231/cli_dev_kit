@@ -27,18 +27,31 @@ final class ConfigEditWriteFailure implements Exception {
   String toString() => reason;
 }
 
-/// Replaces an existing configuration using a native single-file replacement and backup.
+/// Replaces a reviewed project record using a native replacement and backup.
 final class ConfigEditWriter {
-  ConfigEditWriter(this.project);
+  ConfigEditWriter(this.project)
+    : _target = configurationFile,
+      _storage = storagePath;
+
+  ConfigEditWriter.forFeature(this.project, String scope, String name)
+    : _target = '.devkit/features/$scope/$name.yaml',
+      _storage = featureStoragePath;
 
   final Project project;
+  final String _target;
+  final String _storage;
+
+  String get _lock => '$_storage/edit.lock';
+  String get _ignore => '$_storage/.gitignore';
+  String? get _targetParent =>
+      _target == configurationFile ? null : p.posix.dirname(_target);
 
   static bool get isSupported =>
       Platform.isLinux || Platform.isMacOS || Platform.isWindows;
 
   static const storagePath = '.devkit/config-edits';
   static const lockPath = '$storagePath/edit.lock';
-  static const _ignorePath = '$storagePath/.gitignore';
+  static const featureStoragePath = '.devkit/feature-edits';
   static const _ignoreBytes = [42, 10];
   static const _regularType = 0x8000;
   static const _directoryType = 0x4000;
@@ -75,9 +88,9 @@ final class ConfigEditWriter {
       final owner = int.tryParse(_utility('id', ['-u']).trim());
       if (owner == null) throw _unavailable;
       _prepareStorage(owner);
-      final entry = _reserve(lockPath, owner).entry;
+      final entry = _reserve(_lock, owner).entry;
       return _withLock(() {
-        if (!_sameEntry(entry, _entry(lockPath, _regularType))) throw _unsafe;
+        if (!_sameEntry(entry, _entry(_lock, _regularType))) throw _unsafe;
         _checkProtections(recheck());
         _ensureIgnore(owner);
         return _publish(original, candidate, owner, recheck);
@@ -88,7 +101,7 @@ final class ConfigEditWriter {
   }
 
   String _withLock(String Function() publish) {
-    final lock = _path(lockPath);
+    final lock = _path(_lock);
     if (!_held.add(lock)) throw _busy;
     RandomAccessFile? handle;
     try {
@@ -115,13 +128,17 @@ final class ConfigEditWriter {
     List<int> candidate,
     List<String> Function() recheck,
   ) {
-    final target = _path(configurationFile);
+    final target = _path(_target);
+    final parent = _targetParent;
+    final parentId = parent == null
+        ? null
+        : readWindowsFileIdentity(_path(parent), isDirectory: true);
     final baselinePermissions = readWindowsConfigPermissions(target);
     final storage = WindowsPrivateConfigStorage();
     final state = _path('.devkit');
     Directory(state).createSync();
     final stateId = readWindowsFileIdentity(state, isDirectory: true);
-    final privatePath = _path(storagePath);
+    final privatePath = _path(_storage);
     if (_type(privatePath) == FileSystemEntityType.notFound) {
       try {
         storage.createDirectory(privatePath);
@@ -131,31 +148,31 @@ final class ConfigEditWriter {
       }
     }
     final storageId = storage.verify(privatePath, isDirectory: true);
-    final (entry: lockId, created: _) = _reserveWindows(lockPath, storage);
+    final (entry: lockId, created: _) = _reserveWindows(_lock, storage);
     return _withLock(() {
-      if (storage.verify(_path(lockPath), isDirectory: false) != lockId) {
+      if (storage.verify(_path(_lock), isDirectory: false) != lockId) {
         throw _unsafe;
       }
       _checkProtections(recheck());
       final (entry: ignoreId, created: created) = _reserveWindows(
-        _ignorePath,
+        _ignore,
         storage,
       );
-      if (created) _write(_ignorePath, _ignoreBytes);
-      _verifyBytes(_ignorePath, _ignoreBytes);
-      if (storage.verify(_path(_ignorePath), isDirectory: false) != ignoreId) {
+      if (created) _write(_ignore, _ignoreBytes);
+      _verifyBytes(_ignore, _ignoreBytes);
+      if (storage.verify(_path(_ignore), isDirectory: false) != ignoreId) {
         throw _unsafe;
       }
 
       final active = readWindowsFileIdentity(target, isDirectory: false);
       if (active.volume != storageId.volume) throw _unsafe;
-      _verifyBytes(configurationFile, original);
+      _verifyBytes(_target, original);
       final generator = Random.secure();
       final suffix = List.generate(
         16,
         (_) => generator.nextInt(256).toRadixString(16).padLeft(2, '0'),
       ).join();
-      final operation = '$storagePath/edit-$suffix';
+      final operation = '$_storage/edit-$suffix';
       final operationPath = _path(operation);
       storage.createDirectory(operationPath);
       final operationId = storage.verify(operationPath, isDirectory: true);
@@ -176,12 +193,15 @@ final class ConfigEditWriter {
         if (readWindowsFileIdentity(state, isDirectory: true) != stateId ||
             storage.verify(privatePath, isDirectory: true) != storageId ||
             storage.verify(operationPath, isDirectory: true) != operationId ||
-            storage.verify(_path(lockPath), isDirectory: false) != lockId ||
+            storage.verify(_path(_lock), isDirectory: false) != lockId ||
+            (parent != null &&
+                readWindowsFileIdentity(_path(parent), isDirectory: true) !=
+                    parentId) ||
             readWindowsFileIdentity(target, isDirectory: false) != active ||
             readWindowsConfigPermissions(target) != baselinePermissions) {
           throw _unsafe;
         }
-        _verifyBytes(configurationFile, original);
+        _verifyBytes(_target, original);
         _verifyBytes(backup, original);
         _verifyBytes(staged, candidate);
         if (storage.verify(_path(backup), isDirectory: false) != backupId ||
@@ -198,7 +218,7 @@ final class ConfigEditWriter {
           permissions: baselinePermissions,
           publishing: () => attempted = true,
         );
-        _verifyBytes(configurationFile, candidate);
+        _verifyBytes(_target, candidate);
         if (readWindowsFileIdentity(target, isDirectory: false) != stagedId) {
           throw const ConfigEditWriteFailure(
             'Could not verify the published Windows configuration identity.',
@@ -283,7 +303,7 @@ final class ConfigEditWriter {
 
   void _prepareStorage(int owner) {
     Directory(_path('.devkit')).createSync();
-    final storage = _path(storagePath);
+    final storage = _path(_storage);
     if (_type(storage) == FileSystemEntityType.notFound) {
       try {
         _utility('mkdir', [
@@ -295,13 +315,13 @@ final class ConfigEditWriter {
         if (_type(storage) != FileSystemEntityType.directory) rethrow;
       }
     }
-    _privateDirectory(storagePath, owner);
+    _privateDirectory(_storage, owner);
   }
 
   void _ensureIgnore(int owner) {
-    final (entry: entry, created: created) = _reserve(_ignorePath, owner);
-    if (created) _write(_ignorePath, _ignoreBytes);
-    _verify(_ignorePath, _ignoreBytes, entry);
+    final (entry: entry, created: created) = _reserve(_ignore, owner);
+    if (created) _write(_ignore, _ignoreBytes);
+    _verify(_ignore, _ignoreBytes, entry);
   }
 
   String _publish(
@@ -310,11 +330,13 @@ final class ConfigEditWriter {
     int owner,
     List<String> Function() recheck,
   ) {
-    final active = _entry(configurationFile, _regularType);
-    _verify(configurationFile, original, active);
-    _privateDirectory(storagePath, owner);
-    final directory = Directory(_path(storagePath)).createTempSync('edit-');
-    final relative = '$storagePath/${p.basename(directory.path)}';
+    final active = _entry(_target, _regularType);
+    final parent = _targetParent;
+    final parentEntry = parent == null ? null : _entry(parent, _directoryType);
+    _verify(_target, original, active);
+    _privateDirectory(_storage, owner);
+    final directory = Directory(_path(_storage)).createTempSync('edit-');
+    final relative = '$_storage/${p.basename(directory.path)}';
     final operation = _privateDirectory(relative, owner);
     final backup = '$relative/backup.yaml';
     final staged = '$relative/replacement.yaml';
@@ -330,10 +352,13 @@ final class ConfigEditWriter {
       _write(staged, candidate);
       final stagedMetadata = _preserveMetadata(staged, stagedEntry, active);
 
-      final target = _path(configurationFile);
+      final target = _path(_target);
       final replacement = _path(staged);
       _checkProtections(recheck());
-      if (_entry(configurationFile, _regularType) != active) throw _unsafe;
+      if (_entry(_target, _regularType) != active ||
+          (parent != null && _entry(parent, _directoryType) != parentEntry)) {
+        throw _unsafe;
+      }
       final currentOperation = _privateDirectory(relative, owner);
       if (!_sameEntry(currentOperation, operation) ||
           currentOperation.group != operation.group) {
@@ -345,7 +370,7 @@ final class ConfigEditWriter {
 
       attempted = true;
       File(replacement).renameSync(target);
-      _verify(configurationFile, candidate, stagedMetadata);
+      _verify(_target, candidate, stagedMetadata);
       return backup;
     } on ConfigEditWriteFailure catch (error) {
       if (!attempted) rethrow;
@@ -379,7 +404,7 @@ final class ConfigEditWriter {
 
   _Entry _preserveMetadata(String relative, _Entry created, _Entry active) {
     if (_entry(relative, _regularType) != created ||
-        _entry(configurationFile, _regularType) != active) {
+        _entry(_target, _regularType) != active) {
       throw _unsafe;
     }
     final destination = _path(relative);
@@ -396,7 +421,7 @@ final class ConfigEditWriter {
         '--no-dereference',
         '--no-target-directory',
         '--',
-        _path(configurationFile),
+        _path(_target),
         destination,
       ]);
     }
@@ -457,9 +482,15 @@ final class ConfigEditWriter {
 
   /// Whether a replacement or its recovery storage overlaps protected scope.
   static bool overlapsProtectedPaths(Iterable<String> protected) =>
+      _overlaps(protected, [configurationFile, storagePath]);
+
+  bool protectsReplacement(Iterable<String> protected) =>
+      _overlaps(protected, [_target, _storage]);
+
+  static bool _overlaps(Iterable<String> protected, List<String> targets) =>
       protected.any((path) {
         final key = path.toLowerCase();
-        return [configurationFile, storagePath].any(
+        return targets.any(
           (target) =>
               key == target ||
               key.startsWith('$target/') ||
@@ -467,8 +498,8 @@ final class ConfigEditWriter {
         );
       });
 
-  static void _checkProtections(List<String> protected) {
-    if (overlapsProtectedPaths(protected)) {
+  void _checkProtections(List<String> protected) {
+    if (protectsReplacement(protected)) {
       throw const ConfigEditWriteFailure(
         'Configuration edit or its private storage overlaps a protected path.',
       );

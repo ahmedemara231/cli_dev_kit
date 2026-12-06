@@ -836,6 +836,12 @@ capabilities:
       under invalid inputs and effective write protection.
     specification_section: 23
     status: verified
+  - id: C10.11
+    requirement: Apply and recover a reviewed active feature edit on Linux using exact candidate
+      bytes, both approved digests, effective protections, atomically published replacement and a
+      private original. Verify refusal of stale input and competing writers.
+    specification_section: 23
+    status: verified
   acceptance_criteria:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
   implementation_paths:
@@ -853,6 +859,7 @@ capabilities:
   - feature spec migrate FILE OUTPUT
   - feature spec migrate FILE OUTPUT --to 3
   - feature edit SCOPE NAME FILE --dry-run
+  - feature edit SCOPE NAME FILE --expect-baseline SHA --expect-candidate SHA
   tests:
   - packages/flutter_devkit/test/features_test.dart
   - packages/flutter_devkit/test/feature_spec_cli_test.dart
@@ -870,15 +877,17 @@ capabilities:
     - T-003r/Feature document limits
     - T-003ae/Typed feature requirements and migration
     - T-003af/Exact active feature edit preview
-    source_revision: T-003af
+    - T-003ag/Reviewed active feature edit and recovery
+    source_revision: T-003ag
   limitations:
   - Schemas 1 through 3 have validated storage identities. Schema 3 adds declarative navigation and
     permission requirements with pending plan review. Migration creates a separate candidate. Active
-    record replacement and the remaining feature fields are open.
+    record replacement is Linux-verified. macOS and Windows feature replacement verification and the
+    remaining feature fields are open.
   blockers: []
   remaining_tasks:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
-  next_action: Implement reviewed active feature edit application and recovery under T-003ag.
+  next_action: Check the macOS and Windows T-003ag gates and continue the remaining typed feature fields.
 - id: C11
   name: Code Generation
   specification_refs:

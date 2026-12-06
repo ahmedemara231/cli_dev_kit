@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
-import 'changes.dart';
+import 'config_edit_writer.dart';
 import 'profiles.dart';
 import 'project.dart';
 import 'semantic_version.dart';
@@ -125,58 +125,77 @@ final class FeatureService {
     String name,
     String candidatePath, {
     required Iterable<String> protectedPaths,
+  }) => captureEdit(
+    scope,
+    name,
+    candidatePath,
+    protectedPaths: protectedPaths,
+  ).evidence;
+
+  /// Retains the same bytes used to validate and review a feature edit.
+  ({
+    Map<String, Object?> evidence,
+    List<int> baselineBytes,
+    List<int> candidateBytes,
+  })
+  captureEdit(
+    String scope,
+    String name,
+    String candidatePath, {
+    required Iterable<String> protectedPaths,
   }) {
     final path = _storedPath(scope, name, exactPath: true);
     final active = _capture(path, 'active feature specification');
-    if (active.record['scope'] != scope || active.record['name'] != name) {
+    if (active.spec.path != path) {
       throw const FormatException(
         'Stored feature scope and name must match its path.',
       );
     }
     final candidate = _capture(candidatePath, 'feature edit candidate');
-    if (candidate.record['scope'] != scope ||
-        candidate.record['name'] != name) {
+    if (candidate.spec.path != path) {
       throw const FormatException(
         'Feature edit candidate must have the selected scope and name.',
       );
     }
     final unchanged = active.sha256 == candidate.sha256;
     if (!unchanged &&
-        CreateFiles(
-              project,
-              protectedPaths: protectedPaths,
-            ).destinationStatus(path) ==
-            CreateDestinationStatus.protected) {
+        ConfigEditWriter.forFeature(
+          project,
+          scope,
+          name,
+        ).protectsReplacement(protectedPaths)) {
       throw const FormatException(
-        'The active feature specification is protected.',
+        'The active feature specification or its recovery storage is protected.',
       );
     }
-    final fields = {...active.record.keys, ...candidate.record.keys};
+    final before = active.spec.data;
+    final after = candidate.spec.data;
+    final fields = {...before.keys, ...after.keys};
     final changed =
         fields
             .where(
               (field) =>
-                  active.record.containsKey(field) !=
-                      candidate.record.containsKey(field) ||
-                  !sameProjectValue(
-                    active.record[field],
-                    candidate.record[field],
-                  ),
+                  before.containsKey(field) != after.containsKey(field) ||
+                  !sameProjectValue(before[field], after[field]),
             )
             .toList()
           ..sort();
-    return {
-      'dry_run': true,
-      'status': unchanged ? 'unchanged' : 'proposed',
-      'scope': scope,
-      'name': name,
-      'path': path,
-      'baseline_sha256': active.sha256,
-      'candidate_sha256': candidate.sha256,
-      'baseline_schema_version': active.record['schema_version'],
-      'candidate_schema_version': candidate.record['schema_version'],
-      'changed_fields': changed,
-    };
+    return (
+      evidence: {
+        'dry_run': true,
+        'status': unchanged ? 'unchanged' : 'proposed',
+        'scope': scope,
+        'name': name,
+        'path': path,
+        'baseline_sha256': active.sha256,
+        'candidate_sha256': candidate.sha256,
+        'baseline_schema_version': before['schema_version'],
+        'candidate_schema_version': after['schema_version'],
+        'changed_fields': changed,
+      },
+      baselineBytes: active.bytes,
+      candidateBytes: candidate.bytes,
+    );
   }
 
   /// Finds compact recorded evidence for an exact name or scoped identity.
@@ -433,19 +452,27 @@ final class FeatureService {
     return path;
   }
 
-  ({Map<String, Object?> record, String sha256}) _capture(
+  ({_FeatureSpec spec, List<int> bytes, String sha256}) _capture(
     String path,
     String label,
   ) {
     final invalid = FormatException('Could not capture a valid $label.');
     try {
-      return readSnapshotRecord(
+      final snapshot = readSnapshotRecord(
         project,
         path,
-        (bytes) => _FeatureSpec.parse(
-          decodeProjectYamlObject(bytes, label, boundExpandedText: true),
-        ).data,
+        (bytes) => {
+          'bytes': bytes,
+          'spec': _FeatureSpec.parse(
+            decodeProjectYamlObject(bytes, label, boundExpandedText: true),
+          ),
+        },
         invalid,
+      );
+      return (
+        spec: snapshot.record['spec'] as _FeatureSpec,
+        bytes: snapshot.record['bytes'] as List<int>,
+        sha256: snapshot.sha256,
       );
     } on YamlException {
       throw invalid;

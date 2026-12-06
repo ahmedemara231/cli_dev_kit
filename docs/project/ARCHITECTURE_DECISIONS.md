@@ -73,6 +73,8 @@ Schema v3 retains recorded profile provenance and requires explicit `navigation`
 
 Active feature edit review uses exact raw SHA-256 for the existing scoped record and explicit candidate. Changes are reported as validated field names, with key absence distinct from an explicit unknown. This keeps a read-only review useful for both schema changes and formatting changes. Effective protected paths apply to proposed edits.
 
+The reviewed feature writer uses the native replacement engine with a dedicated private `.devkit/feature-edits` recovery directory and project lock. It revalidates both approved inputs and effective protections before publication. The candidate remains untouched. A retained backup can serve as the candidate in another reviewed edit.
+
 ## ADR-008 — Create-only managed rule versions
 
 Store validated exact rule manifests under `.devkit/rule-versions/`. The filename is the lowercase SHA-256 digest of the compact UTF-8 JSON array containing the exact ID and version. Both labels remain in the record. Digest filenames provide one portable path per exact identity, including labels that differ by case. The effective profile and project rule list continues to supply active definitions. Managed installation uses configured protections without changing active selection.

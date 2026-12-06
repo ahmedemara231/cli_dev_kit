@@ -106,6 +106,19 @@ void main() {
     'changed_fields': changed,
   };
 
+  List<String> approval(Map preview) => [
+    '--expect-baseline',
+    preview['baseline_sha256'] as String,
+    '--expect-candidate',
+    preview['candidate_sha256'] as String,
+  ];
+
+  Future<Map<String, dynamic>> apply(
+    List<String> flags, {
+    String path = _candidate,
+    int expected = 0,
+  }) => run(['feature', 'edit', _scope, _name, path, ...flags], expected);
+
   test(
     'reports sorted changed field names and exact raw hashes only',
     () async {
@@ -142,7 +155,8 @@ permissions:
       expect(jsonEncode(report), isNot(contains('_marker')));
       expect(jsonEncode(report), isNot(contains(_candidate)));
       expect(jsonEncode(report), isNot(contains(root.path)));
-      final refused = await edit(expected: 2, dryRun: false);
+      final refused = await edit(expected: 7, dryRun: false);
+      expect(refused['status'], 'approval_required');
       expect(refused['message'], contains('--dry-run'));
       expect(jsonEncode(refused), isNot(contains('_marker')));
     },
@@ -294,4 +308,86 @@ protected_paths: [.DEVKIT/FEATURES/CATALOG/INVENTORY.YAML]
         ? 'Creating symlinks may require elevation.'
         : false,
   );
+
+  test('applies exact reviewed bytes and can restore the retained original', () async {
+    await run(['init'], 0);
+    final active = write(_active, '# Preserve the original comment.\r\n$_v2');
+    final next = write(
+      _candidate,
+      '# Reviewed candidate.\n${_v3(sections: "navigation: []\npermissions: null\n")}',
+    );
+    final savedOriginal = active.readAsBytesSync();
+    final candidateBytes = next.readAsBytesSync();
+    final preview = (await edit())['data'] as Map;
+    final applied = (await apply(approval(preview)))['data'] as Map;
+    final relativeBackup = applied['backup'] as String;
+    expect(relativeBackup, startsWith('.devkit/feature-edits/edit-'));
+    expect(applied, {
+      ...preview,
+      'dry_run': false,
+      'status': 'applied',
+      'backup': relativeBackup,
+    });
+    final backup = File(absolute(relativeBackup));
+    expect(backup.readAsBytesSync(), savedOriginal);
+    expect(active.readAsBytesSync(), candidateBytes);
+    expect(next.readAsBytesSync(), candidateBytes);
+    final plan = await run(['feature', 'plan', _scope, _name], 0);
+    expect(plan['data']['feature'], containsPair('navigation', isEmpty));
+
+    final restoring = (await edit(path: relativeBackup))['data'] as Map;
+    final restored = await apply(approval(restoring), path: relativeBackup);
+    expect(restored['data']['status'], 'applied');
+    expect(active.readAsBytesSync(), savedOriginal);
+    expect(backup.readAsBytesSync(), savedOriginal);
+    expect(next.readAsBytesSync(), candidateBytes);
+  }, skip: !(Platform.isLinux || Platform.isMacOS || Platform.isWindows));
+
+  test(
+    'rejects incomplete, swapped and independently stale review digests',
+    () async {
+      await run(['init'], 0);
+      final active = write(_active, _v2);
+      final next = write(_candidate, _v3());
+      final preview = (await edit())['data'] as Map;
+      final flags = approval(preview);
+      Future<void> reject(List<String> options) async {
+        final before = snapshot();
+        final result = await apply(options, expected: 2);
+        expect(result['message'], contains('reviewed'));
+        expect(snapshot(), before);
+      }
+
+      await reject(flags.take(2).toList());
+      await reject([flags[0], 'untrusted_marker', ...flags.skip(2)]);
+      await reject([flags[0], flags[3], flags[2], flags[1]]);
+      next.writeAsStringSync('${_v3()}# Candidate drift.\n');
+      await reject(flags);
+      next.writeAsStringSync(_v3());
+      active.writeAsStringSync('$_v2# Active drift.\n');
+      await reject(flags);
+    },
+  );
+
+  test('rechecks recovery protection and skips storage for a no-op', () async {
+    await run(['init'], 0);
+    final active = write(_active, _v2);
+    final next = write(_candidate, _v3());
+    final preview = (await edit())['data'] as Map;
+    write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+protected_paths: [.DevKit/Feature-Edits]
+''');
+    final protected = snapshot();
+    final refused = await apply(approval(preview), expected: 2);
+    expect(refused['message'], contains('protected'));
+    expect(snapshot(), protected);
+    next.writeAsBytesSync(active.readAsBytesSync());
+    final unchanged = (await edit())['data'] as Map;
+    final before = snapshot();
+    final result = await apply(approval(unchanged));
+    expect(result['data'], {...unchanged, 'dry_run': false});
+    expect(snapshot(), before);
+  });
 }
