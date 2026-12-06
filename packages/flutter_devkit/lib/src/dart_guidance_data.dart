@@ -22,6 +22,16 @@ const _dart3140 = SdkGuidanceSource(
   retrievedOn: _checked,
   sha256: 'ab9db5100a32c34628afa3b9a67407ca4c66200001a0b1072f5986cc3c99bef2',
 );
+const _dart3141 = SdkGuidanceSource(
+  url: '$_sdk/c8a0db5978a68d4037f7e5294ffc79867935c8c2/CHANGELOG.md',
+  retrievedOn: '2026-12-06',
+  sha256: '02ec4b972373d8abd76052620818d7beaa3a1d71bd4c3d9d744af03ecc60eda4',
+);
+const _dart3142 = SdkGuidanceSource(
+  url: '$_sdk/00891b1a251ec6b56a9819c6e2fedad7a9de5372/CHANGELOG.md',
+  retrievedOn: '2026-12-06',
+  sha256: '036de31dffa20f181d72e29541834b2cca421ea8392bf63e89c4c79b00de8c99',
+);
 
 const dartGuidanceData = <String, List<SdkGuidanceFinding>>{
   '3.13.5': [
@@ -368,6 +378,29 @@ const dartGuidanceData = <String, List<SdkGuidanceFinding>>{
       section: '3.14.0',
     ),
   ],
+  '3.14.1': [
+    SdkGuidanceFinding(
+      id: 'dart-64917',
+      category: 'compatibility_fix',
+      summary:
+          'Fixes an AOT compiler crash when a closure captures a final local '
+          'assigned in a pattern switch.',
+      source: _dart3141,
+      section: '3.14.1',
+    ),
+  ],
+  '3.14.2': [
+    SdkGuidanceFinding(
+      id: 'dart-64956',
+      category: 'compatibility_fix',
+      summary:
+          'On macOS versions before 26, Process.start and Process.run again '
+          'accept executable paths containing a slash that resolve relative '
+          'to workingDirectory.',
+      source: _dart3142,
+      section: '3.14.2',
+    ),
+  ],
 };
 
 /// Exact source lines reviewed for the pinned Dart patch changelogs.
@@ -396,6 +429,22 @@ const dartPatchLineReviews = <String, SdkSourceLineReview>{
       'dart-568000': [10, 11, 12],
     },
     structuralLines: [3, 5, 14, 15],
+  ),
+  '3.14.1': (
+    source: _dart3141,
+    headingLine: 1,
+    findings: {
+      'dart-64917': [7, 8, 9],
+    },
+    structuralLines: [3, 5, 11],
+  ),
+  '3.14.2': (
+    source: _dart3142,
+    headingLine: 1,
+    findings: {
+      'dart-64956': [7, 8, 9],
+    },
+    structuralLines: [3, 5, 11],
   ),
 };
 

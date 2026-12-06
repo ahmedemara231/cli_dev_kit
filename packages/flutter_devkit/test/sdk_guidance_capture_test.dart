@@ -1544,6 +1544,248 @@ void main() {
     }
   });
 
+  test(
+    'reconciles Flutter 3.50.2 and both Dart patch reviews across the range',
+    () {
+      const releases = [
+        (
+          version: '3.50.1',
+          rangeRole: 'baseline',
+          bundledDart: {'3.14.0'},
+          revisions: {'ae9b586f34a8443573f82ef57c3bf914a908cbf7'},
+        ),
+        (
+          version: '3.50.2',
+          rangeRole: 'target',
+          bundledDart: {'3.14.2'},
+          revisions: <String>{},
+        ),
+      ];
+      const versions = ['3.14.0', '3.14.1', '3.14.2'];
+      final page = utf8.encode(
+        jsonEncode({
+          'prefixes': [
+            for (final version in [...versions, '3.14.3'])
+              'channels/stable/release/$version/',
+          ],
+        }),
+      );
+      File(project.resolve('inventory.json')).writeAsStringSync(
+        jsonEncode({
+          'schema_version': 1,
+          'kind': 'dart_stable_release_inventory',
+          'source_url': DartReleaseInventory.officialUrl,
+          'retrieved_at': '2026-12-01T17:00:00.000Z',
+          'pages': [
+            {
+              'base64': base64.encode(page),
+              'sha256': sha256.convert(page).toString(),
+            },
+          ],
+        }),
+      );
+      final inventory = DartReleaseInventory.load(project, 'inventory.json');
+      final flutterUri = SdkGuidanceCapture.initialSource('flutter', '3.50.2');
+      final flutter = [
+        ...List.filled(34, ''),
+        '### [3.50.2](https://github.com/flutter/flutter/releases/tag/3.50.2)',
+        for (var line = 36; line <= 43; line++) '- Flutter patch note $line.',
+        '### 3.50.1',
+      ].join('\n');
+      write(document('flutter', '3.50.2', source(flutterUri, flutter)));
+      final captures = [SdkGuidanceCapture.load(project, 'guidance.json')];
+      const dartPatches = [
+        (
+          '3.14.1',
+          'c8a0db5978a68d4037f7e5294ffc79867935c8c2',
+          '2026-11-17',
+          '64917',
+        ),
+        (
+          '3.14.2',
+          '00891b1a251ec6b56a9819c6e2fedad7a9de5372',
+          '2026-12-01',
+          '64956',
+        ),
+      ];
+      for (final (version, revision, date, issue) in dartPatches) {
+        final changelog =
+            '''
+## $version
+
+**Released on:** $date
+
+This is a patch release that:
+
+- Dart patch note for issue #$issue.
+  Continuation of the patch note.
+  Remaining patch note detail.
+
+[#$issue]: https://github.com/dart-lang/sdk/issues/$issue
+''';
+        write(
+          document(
+            'dart',
+            version,
+            source(
+              Uri.https(
+                'raw.githubusercontent.com',
+                '/dart-lang/sdk/$revision/CHANGELOG.md',
+              ),
+              changelog,
+            ),
+            metadata: source(
+              SdkGuidanceCapture.initialSource('dart', version),
+              jsonEncode({
+                'version': version,
+                'revision': revision,
+                'date': date,
+              }),
+            ),
+          ),
+        );
+        captures.add(SdkGuidanceCapture.load(project, 'guidance.json'));
+      }
+
+      Map<String, Object?> range() => sdkReleaseGuidance(
+        releases,
+        dartInventory: inventory,
+        captures: captures,
+      );
+      Map patchReview(Map row) =>
+          (row['source_review'] as Map)['patch_line_review'] as Map;
+      List<Map> selectedPatches(Map report) => [
+        (report['flutter'] as List).last as Map,
+        ...(report['dart_range']['versions'] as List).skip(1).cast<Map>(),
+      ];
+
+      final mismatched = selectedPatches(range());
+      for (final (index, row) in mismatched.indexed) {
+        final evidence = row['source_review'] as Map;
+        expect(evidence['exact_section_origin'], 'primary');
+        expect(
+          evidence['unclassified_source'],
+          containsPair('section_line', index == 0 ? 35 : 1),
+        );
+        expect(
+          patchReview(row),
+          allOf(
+            containsPair('status', 'source_mismatch'),
+            containsPair('findings', isEmpty),
+            containsPair('structural_lines', isEmpty),
+            containsPair('remaining_unclassified_lines', index == 0 ? 8 : 6),
+          ),
+        );
+      }
+
+      // The fixtures above exercise the byte-based rejection. At the capture
+      // report boundary, supply the independently pinned full-source digests to
+      // test reconciliation without storing the full changelogs in the suite.
+      const reviewedDigests = [
+        'c8232d9541ba483997b19e933a38682cc22a63e3592d4530599a255848f83a25',
+        '02ec4b972373d8abd76052620818d7beaa3a1d71bd4c3d9d744af03ecc60eda4',
+        '036de31dffa20f181d72e29541834b2cca421ea8392bf63e89c4c79b00de8c99',
+      ];
+      for (final (index, capture) in captures.indexed) {
+        final notes = capture.report['release_notes'] as Map;
+        expect(notes['sha256'], isNot(reviewedDigests[index]));
+        notes['sha256'] = reviewedDigests[index];
+      }
+      final report = range();
+      final [flutterRow, dartFirst, dartSecond] = selectedPatches(report);
+      final flutterReview = patchReview(flutterRow);
+      expect(flutterRow['bundled_dart'], ['3.14.2']);
+      expect(flutterReview['status'], 'verified');
+      expect(flutterReview['source'], {
+        'url': flutterUri.toString(),
+        'sha256': reviewedDigests[0],
+      });
+      expect(flutterReview['structural_lines'], isEmpty);
+      expect(flutterReview['remaining_unclassified_lines'], 0);
+      final flutterFindings = (flutterReview['findings'] as List).cast<Map>();
+      expect(flutterFindings, hasLength(8));
+      expect(
+        {
+          for (final finding in flutterFindings)
+            finding['id']: finding['lines'],
+        },
+        {
+          'flutter_3502_windows_gpu_race': [36],
+          'flutter_3502_web_test_assets': [37],
+          'flutter_3502_standalone_ui_localizations': [38],
+          'flutter_3502_linux_rendering': [39],
+          'flutter_3502_ios_shutdown_messages': [40],
+          'flutter_3502_repository_url_redaction': [41],
+          'flutter_3502_xcode_temporary_directory': [42],
+          'flutter_3502_bundled_dart': [43],
+        },
+      );
+
+      final dart = report['dart_range'] as Map;
+      expect(dart['status'], 'inventory_available');
+      expect(dart['from'], '3.14.0');
+      expect(dart['to'], '3.14.2');
+      expect(dart['inventory_versions'], versions);
+      expect(dart['inventory_endpoint_gaps'], isEmpty);
+      expect(
+        (dart['versions'] as List).cast<Map>().map((row) => row['version']),
+        versions,
+      );
+      for (final (row, patch, bundled) in [
+        (dartFirst, dartPatches[0], false),
+        (dartSecond, dartPatches[1], true),
+      ]) {
+        final (version, revision, date, issue) = patch;
+        expect(row['version'], version);
+        expect(row['reported_in_flutter_archives'], bundled);
+        expect(row['reported_in_dart_inventory'], isTrue);
+        expect(
+          row['captured_source']['stable_release'],
+          allOf(
+            containsPair('revision', revision),
+            containsPair('released_on', date),
+          ),
+        );
+        final review = patchReview(row);
+        expect(review['status'], 'verified');
+        expect(review['findings'], [
+          {
+            'id': 'dart-$issue',
+            'category': 'compatibility_fix',
+            'lines': [7, 8, 9],
+          },
+        ]);
+        expect(review['structural_lines'], [3, 5, 11]);
+        expect(review['remaining_unclassified_lines'], 0);
+      }
+      final exact = report['exact_sdk_sources'] as Map;
+      expect(exact['flutter_without_exact_sections'], ['3.50.1']);
+      expect(exact['dart_without_exact_sections'], ['3.14.0']);
+      for (final toolchain in [
+        'android_toolchain_range',
+        'xcode_toolchain_range',
+        'cocoapods_toolchain_range',
+        'visual_studio_toolchain_range',
+        'linux_desktop_toolchain_range',
+      ]) {
+        final range = report[toolchain] as Map;
+        expect(range['status'], 'incomplete', reason: toolchain);
+        expect(range['releases'], [
+          {
+            'flutter_version': '3.50.1',
+            'role': 'baseline',
+            'status': 'not_captured',
+          },
+          {
+            'flutter_version': '3.50.2',
+            'role': 'target',
+            'status': 'review_unavailable',
+          },
+        ], reason: toolchain);
+      }
+    },
+  );
+
   test('reconciles capture gaps and every observed stable Dart version', () {
     SdkGuidanceCapture dartCapture(String version, String changelog) {
       const revision = 'fa8c1270c374c1346931583a17c3b7f278d3822d';

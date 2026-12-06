@@ -24,6 +24,11 @@ const _patch350 = SdkGuidanceSource(
   retrievedOn: _retrievedOn,
   sha256: '5f552d1210ff9cde59ac161e010ba74f7a9c3414ef6bc2a638da05851fb45173',
 );
+const flutter3502Changelog = SdkGuidanceSource(
+  url: '$_flutterRaw/7ba05ddf9b7af365a5d690bd7c42718d74a17a75/CHANGELOG.md',
+  retrievedOn: '2026-12-06',
+  sha256: 'c8232d9541ba483997b19e933a38682cc22a63e3592d4530599a255848f83a25',
+);
 const _release350 = SdkGuidanceSource(
   url: 'https://docs.flutter.dev/release/release-notes/release-notes-3.50.0',
   retrievedOn: _retrievedOn,
@@ -9471,6 +9476,64 @@ const flutterGuidanceData = <String, List<SdkGuidanceFinding>>{
       section: 'Flutter 3.50 Changes / 3.50.1 (196121)',
     ),
   ],
+  '3.50.2': [
+    SdkGuidanceFinding(
+      id: 'flutter_3502_windows_gpu_race',
+      category: 'compatibility_fix',
+      summary: 'Fixes a Windows crash during concurrent GPU work on the IO and raster threads.',
+      source: flutter3502Changelog,
+      section: 'Flutter 3.50 Changes / 3.50.2 (196618)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3502_web_test_assets',
+      category: 'toolchain',
+      summary: 'Reuses test assets across Chrome test suites instead of downloading them for each suite.',
+      source: flutter3502Changelog,
+      section: 'Flutter 3.50 Changes / 3.50.2 (195700)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3502_standalone_ui_localizations',
+      category: 'toolchain',
+      summary: 'Fixes generated localization delegate imports for apps using standalone Material or Cupertino packages.',
+      source: flutter3502Changelog,
+      section: 'Flutter 3.50 Changes / 3.50.2 (191072)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3502_linux_rendering',
+      category: 'compatibility_fix',
+      summary: 'Addresses performance regressions and lockups in the new Linux renderer.',
+      source: flutter3502Changelog,
+      section: 'Flutter 3.50 Changes / 3.50.2 (101591, 196529)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3502_ios_shutdown_messages',
+      category: 'compatibility_fix',
+      summary: 'Fixes iOS crashes when a plugin sends a platform message or registers a channel after engine shutdown.',
+      source: flutter3502Changelog,
+      section: 'Flutter 3.50 Changes / 3.50.2 (195495)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3502_repository_url_redaction',
+      category: 'toolchain',
+      summary: 'Redacts embedded credentials when Flutter tooling resolves the SDK repository URL, including FLUTTER_GIT_URL.',
+      source: flutter3502Changelog,
+      section: 'Flutter 3.50 Changes / 3.50.2 (197400)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3502_xcode_temporary_directory',
+      category: 'toolchain',
+      summary: 'Handles a missing temporary Xcode build directory during iOS builds on macOS.',
+      source: flutter3502Changelog,
+      section: 'Flutter 3.50 Changes / 3.50.2 (195906)',
+    ),
+    SdkGuidanceFinding(
+      id: 'flutter_3502_bundled_dart',
+      category: 'dependency',
+      summary: 'Updates the bundled Dart SDK to stable 3.14.2.',
+      source: flutter3502Changelog,
+      section: 'Flutter 3.50 Changes / 3.50.2 (197799)',
+    ),
+  ],
 };
 
 /// Exact source lines reviewed for the pinned Flutter patch changelogs.
@@ -9512,6 +9575,21 @@ const flutterPatchLineReviews = <String, SdkSourceLineReview>{
       'flutter_3501_desktop_rendering': [40],
       'flutter_3501_debug_tool_diagnostics': [39, 42, 43],
       'flutter_3501_macos_test_external_volume': [44],
+    },
+    structuralLines: [],
+  ),
+  '3.50.2': (
+    source: flutter3502Changelog,
+    headingLine: 35,
+    findings: {
+      'flutter_3502_windows_gpu_race': [36],
+      'flutter_3502_web_test_assets': [37],
+      'flutter_3502_standalone_ui_localizations': [38],
+      'flutter_3502_linux_rendering': [39],
+      'flutter_3502_ios_shutdown_messages': [40],
+      'flutter_3502_repository_url_redaction': [41],
+      'flutter_3502_xcode_temporary_directory': [42],
+      'flutter_3502_bundled_dart': [43],
     },
     structuralLines: [],
   ),

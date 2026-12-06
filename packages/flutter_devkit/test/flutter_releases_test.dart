@@ -132,14 +132,14 @@ void main() {
   test('distinguishes unknown guidance from unresolved Dart endpoints', () {
     save(
       _snapshot([
-        _row('3.50.2', 'a', dart: '3.14.1'),
+        _row('3.50.3', 'a', dart: '3.14.3'),
         _row('3.50.1', 'b', dart: '3.14.0', architecture: 'arm64'),
         _row('3.47.9', 'c', dart: '3.13.7'),
         _row('3.47.9', 'd', dart: null),
       ]),
     );
-    final guidance = inspect('3.47.9', '3.50.2')['release_guidance'] as Map;
-    expect(guidance['flutter_without_reviewed_findings'], ['3.50.2']);
+    final guidance = inspect('3.47.9', '3.50.3')['release_guidance'] as Map;
+    expect(guidance['flutter_without_reviewed_findings'], ['3.50.3']);
     final flutter = (guidance['flutter'] as List).cast<Map>();
     expect(flutter[0]['bundled_dart_status'], 'incomplete');
     expect(flutter[1]['bundled_dart_status'], 'unavailable');
@@ -148,11 +148,11 @@ void main() {
     final dart = guidance['dart_range'] as Map;
     expect(dart['status'], 'endpoints_unresolved');
     expect(dart['from'], isNull);
-    expect(dart['to'], '3.14.1');
-    expect(dart['bundled_versions_without_reviewed_findings'], ['3.14.1']);
+    expect(dart['to'], '3.14.3');
+    expect(dart['bundled_versions_without_reviewed_findings'], ['3.14.3']);
     expect((dart['versions'] as List).map((row) => row['version']), [
       '3.13.7',
-      '3.14.1',
+      '3.14.3',
     ]);
   });
 

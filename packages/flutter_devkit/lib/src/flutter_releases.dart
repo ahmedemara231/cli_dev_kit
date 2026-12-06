@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 
 import 'dart_release_inventory.dart';
+import 'flutter_guidance_data.dart';
 import 'project.dart';
 import 'sdk_guidance_capture.dart';
 import 'sdk_guidance_directory.dart';
@@ -371,17 +372,20 @@ Map<String, Object?> _guidanceReferences(Iterable<_Version> versions) {
     if (patch == '0' && version.preRelease.isEmpty && version.build.isEmpty) {
       continue;
     }
-    final changelog = const {'3.47.8', '3.47.9'}.contains(version.text)
-        ? _changelog3479
-        : _stablePatchNotes.contains(version.text)
-        ? _stableChangelog
-        : null;
+    final changelog = switch (version.text) {
+      '3.47.8' || '3.47.9' => _changelog3479,
+      '3.50.2' => flutter3502Changelog.url,
+      final text when _stablePatchNotes.contains(text) => _stableChangelog,
+      _ => null,
+    };
     if (changelog == null) {
       missingPatches.add(version.text);
     } else {
       patchReferences.add({
         'version': version.text,
         'changelog_url': changelog,
+        if (version.text == '3.50.2')
+          'checked_on': flutter3502Changelog.retrievedOn,
       });
     }
   }

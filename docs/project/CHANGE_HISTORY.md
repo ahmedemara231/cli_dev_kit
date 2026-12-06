@@ -242,3 +242,4 @@
 | T-009e70 | Observe conventional Android Kotlin version-catalog aliases in read-only Flutter upgrade plans. |
 | T-009e71 | Compare applied Kotlin catalog versions independently against reviewed Flutter external KGP policy. |
 | T-009e72 | Compare conventional app Android Gradle Plugin aliases independently against the reviewed Flutter policy. |
+| T-009e73 | Reconcile published Flutter 3.50.2 and Dart 3.14.1–3.14.2 patch notes with exact source lines and stable archives. |
