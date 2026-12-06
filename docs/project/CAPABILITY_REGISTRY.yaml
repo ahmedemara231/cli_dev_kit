@@ -1492,6 +1492,12 @@ capabilities:
       provenance and retain incomplete declarations while withholding raw request contents.
     specification_section: 28
     status: verified
+  - id: C16.13
+    requirement: Observe bounded structure in one explicitly selected local JSON example
+      with exact provenance. Report observed types, field presence and actual nulls
+      independently of unverified API schema and withhold sample values.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
@@ -1500,6 +1506,7 @@ capabilities:
   - packages/flutter_devkit/lib/src/contract_catalog.dart
   - packages/flutter_devkit/lib/src/swagger_operation_inventory.dart
   - packages/flutter_devkit/lib/src/postman_request_inventory.dart
+  - packages/flutter_devkit/lib/src/json_example_inventory.dart
   - packages/flutter_devkit/lib/src/api_models.dart
   - packages/flutter_devkit/lib/src/cli.dart
   commands:
@@ -1520,10 +1527,11 @@ capabilities:
   - packages/flutter_devkit/test/api_model_cli_test.dart
   - packages/flutter_devkit/test/swagger_operation_cli_test.dart
   - packages/flutter_devkit/test/postman_request_cli_test.dart
+  - packages/flutter_devkit/test/json_example_cli_test.dart
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004k
+    source_revision: T-004l
     evidence:
     - T-004e/Nested DTOs
     - T-004f/Offline Swagger 2 operation inventory
@@ -1532,6 +1540,7 @@ capabilities:
     - T-004i/Swagger 2 operation inventory comparison
     - T-004j/Bounded Postman request inspection
     - T-004k/Postman request catalog import and replay
+    - T-004l/Structural JSON example inspection
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
@@ -1546,7 +1555,7 @@ capabilities:
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Inspect explicitly declared JSON example evidence under T-004l.
+  next_action: Catalog bounded non-authoritative JSON example evidence under T-004m.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:

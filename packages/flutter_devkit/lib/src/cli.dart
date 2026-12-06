@@ -33,6 +33,7 @@ import 'git_provenance.dart';
 import 'guidance.dart';
 import 'handoff.dart';
 import 'infrastructure.dart';
+import 'json_example_inventory.dart';
 import 'localization.dart';
 import 'maintenance.dart';
 import 'mcp.dart';
@@ -196,7 +197,7 @@ Commands
   upgrade fetch-package-guidance-range FILE --package-guidance-directory DIR [--dry-run]
                                             Capture guidance for observed hosted package transitions
   api import FILE [--name NAME]             Import a local OpenAPI, Swagger or Postman document
-  api inspect FILE                          Inspect a local Swagger 2 or Postman v2.1 inventory
+  api inspect FILE [--example]              Inspect a local API inventory or explicit JSON example
   api list | operations CONTRACT            List imported contracts or operations
   api diff OLD NEW                          Compare stored contract operations
   api model CONTRACT COMPONENT NAME         Generate a typed Dart JSON model
@@ -3937,8 +3938,14 @@ final class DevKitCli {
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
     final rest = arguments.skip(1).toList();
     if (arguments.first == 'inspect') {
-      _requireCount(rest, 1, 'api inspect FILE');
-      final path = rest.single;
+      final local = (ArgParser()..addFlag('example', negatable: false)).parse(
+        rest,
+      );
+      _requireCount(local.rest, 1, 'api inspect FILE [--example]');
+      final path = local.rest.single;
+      if (local.flag('example')) {
+        return _Result.ok(JsonExampleInventory.inspect(project, path));
+      }
       final (:input, :sha256) = _readApiSource(project, path);
       final postman = PostmanRequestInventory.recognizes(input);
       final data = postman
