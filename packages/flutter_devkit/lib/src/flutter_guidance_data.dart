@@ -24,8 +24,9 @@ const _patch350 = SdkGuidanceSource(
   retrievedOn: _retrievedOn,
   sha256: '5f552d1210ff9cde59ac161e010ba74f7a9c3414ef6bc2a638da05851fb45173',
 );
+const flutter3502Revision = '7ba05ddf9b7af365a5d690bd7c42718d74a17a75';
 const flutter3502Changelog = SdkGuidanceSource(
-  url: '$_flutterRaw/7ba05ddf9b7af365a5d690bd7c42718d74a17a75/CHANGELOG.md',
+  url: '$_flutterRaw/$flutter3502Revision/CHANGELOG.md',
   retrievedOn: '2026-12-06',
   sha256: 'c8232d9541ba483997b19e933a38682cc22a63e3592d4530599a255848f83a25',
 );

@@ -1,3 +1,5 @@
+import 'flutter_guidance_data.dart' show flutter3502Revision;
+
 typedef _AndroidVersionPolicy = ({
   String gradleMinimum,
   String gradleWarning,
@@ -114,6 +116,9 @@ const _policy350 = (
 const _digest347 =
     '573148ac80642432e1c84a7874efdea6a827fcaa8dd34de01e61ab4a6be309ef';
 
+const _digest350Patch =
+    'b70917a9f8446200b341f3cb5da043532ac53ea5a8e7ec4e1abed47ce8972fde';
+
 const _catalog = {
   '3.47.7': AndroidReleaseGuidance._(
     '3.47.7',
@@ -142,7 +147,13 @@ const _catalog = {
   '3.50.1': AndroidReleaseGuidance._(
     '3.50.1',
     'ae9b586f34a8443573f82ef57c3bf914a908cbf7',
-    'b70917a9f8446200b341f3cb5da043532ac53ea5a8e7ec4e1abed47ce8972fde',
+    _digest350Patch,
+    _policy350,
+  ),
+  '3.50.2': AndroidReleaseGuidance._(
+    '3.50.2',
+    flutter3502Revision,
+    _digest350Patch,
     _policy350,
   ),
 };

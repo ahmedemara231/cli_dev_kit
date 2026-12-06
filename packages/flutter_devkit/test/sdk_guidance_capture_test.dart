@@ -18,12 +18,15 @@ import 'package:flutter_devkit/src/visual_studio_release_guidance.dart';
 import 'package:flutter_devkit/src/xcode_release_guidance.dart';
 import 'package:test/test.dart';
 
+const _revision3502 = '7ba05ddf9b7af365a5d690bd7c42718d74a17a75';
+
 const _nativeToolchainRevisions = {
   '3.47.7': 'abaf9c523780a608bd46686fd5e53740a07077f8',
   '3.47.8': '737ba8f885dc774b53b442759999a312c9461e4e',
   '3.47.9': 'c197ca5199e9ee5661e865596c9c07294dfab51c',
   '3.50.0': 'ab2912035e160d9cad6306df307576da6128ebdb',
   '3.50.1': 'ae9b586f34a8443573f82ef57c3bf914a908cbf7',
+  '3.50.2': _revision3502,
 };
 
 const _appleToolchainSources = {
@@ -189,14 +192,17 @@ void main() {
       expect((await run(command)).$1, 5);
       final native = [...command]
         ..replaceRange(2, 4, ['flutter-android', '3.50.1']);
-      final (nativeCode, nativePreview) = await run([...native, '--dry-run']);
-      expect(nativeCode, 0);
-      expect(
-        (nativePreview['data'] as Map)['official_url'],
-        AndroidReleaseGuidance.forVersion('3.50.1')!.uri.toString(),
-      );
-      expect((await run(native)).$1, 5);
-      native[3] = '3.50.2';
+      for (final version in ['3.50.1', '3.50.2']) {
+        native[3] = version;
+        final (nativeCode, nativePreview) = await run([...native, '--dry-run']);
+        expect(nativeCode, 0);
+        expect(
+          (nativePreview['data'] as Map)['official_url'],
+          AndroidReleaseGuidance.forVersion(version)!.uri.toString(),
+        );
+        expect((await run(native)).$1, 5);
+      }
+      native[3] = '3.50.3';
       expect((await run([...native, '--dry-run'])).$1, 2);
       final package = [...command]
         ..replaceRange(2, 4, ['package:material_ui', '1.1.0']);
@@ -256,7 +262,7 @@ void main() {
   });
 
   test(
-    'Android Java and Kotlin policy matches five pinned Flutter checkers',
+    'Android Java and Kotlin policy matches six pinned Flutter checkers',
     () {
       const digest347 =
           '573148ac80642432e1c84a7874efdea6a827fcaa8dd34de01e61ab4a6be309ef';
@@ -267,6 +273,8 @@ void main() {
         '3.50.0':
             'c5c93a43f7ae5bc21226d782267cabeb20eb60bc921d8c9da5de45e13fce0226',
         '3.50.1':
+            'b70917a9f8446200b341f3cb5da043532ac53ea5a8e7ec4e1abed47ce8972fde',
+        '3.50.2':
             'b70917a9f8446200b341f3cb5da043532ac53ea5a8e7ec4e1abed47ce8972fde',
       };
       for (final entry in _nativeToolchainRevisions.entries) {
@@ -344,7 +352,7 @@ void main() {
               'files': ['guidance.json'],
             });
           }
-          expect((await run(sdk, '3.50.2', true)).$1, 2);
+          expect((await run(sdk, '3.50.3', true)).$1, 2);
           final (code, refused) = await run(sdk, '3.50.1', false);
           expect(code, 5);
           expect(refused['status'], 'unavailable');
@@ -434,7 +442,7 @@ void main() {
     }
   });
 
-  test('reviews exact Visual Studio policies for five Flutter revisions', () {
+  test('reviews exact Visual Studio policies for six Flutter revisions', () {
     const sdk = 'flutter-visual-studio';
     const digest347 =
         '2edeca77dc9bace3712d03acb6fde98d2d3c5473df1f9d1e8d2b86fc2fdabad1';
@@ -477,14 +485,14 @@ void main() {
         {'id': 'windows_sdk', 'detection': 'highest_installed_windows_10_sdk'},
       ]);
     }
-    expect(VisualStudioReleaseGuidance.forVersion('3.50.2'), isNull);
+    expect(VisualStudioReleaseGuidance.forVersion('3.50.3'), isNull);
     expect(
-      () => SdkGuidanceCapture.initialSource(sdk, '3.50.2'),
+      () => SdkGuidanceCapture.initialSource(sdk, '3.50.3'),
       throwsFormatException,
     );
   });
 
-  test('Linux desktop policy comes from five exact stock app templates', () {
+  test('Linux desktop policy comes from six exact stock app templates', () {
     const sdk = 'flutter-linux-desktop';
     const digest347 =
         'ea80f743a28319b4e2b1085f07fedc696bf47398239a6707d6f1ba8aed8d2309';
@@ -514,9 +522,9 @@ void main() {
         {'id': 'gtk', 'pkg_config_module': 'gtk+-3.0'},
       ]);
     }
-    expect(LinuxDesktopReleaseGuidance.forVersion('3.50.2'), isNull);
+    expect(LinuxDesktopReleaseGuidance.forVersion('3.50.3'), isNull);
     expect(
-      () => SdkGuidanceCapture.initialSource(sdk, '3.50.2'),
+      () => SdkGuidanceCapture.initialSource(sdk, '3.50.3'),
       throwsFormatException,
     );
   });
@@ -604,6 +612,75 @@ void main() {
           ),
           reason: sdk,
         );
+      }
+    },
+  );
+
+  test(
+    'requires the 3.50.2 policy URL when the reviewed digests match 3.50.1',
+    () {
+      const baseline = '3.50.1';
+      const target = '3.50.2';
+      const digests = {
+        'flutter-android':
+            'b70917a9f8446200b341f3cb5da043532ac53ea5a8e7ec4e1abed47ce8972fde',
+        'flutter-xcode':
+            '28fc9a6b5882e48a104e05e3861e27d8d1ce465513ad7852d9400e86d5e28ee4',
+        'flutter-cocoapods':
+            '6f729ca9aff76a02a7e52361ccc219bebb3404f5a46f14c6232eb0c799f3348e',
+        'flutter-visual-studio':
+            '96f73cbe29d791e3b7265305eff50c3cdada08784d7dd3f215c06eeb5a3b67f3',
+        'flutter-linux-desktop':
+            'fcb080b97e29179ba6b5a2149bad4e0fb1e7a4a618372597e69290683a8d1a71',
+      };
+      SdkGuidanceCapture load() =>
+          SdkGuidanceCapture.load(project, 'guidance.json');
+      for (final MapEntry(key: sdk, value: reviewedDigest) in digests.entries) {
+        final baselineUri = SdkGuidanceCapture.initialSource(sdk, baseline);
+        final targetUri = SdkGuidanceCapture.initialSource(sdk, target);
+        expect(targetUri, isNot(baselineUri), reason: sdk);
+        expect(
+          targetUri.toString(),
+          baselineUri.toString().replaceFirst(
+            _nativeToolchainRevisions[baseline]!,
+            _revision3502,
+          ),
+          reason: sdk,
+        );
+        final record = document(sdk, target, {})..remove('release_notes');
+        final fixture = source(baselineUri, 'Synthetic policy payload.');
+
+        // The self-consistent fixture reaches the reviewed-byte check only
+        // with the exact URL. A different URL fails at the cache boundary.
+        for (final (url, digest, message) in [
+          (
+            baselineUri,
+            fixture['sha256']!,
+            'Invalid SDK release guidance cache.',
+          ),
+          (baselineUri, reviewedDigest, 'Invalid SDK release guidance cache.'),
+          (targetUri, fixture['sha256']!, 'differs from the reviewed revision'),
+        ]) {
+          write({
+            ...record,
+            'native_policy': {
+              ...fixture,
+              'url': url.toString(),
+              'sha256': digest,
+            },
+          });
+          expect(
+            load,
+            throwsA(
+              isA<FormatException>().having(
+                (error) => error.message,
+                'message',
+                contains(message),
+              ),
+            ),
+            reason: '$sdk $url',
+          );
+        }
       }
     },
   );
@@ -1321,7 +1398,7 @@ void main() {
       (
         version: '3.50.2',
         rangeRole: 'target',
-        bundledDart: {'3.14.1'},
+        bundledDart: {'3.14.2'},
         revisions: {'unreviewed-revision'},
       ),
     ]);
@@ -1338,7 +1415,7 @@ void main() {
         'not_captured',
         'archive_revision_unresolved',
         'archive_revision_mismatch',
-        'review_unavailable',
+        'archive_revision_mismatch',
       ], reason: key);
       expect(
         (native['releases'] as List).where(
@@ -1377,6 +1454,36 @@ void main() {
       report['linux_desktop_toolchain_range'],
       containsPair('scope', ['cmake', 'cxx', 'gtk']),
     );
+  });
+
+  test('reports missing, mismatched, and uncaptured 3.50.2 native archive evidence', () {
+    for (final (revisions, expected) in [
+      (<String>{}, 'archive_revision_unresolved'),
+      ({_nativeToolchainRevisions['3.50.1']!}, 'archive_revision_mismatch'),
+      ({_revision3502}, 'not_captured'),
+    ]) {
+      final guidance = sdkReleaseGuidance([
+        (
+          version: '3.50.2',
+          rangeRole: 'target',
+          bundledDart: {'3.14.2'},
+          revisions: revisions,
+        ),
+      ]);
+      for (final key in [
+        'android_toolchain_range',
+        'xcode_toolchain_range',
+        'cocoapods_toolchain_range',
+        'visual_studio_toolchain_range',
+        'linux_desktop_toolchain_range',
+      ]) {
+        final native = guidance[key] as Map;
+        expect(native['status'], 'incomplete', reason: key);
+        expect(native['releases'], [
+          {'flutter_version': '3.50.2', 'role': 'target', 'status': expected},
+        ], reason: key);
+      }
+    }
   });
 
   test(
@@ -1558,7 +1665,7 @@ void main() {
           version: '3.50.2',
           rangeRole: 'target',
           bundledDart: {'3.14.2'},
-          revisions: <String>{},
+          revisions: {_revision3502},
         ),
       ];
       const versions = ['3.14.0', '3.14.1', '3.14.2'];
@@ -1779,7 +1886,7 @@ This is a patch release that:
           {
             'flutter_version': '3.50.2',
             'role': 'target',
-            'status': 'review_unavailable',
+            'status': 'not_captured',
           },
         ], reason: toolchain);
       }

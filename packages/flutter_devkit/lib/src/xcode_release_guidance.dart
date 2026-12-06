@@ -1,3 +1,5 @@
+import 'flutter_guidance_data.dart' show flutter3502Revision;
+
 /// Reviewed Xcode version policy from exact stable Flutter revisions.
 final class XcodeReleaseGuidance {
   const XcodeReleaseGuidance._(this.version, this.revision, this.sha256);
@@ -65,4 +67,5 @@ const _catalog = {
     'ae9b586f34a8443573f82ef57c3bf914a908cbf7',
     _digest350,
   ),
+  '3.50.2': XcodeReleaseGuidance._('3.50.2', flutter3502Revision, _digest350),
 };

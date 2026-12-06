@@ -284,3 +284,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C38.50 | §68 | T-009e71 verifies independent external KGP policy results for the app catalog version and retains distinct settings, applicability and pending runtime evidence. |
 | C38.51 | §68 | T-009e72 verifies exact app AGP catalog provenance and policy, separate settings data and unresolved effective KGP and runtime evidence. |
 | C38.52 | §68 | T-009e73 verifies exact Flutter 3.50.2 patch lines, both independent Dart 3.14 patch notes, combined offline host archive replay and explicit native and runtime gaps. |
+| C38.53 | §68 | T-009e74 verifies exact Flutter 3.50.2 native source revision and bytes, rejected prior-revision URLs, six-platform planning and explicit runtime gaps. |

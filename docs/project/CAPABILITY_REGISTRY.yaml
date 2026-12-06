@@ -2878,6 +2878,12 @@ capabilities:
       releases from bundled target versions and keep native and project coverage gaps explicit.
     specification_section: 68
     status: verified
+  - id: C38.53
+    requirement: Verify all five exact Flutter 3.50.2 native policy sources against the published
+      revision, reject substitutions even with identical bytes, and attach verified captures to
+      applicable target plans while keeping missing sources and actual runtime checks explicit.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2936,7 +2942,7 @@ capabilities:
   - packages/flutter_devkit/test/linux_desktop_assessment_test.dart
   verification:
     status: partial
-    source_revision: T-009e73
+    source_revision: T-009e74
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -3020,6 +3026,7 @@ capabilities:
     - T-009e71/Reviewed app Kotlin catalog applicability
     - T-009e72/Reviewed app AGP catalog policy
     - T-009e73/Exact Flutter 3.50.2 and Dart 3.14 patch source review
+    - T-009e74/Exact Flutter 3.50.2 native policy planning
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -3035,7 +3042,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Capture and verify the five exact Flutter 3.50.2 native source policies under T-009e74.
+  next_action: Verify scoped standalone UI localization delegate applicability under T-009e75.
 - id: C39
   name: Code Modernization
   specification_refs:

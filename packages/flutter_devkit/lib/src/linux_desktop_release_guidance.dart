@@ -1,3 +1,5 @@
+import 'flutter_guidance_data.dart' show flutter3502Revision;
+
 /// Reviewed stock Linux application template requirements.
 final class LinuxDesktopReleaseGuidance {
   const LinuxDesktopReleaseGuidance._(this.version, this.revision, this.sha256);
@@ -63,6 +65,11 @@ const _catalog = {
   '3.50.1': LinuxDesktopReleaseGuidance._(
     '3.50.1',
     'ae9b586f34a8443573f82ef57c3bf914a908cbf7',
+    _digest350,
+  ),
+  '3.50.2': LinuxDesktopReleaseGuidance._(
+    '3.50.2',
+    flutter3502Revision,
     _digest350,
   ),
 };
