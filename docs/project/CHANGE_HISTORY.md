@@ -245,3 +245,4 @@
 | T-009e73 | Reconcile published Flutter 3.50.2 and Dart 3.14.1–3.14.2 patch notes with exact source lines and stable archives. |
 | T-009e74 | Capture and replay exact Flutter 3.50.2 native policy on Android, Apple, Windows and Linux target plans. |
 | T-009e75 | Assess exact Flutter 3.50.2 standalone UI localization delegate applicability and verify real generated output. |
+| T-009e76 | Verify the expanded combined official release, native policy and actual Flutter Pub lockfile gate. |

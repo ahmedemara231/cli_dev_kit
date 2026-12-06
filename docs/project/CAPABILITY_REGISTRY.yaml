@@ -2950,7 +2950,7 @@ capabilities:
   - packages/flutter_devkit/test/linux_desktop_assessment_test.dart
   verification:
     status: partial
-    source_revision: T-009e75
+    source_revision: T-009e76
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -3036,6 +3036,7 @@ capabilities:
     - T-009e73/Exact Flutter 3.50.2 and Dart 3.14 patch source review
     - T-009e74/Exact Flutter 3.50.2 native policy planning
     - T-009e75/Standalone UI localization delegate applicability
+    - T-009e76/Expanded combined release and actual Pub lockfile gate
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -3051,7 +3052,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Reconcile the expanded combined release, native, package and project gate under T-009e76.
+  next_action: Attach bounded candidate lockfile evidence without a selected interval under T-009e77.
 - id: C39
   name: Code Modernization
   specification_refs:

@@ -286,3 +286,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C38.52 | §68 | T-009e73 verifies exact Flutter 3.50.2 patch lines, both independent Dart 3.14 patch notes, combined offline host archive replay and explicit native and runtime gaps. |
 | C38.53 | §68 | T-009e74 verifies exact Flutter 3.50.2 native source revision and bytes, rejected prior-revision URLs, six-platform planning and explicit runtime gaps. |
 | C38.54 | §68 | T-009e75 binds a static delegate prediction to exact Flutter 3.50.2 archive and release notes. Actual generator fixtures verify standalone and framework selection, while project execution stays pending. |
+| C38.1, C38.4, C38.5, C38.42 | §68 | T-009e76 refreshed the expanded combined evidence through Flutter 3.50.2 and real Pub endpoints. Coverage outside the reviewed sources, unselected package applicability and actual native runtime remain open. |
