@@ -70,6 +70,7 @@ void main() {
     List<String> options,
     int expected, {
     List<String> command = const ['package-releases', 'listing.json'],
+    bool offline = true,
   }) async {
     final before = snapshot();
     final out = StringBuffer();
@@ -80,7 +81,7 @@ void main() {
         '--project',
         root.path,
         '--json',
-        '--offline',
+        if (offline) '--offline',
         'upgrade',
         ...command,
         ...options,
@@ -1084,6 +1085,39 @@ void main() {
         Future<Map> select() =>
             standaloneAssessment(flutterOptions: directoryOptions);
 
+        const acquisition = ['fetch-package-guidance-range', candidatePath];
+
+        Future<Map> acquire(
+          int expected, {
+          bool dryRun = false,
+          bool offline = true,
+        }) => run(
+          [...directoryOptions, if (dryRun) '--dry-run'],
+          expected,
+          command: acquisition,
+          offline: offline,
+        );
+
+        Map<String, String> acquisitionSource(String path, String status) {
+          final (sdk, version) = switch (path) {
+            listingPath => ('pub-package:$_package', _build),
+            baselineArchive => ('pub-archive:$_package', _target),
+            candidateArchive => ('pub-archive:$_package', _build),
+            _ => throw ArgumentError.value(path, 'path'),
+          };
+          return {
+            'sdk': sdk,
+            'version': version,
+            'path': path,
+            'status': status,
+          };
+        }
+
+        List<Map> acquisitionSources(Map result) => [
+          for (final row in (result['sources'] as List).cast<Map>())
+            Map.of(row)..remove('reason'),
+        ];
+
         Map selection(Map row) {
           final selected = row['package_guidance_selection'] as Map;
           expect(selected['path'], directory);
@@ -1103,6 +1137,135 @@ void main() {
           Directory(p.join(root.path, directory)).createSync(recursive: true);
           writeTransition();
         });
+
+        test('previews the listing and then known archive paths before offline refusal', () async {
+          final first = await acquire(0, dryRun: true, offline: false);
+          expect(first['dry_run'], isTrue);
+          expect(first['guidance_directory'], directory);
+          expect(first['files'], [listingPath]);
+          expect(first['sources'], [acquisitionSource(listingPath, 'planned')]);
+          expect(first['lockfile_changes'], await compare(4));
+          expect(selection(first)['candidates'], 1);
+          expect(selectedPackage(first)['status'], 'listing_unavailable');
+
+          final offlineListing = await acquire(5);
+          expect(offlineListing['dry_run'], isFalse);
+          expect(offlineListing['files'], isEmpty);
+          expect(acquisitionSources(offlineListing), [
+            acquisitionSource(listingPath, 'offline'),
+          ]);
+
+          writeListing();
+          final known = await acquire(0, dryRun: true);
+          expect(known['dry_run'], isTrue);
+          expect(
+            known['files'],
+            unorderedEquals([baselineArchive, candidateArchive]),
+          );
+          expect(
+            known['sources'],
+            unorderedEquals([
+              acquisitionSource(listingPath, 'loaded'),
+              acquisitionSource(baselineArchive, 'planned'),
+              acquisitionSource(candidateArchive, 'planned'),
+            ]),
+          );
+
+          final offlineArchives = await acquire(5);
+          expect(offlineArchives['files'], isEmpty);
+          expect(
+            acquisitionSources(offlineArchives),
+            unorderedEquals([
+              acquisitionSource(listingPath, 'loaded'),
+              acquisitionSource(baselineArchive, 'offline'),
+              acquisitionSource(candidateArchive, 'offline'),
+            ]),
+          );
+        });
+
+        test(
+          'preserves invalid captures and honors an active profile protection',
+          () async {
+            writeListing();
+            write(baselineArchive, '{retained invalid cache');
+            write(
+              '.devkit/profiles/evidence/1.0.0.json',
+              jsonEncode({
+                'schema_version': 1,
+                'id': 'evidence',
+                'version': '1.0.0',
+                'protected_paths': [candidateArchive],
+              }),
+            );
+            write(
+              'devkit.yaml',
+              'schema_version: 1\nprofile: evidence\nprofile_version: 1.0.0\n',
+            );
+
+            for (final dryRun in [true, false]) {
+              final report = await acquire(4, dryRun: dryRun, offline: false);
+              expect(report['dry_run'], dryRun);
+              expect(report['files'], isEmpty);
+              expect(selection(report)['status'], 'partial');
+              expect(
+                report['sources'],
+                unorderedEquals([
+                  acquisitionSource(listingPath, 'loaded'),
+                  acquisitionSource(baselineArchive, 'invalid_capture'),
+                  acquisitionSource(
+                    candidateArchive,
+                    'destination_unavailable',
+                  ),
+                ]),
+              );
+            }
+          },
+        );
+
+        test(
+          'retries fully cached guidance online without requests or writes',
+          () async {
+            writeListing();
+            writeBothArchives();
+
+            final report = await acquire(0, offline: false);
+
+            expect(report['dry_run'], isFalse);
+            expect(report['files'], isEmpty);
+            expect(selection(report)['status'], 'observed');
+            expect(
+              report['sources'],
+              unorderedEquals([
+                acquisitionSource(listingPath, 'loaded'),
+                acquisitionSource(baselineArchive, 'loaded'),
+                acquisitionSource(candidateArchive, 'loaded'),
+              ]),
+            );
+            expect(report['lockfile_changes'], await compare(4));
+          },
+        );
+
+        test(
+          'requires a candidate path and a project-local destination directory',
+          () async {
+            await run([], 2, command: acquisition);
+            await run(
+              directoryOptions,
+              2,
+              command: ['fetch-package-guidance-range'],
+            );
+            await run(
+              directoryOptions,
+              2,
+              command: ['fetch-package-guidance-range', '../candidate.lock'],
+            );
+            await run(
+              ['--package-guidance-directory', '../guidance'],
+              2,
+              command: acquisition,
+            );
+          },
+        );
 
         test(
           'associates only the selected hosted transition in descending order',

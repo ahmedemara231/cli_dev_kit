@@ -2902,6 +2902,12 @@ capabilities:
       matched to published archive digests and preserve gaps and unsupported sources.
     specification_section: 68
     status: verified
+  - id: C38.57
+    requirement: Acquire missing exact public listing and archive captures selected by observed
+      lockfile intervals. Preview without requests or writes, honor offline and effective protections,
+      report partial acquisition, and preserve existing evidence on retry.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -2944,6 +2950,7 @@ capabilities:
   - upgrade fetch-dart-archive
   - upgrade fetch-guidance
   - upgrade fetch-guidance-range
+  - upgrade fetch-package-guidance-range
   - upgrade package-locks
   - upgrade flutter --release-archive
   - upgrade flutter --package-intervals
@@ -2963,7 +2970,7 @@ capabilities:
   - packages/flutter_devkit/test/linux_desktop_assessment_test.dart
   verification:
     status: partial
-    source_revision: T-009e78
+    source_revision: T-009e79
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -3052,6 +3059,7 @@ capabilities:
     - T-009e76/Expanded combined release and actual Pub lockfile gate
     - T-009e77/Independent candidate lockfile planning
     - T-009e78/Directory-selected public package interval evidence
+    - T-009e79/Observed public package evidence acquisition
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
@@ -3067,7 +3075,7 @@ capabilities:
   remaining_tasks:
   - Extract and review applicable migration requirements from reference material and verify project and
     native compatibility.
-  next_action: Acquire missing exact public package directory evidence under T-009e79.
+  next_action: Extend project applicability and verify remaining release guidance and native gates.
 - id: C39
   name: Code Modernization
   specification_refs:

@@ -248,3 +248,4 @@
 | T-009e76 | Verify the expanded combined official release, native policy and actual Flutter Pub lockfile gate. |
 | T-009e77 | Compare an explicit candidate lockfile in a Flutter plan before package interval selection. |
 | T-009e78 | Select exact cached public package listing and archive evidence for observed lockfile transitions. |
+| T-009e79 | Acquire missing public package guidance for selected observed lockfile transitions and replay the captures offline. |

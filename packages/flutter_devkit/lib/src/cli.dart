@@ -37,11 +37,14 @@ import 'localization.dart';
 import 'maintenance.dart';
 import 'mcp.dart';
 import 'mock_data.dart';
+import 'package_guidance_directory.dart';
 import 'profile_bundle.dart';
 import 'profile_bundle_install.dart';
 import 'profiles.dart';
 import 'project.dart';
 import 'project_inspection.dart';
+import 'pub_package_metadata.dart'
+    show pubArchiveSourcePrefix, pubPackageSourcePrefix;
 import 'resolved_graph_snapshots.dart';
 import 'resolved_refresh_plan.dart';
 import 'rule_catalog.dart';
@@ -185,6 +188,8 @@ Commands
   upgrade package-releases FILE --from VERSION --to VERSION [--guidance FILE ...]
                                             Inspect a captured pub.dev package interval
   upgrade package-locks FILE                 Compare baseline and candidate lockfiles
+  upgrade fetch-package-guidance-range FILE --package-guidance-directory DIR [--dry-run]
+                                            Capture guidance for observed hosted package transitions
   api import FILE [--name NAME]             Import a local OpenAPI contract
   api list | operations CONTRACT            List imported contracts or operations
   api diff OLD NEW                          Compare stored contract operations
@@ -470,6 +475,7 @@ final class DevKitCli {
                   'fetch-dart-archive',
                   'fetch-guidance',
                   'fetch-guidance-range',
+                  'fetch-package-guidance-range',
                 }.contains(command.elementAtOrNull(1)) ||
             verb == 'profile' &&
                 const {
@@ -3267,6 +3273,24 @@ final class DevKitCli {
         dryRun: dryRun,
       );
     }
+    if (arguments.firstOrNull == 'fetch-package-guidance-range') {
+      const syntax =
+          'upgrade fetch-package-guidance-range FILE --package-guidance-directory DIR [--dry-run]';
+      final local = (ArgParser()..addOption('package-guidance-directory'))
+          .parse(arguments.skip(1));
+      _requireCount(local.rest, 1, syntax);
+      final directory = local.option('package-guidance-directory');
+      if (directory == null) {
+        throw const FormatException('Select a --package-guidance-directory.');
+      }
+      return _capturePackageGuidanceRange(
+        project,
+        local.rest.single,
+        directory,
+        offline: offline,
+        dryRun: dryRun,
+      );
+    }
     if (arguments.firstOrNull == 'package-locks') {
       _requireCount(
         arguments.skip(1).toList(),
@@ -3543,6 +3567,57 @@ final class DevKitCli {
       throw const FormatException('Select up to 64 SDK guidance captures.');
     }
 
+    final (:files, :results) = await _captureGuidanceSources(
+      project,
+      sources,
+      sourceName: 'SDK release guidance',
+      offline: offline,
+      dryRun: dryRun,
+    );
+    final data = {
+      'archive_status': archive['status'],
+      'archive_source': archive['source'],
+      'from': archive['from'],
+      'to': archive['to'],
+      'guidance_directory': selection['path'],
+      'dry_run': dryRun,
+      'files': files,
+      'sources': results,
+    };
+    if (results.any((source) => source['status'] == 'offline')) {
+      return _Result.error(
+        5,
+        'unavailable',
+        'Missing SDK guidance acquisition requires network access.',
+        data,
+      );
+    }
+    if (results.any(
+      (source) => !const {
+        'loaded',
+        'explicit',
+        'planned',
+        'captured',
+      }.contains(source['status']),
+    )) {
+      return _Result.error(
+        4,
+        'partial',
+        'Some SDK guidance needs review.',
+        data,
+      );
+    }
+    return _Result.ok(data);
+  }
+
+  Future<({List<String> files, List<Map<String, Object?>> results})>
+  _captureGuidanceSources(
+    Project project,
+    Iterable<Map<String, Object?>> sources, {
+    required String sourceName,
+    required bool offline,
+    required bool dryRun,
+  }) async {
     final files = <String>[];
     final results = <Map<String, Object?>>[];
     for (final source in sources) {
@@ -3557,7 +3632,7 @@ final class DevKitCli {
         final capture = await _captureUpgradeEvidence(
           project,
           path,
-          sourceName: 'SDK release guidance',
+          sourceName: sourceName,
           evidence: const {},
           offline: offline,
           dryRun: dryRun,
@@ -3594,40 +3669,102 @@ final class DevKitCli {
         results.add({...source, 'status': 'destination_unavailable'});
       }
     }
+    return (files: files, results: results);
+  }
+
+  Future<_Result> _capturePackageGuidanceRange(
+    Project project,
+    String candidate,
+    String directory, {
+    required bool offline,
+    required bool dryRun,
+  }) async {
+    final comparison = MaintenanceService(project)
+        .packageLockfileChanges(candidate);
+    Map<String, Object?> inspect() =>
+        PackageGuidanceDirectory.load(project, directory, comparison).report;
+    var selection = inspect();
+    Future<({List<String> files, List<Map<String, Object?>> results})> capture(
+      Iterable<Map<String, Object?>> sources,
+    ) => _captureGuidanceSources(
+      project,
+      sources,
+      sourceName: 'Public package guidance',
+      offline: offline,
+      dryRun: dryRun,
+    );
+
+    final listings = await capture(
+      _packageGuidanceSources(selection, listings: true),
+    );
+    if (!offline && !dryRun && listings.files.isNotEmpty) selection = inspect();
+    final archives = await capture(
+      _packageGuidanceSources(selection, listings: false),
+    );
+    if (!offline && !dryRun && archives.files.isNotEmpty) selection = inspect();
+    final sources = [...listings.results, ...archives.results];
+    final packages = selection['packages'] as List<Map<String, Object?>>;
     final data = {
-      'archive_status': archive['status'],
-      'archive_source': archive['source'],
-      'from': archive['from'],
-      'to': archive['to'],
-      'guidance_directory': selection['path'],
+      'guidance_directory': directory,
       'dry_run': dryRun,
-      'files': files,
-      'sources': results,
+      'files': [...listings.files, ...archives.files],
+      'sources': sources,
+      'lockfile_changes': comparison,
+      'package_guidance_selection': selection,
     };
-    if (results.any((source) => source['status'] == 'offline')) {
+    if (sources.any((source) => source['status'] == 'offline')) {
       return _Result.error(
         5,
         'unavailable',
-        'Missing SDK guidance acquisition requires network access.',
+        'Missing public package guidance acquisition requires network access.',
         data,
       );
     }
-    if (results.any(
-      (source) => !const {
-        'loaded',
-        'explicit',
-        'planned',
-        'captured',
-      }.contains(source['status']),
-    )) {
-      return _Result.error(
-        4,
-        'partial',
-        'Some SDK guidance needs review.',
-        data,
-      );
+    final hasSourceGaps = sources.any(
+      (source) =>
+          !const {'loaded', 'planned', 'captured'}.contains(source['status']),
+    );
+    final hasSelectionGaps =
+        comparison['reason'] != null ||
+        selection['omitted_count'] != 0 ||
+        packages.any(
+          (entry) => const {
+            'unsupported_version',
+            'range_unavailable',
+          }.contains(entry['status']),
+        ) ||
+        (!dryRun && selection['status'] == 'partial');
+    return hasSourceGaps || hasSelectionGaps
+        ? _Result.error(
+            4,
+            'partial',
+            'Some public package guidance needs review.',
+            data,
+          )
+        : _Result.ok(data);
+  }
+
+  static Iterable<Map<String, Object?>> _packageGuidanceSources(
+    Map<String, Object?> selection, {
+    required bool listings,
+  }) sync* {
+    for (final row in selection['packages'] as List<Map<String, Object?>>) {
+      final name = row['name'];
+      if (listings) {
+        if (row['listing'] case final Map<String, Object?> listing) {
+          yield {
+            ...listing,
+            'sdk': '$pubPackageSourcePrefix$name',
+            'version': row['to'],
+          };
+        }
+      } else if (row['archives']
+          case final List<Map<String, Object?>> archives) {
+        for (final archive in archives) {
+          yield {...archive, 'sdk': '$pubArchiveSourcePrefix$name'};
+        }
+      }
     }
-    return _Result.ok(data);
   }
 
   Future<_Result> _captureUpgradeEvidence(
