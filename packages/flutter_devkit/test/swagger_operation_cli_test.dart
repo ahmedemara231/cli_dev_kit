@@ -225,6 +225,68 @@ paths:
   );
 
   test(
+    'resolves bounded local reusable responses through stored replay',
+    () async {
+      await run(['init'], 0);
+      final refs = {
+        'read': {r'$ref': '#/responses/Good~1Result'},
+        'Good/Result': {'description': 'private_response_details'},
+        'circle': {r'$ref': '#/responses/circle'},
+        'malformed': {'description': 123},
+        'external': {r'$ref': 'https://example.invalid/withheld_response'},
+        for (var i = 0; i < 32; i++)
+          'depth$i': {r'$ref': '#/responses/depth${i + 1}'},
+        'depth32': {'description': 'Chain target'},
+      };
+      final file = write(
+        jsonEncode({
+          'swagger': '2.0',
+          'responses': refs,
+          'paths': {
+            '/items': {
+              'get': {
+                'responses': {
+                  '200': {r'$ref': '#/responses/read'},
+                  '201': {r'$ref': '#/responses/depth1'},
+                  '400': {r'$ref': '#/responses/depth0'},
+                  '401': {r'$ref': '#/responses/circle'},
+                  '402': {r'$ref': '#/responses/malformed'},
+                  '403': {r'$ref': '#/responses/external'},
+                  '404': {r'$ref': '#/responses/absent'},
+                },
+              },
+            },
+          },
+        }),
+      );
+      final report = (await inspect(source, 4))['data'];
+      final operation = (report['operations'] as List).single;
+      expect(operation['resolved_response_references'], ['200', '201']);
+      expect(operation['response_diagnostics'], [
+        for (final status in ['400', '401', '402', '403', '404'])
+          {'code': 'unresolved_response_reference', 'status': status},
+      ]);
+      await run(['api', 'import', source, '--name', 'response_fixture'], 4);
+      final stored = File(
+        p.join(root.path, '.devkit', 'contracts', 'response_fixture.json'),
+      );
+      expect(
+        stored.readAsStringSync(),
+        isNot(contains('private_response_details')),
+      );
+      expect(stored.readAsStringSync(), isNot(contains('withheld_response')));
+      file.deleteSync();
+      final replayed = (await run([
+        'api',
+        'operations',
+        'response_fixture',
+      ], 4))['data'];
+      expect(replayed['operations'], report['operations']);
+      expect(replayed['source'], report['source']);
+    },
+  );
+
+  test(
     'retains unresolved evidence and refuses protected catalog destinations',
     () async {
       await run(['init', '--protect', '.devkit/contracts/sealed.json'], 0);

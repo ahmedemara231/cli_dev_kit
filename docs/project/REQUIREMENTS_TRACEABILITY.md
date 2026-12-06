@@ -118,6 +118,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C16.6 | §28 | `api_models.dart`, `json_pointer.dart` and the T-004e service and CLI tests verify scoped reference resolution and rejection before writing. |
 | C16.7 | §28 | Bounded read-only Swagger 2 operation inspection verifies exact source bytes, effective parameter identity and override, explicit unresolved references and malformed input refusal. |
 | C16.8 | §§28, 88 | Create-only Swagger 2 import preserves source SHA-256 and stores a minimized, bounded contract projection. Offline replay retains concordant operation evidence and reports unresolved cases. |
+| C16.9 | §28 | Swagger 2 operation inventory resolves bounded local reusable responses on inspection and replay. Tests verify escaped identities and missing, external, malformed, cyclic and over-limit targets. |
 | C23.5 | §42 | `ai_capabilities.dart` and `ai_capabilities_test.dart` verify strict versioned reports and execution-kind boundaries. |
 | E22.3 | §50 | `ai_capabilities.dart`, `cli.dart`, and the T-007b report and foundation tests verify readiness, offline policy and read-only inventory output. |
 | C37.3 | §67 | `maintenance.dart` and `maintenance_test.dart` verify target ranges and provenance. The T-008e report records the actual Flutter target from a detached checkout. |

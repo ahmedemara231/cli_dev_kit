@@ -108,6 +108,7 @@ abstract final class SwaggerOperationInventory {
             responses.keys.where((code) => !code.startsWith('x-')).toList()
               ..sort();
         final diagnostics = <Map<String, String>>[];
+        final resolvedReferences = <String>[];
         if (statuses.isEmpty) {
           throw const FormatException(
             'Swagger operations require response status codes.',
@@ -121,15 +122,20 @@ abstract final class SwaggerOperationInventory {
             );
           }
           if (response.containsKey(r'$ref')) {
-            if (response[r'$ref'] is! String) {
+            final reference = response[r'$ref'];
+            if (reference is! String) {
               throw const FormatException(
                 'Swagger response references must be strings.',
               );
             }
-            diagnostics.add({
-              'code': 'unresolved_response_reference',
-              'status': code,
-            });
+            if (_resolvesResponse(document['responses'], reference)) {
+              resolvedReferences.add(code);
+            } else {
+              diagnostics.add({
+                'code': 'unresolved_response_reference',
+                'status': code,
+              });
+            }
           } else if (response['description'] is! String) {
             throw const FormatException(
               'Swagger response objects require a description.',
@@ -141,6 +147,8 @@ abstract final class SwaggerOperationInventory {
           'method': method.toUpperCase(),
           'path': route,
           'responses': statuses,
+          if (resolvedReferences.isNotEmpty)
+            'resolved_response_references': resolvedReferences,
           'response_diagnostics': diagnostics,
         });
       }
@@ -193,6 +201,19 @@ abstract final class SwaggerOperationInventory {
         'Swagger requires a mapping of up to 256 paths.',
       );
     }
+    final parameters = raw['parameters'];
+    final responses = raw['responses'];
+    if ((parameters is Map && parameters.length > 1024) ||
+        (responses is Map && responses.length > 1024)) {
+      throw const FormatException(
+        'Swagger allows up to 1,024 reusable entries per definition section.',
+      );
+    }
+    final responseKeys = {
+      if (responses is Map)
+        for (final key in responses.keys.whereType<String>())
+          if (_safeText(key, 2048)) key,
+    };
     final observed = <Object?, Object?>{};
     for (final entry in paths.entries) {
       final route = entry.key;
@@ -224,14 +245,9 @@ abstract final class SwaggerOperationInventory {
         if (item.containsKey('parameters'))
           'parameters': _parameterArray(item['parameters']),
         for (final method in _methods)
-          if (item.containsKey(method)) method: _operation(item[method]),
+          if (item.containsKey(method))
+            method: _operation(item[method], responseKeys),
       };
-    }
-    final parameters = raw['parameters'];
-    if (parameters is Map && parameters.length > 1024) {
-      throw const FormatException(
-        'Swagger allows up to 1,024 reusable parameters.',
-      );
     }
     return normalizeProjectDocument({
       'swagger': '2.0',
@@ -242,10 +258,18 @@ abstract final class SwaggerOperationInventory {
             if (entry.key case final String key when _safeText(key, 2048))
               key: _parameter(entry.value),
         },
+      if (responses is Map)
+        'responses': {
+          for (final key in responseKeys)
+            key: _response(responses[key], responseKeys),
+        },
     }, boundExpandedText: true);
   }
 
-  static Map<String, Object?> _operation(Object? value) {
+  static Map<String, Object?> _operation(
+    Object? value,
+    Set<String> responseKeys,
+  ) {
     if (value is! Map || value.containsKey(r'$ref')) {
       throw const FormatException(
         'Swagger methods require explicit operation objects.',
@@ -273,15 +297,7 @@ abstract final class SwaggerOperationInventory {
           'Swagger response statuses must be distinct.',
         );
       }
-      final response = entry.value;
-      observed[key] = response is Map
-          ? {
-              if (response.containsKey(r'$ref'))
-                r'$ref': response[r'$ref'] is String ? '' : null,
-              if (response.containsKey('description'))
-                'description': response['description'] is String ? '' : null,
-            }
-          : response;
+      observed[key] = _response(entry.value, responseKeys);
     }
     return {
       if (value.containsKey('operationId')) 'operationId': value['operationId'],
@@ -289,6 +305,41 @@ abstract final class SwaggerOperationInventory {
         'parameters': _parameterArray(value['parameters']),
       'responses': observed,
     };
+  }
+
+  static Map<String, Object?>? _response(
+    Object? value,
+    Set<String> responseKeys,
+  ) {
+    if (value is! Map) return null;
+    final reference = value[r'$ref'];
+    return {
+      if (value.containsKey(r'$ref'))
+        r'$ref': reference is String
+            ? responseKeys.contains(_definitionKey(reference, 'responses'))
+                  ? reference
+                  : ''
+            : null,
+      if (value.containsKey('description'))
+        'description': value['description'] is String ? '' : null,
+    };
+  }
+
+  static bool _resolvesResponse(Object? definitions, String reference) {
+    if (definitions is! Map) return false;
+    final visited = <String>{};
+    var link = reference;
+    while (visited.length < 32) {
+      final key = _definitionKey(link, 'responses');
+      if (key == null || !visited.add(key)) return false;
+      final target = definitions[key];
+      if (target is! Map) return false;
+      if (!target.containsKey(r'$ref')) return target['description'] is String;
+      final nested = target[r'$ref'];
+      if (nested is! String) return false;
+      link = nested;
+    }
+    return false;
   }
 
   static Object? _parameterArray(Object? value) =>
@@ -300,9 +351,6 @@ abstract final class SwaggerOperationInventory {
     final location = value['in'];
     final required = value['required'];
     final reference = value[r'$ref'];
-    final tokens = reference is String && reference.length <= 2048
-        ? localJsonPointerTokens(reference)
-        : null;
     return {
       if (value.containsKey('name'))
         'name': name is String
@@ -325,16 +373,28 @@ abstract final class SwaggerOperationInventory {
       if (value.containsKey('required'))
         'required': required is bool ? required : null,
       if (value.containsKey(r'$ref'))
-        r'$ref': reference is! String
-            ? null
-            : tokens?.length == 2 &&
-                  tokens!.first == 'parameters' &&
-                  _safeText(tokens.last, 2048)
-            ? reference
-            : '',
+        r'$ref': _localReference(reference, 'parameters'),
       for (final field in [r'$id', r'$dynamicRef', r'$recursiveRef'])
         if (value[field] is String) field: '',
     };
+  }
+
+  static String? _localReference(Object? value, String section) =>
+      value is String
+      ? _definitionKey(value, section) == null
+            ? ''
+            : value
+      : null;
+
+  static String? _definitionKey(String reference, String section) {
+    if (reference.length > 2048) return null;
+    final tokens = localJsonPointerTokens(reference);
+    return tokens != null &&
+            tokens.length == 2 &&
+            tokens.first == section &&
+            _safeText(tokens.last, 2048)
+        ? tokens.last
+        : null;
   }
 
   static void _checkParameters(Map<dynamic, dynamic> owner) {
