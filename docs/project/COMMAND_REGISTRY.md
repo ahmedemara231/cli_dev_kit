@@ -37,6 +37,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C16.16 | `api validate FILE` | Reports counts of reachable local targets and unresolved references in effective parameters, request bodies and responses. Literal examples stay outside reference traversal. |
 | C16.17 | `api validate CONTRACT --stored` | Checks an exact OpenAPI, Swagger or Postman catalog record. Reports the stored SHA-256 and captured source SHA-256 when available, and keeps example observations in their own inspection workflow. |
 | C16.18 | `api validate FILE`, `api validate CONTRACT --stored` | Reports declared OpenAPI request and response media types, including local reusable declarations and multipart. Unresolved content keeps the report partial. |
+| C16.19 | `api inspect FILE`, `api operations CONTRACT`, `api validate CONTRACT --stored` | Reports effective Swagger 2 consumes and produces declarations with inherited or operation evidence. Preserves empty overrides, unresolved metadata and legacy inventories. |
 | C22, C27, C32, C36, C37, C50 | `l10n audit`, `mcp serve`, `security secrets`, `changes`, `upgrade flutter`, `workflow validate`, `workflow run` | scoped package tests |
 | C02 | `profile validate [ID VERSION]` | `test/profiles_test.dart`, `test/cli_workflow_test.dart` |
 | C03, C04 | `skill inspect NAME`, `skill validate [NAME]`, `rule inspect ID` | `test/guidance_test.dart`, `test/cli_workflow_test.dart` |

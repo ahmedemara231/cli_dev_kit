@@ -81,6 +81,16 @@ paths:
         ],
         'parameter_diagnostics': [],
         'requestBody': false,
+        'media_type_evidence': {
+          for (final field in ['consumes', 'produces'])
+            field: {
+              'source': 'undeclared',
+              'status': 'none',
+              'types': [],
+              'parameterized_entries': 0,
+              'diagnostics': [],
+            },
+        },
       });
       expect(operations.last['parameters'], [
         {'name': 'payload', 'in': 'body', 'required': false},
@@ -438,4 +448,84 @@ paths:
       expect(replayed['source'], imported['source']);
     },
   );
+
+  test('replays Swagger media inheritance, overrides and explicit empty declarations', () async {
+    await run(['init'], 0);
+    final file = write(r'''
+swagger: '2.0'
+consumes: [application/json]
+produces: [application/json]
+paths:
+  /items:
+    get:
+      produces: []
+      responses: {200: {description: OK}}
+    post:
+      consumes: ['Multipart/Form-Data; boundary=withheld_marker']
+      responses: {201: {description: Created}}
+  /other:
+    get:
+      produces: invalid
+      responses: {200: {description: OK}}
+''');
+    final report = (await inspect(source, 4))['data'] as Map;
+    final rows = (report['operations'] as List).cast<Map>();
+    final first = rows[0]['media_type_evidence'] as Map;
+    expect(first['consumes']['source'], 'document');
+    expect(first['consumes']['types'], ['application/json']);
+    expect(first['produces']['source'], 'operation');
+    expect(first['produces']['status'], 'none');
+    final second = rows[1]['media_type_evidence'] as Map;
+    expect(second['consumes']['source'], 'operation');
+    expect(second['consumes']['types'], ['multipart/form-data']);
+    expect(second['consumes']['parameterized_entries'], 1);
+    expect(second['produces']['source'], 'document');
+    final third = rows[2]['media_type_evidence'] as Map;
+    expect(third['produces']['types'], isEmpty);
+    expect(third['produces']['diagnostics'], ['invalid_media_declaration']);
+    await run(['api', 'import', source, '--name', 'media'], 4);
+    final stored = File(
+      p.join(root.path, '.devkit', 'contracts', 'media.json'),
+    );
+    expect(stored.readAsStringSync(), isNot(contains('withheld_marker')));
+    file.deleteSync();
+    final replay =
+        (await run(['api', 'operations', 'media'], 4))['data'] as Map;
+    expect(replay['operations'], report['operations']);
+    final validated =
+        (await run(['api', 'validate', 'media', '--stored'], 4))['data'] as Map;
+    expect(validated['operations'], report['operations']);
+  });
+
+  test('preserves legacy inventory shape and leaves mixed-version media comparison unavailable', () async {
+    await run(['init'], 0);
+    write(r'''
+swagger: '2.0'
+produces: [application/json]
+paths:
+  /items:
+    get:
+      responses: {200: {description: OK}}
+''');
+    await run(['api', 'import', source, '--name', 'new_record'], 0);
+    final directory = p.join(root.path, '.devkit', 'contracts');
+    final current = jsonDecode(
+      File(p.join(directory, 'new_record.json')).readAsStringSync(),
+    ) as Map;
+    expect(current['schema_version'], 2);
+    current['schema_version'] = 1;
+    (current['document'] as Map).remove('produces');
+    File(p.join(directory, 'legacy.json'))
+        .writeAsStringSync(jsonEncode(current));
+    final old = (await run(['api', 'operations', 'legacy'], 0))['data'] as Map;
+    expect(
+      (old['operations'] as List).single,
+      isNot(contains('media_type_evidence')),
+    );
+    final compared =
+        (await run(['api', 'diff', 'legacy', 'new_record'], 4))['data'] as Map;
+    expect(compared['media_type_comparison'], 'unavailable');
+    expect(compared['changed'], isEmpty);
+    expect(compared['unchanged'], 1);
+  });
 }

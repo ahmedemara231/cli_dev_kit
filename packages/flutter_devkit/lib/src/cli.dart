@@ -4119,7 +4119,8 @@ final class DevKitCli {
             operations.any(
               (operation) =>
                   (operation['parameter_diagnostics'] as List).isNotEmpty ||
-                  (operation['response_diagnostics'] as List).isNotEmpty,
+                  (operation['response_diagnostics'] as List).isNotEmpty ||
+                  swaggerMediaNeedsReview(operation),
             )) {
           return _Result.error(
             4,

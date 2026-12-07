@@ -1528,6 +1528,12 @@ capabilities:
       unresolved and malformed evidence while withholding media parameters and payloads.
     specification_section: 28
     status: verified
+  - id: C16.19
+    requirement: Capture bounded effective Swagger 2 consumes and produces declarations.
+      Retain document inheritance, operation overrides, explicit empty declarations and
+      incomplete metadata without exposing media parameters. Preserve legacy catalog reads.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
@@ -1566,7 +1572,7 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004q
+    source_revision: T-004r
     evidence:
     - T-004e/Nested DTOs
     - T-004f/Offline Swagger 2 operation inventory
@@ -1581,6 +1587,7 @@ capabilities:
     - T-004o/Bounded OpenAPI draft reference evidence
     - T-004p/Exact stored API catalog validation
     - T-004q/OpenAPI request and response media declarations
+    - T-004r/Effective Swagger 2 media declarations
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
@@ -1595,7 +1602,7 @@ capabilities:
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Capture effective Swagger 2 media type declarations under T-004r.
+  next_action: Verify scoped OpenAPI security declarations under T-004s.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:

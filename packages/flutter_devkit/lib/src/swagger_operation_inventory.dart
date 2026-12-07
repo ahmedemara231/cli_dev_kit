@@ -1,5 +1,7 @@
 part of 'contract_catalog.dart';
 
+enum _SwaggerMediaSource { legacy, draft, stored }
+
 /// Inspects a selected local Swagger 2 document without following external refs.
 abstract final class SwaggerOperationInventory {
   static const storageKind = 'swagger_operation_inventory';
@@ -23,12 +25,12 @@ abstract final class SwaggerOperationInventory {
     String digest,
   ) {
     final source = _source(path, digest);
-    final document = _normalize(input);
+    final document = _normalize(input, _SwaggerMediaSource.draft);
     return (
-      report: _report(document, source),
+      report: _report(document, source, includeMedia: true),
       record: {
         'devkit_kind': storageKind,
-        'schema_version': 1,
+        'schema_version': 2,
         'source': source,
         'document': document,
       },
@@ -36,8 +38,9 @@ abstract final class SwaggerOperationInventory {
   }
 
   static Map<String, Object?> replay(Map<String, dynamic> record) {
+    final version = record['schema_version'];
     final source = record['source'];
-    if (record['schema_version'] != 1 ||
+    if ((version != 1 && version != 2) ||
         source is! Map ||
         source['format'] != 'swagger' ||
         source['version'] != '2.0') {
@@ -46,7 +49,14 @@ abstract final class SwaggerOperationInventory {
       );
     }
     final provenance = _source(source['path'], source['sha256']);
-    return _report(_normalize(record['document']), provenance);
+    return _report(
+      _normalize(
+        record['document'],
+        version == 1 ? _SwaggerMediaSource.legacy : _SwaggerMediaSource.stored,
+      ),
+      provenance,
+      includeMedia: version == 2,
+    );
   }
 
   static Map<String, Object?> _source(Object? path, Object? digest) {
@@ -67,8 +77,9 @@ abstract final class SwaggerOperationInventory {
 
   static Map<String, Object?> _report(
     Map<String, dynamic> document,
-    Map<String, Object?> source,
-  ) {
+    Map<String, Object?> source, {
+    required bool includeMedia,
+  }) {
     final summaries = <Map<String, Object?>>[];
     final ids = <String>{};
     final paths = document['paths'] as Map<String, dynamic>;
@@ -131,6 +142,8 @@ abstract final class SwaggerOperationInventory {
           if (resolvedReferences.isNotEmpty)
             'resolved_response_references': resolvedReferences,
           'response_diagnostics': diagnostics,
+          if (includeMedia)
+            'media_type_evidence': _effectiveMedia(document, operation),
         });
       }
     }
@@ -163,7 +176,8 @@ abstract final class SwaggerOperationInventory {
           : false;
       partial |=
           diagnostics.isNotEmpty ||
-          (operation['response_diagnostics'] as List).isNotEmpty;
+          (operation['response_diagnostics'] as List).isNotEmpty ||
+          swaggerMediaNeedsReview(operation);
     }
     return {
       'status': partial ? 'partial' : 'observed',
@@ -172,7 +186,10 @@ abstract final class SwaggerOperationInventory {
     };
   }
 
-  static Map<String, dynamic> _normalize(Object? raw) {
+  static Map<String, dynamic> _normalize(
+    Object? raw,
+    _SwaggerMediaSource mediaSource,
+  ) {
     if (raw is! Map || raw['swagger'] != '2.0' || raw.containsKey('openapi')) {
       throw const FormatException('Expected a Swagger 2.0 document.');
     }
@@ -227,12 +244,13 @@ abstract final class SwaggerOperationInventory {
           'parameters': _parameterArray(item['parameters']),
         for (final method in _methods)
           if (item.containsKey(method))
-            method: _operation(item[method], responseKeys),
+            method: _operation(item[method], responseKeys, mediaSource),
       };
     }
     return normalizeProjectDocument({
       'swagger': '2.0',
       'paths': observed,
+      ..._mediaDeclarations(raw, mediaSource),
       if (parameters is Map)
         'parameters': {
           for (final entry in parameters.entries)
@@ -250,6 +268,7 @@ abstract final class SwaggerOperationInventory {
   static Map<String, Object?> _operation(
     Object? value,
     Set<String> responseKeys,
+    _SwaggerMediaSource mediaSource,
   ) {
     if (value is! Map || value.containsKey(r'$ref')) {
       throw const FormatException(
@@ -285,6 +304,7 @@ abstract final class SwaggerOperationInventory {
       if (value.containsKey('parameters'))
         'parameters': _parameterArray(value['parameters']),
       'responses': observed,
+      ..._mediaDeclarations(value, mediaSource),
     };
   }
 
@@ -305,6 +325,106 @@ abstract final class SwaggerOperationInventory {
         'description': value['description'] is String ? '' : null,
     };
   }
+
+  static const _mediaFields = ['consumes', 'produces'];
+  static const _mediaDiagnostics = {
+    'invalid_media_declaration',
+    'invalid_media_type_entry',
+    'media_limit_exceeded',
+  };
+
+  static Map<String, Object?> _mediaDeclarations(
+    Map owner,
+    _SwaggerMediaSource source,
+  ) => {
+    if (source != _SwaggerMediaSource.legacy)
+      for (final field in _mediaFields)
+        if (owner.containsKey(field))
+          field: source == _SwaggerMediaSource.stored
+              ? _retainedMedia(owner[field])
+              : _declaredMedia(owner[field]),
+  };
+
+  static Map<String, Object?> _declaredMedia(Object? value) {
+    if (value is! List) {
+      return _mediaSummary(
+        'partial',
+        diagnostics: ['invalid_media_declaration'],
+      );
+    }
+    if (value.length > 64) {
+      return _mediaSummary('partial', diagnostics: ['media_limit_exceeded']);
+    }
+    if (value.isEmpty) return _mediaSummary('none');
+    final types = <String>{};
+    var parameterized = 0;
+    var invalid = false;
+    for (final entry in value) {
+      final media = _parseMediaType(entry);
+      if (media == null) {
+        invalid = true;
+        continue;
+      }
+      types.add(media.type);
+      if (media.parameterized) parameterized++;
+    }
+    return _mediaSummary(
+      invalid ? 'partial' : 'observed',
+      types: types.toList()..sort(),
+      parameterized: parameterized,
+      diagnostics: [if (invalid) 'invalid_media_type_entry'],
+    );
+  }
+
+  static Map<String, Object?> _retainedMedia(Object? value) {
+    const invalid = FormatException(
+      'Invalid stored Swagger media declaration.',
+    );
+    if (value is! Map) throw invalid;
+    final types = value['types'];
+    final diagnostics = value['diagnostics'];
+    final parameterized = value['parameterized_entries'];
+    if (types is! List ||
+        types.length > 64 ||
+        types.any(
+          (type) =>
+              type is! String ||
+              type.length > 512 ||
+              !_mediaType.hasMatch(type) ||
+              containsRecognizedCredential(type),
+        ) ||
+        types.toSet().length != types.length ||
+        diagnostics is! List ||
+        diagnostics.length > 1 ||
+        diagnostics.any((code) => !_mediaDiagnostics.contains(code)) ||
+        parameterized is! int ||
+        parameterized < 0 ||
+        parameterized > 64 ||
+        (types.isEmpty && parameterized != 0)) {
+      throw invalid;
+    }
+    final status = diagnostics.isNotEmpty
+        ? 'partial'
+        : types.isEmpty
+        ? 'none'
+        : 'observed';
+    if (status != value['status']) throw invalid;
+    return _mediaSummary(
+      status,
+      types: types.cast<String>().toList()..sort(),
+      parameterized: parameterized,
+      diagnostics: diagnostics.cast<String>().toList(),
+    );
+  }
+
+  static Map<String, Object?> _effectiveMedia(Map document, Map operation) => {
+    for (final field in _mediaFields)
+      field: operation.containsKey(field)
+          ? {'source': 'operation', ...(operation[field] as Map)}
+          : document.containsKey(field)
+          ? {'source': 'document', ...(document[field] as Map)}
+          : {'source': 'undeclared', ..._mediaSummary('none')},
+  };
 
   static bool _resolvesResponse(Object? definitions, String reference) {
     if (definitions is! Map) return false;
@@ -394,6 +514,12 @@ abstract final class SwaggerOperationInventory {
       !containsRecognizedCredential(value);
 }
 
+bool swaggerMediaNeedsReview(Map<String, Object?> operation) {
+  final evidence = operation['media_type_evidence'];
+  return evidence is Map &&
+      evidence.values.any((item) => (item as Map)['status'] == 'partial');
+}
+
 Map<String, Object?> _compareSwaggerInventories(
   String before,
   String after,
@@ -402,8 +528,10 @@ Map<String, Object?> _compareSwaggerInventories(
 ) {
   final previous = SwaggerOperationInventory.replay(beforeDocument);
   final current = SwaggerOperationInventory.replay(afterDocument);
-  final oldOperations = _swaggerOperations(previous);
-  final newOperations = _swaggerOperations(current);
+  final sameMediaCoverage =
+      beforeDocument['schema_version'] == afterDocument['schema_version'];
+  final oldOperations = _swaggerOperations(previous, sameMediaCoverage);
+  final newOperations = _swaggerOperations(current, sameMediaCoverage);
   final keys = {...oldOperations.keys, ...newOperations.keys}.toList()
     ..sort((a, b) {
       final path = a.path.compareTo(b.path);
@@ -444,6 +572,7 @@ Map<String, Object?> _compareSwaggerInventories(
     'before_source': previous['source'],
     'after_source': current['source'],
     'comparison_scope': 'swagger_operation_inventory',
+    if (!sameMediaCoverage) 'media_type_comparison': 'unavailable',
     'schema_compatibility': 'unverified',
     'added': added,
     'removed': removed,
@@ -459,10 +588,17 @@ Map<String, Object?> _compareSwaggerInventories(
 
 Map<_OperationKey, Map<String, Object?>> _swaggerOperations(
   Map<String, Object?> report,
+  bool includeMedia,
 ) => {
   for (final operation in report['operations'] as List<Map<String, Object?>>)
-    (method: operation['method'] as String, path: operation['path'] as String):
-        operation,
+    (
+      method: operation['method'] as String,
+      path: operation['path'] as String,
+    ): {
+      for (final entry in operation.entries)
+        if (includeMedia || entry.key != 'media_type_evidence')
+          entry.key: entry.value,
+    },
 };
 
 Map<String, Object?> _swaggerGaps(Map<String, Object?>? operation) => {
@@ -470,6 +606,8 @@ Map<String, Object?> _swaggerGaps(Map<String, Object?>? operation) => {
     if (operation?[field] case final List diagnostics
         when diagnostics.isNotEmpty)
       field: diagnostics,
+  if (operation != null && swaggerMediaNeedsReview(operation))
+    'media_type_evidence': operation['media_type_evidence'],
 };
 
 Map<String, Object?> _compareSwaggerOperation(

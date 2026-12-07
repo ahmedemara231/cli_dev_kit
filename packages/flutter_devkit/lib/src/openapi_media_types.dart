@@ -67,24 +67,13 @@ Map<String, Object?> _mediaEvidence(
   var parameterized = 0;
   var invalid = false;
   for (final entry in content.entries) {
-    final key = entry.key;
-    if (key is! String ||
-        key.length > 512 ||
-        entry.value is! Map ||
-        containsRecognizedCredential(key)) {
+    final media = _parseMediaType(entry.key);
+    if (media == null || entry.value is! Map) {
       invalid = true;
       continue;
     }
-    final separator = key.indexOf(';');
-    final essence = (separator < 0 ? key : key.substring(0, separator))
-        .trim()
-        .toLowerCase();
-    if (!_mediaType.hasMatch(essence) || separator == key.length - 1) {
-      invalid = true;
-      continue;
-    }
-    types.add(essence);
-    if (separator >= 0) parameterized++;
+    types.add(media.type);
+    if (media.parameterized) parameterized++;
   }
   return _mediaSummary(
     invalid ? 'partial' : 'observed',
@@ -92,6 +81,20 @@ Map<String, Object?> _mediaEvidence(
     parameterized: parameterized,
     diagnostics: [if (invalid) 'invalid_media_type_entry'],
   );
+}
+
+({String type, bool parameterized})? _parseMediaType(Object? key) {
+  if (key is! String || key.length > 512 || containsRecognizedCredential(key)) {
+    return null;
+  }
+  final separator = key.indexOf(';');
+  final essence = (separator < 0 ? key : key.substring(0, separator))
+      .trim()
+      .toLowerCase();
+  if (!_mediaType.hasMatch(essence) || separator == key.length - 1) {
+    return null;
+  }
+  return (type: essence, parameterized: separator >= 0);
 }
 
 Map<String, dynamic>? _mediaOwner(
