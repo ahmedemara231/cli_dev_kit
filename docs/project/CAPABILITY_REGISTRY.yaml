@@ -1570,6 +1570,12 @@ capabilities:
       runtime schema compatibility.
     specification_section: 28
     status: verified
+  - id: C16.26
+    requirement: Report bounded declared OpenAPI payload types and type-level nullability
+      in request, success and error media. Resolve supported local components, retain missing
+      and unsupported evidence and preserve the unverified schema status.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
@@ -1581,6 +1587,7 @@ capabilities:
   - packages/flutter_devkit/lib/src/json_example_inventory.dart
   - packages/flutter_devkit/lib/src/openapi_draft_validation.dart
   - packages/flutter_devkit/lib/src/openapi_media_types.dart
+  - packages/flutter_devkit/lib/src/openapi_payload_schemas.dart
   - packages/flutter_devkit/lib/src/openapi_security.dart
   - packages/flutter_devkit/lib/src/manual_api_inventory.dart
   - packages/flutter_devkit/lib/src/api_models.dart
@@ -1611,7 +1618,7 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004x
+    source_revision: T-004y
     evidence:
     - T-004e/Nested DTOs
     - T-004f/Offline Swagger 2 operation inventory
@@ -1633,6 +1640,7 @@ capabilities:
     - T-004v/Versioned manual API declaration inspection
     - T-004w/Guarded manual API catalog import and offline replay
     - T-004x/Manual API declaration comparison
+    - T-004y/Declared OpenAPI payload schema types
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
@@ -1647,7 +1655,7 @@ capabilities:
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Report bounded OpenAPI payload schema declarations under T-004y.
+  next_action: Report bounded OpenAPI payload property, item and enum declarations under T-004z.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:

@@ -13,6 +13,7 @@ import 'snapshot_reader.dart';
 
 part 'manual_api_inventory.dart';
 part 'openapi_media_types.dart';
+part 'openapi_payload_schemas.dart';
 part 'openapi_security.dart';
 part 'swagger_operation_inventory.dart';
 
@@ -776,6 +777,11 @@ final class _FragmentResolver {
     Map<String, dynamic> value,
     String section,
   ) {
+    final resolved = componentValue(value, section);
+    return resolved is Map<String, dynamic> ? resolved : null;
+  }
+
+  Object? componentValue(Map<String, dynamic> value, String section) {
     var owner = value;
     final visited = <String>{};
     while (true) {
@@ -785,6 +791,10 @@ final class _FragmentResolver {
         return null;
       }
       if (!owner.containsKey(r'$ref')) return owner;
+      if (section == 'schemas' &&
+          owner.keys.any((key) => !_schemaReferenceFields.contains(key))) {
+        return null;
+      }
       final reference = owner[r'$ref'];
       if (reference is! String ||
           reference.length > 2048 ||
@@ -799,12 +809,13 @@ final class _FragmentResolver {
         return null;
       }
       final target = _target(reference);
-      if (target == null ||
-          !visited.add(target.pointer) ||
-          target.value is! Map<String, dynamic>) {
+      if (target == null || !visited.add(target.pointer)) {
         return null;
       }
-      owner = target.value as Map<String, dynamic>;
+      final next = target.value;
+      if (next is bool && section == 'schemas') return next;
+      if (next is! Map<String, dynamic>) return null;
+      owner = next;
     }
   }
 

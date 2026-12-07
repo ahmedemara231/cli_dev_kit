@@ -27,7 +27,11 @@ void main() {
     return jsonDecode(output.toString()) as Map;
   }
 
-  Future<Map> validate(String definition, int expected) async {
+  Future<Map> validate(
+    String definition,
+    int expected, {
+    String version = '3.1.0',
+  }) async {
     final file = File(p.join(root.path, path))..writeAsStringSync(definition);
     final before = file.readAsBytesSync();
     final result = await run(['api', 'validate', path], expected);
@@ -36,7 +40,7 @@ void main() {
     if (expected != 2) {
       expect(result['data']['source'], {
         'format': 'openapi',
-        'version': '3.1.0',
+        'version': version,
         'path': path,
         'sha256': sha256.convert(before).toString(),
       });
@@ -384,6 +388,219 @@ components:
       ]);
     },
   );
+
+  test('reports declared schema types for request and error media', () async {
+    final checked = await validate(r'''
+openapi: 3.1.0
+paths:
+  /items:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Input'}
+          application/octet-stream:
+            example: withheld_sample
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Any'}
+        '204': {description: Empty}
+        '409': {$ref: '#/components/responses/Conflict'}
+components:
+  responses:
+    Conflict:
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+  schemas:
+    Input:
+      type: [object, 'null']
+      example: withheld_sample
+    Any: true
+    Problem:
+      type: object
+      properties:
+        withheld_property: {type: string}
+''', 0);
+    final data = checked['data'];
+    expect(data['schema_validation'], 'unverified');
+    final schemas = data['operations'].single['payload_schema_evidence'];
+    expect(schemas['status'], 'observed');
+    expect(schemas['request']['entries'], [
+      {
+        'media_type': 'application/json',
+        'status': 'observed',
+        'types': ['null', 'object'],
+        'nullable_by_type': true,
+        'diagnostics': [],
+      },
+      {
+        'media_type': 'application/octet-stream',
+        'status': 'not_declared',
+        'types': [],
+        'nullable_by_type': null,
+        'diagnostics': [],
+      },
+    ]);
+    expect(schemas['responses']['201']['entries'].single['diagnostics'], [
+      'boolean_schema',
+    ]);
+    expect(schemas['responses']['204']['status'], 'none');
+    expect(schemas['responses']['409']['entries'].single, {
+      'media_type': 'application/problem+json',
+      'status': 'observed',
+      'types': ['object'],
+      'nullable_by_type': false,
+      'diagnostics': [],
+    });
+    expect(jsonEncode(checked), isNot(contains('withheld_')));
+
+    await run(['init'], 0);
+    await run(['api', 'import', path, '--name', 'payload'], 0);
+    File(p.join(root.path, path)).renameSync(p.join(root.path, 'moved.yaml'));
+    final stored = await run(['api', 'validate', 'payload', '--stored'], 0);
+    expect(
+      stored['data']['operations'].single['payload_schema_evidence'],
+      schemas,
+    );
+  });
+
+  test(
+    'distinguishes OpenAPI 3.0 nullable and unresolved schema shapes',
+    () async {
+      final result = await validate(
+        r'''
+openapi: 3.0.3
+paths:
+  /items:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: {type: string, nullable: true}
+          text/plain:
+            schema: {nullable: true}
+      responses:
+        '400':
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Loop'}
+            application/xml:
+              schema: {oneOf: [{type: string}, {type: integer}]}
+            text/plain:
+              schema: {type: [string, 'null']}
+components:
+  schemas:
+    Loop: {$ref: '#/components/schemas/Loop'}
+''',
+        4,
+        version: '3.0.3',
+      );
+      final schemas =
+          result['data']['operations'].single['payload_schema_evidence'];
+      final request = schemas['request']['entries'] as List;
+      expect(request.first['nullable_by_type'], true);
+      expect(request.last['nullable_by_type'], isNull);
+      expect(request.last['diagnostics'], ['schema_type_missing']);
+      expect(
+        (schemas['responses']['400']['entries'] as List).map(
+          (entry) => entry['diagnostics'],
+        ),
+        [
+          ['unresolved_schema_reference'],
+          ['composed_schema_type'],
+          ['invalid_type_declaration'],
+        ],
+      );
+    },
+  );
+
+  test('bounds schema evidence across a whole document', () async {
+    final result = await validate(
+      jsonEncode({
+        'openapi': '3.1.0',
+        'paths': {
+          for (var route = 0; route < 17; route++)
+            '/items/$route': {
+              'get': {
+                'responses': {
+                  '200': {
+                    'content': {
+                      for (var media = 0; media < 64; media++)
+                        'application/x-fixture-$media': {
+                          'schema': {'type': 'string'},
+                        },
+                    },
+                  },
+                },
+              },
+            },
+        },
+      }),
+      4,
+    );
+    final operations = result['data']['operations'] as List;
+    final observed = [
+      for (final operation in operations)
+        operation['payload_schema_evidence']['responses']['200'] as Map,
+    ];
+    expect(
+      observed.fold<int>(
+        0,
+        (count, row) => count + (row['entries'] as List).length,
+      ),
+      1024,
+    );
+    expect(observed.last['diagnostics'], ['schema_observation_limit']);
+    expect(
+      operations.last['media_type_evidence']['responses']['200']['types'],
+      hasLength(64),
+    );
+  });
+
+  test('leaves custom schema dialects and reference constraints unresolved', () async {
+    const definition = r'''
+openapi: 3.1.0
+paths:
+  /items:
+    get:
+      responses:
+        default:
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Value', type: string}
+            application/problem+json:
+              schema: {$ref: 'https://example.invalid/withheld_reference'}
+components:
+  schemas:
+    Value: {type: [number, 'null']}
+''';
+    for (final custom in [false, true]) {
+      final checked = await validate(
+        custom
+            ? 'jsonSchemaDialect: https://example.invalid/withheld_dialect\n$definition'
+            : definition,
+        4,
+      );
+      final schemas =
+          checked['data']['operations'].single['payload_schema_evidence'];
+      final entries = schemas['responses']['default']['entries'] as List;
+      final reason = custom
+          ? 'unsupported_schema_dialect'
+          : 'unresolved_schema_reference';
+      expect(entries.map((entry) => entry['diagnostics']), [
+        [reason],
+        [reason],
+      ]);
+      expect(
+        entries.map((entry) => entry['nullable_by_type']),
+        everyElement(isNull),
+      );
+      expect(jsonEncode(checked), isNot(contains('withheld_')));
+    }
+  });
 
   test('reports OpenAPI security alternatives and operation overrides without authorization data', () async {
     final result = await validate(r'''
