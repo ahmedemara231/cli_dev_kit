@@ -44,6 +44,7 @@
 - T-004k adds guarded Postman v2.1 inventory import and offline catalog replay.
 - T-004l inspects bounded JSON example structure with explicit example authority and redacted sample values.
 - T-004m stores and replays bounded JSON example observations with exact provenance and unverified schema status.
+- T-004n validates scoped OpenAPI draft operation and parameter declarations before import.
 - T-007b added optional AI capability report and preflight contracts, plus read-only CLI inventory output.
 - T-008e added target constraint checks and verified actual Flutter dependency and platform limitations in an isolated starter checkout.
 - T-008f surfaced reviewed Android Gradle and AGP version policy in read-only Flutter 3.50.1 plans.

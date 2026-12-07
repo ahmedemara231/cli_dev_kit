@@ -38,6 +38,7 @@ import 'localization.dart';
 import 'maintenance.dart';
 import 'mcp.dart';
 import 'mock_data.dart';
+import 'openapi_draft_validation.dart';
 import 'package_guidance_directory.dart';
 import 'postman_request_inventory.dart';
 import 'profile_bundle.dart';
@@ -199,6 +200,7 @@ Commands
   api import FILE [--name NAME] [--example]  Import a local API inventory or explicit JSON example
   api inspect FILE [--example]              Inspect a local API inventory or explicit JSON example
   api inspect CONTRACT --stored             Inspect a stored JSON example inventory
+  api validate FILE                         Check an OpenAPI draft's operation and parameter declarations
   api list | operations CONTRACT            List imported contracts or operations
   api diff OLD NEW                          Compare stored contract operations
   api model CONTRACT COMPONENT NAME         Generate a typed Dart JSON model
@@ -3935,9 +3937,23 @@ final class DevKitCli {
     bool dryRun,
   ) async {
     const syntax =
-        'api import FILE | inspect FILE | operations CONTRACT | model CONTRACT COMPONENT NAME | generate KIND NAME';
+        'api import FILE | inspect FILE | validate FILE | operations CONTRACT | model CONTRACT COMPONENT NAME | generate KIND NAME';
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
     final rest = arguments.skip(1).toList();
+    if (arguments.first == 'validate') {
+      _requireCount(rest, 1, 'api validate FILE');
+      final path = rest.single;
+      final (:input, :sha256) = _readApiSource(project, path);
+      final data = OpenApiDraftValidation.inspect(input, path, sha256);
+      return data['status'] == 'partial'
+          ? _Result.error(
+              4,
+              'partial',
+              'Some OpenAPI operation declarations need review.',
+              data,
+            )
+          : _Result.ok(data);
+    }
     if (arguments.first == 'inspect') {
       final local =
           (ArgParser()

@@ -124,6 +124,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C16.12 | §§28, 62, 88 | Protected Postman v2.1 import stores exact capture provenance and bounded request evidence. Tests verify create-only behavior, offline replay without the source and refusal of unsafe stored projections. |
 | C16.13 | §§28, 62 | Bounded JSON example inspection verifies exact source provenance, observed field and null counts, explicit schema uncertainty, duplicate refusal and withheld sample values. |
 | C16.14 | §§28, 62, 88 | Protected create-only JSON example import stores structure and source SHA-256 without the sample values. Offline replay validates counts and keeps example authority independent of declared contracts. |
+| C16.15 | §28 | Explicit OpenAPI draft preflight verifies exact source bytes, operation identities, effective parameters and path binding. Missing, unmatched and unresolved declarations stay explicit without writes. |
 | C23.5 | §42 | `ai_capabilities.dart` and `ai_capabilities_test.dart` verify strict versioned reports and execution-kind boundaries. |
 | E22.3 | §50 | `ai_capabilities.dart`, `cli.dart`, and the T-007b report and foundation tests verify readiness, offline policy and read-only inventory output. |
 | C37.3 | §67 | `maintenance.dart` and `maintenance_test.dart` verify target ranges and provenance. The T-008e report records the actual Flutter target from a detached checkout. |

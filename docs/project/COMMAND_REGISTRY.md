@@ -33,6 +33,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C16.12 | `api import FILE`, `api list`, `api operations CONTRACT` | Imports a minimized Postman v2.1 request inventory and replays it offline with exact original source provenance. Incomplete declarations retain their diagnostics. |
 | C16.13 | `api inspect FILE --example` | Reports exact source SHA-256 and observed JSON types and field presence. Empty arrays retain unknown item evidence. Schema compatibility stays unverified. |
 | C16.14 | `api import FILE --example`, `api inspect CONTRACT --stored` | Stores bounded example structure and exact source provenance. Offline replay keeps example authority and unverified schema compatibility. |
+| C16.15 | `api validate FILE` | Checks operation and parameter declarations in an explicit local OpenAPI 3 draft before import. Reports exact source provenance and path binding gaps. Schema validation stays unverified. |
 | C22, C27, C32, C36, C37, C50 | `l10n audit`, `mcp serve`, `security secrets`, `changes`, `upgrade flutter`, `workflow validate`, `workflow run` | scoped package tests |
 | C02 | `profile validate [ID VERSION]` | `test/profiles_test.dart`, `test/cli_workflow_test.dart` |
 | C03, C04 | `skill inspect NAME`, `skill validate [NAME]`, `rule inspect ID` | `test/guidance_test.dart`, `test/cli_workflow_test.dart` |
