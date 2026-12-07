@@ -50,6 +50,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C16.29 | `api diff OLD NEW` | Reports declared OpenAPI payload root type, type-level nullability and media changes on matching changed operations. Preserves ambiguous and incomplete evidence with unverified schema compatibility. |
 | C16.30 | `api diff OLD NEW` | Reports both exact stored catalog paths and SHA-256 digests. Preserves separately captured original source provenance for Swagger, Postman and manual declaration records. |
 | C16.31 | `api diff OLD NEW` | Reports declared nested OpenAPI property additions, removals and requiredness changes on matched media. Preserves coordinates for array item properties and incomplete declarations. |
+| C16.32 | `api diff OLD NEW` | Highlights narrowed declared request types, broadened declared response types, new request property requirements and removed response property guarantees. Schema compatibility remains unverified. |
 | C22, C27, C32, C36, C37, C50 | `l10n audit`, `mcp serve`, `security secrets`, `changes`, `upgrade flutter`, `workflow validate`, `workflow run` | scoped package tests |
 | C02 | `profile validate [ID VERSION]` | `test/profiles_test.dart`, `test/cli_workflow_test.dart` |
 | C03, C04 | `skill inspect NAME`, `skill validate [NAME]`, `rule inspect ID` | `test/guidance_test.dart`, `test/cli_workflow_test.dart` |

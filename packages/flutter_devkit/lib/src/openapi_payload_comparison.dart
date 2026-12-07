@@ -90,6 +90,7 @@ Map<String, Object?>? _compareOpenApiPayloads(
       propertyGaps.isEmpty) {
     return null;
   }
+  final reviewFindings = _openApiPayloadReview(changes, propertyChanges);
   return {
     'comparison_scope': 'declared_payload_root_types',
     'schema_compatibility': 'unverified',
@@ -100,8 +101,71 @@ Map<String, Object?>? _compareOpenApiPayloads(
         'changes': propertyChanges,
         'unresolved': propertyGaps,
       },
+    if (reviewFindings.isNotEmpty) 'review_findings': reviewFindings,
   };
 }
+
+List<Map<String, Object?>> _openApiPayloadReview(
+  List<Map<String, Object?>> payloadChanges,
+  List<Map<String, Object?>> propertyChanges,
+) {
+  final findings = <Map<String, Object?>>[];
+  for (final change in payloadChanges) {
+    if (change['change'] != 'root_declaration_changed') continue;
+    final before = _openApiDeclaredTypes(change['before'] as Map);
+    final after = _openApiDeclaredTypes(change['after'] as Map);
+    final request = change['in'] == 'request';
+    final affected = request
+        ? before.difference(after)
+        : after.difference(before);
+    if (affected.isEmpty) continue;
+    findings.add({
+      ..._openApiReviewLocation(change),
+      'code': request
+          ? 'request_declared_types_removed'
+          : 'response_declared_types_added',
+      'types': affected.toList()..sort(),
+    });
+  }
+  for (final change in propertyChanges) {
+    final requirednessChanged =
+        change['change'] == 'property_requiredness_changed';
+    final request = change['in'] == 'request';
+    final requestRequirementAdded =
+        request &&
+        (requirednessChanged && change['after'] == true ||
+            change['change'] == 'property_added' &&
+                change['declared_required'] == true);
+    final responseGuaranteeRemoved =
+        !request &&
+        (requirednessChanged && change['before'] == true ||
+            change['change'] == 'property_removed' &&
+                change['declared_required'] == true);
+    if (!requestRequirementAdded && !responseGuaranteeRemoved) continue;
+    findings.add({
+      ..._openApiReviewLocation(change),
+      'path': change['path'],
+      'code': requestRequirementAdded
+          ? 'request_property_requirement_added'
+          : 'response_property_guarantee_removed',
+    });
+  }
+  return findings;
+}
+
+Set<String> _openApiDeclaredTypes(Map shape) {
+  final types = (shape['types'] as List<String>).toSet();
+  if (types.contains('number')) types.add('integer');
+  if (shape['nullable_by_type'] == true) types.add('null');
+  return types;
+}
+
+Map<String, Object?> _openApiReviewLocation(Map<String, Object?> change) => {
+  'in': change['in'],
+  if (change.containsKey('response_status'))
+    'response_status': change['response_status'],
+  'media_type': change['media_type'],
+};
 
 void _compareOpenApiProperties(
   Map<String, Object?> before,

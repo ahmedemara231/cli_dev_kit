@@ -406,7 +406,97 @@ void main() {
         'after': true,
       },
     ]);
+    expect(payload['review_findings'], [
+      {...requestField('label'), 'code': 'request_property_requirement_added'},
+      {...requestField('tag'), 'code': 'request_property_requirement_added'},
+    ]);
     expect(jsonEncode(diff), isNot(contains('withheld_')));
+  });
+
+  test('reports directional type and response guarantee review findings', () {
+    Map<String, Object?> media(Object type, {bool? nullable}) => {
+      'schema': {'type': type, if (nullable != null) 'nullable': nullable},
+    };
+    Map<String, Object?> content(Map<String, Object?> entries) => {
+      'content': entries,
+    };
+    Map<String, Object?> contract({required bool candidate}) => _openApi(
+      {
+        '/items': {
+          'post': _operation(
+            extras: {
+              'requestBody': content({
+                'application/json': media(
+                  candidate ? 'integer' : 'number',
+                  nullable: !candidate,
+                ),
+                'text/plain': media(candidate ? 'number' : 'integer'),
+              }),
+              'responses': {
+                '200': content({
+                  'application/json': media(candidate ? 'number' : 'integer'),
+                }),
+                '201': content({
+                  'application/json': media(candidate ? 'integer' : 'number'),
+                }),
+                '400': content({
+                  'application/problem+json': {
+                    'schema': {
+                      'type': 'object',
+                      'required': candidate ? [] : ['message', 'retired'],
+                      'properties': {
+                        'message': {'type': 'string'},
+                        if (!candidate) 'retired': {'type': 'boolean'},
+                      },
+                    },
+                  },
+                }),
+              },
+            },
+          ),
+        },
+      },
+      extras: {'openapi': '3.0.3'},
+    );
+    save('before', contract(candidate: false));
+    save('after', contract(candidate: true));
+    final diff = catalog.diff('before', 'after');
+    final operation = _operations(diff, 'changed').single;
+    final payload = operation['payload_declaration_changes'] as Map;
+    expect(payload['schema_compatibility'], 'unverified');
+    expect(payload['review_findings'], [
+      {
+        'in': 'request',
+        'media_type': 'application/json',
+        'code': 'request_declared_types_removed',
+        'types': ['null', 'number'],
+      },
+      {
+        'in': 'response',
+        'response_status': '200',
+        'media_type': 'application/json',
+        'code': 'response_declared_types_added',
+        'types': ['number'],
+      },
+      {
+        'in': 'response',
+        'response_status': '400',
+        'media_type': 'application/problem+json',
+        'path': [
+          {'property': 'message'},
+        ],
+        'code': 'response_property_guarantee_removed',
+      },
+      {
+        'in': 'response',
+        'response_status': '400',
+        'media_type': 'application/problem+json',
+        'path': [
+          {'property': 'retired'},
+        ],
+        'code': 'response_property_guarantee_removed',
+      },
+    ]);
   });
 
   test('compares bounded payload declarations by operation and media', () {
