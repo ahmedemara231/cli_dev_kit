@@ -1510,6 +1510,12 @@ capabilities:
       unresolved declarations and unverified schema compatibility.
     specification_section: 28
     status: verified
+  - id: C16.16
+    requirement: Report bounded reachable references in OpenAPI draft request and response
+      declarations. Count observed local targets and unresolved or limited evidence while
+      withholding reference text and excluding literal examples.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
@@ -1546,7 +1552,7 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004n
+    source_revision: T-004o
     evidence:
     - T-004e/Nested DTOs
     - T-004f/Offline Swagger 2 operation inventory
@@ -1558,6 +1564,7 @@ capabilities:
     - T-004l/Structural JSON example inspection
     - T-004m/JSON example catalog and replay
     - T-004n/OpenAPI draft operation and parameter preflight
+    - T-004o/Bounded OpenAPI draft reference evidence
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
@@ -1572,7 +1579,7 @@ capabilities:
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Add bounded OpenAPI draft reference evidence under T-004o.
+  next_action: Verify exact stored contract validation under T-004p.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:

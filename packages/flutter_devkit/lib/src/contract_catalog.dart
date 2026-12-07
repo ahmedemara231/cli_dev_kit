@@ -293,6 +293,55 @@ List<Map<String, Object?>> describeContractParameters(
   ];
 }
 
+/// Reports reference identities observed in draft request and response declarations.
+List<Map<String, Object?>> describeDraftReferences(
+  Map<String, dynamic> document,
+  List<Map<String, Object?>> summaries,
+) {
+  final paths = document['paths'] as Map<String, dynamic>;
+  final resolver = _FragmentResolver(document);
+  var remaining = 20000;
+  final results = <Map<String, Object?>>[];
+  for (final summary in summaries) {
+    if (remaining == 0) {
+      results.add({
+        'status': 'partial',
+        'local_targets': 0,
+        'unresolved_references': 0,
+        'limit_reached': true,
+      });
+      continue;
+    }
+    final (path, operation) = resolver.operationObjects(paths, summary);
+    final declared = resolver.parameters(operation['parameters']);
+    final inherited = resolver.inheritedParameters(
+      resolver.parameters(path['parameters']),
+      declared,
+    );
+    final evidence = resolver.collect(
+      {
+        'parameters': [
+          for (final entry in [...inherited, ...declared]) entry.raw,
+        ],
+        'requestBody': operation['requestBody'],
+        'responses': operation['responses'],
+      },
+      nodeLimit: remaining < 2048 ? remaining : 2048,
+      draft: true,
+    );
+    remaining -= evidence.visited;
+    results.add({
+      'status': evidence.limitReached || evidence.unresolved != 0
+          ? 'partial'
+          : 'observed',
+      'local_targets': evidence.targets.length,
+      'unresolved_references': evidence.unresolved,
+      'limit_reached': evidence.limitReached,
+    });
+  }
+  return results;
+}
+
 typedef _OperationKey = ({String method, String path});
 typedef _ParameterKey = ({String name, String location});
 
@@ -598,40 +647,76 @@ final class _FragmentResolver {
     };
   }
 
-  ({Map<String, Object?> targets, int unresolved}) collect(
-    Map<String, Object?> values,
-  ) {
-    final pending = <({Object? value, bool unknownScope})>[
-      (value: values, unknownScope: false),
-    ];
+  ({
+    Map<String, Object?> targets,
+    int unresolved,
+    int visited,
+    bool limitReached,
+  })
+  collect(Map<String, Object?> values, {int? nodeLimit, bool draft = false}) {
+    final pending = <({Object? value, bool unknownScope, bool namedEntries})>[];
     final targets = <String, Object?>{};
     final accessed = <({String keyword, String value, bool unknownScope})>{};
     var unresolved = 0;
+    var visited = 0;
+    var limitReached = false;
+    bool enqueue(Object? value, bool scope, {bool namedEntries = false}) {
+      if (nodeLimit != null && visited + pending.length >= nodeLimit) {
+        limitReached = true;
+        return false;
+      }
+      pending.add((
+        value: value,
+        unknownScope: scope,
+        namedEntries: namedEntries,
+      ));
+      return true;
+    }
+
+    enqueue(values, false);
     while (pending.isNotEmpty) {
       final item = pending.removeLast();
+      visited++;
       final current = item.value;
       if (current is List) {
-        pending.addAll(
-          current.map(
-            (value) => (value: value, unknownScope: item.unknownScope),
-          ),
-        );
+        for (final value in current) {
+          if (!enqueue(value, item.unknownScope)) break;
+        }
       }
       if (current is! Map<String, dynamic>) continue;
-      final unknownScope = item.unknownScope || current[r'$id'] is String;
-      pending.addAll(
-        current.values.map(
-          (value) => (value: value, unknownScope: unknownScope),
-        ),
-      );
+      final unknownScope =
+          item.unknownScope ||
+          (!item.namedEntries && current[r'$id'] is String);
+      for (final entry in current.entries) {
+        if (draft &&
+            !item.namedEntries &&
+            (_draftLiteralFields.contains(entry.key) ||
+                entry.key.startsWith('x-'))) {
+          continue;
+        }
+        if (!enqueue(
+          entry.value,
+          unknownScope,
+          namedEntries:
+              draft &&
+              !item.namedEntries &&
+              _draftNamedMaps.contains(entry.key),
+        )) {
+          break;
+        }
+      }
+      if (item.namedEntries) continue;
       for (final keyword in const [r'$ref', r'$dynamicRef', r'$recursiveRef']) {
         final reference = current[keyword];
-        if (reference is! String ||
-            !accessed.add((
-              keyword: keyword,
-              value: reference,
-              unknownScope: unknownScope,
-            ))) {
+        if (reference is! String || (draft && reference.length > 4096)) {
+          if (draft && current.containsKey(keyword)) unresolved++;
+          continue;
+        }
+        if (!accessed.add((
+          keyword: keyword,
+          value: reference,
+          unknownScope: unknownScope,
+        ))) {
           continue;
         }
         final target = keyword == r'$ref' && !unknownScope
@@ -641,11 +726,16 @@ final class _FragmentResolver {
           unresolved++;
         } else if (!targets.containsKey(target.pointer)) {
           targets[target.pointer] = target.value;
-          pending.add((value: target.value, unknownScope: false));
+          enqueue(target.value, false);
         }
       }
     }
-    return (targets: targets, unresolved: unresolved);
+    return (
+      targets: targets,
+      unresolved: unresolved,
+      visited: visited,
+      limitReached: limitReached,
+    );
   }
 
   ({String pointer, Object? value})? _target(String reference) {
@@ -670,3 +760,24 @@ final class _FragmentResolver {
     return (pointer: '/$pointer', value: target);
   }
 }
+
+const _draftLiteralFields = {
+  'const',
+  'default',
+  'description',
+  'enum',
+  'example',
+  'examples',
+  'externalDocs',
+  'summary',
+};
+const _draftNamedMaps = {
+  'content',
+  'dependentSchemas',
+  'definitions',
+  r'$defs',
+  'headers',
+  'patternProperties',
+  'properties',
+  'responses',
+};

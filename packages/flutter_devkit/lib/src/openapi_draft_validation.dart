@@ -42,8 +42,9 @@ abstract final class OpenApiDraftValidation {
       );
     }
     final operations = describeContractParameters(document, summaries);
+    final references = describeDraftReferences(document, summaries);
     var partial = false;
-    for (final operation in operations) {
+    for (final (index, operation) in operations.indexed) {
       final route = operation['path'] as String;
       final id = operation['id'] as String?;
       if (!_safeLabel(route, 2048) ||
@@ -63,11 +64,16 @@ abstract final class OpenApiDraftValidation {
         hasParameterGaps: hasParameterGaps,
       );
       operation['path_diagnostics'] = diagnostics;
-      partial |= diagnostics.isNotEmpty || hasParameterGaps;
+      final referenceEvidence = references[index];
+      operation['reference_evidence'] = referenceEvidence;
+      partial |=
+          diagnostics.isNotEmpty ||
+          hasParameterGaps ||
+          referenceEvidence['status'] == 'partial';
     }
     return {
       'status': partial ? 'partial' : 'checked',
-      'validation_scope': 'operation_inventory_and_parameters',
+      'validation_scope': 'operation_inventory_parameters_and_references',
       'schema_validation': 'unverified',
       'source': {
         'format': 'openapi',

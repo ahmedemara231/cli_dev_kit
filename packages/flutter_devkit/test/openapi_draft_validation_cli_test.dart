@@ -72,7 +72,10 @@ components:
       final data = result['data'] as Map;
       expect(data['status'], 'checked');
       expect(data['schema_validation'], 'unverified');
-      expect(data['validation_scope'], 'operation_inventory_and_parameters');
+      expect(
+        data['validation_scope'],
+        'operation_inventory_parameters_and_references',
+      );
       final operation = (data['operations'] as List).single as Map;
       expect(operation['id'], 'readItem');
       expect(operation['parameters'], [
@@ -144,4 +147,77 @@ paths:
       }
     },
   );
+
+  test(
+    'checks local references without treating literal examples as references',
+    () async {
+      final result = await validate(r'''
+openapi: 3.1.0
+paths:
+  /items:
+    post:
+      requestBody: {$ref: '#/components/requestBodies/Payload'}
+      responses:
+        default: {$ref: '#/components/responses/Fallback'}
+components:
+  requestBodies:
+    Payload:
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Request'}
+          example: {$ref: 'https://example.invalid/literal_unpublished'}
+  responses:
+    Fallback:
+      description: Fallback
+      content:
+        application/json:
+          schema: {$dynamicRef: '#unpublished_dynamic'}
+  schemas:
+    Request:
+      type: object
+      properties:
+        example: {$ref: '#/components/schemas/Related'}
+      example: {$ref: 'https://example.invalid/literal_unpublished'}
+    Related: {$ref: '#/components/schemas/Request'}
+''', 4);
+      final operation = (result['data']['operations'] as List).single;
+      expect(operation['reference_evidence'], {
+        'status': 'partial',
+        'local_targets': 4,
+        'unresolved_references': 1,
+        'limit_reached': false,
+      });
+      expect(jsonEncode(result), isNot(contains('unpublished')));
+    },
+  );
+
+  test('reports an explicit reference observation limit', () async {
+    final result = await validate(
+      jsonEncode({
+        'openapi': '3.1.0',
+        'paths': {
+          '/items': {
+            'get': {
+              'responses': {
+                '200': {
+                  'description': 'Recorded',
+                  'content': {
+                    'application/json': {
+                      'schema': {
+                        'allOf': List.filled(2200, {'type': 'object'}),
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+      4,
+    );
+    final operation = (result['data']['operations'] as List).single;
+    expect(operation['reference_evidence']['limit_reached'], isTrue);
+    expect(result['data']['schema_validation'], 'unverified');
+  });
 }
