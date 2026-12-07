@@ -11,6 +11,7 @@ import 'project.dart';
 import 'security.dart';
 import 'snapshot_reader.dart';
 
+part 'openapi_media_types.dart';
 part 'swagger_operation_inventory.dart';
 
 /// Inspects and compares project-owned OpenAPI documents without network access.

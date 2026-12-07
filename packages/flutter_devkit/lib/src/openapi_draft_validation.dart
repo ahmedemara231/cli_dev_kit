@@ -43,6 +43,7 @@ abstract final class OpenApiDraftValidation {
     }
     final operations = describeContractParameters(document, summaries);
     final references = describeDraftReferences(document, summaries);
+    final mediaTypes = describeOpenApiMediaTypes(document, summaries);
     var partial = false;
     for (final (index, operation) in operations.indexed) {
       final route = operation['path'] as String;
@@ -65,15 +66,18 @@ abstract final class OpenApiDraftValidation {
       );
       operation['path_diagnostics'] = diagnostics;
       final referenceEvidence = references[index];
+      final mediaEvidence = mediaTypes[index];
       operation['reference_evidence'] = referenceEvidence;
+      operation['media_type_evidence'] = mediaEvidence;
       partial |=
           diagnostics.isNotEmpty ||
           hasParameterGaps ||
-          referenceEvidence['status'] == 'partial';
+          referenceEvidence['status'] == 'partial' ||
+          mediaEvidence['status'] == 'partial';
     }
     return {
       'status': partial ? 'partial' : 'checked',
-      'validation_scope': 'operation_inventory_parameters_and_references',
+      'validation_scope': 'operation_declarations',
       'schema_validation': 'unverified',
       'source': {
         'format': 'openapi',

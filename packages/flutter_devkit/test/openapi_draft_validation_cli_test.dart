@@ -71,10 +71,7 @@ components:
       final data = result['data'] as Map;
       expect(data['status'], 'checked');
       expect(data['schema_validation'], 'unverified');
-      expect(
-        data['validation_scope'],
-        'operation_inventory_parameters_and_references',
-      );
+      expect(data['validation_scope'], 'operation_declarations');
       final operation = (data['operations'] as List).single as Map;
       expect(operation['id'], 'readItem');
       expect(operation['parameters'], [
@@ -297,4 +294,94 @@ components:
     await run(['api', 'import', path, '--example', '--name', 'sample'], 0);
     await run(['api', 'validate', 'sample', '--stored'], 2);
   });
+
+  test(
+    'reports local request and response media types without payload details',
+    () async {
+      final response = await validate(r'''
+openapi: 3.1.0
+paths:
+  /uploads:
+    post:
+      requestBody: {$ref: '#/components/requestBodies/Upload'}
+      responses:
+        '201': {$ref: '#/components/responses/Created'}
+        '204': {description: No content}
+        '404': {$ref: 'https://example.invalid/withheld_target'}
+components:
+  requestBodies:
+    Upload:
+      content:
+        'Multipart/Form-Data; boundary=withheld_boundary':
+          schema: {type: object}
+        application/json:
+          example: withheld_example
+  responses:
+    Created:
+      description: Created
+      content:
+        application/problem+json:
+          schema: {type: object}
+        'text/*':
+          example: withheld_example
+''', 4);
+      final operation = (response['data']['operations'] as List).single as Map;
+      final evidence = operation['media_type_evidence'] as Map;
+      expect(evidence['status'], 'partial');
+      expect(evidence['request'], {
+        'status': 'observed',
+        'types': ['application/json', 'multipart/form-data'],
+        'parameterized_entries': 1,
+        'diagnostics': [],
+      });
+      expect(evidence['responses']['201']['types'], [
+        'application/problem+json',
+        'text/*',
+      ]);
+      expect(evidence['responses']['204']['status'], 'none');
+      expect(evidence['responses']['404'], {
+        'status': 'partial',
+        'types': [],
+        'parameterized_entries': 0,
+        'diagnostics': ['unresolved_content_reference'],
+      });
+      expect(jsonEncode(response), isNot(contains('withheld_')));
+    },
+  );
+
+  test(
+    'flags malformed media types and caps individual content maps',
+    () async {
+      final result = await validate(
+        jsonEncode({
+          'openapi': '3.1.0',
+          'paths': {
+            '/items': {
+              'post': {
+                'requestBody': {
+                  'content': {'invalid type': {}, 'application/json': {}},
+                },
+                'responses': {
+                  '200': {
+                    'description': 'Example',
+                    'content': {
+                      for (var i = 0; i < 65; i++) 'application/example$i': {},
+                    },
+                  },
+                },
+              },
+            },
+          },
+        }),
+        4,
+      );
+      final operation = (result['data']['operations'] as List).single;
+      final media = operation['media_type_evidence'];
+      expect(media['request']['types'], ['application/json']);
+      expect(media['request']['diagnostics'], ['invalid_media_type_entry']);
+      expect(media['responses']['200']['diagnostics'], [
+        'content_limit_exceeded',
+      ]);
+    },
+  );
 }
