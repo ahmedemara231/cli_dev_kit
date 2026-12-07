@@ -81,6 +81,11 @@ paths:
         ],
         'parameter_diagnostics': [],
         'requestBody': false,
+        'security_evidence': {
+          'source': 'undeclared',
+          'status': 'undeclared',
+          'enforcement': 'unverified',
+        },
         'media_type_evidence': {
           for (final field in ['consumes', 'produces'])
             field: {
@@ -512,7 +517,7 @@ paths:
     final current = jsonDecode(
       File(p.join(directory, 'new_record.json')).readAsStringSync(),
     ) as Map;
-    expect(current['schema_version'], 2);
+    expect(current['schema_version'], 3);
     current['schema_version'] = 1;
     (current['document'] as Map).remove('produces');
     File(p.join(directory, 'legacy.json'))
@@ -528,4 +533,91 @@ paths:
     expect(compared['changed'], isEmpty);
     expect(compared['unchanged'], 1);
   });
+
+  test(
+    'replays bounded Swagger security overrides with minimized definitions',
+    () async {
+      await run(['init'], 0);
+      final file = write(r'''
+swagger: '2.0'
+security:
+  - Basic: []
+  - CatalogOAuth: [withheld_oauth_scope]
+securityDefinitions:
+  Basic: {type: basic}
+  CatalogOAuth:
+    type: oauth2
+    flow: application
+    tokenUrl: https://example.invalid/withheld_token_url
+    scopes: {withheld_oauth_scope: withheld_description}
+  Key:
+    type: apiKey
+    in: header
+    name: withheld_header_name
+paths:
+  /items:
+    get:
+      responses: {200: {description: OK}}
+    post:
+      security: []
+      responses: {201: {description: Created}}
+  /pending:
+    get:
+      security:
+        - Key: []
+        - Missing: []
+      responses: {200: {description: OK}}
+''');
+      final draft = (await inspect(source, 4))['data'] as Map;
+      final rows = (draft['operations'] as List).cast<Map>();
+      final inherited = rows[0]['security_evidence'] as Map;
+      expect(inherited['source'], 'document');
+      expect(inherited['enforcement'], 'unverified');
+      expect(inherited['alternatives'][0]['requirements'][0]['type'], 'basic');
+      expect(
+        inherited['alternatives'][1]['requirements'][0]['requirement_count'],
+        1,
+      );
+      expect(
+        rows[1]['security_evidence']['declares_anonymous_alternative'],
+        isTrue,
+      );
+      final pending = rows[2]['security_evidence'] as Map;
+      expect(pending['source'], 'operation');
+      expect(
+        pending['alternatives'][0]['requirements'][0]['location'],
+        'header',
+      );
+      expect(
+        pending['alternatives'][1]['requirements'][0]['status'],
+        'unresolved_scheme',
+      );
+      expect(jsonEncode(draft), isNot(contains('withheld_')));
+      await run(['api', 'import', source, '--name', 'secured'], 4);
+      final directory = p.join(root.path, '.devkit', 'contracts');
+      final fileRecord = File(p.join(directory, 'secured.json'));
+      expect(fileRecord.readAsStringSync(), isNot(contains('withheld_')));
+      file.deleteSync();
+      final replay =
+          (await run(['api', 'operations', 'secured'], 4))['data'] as Map;
+      expect(replay['operations'], draft['operations']);
+
+      final previous = jsonDecode(fileRecord.readAsStringSync()) as Map;
+      previous['schema_version'] = 2;
+      File(p.join(directory, 'version_two.json'))
+          .writeAsStringSync(jsonEncode(previous));
+      final legacy =
+          (await run(['api', 'operations', 'version_two'], 0))['data'] as Map;
+      expect(
+        legacy['operations'],
+        everyElement(isNot(contains('security_evidence'))),
+      );
+      final comparison =
+          (await run(['api', 'diff', 'version_two', 'secured'], 4))['data']
+              as Map;
+      expect(comparison['security_comparison'], 'unavailable');
+      expect(comparison, isNot(contains('media_type_comparison')));
+      expect(comparison['changed'], isEmpty);
+    },
+  );
 }

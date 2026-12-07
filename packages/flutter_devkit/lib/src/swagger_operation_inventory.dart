@@ -25,12 +25,21 @@ abstract final class SwaggerOperationInventory {
     String digest,
   ) {
     final source = _source(path, digest);
-    final document = _normalize(input, _SwaggerMediaSource.draft);
+    final document = _normalize(
+      input,
+      _SwaggerMediaSource.draft,
+      includeSecurity: true,
+    );
     return (
-      report: _report(document, source, includeMedia: true),
+      report: _report(
+        document,
+        source,
+        includeMedia: true,
+        includeSecurity: true,
+      ),
       record: {
         'devkit_kind': storageKind,
-        'schema_version': 2,
+        'schema_version': 3,
         'source': source,
         'document': document,
       },
@@ -40,7 +49,9 @@ abstract final class SwaggerOperationInventory {
   static Map<String, Object?> replay(Map<String, dynamic> record) {
     final version = record['schema_version'];
     final source = record['source'];
-    if ((version != 1 && version != 2) ||
+    if (version is! int ||
+        version < 1 ||
+        version > 3 ||
         source is! Map ||
         source['format'] != 'swagger' ||
         source['version'] != '2.0') {
@@ -53,9 +64,11 @@ abstract final class SwaggerOperationInventory {
       _normalize(
         record['document'],
         version == 1 ? _SwaggerMediaSource.legacy : _SwaggerMediaSource.stored,
+        includeSecurity: version >= 3,
       ),
       provenance,
-      includeMedia: version == 2,
+      includeMedia: version >= 2,
+      includeSecurity: version >= 3,
     );
   }
 
@@ -79,10 +92,15 @@ abstract final class SwaggerOperationInventory {
     Map<String, dynamic> document,
     Map<String, Object?> source, {
     required bool includeMedia,
+    required bool includeSecurity,
   }) {
     final summaries = <Map<String, Object?>>[];
     final ids = <String>{};
     final paths = document['paths'] as Map<String, dynamic>;
+    final securityResolver = includeSecurity
+        ? _FragmentResolver(document)
+        : null;
+    final reserveSecurity = _securityObservationBudget();
     for (final route in paths.keys.toList()..sort()) {
       final item = paths[route] as Map<String, dynamic>;
       for (final method in _methods) {
@@ -144,6 +162,14 @@ abstract final class SwaggerOperationInventory {
           'response_diagnostics': diagnostics,
           if (includeMedia)
             'media_type_evidence': _effectiveMedia(document, operation),
+          if (securityResolver != null)
+            'security_evidence': _operationSecurity(
+              securityResolver,
+              operation,
+              document['securityDefinitions'],
+              reserveSecurity,
+              swagger2: true,
+            ),
         });
       }
     }
@@ -177,7 +203,7 @@ abstract final class SwaggerOperationInventory {
       partial |=
           diagnostics.isNotEmpty ||
           (operation['response_diagnostics'] as List).isNotEmpty ||
-          swaggerMediaNeedsReview(operation);
+          swaggerDeclarationNeedsReview(operation);
     }
     return {
       'status': partial ? 'partial' : 'observed',
@@ -188,8 +214,9 @@ abstract final class SwaggerOperationInventory {
 
   static Map<String, dynamic> _normalize(
     Object? raw,
-    _SwaggerMediaSource mediaSource,
-  ) {
+    _SwaggerMediaSource mediaSource, {
+    required bool includeSecurity,
+  }) {
     if (raw is! Map || raw['swagger'] != '2.0' || raw.containsKey('openapi')) {
       throw const FormatException('Expected a Swagger 2.0 document.');
     }
@@ -201,8 +228,10 @@ abstract final class SwaggerOperationInventory {
     }
     final parameters = raw['parameters'];
     final responses = raw['responses'];
+    final schemes = raw['securityDefinitions'];
     if ((parameters is Map && parameters.length > 1024) ||
-        (responses is Map && responses.length > 1024)) {
+        (responses is Map && responses.length > 1024) ||
+        (includeSecurity && schemes is Map && schemes.length > 1024)) {
       throw const FormatException(
         'Swagger allows up to 1,024 reusable entries per definition section.',
       );
@@ -244,13 +273,26 @@ abstract final class SwaggerOperationInventory {
           'parameters': _parameterArray(item['parameters']),
         for (final method in _methods)
           if (item.containsKey(method))
-            method: _operation(item[method], responseKeys, mediaSource),
+            method: _operation(
+              item[method],
+              responseKeys,
+              mediaSource,
+              includeSecurity: includeSecurity,
+            ),
       };
     }
     return normalizeProjectDocument({
       'swagger': '2.0',
       'paths': observed,
       ..._mediaDeclarations(raw, mediaSource),
+      if (includeSecurity && raw.containsKey('security'))
+        'security': _securityDeclaration(raw['security']),
+      if (includeSecurity && schemes is Map)
+        'securityDefinitions': {
+          for (final entry in schemes.entries)
+            if (_safeSchemeName(entry.key))
+              entry.key as String: _securityDefinition(entry.value),
+        },
       if (parameters is Map)
         'parameters': {
           for (final entry in parameters.entries)
@@ -268,8 +310,9 @@ abstract final class SwaggerOperationInventory {
   static Map<String, Object?> _operation(
     Object? value,
     Set<String> responseKeys,
-    _SwaggerMediaSource mediaSource,
-  ) {
+    _SwaggerMediaSource mediaSource, {
+    required bool includeSecurity,
+  }) {
     if (value is! Map || value.containsKey(r'$ref')) {
       throw const FormatException(
         'Swagger methods require explicit operation objects.',
@@ -305,6 +348,8 @@ abstract final class SwaggerOperationInventory {
         'parameters': _parameterArray(value['parameters']),
       'responses': observed,
       ..._mediaDeclarations(value, mediaSource),
+      if (includeSecurity && value.containsKey('security'))
+        'security': _securityDeclaration(value['security']),
     };
   }
 
@@ -426,6 +471,52 @@ abstract final class SwaggerOperationInventory {
           : {'source': 'undeclared', ..._mediaSummary('none')},
   };
 
+  static Object? _securityDeclaration(Object? value) {
+    if (value is! List || value.length > 16) return null;
+    return [
+      for (final alternative in value)
+        if (alternative is! Map || alternative.length > 16)
+          null
+        else
+          {
+            for (final (index, entry) in alternative.entries.indexed)
+              (_safeSchemeName(entry.key) ? entry.key as String : '!$index'):
+                  _securityRequirements(entry.value),
+          },
+    ];
+  }
+
+  static List<String>? _securityRequirements(Object? value) {
+    if (value is! List ||
+        value.length > 64 ||
+        value.any((item) => item is! String || item.length > 2048)) {
+      return null;
+    }
+    return List<String>.filled(value.length, '');
+  }
+
+  static Map<String, Object?>? _securityDefinition(Object? value) {
+    if (value is! Map || value.containsKey(r'$ref')) return null;
+    final name = value['name'];
+    final location = value['in'];
+    final flow = value['flow'];
+    return switch (value['type']) {
+      'basic' => {'type': 'basic'},
+      'apiKey' => {
+        'type': 'apiKey',
+        'in': const {'header', 'query'}.contains(location) ? location : null,
+        'name': name is String && name.length <= 128 && name.trim().isNotEmpty
+            ? 'declared'
+            : null,
+      },
+      'oauth2' => {
+        'type': 'oauth2',
+        'flow': _swaggerOAuthFlows.contains(flow) ? flow : null,
+      },
+      _ => {},
+    };
+  }
+
   static bool _resolvesResponse(Object? definitions, String reference) {
     if (definitions is! Map) return false;
     final visited = <String>{};
@@ -520,6 +611,10 @@ bool swaggerMediaNeedsReview(Map<String, Object?> operation) {
       evidence.values.any((item) => (item as Map)['status'] == 'partial');
 }
 
+bool swaggerDeclarationNeedsReview(Map<String, Object?> operation) =>
+    swaggerMediaNeedsReview(operation) ||
+    (operation['security_evidence'] as Map?)?['status'] == 'partial';
+
 Map<String, Object?> _compareSwaggerInventories(
   String before,
   String after,
@@ -528,10 +623,20 @@ Map<String, Object?> _compareSwaggerInventories(
 ) {
   final previous = SwaggerOperationInventory.replay(beforeDocument);
   final current = SwaggerOperationInventory.replay(afterDocument);
-  final sameMediaCoverage =
-      beforeDocument['schema_version'] == afterDocument['schema_version'];
-  final oldOperations = _swaggerOperations(previous, sameMediaCoverage);
-  final newOperations = _swaggerOperations(current, sameMediaCoverage);
+  final beforeVersion = beforeDocument['schema_version'] as int;
+  final afterVersion = afterDocument['schema_version'] as int;
+  final sameMediaCoverage = (beforeVersion >= 2) == (afterVersion >= 2);
+  final sameSecurityCoverage = (beforeVersion >= 3) == (afterVersion >= 3);
+  final oldOperations = _swaggerOperations(
+    previous,
+    sameMediaCoverage,
+    sameSecurityCoverage,
+  );
+  final newOperations = _swaggerOperations(
+    current,
+    sameMediaCoverage,
+    sameSecurityCoverage,
+  );
   final keys = {...oldOperations.keys, ...newOperations.keys}.toList()
     ..sort((a, b) {
       final path = a.path.compareTo(b.path);
@@ -573,6 +678,7 @@ Map<String, Object?> _compareSwaggerInventories(
     'after_source': current['source'],
     'comparison_scope': 'swagger_operation_inventory',
     if (!sameMediaCoverage) 'media_type_comparison': 'unavailable',
+    if (!sameSecurityCoverage) 'security_comparison': 'unavailable',
     'schema_compatibility': 'unverified',
     'added': added,
     'removed': removed,
@@ -589,6 +695,7 @@ Map<String, Object?> _compareSwaggerInventories(
 Map<_OperationKey, Map<String, Object?>> _swaggerOperations(
   Map<String, Object?> report,
   bool includeMedia,
+  bool includeSecurity,
 ) => {
   for (final operation in report['operations'] as List<Map<String, Object?>>)
     (
@@ -596,7 +703,8 @@ Map<_OperationKey, Map<String, Object?>> _swaggerOperations(
       path: operation['path'] as String,
     ): {
       for (final entry in operation.entries)
-        if (includeMedia || entry.key != 'media_type_evidence')
+        if ((includeMedia || entry.key != 'media_type_evidence') &&
+            (includeSecurity || entry.key != 'security_evidence'))
           entry.key: entry.value,
     },
 };
@@ -608,6 +716,8 @@ Map<String, Object?> _swaggerGaps(Map<String, Object?>? operation) => {
       field: diagnostics,
   if (operation != null && swaggerMediaNeedsReview(operation))
     'media_type_evidence': operation['media_type_evidence'],
+  if ((operation?['security_evidence'] as Map?)?['status'] == 'partial')
+    'security_evidence': operation!['security_evidence'],
 };
 
 Map<String, Object?> _compareSwaggerOperation(

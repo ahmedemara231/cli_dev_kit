@@ -1540,6 +1540,12 @@ capabilities:
       overrides and unresolved schemes without exposing credentials or asserting enforcement.
     specification_section: 28
     status: verified
+  - id: C16.21
+    requirement: Capture bounded effective Swagger 2 security requirements, scheme types
+      and declared anonymous overrides. Preserve partial schemes and legacy replay while
+      withholding authorization details and keeping runtime enforcement unverified.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
@@ -1579,7 +1585,7 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004s
+    source_revision: T-004t
     evidence:
     - T-004e/Nested DTOs
     - T-004f/Offline Swagger 2 operation inventory
@@ -1596,6 +1602,7 @@ capabilities:
     - T-004q/OpenAPI request and response media declarations
     - T-004r/Effective Swagger 2 media declarations
     - T-004s/Effective OpenAPI security declarations
+    - T-004t/Effective Swagger 2 security declarations
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
@@ -1610,7 +1617,7 @@ capabilities:
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Capture and replay bounded Swagger 2 security declarations under T-004t.
+  next_action: Compare captured Postman request observations under T-004u.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:

@@ -12,12 +12,7 @@ List<Map<String, Object?>> describeOpenApiSecurity(
   final paths = document['paths'] as Map<String, dynamic>;
   final components = document['components'];
   final schemes = components is Map ? components['securitySchemes'] : null;
-  var remaining = 8192;
-  bool reserve(int count) {
-    if (count > remaining) return false;
-    remaining -= count;
-    return true;
-  }
+  final reserve = _securityObservationBudget();
 
   return [
     for (final summary in summaries)
@@ -30,12 +25,22 @@ List<Map<String, Object?>> describeOpenApiSecurity(
   ];
 }
 
+bool Function(int) _securityObservationBudget() {
+  var remaining = 8192;
+  return (count) {
+    if (count > remaining) return false;
+    remaining -= count;
+    return true;
+  };
+}
+
 Map<String, Object?> _operationSecurity(
   _FragmentResolver resolver,
   Map<String, dynamic> operation,
   Object? schemes,
-  bool Function(int) reserve,
-) {
+  bool Function(int) reserve, {
+  bool swagger2 = false,
+}) {
   final inherited = resolver.document;
   final source = operation.containsKey('security')
       ? 'operation'
@@ -77,7 +82,13 @@ Map<String, Object?> _operationSecurity(
     anonymous |= alternative.isEmpty;
     final requirements = [
       for (final entry in alternative.entries)
-        _schemeEvidence(resolver, schemes, entry.key, entry.value),
+        _schemeEvidence(
+          resolver,
+          schemes,
+          entry.key,
+          entry.value,
+          swagger2: swagger2,
+        ),
     ];
     final complete = requirements.every((row) => row['status'] == 'observed');
     partial |= !complete;
@@ -99,11 +110,10 @@ Map<String, Object?> _schemeEvidence(
   _FragmentResolver resolver,
   Object? schemes,
   Object? name,
-  Object? requirements,
-) {
-  if (name is! String ||
-      !_securitySchemeName.hasMatch(name) ||
-      containsRecognizedCredential(name)) {
+  Object? requirements, {
+  required bool swagger2,
+}) {
+  if (!_safeSchemeName(name)) {
     return {'status': 'unsafe_scheme_name'};
   }
   if (requirements is! List ||
@@ -113,7 +123,9 @@ Map<String, Object?> _schemeEvidence(
   }
   final available = schemes is Map ? schemes[name] : null;
   final owner = available is Map<String, dynamic>
-      ? resolver.componentObject(available, 'securitySchemes')
+      ? swagger2
+            ? available
+            : resolver.componentObject(available, 'securitySchemes')
       : null;
   if (owner == null) {
     return {
@@ -125,13 +137,18 @@ Map<String, Object?> _schemeEvidence(
 
   final type = owner['type'];
   final details = switch (type) {
-    'apiKey' => _apiKeyMetadata(owner),
-    'http' => _httpMetadata(owner),
+    'apiKey' => _apiKeyMetadata(owner, swagger2: swagger2),
+    'http' when !swagger2 => _httpMetadata(owner),
+    'basic' when swagger2 => const <String, Object?>{},
     'mutualTLS'
-        when (resolver.document['openapi'] as String).startsWith('3.1.') =>
+        when !swagger2 &&
+            (resolver.document['openapi'] as String).startsWith('3.1.') =>
       const <String, Object?>{},
-    'oauth2' when owner['flows'] is Map => const <String, Object?>{},
-    'openIdConnect' when owner['openIdConnectUrl'] is String =>
+    'oauth2' when swagger2 && _swaggerOAuthFlows.contains(owner['flow']) =>
+      const <String, Object?>{},
+    'oauth2' when !swagger2 && owner['flows'] is Map =>
+      const <String, Object?>{},
+    'openIdConnect' when !swagger2 && owner['openIdConnectUrl'] is String =>
       const <String, Object?>{},
     _ => null,
   };
@@ -143,10 +160,28 @@ Map<String, Object?> _schemeEvidence(
   };
 }
 
-Map<String, Object?>? _apiKeyMetadata(Map<String, dynamic> owner) {
+const _swaggerOAuthFlows = {
+  'implicit',
+  'password',
+  'application',
+  'accessCode',
+};
+
+bool _safeSchemeName(Object? name) =>
+    name is String &&
+    _securitySchemeName.hasMatch(name) &&
+    !containsRecognizedCredential(name);
+
+Map<String, Object?>? _apiKeyMetadata(
+  Map<String, dynamic> owner, {
+  required bool swagger2,
+}) {
   final location = owner['in'];
   final name = owner['name'];
-  if (!const {'header', 'query', 'cookie'}.contains(location) ||
+  final locations = swagger2
+      ? const {'header', 'query'}
+      : const {'header', 'query', 'cookie'};
+  if (!locations.contains(location) ||
       name is! String ||
       name.length > 128 ||
       name.trim().isEmpty) {
