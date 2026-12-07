@@ -299,6 +299,116 @@ void main() {
     expect(stored('after').readAsBytesSync(), after);
   });
 
+  test('compares nested payload property declarations and requiredness', () {
+    const scalar = {'type': 'string', 'example': 'withheld_literal'};
+    Map<String, Object?> media(Map<String, Object?> schema) => {
+      'content': {
+        'application/json': {'schema': schema},
+      },
+    };
+    Map<String, Object?> contract({required bool candidate}) => _openApi(
+      {
+        '/items': {
+          'post': _operation(
+            extras: {
+              'requestBody': media({
+                'type': 'object',
+                'properties': {
+                  'items': {
+                    'type': 'array',
+                    'items': {r'$ref': '#/components/schemas/Item'},
+                  },
+                },
+              }),
+              'responses': {
+                '400': media({
+                  'type': 'object',
+                  'required': candidate ? ['message'] : ['message', 'message'],
+                  'properties': {
+                    'message': scalar,
+                    if (!candidate) 'withheld_name@example.invalid': scalar,
+                  },
+                }),
+              },
+            },
+          ),
+        },
+      },
+      extras: {
+        'components': {
+          'schemas': {
+            'Item': {
+              'type': 'object',
+              'required': candidate ? ['label', 'tag'] : ['temporary'],
+              'properties': {
+                'label': scalar,
+                if (candidate) 'tag': scalar else 'temporary': scalar,
+              },
+            },
+          },
+        },
+      },
+    );
+    save('before', contract(candidate: false));
+    save('after', contract(candidate: true));
+    final diff = catalog.diff('before', 'after');
+    final operation = _operations(diff, 'changed').single;
+    final payload = operation['payload_declaration_changes'] as Map;
+    expect(payload['changes'], isEmpty);
+    expect(payload['schema_compatibility'], 'unverified');
+    final properties = payload['property_declarations'] as Map;
+    Map<String, Object?> requestField(String name) => {
+      'in': 'request',
+      'media_type': 'application/json',
+      'path': [
+        {'property': 'items'},
+        {'array_items': true},
+        {'property': name},
+      ],
+    };
+    expect(properties['changes'], [
+      {
+        ...requestField('label'),
+        'change': 'property_requiredness_changed',
+        'before': false,
+        'after': true,
+      },
+      {
+        ...requestField('tag'),
+        'change': 'property_added',
+        'declared_required': true,
+      },
+      {
+        ...requestField('temporary'),
+        'change': 'property_removed',
+        'declared_required': true,
+      },
+    ]);
+    expect(properties['unresolved'], [
+      {
+        'in': 'response',
+        'response_status': '400',
+        'media_type': 'application/json',
+        'path': [],
+        'code': 'partial_property_declarations',
+        'before_complete': false,
+        'after_complete': true,
+      },
+      {
+        'in': 'response',
+        'response_status': '400',
+        'media_type': 'application/json',
+        'path': [
+          {'property': 'message'},
+        ],
+        'code': 'property_requiredness_unavailable',
+        'before': null,
+        'after': true,
+      },
+    ]);
+    expect(jsonEncode(diff), isNot(contains('withheld_')));
+  });
+
   test('compares bounded payload declarations by operation and media', () {
     Map<String, Object?> media(Object? type) => {
       if (type != null) 'schema': {'type': type, 'example': 'withheld_value'},

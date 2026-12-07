@@ -6,6 +6,8 @@ Map<String, Object?>? _compareOpenApiPayloads(
 ) {
   final changes = <Map<String, Object?>>[];
   final gaps = <Map<String, Object?>>[];
+  final propertyChanges = <Map<String, Object?>>[];
+  final propertyGaps = <Map<String, Object?>>[];
   final oldResponses = before.media['responses'] as Map<String, Object?>;
   final newResponses = after.media['responses'] as Map<String, Object?>;
   final statuses = {...oldResponses.keys, ...newResponses.keys}.toList()
@@ -43,8 +45,10 @@ Map<String, Object?>? _compareOpenApiPayloads(
       } else if (!newMedia.contains(media)) {
         if (newComplete) changes.add({...key, 'change': 'media_removed'});
       } else {
-        final (oldStatus, oldShape) = _openApiRootDeclaration(oldShapes[media]);
-        final (newStatus, newShape) = _openApiRootDeclaration(newShapes[media]);
+        final oldEntries = oldShapes[media];
+        final newEntries = newShapes[media];
+        final (oldStatus, oldShape) = _openApiRootDeclaration(oldEntries);
+        final (newStatus, newShape) = _openApiRootDeclaration(newEntries);
         if (oldShape == null || newShape == null) {
           gaps.add({
             ...key,
@@ -67,16 +71,141 @@ Map<String, Object?>? _compareOpenApiPayloads(
             });
           }
         }
+        if ((oldEntries, newEntries) case ([final old], [final updated])) {
+          _compareOpenApiProperties(
+            old,
+            updated,
+            key,
+            const [],
+            propertyChanges,
+            propertyGaps,
+          );
+        }
       }
     }
   }
-  if (changes.isEmpty && gaps.isEmpty) return null;
+  if (changes.isEmpty &&
+      gaps.isEmpty &&
+      propertyChanges.isEmpty &&
+      propertyGaps.isEmpty) {
+    return null;
+  }
   return {
     'comparison_scope': 'declared_payload_root_types',
     'schema_compatibility': 'unverified',
     'changes': changes,
     'unresolved': gaps,
+    if (propertyChanges.isNotEmpty || propertyGaps.isNotEmpty)
+      'property_declarations': {
+        'changes': propertyChanges,
+        'unresolved': propertyGaps,
+      },
   };
+}
+
+void _compareOpenApiProperties(
+  Map<String, Object?> before,
+  Map<String, Object?> after,
+  Map<String, Object?> location,
+  List<Map<String, Object>> path,
+  List<Map<String, Object?>> changes,
+  List<Map<String, Object?>> gaps,
+) {
+  final old = _openApiProperties(before);
+  final updated = _openApiProperties(after);
+  if ((!old.complete || !updated.complete) &&
+      (before.containsKey('object_properties') ||
+          after.containsKey('object_properties'))) {
+    gaps.add({
+      ...location,
+      'path': path,
+      'code': 'partial_property_declarations',
+      'before_complete': old.complete,
+      'after_complete': updated.complete,
+    });
+  }
+  final names = {...old.entries.keys, ...updated.entries.keys}.toList()..sort();
+  for (final name in names) {
+    final propertyPath = [
+      ...path,
+      {'property': name},
+    ];
+    final coordinate = {...location, 'path': propertyPath};
+    final prior = old.entries[name];
+    final next = updated.entries[name];
+    if (prior == null || next == null) {
+      final complete = prior == null ? old.complete : updated.complete;
+      if (!complete) {
+        gaps.add({...coordinate, 'code': 'property_declaration_unavailable'});
+      } else {
+        changes.add({
+          ...coordinate,
+          'change': prior == null ? 'property_added' : 'property_removed',
+          'declared_required': (prior ?? next)?['declared_required'],
+        });
+      }
+      continue;
+    }
+    final beforeRequired = prior['declared_required'];
+    final afterRequired = next['declared_required'];
+    if (beforeRequired == null || afterRequired == null) {
+      gaps.add({
+        ...coordinate,
+        'code': 'property_requiredness_unavailable',
+        'before': beforeRequired,
+        'after': afterRequired,
+      });
+    } else if (beforeRequired != afterRequired) {
+      changes.add({
+        ...coordinate,
+        'change': 'property_requiredness_changed',
+        'before': beforeRequired,
+        'after': afterRequired,
+      });
+    }
+    _compareOpenApiProperties(
+      prior,
+      next,
+      location,
+      propertyPath,
+      changes,
+      gaps,
+    );
+  }
+  final beforeItems = before['array_items'];
+  final afterItems = after['array_items'];
+  if (beforeItems is Map<String, Object?> &&
+      afterItems is Map<String, Object?>) {
+    _compareOpenApiProperties(
+      beforeItems,
+      afterItems,
+      location,
+      [
+        ...path,
+        {'array_items': true},
+      ],
+      changes,
+      gaps,
+    );
+  }
+}
+
+({Map<String, Map<String, Object?>> entries, bool complete}) _openApiProperties(
+  Map<String, Object?> shape,
+) {
+  final properties = shape['object_properties'];
+  if (properties is! Map<String, Object?>) {
+    return (entries: const {}, complete: shape['status'] == 'observed');
+  }
+  return (
+    entries: {
+      for (final entry in properties['entries'] as List<Map<String, Object?>>)
+        entry['name'] as String: entry,
+    },
+    complete:
+        (properties['diagnostics'] as List).isEmpty &&
+        properties['withheld_property_count'] == 0,
+  );
 }
 
 OpenApiPayloadEvidence _openApiContentAt(

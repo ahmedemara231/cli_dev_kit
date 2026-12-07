@@ -140,6 +140,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C16.28 | §28 | Bounded nested OpenAPI payload evidence verifies shared local declarations, object and array traversal, recursive and dynamic gaps and explicit depth limits. |
 | C16.29 | §28 | OpenAPI comparison verifies scoped request and response media and root type changes, nullable declarations, duplicate media ambiguity and incomplete coverage. |
 | C16.30 | §28 | All supported API comparison formats verify exact stored record paths and hashes, distinct original provenance when captured, and read-only offline comparisons. |
+| C16.31 | §28 | OpenAPI payload comparison verifies nested property and array-item coordinates, one-sided declared properties, requiredness changes and unresolved property evidence. |
 | C23.5 | §42 | `ai_capabilities.dart` and `ai_capabilities_test.dart` verify strict versioned reports and execution-kind boundaries. |
 | E22.3 | §50 | `ai_capabilities.dart`, `cli.dart`, and the T-007b report and foundation tests verify readiness, offline policy and read-only inventory output. |
 | C37.3 | §67 | `maintenance.dart` and `maintenance_test.dart` verify target ranges and provenance. The T-008e report records the actual Flutter target from a detached checkout. |

@@ -60,6 +60,7 @@
 - T-004aa traverses bounded nested OpenAPI payload shapes and reports recursive references and depth limits.
 - T-004ab compares declared OpenAPI payload root types and nullability with incomplete media and ambiguous matches visible.
 - T-004ac binds each supported API comparison to the exact bytes of both stored records.
+- T-004ad compares nested OpenAPI payload properties and their declared requiredness on matched media.
 - T-007b added optional AI capability report and preflight contracts, plus read-only CLI inventory output.
 - T-008e added target constraint checks and verified actual Flutter dependency and platform limitations in an isolated starter checkout.
 - T-008f surfaced reviewed Android Gradle and AGP version policy in read-only Flutter 3.50.1 plans.
