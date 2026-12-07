@@ -127,8 +127,21 @@ final class ContractCatalog {
   /// values are structural input. Only document-local JSON pointers are
   /// resolved. External, scoped, and dynamic references require human review.
   Map<String, Object?> diff(String before, String after) {
-    final beforeDocument = _readDocument(before);
-    final afterDocument = _readDocument(after);
+    final previous = capture(before);
+    final current = before == after ? previous : capture(after);
+    return {
+      ..._compare(before, after, previous.document, current.document),
+      'before_record': {'path': previous.path, 'sha256': previous.sha256},
+      'after_record': {'path': current.path, 'sha256': current.sha256},
+    };
+  }
+
+  Map<String, Object?> _compare(
+    String before,
+    String after,
+    Map<String, dynamic> beforeDocument,
+    Map<String, dynamic> afterDocument,
+  ) {
     final beforePostman =
         beforeDocument['devkit_kind'] == PostmanRequestInventory.storageKind;
     final afterPostman =

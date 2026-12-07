@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_devkit/src/contract_catalog.dart';
 import 'package:flutter_devkit/src/project.dart';
 import 'package:path/path.dart' as p;
@@ -269,6 +270,33 @@ void main() {
     expect(diff['unchanged'], 1);
     expect(diff['potential_breaking'], isTrue);
     expect(diff['review_required'], isTrue);
+  });
+
+  test('binds equivalent OpenAPI comparisons to distinct stored bytes', () {
+    final document = _openApi({
+      '/items': {'get': _operation(id: 'readItems')},
+    });
+    save('before', document);
+    save('after', document);
+    stored('after').writeAsStringSync('\r\n  ', mode: FileMode.append);
+    final before = stored('before').readAsBytesSync();
+    final after = stored('after').readAsBytesSync();
+    final diff = catalog.diff('before', 'after');
+    expect(diff['unchanged'], 1);
+    expect(diff['review_required'], isFalse);
+    expect(diff['before_record'], {
+      'path': '.devkit/contracts/before.json',
+      'sha256': sha256.convert(before).toString(),
+    });
+    expect(diff['after_record'], {
+      'path': '.devkit/contracts/after.json',
+      'sha256': sha256.convert(after).toString(),
+    });
+    expect(diff['before_record'], isNot(diff['after_record']));
+    expect(diff, isNot(contains('before_source')));
+    expect(diff, isNot(contains('after_source')));
+    expect(stored('before').readAsBytesSync(), before);
+    expect(stored('after').readAsBytesSync(), after);
   });
 
   test('compares bounded payload declarations by operation and media', () {

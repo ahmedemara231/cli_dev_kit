@@ -318,6 +318,18 @@ paths:
       expect(data['schema_compatibility'], 'unverified');
       expect(data['before_source']['sha256'], baselineDigest);
       expect(data['after_source']['sha256'], candidateDigest);
+      for (final (side, id) in [
+        ('before', 'baseline'),
+        ('after', 'candidate'),
+      ]) {
+        final stored = File(
+          p.join(root.path, '.devkit', 'contracts', '$id.json'),
+        );
+        expect(data['${side}_record'], {
+          'path': '.devkit/contracts/$id.json',
+          'sha256': sha256.convert(stored.readAsBytesSync()).toString(),
+        });
+      }
       expect(data['unchanged'], 1);
       expect(data['potential_breaking'], isTrue);
       expect((data['added'] as List).single['path'], '/introduced');

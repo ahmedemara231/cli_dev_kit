@@ -332,6 +332,13 @@ void main() {
     expect(report['schema_compatibility'], 'unverified');
     expect(report['before_source']['sha256'], beforeSha);
     expect(report['after_source']['sha256'], afterSha);
+    for (final (side, id) in [('before', 'baseline'), ('after', 'candidate')]) {
+      final relative = p.join('.devkit', 'contracts', '$id.json');
+      expect(report['${side}_record'], {
+        'path': '.devkit/contracts/$id.json',
+        'sha256': before[relative],
+      });
+    }
     expect(report['matched'], [
       {
         'method': 'GET',

@@ -308,6 +308,13 @@ operations:
     expect(projectDigests(), originalFiles);
     expect(diff['before_source']['sha256'], beforeSha);
     expect(diff['after_source']['sha256'], afterSha);
+    for (final side in ['before', 'after']) {
+      final path = p.join(root.path, '.devkit', 'contracts', '$side.json');
+      expect(diff['${side}_record'], {
+        'path': '.devkit/contracts/$side.json',
+        'sha256': originalFiles[path],
+      });
+    }
     expect(diff['comparison_scope'], 'manual_operation_declarations');
     expect(diff['comparison_key'], ['id']);
     expect(diff['schema_compatibility'], 'unverified');
@@ -339,6 +346,7 @@ operations:
     ]);
     final equivalent = await run(['api', 'diff', 'after', 'after'], 0);
     expect(equivalent['unchanged'], 3);
+    expect(equivalent['before_record'], equivalent['after_record']);
     expect(equivalent['schema_compatibility'], 'unverified');
     final example = File(p.join(root.path, 'sample.json'))
       ..writeAsStringSync('{"count":1}');
