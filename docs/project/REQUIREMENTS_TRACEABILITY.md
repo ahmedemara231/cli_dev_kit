@@ -129,6 +129,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C16.17 | §28 | Read-only stored API validation verifies exact normalized record hashes, retained Swagger and Postman capture provenance and distinct JSON example authority. |
 | C16.18 | §28 | OpenAPI draft and stored validation report bounded media declarations, local reusable owners, multipart, and explicit malformed, unresolved and over-limit content evidence. |
 | C16.19 | §28 | Swagger 2 operation media evidence verifies document defaults, operation inheritance and overrides, explicit empty declarations, bounded replay and compatible legacy shape. |
+| C16.20 | §§28, 62 | OpenAPI security preflight verifies bounded inheritance, operation overrides, local scheme resolution and anonymous declarations. Missing and unsupported schemes remain partial with credentials and enforcement outside observed evidence. |
 | C23.5 | §42 | `ai_capabilities.dart` and `ai_capabilities_test.dart` verify strict versioned reports and execution-kind boundaries. |
 | E22.3 | §50 | `ai_capabilities.dart`, `cli.dart`, and the T-007b report and foundation tests verify readiness, offline policy and read-only inventory output. |
 | C37.3 | §67 | `maintenance.dart` and `maintenance_test.dart` verify target ranges and provenance. The T-008e report records the actual Flutter target from a detached checkout. |

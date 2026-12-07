@@ -1534,6 +1534,12 @@ capabilities:
       incomplete metadata without exposing media parameters. Preserve legacy catalog reads.
     specification_section: 28
     status: verified
+  - id: C16.20
+    requirement: Report bounded OpenAPI security alternatives, effective document and
+      operation declarations and locally resolved scheme metadata. Preserve anonymous
+      overrides and unresolved schemes without exposing credentials or asserting enforcement.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
@@ -1545,6 +1551,7 @@ capabilities:
   - packages/flutter_devkit/lib/src/json_example_inventory.dart
   - packages/flutter_devkit/lib/src/openapi_draft_validation.dart
   - packages/flutter_devkit/lib/src/openapi_media_types.dart
+  - packages/flutter_devkit/lib/src/openapi_security.dart
   - packages/flutter_devkit/lib/src/api_models.dart
   - packages/flutter_devkit/lib/src/cli.dart
   commands:
@@ -1572,7 +1579,7 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004r
+    source_revision: T-004s
     evidence:
     - T-004e/Nested DTOs
     - T-004f/Offline Swagger 2 operation inventory
@@ -1588,6 +1595,7 @@ capabilities:
     - T-004p/Exact stored API catalog validation
     - T-004q/OpenAPI request and response media declarations
     - T-004r/Effective Swagger 2 media declarations
+    - T-004s/Effective OpenAPI security declarations
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
@@ -1602,7 +1610,7 @@ capabilities:
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Verify scoped OpenAPI security declarations under T-004s.
+  next_action: Capture and replay bounded Swagger 2 security declarations under T-004t.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:

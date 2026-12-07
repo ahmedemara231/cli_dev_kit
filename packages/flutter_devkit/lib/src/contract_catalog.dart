@@ -12,6 +12,7 @@ import 'security.dart';
 import 'snapshot_reader.dart';
 
 part 'openapi_media_types.dart';
+part 'openapi_security.dart';
 part 'swagger_operation_inventory.dart';
 
 /// Inspects and compares project-owned OpenAPI documents without network access.
@@ -725,6 +726,42 @@ final class _FragmentResolver {
       visited: visited,
       limitReached: limitReached,
     );
+  }
+
+  Map<String, dynamic>? componentObject(
+    Map<String, dynamic> value,
+    String section,
+  ) {
+    var owner = value;
+    final visited = <String>{};
+    while (true) {
+      if (owner.containsKey(r'$id') ||
+          owner.containsKey(r'$dynamicRef') ||
+          owner.containsKey(r'$recursiveRef')) {
+        return null;
+      }
+      if (!owner.containsKey(r'$ref')) return owner;
+      final reference = owner[r'$ref'];
+      if (reference is! String ||
+          reference.length > 2048 ||
+          visited.length >= 32) {
+        return null;
+      }
+      final tokens = localJsonPointerTokens(reference);
+      if (tokens == null ||
+          tokens.length != 3 ||
+          tokens[0] != 'components' ||
+          tokens[1] != section) {
+        return null;
+      }
+      final target = _target(reference);
+      if (target == null ||
+          !visited.add(target.pointer) ||
+          target.value is! Map<String, dynamic>) {
+        return null;
+      }
+      owner = target.value as Map<String, dynamic>;
+    }
   }
 
   ({String pointer, Object? value})? _target(String reference) {

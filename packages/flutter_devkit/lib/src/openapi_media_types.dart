@@ -45,7 +45,7 @@ Map<String, Object?> _mediaEvidence(
   if (value is! Map<String, dynamic>) {
     return _mediaSummary('partial', diagnostics: ['invalid_content_owner']);
   }
-  final owner = _mediaOwner(resolver, value, section);
+  final owner = resolver.componentObject(value, section);
   if (owner == null) {
     return _mediaSummary(
       'partial',
@@ -95,43 +95,6 @@ Map<String, Object?> _mediaEvidence(
     return null;
   }
   return (type: essence, parameterized: separator >= 0);
-}
-
-Map<String, dynamic>? _mediaOwner(
-  _FragmentResolver resolver,
-  Map<String, dynamic> value,
-  String section,
-) {
-  var owner = value;
-  final visited = <String>{};
-  while (true) {
-    if (owner.containsKey(r'$id') ||
-        owner.containsKey(r'$dynamicRef') ||
-        owner.containsKey(r'$recursiveRef')) {
-      return null;
-    }
-    if (!owner.containsKey(r'$ref')) return owner;
-    final reference = owner[r'$ref'];
-    if (reference is! String ||
-        reference.length > 2048 ||
-        visited.length >= 32) {
-      return null;
-    }
-    final tokens = localJsonPointerTokens(reference);
-    if (tokens == null ||
-        tokens.length != 3 ||
-        tokens[0] != 'components' ||
-        tokens[1] != section) {
-      return null;
-    }
-    final target = resolver._target(reference);
-    if (target == null ||
-        !visited.add(target.pointer) ||
-        target.value is! Map<String, dynamic>) {
-      return null;
-    }
-    owner = target.value as Map<String, dynamic>;
-  }
 }
 
 Map<String, Object?> _mediaSummary(

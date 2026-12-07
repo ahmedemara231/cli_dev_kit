@@ -384,4 +384,120 @@ components:
       ]);
     },
   );
+
+  test('reports OpenAPI security alternatives and operation overrides without authorization data', () async {
+    final result = await validate(r'''
+openapi: 3.1.0
+security:
+  - ProjectKey: []
+  - OAuthAlias: [withheld_scope]
+components:
+  securitySchemes:
+    ProjectKey:
+      type: apiKey
+      in: header
+      name: withheld_header
+    OAuthAlias: {$ref: '#/components/securitySchemes/OAuth'}
+    OAuth:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: https://withheld_server.invalid/oauth
+          scopes: {withheld_scope: withheld_description}
+    External: {$ref: 'https://withheld_source.invalid/security'}
+paths:
+  /items:
+    get:
+      responses: {'200': {description: OK}}
+    post:
+      security: []
+      responses: {'201': {description: Added}}
+    delete:
+      security:
+        - {}
+        - Missing: []
+        - External: []
+      responses: {'204': {description: Removed}}
+''', 4);
+    final ops = {
+      for (final row in (result['data']['operations'] as List).cast<Map>())
+        row['method']: row['security_evidence'] as Map,
+    };
+    final get = ops['GET']!;
+    expect(get['source'], 'document');
+    expect(get['enforcement'], 'unverified');
+    expect(get['declares_anonymous_alternative'], isFalse);
+    expect(get['alternatives'], [
+      {
+        'status': 'observed',
+        'requirements': [
+          {
+            'name': 'ProjectKey',
+            'type': 'apiKey',
+            'location': 'header',
+            'status': 'observed',
+            'requirement_count': 0,
+          },
+        ],
+      },
+      {
+        'status': 'observed',
+        'requirements': [
+          {
+            'name': 'OAuthAlias',
+            'type': 'oauth2',
+            'status': 'observed',
+            'requirement_count': 1,
+          },
+        ],
+      },
+    ]);
+    final post = ops['POST']!;
+    expect(post['source'], 'operation');
+    expect(post['declares_anonymous_alternative'], isTrue);
+    expect(post['alternatives'], isEmpty);
+    final delete = ops['DELETE']!;
+    expect(delete['source'], 'operation');
+    expect(delete['status'], 'partial');
+    expect(delete['declares_anonymous_alternative'], isTrue);
+    final alternatives = delete['alternatives'] as List;
+    expect(alternatives.map((row) => row['status']), [
+      'observed',
+      'partial',
+      'partial',
+    ]);
+    expect(alternatives[1]['requirements'][0]['status'], 'unresolved_scheme');
+    expect(jsonEncode(result), isNot(contains('withheld_')));
+  });
+
+  test('preserves partial security evidence for malformed or over-limit alternatives', () async {
+    final result = await validate(
+      jsonEncode({
+        'openapi': '3.1.0',
+        'security': [
+          {'TooMany': List.filled(65, 'withheld_scope')},
+          {for (var i = 0; i < 17; i++) 'example$i': []},
+        ],
+        'paths': {
+          '/items': {
+            'get': {
+              'responses': {
+                '200': {'description': 'OK'},
+              },
+            },
+          },
+        },
+      }),
+      4,
+    );
+    final operation = (result['data']['operations'] as List).single;
+    final security = operation['security_evidence'];
+    expect(security['status'], 'partial');
+    expect(
+      security['alternatives'][0]['requirements'][0]['status'],
+      'invalid_scheme_requirements',
+    );
+    expect(security['alternatives'][1]['status'], 'invalid_alternative');
+    expect(jsonEncode(result), isNot(contains('withheld_scope')));
+  });
 }
