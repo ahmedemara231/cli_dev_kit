@@ -196,8 +196,9 @@ Commands
   upgrade package-locks FILE                 Compare baseline and candidate lockfiles
   upgrade fetch-package-guidance-range FILE --package-guidance-directory DIR [--dry-run]
                                             Capture guidance for observed hosted package transitions
-  api import FILE [--name NAME]             Import a local OpenAPI, Swagger or Postman document
+  api import FILE [--name NAME] [--example]  Import a local API inventory or explicit JSON example
   api inspect FILE [--example]              Inspect a local API inventory or explicit JSON example
+  api inspect CONTRACT --stored             Inspect a stored JSON example inventory
   api list | operations CONTRACT            List imported contracts or operations
   api diff OLD NEW                          Compare stored contract operations
   api model CONTRACT COMPONENT NAME         Generate a typed Dart JSON model
@@ -3938,11 +3939,28 @@ final class DevKitCli {
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
     final rest = arguments.skip(1).toList();
     if (arguments.first == 'inspect') {
-      final local = (ArgParser()..addFlag('example', negatable: false)).parse(
-        rest,
+      final local =
+          (ArgParser()
+                ..addFlag('example', negatable: false)
+                ..addFlag('stored', negatable: false))
+              .parse(rest);
+      _requireCount(
+        local.rest,
+        1,
+        'api inspect FILE [--example] | CONTRACT --stored',
       );
-      _requireCount(local.rest, 1, 'api inspect FILE [--example]');
       final path = local.rest.single;
+      if (local.flag('stored')) {
+        if (local.flag('example')) {
+          throw const FormatException(
+            'Select either a local example or a stored inventory.',
+          );
+        }
+        return _Result.ok({
+          'contract': path,
+          ...ContractCatalog(project).example(path),
+        });
+      }
       if (local.flag('example')) {
         return _Result.ok(JsonExampleInventory.inspect(project, path));
       }
@@ -3981,8 +3999,16 @@ final class DevKitCli {
         }
         return _Result.ok(data);
       case 'import':
-        final local = (ArgParser()..addOption('name')).parse(rest);
-        _requireCount(local.rest, 1, 'api import FILE [--name NAME]');
+        final local =
+            (ArgParser()
+                  ..addOption('name')
+                  ..addFlag('example', negatable: false))
+                .parse(rest);
+        _requireCount(
+          local.rest,
+          1,
+          'api import FILE [--name NAME] [--example]',
+        );
         final source = local.rest.single;
         final name = local.option('name') ?? p.basenameWithoutExtension(source);
         final destination = ContractCatalog.pathFor(name);
@@ -3991,6 +4017,13 @@ final class DevKitCli {
           throw const FormatException(
             'API contract source file was not found.',
           );
+        }
+        if (local.flag('example')) {
+          final report = JsonExampleInventory.inspect(project, source);
+          return _saveApiInventory(project, config, name, (
+            record: JsonExampleInventory.record(report),
+            report: report,
+          ), dryRun);
         }
         final (:input, :sha256) = _readApiSource(project, source);
         if (input is! Map) {

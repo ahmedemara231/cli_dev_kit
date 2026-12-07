@@ -1498,6 +1498,12 @@ capabilities:
       independently of unverified API schema and withhold sample values.
     specification_section: 28
     status: verified
+  - id: C16.14
+    requirement: Catalog projected JSON example observations with exact original provenance
+      and explicit non-authoritative status. Replay the bounded structure without the source,
+      withhold sample values and preserve separate authoritative contract consumers.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
@@ -1531,7 +1537,7 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004l
+    source_revision: T-004m
     evidence:
     - T-004e/Nested DTOs
     - T-004f/Offline Swagger 2 operation inventory
@@ -1541,6 +1547,7 @@ capabilities:
     - T-004j/Bounded Postman request inspection
     - T-004k/Postman request catalog import and replay
     - T-004l/Structural JSON example inspection
+    - T-004m/JSON example catalog and replay
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
@@ -1555,7 +1562,7 @@ capabilities:
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Catalog bounded non-authoritative JSON example evidence under T-004m.
+  next_action: Validate explicit OpenAPI documents before import under T-004n.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:

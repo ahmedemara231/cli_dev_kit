@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import 'contracts.dart';
+import 'json_example_inventory.dart';
 import 'json_pointer.dart';
 import 'postman_request_inventory.dart';
 import 'project.dart';
@@ -58,6 +59,14 @@ final class ContractCatalog {
 
   /// Reads a fresh copy of the validated, project-local OpenAPI document.
   Map<String, dynamic> document(String id) => _load(id).document;
+
+  Map<String, Object?> example(String id) {
+    final document = _readDocument(id);
+    if (document['devkit_kind'] != JsonExampleInventory.storageKind) {
+      throw const FormatException('Select a stored JSON example inventory.');
+    }
+    return JsonExampleInventory.replay(document);
+  }
 
   /// Lists operations with effective parameter descriptors and diagnostics.
   ///
@@ -208,6 +217,11 @@ final class ContractCatalog {
   _StoredContract _load(String id) => _validatedOpenApi(_readDocument(id));
 
   _StoredContract _validatedOpenApi(Map<String, dynamic> document) {
+    if (document['devkit_kind'] == JsonExampleInventory.storageKind) {
+      throw const FormatException(
+        'JSON examples provide structural observation only.',
+      );
+    }
     if (document['devkit_kind'] == PostmanRequestInventory.storageKind) {
       throw const FormatException(
         'Postman catalog records support request inventory only.',

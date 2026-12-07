@@ -13,6 +13,18 @@ void main() {
   setUp(() => root = Directory.systemTemp.createTempSync('devkit-example-'));
   tearDown(() => root.deleteSync(recursive: true));
 
+  Future<Map> run(List<String> args, int expected) async {
+    final output = StringBuffer();
+    final errors = StringBuffer();
+    final exit = await DevKitCli(
+      stdout: output,
+      stderr: errors,
+    ).run(['--project', root.path, '--json', '--offline', ...args]);
+    expect(errors.toString(), isEmpty);
+    expect(exit, expected, reason: output.toString());
+    return jsonDecode(output.toString()) as Map;
+  }
+
   Future<Map> inspect(
     String source,
     int expected, {
@@ -20,23 +32,14 @@ void main() {
   }) async {
     final file = File(p.join(root.path, path))..writeAsStringSync(source);
     final bytes = file.readAsBytesSync();
-    final output = StringBuffer();
-    final errors = StringBuffer();
-    final exit = await DevKitCli(stdout: output, stderr: errors).run([
-      '--project',
-      root.path,
-      '--json',
-      '--offline',
+    final report = await run([
       'api',
       'inspect',
       path,
       if (example) '--example',
-    ]);
-    expect(errors.toString(), isEmpty);
-    expect(exit, expected, reason: output.toString());
+    ], expected);
     expect(file.readAsBytesSync(), bytes);
     expect(root.listSync().map((entry) => entry.path), [file.path]);
-    final report = jsonDecode(output.toString()) as Map;
     if (expected == 0) {
       expect(report['data']['source'], {
         'format': 'json_example',
@@ -129,4 +132,64 @@ void main() {
       expect(jsonEncode(rejected), isNot(contains('secret_marker')));
     }
   });
+
+  test(
+    'imports only example observations with protected create-only replay',
+    () async {
+      const source =
+          '[{"items":[1],"label":"withheld_example_value"},{"label":null}]';
+      final original = (await inspect(source, 0))['data'] as Map;
+      await run(['init', '--protect', '.devkit/contracts/protected.json'], 0);
+      await run(['api', 'import', path, '--example', '--name', 'protected'], 2);
+      const command = [
+        'api',
+        'import',
+        path,
+        '--example',
+        '--name',
+        'observations',
+      ];
+      final receipt = (await run([...command, '--dry-run'], 0))['data'] as Map;
+      final stored = File(
+        p.join(root.path, '.devkit', 'contracts', 'observations.json'),
+      );
+      expect(stored.existsSync(), isFalse);
+      final result = (await run(command, 0))['data'] as Map;
+      expect(result['sha256'], receipt['sha256']);
+      expect(result['structure'], original['structure']);
+      expect(
+        stored.readAsStringSync(),
+        isNot(contains('withheld_example_value')),
+      );
+      expect((await run(['api', 'list'], 0))['data']['contracts'], [
+        'observations',
+      ]);
+      await run(command, 2);
+      final file = File(p.join(root.path, path));
+      expect(file.readAsStringSync(), source);
+      file.deleteSync();
+      final replay = await run([
+        'api',
+        'inspect',
+        'observations',
+        '--stored',
+      ], 0);
+      expect(replay['data'], {'contract': 'observations', ...original});
+      await run(['api', 'operations', 'observations'], 2);
+      await run(['api', 'model', 'observations', 'Item', 'model'], 2);
+      await run(['api', 'inspect', 'observations', '--stored', '--example'], 2);
+
+      final corrupted = jsonDecode(stored.readAsStringSync()) as Map;
+      corrupted['structure']['items']['properties']['label']['present_count'] =
+          3;
+      stored.writeAsStringSync(jsonEncode(corrupted));
+      final refused = await run([
+        'api',
+        'inspect',
+        'observations',
+        '--stored',
+      ], 2);
+      expect(refused['data'], isEmpty);
+    },
+  );
 }

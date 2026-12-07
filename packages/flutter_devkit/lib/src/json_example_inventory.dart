@@ -8,6 +8,12 @@ import 'snapshot_reader.dart';
 
 /// Observes structures in a selected example without inferring API guarantees.
 abstract final class JsonExampleInventory {
+  static const storageKind = 'json_example_observation';
+  static const _invalid = FormatException(
+    'Invalid stored JSON example evidence.',
+  );
+  static final _sha256 = RegExp(r'^[0-9a-f]{64}(?![\s\S])');
+
   static Map<String, Object?> inspect(Project project, String path) {
     if (path.length > 2048 ||
         _unsafeField.hasMatch(path) ||
@@ -42,30 +48,148 @@ abstract final class JsonExampleInventory {
         'The selected JSON example exceeds nesting limits.',
       );
     }
+    final structure = _ExampleObservation()..observe(example, 0, _budget());
+    return _report(path, snapshot.sha256, structure.report());
+  }
+
+  static Map<String, Object?> record(Map<String, Object?> report) => {
+    'devkit_kind': storageKind,
+    'schema_version': 1,
+    'source': report['source'],
+    'structure': report['structure'],
+  };
+
+  static Map<String, Object?> replay(Map<String, dynamic> record) {
+    final source = record['source'];
+    if (record['schema_version'] != 1 ||
+        source is! Map ||
+        source['format'] != 'json_example') {
+      throw _invalid;
+    }
+    final path = source['path'];
+    final digest = source['sha256'];
+    if (path is! String ||
+        path.length > 2048 ||
+        _unsafeField.hasMatch(path) ||
+        containsRecognizedCredential(path) ||
+        digest is! String ||
+        !_sha256.hasMatch(digest)) {
+      throw _invalid;
+    }
+    validateRelativePath(path);
+    final structure = record['structure'];
+    if (_validateStructure(structure, 0, _budget()) != 1) throw _invalid;
+    return _report(path, digest, structure as Map<String, dynamic>);
+  }
+
+  static Map<String, Object?> _report(
+    String path,
+    String digest,
+    Map<String, Object?> structure,
+  ) => {
+    'authority': 'example_observation',
+    'schema_compatibility': 'unverified',
+    'source': {'format': 'json_example', 'path': path, 'sha256': digest},
+    'structure': structure,
+  };
+
+  static void Function(int) _budget() {
     var remaining = 10000;
-    void consume() {
-      if (remaining-- <= 0) {
+    return (count) {
+      remaining -= count;
+      if (remaining < 0) {
         throw const FormatException(
           'JSON example exceeds the observation limit.',
         );
       }
-    }
-
-    final structure = _ExampleObservation()..observe(example, 0, consume);
-    return {
-      'authority': 'example_observation',
-      'schema_compatibility': 'unverified',
-      'source': {
-        'format': 'json_example',
-        'path': path,
-        'sha256': snapshot.sha256,
-      },
-      'structure': structure.report(),
     };
+  }
+
+  static int _validateStructure(
+    Object? value,
+    int depth,
+    void Function(int) consume, {
+    int? objectCount,
+  }) {
+    if (depth > 32 || value is! Map<String, dynamic>) throw _invalid;
+    final types = value['type_counts'];
+    if (types is! Map ||
+        types.isEmpty ||
+        types.entries.any(
+          (entry) =>
+              !const {
+                'array',
+                'boolean',
+                'null',
+                'number',
+                'object',
+                'string',
+              }.contains(entry.key) ||
+              entry.value is! int ||
+              (entry.value as int) < 1 ||
+              (entry.value as int) > 10000,
+        )) {
+      throw _invalid;
+    }
+    final count = types.values.cast<int>().fold<int>(0, (a, b) => a + b);
+    consume(count);
+    if (objectCount != null &&
+        (value['present_count'] is! int ||
+            value['present_count'] != count ||
+            count > objectCount)) {
+      throw _invalid;
+    }
+    final allowed = {
+      'type_counts',
+      if (objectCount != null) 'present_count',
+      if (types.containsKey('object')) ...{
+        'properties',
+        'withheld_property_count',
+      },
+      if (types.containsKey('array')) 'items',
+    };
+    if (value.keys.any((key) => !allowed.contains(key))) throw _invalid;
+    if (types['object'] case final int objects) {
+      final properties = value['properties'];
+      if (properties is! Map || properties.length > 128) throw _invalid;
+      for (final entry in properties.entries) {
+        if (entry.key is! String || !_safeProperty(entry.key as String)) {
+          throw _invalid;
+        }
+        _validateStructure(
+          entry.value,
+          depth + 1,
+          consume,
+          objectCount: objects,
+        );
+      }
+      if (value.containsKey('withheld_property_count')) {
+        final withheld = value['withheld_property_count'];
+        if (withheld is! int || withheld <= 0 || withheld > 10000) {
+          throw _invalid;
+        }
+        consume(withheld);
+      }
+    }
+    if (types.containsKey('array')) {
+      if (!value.containsKey('items')) throw _invalid;
+      if (value['items'] case final items?) {
+        _validateStructure(items, depth + 1, consume);
+      }
+    }
+    return count;
   }
 }
 
 final _unsafeField = RegExp(r'[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]');
+
+bool _safeProperty(String name) =>
+    name.length <= 128 &&
+    name.isNotEmpty &&
+    !_unsafeField.hasMatch(name) &&
+    !name.contains('@') &&
+    !name.contains('://') &&
+    !containsRecognizedCredential(name);
 
 final class _ExampleObservation {
   final _types = <String, int>{};
@@ -73,13 +197,13 @@ final class _ExampleObservation {
   _ExampleObservation? _items;
   var _withheldProperties = 0;
 
-  void observe(Object? value, int depth, void Function() consume) {
+  void observe(Object? value, int depth, void Function(int) consume) {
     if (depth > 32) {
       throw const FormatException(
         'JSON example exceeds the observation depth.',
       );
     }
-    consume();
+    consume(1);
     final type = switch (value) {
       null => 'null',
       bool() => 'boolean',
@@ -99,13 +223,8 @@ final class _ExampleObservation {
     } else if (value is Map<String, dynamic>) {
       for (final entry in value.entries) {
         final name = entry.key;
-        if (name.length > 128 ||
-            name.isEmpty ||
-            _unsafeField.hasMatch(name) ||
-            name.contains('@') ||
-            name.contains('://') ||
-            containsRecognizedCredential(name)) {
-          consume();
+        if (!_safeProperty(name)) {
+          consume(1);
           _withheldProperties++;
           continue;
         }
