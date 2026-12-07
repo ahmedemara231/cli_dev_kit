@@ -4061,6 +4061,15 @@ final class DevKitCli {
             'The API contract must contain a mapping.',
           );
         }
+        if (ManualApiInventory.recognizes(input)) {
+          return _saveApiInventory(
+            project,
+            config,
+            name,
+            ManualApiInventory.capture(input, source, sha256),
+            dryRun,
+          );
+        }
         if (PostmanRequestInventory.recognizes(input)) {
           final report = PostmanRequestInventory.inspect(input, source, sha256);
           return _saveApiInventory(project, config, name, (
@@ -4108,14 +4117,15 @@ final class DevKitCli {
           ...metadata,
           'operations': operations,
         };
-        if ((metadata['source'] as Map?)?['format'] == 'postman') {
+        final format = (metadata['source'] as Map?)?['format'];
+        if (format == 'postman' || format == 'manual_api') {
           return operations.any(
-                (request) => (request['diagnostics'] as List).isNotEmpty,
+                (operation) => (operation['diagnostics'] as List).isNotEmpty,
               )
               ? _Result.error(
                   4,
                   'partial',
-                  'Some Postman request evidence needs review.',
+                  _inventoryReviewMessage(format),
                   data,
                 )
               : _Result.ok(data);
@@ -4203,6 +4213,10 @@ final class DevKitCli {
       );
     }
     final report = switch (kind) {
+      ManualApiInventory.storageKind => {
+        ...ManualApiInventory.replay(document),
+        'validation_scope': 'manual_operation_declarations',
+      },
       SwaggerOperationInventory.storageKind => {
         ...SwaggerOperationInventory.replay(document),
         'validation_scope': 'operation_inventory',
@@ -4222,10 +4236,14 @@ final class DevKitCli {
         'path': path,
         'sha256': sha256,
         'format': source['format'],
-        'version': source['version'],
+        if (kind == ManualApiInventory.storageKind)
+          'schema_version': source['schema_version']
+        else
+          'version': source['version'],
       },
       for (final entry in report.entries)
         if (entry.key != 'source' ||
+            kind == ManualApiInventory.storageKind ||
             kind == SwaggerOperationInventory.storageKind ||
             kind == PostmanRequestInventory.storageKind)
           entry.key: entry.value,
@@ -4251,18 +4269,21 @@ final class DevKitCli {
     }, dryRun);
     final data = {...changes.data, 'contract': name, ...inventory.report};
     if (data['status'] == 'partial') {
-      final postman = (data['source'] as Map)['format'] == 'postman';
       return _Result.error(
         4,
         'partial',
-        postman
-            ? 'Some Postman request evidence needs review.'
-            : 'Some Swagger operation evidence needs review.',
+        _inventoryReviewMessage((data['source'] as Map)['format']),
         data,
       );
     }
     return _Result.ok(data);
   }
+
+  static String _inventoryReviewMessage(Object? format) => switch (format) {
+    'manual_api' => 'Some manual API declarations need review.',
+    'postman' => 'Some Postman request evidence needs review.',
+    _ => 'Some Swagger operation evidence needs review.',
+  };
 
   static ({Object? input, String sha256}) _readApiSource(
     Project project,

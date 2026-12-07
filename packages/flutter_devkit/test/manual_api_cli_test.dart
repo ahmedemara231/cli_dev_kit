@@ -13,25 +13,25 @@ void main() {
   setUp(() => root = Directory.systemTemp.createTempSync('devkit-manual-api-'));
   tearDown(() => root.deleteSync(recursive: true));
 
+  Future<Map> run(List<String> command, int expected) async {
+    final stdout = StringBuffer();
+    final stderr = StringBuffer();
+    final code = await DevKitCli(
+      stdout: stdout,
+      stderr: stderr,
+    ).run(['--project', root.path, '--json', '--offline', ...command]);
+    expect(code, expected, reason: stdout.toString());
+    expect(stderr.toString(), isEmpty);
+    expect(stdout.toString(), isNot(contains('withheld_')));
+    return (jsonDecode(stdout.toString()) as Map)['data'] as Map;
+  }
+
   Future<Map> inspect(String input, int expected) async {
     final file = File(p.join(root.path, path))..writeAsStringSync(input);
     final bytes = file.readAsBytesSync();
-    final stdout = StringBuffer();
-    final stderr = StringBuffer();
-    final code = await DevKitCli(stdout: stdout, stderr: stderr).run([
-      '--project',
-      root.path,
-      '--json',
-      '--offline',
-      'api',
-      'inspect',
-      path,
-    ]);
-    expect(code, expected, reason: stdout.toString());
-    expect(stderr.toString(), isEmpty);
+    final data = await run(['api', 'inspect', path], expected);
     expect(file.readAsBytesSync(), bytes);
     expect(root.listSync().map((file) => file.path), [file.path]);
-    final data = (jsonDecode(stdout.toString()) as Map)['data'] as Map;
     if (expected != 2) {
       expect(data['source'], {
         'format': 'manual_api',
@@ -82,6 +82,125 @@ operations:
       expect(jsonEncode(result), isNot(contains('withheld_boundary')));
     },
   );
+
+  test(
+    'replays protected manual declarations with original provenance',
+    () async {
+      final inspected = await inspect(r'''
+schema_version: 1
+kind: manual_api_contract
+operations:
+  - id: upload
+    method: POST
+    path: /uploads
+    parameters: []
+    request_media_types:
+      - 'Multipart/Form-Data; boundary=withheld_boundary'
+      - 'multipart/form-data; boundary=withheld_other'
+    responses: null
+  - id: readItems
+    method: GET
+    path: /items
+    parameters: null
+    request_media_types: []
+    responses: []
+''', 4);
+      const catalog = '.devkit/contracts';
+      const storedPath = '$catalog/manual.json';
+      await run(['init', '--protect', '$catalog/sealed.json'], 0);
+      final input = File(p.join(root.path, path));
+      final original = input.readAsBytesSync();
+      final stored = File(p.join(root.path, storedPath));
+      const command = ['api', 'import', path, '--name', 'manual'];
+      await run(['api', 'import', path, '--name', 'sealed'], 2);
+      expect(
+        File(p.join(root.path, '$catalog/sealed.json')).existsSync(),
+        isFalse,
+      );
+      final preview = await run([...command, '--dry-run'], 4);
+      expect(stored.existsSync(), isFalse);
+      final imported = await run(command, 4);
+      expect(imported['sha256'], preview['sha256']);
+      expect(imported['source'], inspected['source']);
+      expect(imported['operations'], inspected['operations']);
+      final storedBytes = stored.readAsBytesSync();
+      expect(utf8.decode(storedBytes), isNot(contains('withheld_')));
+      expect(utf8.decode(storedBytes), isNot(contains('diagnostics')));
+      await run(command, 2);
+      expect(stored.readAsBytesSync(), storedBytes);
+      expect(input.readAsBytesSync(), original);
+      input.renameSync(p.join(root.path, 'moved.yaml'));
+      expect((await run(['api', 'list'], 0))['contracts'], ['manual']);
+      final replay = await run(['api', 'operations', 'manual'], 4);
+      final validated = await run(['api', 'validate', 'manual', '--stored'], 4);
+      for (final report in [replay, validated]) {
+        for (final key in [
+          'source',
+          'authority',
+          'schema_validation',
+          'operations',
+        ]) {
+          expect(report[key], inspected[key], reason: key);
+        }
+      }
+      expect(validated['validation_scope'], 'manual_operation_declarations');
+      expect(validated['stored_record'], {
+        'path': storedPath,
+        'sha256': sha256.convert(storedBytes).toString(),
+        'format': 'manual_api',
+        'schema_version': 1,
+      });
+      await run(['api', 'model', 'manual', 'Item', 'item'], 2);
+      await run(['api', 'diff', 'manual', 'manual'], 2);
+      expect(stored.readAsBytesSync(), storedBytes);
+    },
+  );
+
+  test('rejects malformed stored media and source provenance', () async {
+    await inspect('''
+schema_version: 1
+kind: manual_api_contract
+operations:
+  - id: readItems
+    method: GET
+    path: /items
+    parameters: []
+    request_media_types: [application/json]
+    responses: [200]
+''', 0);
+    await run(['init'], 0);
+    await run(['api', 'import', path, '--name', 'manual'], 0);
+    await run(['api', 'operations', 'manual'], 0);
+    await run(['api', 'validate', 'manual', '--stored'], 0);
+    final stored = File(p.join(root.path, '.devkit/contracts/manual.json'));
+    final content = stored.readAsStringSync();
+    for (final media in [
+      ['application/json'],
+      {'types': [], 'parameterized_entries': 1},
+      {
+        'types': ['application/json'],
+        'parameterized_entries': 65,
+      },
+      {
+        'types': ['application/json', 'application/json'],
+        'parameterized_entries': 0,
+      },
+      {
+        'types': ['application/json; boundary=withheld_parameter'],
+        'parameterized_entries': 1,
+      },
+    ]) {
+      final record = jsonDecode(content) as Map;
+      record['document']['operations'][0]['request_media_types'] = media;
+      stored.writeAsStringSync(jsonEncode(record));
+      expect(await run(['api', 'operations', 'manual'], 2), isEmpty);
+      expect(await run(['api', 'validate', 'manual', '--stored'], 2), isEmpty);
+    }
+    final record = jsonDecode(content) as Map;
+    record['source']['sha256'] = 'withheld_invalid_digest';
+    stored.writeAsStringSync(jsonEncode(record));
+    expect(await run(['api', 'operations', 'manual'], 2), isEmpty);
+  });
 
   test('retains explicit unknowns and reports known path gaps', () async {
     final result = await inspect(r'''

@@ -84,6 +84,17 @@ final class ContractCatalog {
   ({List<Map<String, Object?>> operations, Map<String, Object?> metadata})
   operationInventory(String id) {
     final document = _readDocument(id);
+    if (document['devkit_kind'] == ManualApiInventory.storageKind) {
+      final report = ManualApiInventory.replay(document);
+      return (
+        operations: report['operations'] as List<Map<String, Object?>>,
+        metadata: {
+          'source': report['source'],
+          'authority': report['authority'],
+          'schema_validation': report['schema_validation'],
+        },
+      );
+    }
     if (document['devkit_kind'] == PostmanRequestInventory.storageKind) {
       final report = PostmanRequestInventory.replay(document);
       return (
@@ -233,6 +244,11 @@ final class ContractCatalog {
   _StoredContract _load(String id) => _validatedOpenApi(_readDocument(id));
 
   _StoredContract _validatedOpenApi(Map<String, dynamic> document) {
+    if (document['devkit_kind'] == ManualApiInventory.storageKind) {
+      throw const FormatException(
+        'Manual API catalog records provide operation declarations only.',
+      );
+    }
     if (document['devkit_kind'] == JsonExampleInventory.storageKind) {
       throw const FormatException(
         'JSON examples provide structural observation only.',

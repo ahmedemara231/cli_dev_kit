@@ -1558,6 +1558,12 @@ capabilities:
       explicit unknowns that preserve unverified schema status.
     specification_section: 28
     status: verified
+  - id: C16.24
+    requirement: Import a selected versioned manual API declaration into a guarded local
+      catalog. Replay exact source provenance, bounded media evidence and explicit unknowns
+      without the original file, and preserve unverified schema status.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
@@ -1599,7 +1605,7 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004v
+    source_revision: T-004w
     evidence:
     - T-004e/Nested DTOs
     - T-004f/Offline Swagger 2 operation inventory
@@ -1619,6 +1625,7 @@ capabilities:
     - T-004t/Effective Swagger 2 security declarations
     - T-004u/Postman request observation comparison
     - T-004v/Versioned manual API declaration inspection
+    - T-004w/Guarded manual API catalog import and offline replay
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
@@ -1633,7 +1640,7 @@ capabilities:
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Import and replay bounded manual API declarations under T-004w.
+  next_action: Compare captured manual declarations by explicit operation ID under T-004x.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:

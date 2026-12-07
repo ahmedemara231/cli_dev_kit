@@ -2,6 +2,7 @@ part of 'contract_catalog.dart';
 
 /// Reads the explicit declarations in a versioned manual API document.
 abstract final class ManualApiInventory {
+  static const storageKind = 'manual_api_inventory';
   static const _kind = 'manual_api_contract';
   static final _identifier = RegExp(
     r'^[A-Za-z][A-Za-z0-9_.-]{0,127}(?![\s\S])',
@@ -11,6 +12,7 @@ abstract final class ManualApiInventory {
     r'[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]',
   );
   static final _status = RegExp(r'^(?:[1-5][0-9]{2}|default)$');
+  static final _sha256 = RegExp(r'^[0-9a-f]{64}(?![\s\S])');
   static const _fields = {
     'id',
     'method',
@@ -28,7 +30,74 @@ abstract final class ManualApiInventory {
     Object? input,
     String path,
     String digest,
+  ) => _report(input, _source(path, digest), stored: false);
+
+  static ({Map<String, Object?> report, Map<String, Object?> record}) capture(
+    Object? input,
+    String path,
+    String digest,
   ) {
+    final report = inspect(input, path, digest);
+    final operations = report['operations'] as List<Map<String, Object?>>;
+    return (
+      report: report,
+      record: {
+        'devkit_kind': storageKind,
+        'schema_version': 1,
+        'source': report['source'],
+        'document': {
+          'kind': _kind,
+          'schema_version': 1,
+          'operations': [
+            for (final operation in operations)
+              {for (final field in _fields) field: operation[field]},
+          ],
+        },
+      },
+    );
+  }
+
+  static Map<String, Object?> replay(Map<String, dynamic> record) {
+    final source = record['source'];
+    if (record.length != 4 ||
+        record['devkit_kind'] != storageKind ||
+        record['schema_version'] is! int ||
+        record['schema_version'] != 1 ||
+        source is! Map ||
+        source.length != 4 ||
+        source['format'] != 'manual_api' ||
+        source['schema_version'] is! int ||
+        source['schema_version'] != 1) {
+      throw _invalid;
+    }
+    return _report(
+      record['document'],
+      _source(source['path'], source['sha256']),
+      stored: true,
+    );
+  }
+
+  static Map<String, Object?> _source(Object? path, Object? digest) {
+    if (path is! String ||
+        !_safeText(path, 2048) ||
+        digest is! String ||
+        !_sha256.hasMatch(digest)) {
+      throw _invalid;
+    }
+    validateRelativePath(path);
+    return {
+      'format': 'manual_api',
+      'schema_version': 1,
+      'path': path,
+      'sha256': digest,
+    };
+  }
+
+  static Map<String, Object?> _report(
+    Object? input,
+    Map<String, Object?> source, {
+    required bool stored,
+  }) {
     if (input is! Map ||
         !recognizes(input) ||
         input['schema_version'] is! int ||
@@ -36,11 +105,9 @@ abstract final class ManualApiInventory {
         input.keys.any(
           (key) =>
               !const {'kind', 'schema_version', 'operations'}.contains(key),
-        ) ||
-        !_safeText(path, 2048)) {
+        )) {
       throw _invalid;
     }
-    validateRelativePath(path);
     final observed = input['operations'];
     if (observed is! List || observed.isEmpty || observed.length > 256) {
       throw const FormatException(
@@ -50,7 +117,8 @@ abstract final class ManualApiInventory {
     final ids = <String>{};
     final keys = <_OperationKey>{};
     final operations = [
-      for (final operation in observed) _operation(operation, ids, keys),
+      for (final operation in observed)
+        _operation(operation, ids, keys, stored: stored),
     ];
     final partial = operations.any(
       (operation) => (operation['diagnostics'] as List).isNotEmpty,
@@ -59,12 +127,7 @@ abstract final class ManualApiInventory {
       'authority': 'manual_declaration',
       'schema_validation': 'unverified',
       'status': partial ? 'partial' : 'observed',
-      'source': {
-        'format': 'manual_api',
-        'schema_version': 1,
-        'path': path,
-        'sha256': digest,
-      },
+      'source': source,
       'operations': operations,
     };
   }
@@ -72,8 +135,9 @@ abstract final class ManualApiInventory {
   static Map<String, Object?> _operation(
     Object? raw,
     Set<String> ids,
-    Set<_OperationKey> keys,
-  ) {
+    Set<_OperationKey> keys, {
+    required bool stored,
+  }) {
     if (raw is! Map ||
         raw.length != _fields.length ||
         !_fields.every(raw.containsKey)) {
@@ -108,7 +172,8 @@ abstract final class ManualApiInventory {
       for (final match in _template.allMatches(route)) match[1]!,
     };
     final parameters = _parameters(raw['parameters']);
-    final mediaTypes = _media(raw['request_media_types']);
+    final media = raw['request_media_types'];
+    final mediaTypes = stored ? _storedMedia(media) : _media(media);
     final responses = _responses(raw['responses']);
     final pathParameters = {
       for (final parameter in parameters ?? const [])
@@ -187,7 +252,7 @@ abstract final class ManualApiInventory {
     var parameterized = 0;
     for (final entry in input) {
       final media = _parseMediaType(entry);
-      if (media == null) throw _invalid;
+      if (media == null || !_safeText(media.type, 512)) throw _invalid;
       types.add(media.type);
       if (media.parameterized) parameterized++;
     }
@@ -195,6 +260,32 @@ abstract final class ManualApiInventory {
       'types': types.toList()..sort(),
       'parameterized_entries': parameterized,
     };
+  }
+
+  static Map<String, Object?>? _storedMedia(Object? input) {
+    if (input == null) return null;
+    if (input is! Map || input.length != 2) throw _invalid;
+    final types = input['types'];
+    final parameterized = input['parameterized_entries'];
+    if (types is! List ||
+        types.length > 64 ||
+        parameterized is! int ||
+        parameterized < 0 ||
+        parameterized > 64 ||
+        (types.isEmpty && parameterized != 0)) {
+      throw _invalid;
+    }
+    final validated = <String>[];
+    for (final type in types) {
+      if (type is! String ||
+          !_safeText(type, 512) ||
+          !_mediaType.hasMatch(type) ||
+          (validated.isNotEmpty && validated.last.compareTo(type) >= 0)) {
+        throw _invalid;
+      }
+      validated.add(type);
+    }
+    return {'types': validated, 'parameterized_entries': parameterized};
   }
 
   static List<String>? _responses(Object? input) {

@@ -42,6 +42,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C16.21 | `api inspect FILE`, `api operations CONTRACT`, `api validate CONTRACT --stored` | Reports effective Swagger 2 security alternatives and scheme types from a minimized capture. Unresolved schemes and older records retain explicit evidence limits. |
 | C16.22 | `api diff OLD NEW` | Compares two Postman captures by observed relative method and path. Reports one-sided declarations, ambiguous duplicates and incomplete requests with both source digests. |
 | C16.23 | `api inspect FILE` | Inspects a version 1 `manual_api_contract` document. Each operation declares `id`, `method`, `path`, `parameters`, `request_media_types` and `responses`. Use `null` for unknown parameters, media or statuses and `[]` for a known empty declaration. |
+| C16.24 | `api import FILE`, `api operations CONTRACT`, `api validate CONTRACT --stored` | Stores versioned manual declarations in the guarded catalog. Offline replay preserves explicit unknowns, original provenance, media observations and unverified schema status. |
 | C22, C27, C32, C36, C37, C50 | `l10n audit`, `mcp serve`, `security secrets`, `changes`, `upgrade flutter`, `workflow validate`, `workflow run` | scoped package tests |
 | C02 | `profile validate [ID VERSION]` | `test/profiles_test.dart`, `test/cli_workflow_test.dart` |
 | C03, C04 | `skill inspect NAME`, `skill validate [NAME]`, `rule inspect ID` | `test/guidance_test.dart`, `test/cli_workflow_test.dart` |
