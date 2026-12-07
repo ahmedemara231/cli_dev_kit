@@ -646,7 +646,9 @@ components:
     expect(entries.last['enum_value_count'], 2);
     final items = evidence['responses']['200']['entries'].single['array_items'];
     expect(items['types'], ['object']);
-    expect(items, isNot(contains('object_properties')));
+    final nested = items['object_properties']['entries'].single;
+    expect(nested['name'], 'deep_field');
+    expect(nested['types'], ['boolean']);
     expect(
       evidence['responses']['201']['entries'].single['array_items']['status'],
       'not_declared',
@@ -672,7 +674,6 @@ components:
       'withheld_two',
       'withheld_name@example.invalid',
       'withheld_invalid_enum',
-      'deep_field',
     ]) {
       expect(output, isNot(contains(literal)));
     }
@@ -724,6 +725,109 @@ components:
     expect(properties.last['entries'], isEmpty);
     expect(properties.last['diagnostics'], ['schema_detail_limit']);
   });
+
+  test(
+    'retains bounded nested payload shapes and recursive evidence',
+    () async {
+      final checked = await validate(r'''
+openapi: 3.1.0
+paths:
+  /entries:
+    get:
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Entry'}
+components:
+  schemas:
+    Entry:
+      type: object
+      required: [primary]
+      properties:
+        dynamic: {$dynamicRef: '#withheld_dynamic'}
+        children:
+          type: array
+          items: {$ref: '#/components/schemas/Entry'}
+        primary: {$ref: '#/components/schemas/Label'}
+        secondary: {$ref: '#/components/schemas/Label'}
+    Label:
+      type: object
+      properties:
+        text:
+          type: [string, 'null']
+          enum: [withheld_enum, null]
+''', 4);
+      final evidence =
+          checked['data']['operations'].single['payload_schema_evidence'];
+      final items =
+          evidence['responses']['200']['entries'].single['array_items'];
+      final fields = {
+        for (final item in items['object_properties']['entries'] as List)
+          item['name']: item,
+      };
+      expect(fields['children']['array_items']['diagnostics'], [
+        'recursive_schema_reference',
+      ]);
+      expect(fields['dynamic']['diagnostics'], ['unresolved_schema_reference']);
+      expect(fields['primary']['declared_required'], true);
+      expect(fields['secondary']['declared_required'], false);
+      for (final label in [fields['primary'], fields['secondary']]) {
+        final text = label['object_properties']['entries'].single;
+        expect(text['nullable_by_type'], true);
+        expect(text['enum_value_count'], 2);
+        expect(text['status'], 'observed');
+      }
+      final output = jsonEncode(checked);
+      expect(output, isNot(contains('withheld_dynamic')));
+      expect(output, isNot(contains('withheld_enum')));
+    },
+  );
+
+  test(
+    'preserves declared type at the nested observation depth boundary',
+    () async {
+      Map<String, Object?> nested(int depth) => depth == 0
+          ? {'type': 'integer'}
+          : {
+              'type': 'object',
+              'properties': {'child_$depth': nested(depth - 1)},
+            };
+      final checked = await validate(
+        jsonEncode({
+          'openapi': '3.1.0',
+          'paths': {
+            '/items': {
+              'get': {
+                'responses': {
+                  '200': {
+                    'content': {
+                      'application/json': {'schema': nested(6)},
+                    },
+                  },
+                },
+              },
+            },
+          },
+        }),
+        4,
+      );
+      final evidence =
+          checked['data']['operations'].single['payload_schema_evidence'];
+      Map shape = evidence['responses']['200']['entries'].single as Map;
+      for (var depth = 6; depth > 2; depth--) {
+        expect(shape['status'], 'partial');
+        shape = shape['object_properties']['entries'].single as Map;
+        expect(shape['name'], 'child_$depth');
+      }
+      expect(shape['types'], ['object']);
+      expect(shape['diagnostics'], ['schema_depth_limit']);
+      expect(shape, isNot(contains('object_properties')));
+      expect(jsonEncode(checked), isNot(contains('child_2')));
+    },
+  );
 
   test('leaves custom schema dialects and reference constraints unresolved', () async {
     const definition = r'''

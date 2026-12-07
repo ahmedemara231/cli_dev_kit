@@ -137,6 +137,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C16.25 | §28 | Exact manual capture comparison verifies authored ID matching, route and metadata changes, declaration gaps, rejected mixed formats and unverified schema compatibility. |
 | C16.26 | §28 | Bounded OpenAPI 3.0 and 3.1 preflight and stored replay verify root payload types, type-level nullability, local success and error schemas, and unresolved or untyped shape diagnostics. |
 | C16.27 | §28 | OpenAPI payload evidence verifies immediate property requiredness, array item types, enum counts, withheld labels and literals, and the shared detail budget. |
+| C16.28 | §28 | Bounded nested OpenAPI payload evidence verifies shared local declarations, object and array traversal, recursive and dynamic gaps and explicit depth limits. |
 | C23.5 | §42 | `ai_capabilities.dart` and `ai_capabilities_test.dart` verify strict versioned reports and execution-kind boundaries. |
 | E22.3 | §50 | `ai_capabilities.dart`, `cli.dart`, and the T-007b report and foundation tests verify readiness, offline policy and read-only inventory output. |
 | C37.3 | §67 | `maintenance.dart` and `maintenance_test.dart` verify target ranges and provenance. The T-008e report records the actual Flutter target from a detached checkout. |

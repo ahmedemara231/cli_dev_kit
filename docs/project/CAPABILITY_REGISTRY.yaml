@@ -1582,6 +1582,12 @@ capabilities:
       evidence without exposing literal values or asserting schema compatibility.
     specification_section: 28
     status: verified
+  - id: C16.28
+    requirement: Report bounded nested OpenAPI objects and array items with locally
+      resolved schema declarations, recursive and dynamic reference gaps and explicit depth
+      and observation limits. Preserve literal redaction and unverified schema status.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
@@ -1624,7 +1630,7 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004z
+    source_revision: T-004aa
     evidence:
     - T-004e/Nested DTOs
     - T-004f/Offline Swagger 2 operation inventory
@@ -1648,12 +1654,13 @@ capabilities:
     - T-004x/Manual API declaration comparison
     - T-004y/Declared OpenAPI payload schema types
     - T-004z/Immediate OpenAPI payload property and item declarations
+    - T-004aa/Bounded nested OpenAPI payload declarations
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
     and generated model compatibility remain incomplete.
   - Catalog operation listing reports effective parameter names, locations and required flags.
-    Draft preflight checks declared path bindings, payload types and immediate fields. Schema
+    Draft preflight checks declared path bindings and bounded nested payload declarations. Schema
     serialization and full schema validation remain open. Swagger 2 inspection and import report a bounded operation inventory.
     Inventory comparison covers observed routes, parameters and statuses. Schema compatibility and
     generation remain open for that format.
@@ -1663,7 +1670,7 @@ capabilities:
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Extend OpenAPI payload evidence to nested properties and array items under T-004aa.
+  next_action: Compare OpenAPI payload declarations by operation and media under T-004ab.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:

@@ -32,10 +32,12 @@ final class _SchemaShapeProjection {
     'https://json-schema.org/draft/2020-12/schema',
   };
   static const _maxProperties = 64;
+  static const _maxDepth = 4;
 
   final _FragmentResolver resolver;
   final bool _isOpenApi31;
   final bool _unsupportedDialect;
+  final _activeSchemas = Set<Map<String, dynamic>>.identity();
   var _remainingMedia = 1024;
   var _remainingChildren = 1024;
 
@@ -45,15 +47,12 @@ final class _SchemaShapeProjection {
     return {
       'media_type': mediaType,
       ...(media.containsKey('schema')
-          ? _observeSchema(media['schema'], includeChildren: true)
+          ? _observeSchema(media['schema'], depth: 0)
           : _schemaShape('not_declared')),
     };
   }
 
-  Map<String, Object?> _observeSchema(
-    Object? raw, {
-    required bool includeChildren,
-  }) {
+  Map<String, Object?> _observeSchema(Object? raw, {required int depth}) {
     if (_isOpenApi31 && _unsupportedDialect) {
       return _schemaShape('partial', diagnostic: 'unsupported_schema_dialect');
     }
@@ -74,6 +73,20 @@ final class _SchemaShapeProjection {
         (!_isOpenApi31 || !_standardDialects.contains(schema[r'$schema']))) {
       return _schemaShape('partial', diagnostic: 'unsupported_schema_dialect');
     }
+    if (!_activeSchemas.add(schema)) {
+      return _schemaShape('partial', diagnostic: 'recursive_schema_reference');
+    }
+    try {
+      return _observeDeclarations(schema, depth);
+    } finally {
+      _activeSchemas.remove(schema);
+    }
+  }
+
+  Map<String, Object?> _observeDeclarations(
+    Map<String, dynamic> schema,
+    int depth,
+  ) {
     final shape = _declaredType(schema);
     final diagnostics = shape['diagnostics'] as List<String>;
     if (schema.containsKey('enum')) {
@@ -82,9 +95,18 @@ final class _SchemaShapeProjection {
       shape['enum_value_count'] = valid ? values.length : null;
       if (!valid) diagnostics.add('invalid_enum_declaration');
     }
-    if (includeChildren) {
+    if (depth == _maxDepth) {
+      if (const {
+        'properties',
+        'required',
+        'items',
+        'prefixItems',
+      }.any(schema.containsKey)) {
+        diagnostics.add('schema_depth_limit');
+      }
+    } else {
       if (schema.containsKey('properties') || schema.containsKey('required')) {
-        shape['object_properties'] = _objectProperties(schema);
+        shape['object_properties'] = _objectProperties(schema, depth + 1);
       }
       if (schema.containsKey('prefixItems')) {
         shape['array_items'] = _schemaShape(
@@ -92,7 +114,7 @@ final class _SchemaShapeProjection {
           diagnostic: 'unsupported_positional_items',
         );
       } else if (schema.containsKey('items')) {
-        shape['array_items'] = _observeChild(schema['items']);
+        shape['array_items'] = _observeChild(schema['items'], depth + 1);
       } else if ((shape['types'] as List).contains('array')) {
         shape['array_items'] = _isOpenApi31
             ? _schemaShape('not_declared')
@@ -102,6 +124,7 @@ final class _SchemaShapeProjection {
     final properties = shape['object_properties'] as Map?;
     final items = shape['array_items'] as Map?;
     if (diagnostics.contains('invalid_enum_declaration') ||
+        diagnostics.contains('schema_depth_limit') ||
         properties?['status'] == 'partial' ||
         items?['status'] == 'partial') {
       shape['status'] = 'partial';
@@ -109,15 +132,18 @@ final class _SchemaShapeProjection {
     return shape;
   }
 
-  Map<String, Object?> _observeChild(Object? raw) {
+  Map<String, Object?> _observeChild(Object? raw, int depth) {
     if (_remainingChildren <= 0) {
       return _schemaShape('partial', diagnostic: 'schema_detail_limit');
     }
     _remainingChildren--;
-    return _observeSchema(raw, includeChildren: false);
+    return _observeSchema(raw, depth: depth);
   }
 
-  Map<String, Object?> _objectProperties(Map<String, dynamic> schema) {
+  Map<String, Object?> _objectProperties(
+    Map<String, dynamic> schema,
+    int childDepth,
+  ) {
     final rawProperties = schema.containsKey('properties')
         ? schema['properties']
         : const <String, dynamic>{};
@@ -151,7 +177,7 @@ final class _SchemaShapeProjection {
         properties.add({
           'name': name,
           'declared_required': requiredNames?.contains(name),
-          ..._observeChild(rawProperties[name]),
+          ..._observeChild(rawProperties[name], childDepth),
         });
       }
       withheld = withheldNames;
