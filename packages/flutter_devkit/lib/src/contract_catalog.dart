@@ -13,6 +13,7 @@ import 'snapshot_reader.dart';
 
 part 'manual_api_inventory.dart';
 part 'openapi_media_types.dart';
+part 'openapi_payload_comparison.dart';
 part 'openapi_payload_schemas.dart';
 part 'openapi_security.dart';
 part 'swagger_operation_inventory.dart';
@@ -186,6 +187,14 @@ final class ContractCatalog {
     final removed = <Map<String, Object?>>[];
     final changed = <Map<String, Object?>>[];
     final unresolved = <Map<String, Object?>>[];
+    final payloadCandidates =
+        <
+          ({
+            Map<String, Object?> before,
+            Map<String, Object?> after,
+            Map<String, Object?> result,
+          })
+        >[];
     var unchanged = 0;
     for (final key in keys) {
       final old = previousOperations[key];
@@ -211,7 +220,7 @@ final class ContractCatalog {
         } else {
           final oldStatuses = old.summary['responses'] as List<String>;
           final nextStatuses = next.summary['responses'] as List<String>;
-          changed.add({
+          final result = <String, Object?>{
             'method': key.method,
             'path': key.path,
             'before': old.summary,
@@ -228,8 +237,34 @@ final class ContractCatalog {
             'potential_breaking': fields.any(
               (field) => !_metadataFields.contains(field),
             ),
-          });
+          };
+          changed.add(result);
+          if (fields.any(_payloadFields.contains)) {
+            payloadCandidates.add((
+              before: old.summary,
+              after: next.summary,
+              result: result,
+            ));
+          }
         }
+      }
+    }
+
+    final previousPayloads = describeOpenApiPayloadDeclarations(
+      previous.document,
+      [for (final candidate in payloadCandidates) candidate.before],
+    );
+    final currentPayloads = describeOpenApiPayloadDeclarations(
+      current.document,
+      [for (final candidate in payloadCandidates) candidate.after],
+    );
+    for (final (index, candidate) in payloadCandidates.indexed) {
+      final comparison = _compareOpenApiPayloads(
+        previousPayloads[index],
+        currentPayloads[index],
+      );
+      if (comparison != null) {
+        candidate.result['payload_declaration_changes'] = comparison;
       }
     }
 
@@ -417,6 +452,12 @@ const _metadataFields = {
   'operation.deprecated',
   'path_item.summary',
   'path_item.description',
+};
+
+const _payloadFields = {
+  'operation.requestBody',
+  'operation.responses',
+  'referenced_definitions',
 };
 
 const _methods = {

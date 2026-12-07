@@ -271,6 +271,119 @@ void main() {
     expect(diff['review_required'], isTrue);
   });
 
+  test('compares bounded payload declarations by operation and media', () {
+    Map<String, Object?> media(Object? type) => {
+      if (type != null) 'schema': {'type': type, 'example': 'withheld_value'},
+    };
+    Map<String, Object?> content(Map<String, Object?> entries) => {
+      'content': entries,
+    };
+    Map<String, Object?> contract({required bool updated}) => _openApi(
+      {
+        '/items': {
+          'post': _operation(
+            extras: {
+              'requestBody': content({
+                'application/json': media('object'),
+                if (!updated)
+                  'application/json; charset=withheld_parameter': media(
+                    'string',
+                  ),
+                if (!updated) 'application/xml': media('object'),
+                if (updated) 'multipart/form-data': media('object'),
+              }),
+              'responses': {
+                '200': {r'$ref': '#/components/responses/Success'},
+                '404': content({
+                  'application/problem+json': media(updated ? 'object' : null),
+                }),
+                '422': updated
+                    ? content({'application/problem+json': media('object')})
+                    : {r'$ref': 'https://example.invalid/withheld_response'},
+              },
+            },
+          ),
+        },
+      },
+      extras: {
+        'components': {
+          'responses': {
+            'Success': content({
+              'application/json': media(
+                updated ? ['null', 'number'] : 'number',
+              ),
+            }),
+          },
+        },
+      },
+    );
+    save('before', contract(updated: false));
+    save('after', contract(updated: true));
+    final oldBytes = stored('before').readAsBytesSync();
+    final newBytes = stored('after').readAsBytesSync();
+    final diff = catalog.diff('before', 'after');
+    final operation = _operations(diff, 'changed').single;
+    expect(operation['changed_fields'], contains('referenced_definitions'));
+    expect(operation['potential_breaking'], isTrue);
+    final payload = operation['payload_declaration_changes'] as Map;
+    expect(payload['comparison_scope'], 'declared_payload_root_types');
+    expect(payload['schema_compatibility'], 'unverified');
+    expect(payload['changes'], [
+      {
+        'in': 'request',
+        'media_type': 'application/xml',
+        'change': 'media_removed',
+      },
+      {
+        'in': 'request',
+        'media_type': 'multipart/form-data',
+        'change': 'media_added',
+      },
+      {
+        'in': 'response',
+        'response_status': '200',
+        'media_type': 'application/json',
+        'change': 'root_declaration_changed',
+        'changed_fields': ['types', 'nullable_by_type'],
+        'before': {
+          'types': ['number'],
+          'nullable_by_type': false,
+        },
+        'after': {
+          'types': ['null', 'number'],
+          'nullable_by_type': true,
+        },
+      },
+    ]);
+    expect(payload['unresolved'], [
+      {
+        'in': 'request',
+        'media_type': 'application/json',
+        'code': 'root_type_unavailable',
+        'before': 'ambiguous',
+        'after': 'observed',
+      },
+      {
+        'in': 'response',
+        'response_status': '404',
+        'media_type': 'application/problem+json',
+        'code': 'root_type_unavailable',
+        'before': 'not_declared',
+        'after': 'observed',
+      },
+      {
+        'in': 'response',
+        'response_status': '422',
+        'code': 'partial_media_declarations',
+        'before': 'partial',
+        'after': 'observed',
+      },
+    ]);
+    expect(jsonEncode(diff), isNot(contains('withheld_')));
+    expect(stored('before').readAsBytesSync(), oldBytes);
+    expect(stored('after').readAsBytesSync(), newBytes);
+  });
+
   test(
     'reports operation ID, request body presence, and response status changes',
     () {

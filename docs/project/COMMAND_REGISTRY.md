@@ -47,6 +47,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C16.26 | `api validate FILE`, `api validate CONTRACT --stored` | Reports bounded declared OpenAPI payload types and type-level nullability by request and response media. Retains missing and unresolved shape evidence and unverified schema status. |
 | C16.27 | `api validate FILE`, `api validate CONTRACT --stored` | Reports bounded immediate payload properties, explicitly declared requiredness, array item types and enum counts. Retains unresolved flags and counts withheld property names. |
 | C16.28 | `api validate FILE`, `api validate CONTRACT --stored` | Traverses bounded nested OpenAPI payload objects and arrays. Preserves repeated local schema evidence, recursive gaps and explicit depth limits. |
+| C16.29 | `api diff OLD NEW` | Reports declared OpenAPI payload root type, type-level nullability and media changes on matching changed operations. Preserves ambiguous and incomplete evidence with unverified schema compatibility. |
 | C22, C27, C32, C36, C37, C50 | `l10n audit`, `mcp serve`, `security secrets`, `changes`, `upgrade flutter`, `workflow validate`, `workflow run` | scoped package tests |
 | C02 | `profile validate [ID VERSION]` | `test/profiles_test.dart`, `test/cli_workflow_test.dart` |
 | C03, C04 | `skill inspect NAME`, `skill validate [NAME]`, `rule inspect ID` | `test/guidance_test.dart`, `test/cli_workflow_test.dart` |

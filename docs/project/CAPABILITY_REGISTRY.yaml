@@ -1588,6 +1588,12 @@ capabilities:
       and observation limits. Preserve literal redaction and unverified schema status.
     specification_section: 28
     status: verified
+  - id: C16.29
+    requirement: Compare bounded OpenAPI request and response payload declarations by
+      operation and media. Report declared root type or nullability changes and incomplete
+      or ambiguous observations without inferring schema compatibility.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
@@ -1600,6 +1606,7 @@ capabilities:
   - packages/flutter_devkit/lib/src/openapi_draft_validation.dart
   - packages/flutter_devkit/lib/src/openapi_media_types.dart
   - packages/flutter_devkit/lib/src/openapi_payload_schemas.dart
+  - packages/flutter_devkit/lib/src/openapi_payload_comparison.dart
   - packages/flutter_devkit/lib/src/openapi_security.dart
   - packages/flutter_devkit/lib/src/manual_api_inventory.dart
   - packages/flutter_devkit/lib/src/api_models.dart
@@ -1630,7 +1637,7 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004aa
+    source_revision: T-004ab
     evidence:
     - T-004e/Nested DTOs
     - T-004f/Offline Swagger 2 operation inventory
@@ -1655,6 +1662,7 @@ capabilities:
     - T-004y/Declared OpenAPI payload schema types
     - T-004z/Immediate OpenAPI payload property and item declarations
     - T-004aa/Bounded nested OpenAPI payload declarations
+    - T-004ab/OpenAPI payload declaration comparison
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
@@ -1670,7 +1678,7 @@ capabilities:
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Compare OpenAPI payload declarations by operation and media under T-004ab.
+  next_action: Bind supported API comparisons to exact stored record bytes under T-004ac.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:
