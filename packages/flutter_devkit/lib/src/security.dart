@@ -315,6 +315,19 @@ bool _isCredentialField(String key) => _credentialFields.contains(
   key.toLowerCase().replaceAll(_credentialSeparators, ''),
 );
 
+final _unsafeApiProperty = RegExp(
+  r'[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]',
+);
+
+/// Checks a property label before exposing it in an API inventory.
+bool isSafeApiPropertyName(String name) =>
+    name.length <= 128 &&
+    name.isNotEmpty &&
+    !_unsafeApiProperty.hasMatch(name) &&
+    !name.contains('@') &&
+    !name.contains('://') &&
+    !containsRecognizedCredential(name);
+
 /// Checks the credential shapes recognized by configuration redaction.
 bool containsRecognizedCredential(String text) {
   if (_patterns.values.any((pattern) => pattern.hasMatch(text))) return true;

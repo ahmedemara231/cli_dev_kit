@@ -31,21 +31,29 @@ final class _SchemaShapeProjection {
     'https://spec.openapis.org/oas/3.1/dialect/base',
     'https://json-schema.org/draft/2020-12/schema',
   };
+  static const _maxProperties = 64;
 
   final _FragmentResolver resolver;
   final bool _isOpenApi31;
   final bool _unsupportedDialect;
-  var _remaining = 1024;
+  var _remainingMedia = 1024;
+  var _remainingChildren = 1024;
 
   Map<String, Object?>? observe(String mediaType, Map media) {
-    if (_remaining <= 0) return null;
-    _remaining--;
-    return {'media_type': mediaType, ..._shape(media)};
+    if (_remainingMedia <= 0) return null;
+    _remainingMedia--;
+    return {
+      'media_type': mediaType,
+      ...(media.containsKey('schema')
+          ? _observeSchema(media['schema'], includeChildren: true)
+          : _schemaShape('not_declared')),
+    };
   }
 
-  Map<String, Object?> _shape(Map media) {
-    if (!media.containsKey('schema')) return _schemaShape('not_declared');
-    final raw = media['schema'];
+  Map<String, Object?> _observeSchema(
+    Object? raw, {
+    required bool includeChildren,
+  }) {
     if (_isOpenApi31 && _unsupportedDialect) {
       return _schemaShape('partial', diagnostic: 'unsupported_schema_dialect');
     }
@@ -66,6 +74,111 @@ final class _SchemaShapeProjection {
         (!_isOpenApi31 || !_standardDialects.contains(schema[r'$schema']))) {
       return _schemaShape('partial', diagnostic: 'unsupported_schema_dialect');
     }
+    final shape = _declaredType(schema);
+    final diagnostics = shape['diagnostics'] as List<String>;
+    if (schema.containsKey('enum')) {
+      final values = schema['enum'];
+      final valid = values is List && values.isNotEmpty;
+      shape['enum_value_count'] = valid ? values.length : null;
+      if (!valid) diagnostics.add('invalid_enum_declaration');
+    }
+    if (includeChildren) {
+      if (schema.containsKey('properties') || schema.containsKey('required')) {
+        shape['object_properties'] = _objectProperties(schema);
+      }
+      if (schema.containsKey('prefixItems')) {
+        shape['array_items'] = _schemaShape(
+          'partial',
+          diagnostic: 'unsupported_positional_items',
+        );
+      } else if (schema.containsKey('items')) {
+        shape['array_items'] = _observeChild(schema['items']);
+      } else if ((shape['types'] as List).contains('array')) {
+        shape['array_items'] = _isOpenApi31
+            ? _schemaShape('not_declared')
+            : _schemaShape('partial', diagnostic: 'array_items_missing');
+      }
+    }
+    final properties = shape['object_properties'] as Map?;
+    final items = shape['array_items'] as Map?;
+    if (diagnostics.contains('invalid_enum_declaration') ||
+        properties?['status'] == 'partial' ||
+        items?['status'] == 'partial') {
+      shape['status'] = 'partial';
+    }
+    return shape;
+  }
+
+  Map<String, Object?> _observeChild(Object? raw) {
+    if (_remainingChildren <= 0) {
+      return _schemaShape('partial', diagnostic: 'schema_detail_limit');
+    }
+    _remainingChildren--;
+    return _observeSchema(raw, includeChildren: false);
+  }
+
+  Map<String, Object?> _objectProperties(Map<String, dynamic> schema) {
+    final rawProperties = schema.containsKey('properties')
+        ? schema['properties']
+        : const <String, dynamic>{};
+    final requiredNames = _requiredProperties(schema);
+    final diagnostics = <String>[
+      if (requiredNames == null) 'invalid_required_declaration',
+    ];
+    final properties = <Map<String, Object?>>[];
+    int? withheld;
+    int? unmatched;
+    if (rawProperties is! Map<String, dynamic>) {
+      diagnostics.add('invalid_properties_declaration');
+    } else if (rawProperties.length > _maxProperties) {
+      diagnostics.add('property_observation_limit');
+    } else {
+      var withheldNames = 0;
+      unmatched = requiredNames
+          ?.where((name) => !rawProperties.containsKey(name))
+          .length;
+      for (final name in rawProperties.keys.toList()..sort()) {
+        if (!isSafeApiPropertyName(name)) {
+          withheldNames++;
+          continue;
+        }
+        if (_remainingChildren <= 0) {
+          if (!diagnostics.contains('schema_detail_limit')) {
+            diagnostics.add('schema_detail_limit');
+          }
+          continue;
+        }
+        properties.add({
+          'name': name,
+          'declared_required': requiredNames?.contains(name),
+          ..._observeChild(rawProperties[name]),
+        });
+      }
+      withheld = withheldNames;
+    }
+    return {
+      'status':
+          diagnostics.isNotEmpty ||
+              (withheld ?? 0) > 0 ||
+              properties.any((property) => property['status'] == 'partial')
+          ? 'partial'
+          : 'observed',
+      'entries': properties,
+      'unlisted_required_count': unmatched,
+      'withheld_property_count': withheld,
+      'diagnostics': diagnostics,
+    };
+  }
+
+  Set<String>? _requiredProperties(Map<String, dynamic> schema) {
+    if (!schema.containsKey('required')) return const {};
+    final raw = schema['required'];
+    if (raw is! List || raw.length > _maxProperties) return null;
+    final names = raw.whereType<String>().toSet();
+    return names.length == raw.length ? names : null;
+  }
+
+  Map<String, Object?> _declaredType(Map<String, dynamic> schema) {
     final nullable = schema['nullable'];
     if (!_isOpenApi31 && schema.containsKey('nullable') && nullable is! bool) {
       return _schemaShape(

@@ -153,7 +153,8 @@ abstract final class JsonExampleInventory {
       final properties = value['properties'];
       if (properties is! Map || properties.length > 128) throw _invalid;
       for (final entry in properties.entries) {
-        if (entry.key is! String || !_safeProperty(entry.key as String)) {
+        if (entry.key is! String ||
+            !isSafeApiPropertyName(entry.key as String)) {
           throw _invalid;
         }
         _validateStructure(
@@ -182,14 +183,6 @@ abstract final class JsonExampleInventory {
 }
 
 final _unsafeField = RegExp(r'[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]');
-
-bool _safeProperty(String name) =>
-    name.length <= 128 &&
-    name.isNotEmpty &&
-    !_unsafeField.hasMatch(name) &&
-    !name.contains('@') &&
-    !name.contains('://') &&
-    !containsRecognizedCredential(name);
 
 final class _ExampleObservation {
   final _types = <String, int>{};
@@ -223,7 +216,7 @@ final class _ExampleObservation {
     } else if (value is Map<String, dynamic>) {
       for (final entry in value.entries) {
         final name = entry.key;
-        if (!_safeProperty(name)) {
+        if (!isSafeApiPropertyName(name)) {
           consume(1);
           _withheldProperties++;
           continue;

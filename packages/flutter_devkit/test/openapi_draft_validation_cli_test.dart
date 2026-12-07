@@ -422,7 +422,7 @@ components:
     Problem:
       type: object
       properties:
-        withheld_property: {type: string}
+        message: {type: string, default: withheld_default}
 ''', 0);
     final data = checked['data'];
     expect(data['schema_validation'], 'unverified');
@@ -454,8 +454,26 @@ components:
       'types': ['object'],
       'nullable_by_type': false,
       'diagnostics': [],
+      'object_properties': {
+        'status': 'observed',
+        'entries': [
+          {
+            'name': 'message',
+            'declared_required': false,
+            'status': 'observed',
+            'types': ['string'],
+            'nullable_by_type': false,
+            'diagnostics': [],
+          },
+        ],
+        'unlisted_required_count': 0,
+        'withheld_property_count': 0,
+        'diagnostics': [],
+      },
     });
-    expect(jsonEncode(checked), isNot(contains('withheld_')));
+    final output = jsonEncode(checked);
+    expect(output, isNot(contains('withheld_sample')));
+    expect(output, isNot(contains('withheld_default')));
 
     await run(['init'], 0);
     await run(['api', 'import', path, '--name', 'payload'], 0);
@@ -558,6 +576,153 @@ components:
       operations.last['media_type_evidence']['responses']['200']['types'],
       hasLength(64),
     );
+  });
+
+  test('reports bounded property, array item and enum declarations', () async {
+    final checked = await validate(r'''
+openapi: 3.1.0
+paths:
+  /entries:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [label, inherited]
+              properties:
+                label:
+                  type: [string, 'null']
+                  default: withheld_default
+                mode:
+                  type: string
+                  enum: [withheld_one, withheld_two]
+                'withheld_name@example.invalid': {type: string}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Entry'}
+        '201':
+          content:
+            application/json:
+              schema: {type: array}
+        '206':
+          content:
+            application/json:
+              schema:
+                type: array
+                prefixItems: [{type: string}]
+        '422':
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                required: [message, message]
+                properties:
+                  message:
+                    type: string
+                    enum: withheld_invalid_enum
+components:
+  schemas:
+    Entry:
+      type: object
+      properties:
+        deep_field: {type: boolean}
+''', 4);
+    final data = checked['data'];
+    expect(data['schema_validation'], 'unverified');
+    final evidence = data['operations'].single['payload_schema_evidence'];
+    final fields = evidence['request']['entries'].single['object_properties'];
+    expect(fields['status'], 'partial');
+    expect(fields['unlisted_required_count'], 1);
+    expect(fields['withheld_property_count'], 1);
+    final entries = fields['entries'] as List;
+    expect(entries.map((entry) => entry['name']), ['label', 'mode']);
+    expect(entries.map((entry) => entry['declared_required']), [true, false]);
+    expect(entries.first['nullable_by_type'], true);
+    expect(entries.last['enum_value_count'], 2);
+    final items = evidence['responses']['200']['entries'].single['array_items'];
+    expect(items['types'], ['object']);
+    expect(items, isNot(contains('object_properties')));
+    expect(
+      evidence['responses']['201']['entries'].single['array_items']['status'],
+      'not_declared',
+    );
+    expect(
+      evidence['responses']['206']['entries']
+          .single['array_items']['diagnostics'],
+      ['unsupported_positional_items'],
+    );
+    final error = evidence['responses']['422']['entries'].single;
+    expect(error['status'], 'partial');
+    expect(error['object_properties']['diagnostics'], [
+      'invalid_required_declaration',
+    ]);
+    final message = error['object_properties']['entries'].single;
+    expect(message['declared_required'], isNull);
+    expect(message['enum_value_count'], isNull);
+    expect(message['diagnostics'], ['invalid_enum_declaration']);
+    final output = jsonEncode(checked);
+    for (final literal in [
+      'withheld_default',
+      'withheld_one',
+      'withheld_two',
+      'withheld_name@example.invalid',
+      'withheld_invalid_enum',
+      'deep_field',
+    ]) {
+      expect(output, isNot(contains(literal)));
+    }
+  });
+
+  test('bounds immediate property evidence across the document', () async {
+    final checked = await validate(
+      jsonEncode({
+        'openapi': '3.1.0',
+        'paths': {
+          for (var route = 0; route < 17; route++)
+            '/items/$route': {
+              'get': {
+                'responses': {
+                  '200': {
+                    'content': {
+                      'application/json': {
+                        'schema': {
+                          'type': 'object',
+                          'properties': {
+                            for (var field = 0; field < 64; field++)
+                              'field_$field': {'type': 'string'},
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+        },
+      }),
+      4,
+    );
+    final operations = checked['data']['operations'] as List;
+    final properties = [
+      for (final operation in operations)
+        operation['payload_schema_evidence']['responses']['200']['entries']
+                .single['object_properties']
+            as Map,
+    ];
+    expect(
+      properties.fold<int>(
+        0,
+        (sum, row) => sum + (row['entries'] as List).length,
+      ),
+      1024,
+    );
+    expect(properties.last['entries'], isEmpty);
+    expect(properties.last['diagnostics'], ['schema_detail_limit']);
   });
 
   test('leaves custom schema dialects and reference constraints unresolved', () async {

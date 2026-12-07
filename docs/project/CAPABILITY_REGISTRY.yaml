@@ -1576,6 +1576,12 @@ capabilities:
       and unsupported evidence and preserve the unverified schema status.
     specification_section: 28
     status: verified
+  - id: C16.27
+    requirement: Report bounded immediate OpenAPI object property declarations and
+      requiredness, array item types and enum counts. Preserve unresolved and withheld
+      evidence without exposing literal values or asserting schema compatibility.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
@@ -1618,7 +1624,7 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004y
+    source_revision: T-004z
     evidence:
     - T-004e/Nested DTOs
     - T-004f/Offline Swagger 2 operation inventory
@@ -1641,12 +1647,14 @@ capabilities:
     - T-004w/Guarded manual API catalog import and offline replay
     - T-004x/Manual API declaration comparison
     - T-004y/Declared OpenAPI payload schema types
+    - T-004z/Immediate OpenAPI payload property and item declarations
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
     and generated model compatibility remain incomplete.
-  - Parameter inspection includes names, locations and required flags. It does not validate schema serialization
-    or path-template binding. Swagger 2 inspection and import report a bounded operation inventory.
+  - Catalog operation listing reports effective parameter names, locations and required flags.
+    Draft preflight checks declared path bindings, payload types and immediate fields. Schema
+    serialization and full schema validation remain open. Swagger 2 inspection and import report a bounded operation inventory.
     Inventory comparison covers observed routes, parameters and statuses. Schema compatibility and
     generation remain open for that format.
   - DTOs support selected finite local component graphs with nested objects and arrays. Composition,
@@ -1655,7 +1663,7 @@ capabilities:
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Report bounded OpenAPI payload property, item and enum declarations under T-004z.
+  next_action: Extend OpenAPI payload evidence to nested properties and array items under T-004aa.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:
