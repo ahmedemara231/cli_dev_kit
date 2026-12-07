@@ -1564,6 +1564,12 @@ capabilities:
       without the original file, and preserve unverified schema status.
     specification_section: 28
     status: verified
+  - id: C16.25
+    requirement: Compare captured manual API declarations by explicit operation ID. Verify
+      independent source provenance, declared field changes and uncertainty without inferring
+      runtime schema compatibility.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
@@ -1605,7 +1611,7 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004w
+    source_revision: T-004x
     evidence:
     - T-004e/Nested DTOs
     - T-004f/Offline Swagger 2 operation inventory
@@ -1626,6 +1632,7 @@ capabilities:
     - T-004u/Postman request observation comparison
     - T-004v/Versioned manual API declaration inspection
     - T-004w/Guarded manual API catalog import and offline replay
+    - T-004x/Manual API declaration comparison
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
@@ -1640,7 +1647,7 @@ capabilities:
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Compare captured manual declarations by explicit operation ID under T-004x.
+  next_action: Report bounded OpenAPI payload schema declarations under T-004y.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:

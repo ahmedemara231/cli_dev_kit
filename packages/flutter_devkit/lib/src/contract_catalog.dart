@@ -116,9 +116,10 @@ final class ContractCatalog {
     );
   }
 
-  /// Compares exact method and path pairs and follows reachable local refs.
+  /// Compares catalog records of the same supported format.
   ///
-  /// Operation parameters override inherited parameters with the same name
+  /// OpenAPI comparison uses exact method and path pairs. Operation parameters
+  /// override inherited parameters with the same name
   /// and location when their identities can be established locally.
   /// Map key ordering is ignored. Array ordering, references, and extension
   /// values are structural input. Only document-local JSON pointers are
@@ -134,9 +135,23 @@ final class ContractCatalog {
         beforeDocument['devkit_kind'] == SwaggerOperationInventory.storageKind;
     final afterSwagger =
         afterDocument['devkit_kind'] == SwaggerOperationInventory.storageKind;
-    if (beforeSwagger != afterSwagger || beforePostman != afterPostman) {
+    final beforeManual =
+        beforeDocument['devkit_kind'] == ManualApiInventory.storageKind;
+    final afterManual =
+        afterDocument['devkit_kind'] == ManualApiInventory.storageKind;
+    if (beforeSwagger != afterSwagger ||
+        beforePostman != afterPostman ||
+        beforeManual != afterManual) {
       throw const FormatException(
         'Compare two contracts of the same supported format.',
+      );
+    }
+    if (beforeManual) {
+      return ManualApiInventory.compare(
+        before,
+        after,
+        beforeDocument,
+        afterDocument,
       );
     }
     if (beforePostman) {

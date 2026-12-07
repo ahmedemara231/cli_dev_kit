@@ -77,6 +77,96 @@ abstract final class ManualApiInventory {
     );
   }
 
+  static Map<String, Object?> compare(
+    String before,
+    String after,
+    Map<String, dynamic> beforeRecord,
+    Map<String, dynamic> afterRecord,
+  ) {
+    final previous = replay(beforeRecord);
+    final current = replay(afterRecord);
+    final oldOperations = _operationsById(previous);
+    final newOperations = _operationsById(current);
+    final ids = {...oldOperations.keys, ...newOperations.keys}.toList()..sort();
+    final added = <Map<String, Object?>>[];
+    final removed = <Map<String, Object?>>[];
+    final changed = <Map<String, Object?>>[];
+    final unresolved = <Map<String, Object?>>[];
+    var unchanged = 0;
+    for (final id in ids) {
+      final old = oldOperations[id];
+      final next = newOperations[id];
+      final beforeGaps = old?['diagnostics'] as List? ?? const [];
+      final afterGaps = next?['diagnostics'] as List? ?? const [];
+      if (beforeGaps.isNotEmpty || afterGaps.isNotEmpty) {
+        unresolved.add({'id': id, 'before': beforeGaps, 'after': afterGaps});
+      }
+      if (old == null) {
+        added.add(next!);
+      } else if (next == null) {
+        removed.add(old);
+      } else {
+        final fields = [
+          for (final field in _fields)
+            if (field != 'id' &&
+                !sameProjectValue(
+                  _comparableField(old, field),
+                  _comparableField(next, field),
+                ))
+              field,
+        ];
+        if (fields.isEmpty) {
+          unchanged++;
+        } else {
+          changed.add({
+            'id': id,
+            'before': old,
+            'after': next,
+            'changed_fields': fields,
+          });
+        }
+      }
+    }
+    return {
+      'before': before,
+      'after': after,
+      'before_source': previous['source'],
+      'after_source': current['source'],
+      'comparison_scope': 'manual_operation_declarations',
+      'comparison_key': ['id'],
+      'schema_compatibility': 'unverified',
+      'added': added,
+      'removed': removed,
+      'changed': changed,
+      'unchanged': unchanged,
+      'unresolved_operations': unresolved,
+      'review_required':
+          removed.isNotEmpty || changed.isNotEmpty || unresolved.isNotEmpty,
+    };
+  }
+
+  static Map<String, Map<String, Object?>> _operationsById(
+    Map<String, Object?> report,
+  ) => {
+    for (final operation in report['operations'] as List<Map<String, Object?>>)
+      operation['id'] as String: operation,
+  };
+
+  static Object? _comparableField(
+    Map<String, Object?> operation,
+    String field,
+  ) {
+    final value = operation[field];
+    if (field != 'parameters' || value == null) return value;
+    return {
+      for (final parameter in value as List<Map<String, Object?>>)
+        _parameterIdentity(
+          parameter['name'] as String,
+          parameter['in'] as String,
+        ): parameter['required'],
+    };
+  }
+
   static Map<String, Object?> _source(Object? path, Object? digest) {
     if (path is! String ||
         !_safeText(path, 2048) ||
@@ -234,16 +324,18 @@ abstract final class ManualApiInventory {
           location is! String ||
           !const {'path', 'query', 'header', 'cookie'}.contains(location) ||
           (required != null && required is! bool) ||
-          !keys.add((
-            name: location == 'header' ? name.toLowerCase() : name,
-            location: location,
-          ))) {
+          !keys.add(_parameterIdentity(name, location))) {
         throw _invalid;
       }
       parameters.add({'name': name, 'in': location, 'required': required});
     }
     return parameters;
   }
+
+  static _ParameterKey _parameterIdentity(String name, String location) => (
+    name: location == 'header' ? name.toLowerCase() : name,
+    location: location,
+  );
 
   static Map<String, Object?>? _media(Object? input) {
     if (input == null) return null;

@@ -151,7 +151,7 @@ operations:
         'schema_version': 1,
       });
       await run(['api', 'model', 'manual', 'Item', 'item'], 2);
-      await run(['api', 'diff', 'manual', 'manual'], 2);
+      await run(['api', 'diff', 'manual', 'manual'], 4);
       expect(stored.readAsBytesSync(), storedBytes);
     },
   );
@@ -236,6 +236,115 @@ operations:
       {'code': 'parameter_requiredness_unknown', 'name': 'limit'},
       {'code': 'path_parameter_requires_review', 'name': 'unrelated'},
     ]);
+  });
+
+  test('compares exact manual captures by operation ID', () async {
+    await run(['init'], 0);
+    Map<String, Object?> operation(String id, String method, String path) => {
+      'id': id,
+      'method': method,
+      'path': path,
+      'parameters': [],
+      'request_media_types': [],
+      'responses': [200],
+    };
+    Future<String> capture(
+      String name,
+      List<Map<String, Object?>> operations,
+      int exitCode,
+    ) async {
+      final file = File(p.join(root.path, '$name.json'))
+        ..writeAsStringSync(
+          jsonEncode({
+            'kind': 'manual_api_contract',
+            'schema_version': 1,
+            'operations': operations,
+          }),
+        );
+      final digest = sha256.convert(file.readAsBytesSync()).toString();
+      await run(['api', 'import', '$name.json'], exitCode);
+      file.renameSync(p.join(root.path, '$name.original'));
+      return digest;
+    }
+
+    const query = {'name': 'q', 'in': 'query', 'required': false};
+    final stable = operation('search', 'GET', '/search');
+    final beforeStable = {
+      ...stable,
+      'parameters': [
+        query,
+        {'name': 'X-Client', 'in': 'header', 'required': true},
+      ],
+      'responses': [200, 'default'],
+    };
+    final afterStable = {
+      ...stable,
+      'parameters': [
+        {'name': 'x-client', 'in': 'header', 'required': true},
+        query,
+      ],
+      'responses': ['default', '200'],
+    };
+    final beforeSha = await capture('before', [
+      beforeStable,
+      {...operation('upload', 'POST', '/attachments'), 'responses': null},
+      operation('previous', 'GET', '/retained'),
+    ], 4);
+    final afterSha = await capture('after', [
+      operation('renamed', 'GET', '/retained'),
+      {
+        ...operation('upload', 'PUT', '/uploads'),
+        'request_media_types': ['multipart/form-data; boundary=withheld_value'],
+        'responses': [],
+      },
+      afterStable,
+    ], 0);
+    Map<String, String> projectDigests() => {
+      for (final file in root.listSync(recursive: true).whereType<File>())
+        file.path: sha256.convert(file.readAsBytesSync()).toString(),
+    };
+    final originalFiles = projectDigests();
+    final diff = await run(['api', 'diff', 'before', 'after'], 4);
+    expect(projectDigests(), originalFiles);
+    expect(diff['before_source']['sha256'], beforeSha);
+    expect(diff['after_source']['sha256'], afterSha);
+    expect(diff['comparison_scope'], 'manual_operation_declarations');
+    expect(diff['comparison_key'], ['id']);
+    expect(diff['schema_compatibility'], 'unverified');
+    expect(diff['added'].single['id'], 'renamed');
+    expect(diff['removed'].single['id'], 'previous');
+    expect(diff['unchanged'], 1);
+    final change = diff['changed'].single;
+    expect(change['id'], 'upload');
+    expect(change['changed_fields'], [
+      'method',
+      'path',
+      'request_media_types',
+      'responses',
+    ]);
+    expect(change['before']['responses'], isNull);
+    expect(change['after']['responses'], isEmpty);
+    expect(change['after']['request_media_types'], {
+      'types': ['multipart/form-data'],
+      'parameterized_entries': 1,
+    });
+    expect(diff['unresolved_operations'], [
+      {
+        'id': 'upload',
+        'before': [
+          {'code': 'responses_unknown'},
+        ],
+        'after': [],
+      },
+    ]);
+    final equivalent = await run(['api', 'diff', 'after', 'after'], 0);
+    expect(equivalent['unchanged'], 3);
+    expect(equivalent['schema_compatibility'], 'unverified');
+    final example = File(p.join(root.path, 'sample.json'))
+      ..writeAsStringSync('{"count":1}');
+    await run(['api', 'import', p.basename(example.path), '--example'], 0);
+    await run(['api', 'diff', 'before', 'sample'], 2);
+    await run(['api', 'diff', 'sample', 'after'], 2);
   });
 
   test(
