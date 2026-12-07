@@ -114,13 +114,25 @@ final class ContractCatalog {
   Map<String, Object?> diff(String before, String after) {
     final beforeDocument = _readDocument(before);
     final afterDocument = _readDocument(after);
+    final beforePostman =
+        beforeDocument['devkit_kind'] == PostmanRequestInventory.storageKind;
+    final afterPostman =
+        afterDocument['devkit_kind'] == PostmanRequestInventory.storageKind;
     final beforeSwagger =
         beforeDocument['devkit_kind'] == SwaggerOperationInventory.storageKind;
     final afterSwagger =
         afterDocument['devkit_kind'] == SwaggerOperationInventory.storageKind;
-    if (beforeSwagger != afterSwagger) {
+    if (beforeSwagger != afterSwagger || beforePostman != afterPostman) {
       throw const FormatException(
         'Compare two contracts of the same supported format.',
+      );
+    }
+    if (beforePostman) {
+      return PostmanRequestInventory.compare(
+        before,
+        after,
+        beforeDocument,
+        afterDocument,
       );
     }
     if (beforeSwagger) {

@@ -1546,6 +1546,12 @@ capabilities:
       withholding authorization details and keeping runtime enforcement unverified.
     specification_section: 28
     status: verified
+  - id: C16.22
+    requirement: Compare two captured Postman request inventories by their observed
+      relative method and path. Retain exact capture provenance, ambiguous duplicates
+      and incomplete declarations without inferring API schema compatibility.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
@@ -1585,7 +1591,7 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004t
+    source_revision: T-004u
     evidence:
     - T-004e/Nested DTOs
     - T-004f/Offline Swagger 2 operation inventory
@@ -1603,6 +1609,7 @@ capabilities:
     - T-004r/Effective Swagger 2 media declarations
     - T-004s/Effective OpenAPI security declarations
     - T-004t/Effective Swagger 2 security declarations
+    - T-004u/Postman request observation comparison
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
@@ -1617,7 +1624,7 @@ capabilities:
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Compare captured Postman request observations under T-004u.
+  next_action: Validate explicit manual API declarations under T-004v.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:

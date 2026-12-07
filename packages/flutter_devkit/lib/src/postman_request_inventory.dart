@@ -121,6 +121,10 @@ abstract final class PostmanRequestInventory {
           (method != null && !_validMethod(method)) ||
           (path != null && !_validStoredPath(path)) ||
           diagnostics is! List ||
+          (path is String &&
+              (path.contains('{variable}') ||
+                  path.split('/').any(_pathVariable.hasMatch)) &&
+              !diagnostics.contains('unresolved_url_variables')) ||
           !sameProjectValue(diagnostics, [
             if (method == null) 'method_unavailable',
             if (path == null) 'path_unavailable',
@@ -133,6 +137,91 @@ abstract final class PostmanRequestInventory {
       observed.add(Map<String, Object?>.from(request));
     }
     return _report(verifiedSource, observed);
+  }
+
+  static Map<String, Object?> compare(
+    String before,
+    String after,
+    Map<String, dynamic> beforeRecord,
+    Map<String, dynamic> afterRecord,
+  ) {
+    final previous = replay(beforeRecord);
+    final current = replay(afterRecord);
+    final old = _requestGroups(previous);
+    final next = _requestGroups(current);
+    final keys = {...old.groups.keys, ...next.groups.keys}.toList()
+      ..sort((a, b) {
+        final route = a.path.compareTo(b.path);
+        return route == 0 ? a.method.compareTo(b.method) : route;
+      });
+    final matched = <Map<String, Object?>>[];
+    final beforeOnly = <Map<String, Object?>>[];
+    final afterOnly = <Map<String, Object?>>[];
+    final ambiguous = <Map<String, Object?>>[];
+    for (final key in keys) {
+      final beforeRows = old.groups[key] ?? [];
+      final afterRows = next.groups[key] ?? [];
+      if (beforeRows.length > 1 || afterRows.length > 1) {
+        ambiguous.add({
+          'method': key.method,
+          'path': key.path,
+          'before_positions': [for (final row in beforeRows) row['item_path']],
+          'after_positions': [for (final row in afterRows) row['item_path']],
+        });
+      } else if (beforeRows.isEmpty) {
+        afterOnly.add(afterRows.single);
+      } else if (afterRows.isEmpty) {
+        beforeOnly.add(beforeRows.single);
+      } else {
+        matched.add({
+          'method': key.method,
+          'path': key.path,
+          'before_position': beforeRows.single['item_path'],
+          'after_position': afterRows.single['item_path'],
+          'name_changed': beforeRows.single['name'] != afterRows.single['name'],
+        });
+      }
+    }
+    return {
+      'before': before,
+      'after': after,
+      'before_source': previous['source'],
+      'after_source': current['source'],
+      'comparison_scope': 'postman_request_inventory',
+      'comparison_key': ['method', 'relative_path'],
+      'schema_compatibility': 'unverified',
+      'matched': matched,
+      'before_only': beforeOnly,
+      'after_only': afterOnly,
+      'ambiguous_matches': ambiguous,
+      'incomplete_requests': {
+        'before': old.incomplete,
+        'after': next.incomplete,
+      },
+      'review_required': true,
+    };
+  }
+
+  static ({
+    Map<({String method, String path}), List<Map<String, Object?>>> groups,
+    List<Map<String, Object?>> incomplete,
+  })
+  _requestGroups(Map<String, Object?> report) {
+    final groups =
+        <({String method, String path}), List<Map<String, Object?>>>{};
+    final incomplete = <Map<String, Object?>>[];
+    for (final request in report['requests'] as List<Map<String, Object?>>) {
+      if ((request['diagnostics'] as List).isNotEmpty) {
+        incomplete.add(request);
+        continue;
+      }
+      final key = (
+        method: request['method'] as String,
+        path: request['path'] as String,
+      );
+      groups.putIfAbsent(key, () => []).add(request);
+    }
+    return (groups: groups, incomplete: incomplete);
   }
 
   static Map<String, Object?> _source(Object? path, Object? digest) {

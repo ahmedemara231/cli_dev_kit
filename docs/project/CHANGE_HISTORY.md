@@ -51,6 +51,7 @@
 - T-004r records effective Swagger 2 media declarations and preserves legacy inventory replay.
 - T-004s observes effective OpenAPI security declarations during local and stored validation.
 - T-004t captures and replays effective Swagger 2 security declarations with legacy compatibility.
+- T-004u compares captured Postman request declarations with duplicate ambiguity and partial evidence.
 - T-007b added optional AI capability report and preflight contracts, plus read-only CLI inventory output.
 - T-008e added target constraint checks and verified actual Flutter dependency and platform limitations in an isolated starter checkout.
 - T-008f surfaced reviewed Android Gradle and AGP version policy in read-only Flutter 3.50.1 plans.

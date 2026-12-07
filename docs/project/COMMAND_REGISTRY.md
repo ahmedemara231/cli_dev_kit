@@ -40,6 +40,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C16.19 | `api inspect FILE`, `api operations CONTRACT`, `api validate CONTRACT --stored` | Reports effective Swagger 2 consumes and produces declarations with inherited or operation evidence. Preserves empty overrides, unresolved metadata and legacy inventories. |
 | C16.20 | `api validate FILE`, `api validate CONTRACT --stored` | Reports OpenAPI security alternatives, inherited requirements, anonymous overrides and local scheme types. Enforcement remains unverified. |
 | C16.21 | `api inspect FILE`, `api operations CONTRACT`, `api validate CONTRACT --stored` | Reports effective Swagger 2 security alternatives and scheme types from a minimized capture. Unresolved schemes and older records retain explicit evidence limits. |
+| C16.22 | `api diff OLD NEW` | Compares two Postman captures by observed relative method and path. Reports one-sided declarations, ambiguous duplicates and incomplete requests with both source digests. |
 | C22, C27, C32, C36, C37, C50 | `l10n audit`, `mcp serve`, `security secrets`, `changes`, `upgrade flutter`, `workflow validate`, `workflow run` | scoped package tests |
 | C02 | `profile validate [ID VERSION]` | `test/profiles_test.dart`, `test/cli_workflow_test.dart` |
 | C03, C04 | `skill inspect NAME`, `skill validate [NAME]`, `rule inspect ID` | `test/guidance_test.dart`, `test/cli_workflow_test.dart` |

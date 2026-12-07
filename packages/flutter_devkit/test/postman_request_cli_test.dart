@@ -252,7 +252,9 @@ void main() {
       expect(replay['source'], report['source']);
       expect(replay['operations'], report['requests']);
       await run(['api', 'model', 'requests', 'Item', 'item'], 2);
-      await run(['api', 'diff', 'requests', 'requests'], 2);
+      final comparison = await run(['api', 'diff', 'requests', 'requests'], 4);
+      expect(comparison['schema_compatibility'], 'unverified');
+      expect(comparison['matched'], hasLength(1));
     },
   );
 
@@ -282,4 +284,84 @@ void main() {
       expect(await run(['api', 'operations', 'stored'], 2), isEmpty);
     },
   );
+
+  test('compares observed request patterns and preserves ambiguous and partial rows', () async {
+    await run(['init'], 0);
+    final file = File(p.join(root.path, path));
+    Map<String, Object?> get(String url, {String? name}) => {
+      if (name != null) 'name': name,
+      'request': {'method': 'GET', 'url': url},
+    };
+    file.writeAsStringSync(
+      jsonEncode(
+        collection([
+          get('https://private_before.invalid/same', name: 'Before'),
+          get('/retired'),
+          get('/duplicate'),
+          get('/duplicate'),
+          {'request': '/unconfirmed'},
+        ]),
+      ),
+    );
+    final beforeSha = sha256.convert(file.readAsBytesSync()).toString();
+    await run(['api', 'import', path, '--name', 'baseline'], 4);
+    file.writeAsStringSync(
+      jsonEncode(
+        collection([
+          get('/introduced'),
+          get('https://private_after.invalid/same', name: 'After'),
+          get('/duplicate'),
+          get('/draft/:id'),
+        ]),
+      ),
+    );
+    final afterSha = sha256.convert(file.readAsBytesSync()).toString();
+    await run(['api', 'import', path, '--name', 'candidate'], 4);
+    file.deleteSync();
+
+    Map<String, String> digests() => {
+      for (final entry in root.listSync(recursive: true).whereType<File>())
+        p.relative(entry.path, from: root.path): sha256
+            .convert(entry.readAsBytesSync())
+            .toString(),
+    };
+    final before = digests();
+    final report = await run(['api', 'diff', 'baseline', 'candidate'], 4);
+    expect(report['comparison_scope'], 'postman_request_inventory');
+    expect(report['comparison_key'], ['method', 'relative_path']);
+    expect(report['schema_compatibility'], 'unverified');
+    expect(report['before_source']['sha256'], beforeSha);
+    expect(report['after_source']['sha256'], afterSha);
+    expect(report['matched'], [
+      {
+        'method': 'GET',
+        'path': '/same',
+        'before_position': [0],
+        'after_position': [1],
+        'name_changed': true,
+      },
+    ]);
+    expect(report['before_only'].single['path'], '/retired');
+    expect(report['after_only'].single['path'], '/introduced');
+    expect(report['ambiguous_matches'], [
+      {
+        'method': 'GET',
+        'path': '/duplicate',
+        'before_positions': [
+          [2],
+          [3],
+        ],
+        'after_positions': [
+          [2],
+        ],
+      },
+    ]);
+    expect(
+      report['incomplete_requests']['before'].single['path'],
+      '/unconfirmed',
+    );
+    expect(report['incomplete_requests']['after'].single['path'], '/draft/:id');
+    expect(jsonEncode(report), isNot(contains('private_')));
+    expect(digests(), before);
+  });
 }
