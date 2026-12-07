@@ -201,6 +201,7 @@ Commands
   api inspect FILE [--example]              Inspect a local API inventory or explicit JSON example
   api inspect CONTRACT --stored             Inspect a stored JSON example inventory
   api validate FILE                         Check an OpenAPI draft's operation and parameter declarations
+  api validate CONTRACT --stored            Check an exact catalog record and its available provenance
   api list | operations CONTRACT            List imported contracts or operations
   api diff OLD NEW                          Compare stored contract operations
   api model CONTRACT COMPONENT NAME         Generate a typed Dart JSON model
@@ -3941,15 +3942,23 @@ final class DevKitCli {
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
     final rest = arguments.skip(1).toList();
     if (arguments.first == 'validate') {
-      _requireCount(rest, 1, 'api validate FILE');
-      final path = rest.single;
-      final (:input, :sha256) = _readApiSource(project, path);
-      final data = OpenApiDraftValidation.inspect(input, path, sha256);
+      final local = (ArgParser()..addFlag('stored', negatable: false)).parse(
+        rest,
+      );
+      _requireCount(local.rest, 1, 'api validate FILE | CONTRACT --stored');
+      final selected = local.rest.single;
+      final Map<String, Object?> data;
+      if (local.flag('stored')) {
+        data = _validateStoredApiContract(project, selected);
+      } else {
+        final (:input, :sha256) = _readApiSource(project, selected);
+        data = OpenApiDraftValidation.inspect(input, selected, sha256);
+      }
       return data['status'] == 'partial'
           ? _Result.error(
               4,
               'partial',
-              'Some OpenAPI operation declarations need review.',
+              'Some API declarations need review.',
               data,
             )
           : _Result.ok(data);
@@ -4174,6 +4183,47 @@ final class DevKitCli {
       default:
         throw const FormatException('Usage: devkit $syntax');
     }
+  }
+
+  static Map<String, Object?> _validateStoredApiContract(
+    Project project,
+    String id,
+  ) {
+    final (:document, :path, :sha256) = ContractCatalog(project).capture(id);
+    final kind = document['devkit_kind'];
+    if (kind == JsonExampleInventory.storageKind) {
+      throw const FormatException(
+        'Inspect JSON example evidence with api inspect CONTRACT --stored.',
+      );
+    }
+    final report = switch (kind) {
+      SwaggerOperationInventory.storageKind => {
+        ...SwaggerOperationInventory.replay(document),
+        'validation_scope': 'operation_inventory',
+        'schema_validation': 'unverified',
+      },
+      PostmanRequestInventory.storageKind => {
+        ...PostmanRequestInventory.replay(document),
+        'validation_scope': 'request_inventory',
+        'schema_validation': 'unverified',
+      },
+      _ => OpenApiDraftValidation.inspect(document, path, sha256),
+    };
+    final source = report['source'] as Map;
+    return {
+      'contract': id,
+      'stored_record': {
+        'path': path,
+        'sha256': sha256,
+        'format': source['format'],
+        'version': source['version'],
+      },
+      for (final entry in report.entries)
+        if (entry.key != 'source' ||
+            kind == SwaggerOperationInventory.storageKind ||
+            kind == PostmanRequestInventory.storageKind)
+          entry.key: entry.value,
+    };
   }
 
   Future<_Result> _saveApiInventory(

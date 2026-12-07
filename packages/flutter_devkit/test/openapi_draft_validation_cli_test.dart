@@ -15,25 +15,24 @@ void main() {
   );
   tearDown(() => root.deleteSync(recursive: true));
 
+  Future<Map> run(List<String> args, int expected) async {
+    final output = StringBuffer();
+    final errors = StringBuffer();
+    final code = await DevKitCli(
+      stdout: output,
+      stderr: errors,
+    ).run(['--project', root.path, '--json', '--offline', ...args]);
+    expect(errors.toString(), isEmpty);
+    expect(code, expected, reason: output.toString());
+    return jsonDecode(output.toString()) as Map;
+  }
+
   Future<Map> validate(String definition, int expected) async {
     final file = File(p.join(root.path, path))..writeAsStringSync(definition);
     final before = file.readAsBytesSync();
-    final output = StringBuffer();
-    final errors = StringBuffer();
-    final code = await DevKitCli(stdout: output, stderr: errors).run([
-      '--project',
-      root.path,
-      '--json',
-      '--offline',
-      'api',
-      'validate',
-      path,
-    ]);
-    expect(errors.toString(), isEmpty);
-    expect(code, expected, reason: output.toString());
+    final result = await run(['api', 'validate', path], expected);
     expect(file.readAsBytesSync(), before);
     expect(root.listSync().map((file) => file.path), [file.path]);
-    final result = jsonDecode(output.toString()) as Map;
     if (expected != 2) {
       expect(result['data']['source'], {
         'format': 'openapi',
@@ -219,5 +218,83 @@ components:
     final operation = (result['data']['operations'] as List).single;
     expect(operation['reference_evidence']['limit_reached'], isTrue);
     expect(result['data']['schema_validation'], 'unverified');
+  });
+
+  test('binds exact stored API records and keeps captured original provenance distinct', () async {
+    await run(['init'], 0);
+    final file = File(p.join(root.path, path));
+    final fixtures = [
+      (
+        name: 'openapi',
+        format: 'openapi',
+        version: '3.1.0',
+        importCode: 0,
+        validationCode: 0,
+        body: 'openapi: 3.1.0\npaths: {}\n',
+      ),
+      (
+        name: 'swagger',
+        format: 'swagger',
+        version: '2.0',
+        importCode: 0,
+        validationCode: 0,
+        body: "swagger: '2.0'\npaths: {}\n",
+      ),
+      (
+        name: 'postman',
+        format: 'postman',
+        version: '2.1.0',
+        importCode: 4,
+        validationCode: 4,
+        body: jsonEncode({
+          'info': {
+            'schema': 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
+          },
+          'item': [
+            {'request': 'https://fixture.invalid/path'},
+          ],
+        }),
+      ),
+    ];
+    for (final fixture in fixtures) {
+      file.writeAsStringSync(fixture.body);
+      final inputDigest = sha256.convert(file.readAsBytesSync()).toString();
+      await run([
+        'api',
+        'import',
+        path,
+        '--name',
+        fixture.name,
+      ], fixture.importCode);
+      file.deleteSync();
+      final relative = '.devkit/contracts/${fixture.name}.json';
+      final stored = File(p.joinAll([root.path, ...relative.split('/')]));
+      final bytes = stored.readAsBytesSync();
+      final result = await run([
+        'api',
+        'validate',
+        fixture.name,
+        '--stored',
+      ], fixture.validationCode);
+      final data = result['data'] as Map;
+      expect(data['stored_record'], {
+        'path': relative,
+        'sha256': sha256.convert(bytes).toString(),
+        'format': fixture.format,
+        'version': fixture.version,
+      });
+      if (fixture.format == 'openapi') {
+        expect(data, isNot(contains('source')));
+      } else {
+        expect(data['source']['sha256'], inputDigest);
+        expect(data['source']['path'], path);
+      }
+      expect(data['schema_validation'], 'unverified');
+      expect(stored.readAsBytesSync(), bytes);
+    }
+
+    file.writeAsStringSync('{"sample":true}');
+    await run(['api', 'import', path, '--example', '--name', 'sample'], 0);
+    await run(['api', 'validate', 'sample', '--stored'], 2);
   });
 }

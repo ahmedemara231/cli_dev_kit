@@ -9,6 +9,7 @@ import 'json_pointer.dart';
 import 'postman_request_inventory.dart';
 import 'project.dart';
 import 'security.dart';
+import 'snapshot_reader.dart';
 
 part 'swagger_operation_inventory.dart';
 
@@ -236,46 +237,33 @@ final class ContractCatalog {
     return _StoredContract(document, service, service.operations());
   }
 
-  Map<String, dynamic> _readDocument(String id) {
-    final path = _project.resolve(pathFor(id));
+  Map<String, dynamic> _readDocument(String id) => capture(id).document;
+
+  /// Captures the exact stored bytes and decodes them as a catalog record.
+  ({Map<String, dynamic> document, String path, String sha256}) capture(
+    String id,
+  ) {
+    final relative = pathFor(id);
+    final path = _project.resolve(relative);
     if (FileSystemEntity.typeSync(path, followLinks: false) !=
         FileSystemEntityType.file) {
       throw FormatException('Unknown imported contract: $id.');
     }
-
-    final Object? decoded;
-    try {
-      final file = File(path);
-      final input = file.openSync();
-      final List<int> bytes;
-      try {
-        bytes = input.readSync(maxProjectDocumentBytes + 1);
-      } finally {
-        input.closeSync();
-      }
-      if (bytes.length > maxProjectDocumentBytes) {
-        throw const FormatException(
-          'Stored contract exceeds its document limit.',
-        );
-      }
-      decoded = jsonDecode(
+    final invalid = FormatException(
+      'Imported contract $id must be a bounded JSON object.',
+    );
+    final snapshot = readSnapshotRecord(_project, relative, (bytes) {
+      final Object? decoded = jsonDecode(
         utf8.decode(bytes),
         reviver: (_, value) {
-          if (value is num && !value.isFinite) {
-            throw const FormatException(
-              'Number is outside the supported range.',
-            );
-          }
+          if (value is num && !value.isFinite) throw invalid;
           return value;
         },
       );
-    } on FormatException {
-      throw FormatException('Imported contract $id must contain valid JSON.');
-    }
-    if (decoded is! Map<String, dynamic>) {
-      throw FormatException('Imported contract $id must contain an object.');
-    }
-    return decoded;
+      if (decoded is! Map<String, dynamic>) throw invalid;
+      return decoded;
+    }, invalid);
+    return (document: snapshot.record, path: relative, sha256: snapshot.sha256);
   }
 }
 

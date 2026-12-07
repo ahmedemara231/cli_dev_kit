@@ -35,6 +35,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C16.14 | `api import FILE --example`, `api inspect CONTRACT --stored` | Stores bounded example structure and exact source provenance. Offline replay keeps example authority and unverified schema compatibility. |
 | C16.15 | `api validate FILE` | Checks operation and parameter declarations in an explicit local OpenAPI 3 draft before import. Reports exact source provenance and path binding gaps. Schema validation stays unverified. |
 | C16.16 | `api validate FILE` | Reports counts of reachable local targets and unresolved references in effective parameters, request bodies and responses. Literal examples stay outside reference traversal. |
+| C16.17 | `api validate CONTRACT --stored` | Checks an exact OpenAPI, Swagger or Postman catalog record. Reports the stored SHA-256 and captured source SHA-256 when available, and keeps example observations in their own inspection workflow. |
 | C22, C27, C32, C36, C37, C50 | `l10n audit`, `mcp serve`, `security secrets`, `changes`, `upgrade flutter`, `workflow validate`, `workflow run` | scoped package tests |
 | C02 | `profile validate [ID VERSION]` | `test/profiles_test.dart`, `test/cli_workflow_test.dart` |
 | C03, C04 | `skill inspect NAME`, `skill validate [NAME]`, `rule inspect ID` | `test/guidance_test.dart`, `test/cli_workflow_test.dart` |

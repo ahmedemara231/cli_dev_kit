@@ -1516,6 +1516,12 @@ capabilities:
       withholding reference text and excluding literal examples.
     specification_section: 28
     status: verified
+  - id: C16.17
+    requirement: Validate exact stored OpenAPI, Swagger and Postman catalog records through
+      their supported scopes. Bind stored SHA-256, retain captured source provenance when
+      available, and keep JSON example observations separate from contract validation.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
@@ -1538,6 +1544,7 @@ capabilities:
   - api operations CONTRACT
   - api inspect FILE
   - api validate FILE
+  - api validate CONTRACT --stored
   - api model CONTRACT COMPONENT NAME
   tests:
   - packages/flutter_devkit/test/contracts_test.dart
@@ -1552,7 +1559,7 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004o
+    source_revision: T-004p
     evidence:
     - T-004e/Nested DTOs
     - T-004f/Offline Swagger 2 operation inventory
@@ -1565,6 +1572,7 @@ capabilities:
     - T-004m/JSON example catalog and replay
     - T-004n/OpenAPI draft operation and parameter preflight
     - T-004o/Bounded OpenAPI draft reference evidence
+    - T-004p/Exact stored API catalog validation
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
@@ -1579,7 +1587,7 @@ capabilities:
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Verify exact stored contract validation under T-004p.
+  next_action: Verify OpenAPI request and response media type evidence under T-004q.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:
