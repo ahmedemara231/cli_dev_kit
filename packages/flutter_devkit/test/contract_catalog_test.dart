@@ -808,6 +808,108 @@ void main() {
     expect(change['changed_fields'], ['security_schemes']);
   });
 
+  test('compares bounded inherited and overridden security declarations', () {
+    Map<String, Object?> contract({required bool candidate}) => _openApi(
+      {
+        '/anonymous': {
+          'get': _operation(extras: {if (candidate) 'security': []}),
+        },
+        '/inherited': {'get': _operation()},
+        '/partial': {
+          'get': _operation(
+            extras: {
+              if (candidate)
+                'security': [
+                  {'Missing': []},
+                ],
+            },
+          ),
+        },
+        '/public': {
+          'get': _operation(extras: {'security': []}),
+        },
+        '/reordered': {
+          'get': _operation(
+            extras: {
+              'security': [
+                if (candidate) <String, Object?>{},
+                {
+                  'OAuth': ['withheld_explicit_scope'],
+                },
+                if (!candidate) <String, Object?>{},
+              ],
+            },
+          ),
+        },
+      },
+      extras: {
+        'security': [
+          {
+            'OAuth': [
+              candidate ? 'withheld_after_scope' : 'withheld_before_scope',
+            ],
+          },
+        ],
+        'components': {
+          'securitySchemes': {
+            'OAuth': {
+              'type': 'oauth2',
+              'flows': {
+                'clientCredentials': {
+                  'tokenUrl':
+                      'https://example.invalid/withheld_token_destination',
+                  'scopes': {
+                    'withheld_before_scope': '',
+                    'withheld_after_scope': '',
+                    'withheld_explicit_scope': '',
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    );
+    save('before', contract(candidate: false));
+    save('after', contract(candidate: true));
+    final diff = catalog.diff('before', 'after');
+    final byPath = {
+      for (final operation in _operations(diff, 'changed'))
+        operation['path']: operation['security_declaration_changes'] as Map,
+    };
+    expect(byPath.keys, ['/anonymous', '/inherited', '/partial', '/reordered']);
+    expect(diff['unchanged'], 1);
+    final anonymous = byPath['/anonymous']!;
+    expect(anonymous['comparison_scope'], 'declared_security_requirements');
+    expect(anonymous['before']['source'], 'document');
+    expect(anonymous['after']['source'], 'operation');
+    expect(anonymous['after']['declares_anonymous_alternative'], isTrue);
+    expect(anonymous['changed_fields'], [
+      'source',
+      'declares_anonymous_alternative',
+      'alternatives',
+    ]);
+    final inherited = byPath['/inherited']!;
+    expect(inherited['changed_fields'], isEmpty);
+    expect(inherited['scope_identities'], 'unverified');
+    expect(inherited['enforcement'], 'unverified');
+    expect(inherited['before']['alternatives'].single['requirements'].single, {
+      'name': 'OAuth',
+      'status': 'observed',
+      'type': 'oauth2',
+      'requirement_count': 1,
+    });
+    final partial = byPath['/partial']!;
+    expect(partial['status'], 'partial');
+    expect(partial['after']['alternatives'].single['requirements'].single, {
+      'name': 'Missing',
+      'status': 'unresolved_scheme',
+      'requirement_count': 0,
+    });
+    expect(byPath['/reordered']!['changed_fields'], isEmpty);
+    expect(jsonEncode(diff), isNot(contains('withheld_')));
+  });
+
   test('compares inherited parameters only where they apply', () {
     Map<String, Object?> parameter(String location, String type) => {
       'name': 'limit',

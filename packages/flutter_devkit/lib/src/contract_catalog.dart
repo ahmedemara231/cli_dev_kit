@@ -200,14 +200,8 @@ final class ContractCatalog {
     final removed = <Map<String, Object?>>[];
     final changed = <Map<String, Object?>>[];
     final unresolved = <Map<String, Object?>>[];
-    final payloadCandidates =
-        <
-          ({
-            Map<String, Object?> before,
-            Map<String, Object?> after,
-            Map<String, Object?> result,
-          })
-        >[];
+    final payloadCandidates = <_OperationComparison>[];
+    final securityCandidates = <_OperationComparison>[];
     var unchanged = 0;
     for (final key in keys) {
       final old = previousOperations[key];
@@ -252,12 +246,17 @@ final class ContractCatalog {
             ),
           };
           changed.add(result);
+          final candidate = (
+            before: old.summary,
+            after: next.summary,
+            result: result,
+          );
           if (fields.any(_payloadFields.contains)) {
-            payloadCandidates.add((
-              before: old.summary,
-              after: next.summary,
-              result: result,
-            ));
+            payloadCandidates.add(candidate);
+          }
+          if (fields.any(_securityFields.contains) ||
+              fields.contains('referenced_definitions')) {
+            securityCandidates.add(candidate);
           }
         }
       }
@@ -278,6 +277,23 @@ final class ContractCatalog {
       );
       if (comparison != null) {
         candidate.result['payload_declaration_changes'] = comparison;
+      }
+    }
+    final previousSecurity = describeOpenApiSecurity(previous.document, [
+      for (final candidate in securityCandidates) candidate.before,
+    ]);
+    final currentSecurity = describeOpenApiSecurity(current.document, [
+      for (final candidate in securityCandidates) candidate.after,
+    ]);
+    for (final (index, candidate) in securityCandidates.indexed) {
+      final fields = candidate.result['changed_fields'] as List<String>;
+      final comparison = _compareOpenApiSecurity(
+        previousSecurity[index],
+        currentSecurity[index],
+        includeEquivalent: fields.any(_securityFields.contains),
+      );
+      if (comparison != null) {
+        candidate.result['security_declaration_changes'] = comparison;
       }
     }
 
@@ -457,6 +473,12 @@ final class _OperationSnapshot {
   final int unresolvedReferences;
 }
 
+typedef _OperationComparison = ({
+  Map<String, Object?> before,
+  Map<String, Object?> after,
+  Map<String, Object?> result,
+});
+
 const _metadataFields = {
   'operation.summary',
   'operation.description',
@@ -471,6 +493,12 @@ const _payloadFields = {
   'operation.requestBody',
   'operation.responses',
   'referenced_definitions',
+};
+
+const _securityFields = {
+  'operation.security',
+  'effective_security',
+  'security_schemes',
 };
 
 const _methods = {

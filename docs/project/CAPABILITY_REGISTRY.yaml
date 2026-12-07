@@ -1612,6 +1612,12 @@ capabilities:
       guarantees and changes to declared root types. Keep runtime and full schema compatibility unverified.
     specification_section: 28
     status: verified
+  - id: C16.33
+    requirement: Compare bounded effective OpenAPI security declarations with inherited
+      and anonymous alternatives, minimized scheme evidence and retained scope identity
+      and runtime enforcement uncertainty.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
@@ -1655,7 +1661,7 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004ae
+    source_revision: T-004af
     evidence:
     - T-004e/Nested DTOs
     - T-004f/Offline Swagger 2 operation inventory
@@ -1684,6 +1690,7 @@ capabilities:
     - T-004ac/Exact stored API comparison provenance
     - T-004ad/OpenAPI nested payload property comparison
     - T-004ae/Directional OpenAPI payload review findings
+    - T-004af/OpenAPI security declaration comparison
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
@@ -1699,7 +1706,7 @@ capabilities:
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Compare bounded OpenAPI security declarations under T-004af.
+  next_action: Capture exact original OpenAPI provenance with legacy catalog compatibility under T-004ag.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:

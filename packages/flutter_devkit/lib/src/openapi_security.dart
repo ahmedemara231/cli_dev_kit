@@ -34,6 +34,51 @@ bool Function(int) _securityObservationBudget() {
   };
 }
 
+Map<String, Object?>? _compareOpenApiSecurity(
+  Map<String, Object?> before,
+  Map<String, Object?> after, {
+  required bool includeEquivalent,
+}) {
+  final changed = [
+    for (final field in [
+      'source',
+      'status',
+      'declares_anonymous_alternative',
+      'diagnostics',
+    ])
+      if (!sameProjectValue(before[field], after[field])) field,
+    if (!sameProjectValue(
+      _securityAlternativeSignatures(before['alternatives']),
+      _securityAlternativeSignatures(after['alternatives']),
+    ))
+      'alternatives',
+  ];
+  if (changed.isEmpty && !includeEquivalent) return null;
+  return {
+    'comparison_scope': 'declared_security_requirements',
+    'status': before['status'] == 'partial' || after['status'] == 'partial'
+        ? 'partial'
+        : 'observed',
+    'before': before,
+    'after': after,
+    'changed_fields': changed,
+    'scope_identities': 'unverified',
+    'enforcement': 'unverified',
+  };
+}
+
+List<String>? _securityAlternativeSignatures(Object? value) {
+  if (value is! List<Map<String, Object?>>) return null;
+  return [
+    for (final alternative in value)
+      _canonical({
+        ...alternative,
+        if (alternative['requirements'] case final List requirements)
+          'requirements': requirements.map(_canonical).toList()..sort(),
+      }),
+  ]..sort();
+}
+
 Map<String, Object?> _operationSecurity(
   _FragmentResolver resolver,
   Map<String, dynamic> operation,
