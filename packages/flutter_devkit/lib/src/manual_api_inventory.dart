@@ -1,0 +1,220 @@
+part of 'contract_catalog.dart';
+
+/// Reads the explicit declarations in a versioned manual API document.
+abstract final class ManualApiInventory {
+  static const _kind = 'manual_api_contract';
+  static final _identifier = RegExp(
+    r'^[A-Za-z][A-Za-z0-9_.-]{0,127}(?![\s\S])',
+  );
+  static final _template = RegExp(r'\{([A-Za-z][A-Za-z0-9_.-]{0,127})\}');
+  static final _control = RegExp(
+    r'[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]',
+  );
+  static final _status = RegExp(r'^(?:[1-5][0-9]{2}|default)$');
+  static const _fields = {
+    'id',
+    'method',
+    'path',
+    'parameters',
+    'request_media_types',
+    'responses',
+  };
+  static const _invalid = FormatException('Invalid manual API declaration.');
+
+  static bool recognizes(Object? input) =>
+      input is Map && input['kind'] == _kind;
+
+  static Map<String, Object?> inspect(
+    Object? input,
+    String path,
+    String digest,
+  ) {
+    if (input is! Map ||
+        !recognizes(input) ||
+        input['schema_version'] is! int ||
+        input['schema_version'] != 1 ||
+        input.keys.any(
+          (key) =>
+              !const {'kind', 'schema_version', 'operations'}.contains(key),
+        ) ||
+        !_safeText(path, 2048)) {
+      throw _invalid;
+    }
+    validateRelativePath(path);
+    final observed = input['operations'];
+    if (observed is! List || observed.isEmpty || observed.length > 256) {
+      throw const FormatException(
+        'Manual API documents require 1 to 256 operations.',
+      );
+    }
+    final ids = <String>{};
+    final keys = <_OperationKey>{};
+    final operations = [
+      for (final operation in observed) _operation(operation, ids, keys),
+    ];
+    final partial = operations.any(
+      (operation) => (operation['diagnostics'] as List).isNotEmpty,
+    );
+    return {
+      'authority': 'manual_declaration',
+      'schema_validation': 'unverified',
+      'status': partial ? 'partial' : 'observed',
+      'source': {
+        'format': 'manual_api',
+        'schema_version': 1,
+        'path': path,
+        'sha256': digest,
+      },
+      'operations': operations,
+    };
+  }
+
+  static Map<String, Object?> _operation(
+    Object? raw,
+    Set<String> ids,
+    Set<_OperationKey> keys,
+  ) {
+    if (raw is! Map ||
+        raw.length != _fields.length ||
+        !_fields.every(raw.containsKey)) {
+      throw const FormatException(
+        'Manual operations require id, method, path, parameters, request_media_types and responses. Use null for unknown declarations.',
+      );
+    }
+    final id = raw['id'];
+    final method = raw['method'];
+    final route = raw['path'];
+    if (id is! String ||
+        !_identifier.hasMatch(id) ||
+        containsRecognizedCredential(id) ||
+        method is! String ||
+        !_methods.contains(method.toLowerCase()) ||
+        method != method.toUpperCase() ||
+        route is! String ||
+        !_safeText(route, 2048) ||
+        !route.startsWith('/') ||
+        route.startsWith('//') ||
+        route.contains(RegExp(r'[\s?#\\]'))) {
+      throw _invalid;
+    }
+    if (!ids.add(id) || !keys.add((method: method, path: route))) {
+      throw const FormatException(
+        'Manual operation identities must be distinct.',
+      );
+    }
+    final remainder = route.replaceAll(_template, '');
+    if (remainder.contains('{') || remainder.contains('}')) throw _invalid;
+    final templates = {
+      for (final match in _template.allMatches(route)) match[1]!,
+    };
+    final parameters = _parameters(raw['parameters']);
+    final mediaTypes = _media(raw['request_media_types']);
+    final responses = _responses(raw['responses']);
+    final pathParameters = {
+      for (final parameter in parameters ?? const [])
+        if (parameter['in'] == 'path') parameter['name'] as String,
+    };
+    return {
+      'id': id,
+      'method': method,
+      'path': route,
+      'parameters': parameters,
+      'request_media_types': mediaTypes,
+      'responses': responses,
+      'diagnostics': [
+        if (parameters == null) {'code': 'parameters_unknown'},
+        if (mediaTypes == null) {'code': 'request_media_types_unknown'},
+        if (responses == null) {'code': 'responses_unknown'},
+        if (parameters != null) ...[
+          for (final name
+              in templates.difference(pathParameters).toList()..sort())
+            {'code': 'missing_path_parameter', 'name': name},
+          for (final name
+              in pathParameters.difference(templates).toList()..sort())
+            {'code': 'unused_path_parameter', 'name': name},
+          for (final parameter in parameters)
+            if (parameter['required'] == null)
+              {
+                'code': 'parameter_requiredness_unknown',
+                'name': parameter['name'],
+              },
+          for (final parameter in parameters)
+            if (parameter['in'] == 'path' && parameter['required'] == false)
+              {
+                'code': 'path_parameter_requires_review',
+                'name': parameter['name'],
+              },
+        ],
+      ],
+    };
+  }
+
+  static List<Map<String, Object?>>? _parameters(Object? input) {
+    if (input == null) return null;
+    if (input is! List || input.length > 64) throw _invalid;
+    final keys = <_ParameterKey>{};
+    final parameters = <Map<String, Object?>>[];
+    for (final item in input) {
+      if (item is! Map ||
+          item.length != 3 ||
+          !const {'name', 'in', 'required'}.every(item.containsKey)) {
+        throw _invalid;
+      }
+      final name = item['name'];
+      final location = item['in'];
+      final required = item['required'];
+      if (name is! String ||
+          !_safeText(name, 128) ||
+          _unsafeParameterName.hasMatch(name) ||
+          location is! String ||
+          !const {'path', 'query', 'header', 'cookie'}.contains(location) ||
+          (required != null && required is! bool) ||
+          !keys.add((
+            name: location == 'header' ? name.toLowerCase() : name,
+            location: location,
+          ))) {
+        throw _invalid;
+      }
+      parameters.add({'name': name, 'in': location, 'required': required});
+    }
+    return parameters;
+  }
+
+  static Map<String, Object?>? _media(Object? input) {
+    if (input == null) return null;
+    if (input is! List || input.length > 64) throw _invalid;
+    final types = <String>{};
+    var parameterized = 0;
+    for (final entry in input) {
+      final media = _parseMediaType(entry);
+      if (media == null) throw _invalid;
+      types.add(media.type);
+      if (media.parameterized) parameterized++;
+    }
+    return {
+      'types': types.toList()..sort(),
+      'parameterized_entries': parameterized,
+    };
+  }
+
+  static List<String>? _responses(Object? input) {
+    if (input == null) return null;
+    if (input is! List || input.length > 128) throw _invalid;
+    final statuses = <String>{};
+    for (final entry in input) {
+      final value = switch (entry) {
+        String() => entry,
+        int() => '$entry',
+        _ => throw _invalid,
+      };
+      if (!_status.hasMatch(value) || !statuses.add(value)) throw _invalid;
+    }
+    return statuses.toList()..sort();
+  }
+
+  static bool _safeText(String value, int limit) =>
+      value.length <= limit &&
+      value.trim().isNotEmpty &&
+      !_control.hasMatch(value) &&
+      !containsRecognizedCredential(value);
+}

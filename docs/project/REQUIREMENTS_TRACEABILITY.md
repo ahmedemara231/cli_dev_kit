@@ -132,6 +132,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C16.20 | §§28, 62 | OpenAPI security preflight verifies bounded inheritance, operation overrides, local scheme resolution and anonymous declarations. Missing and unsupported schemes remain partial with credentials and enforcement outside observed evidence. |
 | C16.21 | §§28, 62 | Swagger 2 security declaration capture verifies inherited and overridden alternatives, redacted metadata, unresolved schemes and legacy replay. |
 | C16.22 | §28 | Read-only Postman comparison binds both source digests, reports matching relative signatures and one-sided declarations, and retains duplicates, incomplete requests and unverified API schema compatibility. |
+| C16.23 | §28 | Scoped manual API inspection verifies exact declared operations and source bytes, bounded parameter and media observations, declared response statuses, duplicate refusal and explicit unknowns. |
 | C23.5 | §42 | `ai_capabilities.dart` and `ai_capabilities_test.dart` verify strict versioned reports and execution-kind boundaries. |
 | E22.3 | §50 | `ai_capabilities.dart`, `cli.dart`, and the T-007b report and foundation tests verify readiness, offline policy and read-only inventory output. |
 | C37.3 | §67 | `maintenance.dart` and `maintenance_test.dart` verify target ranges and provenance. The T-008e report records the actual Flutter target from a detached checkout. |

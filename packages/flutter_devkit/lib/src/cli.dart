@@ -3991,14 +3991,19 @@ final class DevKitCli {
       }
       final (:input, :sha256) = _readApiSource(project, path);
       final postman = PostmanRequestInventory.recognizes(input);
-      final data = postman
+      final manual = ManualApiInventory.recognizes(input);
+      final data = manual
+          ? ManualApiInventory.inspect(input, path, sha256)
+          : postman
           ? PostmanRequestInventory.inspect(input, path, sha256)
           : SwaggerOperationInventory.capture(input, path, sha256).report;
       return data['status'] == 'partial'
           ? _Result.error(
               4,
               'partial',
-              postman
+              manual
+                  ? 'Some manual API declarations need review.'
+                  : postman
                   ? 'Some Postman request evidence needs review.'
                   : 'Some Swagger operation evidence needs review.',
               data,

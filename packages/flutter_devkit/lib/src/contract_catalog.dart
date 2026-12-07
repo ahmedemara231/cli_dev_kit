@@ -11,6 +11,7 @@ import 'project.dart';
 import 'security.dart';
 import 'snapshot_reader.dart';
 
+part 'manual_api_inventory.dart';
 part 'openapi_media_types.dart';
 part 'openapi_security.dart';
 part 'swagger_operation_inventory.dart';
