@@ -17,7 +17,7 @@ final class MockDataGenerator {
 
   final Project _project;
 
-  /// Generates a flat object or an array of flat objects using [seed].
+  /// Generates an object or an array of objects using [seed].
   ///
   /// Success includes required properties. An empty fixture must satisfy the
   /// schema's required properties and array item count.
@@ -39,9 +39,17 @@ final class MockDataGenerator {
       );
     }
 
+    var remainingSchemaNodes = _maxFixtureNodes;
+    void reserveSchemaNode() {
+      if (remainingSchemaNodes == 0) {
+        throw const FormatException('Fixture exceeds the schema node limit.');
+      }
+      remainingSchemaNodes--;
+    }
+
     switch (schema['type']) {
       case 'object':
-        final fields = _objectFields(schema);
+        final fields = _objectFields(schema, reserveSchemaNode);
         if (scenario == 'empty' && fields.isNotEmpty) {
           throw const FormatException(
             'An empty object would omit required fixture properties.',
@@ -50,20 +58,9 @@ final class MockDataGenerator {
         return _generateObject(fields, seed, 0);
       case 'array':
         _checkKeywords(schema, const {'type', 'items', 'minItems', 'maxItems'});
-        final fields = _objectFields(schema['items']);
-        final minimum = _nonnegativeInteger(schema, 'minItems') ?? 0;
-        final maximum = _nonnegativeInteger(schema, 'maxItems');
-        final rows = scenario == 'empty' ? 0 : math.max(1, minimum);
-        if (rows < minimum || (maximum != null && rows > maximum)) {
-          throw const FormatException(
-            'The scenario does not satisfy the fixture array item limits.',
-          );
-        }
-        if (rows > _maxRows) {
-          throw const FormatException(
-            'Fixture generation supports up to 32 rows.',
-          );
-        }
+        final fields = _objectFields(schema['items'], reserveSchemaNode);
+        final rows = _arrayLength(schema, empty: scenario == 'empty');
+        _checkFixtureSize(1 + rows * _objectSize(fields));
         return [
           for (var row = 0; row < rows; row++)
             _generateObject(fields, seed, row),
@@ -76,10 +73,13 @@ final class MockDataGenerator {
   }
 }
 
-typedef _ScalarFixture = Object Function(Digest digest);
+typedef _FixtureRenderer = Object Function(Digest digest);
+typedef _Fixture = ({int size, _FixtureRenderer render});
 
 const _maxRows = 32;
 const _maxFields = 64;
+const _maxDepth = 12;
+const _maxFixtureNodes = 4096;
 const _maxTextLength = 1024;
 const _maxMagnitude = 1000000000;
 const _scalarKeywords = {'type', 'nullable', 'x-sensitive'};
@@ -107,15 +107,20 @@ const _sensitiveTerms = [
   'sessionid',
 ];
 
-Map<String, _ScalarFixture> _objectFields(Object? schema) {
+Map<String, _Fixture> _objectFields(
+  Object? schema,
+  void Function() reserve, {
+  int depth = 0,
+}) {
   if (schema is! Map<String, dynamic> || schema['type'] != 'object') {
-    throw const FormatException('Expected a flat object fixture schema.');
+    throw const FormatException('Expected an object fixture schema.');
   }
-  _checkKeywords(schema, const {
+  _checkKeywords(schema, {
     'type',
     'properties',
     'required',
     'additionalProperties',
+    if (depth != 0) ..._scalarKeywords,
   });
   if (schema.containsKey('additionalProperties') &&
       schema['additionalProperties'] is! bool) {
@@ -142,13 +147,24 @@ Map<String, _ScalarFixture> _objectFields(Object? schema) {
       'Fixtures support up to 64 required properties.',
     );
   }
-  return {
+  final fields = {
     for (final name in required.cast<String>().toList()..sort())
-      name: _scalarFixture(name, properties[name]),
+      name: _fieldFixture(name, properties[name], depth + 1, reserve),
   };
+  _checkFixtureSize(_objectSize(fields));
+  return fields;
 }
 
-_ScalarFixture _scalarFixture(String name, Object? schema) {
+_Fixture _fieldFixture(
+  String name,
+  Object? schema,
+  int depth,
+  void Function() reserve,
+) {
+  reserve();
+  if (depth > _maxDepth) {
+    throw const FormatException('Fixture schema exceeds the nesting limit.');
+  }
   if (schema is! Map<String, dynamic>) {
     throw const FormatException(
       'Expected a schema for each required property.',
@@ -177,27 +193,82 @@ _ScalarFixture _scalarFixture(String name, Object? schema) {
 
   final type = schema['type'];
   switch (type) {
+    case 'object':
+      final fields = _objectFields(schema, reserve, depth: depth);
+      return (
+        size: _objectSize(fields),
+        render: (digest) => {
+          for (final field in fields.entries)
+            field.key: field.value.render(_nestedDigest(digest, field.key)),
+        },
+      );
+    case 'array':
+      _checkKeywords(schema, const {
+        ..._scalarKeywords,
+        'items',
+        'minItems',
+        'maxItems',
+      });
+      final item = _fieldFixture('_item', schema['items'], depth + 1, reserve);
+      final length = _arrayLength(schema, empty: schema['maxItems'] == 0);
+      final size = 1 + length * item.size;
+      _checkFixtureSize(size);
+      return (
+        size: size,
+        render: (digest) => [
+          for (var index = 0; index < length; index++)
+            item.render(_nestedDigest(digest, index)),
+        ],
+      );
     case 'string':
       _checkKeywords(schema, const {
         ..._scalarKeywords,
         'minLength',
         'maxLength',
       });
-      return _stringFixture(schema);
+      return (size: 1, render: _stringFixture(schema));
     case 'integer' || 'number':
       _checkKeywords(schema, const {..._scalarKeywords, 'minimum', 'maximum'});
-      return _numericFixture(schema, integer: type == 'integer');
+      return (
+        size: 1,
+        render: _numericFixture(schema, integer: type == 'integer'),
+      );
     case 'boolean':
       _checkKeywords(schema, _scalarKeywords);
-      return (digest) => _sample(digest).isEven;
+      return (size: 1, render: (digest) => _sample(digest).isEven);
     default:
-      throw const FormatException(
-        'Expected required fixture properties to be scalar.',
-      );
+      throw const FormatException('Unsupported required fixture schema type.');
   }
 }
 
-_ScalarFixture _stringFixture(Map<String, dynamic> schema) {
+int _arrayLength(Map<String, dynamic> schema, {bool empty = false}) {
+  final minimum = _nonnegativeInteger(schema, 'minItems') ?? 0;
+  final maximum = _nonnegativeInteger(schema, 'maxItems');
+  final rows = empty ? 0 : math.max(1, minimum);
+  if (rows < minimum || (maximum != null && rows > maximum)) {
+    throw const FormatException(
+      'The scenario does not satisfy the fixture array item limits.',
+    );
+  }
+  if (rows > _maxRows) {
+    throw const FormatException('Fixture generation supports up to 32 rows.');
+  }
+  return rows;
+}
+
+int _objectSize(Map<String, _Fixture> fields) =>
+    fields.values.fold(1, (size, field) => size + field.size);
+
+void _checkFixtureSize(int size) {
+  if (size > _maxFixtureNodes) {
+    throw const FormatException('Fixture exceeds the generated value limit.');
+  }
+}
+
+Digest _nestedDigest(Digest parent, Object key) =>
+    sha256.convert(utf8.encode(jsonEncode([parent.toString(), key])));
+
+_FixtureRenderer _stringFixture(Map<String, dynamic> schema) {
   final minimum = _nonnegativeInteger(schema, 'minLength') ?? 0;
   final maximum = _nonnegativeInteger(schema, 'maxLength');
   if (maximum != null && maximum < minimum) {
@@ -216,7 +287,7 @@ _ScalarFixture _stringFixture(Map<String, dynamic> schema) {
   };
 }
 
-_ScalarFixture _numericFixture(
+_FixtureRenderer _numericFixture(
   Map<String, dynamic> schema, {
   required bool integer,
 }) {
@@ -271,12 +342,12 @@ num? _bound(Map<String, dynamic> schema, String key) {
 }
 
 Map<String, Object> _generateObject(
-  Map<String, _ScalarFixture> fields,
+  Map<String, _Fixture> fields,
   int seed,
   int row,
 ) => {
   for (final field in fields.entries)
-    field.key: field.value(
+    field.key: field.value.render(
       sha256.convert(utf8.encode(jsonEncode([seed, row, field.key]))),
     ),
 };

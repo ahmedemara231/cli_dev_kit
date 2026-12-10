@@ -66,6 +66,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C16.45 | `api diff OLD NEW` | Compares explicit pagination modes and query bindings. Reports added and removed declarations and incomplete evidence. |
 | C16.46 | `api validate FILE`, `api validate CONTRACT --stored` | Cursor pagination can declare `continuation` with `response_status`, `media_type` and `property`. Reports bounded observed schema and missing evidence. |
 | C16.47 | `api diff OLD NEW` | Compares explicitly bound cursor continuation response properties with incomplete evidence visible. |
+| C21.5 | `mock generate FILE` | Generates required nested objects and arrays with deterministic seeds, schema bounds and explicit refusal for unsupported inputs. |
 | C22, C27, C32, C36, C37, C50 | `l10n audit`, `mcp serve`, `security secrets`, `changes`, `upgrade flutter`, `workflow validate`, `workflow run` | scoped package tests |
 | C02 | `profile validate [ID VERSION]` | `test/profiles_test.dart`, `test/cli_workflow_test.dart` |
 | C03, C04 | `skill inspect NAME`, `skill validate [NAME]`, `rule inspect ID` | `test/guidance_test.dart`, `test/cli_workflow_test.dart` |

@@ -36,6 +36,83 @@ void main() {
 
   tearDown(() => root.deleteSync(recursive: true));
 
+  test(
+    'generates bounded nested object and array values deterministically',
+    () {
+      save(
+        _object(
+          {
+            'metadata': _object(
+              {
+                'enabled': {'type': 'boolean'},
+              },
+              required: ['enabled'],
+            ),
+            'rows': {
+              'type': 'array',
+              'minItems': 2,
+              'maxItems': 2,
+              'items': _object(
+                {
+                  'label': {
+                    'type': 'string',
+                    'minLength': 14,
+                    'example': 'withheld_example',
+                  },
+                  'count': {'type': 'integer', 'minimum': 3, 'maximum': 3},
+                  'tags': {
+                    'type': 'array',
+                    'items': {'type': 'string'},
+                    'maxItems': 0,
+                  },
+                },
+                required: ['label', 'count', 'tags'],
+              ),
+            },
+          },
+          required: ['metadata', 'rows'],
+        ),
+      );
+      final result = generate() as Map;
+      expect(result, generate());
+      final rows = result['rows'] as List;
+      expect(rows, hasLength(2));
+      expect(rows.map((row) => row['count']), everyElement(3));
+      expect(rows.map((row) => row['tags']), everyElement(isEmpty));
+      expect(rows.first['label'], isNot(rows.last['label']));
+      expect(jsonEncode(result), isNot(contains('withheld_example')));
+    },
+  );
+
+  test('refuses unsafe nested properties and limits generated values', () {
+    save(
+      _object(
+        {
+          'child': _object(
+            {
+              'password': {'type': 'string'},
+            },
+            required: ['password'],
+          ),
+        },
+        required: ['child'],
+      ),
+    );
+    expect(() => generate(), throwsFormatException);
+    Map<String, Object?> deep = {'type': 'string'};
+    for (var depth = 0; depth < 14; depth++) {
+      deep = _object({'child': deep}, required: ['child']);
+    }
+    save(deep);
+    expect(() => generate(), throwsFormatException);
+    Map<String, Object?> wide = {'type': 'integer'};
+    for (var i = 0; i < 3; i++) {
+      wide = {'type': 'array', 'minItems': 32, 'items': wide};
+    }
+    save(_object({'values': wide}, required: ['values']));
+    expect(() => generate(), throwsFormatException);
+  });
+
   test('generates seeded flat rows satisfying scalar bounds from YAML', () {
     File('${root.path}/response.yaml').writeAsStringSync('''
 type: array
@@ -138,7 +215,10 @@ items:
         'type': 'string',
         'enum': ['unreviewed-enum'],
       },
-      {'type': 'object', 'properties': <String, Object>{}},
+      {
+        'type': 'object',
+        'additionalProperties': {'type': 'string'},
+      },
       {'type': 'number', 'exclusiveMinimum': 2},
       {'type': 'integer', 'minimum': 2.1, 'maximum': 2.5},
       {'type': 'integer', 'minimum': -9223372036854775808},

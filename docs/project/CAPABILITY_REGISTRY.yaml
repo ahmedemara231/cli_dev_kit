@@ -2054,6 +2054,11 @@ capabilities:
       scenarios.
     specification_section: 38
     status: verified
+  - id: C21.5
+    requirement: Generate deterministic bounded synthetic fixtures for supported
+      required nested objects and arrays while preserving existing flat outputs.
+    specification_section: 38
+    status: verified
   acceptance_criteria:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
   implementation_paths:
@@ -2068,14 +2073,15 @@ capabilities:
     status: partial
     evidence:
     - T-004c/Synthetic-fixtures
-    source_revision: T-004c checkpoint
+    - T-004au/Bounded nested synthetic fixtures
+    source_revision: T-004au
   limitations:
   - Inputs are caller-selected standalone schemas. Richer constraints, enum handling, non-success scenarios and
     interactive previews remain open.
   blockers: []
   remaining_tasks:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
-  next_action: Verify bounded nested synthetic fixtures under T-004au before error and pagination scenarios.
+  next_action: Generate required nullable fixture values under T-004av.
 - id: C22
   name: Localization
   specification_refs:
