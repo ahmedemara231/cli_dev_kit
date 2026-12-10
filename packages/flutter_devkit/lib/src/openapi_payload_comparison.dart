@@ -8,6 +8,12 @@ Map<String, Object?>? _compareOpenApiPayloads(
   final gaps = <Map<String, Object?>>[];
   final propertyChanges = <Map<String, Object?>>[];
   final propertyGaps = <Map<String, Object?>>[];
+  final priorBody = _openApiContentAt(
+    before,
+    null,
+  ).schemas['body_requiredness'];
+  final nextBody = _openApiContentAt(after, null).schemas['body_requiredness'];
+  final bodyChanged = !sameProjectValue(priorBody, nextBody);
   final oldResponses = before.media['responses'] as Map<String, Object?>;
   final newResponses = after.media['responses'] as Map<String, Object?>;
   final statuses = {...oldResponses.keys, ...newResponses.keys}.toList()
@@ -84,7 +90,8 @@ Map<String, Object?>? _compareOpenApiPayloads(
       }
     }
   }
-  if (changes.isEmpty &&
+  if (!bodyChanged &&
+      changes.isEmpty &&
       gaps.isEmpty &&
       propertyChanges.isEmpty &&
       propertyGaps.isEmpty) {
@@ -96,6 +103,8 @@ Map<String, Object?>? _compareOpenApiPayloads(
     'schema_compatibility': 'unverified',
     'changes': changes,
     'unresolved': gaps,
+    if (bodyChanged)
+      'request_body_requiredness': {'before': priorBody, 'after': nextBody},
     if (propertyChanges.isNotEmpty || propertyGaps.isNotEmpty)
       'property_declarations': {
         'changes': propertyChanges,

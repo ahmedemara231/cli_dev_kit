@@ -27,7 +27,9 @@ List<OpenApiPayloadEvidence> describeOpenApiPayloadDeclarations(
     };
     final request = operation.containsKey('requestBody')
         ? _payloadEvidence(schemas, operation['requestBody'], 'requestBodies')
-        : _emptyPayload('none');
+        : _withBodyRequiredness(_emptyPayload('none'), const {
+            'status': 'absent',
+          });
     result.add((
       media: _operationPayloadEvidence(request.media, {
         for (final entry in responseEvidence.entries)
@@ -60,13 +62,54 @@ OpenApiPayloadEvidence _payloadEvidence(
   Object? value,
   String section,
 ) {
+  final isRequest = section == 'requestBodies';
   if (value is! Map<String, dynamic>) {
-    return _emptyPayload('partial', ['invalid_content_owner']);
+    final empty = _emptyPayload('partial', ['invalid_content_owner']);
+    return isRequest
+        ? _withBodyRequiredness(empty, const {'status': 'unresolved'})
+        : empty;
   }
   final owner = schemas.resolver.componentObject(value, section);
   if (owner == null) {
-    return _emptyPayload('partial', ['unresolved_content_reference']);
+    final empty = _emptyPayload('partial', ['unresolved_content_reference']);
+    return isRequest
+        ? _withBodyRequiredness(empty, const {'status': 'unresolved'})
+        : empty;
   }
+  final payload = _resolvedPayloadEvidence(schemas, owner, section);
+  if (!isRequest) return payload;
+  final required = owner['required'];
+  return _withBodyRequiredness(payload, {
+    if (!owner.containsKey('required')) ...{
+      'status': 'defaulted',
+      'required': false,
+    } else if (required is bool) ...{
+      'status': 'declared',
+      'required': required,
+    } else ...{
+      'status': 'partial',
+      'diagnostic': 'invalid_request_body_requiredness',
+    },
+  });
+}
+
+OpenApiPayloadEvidence _withBodyRequiredness(
+  OpenApiPayloadEvidence evidence,
+  Map<String, Object?> requiredness,
+) => (
+  media: evidence.media,
+  schemas: {
+    ...evidence.schemas,
+    if (requiredness['status'] == 'partial') 'status': 'partial',
+    'body_requiredness': requiredness,
+  },
+);
+
+OpenApiPayloadEvidence _resolvedPayloadEvidence(
+  _SchemaShapeProjection schemas,
+  Map<String, dynamic> owner,
+  String section,
+) {
   final content = owner['content'];
   if (section == 'responses' &&
       (!owner.containsKey('content') || (content is Map && content.isEmpty))) {

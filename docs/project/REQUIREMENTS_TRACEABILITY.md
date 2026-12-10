@@ -146,6 +146,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C16.34 | §28, §90 | Versioned OpenAPI import verifies the original digest, protected create-only storage, legacy replay, and generated Flutter behavior. |
 | C16.35 | §28 | OpenAPI draft and catalog evidence verify exact API version labels, missing or partial declarations, and comparison of known labels. |
 | C16.36 | §28 | Swagger inspection and inventory replay verify bounded API version labels, comparison of known labels and explicit unavailable legacy evidence. |
+| C16.37 | §28 | OpenAPI validation and diff verify request body requiredness, local reuse, optional defaults and invalid or unresolved evidence. |
 | C23.5 | §42 | `ai_capabilities.dart` and `ai_capabilities_test.dart` verify strict versioned reports and execution-kind boundaries. |
 | E22.3 | §50 | `ai_capabilities.dart`, `cli.dart`, and the T-007b report and foundation tests verify readiness, offline policy and read-only inventory output. |
 | C37.3 | §67 | `maintenance.dart` and `maintenance_test.dart` verify target ranges and provenance. The T-008e report records the actual Flutter target from a detached checkout. |

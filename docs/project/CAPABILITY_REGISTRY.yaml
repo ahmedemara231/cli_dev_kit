@@ -1634,6 +1634,11 @@ capabilities:
       inventories and compare known labels while retaining legacy evidence gaps.
     specification_section: 28
     status: verified
+  - id: C16.37
+    requirement: Verify OpenAPI request body requiredness from direct and reusable
+      declarations, retain optional defaults and unresolved evidence, and compare captures.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
@@ -1678,7 +1683,7 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004ai
+    source_revision: T-004aj
     evidence:
     - T-004e/Nested DTOs
     - T-004f/Offline Swagger 2 operation inventory
@@ -1711,6 +1716,7 @@ capabilities:
     - T-004ag/Exact OpenAPI import provenance and legacy replay
     - T-004ah/Author-declared OpenAPI API versions
     - T-004ai/Swagger 2 API version evidence
+    - T-004aj/OpenAPI request body requiredness
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
@@ -1726,7 +1732,7 @@ capabilities:
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Report bounded OpenAPI request body requiredness under T-004aj.
+  next_action: Compare bounded effective OpenAPI parameter declarations under T-004ak.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:

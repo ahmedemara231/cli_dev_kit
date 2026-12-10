@@ -48,6 +48,86 @@ void main() {
     return result;
   }
 
+  test('compares known and unresolved request body requiredness', () async {
+    String definition(Object? required, {bool missingReference = false}) =>
+        jsonEncode({
+          'openapi': '3.1.0',
+          'paths': {
+            '/items': {
+              'post': {
+                'requestBody': {
+                  r'$ref': missingReference
+                      ? '#/components/requestBodies/Missing'
+                      : '#/components/requestBodies/Input',
+                },
+                'responses': {'200': {}},
+              },
+            },
+            '/other': {
+              'get': {
+                'responses': {'200': {}},
+              },
+            },
+          },
+          'components': {
+            'requestBodies': {
+              'Input': {
+                if (required != null) 'required': required,
+                'content': {
+                  'application/json': {
+                    'schema': {'type': 'object'},
+                  },
+                },
+              },
+            },
+          },
+        });
+    Map observed(Map report, String route) =>
+        (report['data']['operations'] as List).cast<Map>().singleWhere(
+              (row) => row['path'] == route,
+            )['payload_schema_evidence']['request']['body_requiredness']
+            as Map;
+    final draft = await validate(definition(null), 0);
+    expect(observed(draft, '/items'), {
+      'status': 'defaulted',
+      'required': false,
+    });
+    expect(observed(draft, '/other'), {'status': 'absent'});
+    final invalid = await validate(definition('withheld_invalid_boolean'), 4);
+    expect(observed(invalid, '/items')['status'], 'partial');
+    expect(jsonEncode(invalid), isNot(contains('withheld_invalid_boolean')));
+    final unresolved = await validate(
+      definition(null, missingReference: true),
+      4,
+    );
+    expect(observed(unresolved, '/items'), {'status': 'unresolved'});
+
+    await run(['init'], 0);
+    for (final (name, requirement) in [
+      ('optional', null),
+      ('required', true),
+    ]) {
+      final file = File(p.join(root.path, path))
+        ..writeAsStringSync(definition(requirement));
+      await run(['api', 'import', path, '--name', name], 0);
+      file.deleteSync();
+    }
+    final stored = await run(['api', 'validate', 'required', '--stored'], 0);
+    expect(observed(stored, '/items'), {
+      'status': 'declared',
+      'required': true,
+    });
+    final diff = await run(['api', 'diff', 'optional', 'required'], 4);
+    expect(
+      diff['data']['changed']
+          .single['payload_declaration_changes']['request_body_requiredness'],
+      {
+        'before': {'status': 'defaulted', 'required': false},
+        'after': {'status': 'declared', 'required': true},
+      },
+    );
+  });
+
   test(
     'reports author-declared versions independently of the dialect',
     () async {
