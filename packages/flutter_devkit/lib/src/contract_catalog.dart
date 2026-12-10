@@ -271,22 +271,54 @@ final class ContractCatalog {
               fields.contains('referenced_definitions')) {
             securityCandidates.add(candidate);
           }
-          if (fields.any(_parameterFields.contains)) {
+          if (fields.any(_parameterFields.contains) ||
+              (fields.contains('operation.responses') &&
+                  (old.structure.containsKey(
+                        'operation.$_openApiPaginationKey',
+                      ) ||
+                      next.structure.containsKey(
+                        'operation.$_openApiPaginationKey',
+                      )))) {
             parameterCandidates.add(candidate);
           }
         }
       }
     }
 
+    final previousParameters = describeContractParameters(
+      previous.document,
+      [for (final candidate in parameterCandidates) candidate.before],
+      includeSchemas: true,
+      includePagination: true,
+    );
+    final currentParameters = describeContractParameters(
+      current.document,
+      [for (final candidate in parameterCandidates) candidate.after],
+      includeSchemas: true,
+      includePagination: true,
+    );
+    final payloadInputs = {
+      ...payloadCandidates,
+      for (final (index, candidate) in parameterCandidates.indexed)
+        if ((_paginationFrom(previousParameters[index])?['continuation'] !=
+                null) ||
+            (_paginationFrom(currentParameters[index])?['continuation'] !=
+                null))
+          candidate,
+    }.toList();
+    final payloadIndex = {
+      for (final (index, candidate) in payloadInputs.indexed) candidate: index,
+    };
     final previousPayloads = describeOpenApiPayloadDeclarations(
       previous.document,
-      [for (final candidate in payloadCandidates) candidate.before],
+      [for (final candidate in payloadInputs) candidate.before],
     );
     final currentPayloads = describeOpenApiPayloadDeclarations(
       current.document,
-      [for (final candidate in payloadCandidates) candidate.after],
+      [for (final candidate in payloadInputs) candidate.after],
     );
-    for (final (index, candidate) in payloadCandidates.indexed) {
+    for (final candidate in payloadCandidates) {
+      final index = payloadIndex[candidate]!;
       final comparison = _compareOpenApiPayloads(
         previousPayloads[index],
         currentPayloads[index],
@@ -312,18 +344,6 @@ final class ContractCatalog {
         candidate.result['security_declaration_changes'] = comparison;
       }
     }
-    final previousParameters = describeContractParameters(
-      previous.document,
-      [for (final candidate in parameterCandidates) candidate.before],
-      includeSchemas: true,
-      includePagination: true,
-    );
-    final currentParameters = describeContractParameters(
-      current.document,
-      [for (final candidate in parameterCandidates) candidate.after],
-      includeSchemas: true,
-      includePagination: true,
-    );
     for (final (index, candidate) in parameterCandidates.indexed) {
       final comparison = _compareParameterDeclarations(
         previousParameters[index],
@@ -332,10 +352,22 @@ final class ContractCatalog {
       if (comparison != null) {
         candidate.result['parameter_declaration_changes'] = comparison;
       }
-      final pagination = _comparePagination(
-        previousParameters[index]['pagination_evidence'] as Map?,
-        currentParameters[index]['pagination_evidence'] as Map?,
-      );
+      var beforePagination = _paginationFrom(previousParameters[index]);
+      var afterPagination = _paginationFrom(currentParameters[index]);
+      final payload = payloadIndex[candidate];
+      if (payload != null && beforePagination != null) {
+        beforePagination = observeOpenApiPaginationResponse(
+          beforePagination,
+          previousPayloads[payload].schemas,
+        );
+      }
+      if (payload != null && afterPagination != null) {
+        afterPagination = observeOpenApiPaginationResponse(
+          afterPagination,
+          currentPayloads[payload].schemas,
+        );
+      }
+      final pagination = _comparePagination(beforePagination, afterPagination);
       if (pagination != null) {
         candidate.result['pagination_declaration_changes'] = pagination;
       }

@@ -3,6 +3,9 @@ part of 'contract_catalog.dart';
 const _openApiPaginationKey = 'x-devkit-pagination';
 final _paginationResponseStatus = RegExp(r'^2(?:[0-9]{2}|XX)$');
 
+Map<String, Object?>? _paginationFrom(Map<String, Object?> operation) =>
+    operation['pagination_evidence'] as Map<String, Object?>?;
+
 Map<String, Object?>? _comparePagination(Map? before, Map? after) {
   if (sameProjectValue(before, after)) return null;
   final previous = before ?? const {'status': 'not_declared'};
@@ -20,6 +23,7 @@ Map<String, Object?>? _comparePagination(Map? before, Map? after) {
           'position_parameter',
           'size_parameter',
           'continuation',
+          'continuation_evidence',
         ])
           if (!sameProjectValue(previous[field], current[field])) field,
       ],

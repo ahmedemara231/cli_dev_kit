@@ -52,6 +52,68 @@ void main() {
 
   tearDown(() => root.deleteSync(recursive: true));
 
+  test('compares a selected pagination response property without an extension change', () {
+    Map<String, Object?> input(Object? type) => _openApi({
+      '/items': {
+        'get': _operation(
+          extras: {
+            'parameters': [
+              {'name': 'cursor', 'in': 'query'},
+            ],
+            'x-devkit-pagination': {
+              'mode': 'cursor',
+              'position_parameter': 'cursor',
+              'continuation': {
+                'response_status': '200',
+                'media_type': 'application/json',
+                'property': 'next',
+              },
+            },
+            'responses': {
+              '200': {
+                'content': {
+                  'application/json': {
+                    'schema': {
+                      'type': 'object',
+                      'properties': {
+                        if (type != null) 'next': {'type': type},
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        ),
+      },
+    });
+    save('before', input('string'));
+    save('after', input(['string', 'null']));
+    save('missing', input(null));
+    Map paginatedDiff(String candidate) =>
+        _operations(
+              catalog.diff('before', candidate),
+              'changed',
+            ).single['pagination_declaration_changes']
+            as Map;
+    final changed = paginatedDiff('after');
+    expect(changed['status'], 'observed');
+    expect(changed['changed_fields'], ['continuation_evidence']);
+    expect(
+      changed['before']['continuation_evidence']['nullable_by_type'],
+      false,
+    );
+    expect(changed['after']['continuation_evidence']['nullable_by_type'], true);
+    expect(changed['runtime'], 'unverified');
+    final missing = paginatedDiff('missing');
+    expect(missing['status'], 'partial');
+    expect(
+      missing['after']['continuation_evidence']['diagnostic'],
+      'missing_continuation_property',
+    );
+    expect(missing, isNot(contains('changed_fields')));
+  });
+
   test('compares declared pagination and retains missing query bindings', () {
     Map<String, Object?> operation(
       String? mode,
