@@ -284,12 +284,8 @@ components:
         'format': fixture.format,
         'version': fixture.version,
       });
-      if (fixture.format == 'openapi') {
-        expect(data, isNot(contains('source')));
-      } else {
-        expect(data['source']['sha256'], inputDigest);
-        expect(data['source']['path'], path);
-      }
+      expect(data['source']['sha256'], inputDigest);
+      expect(data['source']['path'], path);
       expect(data['schema_validation'], 'unverified');
       expect(stored.readAsBytesSync(), bytes);
     }
@@ -298,6 +294,78 @@ components:
     await run(['api', 'import', path, '--example', '--name', 'sample'], 0);
     await run(['api', 'validate', 'sample', '--stored'], 2);
   });
+
+  test(
+    'replays captured and legacy OpenAPI normalization with exact provenance',
+    () async {
+      await run(['init', '--protect', '.devkit/contracts/sealed.json'], 0);
+      const manifest = '''
+openapi: 3.1.0
+paths:
+  /items:
+    get:
+      operationId: readItems
+      responses: {'200': {description: OK}}
+''';
+      final original = File(p.join(root.path, path))
+        ..writeAsStringSync(manifest);
+      final originalBytes = original.readAsBytesSync();
+      final expectedSource = {
+        'format': 'openapi',
+        'version': '3.1.0',
+        'path': path,
+        'sha256': sha256.convert(originalBytes).toString(),
+      };
+      final directory = Directory(p.join(root.path, '.devkit', 'contracts'));
+      final file = File(p.join(directory.path, 'captured.json'));
+      const command = ['api', 'import', path, '--name', 'captured'];
+      final preview = await run([...command, '--dry-run'], 0);
+      await run(['api', 'import', path, '--name', 'sealed'], 2);
+      expect(file.existsSync(), isFalse);
+      expect(File(p.join(directory.path, 'sealed.json')).existsSync(), isFalse);
+      final imported = await run(command, 0);
+      expect(imported['data']['source'], expectedSource);
+      expect(imported['data']['sha256'], preview['data']['sha256']);
+      await run(command, 2);
+      expect(original.readAsBytesSync(), originalBytes);
+      original.renameSync(p.join(root.path, 'moved.yaml'));
+      final bytes = file.readAsBytesSync();
+      final capture = jsonDecode(utf8.decode(bytes)) as Map;
+      expect(capture['devkit_kind'], 'openapi_contract');
+      expect(capture['source'], expectedSource);
+      final legacy = File(p.join(directory.path, 'legacy.json'))
+        ..writeAsStringSync(jsonEncode(capture['document']));
+      final operations = await run(['api', 'operations', 'captured'], 0);
+      expect(operations['data']['operations'].single['id'], 'readItems');
+      expect(operations['data']['source'], expectedSource);
+      final validated = await run(['api', 'validate', 'legacy', '--stored'], 0);
+      expect(validated['data'], isNot(contains('source')));
+      final diff = await run(['api', 'diff', 'legacy', 'captured'], 0);
+      expect(diff['data'], isNot(contains('before_source')));
+      expect(diff['data']['after_source'], expectedSource);
+      expect(diff['data']['unchanged'], 1);
+      expect(
+        diff['data']['before_record']['sha256'],
+        sha256.convert(legacy.readAsBytesSync()).toString(),
+      );
+      expect(
+        diff['data']['after_record']['sha256'],
+        sha256.convert(bytes).toString(),
+      );
+      expect(file.readAsBytesSync(), bytes);
+
+      capture['source']['path'] = '../withheld_escape.yaml';
+      file.writeAsStringSync(jsonEncode(capture));
+      for (final args in [
+        ['api', 'operations', 'captured'],
+        ['api', 'validate', 'captured', '--stored'],
+        ['api', 'diff', 'legacy', 'captured'],
+      ]) {
+        final rejected = await run(args, 2);
+        expect(jsonEncode(rejected), isNot(contains('withheld_escape')));
+      }
+    },
+  );
 
   test(
     'reports local request and response media types without payload details',

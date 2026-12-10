@@ -4093,7 +4093,9 @@ final class DevKitCli {
           );
         }
         final operations = ContractService(document).operations();
-        final content = const JsonEncoder.withIndent('  ').convert(document);
+        final captured = OpenApiCatalogRecord.capture(document, source, sha256);
+        final content = const JsonEncoder.withIndent('  ')
+            .convert(captured.record);
         if (utf8.encode(content).length > maxProjectDocumentBytes) {
           throw const FormatException(
             'Stored OpenAPI contract exceeds its document limit.',
@@ -4105,6 +4107,7 @@ final class DevKitCli {
         return _Result.ok({
           ...changes.data,
           'contract': name,
+          'source': captured.source,
           'operations': operations,
         });
       case 'operations':
@@ -4130,7 +4133,7 @@ final class DevKitCli {
                 )
               : _Result.ok(data);
         }
-        if (metadata.isNotEmpty &&
+        if (format == 'swagger' &&
             operations.any(
               (operation) =>
                   (operation['parameter_diagnostics'] as List).isNotEmpty ||
@@ -4212,6 +4215,9 @@ final class DevKitCli {
         'Inspect JSON example evidence with api inspect CONTRACT --stored.',
       );
     }
+    final openApi = kind == OpenApiCatalogRecord.storageKind
+        ? OpenApiCatalogRecord.replay(document)
+        : null;
     final report = switch (kind) {
       ManualApiInventory.storageKind => {
         ...ManualApiInventory.replay(document),
@@ -4227,7 +4233,11 @@ final class DevKitCli {
         'validation_scope': 'request_inventory',
         'schema_validation': 'unverified',
       },
-      _ => OpenApiDraftValidation.inspect(document, path, sha256),
+      _ => OpenApiDraftValidation.inspect(
+        openApi?.document ?? document,
+        path,
+        sha256,
+      ),
     };
     final source = report['source'] as Map;
     return {
@@ -4247,6 +4257,7 @@ final class DevKitCli {
             kind == SwaggerOperationInventory.storageKind ||
             kind == PostmanRequestInventory.storageKind)
           entry.key: entry.value,
+      if (openApi != null) 'source': openApi.source,
     };
   }
 

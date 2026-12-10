@@ -12,6 +12,7 @@ import 'security.dart';
 import 'snapshot_reader.dart';
 
 part 'manual_api_inventory.dart';
+part 'openapi_catalog_record.dart';
 part 'openapi_media_types.dart';
 part 'openapi_payload_comparison.dart';
 part 'openapi_payload_schemas.dart';
@@ -113,8 +114,11 @@ final class ContractCatalog {
     }
     final contract = _validatedOpenApi(document);
     return (
-      operations: describeContractParameters(document, contract.operations),
-      metadata: const {},
+      operations: describeContractParameters(
+        contract.document,
+        contract.operations,
+      ),
+      metadata: {if (contract.source != null) 'source': contract.source},
     );
   }
 
@@ -310,6 +314,8 @@ final class ContractCatalog {
     return {
       'before': before,
       'after': after,
+      if (previous.source != null) 'before_source': previous.source,
+      if (current.source != null) 'after_source': current.source,
       'added': added,
       'removed': removed,
       'changed': changed,
@@ -344,8 +350,17 @@ final class ContractCatalog {
         'Swagger 2 catalog records support operation inventory only.',
       );
     }
-    final service = ContractService(document);
-    return _StoredContract(document, service, service.operations());
+    final captured = document['devkit_kind'] == OpenApiCatalogRecord.storageKind
+        ? OpenApiCatalogRecord.replay(document)
+        : null;
+    final normalized = captured?.document ?? document;
+    final service = ContractService(normalized);
+    return _StoredContract(
+      normalized,
+      service,
+      service.operations(),
+      captured?.source,
+    );
   }
 
   Map<String, dynamic> _readDocument(String id) => capture(id).document;
@@ -454,11 +469,17 @@ final class _ParameterEntry {
 }
 
 final class _StoredContract {
-  const _StoredContract(this.document, this.service, this.operations);
+  const _StoredContract(
+    this.document,
+    this.service,
+    this.operations,
+    this.source,
+  );
 
   final Map<String, dynamic> document;
   final ContractService service;
   final List<Map<String, Object?>> operations;
+  final Map<String, Object?>? source;
 }
 
 final class _OperationSnapshot {

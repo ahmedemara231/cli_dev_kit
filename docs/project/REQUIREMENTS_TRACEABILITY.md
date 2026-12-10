@@ -143,6 +143,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C16.31 | §28 | OpenAPI payload comparison verifies nested property and array-item coordinates, one-sided declared properties, requiredness changes and unresolved property evidence. |
 | C16.32 | §28 | OpenAPI comparison verifies directional review findings from known root types, type-level nullability and property requiredness, with explicit uncertainty for full schema compatibility. |
 | C16.33 | §28 | OpenAPI security comparison verifies effective declaration origin, explicit anonymous alternatives, reordered alternatives, minimized scheme observations and partial evidence with enforcement unverified. |
+| C16.34 | §28, §90 | Versioned OpenAPI import verifies the original digest, protected create-only storage, legacy replay, and generated Flutter behavior. |
 | C23.5 | §42 | `ai_capabilities.dart` and `ai_capabilities_test.dart` verify strict versioned reports and execution-kind boundaries. |
 | E22.3 | §50 | `ai_capabilities.dart`, `cli.dart`, and the T-007b report and foundation tests verify readiness, offline policy and read-only inventory output. |
 | C37.3 | §67 | `maintenance.dart` and `maintenance_test.dart` verify target ranges and provenance. The T-008e report records the actual Flutter target from a detached checkout. |
