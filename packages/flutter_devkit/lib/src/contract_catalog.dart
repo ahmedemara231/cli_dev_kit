@@ -313,10 +313,10 @@ final class ContractCatalog {
     }
     final previousParameters = describeContractParameters(previous.document, [
       for (final candidate in parameterCandidates) candidate.before,
-    ]);
+    ], includeSchemas: true);
     final currentParameters = describeContractParameters(current.document, [
       for (final candidate in parameterCandidates) candidate.after,
-    ]);
+    ], includeSchemas: true);
     for (final (index, candidate) in parameterCandidates.indexed) {
       final comparison = _compareParameterDeclarations(
         previousParameters[index],
@@ -627,7 +627,11 @@ Map<String, Object?>? _compareParameterDeclarations(
           'after_required': next[key],
         },
   ];
-  if (changes.isEmpty) return null;
+  final schemas = _compareParameterSchemas(
+    before['parameter_schema_evidence'] as Map,
+    after['parameter_schema_evidence'] as Map,
+  );
+  if (changes.isEmpty && schemas == null) return null;
   final review = [
     for (final change in changes)
       if (change['after_required'] == true && change['before_required'] != true)
@@ -640,8 +644,63 @@ Map<String, Object?>? _compareParameterDeclarations(
   return {
     'status': 'observed',
     'changes': changes,
+    if (schemas != null) 'schema_declarations': schemas,
     if (review.isNotEmpty) 'review_findings': review,
     'schema_compatibility': 'unverified',
+  };
+}
+
+Map<String, Object?>? _compareParameterSchemas(Map before, Map after) {
+  if ((before['diagnostics'] as List).contains('schema_observation_limit') ||
+      (after['diagnostics'] as List).contains('schema_observation_limit')) {
+    return {'status': 'partial', 'diagnostic': 'schema_observation_limit'};
+  }
+  Map<_ParameterKey, Map<String, Object?>> declarations(Map evidence) => {
+    for (final entry in evidence['entries'] as List<Map<String, Object?>>)
+      (name: entry['name'] as String, location: entry['in'] as String): entry,
+  };
+  final previous = declarations(before);
+  final current = declarations(after);
+  final changes = <Map<String, Object?>>[];
+  final unresolved = <Map<String, Object?>>[];
+  const fields = ['types', 'nullable_by_type', 'media_type'];
+  for (final entry in previous.entries) {
+    final key = entry.key;
+    final old = entry.value;
+    final next = current[key];
+    if (next == null) continue;
+    final beforeStatus = old['status'];
+    final afterStatus = next['status'];
+    if (beforeStatus == 'not_declared' && afterStatus == 'not_declared') {
+      continue;
+    }
+    final identity = {'name': key.name, 'in': key.location};
+    if (beforeStatus != 'observed' || afterStatus != 'observed') {
+      unresolved.add({
+        ...identity,
+        'before_status': beforeStatus,
+        'after_status': afterStatus,
+      });
+      continue;
+    }
+    final changed = [
+      for (final field in fields)
+        if (!sameProjectValue(old[field], next[field])) field,
+    ];
+    if (changed.isNotEmpty) {
+      changes.add({
+        ...identity,
+        'changed_fields': changed,
+        'before': {for (final field in changed) field: old[field]},
+        'after': {for (final field in changed) field: next[field]},
+      });
+    }
+  }
+  if (changes.isEmpty && unresolved.isEmpty) return null;
+  return {
+    'status': unresolved.isEmpty ? 'observed' : 'partial',
+    'changes': changes,
+    'unresolved': unresolved,
   };
 }
 

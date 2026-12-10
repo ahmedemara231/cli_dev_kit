@@ -52,6 +52,76 @@ void main() {
 
   tearDown(() => root.deleteSync(recursive: true));
 
+  test('compares effective OpenAPI parameter schemas and content media', () {
+    Map<String, Object?> input(bool updated) => _openApi({
+      '/items': {
+        'parameters': [
+          {
+            'name': 'filter',
+            'in': 'query',
+            'content': {
+              if (updated)
+                'text/plain': {
+                  'schema': {'type': 'integer'},
+                }
+              else
+                'application/json; profile=withheld_profile': {
+                  'schema': {
+                    'type': ['string', 'null'],
+                  },
+                },
+            },
+          },
+          {
+            'name': 'sort',
+            'in': 'query',
+            'schema': updated
+                ? {r'$ref': '#/components/schemas/WithheldMissing'}
+                : {'type': 'string'},
+          },
+        ],
+        'get': _operation(),
+      },
+    });
+    save('before', input(false));
+    save('after', input(true));
+    final diff = catalog.diff('before', 'after');
+    final changes = _operations(diff, 'changed').single;
+    final report = changes['parameter_declaration_changes'] as Map;
+    expect(report['changes'], isEmpty);
+    expect(report['schema_compatibility'], 'unverified');
+    expect(report['schema_declarations'], {
+      'status': 'partial',
+      'changes': [
+        {
+          'name': 'filter',
+          'in': 'query',
+          'changed_fields': ['types', 'nullable_by_type', 'media_type'],
+          'before': {
+            'types': ['null', 'string'],
+            'nullable_by_type': true,
+            'media_type': 'application/json',
+          },
+          'after': {
+            'types': ['integer'],
+            'nullable_by_type': false,
+            'media_type': 'text/plain',
+          },
+        },
+      ],
+      'unresolved': [
+        {
+          'name': 'sort',
+          'in': 'query',
+          'before_status': 'observed',
+          'after_status': 'partial',
+        },
+      ],
+    });
+    expect(jsonEncode(diff), isNot(contains('withheld_profile')));
+    expect(jsonEncode(diff), isNot(contains('WithheldMissing')));
+  });
+
   test(
     'lists only sorted regular catalog files whose identifiers are valid',
     () {

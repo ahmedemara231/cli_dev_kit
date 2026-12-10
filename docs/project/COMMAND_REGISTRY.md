@@ -60,6 +60,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C16.39 | `api diff OLD NEW` | Flags newly required OpenAPI request bodies and effective parameters when prior evidence supports a directional finding. |
 | C16.40 | `api validate FILE`, `api validate CONTRACT --stored` | Reports bounded schema types, nullability and enum counts for effective OpenAPI parameters. |
 | C16.41 | `api validate FILE`, `api validate CONTRACT --stored` | Reports normalized media and types from single parameter content declarations with incomplete evidence for ambiguous forms. |
+| C16.42 | `api diff OLD NEW` | Compares effective parameter schema declarations by name and location, with coverage gaps explicit. |
 | C22, C27, C32, C36, C37, C50 | `l10n audit`, `mcp serve`, `security secrets`, `changes`, `upgrade flutter`, `workflow validate`, `workflow run` | scoped package tests |
 | C02 | `profile validate [ID VERSION]` | `test/profiles_test.dart`, `test/cli_workflow_test.dart` |
 | C03, C04 | `skill inspect NAME`, `skill validate [NAME]`, `rule inspect ID` | `test/guidance_test.dart`, `test/cli_workflow_test.dart` |
