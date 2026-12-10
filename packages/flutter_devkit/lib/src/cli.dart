@@ -211,7 +211,7 @@ Commands
   l10n unused --path FILE [--path FILE ...]  Find unused candidates in selected Dart files
   api generate KIND NAME --contract CONTRACT --operation ID
                                             Generate a Flutter list or form
-  mock generate FILE [--seed N] [--scenario success|empty]
+  mock generate FILE [--seed N] [--scenario success|empty|nullables]
                                             Generate a local synthetic JSON fixture
 
 Options
@@ -4314,7 +4314,8 @@ final class DevKitCli {
   }
 
   _Result _mock(Project project, List<String> command) {
-    const syntax = 'mock generate FILE [--seed N] [--scenario success|empty]';
+    const syntax =
+        'mock generate FILE [--seed N] [--scenario success|empty|nullables]';
     if (command.elementAtOrNull(1) != 'generate') {
       throw const FormatException('Usage: devkit $syntax');
     }
@@ -4323,7 +4324,7 @@ final class DevKitCli {
               ..addOption('seed', defaultsTo: '0')
               ..addOption(
                 'scenario',
-                allowed: ['success', 'empty'],
+                allowed: ['success', 'empty', 'nullables'],
                 defaultsTo: 'success',
               ))
             .parse(command.skip(2).toList());

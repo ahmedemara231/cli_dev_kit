@@ -26,8 +26,8 @@ final class MockDataGenerator {
     required String scenario,
     required int seed,
   }) {
-    if (scenario != 'success' && scenario != 'empty') {
-      throw const FormatException('Expected the success or empty scenario.');
+    if (!const {'success', 'empty', 'nullables'}.contains(scenario)) {
+      throw const FormatException('Expected success, empty or nullables.');
     }
     final file = File(_project.resolve(schemaPath));
     final Map<String, dynamic> schema;
@@ -39,6 +39,17 @@ final class MockDataGenerator {
       );
     }
 
+    final fixture = _generateFixture(schema, scenario, seed);
+    return scenario == 'nullables'
+        ? _applyNullableDeclarations(fixture, schema)!
+        : fixture;
+  }
+
+  static Object _generateFixture(
+    Map<String, dynamic> schema,
+    String scenario,
+    int seed,
+  ) {
     var remainingSchemaNodes = _maxFixtureNodes;
     void reserveSchemaNode() {
       if (remainingSchemaNodes == 0) {
@@ -71,6 +82,28 @@ final class MockDataGenerator {
         );
     }
   }
+}
+
+Object? _applyNullableDeclarations(Object value, Map schema) {
+  if (schema['nullable'] == true) return null;
+  if (value is Map<String, Object>) {
+    final properties = schema['properties'] as Map?;
+    return {
+      for (final entry in value.entries)
+        entry.key: _applyNullableDeclarations(
+          entry.value,
+          properties![entry.key] as Map,
+        ),
+    };
+  }
+  if (value is List) {
+    final items = schema['items'] as Map;
+    return [
+      for (final item in value)
+        _applyNullableDeclarations(item as Object, items),
+    ];
+  }
+  return value;
 }
 
 typedef _FixtureRenderer = Object Function(Digest digest);

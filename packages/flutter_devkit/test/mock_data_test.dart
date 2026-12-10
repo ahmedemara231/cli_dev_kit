@@ -113,6 +113,22 @@ void main() {
     expect(() => generate(), throwsFormatException);
   });
 
+  test('validates nullable schemas before producing null', () {
+    save(
+      _object(
+        {
+          'label': {
+            'type': 'string',
+            'nullable': true,
+            'enum': ['allowed'],
+          },
+        },
+        required: ['label'],
+      ),
+    );
+    expect(() => generate(scenario: 'nullables'), throwsFormatException);
+  });
+
   test('generates seeded flat rows satisfying scalar bounds from YAML', () {
     File('${root.path}/response.yaml').writeAsStringSync('''
 type: array

@@ -72,4 +72,45 @@ items:
     await run(['generate', 'schema.yaml', '--scenario', 'unknown'], 2);
     expect(root.listSync(), isEmpty);
   });
+
+  test(
+    'emits null only for required fields with a nullable declaration',
+    () async {
+      final file = File(p.join(root.path, 'schema.yaml'))
+        ..writeAsStringSync('''
+type: object
+required: [rows, metadata, label]
+properties:
+  label: {type: string, example: withheld_example}
+  metadata: {type: object, nullable: true}
+  rows:
+    type: array
+    minItems: 2
+    maxItems: 2
+    items:
+      type: object
+      required: [score, count]
+      properties:
+        score: {type: number, nullable: true}
+        count: {type: integer, nullable: false, minimum: 3, maximum: 3}
+        optional: {type: string, nullable: true}
+''');
+      const command = ['generate', 'schema.yaml', '--seed', '17'];
+      final original = file.readAsBytesSync();
+      final success = (await run(command, 0))['data']['fixture'];
+      final response = await run([...command, '--scenario', 'nullables'], 0);
+      final data = response['data'];
+      final fixture = data['fixture'];
+      expect(data['scenario'], 'nullables');
+      expect(data['synthetic'], isTrue);
+      expect(fixture['label'], success['label']);
+      expect(fixture['metadata'], isNull);
+      expect(success['metadata'], isEmpty);
+      for (final row in (fixture['rows'] as List)) {
+        expect(row, {'score': null, 'count': 3});
+      }
+      expect(jsonEncode(response), isNot(contains('withheld_example')));
+      expect(file.readAsBytesSync(), original);
+    },
+  );
 }

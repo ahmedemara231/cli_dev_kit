@@ -2059,6 +2059,11 @@ capabilities:
       required nested objects and arrays while preserving existing flat outputs.
     specification_section: 38
     status: verified
+  - id: C21.6
+    requirement: Generate an explicit deterministic nullables scenario for supported
+      required fields with known nullable annotations in nested fixture schemas.
+    specification_section: 38
+    status: verified
   acceptance_criteria:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
   implementation_paths:
@@ -2074,14 +2079,15 @@ capabilities:
     evidence:
     - T-004c/Synthetic-fixtures
     - T-004au/Bounded nested synthetic fixtures
-    source_revision: T-004au
+    - T-004av/Declared nullable synthetic values
+    source_revision: T-004av
   limitations:
   - Inputs are caller-selected standalone schemas. Richer constraints, enum handling, non-success scenarios and
     interactive previews remain open.
   blockers: []
   remaining_tasks:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
-  next_action: Generate required nullable fixture values under T-004av.
+  next_action: Generate explicit synthetic error fixtures with exact schema provenance under T-004aw.
 - id: C22
   name: Localization
   specification_refs:
