@@ -152,6 +152,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C16.40 | §28 | OpenAPI validation verifies effective parameter schema inheritance, operation overrides, locally referenced shapes and unresolved evidence. |
 | C16.41 | §28 | OpenAPI validation verifies bounded parameter content media and types, withheld metadata and incomplete evidence for mixed or multiple declarations. |
 | C16.42 | §28 | OpenAPI parameter schema comparison verifies matched root types, type-level nullability, media changes and unresolved schemas. |
+| C16.43 | §28 | OpenAPI comparison verifies directional type findings, numeric containment, media changes and unresolved evidence. |
 | C23.5 | §42 | `ai_capabilities.dart` and `ai_capabilities_test.dart` verify strict versioned reports and execution-kind boundaries. |
 | E22.3 | §50 | `ai_capabilities.dart`, `cli.dart`, and the T-007b report and foundation tests verify readiness, offline policy and read-only inventory output. |
 | C37.3 | §67 | `maintenance.dart` and `maintenance_test.dart` verify target ranges and provenance. The T-008e report records the actual Flutter target from a detached checkout. |

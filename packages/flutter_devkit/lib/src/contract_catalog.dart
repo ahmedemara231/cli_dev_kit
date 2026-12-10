@@ -663,6 +663,7 @@ Map<String, Object?>? _compareParameterSchemas(Map before, Map after) {
   final current = declarations(after);
   final changes = <Map<String, Object?>>[];
   final unresolved = <Map<String, Object?>>[];
+  final review = <Map<String, Object?>>[];
   const fields = ['types', 'nullable_by_type', 'media_type'];
   for (final entry in previous.entries) {
     final key = entry.key;
@@ -694,6 +695,23 @@ Map<String, Object?>? _compareParameterSchemas(Map before, Map after) {
         'before': {for (final field in changed) field: old[field]},
         'after': {for (final field in changed) field: next[field]},
       });
+      final removed = _openApiDeclaredTypes(old)
+          .difference(_openApiDeclaredTypes(next));
+      if (removed.isNotEmpty) {
+        review.add({
+          ...identity,
+          'code': 'request_parameter_declared_types_removed',
+          'types': removed.toList()..sort(),
+        });
+      }
+      if (changed.contains('media_type')) {
+        review.add({
+          ...identity,
+          'code': 'request_parameter_declared_media_changed',
+          'before': old['media_type'],
+          'after': next['media_type'],
+        });
+      }
     }
   }
   if (changes.isEmpty && unresolved.isEmpty) return null;
@@ -701,6 +719,7 @@ Map<String, Object?>? _compareParameterSchemas(Map before, Map after) {
     'status': unresolved.isEmpty ? 'observed' : 'partial',
     'changes': changes,
     'unresolved': unresolved,
+    if (review.isNotEmpty) 'review_findings': review,
   };
 }
 

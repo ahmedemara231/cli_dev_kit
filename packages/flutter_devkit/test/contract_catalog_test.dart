@@ -117,9 +117,60 @@ void main() {
           'after_status': 'partial',
         },
       ],
+      'review_findings': [
+        {
+          'name': 'filter',
+          'in': 'query',
+          'code': 'request_parameter_declared_types_removed',
+          'types': ['null', 'string'],
+        },
+        {
+          'name': 'filter',
+          'in': 'query',
+          'code': 'request_parameter_declared_media_changed',
+          'before': 'application/json',
+          'after': 'text/plain',
+        },
+      ],
     });
     expect(jsonEncode(diff), isNot(contains('withheld_profile')));
     expect(jsonEncode(diff), isNot(contains('WithheldMissing')));
+  });
+
+  test('flags parameter type narrowing but preserves reverse coverage', () {
+    Map<String, Object?> input(String type) => _openApi({
+      '/items': {
+        'get': _operation(
+          extras: {
+            'parameters': [
+              {
+                'name': 'limit',
+                'in': 'query',
+                'schema': {'type': type},
+              },
+            ],
+          },
+        ),
+      },
+    });
+    save('wide', input('number'));
+    save('narrow', input('integer'));
+    Map review(String before, String after) =>
+        (_operations(
+                  catalog.diff(before, after),
+                  'changed',
+                ).single['parameter_declaration_changes']
+                as Map)['schema_declarations']
+            as Map;
+    expect(review('wide', 'narrow')['review_findings'], [
+      {
+        'name': 'limit',
+        'in': 'query',
+        'code': 'request_parameter_declared_types_removed',
+        'types': ['number'],
+      },
+    ]);
+    expect(review('narrow', 'wide'), isNot(contains('review_findings')));
   });
 
   test(

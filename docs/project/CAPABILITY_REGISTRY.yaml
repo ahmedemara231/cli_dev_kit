@@ -1664,6 +1664,11 @@ capabilities:
       and content media by identity with explicit unresolved evidence.
     specification_section: 28
     status: verified
+  - id: C16.43
+    requirement: Flag narrowed known effective OpenAPI parameter types and changed
+      declared content media as directional review findings, preserving uncertainty.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
@@ -1708,7 +1713,7 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004ao
+    source_revision: T-004ap
     evidence:
     - T-004e/Nested DTOs
     - T-004f/Offline Swagger 2 operation inventory
@@ -1747,6 +1752,7 @@ capabilities:
     - T-004am/Effective OpenAPI parameter schema evidence
     - T-004an/OpenAPI parameter content schema evidence
     - T-004ao/Effective OpenAPI parameter schema comparison
+    - T-004ap/Directional OpenAPI parameter schema findings
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
@@ -1762,7 +1768,7 @@ capabilities:
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Flag directional OpenAPI parameter type changes under T-004ap.
+  next_action: Observe explicit OpenAPI pagination declarations under T-004aq.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:

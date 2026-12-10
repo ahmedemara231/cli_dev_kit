@@ -72,6 +72,7 @@
 - T-004am observes bounded OpenAPI effective parameter schemas with local resolution and explicit uncertainty.
 - T-004an reports normalized media and schemas for single OpenAPI parameter content declarations.
 - T-004ao compares effective OpenAPI parameter schema types, nullability and declared content media.
+- T-004ap flags narrowed declared OpenAPI parameter types and media changes for review.
 - T-007b added optional AI capability report and preflight contracts, plus read-only CLI inventory output.
 - T-008e added target constraint checks and verified actual Flutter dependency and platform limitations in an isolated starter checkout.
 - T-008f surfaced reviewed Android Gradle and AGP version policy in read-only Flutter 3.50.1 plans.
