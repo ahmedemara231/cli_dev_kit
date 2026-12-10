@@ -1,0 +1,1050 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter_devkit/src/core_snapshots.dart';
+import 'package:flutter_devkit/src/project.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+void main() {
+  const storeId = 'package:demo/src/store.dart#Store';
+  const obsoleteId = 'package:demo/src/store.dart#Obsolete';
+  const addedId = 'package:demo/src/store.dart#Added';
+
+  late Directory directory;
+  late Project project;
+  late CoreSnapshots snapshots;
+
+  setUp(() {
+    directory = Directory.systemTemp.createTempSync('devkit snapshots ');
+    project = Project.find(path: directory.path);
+    snapshots = CoreSnapshots(project);
+  });
+
+  tearDown(() => directory.deleteSync(recursive: true));
+
+  Map<String, Object?> symbol(
+    String id, {
+    List<String> imports = const ['package:demo/demo.dart'],
+    List<Object?> methods = const [],
+    List<Object?> fields = const [],
+    int line = 4,
+  }) => {
+    'id': id,
+    'name': id.split('#').last,
+    'kind': 'class',
+    'library_uri': 'package:demo/src/store.dart',
+    'import_uris': imports,
+    'source': 'lib/src/store.dart',
+    'line': line,
+    'methods': methods,
+    'fields': fields,
+  };
+
+  Map<String, Object?> method(
+    String name, {
+    String result = 'void',
+    List<Object?> parameters = const [],
+  }) => {
+    'name': name,
+    'kind': 'method',
+    'return_type': result,
+    'parameters': parameters,
+  };
+
+  Map<String, Object?> report({
+    List<Object?> symbols = const [],
+    List<Object?> roles = const [],
+    List<String> roots = const ['lib/src'],
+    List<Object?> findings = const [],
+  }) => {
+    'symbols': symbols,
+    'roles': roles,
+    'roots': roots,
+    'findings': findings,
+    'limitations': ['Inventory covers declared members.'],
+  };
+
+  Map<String, Object?> role(String name, String target) => {
+    'role': name,
+    'symbol': target.split('#').last,
+    'status': 'resolved',
+    'candidates': [target],
+    'contract_id': target,
+  };
+
+  File write(String relative, String contents) {
+    final file = File(project.resolve(relative));
+    file.parent.createSync(recursive: true);
+    return file..writeAsStringSync(contents);
+  }
+
+  File save(
+    String id,
+    Map<String, Object?> data, {
+    bool includeGraph = false,
+    Map<String, Object?>? git,
+  }) {
+    final entry = snapshots
+        .create(id, data, includeGraph: includeGraph, git: git)
+        .entries
+        .single;
+    return write(entry.key, entry.value);
+  }
+
+  Map<String, Object?> unit(
+    String library,
+    String source, {
+    List<String> imports = const [],
+    List<String> exports = const [],
+  }) => {
+    'library_uri': library,
+    'source': source,
+    'library_dependencies': imports,
+    'library_exports': exports,
+  };
+
+  Map<String, Object?> declaration(
+    int line, {
+    String source = 'lib/src/store.dart',
+    String kind = 'import',
+    String defaultTarget = 'dart:async',
+    List<Map<String, Object?>> alternatives = const [
+      {
+        'condition': 'dart.library.io',
+        'target': 'dart:collection',
+        'has_comparison': false,
+      },
+    ],
+  }) => {
+    'source': source,
+    'line': line,
+    'kind': kind,
+    'default_target': defaultTarget,
+    'alternatives': alternatives,
+    'evidence': 'declared',
+  };
+
+  void expectDeclarations(Map graph, Map<String, Object?> expected) {
+    final fields = {...graph['conditional_directives'] as Map};
+    expect(fields.remove('limitations'), isNotEmpty);
+    expect(fields, expected);
+  }
+
+  test('prepares an unwritten v1 document and lists stored IDs', () {
+    final snapshot = snapshots.create('before', report());
+    expect(snapshot.keys.single, '.devkit/registry/core/before.json');
+    final document = jsonDecode(snapshot.values.single) as Map;
+    expect(document['schema_version'], 1);
+    expect(document['report'], report());
+    expect(directory.listSync(), isEmpty);
+    expect(snapshots.list(), isEmpty);
+
+    save('before', report());
+    save('after', report());
+    write('.devkit/registry/core/README.txt', 'Local notes');
+    expect(snapshots.list(), ['after', 'before']);
+  });
+
+  test('reports contract and role deltas with exact byte digests', () {
+    final before = save(
+      'before',
+      report(
+        symbols: [
+          symbol(storeId, methods: [method('load', result: 'String')]),
+          symbol(obsoleteId),
+        ],
+        roles: [role('model', storeId), role('old', obsoleteId)],
+      ),
+    );
+    final after = save(
+      'after',
+      report(
+        roots: ['lib/src/current'],
+        findings: [
+          {'source': 'lib/src/stale.dart', 'status': 'analysis_errors'},
+        ],
+        symbols: [
+          symbol(addedId),
+          symbol(
+            storeId,
+            imports: ['package:demo/public.dart'],
+            methods: [method('load', result: 'String?')],
+            fields: [
+              {'name': 'enabled', 'kind': 'field', 'type': 'bool'},
+            ],
+          ),
+        ],
+        roles: [role('model', storeId), role('new', addedId)],
+      ),
+    );
+
+    final diff = snapshots.diff('before', 'after');
+    expect(diff['before'], {
+      'id': 'before',
+      'sha256': sha256.convert(before.readAsBytesSync()).toString(),
+    });
+    expect(diff['after'], {
+      'id': 'after',
+      'sha256': sha256.convert(after.readAsBytesSync()).toString(),
+    });
+    expect(diff['symbols'], {
+      'added': [addedId],
+      'removed': [obsoleteId],
+      'changed': [
+        {
+          'id': storeId,
+          'fields': ['fields', 'import_uris', 'methods'],
+        },
+      ],
+    });
+    expect(diff['roles'], {
+      'added': ['new'],
+      'removed': ['old'],
+      'changed': [],
+    });
+    expect(diff['affected_roles'], ['model', 'new', 'old']);
+    expect(diff['roots_changed'], isTrue);
+    expect(diff['finding_counts'], {'before': 0, 'after': 1});
+  });
+
+  test('ignores declaration order, root order, map order, and line moves', () {
+    final early = symbol(
+      storeId,
+      imports: ['package:demo/a.dart', 'package:demo/b.dart'],
+      methods: [method('refresh'), method('submit')],
+    );
+    final late = symbol(
+      storeId,
+      imports: ['package:demo/b.dart', 'package:demo/a.dart'],
+      methods: [method('submit'), method('refresh')],
+      line: 200,
+    );
+    save('before', report(symbols: [early], roots: ['lib/api', 'lib/src']));
+    save(
+      'after',
+      report(
+        symbols: [Map.fromEntries(late.entries.toList().reversed)],
+        roots: ['lib/src', 'lib/api'],
+      ),
+    );
+    final diff = snapshots.diff('before', 'after');
+    expect(diff['symbols'], {'added': [], 'removed': [], 'changed': []});
+    expect(diff['roots_changed'], isFalse);
+  });
+
+  test('preserves formal parameter order and detects changed role status', () {
+    final parameters = [
+      {'name': 'first', 'type': 'int'},
+      {'name': 'second', 'type': 'int'},
+    ];
+    save(
+      'before',
+      report(
+        symbols: [
+          symbol(storeId, methods: [method('load', parameters: parameters)]),
+        ],
+        roles: [role('store', storeId)],
+      ),
+    );
+    save(
+      'after',
+      report(
+        symbols: [
+          symbol(
+            storeId,
+            methods: [method('load', parameters: parameters.reversed.toList())],
+          ),
+        ],
+        roles: [
+          {
+            'role': 'store',
+            'symbol': 'Other',
+            'status': 'missing',
+            'candidates': [],
+          },
+        ],
+      ),
+    );
+    final diff = snapshots.diff('before', 'after');
+    expect((diff['symbols'] as Map)['changed'], [
+      {
+        'id': storeId,
+        'fields': ['methods'],
+      },
+    ]);
+    expect((diff['roles'] as Map)['changed'], [
+      {
+        'id': 'store',
+        'fields': ['candidates', 'contract_id', 'status', 'symbol'],
+      },
+    ]);
+  });
+
+  test(
+    'persists deterministic graph evidence without changing contract diffs',
+    () {
+      const store = 'package:demo/src/store.dart';
+      const reader = 'package:demo/src/reader.dart';
+      const external = 'package:external/contract.dart';
+      final contracts = report(
+        symbols: [symbol(storeId)],
+        roles: [role('store', storeId)],
+      );
+      final graphUnits = [
+        unit(
+          reader,
+          'lib/src/reader.dart',
+          imports: ['dart:core', store],
+          exports: [store, external],
+        ),
+        unit(store, 'lib/src/store.dart', imports: ['dart:core']),
+        unit(store, 'lib/src/store_part.dart'),
+      ];
+      final graphReport = {...contracts, 'library_units': graphUnits};
+      final legacy = save('legacy', contracts);
+      final current = save('current', graphReport, includeGraph: true);
+      final currentText = current.readAsStringSync();
+      final document = jsonDecode(currentText) as Map;
+      expect(document['schema_version'], 2);
+      expect(document['report'], contracts);
+      expect(document['graph'], {'library_units': graphUnits});
+
+      final reordered = {
+        ...contracts,
+        'library_units': [
+          graphUnits[2],
+          graphUnits[1],
+          unit(
+            reader,
+            'lib/src/reader.dart',
+            imports: [store, 'dart:core'],
+            exports: [external, store],
+          ),
+        ],
+      };
+      expect(
+        snapshots
+            .create('reordered', reordered, includeGraph: true)
+            .values
+            .single,
+        currentText,
+      );
+
+      final legacyGraph = snapshots.graph('legacy');
+      expect(legacyGraph['status'], 'unavailable');
+      expect(legacyGraph['snapshot'], {
+        'id': 'legacy',
+        'sha256': sha256.convert(legacy.readAsBytesSync()).toString(),
+        'schema_version': 1,
+      });
+      final graph = snapshots.graph('current');
+      expect(graph['status'], 'available');
+      expect(graph['snapshot'], {
+        'id': 'current',
+        'sha256': sha256.convert(current.readAsBytesSync()).toString(),
+        'schema_version': 2,
+      });
+      expect(graph['roots'], ['lib/src']);
+      expect(graph['nodes'], [
+        {
+          'id': reader,
+          'sources': ['lib/src/reader.dart'],
+        },
+        {
+          'id': store,
+          'sources': ['lib/src/store.dart', 'lib/src/store_part.dart'],
+        },
+      ]);
+      expect(graph['edges'], [
+        {'from': reader, 'to': store},
+      ]);
+      expect(graph['export_edges'], [
+        {'from': reader, 'to': store},
+      ]);
+      expect(graph['outside_scope_exports'], [
+        {'from': reader, 'to': external},
+      ]);
+      expect(graph['findings'], isEmpty);
+
+      final diff = snapshots.diff('legacy', 'current');
+      expect(diff['symbols'], {'added': [], 'removed': [], 'changed': []});
+      expect(diff['roles'], {'added': [], 'removed': [], 'changed': []});
+      expect(diff['roots_changed'], isFalse);
+      for (final (before, after, beforeRoots, afterRoots) in [
+        ('legacy', 'current', null, ['lib/src']),
+        ('current', 'legacy', ['lib/src'], null),
+        ('legacy', 'legacy', null, null),
+      ]) {
+        final enriched = snapshots.diff(before, after, includeGraph: true);
+        final graphDiff = enriched.remove('graph') as Map;
+        expect(enriched, snapshots.diff(before, after));
+        expect(graphDiff, {
+          'status': 'unavailable',
+          'before_roots': beforeRoots,
+          'after_roots': afterRoots,
+          'conditional_directives': {
+            'status': 'unavailable',
+            'before_evidence': 'unavailable',
+            'after_evidence': 'unavailable',
+            'limitations': isNotEmpty,
+          },
+          'limitations': isNotEmpty,
+        });
+      }
+    },
+  );
+
+  test('compares captured nodes, source membership, imports, and exports', () {
+    const reader = 'package:demo/src/reader.dart';
+    const stable = 'package:demo/src/stable.dart';
+    const addedA = 'package:demo/src/added_a.dart';
+    const addedZ = 'package:demo/src/added_z.dart';
+    const removedA = 'package:demo/src/removed_a.dart';
+    const removedZ = 'package:demo/src/removed_z.dart';
+    const outsideOld = 'package:vendor/old.dart';
+    const outsideNew = 'package:vendor/new.dart';
+
+    final before = save('before', {
+      ...report(symbols: [symbol(storeId)], roots: ['lib/src', 'lib/api']),
+      'library_units': [
+        unit(removedZ, 'lib/src/removed_z.dart'),
+        unit(reader, 'lib/src/reader_old_z.dart'),
+        unit(
+          reader,
+          'lib/src/reader.dart',
+          imports: [stable, removedA, outsideOld, addedZ],
+          exports: [stable, removedZ, outsideOld, addedA],
+        ),
+        unit(removedA, 'lib/src/removed_a.dart'),
+        unit(reader, 'lib/src/reader_old_a.dart'),
+        unit(
+          stable,
+          'lib/src/stable.dart',
+          imports: [removedZ],
+          exports: [removedA],
+        ),
+      ],
+    }, includeGraph: true);
+    final after = save('after', {
+      ...report(symbols: [symbol(addedId)], roots: ['lib/api', 'lib/src']),
+      'library_units': [
+        unit(reader, 'lib/src/reader_new_z.dart'),
+        unit(addedZ, 'lib/src/added_z.dart'),
+        unit(
+          stable,
+          'lib/src/stable.dart',
+          imports: [addedA],
+          exports: [addedZ],
+        ),
+        unit(addedA, 'lib/src/added_a.dart'),
+        unit(
+          reader,
+          'lib/src/reader.dart',
+          imports: [outsideNew, addedZ, removedA, stable],
+          exports: [outsideNew, addedA, removedZ, stable],
+        ),
+        unit(reader, 'lib/src/reader_new_a.dart'),
+      ],
+    }, includeGraph: true);
+    final beforeBytes = before.readAsBytesSync();
+    final afterBytes = after.readAsBytesSync();
+    final contractDiff = snapshots.diff('before', 'after');
+    expect(contractDiff, isNot(contains('graph')));
+    expect(contractDiff['before'], {
+      'id': 'before',
+      'sha256': sha256.convert(beforeBytes).toString(),
+    });
+    expect(contractDiff['after'], {
+      'id': 'after',
+      'sha256': sha256.convert(afterBytes).toString(),
+    });
+
+    final enriched = snapshots.diff('before', 'after', includeGraph: true);
+    final graph = enriched.remove('graph') as Map;
+    expect(enriched, contractDiff);
+    expect(graph['status'], 'available');
+    expect(graph['before_roots'], ['lib/api', 'lib/src']);
+    expect(graph['after_roots'], ['lib/api', 'lib/src']);
+    expect(graph['limitations'], isNotEmpty);
+    expect(graph['nodes'], {
+      'added': [
+        {
+          'id': addedA,
+          'sources': ['lib/src/added_a.dart'],
+        },
+        {
+          'id': addedZ,
+          'sources': ['lib/src/added_z.dart'],
+        },
+      ],
+      'removed': [
+        {
+          'id': removedA,
+          'sources': ['lib/src/removed_a.dart'],
+        },
+        {
+          'id': removedZ,
+          'sources': ['lib/src/removed_z.dart'],
+        },
+      ],
+      'changed': [
+        {
+          'id': reader,
+          'added_sources': [
+            'lib/src/reader_new_a.dart',
+            'lib/src/reader_new_z.dart',
+          ],
+          'removed_sources': [
+            'lib/src/reader_old_a.dart',
+            'lib/src/reader_old_z.dart',
+          ],
+        },
+      ],
+    });
+    expect(graph['edges'], {
+      'added': [
+        {'from': reader, 'to': addedZ},
+        {'from': stable, 'to': addedA},
+      ],
+      'removed': [
+        {'from': reader, 'to': removedA},
+        {'from': stable, 'to': removedZ},
+      ],
+    });
+    expect(graph['export_edges'], {
+      'added': [
+        {'from': reader, 'to': addedA},
+        {'from': stable, 'to': addedZ},
+      ],
+      'removed': [
+        {'from': reader, 'to': removedZ},
+        {'from': stable, 'to': removedA},
+      ],
+    });
+    expect(graph['outside_scope'], {
+      'added': [
+        {'from': reader, 'to': removedA},
+        {'from': reader, 'to': outsideNew},
+      ],
+      'removed': [
+        {'from': reader, 'to': addedZ},
+        {'from': reader, 'to': outsideOld},
+      ],
+    });
+    expect(graph['outside_scope_exports'], {
+      'added': [
+        {'from': reader, 'to': removedZ},
+        {'from': reader, 'to': outsideNew},
+      ],
+      'removed': [
+        {'from': reader, 'to': addedA},
+        {'from': reader, 'to': outsideOld},
+      ],
+    });
+    expect(before.readAsBytesSync(), beforeBytes);
+    expect(after.readAsBytesSync(), afterBytes);
+  });
+
+  test('retains observed graph deltas across findings and scope gaps', () {
+    const library = 'package:demo/src/store.dart';
+    const source = 'lib/src/store.dart';
+    const marker = 'unshared_graph_finding';
+    save('complete', {...report(), 'library_units': []}, includeGraph: true);
+    save('with_findings', {
+      ...report(
+        findings: [
+          {'source': '/private/$marker.dart', 'status': 'analysis_errors'},
+        ],
+      ),
+      'library_units': [unit(library, source)],
+    }, includeGraph: true);
+    save('broader', {
+      ...report(roots: ['lib']),
+      'library_units': [unit(library, source)],
+    }, includeGraph: true);
+    save('empty', {
+      ...report(roots: []),
+      'library_units': [],
+    }, includeGraph: true);
+
+    for (final (after, roots, findings) in [
+      ('with_findings', ['lib/src'], 1),
+      ('broader', ['lib'], 0),
+    ]) {
+      final diff = snapshots.diff('complete', after, includeGraph: true);
+      expect(diff['finding_counts'], {'before': 0, 'after': findings});
+      expect(diff.toString(), isNot(contains(marker)));
+      final graph = diff['graph'] as Map;
+      expect(graph['status'], 'partial');
+      expect(graph['before_roots'], ['lib/src']);
+      expect(graph['after_roots'], roots);
+      expect(graph['limitations'], isNotEmpty);
+      expect(graph['nodes'], {
+        'added': [
+          {
+            'id': library,
+            'sources': [source],
+          },
+        ],
+        'removed': [],
+        'changed': [],
+      });
+    }
+
+    final empty =
+        snapshots.diff('empty', 'empty', includeGraph: true)['graph'] as Map;
+    expect(empty['status'], 'partial');
+    expect(empty['before_roots'], isEmpty);
+    expect(empty['after_roots'], isEmpty);
+    expect(empty['nodes'], {'added': [], 'removed': [], 'changed': []});
+  });
+
+  test(
+    'compares conditional shapes with ordered alternatives and multiplicity',
+    () {
+      const alternatives = [
+        {
+          'condition': 'dart.library.io',
+          'target': 'dart:collection',
+          'has_comparison': false,
+        },
+        {
+          'condition': 'devkit.fixture.option',
+          'target': 'dart:convert',
+          'has_comparison': true,
+        },
+      ];
+      final changedOrder = declaration(12, alternatives: alternatives);
+      final newOrder = declaration(
+        19,
+        alternatives: alternatives.reversed.toList(),
+      );
+      final moved = declaration(31, kind: 'export');
+      final early = declaration(7);
+      final late = declaration(40);
+      final removed = declaration(2, defaultTarget: 'dart:math');
+      final added = declaration(8, source: 'lib/src/other.dart');
+      final beforeKind = declaration(44, defaultTarget: 'dart:isolate');
+      final afterKind = {...beforeKind, 'kind': 'export'};
+      final firstAlternative = alternatives.first;
+      final beforeComparison = declaration(
+        21,
+        alternatives: [
+          {...firstAlternative, 'target': 'dart:convert'},
+        ],
+      );
+      final afterComparison = declaration(
+        24,
+        alternatives: [
+          {
+            ...firstAlternative,
+            'target': 'dart:convert',
+            'has_comparison': true,
+          },
+        ],
+      );
+      final graphReport = {
+        ...report(),
+        'library_units': [
+          unit('package:demo/src/store.dart', 'lib/src/store.dart'),
+          unit('package:demo/src/other.dart', 'lib/src/other.dart'),
+        ],
+      };
+      save('before', {
+        ...graphReport,
+        'conditional_directives': [
+          late,
+          moved,
+          changedOrder,
+          early,
+          removed,
+          beforeComparison,
+          beforeKind,
+        ],
+      }, includeGraph: true);
+      save('after', {
+        ...graphReport,
+        'conditional_directives': [
+          newOrder,
+          afterComparison,
+          {...early, 'line': 51},
+          {...moved, 'line': 43},
+          added,
+          afterKind,
+        ],
+      }, includeGraph: true);
+
+      final graph =
+          snapshots.diff('before', 'after', includeGraph: true)['graph'] as Map;
+      expect(graph['status'], 'available');
+      expect(graph['edges'], {'added': [], 'removed': []});
+      expectDeclarations(graph, {
+        'status': 'available',
+        'before_evidence': 'captured',
+        'after_evidence': 'captured',
+        'added': [added, newOrder, afterComparison, afterKind],
+        'removed': [removed, changedOrder, beforeComparison, late, beforeKind],
+      });
+
+      final reverse =
+          snapshots.diff('after', 'before', includeGraph: true)['graph'] as Map;
+      final reverseDeclarations = reverse['conditional_directives'] as Map;
+      expect(reverseDeclarations['added'], [
+        removed,
+        changedOrder,
+        beforeComparison,
+        late,
+        beforeKind,
+      ]);
+      expect(reverseDeclarations['removed'], [
+        added,
+        newOrder,
+        afterComparison,
+        afterKind,
+      ]);
+      expect(snapshots.diff('before', 'after'), isNot(contains('graph')));
+    },
+  );
+
+  test('reports conditional evidence gaps without dropping observed partial deltas', () {
+    final row = declaration(4);
+    final units = [unit('package:demo/src/store.dart', 'lib/src/store.dart')];
+    save('empty', {
+      ...report(),
+      'library_units': units,
+      'conditional_directives': [],
+    }, includeGraph: true);
+    save('findings', {
+      ...report(
+        findings: [
+          {'source': 'lib/src/unresolved.dart', 'status': 'analysis_errors'},
+        ],
+      ),
+      'library_units': units,
+      'conditional_directives': [row],
+    }, includeGraph: true);
+    save('broader', {
+      ...report(roots: ['lib']),
+      'library_units': units,
+      'conditional_directives': [row],
+    }, includeGraph: true);
+    save('legacy', {...report(), 'library_units': units}, includeGraph: true);
+    save('contracts', report());
+
+    Map graph(String before, String after) =>
+        snapshots.diff(before, after, includeGraph: true)['graph'] as Map;
+
+    expectDeclarations(graph('empty', 'empty'), {
+      'status': 'available',
+      'before_evidence': 'captured',
+      'after_evidence': 'captured',
+      'added': [],
+      'removed': [],
+    });
+    for (final id in ['findings', 'broader']) {
+      final partial = graph('empty', id);
+      expect(partial['status'], 'partial');
+      expectDeclarations(partial, {
+        'status': 'partial',
+        'before_evidence': 'captured',
+        'after_evidence': 'captured',
+        'added': [row],
+        'removed': [],
+      });
+    }
+
+    for (final (before, after, graphStatus, beforeEvidence, afterEvidence) in [
+      ('legacy', 'empty', 'available', 'unavailable', 'captured'),
+      ('empty', 'legacy', 'available', 'captured', 'unavailable'),
+      ('legacy', 'legacy', 'available', 'unavailable', 'unavailable'),
+      ('contracts', 'empty', 'unavailable', 'unavailable', 'captured'),
+    ]) {
+      final legacy = graph(before, after);
+      expect(legacy['status'], graphStatus);
+      expectDeclarations(legacy, {
+        'status': 'unavailable',
+        'before_evidence': beforeEvidence,
+        'after_evidence': afterEvidence,
+      });
+    }
+  });
+
+  test('reports partial evidence when the captured graph has findings', () {
+    const findings = [
+      {'source': 'lib/src/unresolved.dart', 'status': 'analysis_errors'},
+    ];
+    save('partial', {
+      ...report(findings: findings),
+      'library_units': [
+        unit('package:demo/src/store.dart', 'lib/src/store.dart'),
+      ],
+    }, includeGraph: true);
+
+    final result = snapshots.graph('partial');
+    expect(result['status'], 'partial');
+    expect(result['findings'], findings);
+    expect(result['nodes'], hasLength(1));
+  });
+
+  test('round-trips exact Git provenance within a graph snapshot', () {
+    final head40 = 'a' * 40;
+    final head64 = 'b' * 64;
+    final contracts = report(
+      symbols: [symbol(storeId)],
+      roles: [role('store', storeId)],
+    );
+    final graphReport = {
+      ...contracts,
+      'library_units': [
+        unit('package:demo/src/store.dart', 'lib/src/store.dart'),
+      ],
+    };
+    save('legacy', contracts);
+    final provenance = <Map<String, Object?>>[
+      {'status': 'clean', 'head': head40},
+      {'status': 'dirty', 'head': head64},
+      {'status': 'changed', 'head': head40},
+      {'status': 'changed'},
+      {'status': 'unavailable', 'head': head64},
+      {'status': 'unavailable'},
+    ];
+    for (final (index, git) in provenance.indexed) {
+      final id = 'git_$index';
+      final stored = save(id, graphReport, includeGraph: true, git: git);
+      final document = jsonDecode(stored.readAsStringSync()) as Map;
+      expect(document['report'], contracts);
+      expect(document['graph'], containsPair('git', git));
+      final digest = sha256.convert(stored.readAsBytesSync()).toString();
+      final graph = snapshots.graph(id);
+      expect(graph['status'], 'available');
+      expect(graph['snapshot'], {
+        'id': id,
+        'sha256': digest,
+        'schema_version': 2,
+        'git': git,
+      });
+      final diff = snapshots.diff('legacy', id);
+      expect(diff['after'], {'id': id, 'sha256': digest});
+      expect(diff['symbols'], {'added': [], 'removed': [], 'changed': []});
+      expect(diff['roles'], {'added': [], 'removed': [], 'changed': []});
+    }
+  });
+
+  test('keeps unstable and unavailable Git observations separate', () {
+    final head = 'a' * 40;
+    final captured = save(
+      'graph',
+      {
+        ...report(),
+        'library_units': [
+          unit('package:demo/src/store.dart', 'lib/src/store.dart'),
+        ],
+      },
+      includeGraph: true,
+      git: {'status': 'clean', 'head': head},
+    );
+    final original = captured.readAsBytesSync();
+    final baseline = snapshots.graph('graph');
+    for (final (current, expected) in [
+      ((status: 'clean', head: head), 'same_revision_clean'),
+      ((status: 'dirty', head: head), 'worktree_dirty'),
+      ((status: 'changed', head: null), 'current_changed'),
+      ((status: 'unavailable', head: head), 'current_unavailable'),
+      ((status: 'clean', head: 'b' * 40), 'head_changed'),
+    ]) {
+      final result = snapshots.graph('graph', currentGit: current);
+      final comparison = result.remove('git_comparison') as Map;
+      expect(result, baseline);
+      expect(comparison['status'], expected);
+      expect(comparison['current'], {
+        'status': current.status,
+        if (current.head != null) 'head': current.head,
+      });
+      expect(comparison['limitations'], isNotEmpty);
+    }
+    expect(captured.readAsBytesSync(), original);
+  });
+
+  test('rejects malformed Git provenance without exposing revision input', () {
+    const marker = 'unshared_revision_marker';
+    final validHead = 'a' * 40;
+    final graphReport = {...report(), 'library_units': []};
+    final invalid = <Map<String, Object?>>[
+      {'status': 'clean'},
+      {'status': 'dirty'},
+      {'status': 'clean', 'head': marker},
+      {'status': 'dirty', 'head': 'A' * 40},
+      {'status': 'clean', 'head': '${'a' * 64}\n'},
+      {'status': 'unavailable', 'head': 123},
+      {'status': marker, 'head': validHead},
+      {'status': 'clean', 'head': validHead, marker: true},
+    ];
+    final redacted = throwsA(
+      isA<FormatException>().having(
+        (error) => error.message,
+        'message',
+        isNot(contains(marker)),
+      ),
+    );
+    for (final git in invalid) {
+      expect(
+        () => snapshots.create(
+          'invalid_create',
+          graphReport,
+          includeGraph: true,
+          git: git,
+        ),
+        redacted,
+      );
+    }
+    for (final git in <Object>[...invalid, marker]) {
+      write(
+        '.devkit/registry/core/invalid_git.json',
+        jsonEncode({
+          'schema_version': 2,
+          'report': report(),
+          'graph': {'library_units': [], 'git': git},
+        }),
+      );
+      expect(() => snapshots.graph('invalid_git'), redacted);
+    }
+    expect(snapshots.list(), ['invalid_git']);
+  });
+
+  test('rejects malformed v2 graph evidence without echoing unsafe paths', () {
+    final invalidGraphs = [
+      {'library_units': 'invalid'},
+      {
+        'library_units': [
+          unit('package:demo/store.dart', '../private_graph_marker.dart'),
+        ],
+      },
+      {
+        'library_units': [
+          unit(
+            'package:demo/store.dart',
+            'lib/store.dart',
+            exports: ['file:///private_graph_marker.dart'],
+          ),
+        ],
+      },
+    ];
+    final redacted = throwsA(
+      isA<FormatException>().having(
+        (error) => error.message,
+        'message',
+        isNot(contains('private_graph_marker')),
+      ),
+    );
+    for (final invalid in invalidGraphs) {
+      expect(
+        () => snapshots.create('invalid_create', {
+          ...report(),
+          ...invalid,
+        }, includeGraph: true),
+        redacted,
+      );
+      write(
+        '.devkit/registry/core/invalid.json',
+        jsonEncode({'schema_version': 2, 'report': report(), 'graph': invalid}),
+      );
+      expect(() => snapshots.graph('invalid'), redacted);
+    }
+    expect(snapshots.list(), ['invalid']);
+  });
+
+  test('enforces the snapshot byte limit on reads and creates', () {
+    const maxBytes = 16 * 1024 * 1024;
+    final sizeError = throwsA(
+      isA<FormatException>().having(
+        (error) => error.message,
+        'message',
+        matches(RegExp('size|limit|MiB', caseSensitive: false)),
+      ),
+    );
+    final stored = save('oversized', report());
+    final handle = stored.openSync(mode: FileMode.append);
+    try {
+      handle.truncateSync(maxBytes + 1);
+    } finally {
+      handle.closeSync();
+    }
+    expect(() => snapshots.graph('oversized'), sizeError);
+    expect(() => snapshots.diff('oversized', 'oversized'), sizeError);
+    expect(
+      () => snapshots.create('oversized_graph', {
+        ...report(),
+        'limitations': ['é' * (maxBytes ~/ 2)],
+        'library_units': [],
+      }, includeGraph: true),
+      sizeError,
+    );
+    expect(snapshots.list(), ['oversized']);
+  });
+
+  test(
+    'rejects corrupt JSON without echoing content, versions, and shapes',
+    () {
+      save('before', report());
+      write('.devkit/registry/core/garbled.json', 'secret-value');
+      expect(
+        () => snapshots.diff('before', 'garbled'),
+        throwsA(
+          isA<FormatException>().having(
+            (error) => error.message,
+            'message',
+            isNot(contains('secret-value')),
+          ),
+        ),
+      );
+
+      write(
+        '.devkit/registry/core/future.json',
+        jsonEncode({'schema_version': 3, 'report': report()}),
+      );
+      expect(() => snapshots.diff('before', 'future'), throwsFormatException);
+      expect(
+        () => snapshots.create(
+          'duplicate',
+          report(symbols: [symbol(storeId), symbol(storeId)]),
+        ),
+        throwsFormatException,
+      );
+      expect(
+        () => snapshots.create(
+          'unresolved',
+          report(roles: [role('missing', storeId)]),
+        ),
+        throwsFormatException,
+      );
+      expect(
+        () => snapshots.create(
+          'malformed',
+          report(
+            symbols: [
+              {...symbol(storeId), 'methods': 'not a list'},
+            ],
+          ),
+        ),
+        throwsFormatException,
+      );
+    },
+  );
+
+  test('rejects escaping IDs and refuses to open a link', () {
+    expect(
+      () => snapshots.create('../escape', report()),
+      throwsFormatException,
+    );
+    expect(() => snapshots.diff('absent', 'absent'), throwsFormatException);
+    final valid = save('inside', report());
+    if (!Platform.isWindows) {
+      final linkPath = p.join(valid.parent.path, 'link.json');
+      Link(linkPath).createSync(valid.path);
+      expect(snapshots.list(), ['inside']);
+      expect(() => snapshots.diff('inside', 'link'), throwsFormatException);
+    }
+  });
+}

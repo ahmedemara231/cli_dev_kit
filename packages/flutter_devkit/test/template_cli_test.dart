@@ -1,0 +1,640 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter_devkit/src/cli.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+void main() {
+  late Directory root;
+
+  setUp(() => root = Directory.systemTemp.createTempSync('devkit-template-'));
+  tearDown(() => root.deleteSync(recursive: true));
+
+  File write(String relative, String content) {
+    final file = File(p.joinAll([root.path, ...relative.split('/')]));
+    file.parent.createSync(recursive: true);
+    return file..writeAsStringSync(content);
+  }
+
+  Map<String, String> snapshot() => {
+    for (final entry in root.listSync(recursive: true, followLinks: false))
+      p.relative(entry.path, from: root.path): switch (entry) {
+        File() => base64Encode(entry.readAsBytesSync()),
+        Directory() => 'directory',
+        Link() => entry.targetSync(),
+        _ => throw StateError('Unexpected fixture entry type.'),
+      },
+  };
+
+  Future<Map<String, dynamic>> run(List<String> command, int expected) async {
+    final output = StringBuffer();
+    final errors = StringBuffer();
+    final code = await DevKitCli(stdout: output, stderr: errors).run([
+      '--project',
+      root.path,
+      '--json',
+      '--offline',
+      '--no-ai',
+      ...command,
+    ]);
+    final result = jsonDecode(output.toString()) as Map<String, dynamic>;
+    expect(errors.toString(), isEmpty);
+    expect(code, expected, reason: result.toString());
+    expect(result['exit_code'], expected);
+    return result;
+  }
+
+  Map<String, dynamic> templateFrom(Map<String, dynamic> result) {
+    final data = result['data'] as Map;
+    expect(data['scope'], 'effective_custom_generators');
+    return data['template'] as Map<String, dynamic>;
+  }
+
+  test(
+    'lists an empty effective template catalog and validates usage',
+    () async {
+      await run(['init'], 0);
+      final before = snapshot();
+
+      final result = await run(['template', 'list'], 0);
+      expect(result['data'], {
+        'scope': 'effective_custom_generators',
+        'templates': [],
+      });
+      await run(['template'], 2);
+      await run(['template', 'list', 'extra'], 2);
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
+    'lists effective profile and project template sources in ID order',
+    () async {
+      await run(['init'], 0);
+      write('profile.yaml', '''
+schema_version: 1
+id: review
+version: 1.0.0
+generators:
+  zeta: {content: inherited_body_marker, output: lib, naming: '{{name}}.dart'}
+  middle: {content: replaced_body_marker, output: lib, naming: '{{name}}.dart'}
+''');
+      await run(['profile', 'import', 'profile.yaml'], 0);
+      write('devkit.yaml', '''
+schema_version: 1
+profile: review
+profile_version: 1.0.0
+generators:
+  middle: {template: templates/body, output: lib, naming: '{{name}}.dart'}
+  alpha: {content: project_body_marker, output: lib, naming: '{{name}}.dart'}
+''');
+      write('templates/body', '').writeAsBytesSync([0xff, 0xfe, 0x00]);
+      final before = snapshot();
+
+      final result = await run(['template', 'list'], 0);
+      expect(result['data'], {
+        'scope': 'effective_custom_generators',
+        'templates': [
+          {'generator': 'alpha', 'source': 'inline', 'status': 'configured'},
+          {
+            'generator': 'middle',
+            'source': 'file',
+            'status': 'resolved',
+            'path': 'templates/body',
+          },
+          {'generator': 'zeta', 'source': 'inline', 'status': 'configured'},
+        ],
+      });
+      expect(jsonEncode(result), isNot(contains('_body_marker')));
+      final inspected = await run(['template', 'inspect', 'middle'], 0);
+      expect(templateFrom(inspected), {
+        'generator': 'middle',
+        'source': 'file',
+        'status': 'resolved',
+        'path': 'templates/body',
+      });
+      await run(['template', 'inspect', 'Middle'], 2);
+      await run(['template', 'validate', 'unknown'], 2);
+      final inherited = await run(['template', 'validate', 'zeta'], 0);
+      expect(templateFrom(inherited), {
+        'generator': 'zeta',
+        'source': 'inline',
+        'status': 'configured',
+        'validation': {'status': 'valid', 'issues': []},
+      });
+      final binary = await run(['template', 'validate', 'middle'], 3);
+      final validation = templateFrom(binary)['validation'] as Map;
+      expect(validation['status'], 'invalid');
+      expect(
+        (validation['issues'] as List).single,
+        containsPair('kind', 'invalid_utf8'),
+      );
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
+    'reports missing, unsafe, and non-file configured template paths',
+    () async {
+      write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+generators:
+  missing: {template: templates/missing, output: lib, naming: '{{name}}.dart'}
+  escape: {template: ../outside_scope_marker, output: lib, naming: '{{name}}.dart'}
+  directory: {template: templates/folder, output: lib, naming: '{{name}}.dart'}
+  alias: {template: templates/alias, output: lib, naming: '{{name}}.dart'}
+''');
+      write('templates/Alias', 'unreported_alias_body_marker');
+      Directory(p.join(root.path, 'templates', 'folder')).createSync();
+      final before = snapshot();
+
+      final result = await run(['template', 'list'], 4);
+      expect(result['data'], {
+        'scope': 'effective_custom_generators',
+        'templates': [
+          {
+            'generator': 'alias',
+            'source': 'file',
+            'status': 'missing',
+            'path': 'templates/alias',
+          },
+          {
+            'generator': 'directory',
+            'source': 'file',
+            'status': 'invalid_record',
+            'path': 'templates/folder',
+          },
+          {'generator': 'escape', 'source': 'file', 'status': 'invalid_scope'},
+          {
+            'generator': 'missing',
+            'source': 'file',
+            'status': 'missing',
+            'path': 'templates/missing',
+          },
+        ],
+      });
+      final rendered = jsonEncode(result);
+      expect(rendered, isNot(contains('outside_scope_marker')));
+      expect(rendered, isNot(contains('_body_marker')));
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
+    'validates standard and declared placeholders without rendering',
+    () async {
+      write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+generators:
+  receipt:
+    template: templates/receipt
+    output: '{{feature_path}}/{{ output_folder }}'
+    naming: '{{name}}.dart'
+    variables:
+      output_folder:
+      value: default_value_marker
+''');
+      write('templates/receipt', '''
+class {{ class_name }} {
+  final String {{camel_name}} = '{{value}}';
+}
+''');
+      final before = snapshot();
+
+      final result = await run(['template', 'validate', 'receipt'], 0);
+      expect(templateFrom(result), {
+        'generator': 'receipt',
+        'source': 'file',
+        'status': 'resolved',
+        'path': 'templates/receipt',
+        'validation': {'status': 'valid', 'issues': []},
+      });
+      expect(jsonEncode(result), isNot(contains('default_value_marker')));
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
+    'reports unknown and malformed placeholders without exposing content',
+    () async {
+      write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+generators:
+  receipt:
+    content: 'body_marker {{raw_source_marker}} {{other_source_marker}}'
+    output: 'lib/{{raw_output_marker}}'
+    naming: '{{raw_naming_marker}}_{{bad-name-marker}}_{{unclosed_marker.dart'
+''');
+      final before = snapshot();
+
+      final result = await run(['template', 'validate', 'receipt'], 3);
+      final validation = templateFrom(result)['validation'] as Map;
+      expect(validation['status'], 'invalid');
+      expect(
+        validation['issues'],
+        unorderedEquals([
+          {'kind': 'unknown_placeholder', 'field': 'source', 'count': 2},
+          {'kind': 'unknown_placeholder', 'field': 'output', 'count': 1},
+          {'kind': 'unknown_placeholder', 'field': 'naming', 'count': 1},
+          {'kind': 'malformed_placeholder', 'field': 'naming', 'count': 2},
+        ]),
+      );
+      expect(jsonEncode(result), isNot(contains('_marker')));
+      expect(jsonEncode(result), isNot(contains('bad-name-marker')));
+      expect(snapshot(), before);
+    },
+  );
+
+  test('distinguishes an empty template from an unavailable source', () async {
+    write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+generators:
+  empty: {content: '   ', output: lib, naming: '{{name}}.dart'}
+  missing: {template: templates/missing, output: lib, naming: '{{name}}.dart'}
+''');
+    final before = snapshot();
+
+    final empty = await run(['template', 'validate', 'empty'], 3);
+    final invalid = templateFrom(empty)['validation'] as Map;
+    expect(invalid['status'], 'invalid');
+    expect(
+      (invalid['issues'] as List).single,
+      containsPair('kind', 'empty_source'),
+    );
+    final metadata = await run(['template', 'inspect', 'missing'], 4);
+    expect(templateFrom(metadata), {
+      'generator': 'missing',
+      'source': 'file',
+      'status': 'missing',
+      'path': 'templates/missing',
+    });
+    final missing = await run(['template', 'validate', 'missing'], 4);
+    final unavailable = templateFrom(missing)['validation'] as Map;
+    expect(unavailable['status'], 'unavailable');
+    expect(
+      (unavailable['issues'] as List).single,
+      containsPair('kind', 'source_unavailable'),
+    );
+    expect(snapshot(), before);
+  });
+
+  test(
+    'reports a source beyond the bounded read size as unavailable',
+    () async {
+      write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+generators:
+  oversized: {template: templates/oversized, output: lib, naming: '{{name}}.dart'}
+''');
+      final source = write('templates/oversized', 'source_limit_marker');
+      final file = source.openSync(mode: FileMode.append);
+      try {
+        file.truncateSync(16 * 1024 * 1024 + 1);
+      } finally {
+        file.closeSync();
+      }
+      final before = source.statSync();
+
+      final result = await run(['template', 'validate', 'oversized'], 4);
+      final template = templateFrom(result);
+      expect(template['status'], 'resolved');
+      expect(template['validation'], {
+        'status': 'unavailable',
+        'issues': [
+          {'kind': 'source_too_large', 'field': 'source'},
+        ],
+      });
+      expect(jsonEncode(result), isNot(contains('source_limit_marker')));
+      expect(source.lengthSync(), before.size);
+      expect(source.lastModifiedSync(), before.modified);
+    },
+  );
+
+  test(
+    'extracts exact overlapping substitutions and generates from the result',
+    () async {
+      await run(['init'], 0);
+      const original = '''
+class InventoryEntry {
+  const InventoryEntry();
+  static const label = 'Inventory';
+}
+''';
+      final source = write('lib/source.dart', original);
+      final before = snapshot();
+      const path = 'templates/new_generator.source';
+      const command = [
+        'template',
+        'extract',
+        'lib/source.dart',
+        path,
+        '--replace',
+        'name=Inventory',
+        '--replace',
+        'class_name=InventoryEntry',
+      ];
+
+      final preview = await run([...command, '--dry-run'], 0);
+      final proposed = preview['data'] as Map;
+      expect(proposed['dry_run'], isTrue);
+      expect(proposed['files'], [path]);
+      expect(snapshot(), before);
+
+      final applied = await run(command, 0);
+      final receipt = applied['data'] as Map;
+      expect(receipt['dry_run'], isFalse);
+      expect(receipt['files'], proposed['files']);
+      expect(receipt['sha256'], proposed['sha256']);
+      final template = File(
+        p.join(root.path, 'templates', 'new_generator.source'),
+      );
+      expect(receipt['sha256'], {
+        path: sha256.convert(template.readAsBytesSync()).toString(),
+      });
+      expect(template.readAsStringSync(), '''
+class {{class_name}} {
+  const {{class_name}}();
+  static const label = '{{name}}';
+}
+''');
+      for (final result in [preview, applied]) {
+        expect(jsonEncode(result), isNot(contains('Inventory')));
+        expect(jsonEncode(result), isNot(contains('static const label')));
+      }
+      expect(source.readAsStringSync(), original);
+
+      write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+generators:
+  from_example: {template: $path, output: lib/generated, naming: '{{name}}.dart'}
+''');
+      await run(['template', 'validate', 'from_example'], 0);
+      await run(['make', 'from_example', 'delivery'], 0);
+      final generated = File(
+        p.join(root.path, 'lib', 'generated', 'delivery.dart'),
+      );
+      expect(generated.readAsStringSync(), '''
+class Delivery {
+  const Delivery();
+  static const label = 'delivery';
+}
+''');
+      expect(source.readAsStringSync(), original);
+    },
+  );
+
+  test(
+    'rejects ambiguous selections and unsafe extraction inputs without writes',
+    () async {
+      await run(['init', '--protect', 'protected'], 0);
+      final credential = 'ghp_${'a' * 36}';
+      write('lib/source.dart', 'class InventoryEntry {}\n');
+      write('lib/templated.dart', 'class InventoryEntry {} // {{existing}}\n');
+      write(
+        'lib/credential.dart',
+        "class InventoryEntry {}\nconst token = '$credential';\n",
+      );
+      write('lib/other.txt', 'class InventoryEntry {}\n');
+      write('existing.source', 'Keep this existing template.');
+      final before = snapshot();
+      const extraction = ['template', 'extract'];
+      const selected = ['--replace', 'class_name=InventoryEntry'];
+      for (final (input, output) in [
+        ('lib/source.dart', 'existing.source'),
+        ('lib/source.dart', 'protected/output.source'),
+        ('lib/source.dart', '../output.source'),
+        ('lib/source.dart', 'output.dart'),
+        ('../source.dart', 'output.source'),
+        ('lib/other.txt', 'output.source'),
+        ('lib/templated.dart', 'output.source'),
+        ('lib/credential.dart', 'output.source'),
+      ]) {
+        final result = await run([
+          ...extraction,
+          input,
+          output,
+          ...selected,
+        ], 2);
+        expect(jsonEncode(result), isNot(contains(credential)));
+        expect(jsonEncode(result), isNot(contains('{{existing}}')));
+      }
+      const command = [...extraction, 'lib/source.dart', 'output.source'];
+      for (final options in const <List<String>>[
+        [],
+        ['--replace', 'class_name'],
+        ['--replace', 'class_name='],
+        ['--replace', 'ClassName=InventoryEntry'],
+        ['--replace', 'class_name=Unmatched'],
+        [
+          '--replace',
+          'class_name=InventoryEntry',
+          '--replace',
+          'class_name=Inventory',
+        ],
+        [
+          '--replace',
+          'class_name=InventoryEntry',
+          '--replace',
+          'name=InventoryEntry',
+        ],
+      ]) {
+        await run([...command, ...options], 2);
+      }
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
+    'rejects linked extraction sources and destinations',
+    () async {
+      await run(['init'], 0);
+      final source = write('lib/source.dart', 'class InventoryEntry {}\n');
+      Link(p.join(source.parent.path, 'aliased.dart')).createSync(source.path);
+      final target = Directory(p.join(root.path, 'destination'))..createSync();
+      Link(p.join(root.path, 'aliased')).createSync(target.path);
+      final before = snapshot();
+
+      for (final (input, output) in [
+        ('lib/aliased.dart', 'output.source'),
+        ('lib/source.dart', 'aliased/output.source'),
+      ]) {
+        await run([
+          'template',
+          'extract',
+          input,
+          output,
+          '--replace',
+          'class_name=InventoryEntry',
+        ], 2);
+      }
+      expect(snapshot(), before);
+    },
+    skip: Platform.isWindows
+        ? 'Creating symbolic links may require privileges.'
+        : false,
+  );
+
+  List<String> createFromSkill(
+    String output, {
+    String skill = 'catalog',
+    String example = 'examples/card.dart',
+    String? version,
+  }) => [
+    'template',
+    'create',
+    output,
+    '--from-skills',
+    skill,
+    '--example',
+    example,
+    if (version != null) ...['--skill-version', version],
+    '--replace',
+    'class_name=CardTemplate',
+  ];
+
+  const manifest = '''
+---
+name: catalog
+description: Example templates for a catalog fixture.
+---
+Unselected skill instructions.
+''';
+  const activeExample = '''
+class CardTemplate {
+  static const origin = 'active_fixture';
+}
+''';
+
+  test(
+    'creates from the active example or the exact managed version',
+    () async {
+      await run(['init'], 0);
+      const version = '1.2.3-rc.1';
+      write('skills/catalog/SKILL.md', manifest);
+      write('skills/catalog/examples/card.dart', activeExample);
+      write(
+        'incoming/catalog/SKILL.md',
+        manifest.replaceFirst(
+          '\n---\nUnselected',
+          '\nmetadata: {version: $version}\n---\nUnselected',
+        ),
+      );
+      write(
+        'incoming/catalog/examples/card.dart',
+        activeExample.replaceFirst('active_fixture', 'managed_fixture'),
+      );
+      await run(['skill', 'add', 'incoming/catalog', '--versioned'], 0);
+      final before = snapshot();
+      await run(createFromSkill('alias.source', version: '1.2.3-RC.1'), 2);
+      expect(snapshot(), before);
+
+      const activeOutput = 'active.source';
+      await run(createFromSkill(activeOutput), 0);
+      final active = File(p.join(root.path, activeOutput));
+      expect(
+        active.readAsStringSync(),
+        activeExample.replaceFirst('CardTemplate', '{{class_name}}'),
+      );
+
+      const managedOutput = 'managed.source';
+      final command = createFromSkill(managedOutput, version: version);
+      final activeCreated = snapshot();
+      final preview = (await run([...command, '--dry-run'], 0))['data'] as Map;
+      expect(preview['dry_run'], isTrue);
+      expect(preview['files'], [managedOutput]);
+      expect(snapshot(), activeCreated);
+
+      final receipt = (await run(command, 0))['data'] as Map;
+      final managed = File(p.join(root.path, managedOutput));
+      expect(receipt['sha256'], preview['sha256']);
+      expect(receipt['sha256'], {
+        managedOutput: sha256.convert(managed.readAsBytesSync()).toString(),
+      });
+      expect(
+        managed.readAsStringSync(),
+        activeExample
+            .replaceFirst('CardTemplate', '{{class_name}}')
+            .replaceFirst('active_fixture', 'managed_fixture'),
+      );
+      expect(jsonEncode(receipt), isNot(contains('managed_fixture')));
+      expect(
+        snapshot()
+          ..remove(activeOutput)
+          ..remove(managedOutput),
+        before,
+      );
+
+      write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+generators:
+  from_skill: {template: $managedOutput, output: lib, naming: '{{name}}.dart'}
+''');
+      await run(['make', 'from_skill', 'card'], 0);
+      expect(
+        File(p.join(root.path, 'lib', 'card.dart')).readAsStringSync(),
+        activeExample
+            .replaceFirst('CardTemplate', 'Card')
+            .replaceFirst('active_fixture', 'managed_fixture'),
+      );
+    },
+  );
+
+  test(
+    'requires scoped skill examples and ordinary create protections',
+    () async {
+      await run(['init', '--protect', 'protected'], 0);
+      write('skills/catalog/SKILL.md', manifest);
+      write('skills/catalog/examples/card.dart', activeExample);
+      write('skills/catalog/scripts/card.dart', activeExample);
+      write('existing.source', 'Preserve this file.');
+      final before = snapshot();
+
+      for (final args in [
+        createFromSkill('output.source', skill: 'missing'),
+        createFromSkill('output.source', version: '1.2.3'),
+        createFromSkill('output.source', version: '^1.2.3'),
+        createFromSkill('output.source', example: 'examples/missing.dart'),
+        createFromSkill('output.source', example: 'examples/Card.dart'),
+        createFromSkill('output.source', example: 'scripts/card.dart'),
+        createFromSkill(
+          'output.source',
+          example: 'examples/../scripts/card.dart',
+        ),
+        createFromSkill('protected/output.source'),
+        createFromSkill('existing.source'),
+      ]) {
+        await run(args, 2);
+      }
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
+    'rejects a linked skill example',
+    () async {
+      await run(['init'], 0);
+      write('skills/catalog/SKILL.md', manifest);
+      final source = write('skills/catalog/scripts/card.dart', activeExample);
+      final examples = Directory(
+        p.join(root.path, 'skills', 'catalog', 'examples'),
+      )..createSync();
+      Link(p.join(examples.path, 'card.dart')).createSync(source.path);
+      final before = snapshot();
+
+      await run(createFromSkill('output.source'), 2);
+      expect(snapshot(), before);
+    },
+    skip: Platform.isWindows
+        ? 'Creating symbolic links may require privileges.'
+        : false,
+  );
+}

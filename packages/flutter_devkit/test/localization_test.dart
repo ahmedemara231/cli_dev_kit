@@ -1,0 +1,887 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_devkit/src/cli.dart';
+import 'package:flutter_devkit/src/localization.dart';
+import 'package:flutter_devkit/src/project.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+void main() {
+  late Directory root;
+  late LocalizationService localization;
+
+  File write(String relative, String data) {
+    final file = File(p.joinAll([root.path, ...relative.split('/')]));
+    file.parent.createSync(recursive: true);
+    file.writeAsStringSync(data);
+    return file;
+  }
+
+  void catalog(String path, Map<String, Object?> data) {
+    write(path, jsonEncode(data));
+  }
+
+  List<Map<String, Object?>> targets(Map<String, Object?> result) =>
+      result['targets']! as List<Map<String, Object?>>;
+
+  Future<Map<String, dynamic>> runL10n(List<String> args, int expected) async {
+    final stdout = StringBuffer();
+    final stderr = StringBuffer();
+    final exit = await DevKitCli(stdout: stdout, stderr: stderr).run([
+      '--project',
+      root.path,
+      '--json',
+      '--offline',
+      '--no-ai',
+      'l10n',
+      ...args,
+    ]);
+    expect(exit, expected, reason: '$stdout\n$stderr');
+    return jsonDecode(stdout.toString()) as Map<String, dynamic>;
+  }
+
+  setUp(() {
+    root = Directory.systemTemp.createTempSync('devkit ARB fixture ');
+    localization = LocalizationService(Project.find(path: root.path));
+  });
+
+  tearDown(() => root.deleteSync(recursive: true));
+
+  test(
+    'validates nested Flutter message choices, dates and escaped text',
+    () async {
+      final config = write('l10n.yaml', 'use-escaping: true\n');
+      final source = write(
+        'lib/l10n/app_en.arb',
+        jsonEncode({
+          'summary':
+              "'{example}' It''s {count, plural, =0 {Nothing} one {{name} "
+              "arrives {day, date, ::yMd}} other {{count} "
+              "{direction, select, left {{name} leaves {day, time, ::Hm}} other {entries}}}}",
+          '@summary': {
+            'placeholders': {
+              'count': {'type': 'int'},
+              'direction': {'type': 'String'},
+              'day': {'type': 'DateTime'},
+            },
+          },
+        }),
+      );
+      final target = write(
+        'lib/l10n/app_fr.arb',
+        jsonEncode({
+          'summary':
+              "'{exemple}' {count, plural, =0 {Rien} one {{day, date, ::yMd} "
+              "{name} arrive} other {{direction, select, left {{name} part} other "
+              "{{day, time, ::Hm}}} {count}}}",
+        }),
+      );
+      final before = {
+        for (final file in [config, source, target])
+          file: file.readAsBytesSync(),
+      };
+
+      final result = await runL10n(['validate'], 0);
+      final data = result['data'] as Map;
+      expect(data['message_validation'], {
+        'status': 'static_subset',
+        'use_escaping': true,
+      });
+      expect(
+        (data['source'] as Map)['message_validation'],
+        containsPair('messages_parsed', 1),
+      );
+      expect(
+        ((data['targets'] as List).single as Map)['message_validation'],
+        containsPair('placeholder_comparisons', 1),
+      );
+      expect(jsonEncode(result), isNot(contains('exemple')));
+      for (final entry in before.entries) {
+        expect(entry.key.readAsBytesSync(), entry.value);
+      }
+    },
+  );
+
+  test(
+    'reports malformed choices and nesting without echoing translations',
+    () async {
+      write('l10n.yaml', 'use-escaping: true\n');
+      const messages = {
+        'duplicates': '{n, plural, other {One private wording} other {Another private wording}}',
+        'duplicatesExact': '{n, plural, one {First} =1 {Second} other {Many}}',
+        'missingOther': '{g, select, male {He}}',
+        'badNesting': '{n, plural, other {{name}}',
+        'outerClose': 'Missing opening brace }',
+        'unmatchedQuote': "A private quote 'unmatched",
+        'invalidPlural': '{n, plural, =99 {Unknown} other {Rest}}',
+      };
+      catalog('lib/l10n/app_en.arb', {
+        for (final key in messages.keys) key: 'Template',
+      });
+      catalog('lib/l10n/app_fr.arb', messages);
+      final result = await runL10n(['validate'], 3);
+      final target =
+          (((result['data'] as Map)['targets'] as List).single
+                  as Map)['message_validation']
+              as Map;
+      expect(target['errors'], messages.length);
+      expect(
+        {
+          for (final finding in (target['findings'] as List).cast<Map>())
+            finding['key']: finding['reason'],
+        },
+        {
+          'badNesting': 'missing_closing_brace',
+          'duplicates': 'duplicate_choice',
+          'duplicatesExact': 'duplicate_choice',
+          'invalidPlural': 'unsupported_exact_plural_choice',
+          'missingOther': 'missing_other_choice',
+          'outerClose': 'unexpected_closing_brace',
+          'unmatchedQuote': 'unmatched_quote',
+        },
+      );
+      expect(jsonEncode(result), isNot(contains('private')));
+    },
+  );
+
+  test(
+    'checks typed placeholder compatibility and flags usage for review',
+    () async {
+      write('l10n.yaml', '');
+      catalog('lib/l10n/app_en.arb', {
+        'greeting': 'Hello {name}',
+        'counter': '{count, plural, other {{count} flags}}',
+        'inferred': '{quantity, plural, other {Items}}',
+        'date': '{stamp, date, ::yMd}',
+        '@date': {
+          'placeholders': {
+            'stamp': {'type': 'DateTime'},
+          },
+        },
+      });
+      catalog('lib/l10n/app_fr.arb', {
+        'greeting': 'Bonjour {person}',
+        'counter': '{count, select, other {Des drapeaux}}',
+        'inferred': '{quantity}',
+        '@inferred': {
+          'placeholders': {
+            'quantity': {'type': 'String'},
+          },
+        },
+        'date': '{stamp}',
+        '@date': {
+          'placeholders': {
+            'stamp': {'type': 'String'},
+          },
+        },
+      });
+      final result = await runL10n(['validate'], 3);
+      final syntax =
+          (((result['data'] as Map)['targets'] as List).single
+                  as Map)['message_validation']
+              as Map;
+      expect(syntax['placeholder_comparisons'], 4);
+      expect(syntax['errors'], 3);
+      expect(syntax['review_items'], 1);
+      final findings = (syntax['findings'] as List).cast<Map>();
+      expect(findings.map((finding) => finding['kind']), [
+        'placeholder_type_conflict',
+        'placeholder_type_conflict',
+        'placeholder_usage_changed',
+        'placeholder_type_conflict',
+      ]);
+      expect(findings[2], containsPair('missing_placeholders', ['name']));
+      expect(findings[2], containsPair('added_placeholders', ['person']));
+    },
+  );
+
+  test('keeps unsupported message grammar and relaxed syntax pending', () async {
+    final config = write('l10n.yaml', '');
+    final deep =
+        '${List.filled(35, '{n, plural, other {').join()}text${List.filled(35, '}}').join()}';
+    catalog('lib/l10n/app_en.arb', {'rank': 'Position', 'deep': 'Depth'});
+    catalog('lib/l10n/app_fr.arb', {
+      'rank': '{n, selectordinal, one {First} other {Else}}',
+      'deep': deep,
+    });
+    final pending = await runL10n(['validate'], 4);
+    final syntax =
+        (((pending['data'] as Map)['targets'] as List).single
+                as Map)['message_validation']
+            as Map;
+    expect(syntax['review_items'], 2);
+    expect(
+      (syntax['findings'] as List).cast<Map>().map(
+        (finding) => finding['reason'],
+      ),
+      ['nesting_limit', 'selectordinal_unavailable'],
+    );
+    config.writeAsStringSync('relax-syntax: true\n');
+    final relaxed = await runL10n(['validate'], 4);
+    expect((relaxed['data'] as Map)['gaps'], [
+      {'kind': 'relaxed_icu_syntax_unverified'},
+    ]);
+    config.writeAsStringSync('use-escaping: "true"\n');
+    await runL10n(['validate'], 2);
+  });
+
+  test(
+    'checks missing keys from exact Flutter options and preserves bytes',
+    () async {
+      final configured = write(
+        'l10n.yaml',
+        'arb-dir: ./messages/\r\ntemplate-arb-file: base_en.arb\r\n',
+      );
+      final protected = write(
+        configurationFile,
+        'schema_version: 1\nprofile: minimal\nprotected_paths: [messages]\n',
+      );
+      final source = write(
+        'messages/base_en.arb',
+        '{\r\n "@@locale": "en", "welcome": "A private welcome", "accept": "Accept", "exit": "Exit"\r\n}\r\n',
+      );
+      final french = write(
+        'messages/app_fr.arb',
+        '{"welcome":"Une traduction privée"}\r\n',
+      );
+      final dutch = write(
+        'messages/app_nl.arb',
+        '{"welcome":"Welkom", "exit":"Afsluiten", "accept":"Accepteren"}',
+      );
+      final other = write(
+        'lib/l10n/app_en.arb',
+        '{"unrelated":"Unrelated scope"}',
+      );
+      final nested = write(
+        'messages/subdir/other_ar.arb',
+        '{"mistake": false}',
+      );
+      final before = {
+        for (final file in [
+          configured,
+          protected,
+          source,
+          french,
+          dutch,
+          other,
+          nested,
+        ])
+          file: file.readAsBytesSync(),
+      };
+
+      final result = await runL10n(['missing'], 3);
+      final data = result['data'] as Map;
+      expect(data['configuration'], {
+        'source': 'l10n.yaml',
+        'arb_directory': 'messages',
+      });
+      expect(data['source'], containsPair('path', 'messages/base_en.arb'));
+      final reports = (data['targets'] as List).cast<Map>();
+      expect(reports.map((report) => report['path']), [
+        'messages/app_fr.arb',
+        'messages/app_nl.arb',
+      ]);
+      expect(reports.first, containsPair('missing_keys', ['accept', 'exit']));
+      expect(reports.first, containsPair('missing_count', 2));
+      expect(reports.last, containsPair('missing_count', 0));
+      expect(jsonEncode(data), isNot(contains('Une traduction privée')));
+      expect(jsonEncode(data), isNot(contains('A private welcome')));
+      expect(data['gaps'], isEmpty);
+      for (final entry in before.entries) {
+        expect(entry.key.readAsBytesSync(), entry.value);
+      }
+    },
+  );
+
+  test(
+    'finds escaped duplicate message and metadata keys without exposing values',
+    () async {
+      write('l10n.yaml', '');
+      catalog('lib/l10n/app_en.arb', {'welcome': 'Welcome'});
+      const repeat = r'''{
+"welcome":"private translated string with a quoted \"key\" and brackets [ {} ]",
+"\u0077elcome" : "Bonjour",
+"@welcome":{"placeholders":{"name":{},"name":{}}},
+"@\u0077elcome": {"description":"unique"},
+"masked duplicate field":"secret value",
+"masked duplicate field":"other secret value"
+}''';
+      final duplicate = write('lib/l10n/app_fr.arb', repeat);
+      write('lib/l10n/app_ar.arb', '{"welcome":"private malformed text",}');
+      catalog('lib/l10n/app_nl.arb', {
+        'welcome': 'Welkom',
+        '@welcome': {
+          'examples': [
+            {'example': 'one'},
+            {'example': 'two'},
+          ],
+        },
+      });
+
+      final result = await runL10n(['duplicates'], 3);
+      final data = result['data'] as Map;
+      expect(data['source'], containsPair('duplicate_entries', 0));
+      final reports = (data['targets'] as List).cast<Map>();
+      expect(reports[0], containsPair('reason', 'invalid_catalog'));
+      expect(reports[1], containsPair('duplicate_entries', 4));
+      expect(
+        reports[1],
+        containsPair('duplicate_keys', [
+          {'key': '@welcome', 'occurrences': 2},
+          {'key': 'welcome', 'occurrences': 2},
+        ]),
+      );
+      expect(reports[1], containsPair('nested_duplicate_entries', 1));
+      expect(reports[1], containsPair('keys_omitted', 1));
+      expect(reports[2], containsPair('duplicate_entries', 0));
+      expect(jsonEncode(data), isNot(contains('private translated string')));
+      expect(jsonEncode(data), isNot(contains('private malformed text')));
+      expect(jsonEncode(data), isNot(contains('masked duplicate field')));
+      expect(duplicate.readAsStringSync(), repeat);
+    },
+  );
+
+  test('reports exact decoded duplicate values only when requested', () async {
+    final configuration = write('l10n.yaml', 'arb-dir: strings\n');
+    final source = write('strings/app_en.arb', r'''{
+  "@@locale": "en",
+  "omega": "Private\u0020first",
+  "copyC": "Private\/second",
+  "copyA": "Private/second",
+  "alpha": "Private first",
+  "copyB": "Private/second",
+  "sameAcrossLocales": "Private shared between locales",
+  "caseDiffers": "private first",
+  "paddedDiffers": "Private first ",
+  "emptyA": "",
+  "emptyB": "",
+  "blankA": " \n\t",
+  "blankB": " \n\t",
+  "enMessage": "en",
+  "@alpha": {"description": "Private shared between locales"},
+  "@omega": {"description": "Private shared between locales"}
+}''');
+    final target = write(
+      'strings/app_fr.arb',
+      jsonEncode({
+        '@@locale': 'fr',
+        'copyA': 'Private target phrase',
+        'copyB': 'Private target phrase',
+        'sameAcrossLocales': 'Private shared between locales',
+        'alpha': 'Private first',
+      }),
+    );
+    final before = {
+      for (final file in [configuration, source, target])
+        file: file.readAsBytesSync(),
+    };
+
+    final defaults = await runL10n(['duplicates'], 0);
+    final defaultData = defaults['data'] as Map;
+    expect(defaultData, isNot(contains('duplicate_values')));
+    expect(defaultData['source'], isNot(contains('duplicate_values')));
+
+    final result = await runL10n(['duplicates', '--include-values'], 0);
+    final data = result['data'] as Map;
+    expect(data['status'], 'passed');
+    expect(data['duplicate_values'], {'status': 'complete'});
+    expect((data['source'] as Map)['duplicate_values'], {
+      'status': 'complete',
+      'group_count': 2,
+      'groups': [
+        {
+          'keys': ['alpha', 'omega'],
+        },
+        {
+          'keys': ['copyA', 'copyB', 'copyC'],
+        },
+      ],
+    });
+    expect(((data['targets'] as List).single as Map)['duplicate_values'], {
+      'status': 'complete',
+      'group_count': 1,
+      'groups': [
+        {
+          'keys': ['copyA', 'copyB'],
+        },
+      ],
+    });
+    expect(jsonEncode(data).toLowerCase(), isNot(contains('private')));
+    for (final entry in before.entries) {
+      expect(entry.key.readAsBytesSync(), entry.value);
+    }
+  });
+
+  test('keeps value coverage partial for ambiguous and invalid ARBs', () async {
+    write('l10n.yaml', '');
+    write('lib/l10n/app_en.arb', r'''{
+  "repeat": "Private first", "\u0072epeat": "Private second",
+  "goodOne": "Private repeat", "goodTwo": "Private repeat"
+}''');
+    write('lib/l10n/app_ar.arb', '{"broken":"Private malformed",}');
+    catalog('lib/l10n/app_es.arb', {
+      'broken': ['Private nonstring'],
+    });
+    write('lib/l10n/app_fr.arb', '''{
+  "one": "Private target", "two": "Private target",
+  "@one": {"example": "Private metadata", "example": "Private metadata"}
+}''');
+
+    final data = await localization.duplicates(includeValues: true);
+    expect(data['status'], 'failed');
+    expect(data['duplicate_values'], {'status': 'partial'});
+    expect(
+      data['source'],
+      containsPair('duplicate_keys', [
+        {'key': 'repeat', 'occurrences': 2},
+      ]),
+    );
+    expect(
+      data['source'],
+      containsPair('duplicate_values', {
+        'status': 'partial',
+        'reason': 'duplicate_message_keys',
+      }),
+    );
+    final [invalidJson, invalidType, metadataOnly] = targets(data);
+    for (final invalid in [invalidJson, invalidType]) {
+      expect(invalid['duplicate_values'], {
+        'status': 'partial',
+        'reason': 'invalid_catalog',
+      });
+    }
+    expect(metadataOnly, containsPair('nested_duplicate_entries', 1));
+    expect(metadataOnly['duplicate_values'], {
+      'status': 'complete',
+      'group_count': 1,
+      'groups': [
+        {
+          'keys': ['one', 'two'],
+        },
+      ],
+    });
+    expect(jsonEncode(data), isNot(contains('Private')));
+  });
+
+  test('reports incomplete catalog discovery for duplicate values', () async {
+    final unconfigured = await localization.duplicates(includeValues: true);
+    expect(unconfigured['status'], 'review_required');
+    expect(unconfigured['duplicate_values'], {'status': 'partial'});
+
+    write('l10n.yaml', '');
+    final missing = await localization.duplicates(includeValues: true);
+    expect(missing['status'], 'failed');
+    expect(missing['duplicate_values'], {'status': 'partial'});
+    expect(missing['gaps'], [
+      {'kind': 'catalog_directory_unavailable', 'path': 'lib/l10n'},
+    ]);
+    expect(
+      missing['source'],
+      containsPair('duplicate_values', {
+        'status': 'partial',
+        'reason': 'invalid_catalog',
+      }),
+    );
+  });
+
+  test(
+    'bounds duplicate value group evidence while retaining counts',
+    () async {
+      write('l10n.yaml', '');
+      catalog('lib/l10n/app_en.arb', {
+        for (var index = 0; index < 130; index++)
+          'key${index.toString().padLeft(3, '0')}': 'Private first',
+        'x' * 257: 'Private first',
+        'zFirst': 'Private second',
+        'zSecond': 'Private second',
+      });
+
+      final data = await localization.duplicates(includeValues: true);
+      final source = data['source'] as Map;
+      expect(source['duplicate_values'], {
+        'status': 'complete',
+        'group_count': 2,
+        'groups': [
+          {
+            'keys': [
+              for (var index = 0; index < 128; index++)
+                'key${index.toString().padLeft(3, '0')}',
+            ],
+            'keys_omitted': 3,
+          },
+        ],
+        'groups_omitted': 1,
+      });
+      expect(jsonEncode(data), isNot(contains('Private')));
+    },
+  );
+
+  test('uses Flutter defaults only with configuration evidence', () async {
+    catalog('lib/l10n/app_en.arb', {'title': 'Title'});
+    final unconfigured = await runL10n(['missing'], 4);
+    expect((unconfigured['data'] as Map)['configuration'], isNull);
+    write('pubspec.yaml', 'name: existing_app\nflutter:\n  generate: true\n');
+    final noTargets = await runL10n(['missing'], 4);
+    expect((noTargets['data'] as Map)['gaps'], [
+      {'kind': 'target_catalogs_missing'},
+    ]);
+    catalog('lib/l10n/app_fr.arb', {'title': 'Titre'});
+    final configured = await runL10n(['missing'], 0);
+    final data = configured['data'] as Map;
+    expect(data['configuration'], {
+      'source': 'pubspec.yaml#flutter.generate',
+      'arb_directory': 'lib/l10n',
+    });
+    expect(data['source'], containsPair('path', 'lib/l10n/app_en.arb'));
+    await runL10n(['audit', 'lib/l10n/app_en.arb', 'lib/l10n/app_fr.arb'], 0);
+    await runL10n(['missing', 'extra.arb'], 2);
+
+    write('l10n.yaml', 'arb-dir: [broken');
+    await runL10n(['missing'], 2);
+    for (final unsafe in [
+      'arb-dir: ../messages',
+      'template-arb-file: ../outside.arb',
+      'arb-dir: /tmp',
+    ]) {
+      write('l10n.yaml', '$unsafe\n');
+      await runL10n(['duplicates'], 2);
+    }
+  });
+
+  test(
+    'leaves a linked target unread and reports its inventory gap',
+    () async {
+      write('l10n.yaml', 'arb-dir: messages\n');
+      catalog('messages/app_en.arb', {'title': 'Title'});
+      final outside = write(
+        'outside.arb',
+        '{"title":"untrusted target value","title":"untrusted target value"}',
+      );
+      Link(p.join(root.path, 'messages', 'app_fr.arb'))
+          .createSync(outside.path);
+      final report = await runL10n(['duplicates'], 4);
+      final data = report['data'] as Map;
+      expect(data['targets'], isEmpty);
+      expect(data['gaps'], [
+        {'kind': 'linked_catalog_skipped', 'path': 'messages/app_fr.arb'},
+      ]);
+      expect(jsonEncode(data), isNot(contains('untrusted target value')));
+
+      final values = await localization.duplicates(includeValues: true);
+      expect(values['status'], 'review_required');
+      expect(values['duplicate_values'], {'status': 'partial'});
+      expect(values['targets'], isEmpty);
+    },
+    skip: Platform.isWindows
+        ? 'Windows link creation needs a developer-mode or privileged runner.'
+        : false,
+  );
+
+  test(
+    'bounds configured reads and leaves comparisons pending for invalid source',
+    () async {
+      write('l10n.yaml', 'arb-dir: .\n');
+      final source = write('app_en.arb', '{"title":"${'a' * (1024 * 1024)}"}');
+      catalog('app_fr.arb', {'title': 'Titre'});
+      final result = await runL10n(['missing'], 3);
+      final data = result['data'] as Map;
+      expect(data['source'], containsPair('message', contains('read limit')));
+      final target = (data['targets'] as List).single;
+      expect(target, containsPair('reason', 'source_catalog_unavailable'));
+      expect(target, isNot(contains('missing_count')));
+      expect(source.lengthSync(), greaterThan(1024 * 1024));
+    },
+  );
+
+  test('reports template filename case mismatch as an inventory gap', () async {
+    write('l10n.yaml', 'template-arb-file: App_en.arb\n');
+    catalog('lib/l10n/app_en.arb', {'title': 'Title'});
+    final selected = File(p.join(root.path, 'lib', 'l10n', 'App_en.arb'));
+    final result = await runL10n(['duplicates'], selected.existsSync() ? 4 : 3);
+    final data = result['data'] as Map;
+    expect(data['targets'], isEmpty);
+    expect(data['gaps'], [
+      {'kind': 'template_catalog_case_mismatch', 'path': 'lib/l10n/app_en.arb'},
+    ]);
+  });
+
+  test('reports coverage for each catalog without exposing message values', () {
+    const source = {
+      '@@locale': 'en',
+      'welcome': 'Welcome',
+      'save': 'Save',
+      'month': 'January',
+      'brand': 'Example Brand',
+    };
+    const french = {
+      '@@locale': 'fr',
+      'welcome': 'Bienvenue',
+      'month': '   ',
+      'brand': 'Example Brand',
+      'legacy': 'Legacy value',
+    };
+    catalog('l10n/app_en.arb', source);
+    catalog('l10n/app_fr.arb', french);
+    catalog('l10n/app_es.arb', {
+      '@@locale': 'es',
+      'welcome': 'Bienvenido',
+      'save': 'Guardar',
+      'month': 'Enero',
+      'brand': 'Nombre',
+    });
+
+    final result = localization.audit('l10n/app_en.arb', [
+      'l10n/app_fr.arb',
+      'l10n/app_es.arb',
+    ]);
+    expect(result['status'], 'failed');
+    expect(result['counts'], {'targets': 2, 'errors': 1, 'warnings': 3});
+    expect(result['source'], {
+      'path': 'l10n/app_en.arb',
+      'locale': 'en',
+      'message_count': 4,
+    });
+    final broken = targets(result).first;
+    expect(broken['status'], 'failed');
+    expect(broken['counts'], {
+      'messages': 4,
+      'present': 3,
+      'missing': 1,
+      'untranslated_candidates': 2,
+      'obsolete_candidates': 1,
+      'placeholder_metadata_checked': 0,
+      'placeholder_metadata_unchecked': 0,
+      'placeholder_metadata_mismatches': 0,
+    });
+    final findings = broken['findings']! as List<Map<String, Object?>>;
+    expect(findings, [
+      {
+        'kind': 'untranslated_candidate',
+        'key': 'brand',
+        'severity': 'warning',
+        'status': 'review_required',
+        'reason': 'identical_to_source',
+      },
+      {
+        'kind': 'untranslated_candidate',
+        'key': 'month',
+        'severity': 'warning',
+        'status': 'review_required',
+        'reason': 'blank',
+      },
+      {
+        'kind': 'missing_translation',
+        'key': 'save',
+        'severity': 'error',
+        'status': 'failed',
+      },
+      {
+        'kind': 'obsolete_key_candidate',
+        'key': 'legacy',
+        'severity': 'warning',
+        'status': 'review_required',
+      },
+    ]);
+    expect(targets(result).last['status'], 'passed');
+    final encoded = jsonEncode(result);
+    expect(encoded, isNot(contains('Example Brand')));
+    expect(encoded, isNot(contains('Legacy value')));
+    expect(
+      File(p.join(root.path, 'l10n', 'app_fr.arb')).readAsStringSync(),
+      jsonEncode(french),
+    );
+  });
+
+  test('compares declared placeholder names, types and formats', () {
+    catalog('source.arb', {
+      'summary': 'From {start} to {end}, {total}',
+      '@summary': {
+        'description': 'Source metadata',
+        'placeholders': {
+          'start': {},
+          'end': {},
+          'total': {'type': 'double', 'format': 'currency'},
+        },
+      },
+    });
+    catalog('target.arb', {
+      'summary': 'De {start} à {alternate}, {total}',
+      '@summary': {
+        'description': 'Translated metadata',
+        'placeholders': {
+          'start': {},
+          'alternate': {},
+          'total': {'type': 'int', 'format': 'decimalPattern'},
+        },
+      },
+    });
+
+    final result = localization.audit('source.arb', ['target.arb']);
+    final target = targets(result).single;
+    expect(target['locale'], isNull);
+    expect(
+      target['counts'],
+      containsPair('placeholder_metadata_mismatches', 1),
+    );
+    expect(target['counts'], containsPair('placeholder_metadata_checked', 1));
+    expect(target['findings'], [
+      {
+        'kind': 'placeholder_metadata_mismatch',
+        'key': 'summary',
+        'severity': 'error',
+        'status': 'failed',
+        'missing_placeholders': ['end'],
+        'extra_placeholders': ['alternate'],
+        'attribute_mismatches': [
+          {'placeholder': 'total', 'attribute': 'type'},
+          {'placeholder': 'total', 'attribute': 'format'},
+        ],
+      },
+    ]);
+  });
+
+  test(
+    'allows absent translated metadata and records unchecked declarations',
+    () {
+      catalog('source.arb', {
+        'summary': 'Total {total}',
+        '@summary': {
+          'placeholders': {
+            'total': {'type': 'double', 'example': '1.25'},
+          },
+        },
+      });
+      catalog('target.arb', {'summary': 'Suma {total}'});
+
+      final result = localization.audit('source.arb', ['target.arb']);
+      final target = targets(result).single;
+      expect(result['status'], 'passed');
+      expect(target['findings'], isEmpty);
+      expect(target['counts'], containsPair('placeholder_metadata_checked', 0));
+      expect(
+        target['counts'],
+        containsPair('placeholder_metadata_unchecked', 1),
+      );
+      expect(result['limitations'], contains(contains('ICU')));
+    },
+  );
+
+  test('returns review_required when only untranslated candidates remain', () {
+    catalog('source.arb', {'product': 'DevKit'});
+    catalog('target.arb', {'product': 'DevKit'});
+
+    final result = localization.audit('source.arb', ['target.arb']);
+    expect(result['status'], 'review_required');
+    expect(result['counts'], {'targets': 1, 'errors': 0, 'warnings': 1});
+  });
+
+  test(
+    'rejects duplicate JSON object keys including decoded and nested keys',
+    () {
+      catalog('source.arb', {'title': 'Title'});
+      for (final input in [
+        '{"title":"Título","title":"Título"}',
+        r'{"title":"Título","titl\u0065":"Otro"}',
+        '{"title":"Título","@title":{"placeholders":{"name":{},"name":{}}}}',
+        '{"title":"Título","@title":{"examples":[{"a":1,"a":2}]}}',
+      ]) {
+        write('target.arb', input);
+        expect(
+          () => localization.audit('source.arb', ['target.arb']),
+          throwsA(
+            isA<FormatException>().having(
+              (error) => error.message,
+              'message',
+              contains('Duplicate JSON'),
+            ),
+          ),
+          reason: input,
+        );
+      }
+    },
+  );
+
+  test('rejects malformed or incompatible catalog structures', () {
+    catalog('source.arb', {'title': 'Title'});
+    for (final input in [
+      '',
+      'title: Título',
+      '{"title":"Título",}',
+      '{"title":"Título",//comment\n"subtitle":"A"}',
+      '[{"title":"Título"}]',
+      '{"@@locale":12,"title":"Título"}',
+      '{"title":false}',
+      '{"not a key":"Título"}',
+      '{"@title":{},"subtitle":"A"}',
+      '{"title":"Título","@title":null}',
+      '{"title":"Título","@title":{"placeholders":[]}}',
+      '{"title":"Título","@title":{"placeholders":{"name":"String"}}}',
+      '{"title":"Título","@title":{"placeholders":{"name":{"type":true}}}}',
+    ]) {
+      write('target.arb', input);
+      expect(
+        () => localization.audit('source.arb', ['target.arb']),
+        throwsA(isA<FormatException>()),
+        reason: input,
+      );
+    }
+
+    write('target.arb', '').writeAsBytesSync([0xff, 0xff]);
+    expect(
+      () => localization.audit('source.arb', ['target.arb']),
+      throwsA(isA<FormatException>()),
+    );
+
+    catalog('source.arb', {'@@locale': 'en'});
+    catalog('target.arb', {'title': 'Título'});
+    expect(
+      () => localization.audit('source.arb', ['target.arb']),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
+  test(
+    'rejects paths outside the project, duplicate inputs and directories',
+    () {
+      catalog('source.arb', {'title': 'Title'});
+      catalog('target.arb', {'title': 'Título'});
+      Directory(p.join(root.path, 'directory.arb')).createSync();
+
+      for (final inputs in [
+        <String>[],
+        ['../target.arb'],
+        ['source.arb'],
+        ['target.arb', 'TARGET.arb'],
+        ['target.json'],
+        ['directory.arb'],
+        ['missing.arb'],
+      ]) {
+        expect(
+          () => localization.audit('source.arb', inputs),
+          throwsA(isA<FormatException>()),
+          reason: inputs.toString(),
+        );
+      }
+    },
+  );
+
+  test(
+    'rejects symlinked catalogs and parent directories',
+    () {
+      catalog('source.arb', {'title': 'Title'});
+      final target = write('real/target.arb', '{"title":"Título"}');
+      Link(p.join(root.path, 'link.arb')).createSync(target.path);
+      Link(p.join(root.path, 'linked')).createSync(target.parent.path);
+      for (final input in ['link.arb', 'linked/target.arb']) {
+        expect(
+          () => localization.audit('source.arb', [input]),
+          throwsA(isA<FormatException>()),
+        );
+      }
+    },
+    skip: Platform.isWindows
+        ? 'Windows link creation needs a developer-mode or privileged runner.'
+        : false,
+  );
+}
