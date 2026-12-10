@@ -14,6 +14,7 @@ import 'snapshot_reader.dart';
 part 'manual_api_inventory.dart';
 part 'openapi_catalog_record.dart';
 part 'openapi_media_types.dart';
+part 'openapi_pagination.dart';
 part 'openapi_payload_comparison.dart';
 part 'openapi_payload_schemas.dart';
 part 'openapi_security.dart';
@@ -429,13 +430,23 @@ List<Map<String, Object?>> describeContractParameters(
   List<Map<String, Object?>> summaries, {
   bool swagger2 = false,
   bool includeSchemas = false,
+  bool includePagination = false,
 }) {
   final paths = document['paths'] as Map<String, dynamic>;
   final resolver = _FragmentResolver(document, swagger2: swagger2);
   final shapes = includeSchemas ? _SchemaShapeProjection(resolver) : null;
   return [
     for (final summary in summaries)
-      {...summary, ..._parameterSummary(summary, paths, resolver, shapes)},
+      {
+        ...summary,
+        ..._parameterSummary(
+          summary,
+          paths,
+          resolver,
+          shapes,
+          includePagination: includePagination,
+        ),
+      },
   ];
 }
 
@@ -727,8 +738,9 @@ Map<String, Object?> _parameterSummary(
   Map<String, Object?> summary,
   Map<String, dynamic> paths,
   _FragmentResolver resolver,
-  _SchemaShapeProjection? shapes,
-) {
+  _SchemaShapeProjection? shapes, {
+  required bool includePagination,
+}) {
   final (path, operation) = resolver.operationObjects(paths, summary);
   final inherited = resolver.parameters(path['parameters']);
   final declared = resolver.parameters(operation['parameters']);
@@ -790,6 +802,12 @@ Map<String, Object?> _parameterSummary(
       };
     }).toList(),
     'parameter_diagnostics': diagnostics,
+    if (includePagination && operation.containsKey(_openApiPaginationKey))
+      'pagination_evidence': _describePagination(
+        operation[_openApiPaginationKey],
+        effective,
+        incompleteParameters: diagnostics.isNotEmpty,
+      ),
     if (shapes != null)
       'parameter_schema_evidence': _parameterSchemas(
         effective,

@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-004aq, C16.1.** Observe explicit OpenAPI pagination declarations and validate their effective query parameter identities.
+1. **T-004ar, C16.1.** Compare explicit OpenAPI pagination declarations and effective query parameter bindings.
 2. **C10.1 and C10.2.** Continue the remaining typed feature fields and spec-driven CLI workflows after T-003ag native CI passed.
 3. **T-009e, C38.1, C38.4 and C38.5.** The first combined gate at 63312c8 verified explicit missing cases. Five Flutter patch rows, five Dart patch rows and the exact Dart 3.14.0 changelog now have reconciled line evidence. Flutter 3.50.0 exact note classification is verified. Conventional app Kotlin aliases are verified as source declarations. The T-009e76 expanded gate verified all 30 native policy rows and real Flutter 3.50.1 and 3.50.2 Pub locks. Broader guidance, project applicability and the full capability closure remain open.
 4. Follow the full matrix for the current checkpoint and native regressions. All four jobs passed for the corrected Flutter localization checkpoint at 7775517.

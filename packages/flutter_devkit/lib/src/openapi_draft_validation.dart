@@ -45,6 +45,7 @@ abstract final class OpenApiDraftValidation {
       document,
       summaries,
       includeSchemas: true,
+      includePagination: true,
     );
     final references = describeDraftReferences(document, summaries);
     final payloads = describeOpenApiPayloadDeclarations(document, summaries);
@@ -80,6 +81,7 @@ abstract final class OpenApiDraftValidation {
       partial |=
           diagnostics.isNotEmpty ||
           hasParameterGaps ||
+          (operation['pagination_evidence'] as Map?)?['status'] == 'partial' ||
           (operation['parameter_schema_evidence'] as Map)['status'] ==
               'partial' ||
           referenceEvidence['status'] == 'partial' ||

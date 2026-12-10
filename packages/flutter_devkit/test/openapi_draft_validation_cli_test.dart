@@ -49,6 +49,55 @@ void main() {
   }
 
   test(
+    'checks explicit pagination against effective query declarations',
+    () async {
+      final checked = await validate(r'''
+openapi: 3.1.0
+paths:
+  /items:
+    parameters:
+      - {name: cursor, in: query, schema: {type: string}}
+    get:
+      x-devkit-pagination: {mode: cursor, position_parameter: cursor, size_parameter: limit}
+      parameters:
+        - {name: limit, in: query, schema: {type: integer}}
+      responses: {'200': {}}
+    post:
+      x-devkit-pagination: {mode: page, position_parameter: page}
+      parameters:
+        - {name: page, in: header}
+      responses: {'200': {}}
+    put:
+      x-devkit-pagination: {mode: withheld_raw_mode, position_parameter: cursor}
+      responses: {'200': {}}
+    head:
+      responses: {'200': {}}
+''', 4);
+      final operations = {
+        for (final op in checked['data']['operations'] as List)
+          op['method']: op,
+      };
+      expect(operations['GET']['pagination_evidence'], {
+        'status': 'observed',
+        'mode': 'cursor',
+        'position_parameter': 'cursor',
+        'size_parameter': 'limit',
+        'runtime': 'unverified',
+        'diagnostics': [],
+      });
+      expect(
+        operations['POST']['pagination_evidence']['missing_query_parameters'],
+        ['page'],
+      );
+      expect(operations['PUT']['pagination_evidence']['diagnostics'], [
+        'invalid_pagination_declaration',
+      ]);
+      expect(operations['HEAD'], isNot(contains('pagination_evidence')));
+      expect(jsonEncode(checked), isNot(contains('withheld_raw_mode')));
+    },
+  );
+
+  test(
     'observes one parameter media schema and rejects ambiguous declarations',
     () async {
       final result = await validate(r'''

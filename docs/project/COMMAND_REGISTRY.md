@@ -62,6 +62,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C16.41 | `api validate FILE`, `api validate CONTRACT --stored` | Reports normalized media and types from single parameter content declarations with incomplete evidence for ambiguous forms. |
 | C16.42 | `api diff OLD NEW` | Compares effective parameter schema declarations by name and location, with coverage gaps explicit. |
 | C16.43 | `api diff OLD NEW` | Flags narrowed known parameter types and changed declared parameter media without asserting runtime compatibility. |
+| C16.44 | `api validate FILE`, `api validate CONTRACT --stored` | Checks operation-level `x-devkit-pagination` with `mode` (cursor, offset or page), `position_parameter` and optional `size_parameter`. Runtime behavior remains unverified. |
 | C22, C27, C32, C36, C37, C50 | `l10n audit`, `mcp serve`, `security secrets`, `changes`, `upgrade flutter`, `workflow validate`, `workflow run` | scoped package tests |
 | C02 | `profile validate [ID VERSION]` | `test/profiles_test.dart`, `test/cli_workflow_test.dart` |
 | C03, C04 | `skill inspect NAME`, `skill validate [NAME]`, `rule inspect ID` | `test/guidance_test.dart`, `test/cli_workflow_test.dart` |
