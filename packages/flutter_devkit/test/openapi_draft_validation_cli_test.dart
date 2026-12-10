@@ -196,6 +196,63 @@ void main() {
   );
 
   test(
+    'reports effective parameter schemas and preserves unresolved evidence',
+    () async {
+      final result = await validate(r'''
+openapi: 3.1.0
+paths:
+  /items:
+    parameters:
+      - {$ref: '#/components/parameters/Filter'}
+    get:
+      responses: {'200': {}}
+    post:
+      parameters:
+        - name: filter
+          in: query
+          schema: {type: integer}
+        - name: mode
+          in: query
+          schema: {$ref: '#/components/schemas/WithheldMissing'}
+      responses: {'200': {}}
+components:
+  parameters:
+    Filter:
+      name: filter
+      in: query
+      schema: {$ref: '#/components/schemas/Search'}
+  schemas:
+    Search:
+      type: [string, 'null']
+      enum: [withheld_example, null]
+''', 4);
+      final operations = {
+        for (final operation in result['data']['operations'] as List)
+          operation['method']: operation,
+      };
+      final get = operations['GET']['parameter_schema_evidence'];
+      final post = operations['POST']['parameter_schema_evidence'];
+      expect(get['status'], 'observed');
+      expect(get['entries'].single, {
+        'name': 'filter',
+        'in': 'query',
+        'status': 'observed',
+        'types': ['null', 'string'],
+        'nullable_by_type': true,
+        'diagnostics': [],
+        'enum_value_count': 2,
+      });
+      expect(post['status'], 'partial');
+      expect(post['entries'].first['types'], ['integer']);
+      expect(post['entries'].last['diagnostics'], [
+        'unresolved_schema_reference',
+      ]);
+      expect(jsonEncode(result), isNot(contains('withheld_example')));
+      expect(jsonEncode(result), isNot(contains('WithheldMissing')));
+    },
+  );
+
+  test(
     'checks explicit local OpenAPI parameter declarations without importing',
     () async {
       final result = await validate(r'''

@@ -38,18 +38,35 @@ final class _SchemaShapeProjection {
   final bool _isOpenApi31;
   final bool _unsupportedDialect;
   final _activeSchemas = Set<Map<String, dynamic>>.identity();
-  var _remainingMedia = 1024;
+  var _remainingRoots = 1024;
   var _remainingChildren = 1024;
 
   Map<String, Object?>? observe(String mediaType, Map media) {
-    if (_remainingMedia <= 0) return null;
-    _remainingMedia--;
-    return {
-      'media_type': mediaType,
-      ...(media.containsKey('schema')
-          ? _observeSchema(media['schema'], depth: 0)
-          : _schemaShape('not_declared')),
-    };
+    final shape = _observeRoot(media);
+    return shape == null ? null : {'media_type': mediaType, ...shape};
+  }
+
+  Map<String, Object?>? observeParameter(Map<String, dynamic> parameter) =>
+      _observeRoot(
+        parameter,
+        parameterContent: parameter.containsKey('content'),
+      );
+
+  Map<String, Object?>? _observeRoot(
+    Map owner, {
+    bool parameterContent = false,
+  }) {
+    if (_remainingRoots <= 0) return null;
+    _remainingRoots--;
+    if (parameterContent) {
+      return _schemaShape(
+        'partial',
+        diagnostic: 'parameter_content_schema_unobserved',
+      );
+    }
+    return owner.containsKey('schema')
+        ? _observeSchema(owner['schema'], depth: 0)
+        : _schemaShape('not_declared');
   }
 
   Map<String, Object?> _observeSchema(Object? raw, {required int depth}) {

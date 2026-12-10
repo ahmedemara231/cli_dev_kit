@@ -41,7 +41,11 @@ abstract final class OpenApiDraftValidation {
         'The OpenAPI draft has invalid paths or operations.',
       );
     }
-    final operations = describeContractParameters(document, summaries);
+    final operations = describeContractParameters(
+      document,
+      summaries,
+      includeSchemas: true,
+    );
     final references = describeDraftReferences(document, summaries);
     final payloads = describeOpenApiPayloadDeclarations(document, summaries);
     final security = describeOpenApiSecurity(document, summaries);
@@ -76,6 +80,8 @@ abstract final class OpenApiDraftValidation {
       partial |=
           diagnostics.isNotEmpty ||
           hasParameterGaps ||
+          (operation['parameter_schema_evidence'] as Map)['status'] ==
+              'partial' ||
           referenceEvidence['status'] == 'partial' ||
           media['status'] == 'partial' ||
           schemas['status'] == 'partial' ||

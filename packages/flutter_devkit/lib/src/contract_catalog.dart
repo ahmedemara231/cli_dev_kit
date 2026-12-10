@@ -428,12 +428,14 @@ List<Map<String, Object?>> describeContractParameters(
   Map<String, dynamic> document,
   List<Map<String, Object?>> summaries, {
   bool swagger2 = false,
+  bool includeSchemas = false,
 }) {
   final paths = document['paths'] as Map<String, dynamic>;
   final resolver = _FragmentResolver(document, swagger2: swagger2);
+  final shapes = includeSchemas ? _SchemaShapeProjection(resolver) : null;
   return [
     for (final summary in summaries)
-      {...summary, ..._parameterSummary(summary, paths, resolver)},
+      {...summary, ..._parameterSummary(summary, paths, resolver, shapes)},
   ];
 }
 
@@ -490,12 +492,19 @@ typedef _OperationKey = ({String method, String path});
 typedef _ParameterKey = ({String name, String location});
 
 final class _ParameterEntry {
-  const _ParameterEntry(this.raw, {this.key, this.required, this.diagnostic});
+  const _ParameterEntry(
+    this.raw, {
+    this.key,
+    this.required,
+    this.diagnostic,
+    this.resolved,
+  });
 
   final Object? raw;
   final _ParameterKey? key;
   final Object? required;
   final String? diagnostic;
+  final Map<String, dynamic>? resolved;
 }
 
 final class _StoredContract {
@@ -640,6 +649,7 @@ Map<String, Object?> _parameterSummary(
   Map<String, Object?> summary,
   Map<String, dynamic> paths,
   _FragmentResolver resolver,
+  _SchemaShapeProjection? shapes,
 ) {
   final (path, operation) = resolver.operationObjects(paths, summary);
   final inherited = resolver.parameters(path['parameters']);
@@ -702,6 +712,46 @@ Map<String, Object?> _parameterSummary(
       };
     }).toList(),
     'parameter_diagnostics': diagnostics,
+    if (shapes != null)
+      'parameter_schema_evidence': _parameterSchemas(
+        effective,
+        shapes,
+        incompleteParameters: diagnostics.isNotEmpty,
+      ),
+  };
+}
+
+Map<String, Object?> _parameterSchemas(
+  List<_ParameterEntry> effective,
+  _SchemaShapeProjection shapes, {
+  required bool incompleteParameters,
+}) {
+  final entries = <Map<String, Object?>>[];
+  var limitReached = false;
+  for (final parameter in effective) {
+    final schema = shapes.observeParameter(parameter.resolved!);
+    if (schema == null) {
+      limitReached = true;
+      break;
+    }
+    entries.add({
+      'name': parameter.key!.name,
+      'in': parameter.key!.location,
+      ...schema,
+    });
+  }
+  return {
+    'status':
+        incompleteParameters ||
+            limitReached ||
+            entries.any((entry) => entry['status'] == 'partial')
+        ? 'partial'
+        : 'observed',
+    'entries': entries,
+    'diagnostics': [
+      if (incompleteParameters) 'incomplete_parameter_inventory',
+      if (limitReached) 'schema_observation_limit',
+    ],
   };
 }
 
@@ -849,6 +899,7 @@ final class _FragmentResolver {
             parameter,
             key: (name: name, location: location),
             required: value.containsKey('required') ? value['required'] : false,
+            resolved: value,
           );
         }
         break;
