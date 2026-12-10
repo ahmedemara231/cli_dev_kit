@@ -49,6 +49,64 @@ void main() {
   }
 
   test(
+    'observes explicitly selected cursor continuation response fields',
+    () async {
+      final checked = await validate(r'''
+openapi: 3.1.0
+paths:
+  /items:
+    parameters:
+      - {name: cursor, in: query}
+    get:
+      x-devkit-pagination:
+        mode: cursor
+        position_parameter: cursor
+        continuation: {response_status: '200', media_type: Application/JSON, property: next}
+      responses:
+        '200': {$ref: '#/components/responses/Page'}
+    post:
+      x-devkit-pagination:
+        mode: cursor
+        position_parameter: cursor
+        continuation: {response_status: '200', media_type: application/json, property: missing}
+      responses:
+        '200': {$ref: '#/components/responses/Page'}
+components:
+  responses:
+    Page:
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [next]
+            properties:
+              next: {type: [string, 'null'], example: withheld_token_example}
+''', 4);
+      final operations = {
+        for (final op in checked['data']['operations'] as List)
+          op['method']: op,
+      };
+      final get = operations['GET']['pagination_evidence'];
+      expect(get['status'], 'observed');
+      expect(get['continuation']['media_type'], 'application/json');
+      expect(get['continuation_evidence'], {
+        'status': 'observed',
+        'types': ['null', 'string'],
+        'nullable_by_type': true,
+        'declared_required': true,
+      });
+      expect(get['runtime'], 'unverified');
+      final post = operations['POST']['pagination_evidence'];
+      expect(post['status'], 'partial');
+      expect(
+        post['continuation_evidence']['diagnostic'],
+        'missing_continuation_property',
+      );
+      expect(jsonEncode(checked), isNot(contains('withheld_token_example')));
+    },
+  );
+
+  test(
     'checks explicit pagination against effective query declarations',
     () async {
       final checked = await validate(r'''

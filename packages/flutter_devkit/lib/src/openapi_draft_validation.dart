@@ -77,6 +77,13 @@ abstract final class OpenApiDraftValidation {
       operation['reference_evidence'] = referenceEvidence;
       operation['media_type_evidence'] = media;
       operation['payload_schema_evidence'] = schemas;
+      if (operation['pagination_evidence']
+          case final Map<String, Object?> pagination) {
+        operation['pagination_evidence'] = observeOpenApiPaginationResponse(
+          pagination,
+          schemas,
+        );
+      }
       operation['security_evidence'] = securityEvidence;
       partial |=
           diagnostics.isNotEmpty ||

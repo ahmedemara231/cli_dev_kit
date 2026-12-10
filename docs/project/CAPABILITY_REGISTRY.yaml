@@ -1680,6 +1680,11 @@ capabilities:
       preserving added or removed declarations and incomplete binding evidence.
     specification_section: 28
     status: verified
+  - id: C16.46
+    requirement: Observe explicit OpenAPI cursor continuation response bindings by
+      selected status, media and property. Preserve bounded shape and unresolved evidence.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
@@ -1725,7 +1730,7 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004ar
+    source_revision: T-004as
     evidence:
     - T-004e/Nested DTOs
     - T-004f/Offline Swagger 2 operation inventory
@@ -1767,6 +1772,7 @@ capabilities:
     - T-004ap/Directional OpenAPI parameter schema findings
     - T-004aq/Explicit OpenAPI pagination evidence
     - T-004ar/OpenAPI pagination declaration comparison
+    - T-004as/OpenAPI cursor continuation response evidence
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
@@ -1782,7 +1788,7 @@ capabilities:
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Observe explicit OpenAPI pagination response bindings under T-004as.
+  next_action: Compare OpenAPI cursor continuation response evidence under T-004at.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:
