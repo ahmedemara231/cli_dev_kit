@@ -118,13 +118,27 @@ void main() {
       'required': true,
     });
     final diff = await run(['api', 'diff', 'optional', 'required'], 4);
+    final payload =
+        diff['data']['changed'].single['payload_declaration_changes'] as Map;
+    expect(payload['request_body_requiredness'], {
+      'before': {'status': 'defaulted', 'required': false},
+      'after': {'status': 'declared', 'required': true},
+    });
+    expect(payload['review_findings'], [
+      {'in': 'request', 'code': 'request_body_requirement_added'},
+    ]);
+    final reverse = await run(['api', 'diff', 'required', 'optional'], 4);
     expect(
-      diff['data']['changed']
-          .single['payload_declaration_changes']['request_body_requiredness'],
-      {
-        'before': {'status': 'defaulted', 'required': false},
-        'after': {'status': 'declared', 'required': true},
-      },
+      reverse['data']['changed'].single['payload_declaration_changes'],
+      isNot(contains('review_findings')),
+    );
+    File(p.join(root.path, path))
+        .writeAsStringSync(definition(null, missingReference: true));
+    await run(['api', 'import', path, '--name', 'unknown'], 0);
+    final uncertain = await run(['api', 'diff', 'unknown', 'required'], 4);
+    expect(
+      uncertain['data']['changed'].single['payload_declaration_changes'],
+      isNot(contains('review_findings')),
     );
   });
 

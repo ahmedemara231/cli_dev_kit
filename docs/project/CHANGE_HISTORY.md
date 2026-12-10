@@ -68,6 +68,7 @@
 - T-004ai preserves author-declared Swagger 2 API version evidence in versioned inventories.
 - T-004aj reports and compares OpenAPI request body requiredness with reusable declaration evidence.
 - T-004ak compares effective OpenAPI parameter declarations with explicit incomplete evidence.
+- T-004al flags new declared OpenAPI body and parameter requirements for compatibility review.
 - T-007b added optional AI capability report and preflight contracts, plus read-only CLI inventory output.
 - T-008e added target constraint checks and verified actual Flutter dependency and platform limitations in an isolated starter checkout.
 - T-008f surfaced reviewed Android Gradle and AGP version policy in read-only Flutter 3.50.1 plans.

@@ -1644,6 +1644,11 @@ capabilities:
       and location, including inherited requiredness and unresolved identity evidence.
     specification_section: 28
     status: verified
+  - id: C16.39
+    requirement: Identify directional compatibility findings from new known OpenAPI
+      request body and effective parameter requirements while retaining uncertainty.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
@@ -1688,7 +1693,7 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004ak
+    source_revision: T-004al
     evidence:
     - T-004e/Nested DTOs
     - T-004f/Offline Swagger 2 operation inventory
@@ -1723,6 +1728,7 @@ capabilities:
     - T-004ai/Swagger 2 API version evidence
     - T-004aj/OpenAPI request body requiredness
     - T-004ak/Effective OpenAPI parameter comparison
+    - T-004al/Directional OpenAPI input requirements
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
@@ -1738,7 +1744,7 @@ capabilities:
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Identify directional OpenAPI input requirement changes under T-004al.
+  next_action: Report bounded OpenAPI effective parameter schema evidence under T-004am.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:

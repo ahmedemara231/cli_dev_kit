@@ -1027,6 +1027,13 @@ void main() {
           'after_required': true,
         },
       ],
+      'review_findings': [
+        {
+          'code': 'request_parameter_requirement_added',
+          'name': 'limit',
+          'in': 'query',
+        },
+      ],
       'schema_compatibility': 'unverified',
     });
     expect(declarations['PUT'], {
@@ -1037,6 +1044,13 @@ void main() {
       'schema_compatibility': 'unverified',
     });
     expect(jsonEncode(diff), isNot(contains('withheld_external')));
+    final inverse = catalog.diff('after', 'before');
+    expect(
+      _operations(inverse, 'changed').singleWhere(
+        (operation) => operation['method'] == 'GET',
+      )['parameter_declaration_changes'],
+      isNot(contains('review_findings')),
+    );
   });
 
   test('keeps inherited parameters when overrides cannot be resolved', () {

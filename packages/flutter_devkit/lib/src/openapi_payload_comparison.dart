@@ -8,11 +8,10 @@ Map<String, Object?>? _compareOpenApiPayloads(
   final gaps = <Map<String, Object?>>[];
   final propertyChanges = <Map<String, Object?>>[];
   final propertyGaps = <Map<String, Object?>>[];
-  final priorBody = _openApiContentAt(
-    before,
-    null,
-  ).schemas['body_requiredness'];
-  final nextBody = _openApiContentAt(after, null).schemas['body_requiredness'];
+  final priorBody =
+      _openApiContentAt(before, null).schemas['body_requiredness'] as Map;
+  final nextBody =
+      _openApiContentAt(after, null).schemas['body_requiredness'] as Map;
   final bodyChanged = !sameProjectValue(priorBody, nextBody);
   final oldResponses = before.media['responses'] as Map<String, Object?>;
   final newResponses = after.media['responses'] as Map<String, Object?>;
@@ -98,6 +97,13 @@ Map<String, Object?>? _compareOpenApiPayloads(
     return null;
   }
   final reviewFindings = _openApiPayloadReview(changes, propertyChanges);
+  if (nextBody['required'] == true &&
+      (priorBody['required'] == false || priorBody['status'] == 'absent')) {
+    reviewFindings.add({
+      'in': 'request',
+      'code': 'request_body_requirement_added',
+    });
+  }
   return {
     'comparison_scope': 'declared_payload_root_types',
     'schema_compatibility': 'unverified',

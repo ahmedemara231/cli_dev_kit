@@ -619,9 +619,19 @@ Map<String, Object?>? _compareParameterDeclarations(
         },
   ];
   if (changes.isEmpty) return null;
+  final review = [
+    for (final change in changes)
+      if (change['after_required'] == true && change['before_required'] != true)
+        {
+          'code': 'request_parameter_requirement_added',
+          'name': change['name'],
+          'in': change['in'],
+        },
+  ];
   return {
     'status': 'observed',
     'changes': changes,
+    if (review.isNotEmpty) 'review_findings': review,
     'schema_compatibility': 'unverified',
   };
 }
