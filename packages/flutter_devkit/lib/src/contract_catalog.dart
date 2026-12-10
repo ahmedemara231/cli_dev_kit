@@ -213,6 +213,7 @@ final class ContractCatalog {
     final unresolved = <Map<String, Object?>>[];
     final payloadCandidates = <_OperationComparison>[];
     final securityCandidates = <_OperationComparison>[];
+    final parameterCandidates = <_OperationComparison>[];
     var unchanged = 0;
     for (final key in keys) {
       final old = previousOperations[key];
@@ -269,6 +270,9 @@ final class ContractCatalog {
               fields.contains('referenced_definitions')) {
             securityCandidates.add(candidate);
           }
+          if (fields.any(_parameterFields.contains)) {
+            parameterCandidates.add(candidate);
+          }
         }
       }
     }
@@ -305,6 +309,21 @@ final class ContractCatalog {
       );
       if (comparison != null) {
         candidate.result['security_declaration_changes'] = comparison;
+      }
+    }
+    final previousParameters = describeContractParameters(previous.document, [
+      for (final candidate in parameterCandidates) candidate.before,
+    ]);
+    final currentParameters = describeContractParameters(current.document, [
+      for (final candidate in parameterCandidates) candidate.after,
+    ]);
+    for (final (index, candidate) in parameterCandidates.indexed) {
+      final comparison = _compareParameterDeclarations(
+        previousParameters[index],
+        currentParameters[index],
+      );
+      if (comparison != null) {
+        candidate.result['parameter_declaration_changes'] = comparison;
       }
     }
 
@@ -533,6 +552,12 @@ const _securityFields = {
   'security_schemes',
 };
 
+const _parameterFields = {
+  'operation.parameters',
+  'path_item.parameters',
+  'referenced_definitions',
+};
+
 const _methods = {
   'get',
   'put',
@@ -547,6 +572,59 @@ const _methods = {
 final _unsafeParameterName = RegExp(
   r'[\x00-\x20\x7F-\x9F\u2028-\u202E\u2066-\u2069=]|://',
 );
+
+Map<String, Object?>? _compareParameterDeclarations(
+  Map<String, Object?> before,
+  Map<String, Object?> after,
+) {
+  final previous = before['parameters'] as List<Map<String, Object?>>;
+  final current = after['parameters'] as List<Map<String, Object?>>;
+  final beforeDiagnostics = (before['parameter_diagnostics'] as List).length;
+  final afterDiagnostics = (after['parameter_diagnostics'] as List).length;
+  const limit = 128;
+  if (previous.length > limit ||
+      current.length > limit ||
+      beforeDiagnostics != 0 ||
+      afterDiagnostics != 0) {
+    return {
+      'status': 'partial',
+      'before_diagnostic_count': beforeDiagnostics,
+      'after_diagnostic_count': afterDiagnostics,
+      'limit_reached': previous.length > limit || current.length > limit,
+      'schema_compatibility': 'unverified',
+    };
+  }
+  Map<_ParameterKey, bool> requiredByIdentity(
+    List<Map<String, Object?>> parameters,
+  ) => {
+    for (final parameter in parameters)
+      (name: parameter['name'] as String, location: parameter['in'] as String):
+          parameter['required'] as bool,
+  };
+  final old = requiredByIdentity(previous);
+  final next = requiredByIdentity(current);
+  final keys = {...old.keys, ...next.keys}.toList()
+    ..sort((a, b) {
+      final location = a.location.compareTo(b.location);
+      return location == 0 ? a.name.compareTo(b.name) : location;
+    });
+  final changes = [
+    for (final key in keys)
+      if (old[key] != next[key])
+        {
+          'name': key.name,
+          'in': key.location,
+          'before_required': old[key],
+          'after_required': next[key],
+        },
+  ];
+  if (changes.isEmpty) return null;
+  return {
+    'status': 'observed',
+    'changes': changes,
+    'schema_compatibility': 'unverified',
+  };
+}
 
 Map<String, Object?> _parameterSummary(
   Map<String, Object?> summary,

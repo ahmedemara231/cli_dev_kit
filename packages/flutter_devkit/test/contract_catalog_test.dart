@@ -974,6 +974,71 @@ void main() {
     }
   });
 
+  test('compares effective parameter declarations and withholds unresolved identities', () {
+    Map<String, Object?> parameter(
+      String name,
+      String location,
+      bool required,
+    ) => {'name': name, 'in': location, 'required': required};
+    Map<String, Object?> contract(bool updated) => _openApi({
+      '/items': {
+        'parameters': [parameter('limit', 'query', updated)],
+        'get': _operation(
+          extras: {
+            'parameters': [if (updated) parameter('device', 'header', false)],
+          },
+        ),
+        'post': _operation(
+          extras: {
+            'parameters': [parameter('limit', 'query', false)],
+          },
+        ),
+        'put': _operation(
+          extras: {
+            'parameters': [
+              if (updated)
+                {r'$ref': 'https://example.invalid/withheld_external'},
+            ],
+          },
+        ),
+      },
+    });
+    save('before', contract(false));
+    save('after', contract(true));
+    final diff = catalog.diff('before', 'after');
+    final declarations = {
+      for (final operation in _operations(diff, 'changed'))
+        operation['method']: operation['parameter_declaration_changes'],
+    };
+    expect(diff['unchanged'], 1);
+    expect(declarations['GET'], {
+      'status': 'observed',
+      'changes': [
+        {
+          'name': 'device',
+          'in': 'header',
+          'before_required': null,
+          'after_required': false,
+        },
+        {
+          'name': 'limit',
+          'in': 'query',
+          'before_required': false,
+          'after_required': true,
+        },
+      ],
+      'schema_compatibility': 'unverified',
+    });
+    expect(declarations['PUT'], {
+      'status': 'partial',
+      'before_diagnostic_count': 0,
+      'after_diagnostic_count': 1,
+      'limit_reached': false,
+      'schema_compatibility': 'unverified',
+    });
+    expect(jsonEncode(diff), isNot(contains('withheld_external')));
+  });
+
   test('keeps inherited parameters when overrides cannot be resolved', () {
     Map<String, Object?> spec(String type) => _openApi(
       {

@@ -56,6 +56,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C16.35 | `api import`, `api validate`, `api operations`, `api diff` | Reports OpenAPI `info.version` as an opaque author-declared label, independently of dialect and record version. |
 | C16.36 | `api inspect`, `api import`, `api validate --stored`, `api operations`, `api diff` | Swagger 2 inventories report exact bounded API version labels when captured. Legacy records retain their previous output. |
 | C16.37 | `api validate`, `api diff` | Reports OpenAPI request body requiredness, distinguishing optional defaults, absent bodies and unresolved or invalid declarations. |
+| C16.38 | `api diff OLD NEW` | Compares bounded effective OpenAPI parameter names, locations and requiredness and reports unresolved evidence. |
 | C22, C27, C32, C36, C37, C50 | `l10n audit`, `mcp serve`, `security secrets`, `changes`, `upgrade flutter`, `workflow validate`, `workflow run` | scoped package tests |
 | C02 | `profile validate [ID VERSION]` | `test/profiles_test.dart`, `test/cli_workflow_test.dart` |
 | C03, C04 | `skill inspect NAME`, `skill validate [NAME]`, `rule inspect ID` | `test/guidance_test.dart`, `test/cli_workflow_test.dart` |
