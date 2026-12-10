@@ -52,6 +52,47 @@ void main() {
 
   tearDown(() => root.deleteSync(recursive: true));
 
+  test('compares declared pagination and retains missing query bindings', () {
+    Map<String, Object?> operation(
+      String? mode,
+      String query, {
+      bool bind = true,
+    }) => _operation(
+      extras: {
+        'parameters': [
+          if (bind) {'name': query, 'in': 'query'},
+        ],
+        if (mode != null)
+          'x-devkit-pagination': {'mode': mode, 'position_parameter': query},
+      },
+    );
+    Map<String, Object?> contract(bool updated) => _openApi({
+      '/mode': {
+        'get': operation(
+          updated ? 'offset' : 'cursor',
+          updated ? 'offset' : 'cursor',
+        ),
+      },
+      '/added': {'get': operation(updated ? 'page' : null, 'page')},
+      '/removed': {'get': operation(updated ? null : 'page', 'page')},
+      '/missing': {'get': operation('cursor', 'cursor', bind: !updated)},
+    });
+    save('before', contract(false));
+    save('after', contract(true));
+    final diff = catalog.diff('before', 'after');
+    final rows = {
+      for (final operation in _operations(diff, 'changed'))
+        operation['path']: operation['pagination_declaration_changes'] as Map,
+    };
+    expect(rows['/mode']!['changed_fields'], ['mode', 'position_parameter']);
+    expect(rows['/mode']!['runtime'], 'unverified');
+    expect(rows['/added']!['before'], {'status': 'not_declared'});
+    expect(rows['/removed']!['after'], {'status': 'not_declared'});
+    expect(rows['/missing']!['status'], 'partial');
+    expect(rows['/missing']!['after']['missing_query_parameters'], ['cursor']);
+    expect(rows['/missing'], isNot(contains('changed_fields')));
+  });
+
   test('compares effective OpenAPI parameter schemas and content media', () {
     Map<String, Object?> input(bool updated) => _openApi({
       '/items': {

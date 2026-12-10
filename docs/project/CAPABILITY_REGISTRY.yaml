@@ -1675,6 +1675,11 @@ capabilities:
       bindings and unverified runtime behavior.
     specification_section: 28
     status: verified
+  - id: C16.45
+    requirement: Compare declared OpenAPI pagination modes and query bindings,
+      preserving added or removed declarations and incomplete binding evidence.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
@@ -1720,7 +1725,7 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004aq
+    source_revision: T-004ar
     evidence:
     - T-004e/Nested DTOs
     - T-004f/Offline Swagger 2 operation inventory
@@ -1761,6 +1766,7 @@ capabilities:
     - T-004ao/Effective OpenAPI parameter schema comparison
     - T-004ap/Directional OpenAPI parameter schema findings
     - T-004aq/Explicit OpenAPI pagination evidence
+    - T-004ar/OpenAPI pagination declaration comparison
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
@@ -1776,7 +1782,7 @@ capabilities:
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Compare explicit OpenAPI pagination declarations under T-004ar.
+  next_action: Observe explicit OpenAPI pagination response bindings under T-004as.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:

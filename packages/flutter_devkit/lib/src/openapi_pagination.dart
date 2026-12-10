@@ -2,6 +2,25 @@ part of 'contract_catalog.dart';
 
 const _openApiPaginationKey = 'x-devkit-pagination';
 
+Map<String, Object?>? _comparePagination(Map? before, Map? after) {
+  if (sameProjectValue(before, after)) return null;
+  final previous = before ?? const {'status': 'not_declared'};
+  final current = after ?? const {'status': 'not_declared'};
+  final partial =
+      previous['status'] == 'partial' || current['status'] == 'partial';
+  return {
+    'status': partial ? 'partial' : 'observed',
+    'before': previous,
+    'after': current,
+    if (!partial)
+      'changed_fields': [
+        for (final field in ['mode', 'position_parameter', 'size_parameter'])
+          if (previous[field] != current[field]) field,
+      ],
+    'runtime': 'unverified',
+  };
+}
+
 Map<String, Object?> _describePagination(
   Object? input,
   List<_ParameterEntry> effective, {

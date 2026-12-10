@@ -312,12 +312,18 @@ final class ContractCatalog {
         candidate.result['security_declaration_changes'] = comparison;
       }
     }
-    final previousParameters = describeContractParameters(previous.document, [
-      for (final candidate in parameterCandidates) candidate.before,
-    ], includeSchemas: true);
-    final currentParameters = describeContractParameters(current.document, [
-      for (final candidate in parameterCandidates) candidate.after,
-    ], includeSchemas: true);
+    final previousParameters = describeContractParameters(
+      previous.document,
+      [for (final candidate in parameterCandidates) candidate.before],
+      includeSchemas: true,
+      includePagination: true,
+    );
+    final currentParameters = describeContractParameters(
+      current.document,
+      [for (final candidate in parameterCandidates) candidate.after],
+      includeSchemas: true,
+      includePagination: true,
+    );
     for (final (index, candidate) in parameterCandidates.indexed) {
       final comparison = _compareParameterDeclarations(
         previousParameters[index],
@@ -325,6 +331,13 @@ final class ContractCatalog {
       );
       if (comparison != null) {
         candidate.result['parameter_declaration_changes'] = comparison;
+      }
+      final pagination = _comparePagination(
+        previousParameters[index]['pagination_evidence'] as Map?,
+        currentParameters[index]['pagination_evidence'] as Map?,
+      );
+      if (pagination != null) {
+        candidate.result['pagination_declaration_changes'] = pagination;
       }
     }
 
@@ -576,6 +589,7 @@ const _parameterFields = {
   'operation.parameters',
   'path_item.parameters',
   'referenced_definitions',
+  'operation.$_openApiPaginationKey',
 };
 
 const _methods = {
