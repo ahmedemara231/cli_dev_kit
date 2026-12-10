@@ -79,6 +79,7 @@
 - T-004at compares known cursor continuation response properties and preserves unresolved bindings.
 - T-004au generates deterministic bounded nested synthetic objects and arrays from supported standalone schemas.
 - T-004av generates explicit nullable synthetic fixtures for supported declared fields.
+- T-004aw generates explicit synthetic error fixtures and records exact standalone schema provenance.
 - T-007b added optional AI capability report and preflight contracts, plus read-only CLI inventory output.
 - T-008e added target constraint checks and verified actual Flutter dependency and platform limitations in an isolated starter checkout.
 - T-008f surfaced reviewed Android Gradle and AGP version policy in read-only Flutter 3.50.1 plans.

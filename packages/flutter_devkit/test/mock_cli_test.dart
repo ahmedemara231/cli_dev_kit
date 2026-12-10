@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_devkit/src/cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
@@ -72,6 +73,44 @@ items:
     await run(['generate', 'schema.yaml', '--scenario', 'unknown'], 2);
     expect(root.listSync(), isEmpty);
   });
+
+  test(
+    'generates an explicit error fixture with exact schema provenance',
+    () async {
+      final file = File(p.join(root.path, 'error.yaml'))
+        ..writeAsStringSync('''
+type: object
+required: [detail, code]
+properties:
+  detail: {type: string, example: withheld_error_detail}
+  code: {type: integer, minimum: 12, maximum: 12}
+''');
+      final before = file.readAsBytesSync();
+      const command = [
+        'generate',
+        'error.yaml',
+        '--seed',
+        '17',
+        '--scenario',
+        'error',
+      ];
+      final result = await run(command, 0);
+      final data = result['data'];
+      expect(data['scenario'], 'error');
+      expect(data['synthetic'], isTrue);
+      expect(data['fixture']['code'], 12);
+      expect(data['source'], {
+        'format': 'standalone_schema',
+        'path': 'error.yaml',
+        'sha256': sha256.convert(before).toString(),
+      });
+      expect((await run(command, 0))['data'], data);
+      expect(jsonEncode(result), isNot(contains('withheld_error_detail')));
+      expect(file.readAsBytesSync(), before);
+      file.writeAsStringSync('type: array\nitems: {type: object}\n');
+      await run(command, 2);
+    },
+  );
 
   test(
     'emits null only for required fields with a nullable declaration',

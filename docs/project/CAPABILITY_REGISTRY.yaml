@@ -2064,6 +2064,11 @@ capabilities:
       required fields with known nullable annotations in nested fixture schemas.
     specification_section: 38
     status: verified
+  - id: C21.7
+    requirement: Generate an explicit synthetic error fixture from a selected supported
+      standalone object schema and bind fixture evidence to exact schema source bytes.
+    specification_section: 38
+    status: verified
   acceptance_criteria:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
   implementation_paths:
@@ -2080,14 +2085,15 @@ capabilities:
     - T-004c/Synthetic-fixtures
     - T-004au/Bounded nested synthetic fixtures
     - T-004av/Declared nullable synthetic values
-    source_revision: T-004av
+    - T-004aw/Explicit error fixture and schema provenance
+    source_revision: T-004aw
   limitations:
   - Inputs are caller-selected standalone schemas. Richer constraints, enum handling, non-success scenarios and
     interactive previews remain open.
   blockers: []
   remaining_tasks:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
-  next_action: Generate explicit synthetic error fixtures with exact schema provenance under T-004aw.
+  next_action: Generate a synthetic fixture from an explicitly selected stored OpenAPI error response under T-004ax.
 - id: C22
   name: Localization
   specification_refs:

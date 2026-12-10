@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart';
@@ -7,6 +6,7 @@ import 'package:yaml/yaml.dart';
 
 import 'project.dart';
 import 'security.dart';
+import 'snapshot_reader.dart';
 
 /// Generates synthetic JSON from a caller-selected project schema file.
 ///
@@ -25,24 +25,53 @@ final class MockDataGenerator {
     String schemaPath, {
     required String scenario,
     required int seed,
+  }) => capture(schemaPath, scenario: scenario, seed: seed).fixture;
+
+  /// Captures the exact schema bytes used for the synthetic fixture.
+  ({Object fixture, String sha256}) capture(
+    String schemaPath, {
+    required String scenario,
+    required int seed,
   }) {
-    if (!const {'success', 'empty', 'nullables'}.contains(scenario)) {
-      throw const FormatException('Expected success, empty or nullables.');
+    if (!const {'success', 'empty', 'nullables', 'error'}.contains(scenario)) {
+      throw const FormatException(
+        'Expected success, empty, nullables or error.',
+      );
     }
-    final file = File(_project.resolve(schemaPath));
+    if (containsRecognizedCredential(schemaPath)) {
+      throw const FormatException('Expected a safe fixture schema path.');
+    }
+    final captured = readSnapshotRecord(
+      _project,
+      schemaPath,
+      (bytes) => {'bytes': bytes},
+      const FormatException('Expected a bounded project-local fixture schema.'),
+    );
     final Map<String, dynamic> schema;
     try {
-      schema = readYamlObject(file);
+      schema = decodeProjectYamlObject(
+        captured.record['bytes'] as List<int>,
+        'Fixture schema',
+        boundExpandedText: true,
+      );
     } on YamlException {
       throw const FormatException(
         'Fixture schema contains invalid YAML or JSON.',
       );
     }
 
+    if (scenario == 'error' && schema['type'] != 'object') {
+      throw const FormatException(
+        'An error fixture requires an object schema.',
+      );
+    }
     final fixture = _generateFixture(schema, scenario, seed);
-    return scenario == 'nullables'
-        ? _applyNullableDeclarations(fixture, schema)!
-        : fixture;
+    return (
+      fixture: scenario == 'nullables'
+          ? _applyNullableDeclarations(fixture, schema)!
+          : fixture,
+      sha256: captured.sha256,
+    );
   }
 
   static Object _generateFixture(

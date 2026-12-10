@@ -159,6 +159,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C16.47 | §28 | OpenAPI comparison verifies changed continuation response declarations and missing bound properties without inferring runtime behavior. |
 | C21.5 | §38 | Mock generation verifies bounded nested required fields, deterministic row variation, safe refusals and unchanged flat output. |
 | C21.6 | §38 | Synthetic nullable fixtures verify required fields, nested repetition, stable nonnullable values and unsupported-schema refusal. |
+| C21.7 | §38 | Standalone synthetic error fixtures verify exact source provenance, known constraints, deterministic output and safe invalid input handling. |
 | C23.5 | §42 | `ai_capabilities.dart` and `ai_capabilities_test.dart` verify strict versioned reports and execution-kind boundaries. |
 | E22.3 | §50 | `ai_capabilities.dart`, `cli.dart`, and the T-007b report and foundation tests verify readiness, offline policy and read-only inventory output. |
 | C37.3 | §67 | `maintenance.dart` and `maintenance_test.dart` verify target ranges and provenance. The T-008e report records the actual Flutter target from a detached checkout. |

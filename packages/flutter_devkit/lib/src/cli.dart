@@ -211,7 +211,7 @@ Commands
   l10n unused --path FILE [--path FILE ...]  Find unused candidates in selected Dart files
   api generate KIND NAME --contract CONTRACT --operation ID
                                             Generate a Flutter list or form
-  mock generate FILE [--seed N] [--scenario success|empty|nullables]
+  mock generate FILE [--seed N] [--scenario success|empty|nullables|error]
                                             Generate a local synthetic JSON fixture
 
 Options
@@ -4315,7 +4315,7 @@ final class DevKitCli {
 
   _Result _mock(Project project, List<String> command) {
     const syntax =
-        'mock generate FILE [--seed N] [--scenario success|empty|nullables]';
+        'mock generate FILE [--seed N] [--scenario success|empty|nullables|error]';
     if (command.elementAtOrNull(1) != 'generate') {
       throw const FormatException('Usage: devkit $syntax');
     }
@@ -4324,7 +4324,7 @@ final class DevKitCli {
               ..addOption('seed', defaultsTo: '0')
               ..addOption(
                 'scenario',
-                allowed: ['success', 'empty', 'nullables'],
+                allowed: ['success', 'empty', 'nullables', 'error'],
                 defaultsTo: 'success',
               ))
             .parse(command.skip(2).toList());
@@ -4334,13 +4334,19 @@ final class DevKitCli {
       throw const FormatException('--seed must be a decimal integer.');
     }
     final scenario = local.option('scenario')!;
-    final fixture = MockDataGenerator(project)
-        .generate(local.rest.single, scenario: scenario, seed: seed);
+    final path = local.rest.single;
+    final captured = MockDataGenerator(project)
+        .capture(path, scenario: scenario, seed: seed);
     return _Result.ok({
       'synthetic': true,
       'scenario': scenario,
       'seed': seed,
-      'fixture': fixture,
+      'fixture': captured.fixture,
+      'source': {
+        'format': 'standalone_schema',
+        'path': path,
+        'sha256': captured.sha256,
+      },
     });
   }
 
