@@ -5,13 +5,16 @@ final _openApiMetadataControl = RegExp(
 );
 
 /// Reports the author's API version label as opaque metadata.
-Map<String, Object?> describeOpenApiVersion(Map<String, dynamic> document) {
+Map<String, Object?> describeDeclaredApiVersion(Map document) {
   final info = document['info'];
   if (!document.containsKey('info') ||
       (info is Map && !info.containsKey('version'))) {
     return {'status': 'not_declared'};
   }
-  final value = info is Map ? info['version'] : null;
+  return _apiVersionLabel(info is Map ? info['version'] : null);
+}
+
+Map<String, Object?> _apiVersionLabel(Object? value) {
   if (value is! String ||
       value.length > 128 ||
       value.trim().isEmpty ||
@@ -21,6 +24,17 @@ Map<String, Object?> describeOpenApiVersion(Map<String, dynamic> document) {
   }
   return {'status': 'declared', 'value': value};
 }
+
+Map<String, Object?> _compareApiVersions(
+  Map<String, Object?> before,
+  Map<String, Object?> after,
+) => {
+  'before': before,
+  'after': after,
+  'changed': before['status'] == 'declared' && after['status'] == 'declared'
+      ? before['value'] != after['value']
+      : null,
+};
 
 /// Binds a normalized OpenAPI document to the exact input capture.
 abstract final class OpenApiCatalogRecord {

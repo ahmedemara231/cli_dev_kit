@@ -61,6 +61,7 @@ paths:
       final report = await inspect(source, 0);
       final data = report['data'] as Map;
       expect(data['status'], 'observed');
+      expect(data['api_version'], {'status': 'declared', 'value': '1'});
       expect(data['source'], {
         'format': 'swagger',
         'version': '2.0',
@@ -241,6 +242,7 @@ paths:
       expect(replayed, {
         'contract': 'inventory',
         'source': inspected['source'],
+        'api_version': inspected['api_version'],
         'operations': inspected['operations'],
       });
     },
@@ -529,12 +531,14 @@ paths:
     final current = jsonDecode(
       File(p.join(directory, 'new_record.json')).readAsStringSync(),
     ) as Map;
-    expect(current['schema_version'], 3);
+    expect(current['schema_version'], 4);
     current['schema_version'] = 1;
+    current.remove('api_version');
     (current['document'] as Map).remove('produces');
     File(p.join(directory, 'legacy.json'))
         .writeAsStringSync(jsonEncode(current));
     final old = (await run(['api', 'operations', 'legacy'], 0))['data'] as Map;
+    expect(old, isNot(contains('api_version')));
     expect(
       (old['operations'] as List).single,
       isNot(contains('media_type_evidence')),
@@ -542,9 +546,54 @@ paths:
     final compared =
         (await run(['api', 'diff', 'legacy', 'new_record'], 4))['data'] as Map;
     expect(compared['media_type_comparison'], 'unavailable');
+    expect(compared['api_version_comparison'], {
+      'before': {'status': 'unavailable'},
+      'after': {'status': 'not_declared'},
+      'changed': null,
+    });
     expect(compared['changed'], isEmpty);
     expect(compared['unchanged'], 1);
   });
+
+  test(
+    'compares captured Swagger API version labels after removing the source',
+    () async {
+      await run(['init'], 0);
+      for (final (name, version) in [
+        ('before', 'Winter 2026'),
+        ('after', 'Winter 2026+2'),
+      ]) {
+        final file = write(
+          jsonEncode({
+            'swagger': '2.0',
+            'info': {'version': version, 'title': 'Fixture'},
+            'paths': {},
+          }),
+        );
+        await run(['api', 'import', source, '--name', name], 0);
+        file.deleteSync();
+        final data = (await run([
+          'api',
+          'validate',
+          name,
+          '--stored',
+        ], 0))['data'];
+        expect(data['api_version'], {'status': 'declared', 'value': version});
+        expect(data['source']['version'], '2.0');
+      }
+      final diff = (await run(['api', 'diff', 'before', 'after'], 4))['data'];
+      expect(diff['api_version_comparison']['changed'], true);
+      expect(diff['potential_breaking'], false);
+      final record = File(
+        p.join(root.path, '.devkit', 'contracts', 'after.json'),
+      );
+      final data = jsonDecode(record.readAsStringSync()) as Map;
+      data['api_version']['value'] = 'withheld_bad\nlabel';
+      record.writeAsStringSync(jsonEncode(data));
+      final rejected = await run(['api', 'operations', 'after'], 2);
+      expect(jsonEncode(rejected), isNot(contains('withheld_bad')));
+    },
+  );
 
   test(
     'replays bounded Swagger security overrides with minimized definitions',

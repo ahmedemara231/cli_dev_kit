@@ -85,7 +85,7 @@ abstract final class OpenApiDraftValidation {
       'status': partial ? 'partial' : 'checked',
       'validation_scope': 'operation_declarations',
       'schema_validation': 'unverified',
-      'api_version': describeOpenApiVersion(document),
+      'api_version': describeDeclaredApiVersion(document),
       'source': {
         'format': 'openapi',
         'version': document['openapi'],

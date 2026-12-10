@@ -30,16 +30,16 @@ abstract final class SwaggerOperationInventory {
       _SwaggerMediaSource.draft,
       includeSecurity: true,
     );
+    final apiVersion = describeDeclaredApiVersion(input as Map);
     return (
-      report: _report(
-        document,
-        source,
-        includeMedia: true,
-        includeSecurity: true,
-      ),
+      report: {
+        ..._report(document, source, includeMedia: true, includeSecurity: true),
+        'api_version': apiVersion,
+      },
       record: {
         'devkit_kind': storageKind,
-        'schema_version': 3,
+        'schema_version': 4,
+        'api_version': apiVersion,
         'source': source,
         'document': document,
       },
@@ -51,7 +51,7 @@ abstract final class SwaggerOperationInventory {
     final source = record['source'];
     if (version is! int ||
         version < 1 ||
-        version > 3 ||
+        version > 4 ||
         source is! Map ||
         source['format'] != 'swagger' ||
         source['version'] != '2.0') {
@@ -60,7 +60,7 @@ abstract final class SwaggerOperationInventory {
       );
     }
     final provenance = _source(source['path'], source['sha256']);
-    return _report(
+    final report = _report(
       _normalize(
         record['document'],
         version == 1 ? _SwaggerMediaSource.legacy : _SwaggerMediaSource.stored,
@@ -70,6 +70,22 @@ abstract final class SwaggerOperationInventory {
       includeMedia: version >= 2,
       includeSecurity: version >= 3,
     );
+    if (version >= 4) {
+      final evidence = record['api_version'];
+      final expected = switch (evidence) {
+        {'status': 'declared', 'value': final value} => _apiVersionLabel(value),
+        {'status': 'not_declared'} => const {'status': 'not_declared'},
+        {'status': 'partial'} => _apiVersionLabel(null),
+        _ => null,
+      };
+      if (expected == null || !sameProjectValue(expected, evidence)) {
+        throw const FormatException(
+          'Invalid stored Swagger API version evidence.',
+        );
+      }
+      report['api_version'] = expected;
+    }
+    return report;
   }
 
   static Map<String, Object?> _source(Object? path, Object? digest) {
@@ -677,6 +693,13 @@ Map<String, Object?> _compareSwaggerInventories(
     'before_source': previous['source'],
     'after_source': current['source'],
     'comparison_scope': 'swagger_operation_inventory',
+    if (beforeVersion >= 4 || afterVersion >= 4)
+      'api_version_comparison': _compareApiVersions(
+        previous['api_version'] as Map<String, Object?>? ??
+            const {'status': 'unavailable'},
+        current['api_version'] as Map<String, Object?>? ??
+            const {'status': 'unavailable'},
+      ),
     if (!sameMediaCoverage) 'media_type_comparison': 'unavailable',
     if (!sameSecurityCoverage) 'security_comparison': 'unavailable',
     'schema_compatibility': 'unverified',
