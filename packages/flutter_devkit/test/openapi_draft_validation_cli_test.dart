@@ -49,6 +49,59 @@ void main() {
   }
 
   test(
+    'reports author-declared versions independently of the dialect',
+    () async {
+      final absent = await validate('openapi: 3.1.0\npaths: {}\n', 0);
+      expect(absent['data']['api_version'], {'status': 'not_declared'});
+      final invalid = await validate(
+        jsonEncode({
+          'openapi': '3.1.0',
+          'info': {'version': 'withheld_invalid\nlabel'},
+          'paths': {},
+        }),
+        0,
+      );
+      expect(invalid['data']['api_version']['status'], 'partial');
+      expect(jsonEncode(invalid), isNot(contains('withheld_invalid')));
+
+      await run(['init'], 0);
+      for (final (id, label) in [
+        ('old', '2026 Winter'),
+        ('new', '2026 Winter+2'),
+      ]) {
+        File(p.join(root.path, path)).writeAsStringSync(
+          jsonEncode({
+            'openapi': '3.1.0',
+            'info': {'title': 'Example', 'version': label},
+            'paths': {},
+          }),
+        );
+        final imported = await run(['api', 'import', path, '--name', id], 0);
+        expect(imported['data']['api_version'], {
+          'status': 'declared',
+          'value': label,
+        });
+        expect(imported['data']['source']['version'], '3.1.0');
+        File(p.join(root.path, path)).deleteSync();
+        final stored = await run(['api', 'validate', id, '--stored'], 0);
+        expect(stored['data']['api_version'], imported['data']['api_version']);
+        final operations = await run(['api', 'operations', id], 0);
+        expect(
+          operations['data']['api_version'],
+          imported['data']['api_version'],
+        );
+      }
+      final diff = await run(['api', 'diff', 'old', 'new'], 0);
+      expect(diff['data']['api_version_comparison'], {
+        'before': {'status': 'declared', 'value': '2026 Winter'},
+        'after': {'status': 'declared', 'value': '2026 Winter+2'},
+        'changed': true,
+      });
+      expect(diff['data']['potential_breaking'], isFalse);
+    },
+  );
+
+  test(
     'checks explicit local OpenAPI parameter declarations without importing',
     () async {
       final result = await validate(r'''

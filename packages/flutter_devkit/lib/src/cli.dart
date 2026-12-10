@@ -4108,6 +4108,7 @@ final class DevKitCli {
           ...changes.data,
           'contract': name,
           'source': captured.source,
+          'api_version': describeOpenApiVersion(document),
           'operations': operations,
         });
       case 'operations':

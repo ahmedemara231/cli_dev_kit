@@ -1,13 +1,32 @@
 part of 'contract_catalog.dart';
 
+final _openApiMetadataControl = RegExp(
+  r'[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]',
+);
+
+/// Reports the author's API version label as opaque metadata.
+Map<String, Object?> describeOpenApiVersion(Map<String, dynamic> document) {
+  final info = document['info'];
+  if (!document.containsKey('info') ||
+      (info is Map && !info.containsKey('version'))) {
+    return {'status': 'not_declared'};
+  }
+  final value = info is Map ? info['version'] : null;
+  if (value is! String ||
+      value.length > 128 ||
+      value.trim().isEmpty ||
+      _openApiMetadataControl.hasMatch(value) ||
+      containsRecognizedCredential(value)) {
+    return {'status': 'partial', 'diagnostic': 'invalid_api_version_label'};
+  }
+  return {'status': 'declared', 'value': value};
+}
+
 /// Binds a normalized OpenAPI document to the exact input capture.
 abstract final class OpenApiCatalogRecord {
   static const storageKind = 'openapi_contract';
   static const _invalid = FormatException('Invalid stored OpenAPI provenance.');
   static final _digest = RegExp(r'^[a-f0-9]{64}(?![\s\S])');
-  static final _control = RegExp(
-    r'[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]',
-  );
 
   static ({Map<String, Object?> record, Map<String, Object?> source}) capture(
     Map<String, dynamic> document,
@@ -55,7 +74,7 @@ abstract final class OpenApiCatalogRecord {
   ) {
     if (path is! String ||
         path.length > 2048 ||
-        _control.hasMatch(path) ||
+        _openApiMetadataControl.hasMatch(path) ||
         containsRecognizedCredential(path) ||
         digest is! String ||
         !_digest.hasMatch(digest) ||

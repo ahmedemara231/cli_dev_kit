@@ -1624,6 +1624,11 @@ capabilities:
       operations, comparison and generation while preserving legacy bare record behavior.
     specification_section: 28
     status: verified
+  - id: C16.35
+    requirement: Report the author-declared OpenAPI API version separately from
+      dialect and stored record version, preserving absent and partial evidence.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
@@ -1668,7 +1673,7 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004ag
+    source_revision: T-004ah
     evidence:
     - T-004e/Nested DTOs
     - T-004f/Offline Swagger 2 operation inventory
@@ -1699,6 +1704,7 @@ capabilities:
     - T-004ae/Directional OpenAPI payload review findings
     - T-004af/OpenAPI security declaration comparison
     - T-004ag/Exact OpenAPI import provenance and legacy replay
+    - T-004ah/Author-declared OpenAPI API versions
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
@@ -1714,7 +1720,7 @@ capabilities:
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Report the declared OpenAPI API version independently of its dialect under T-004ah.
+  next_action: Preserve author-declared Swagger API version evidence under T-004ai.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:

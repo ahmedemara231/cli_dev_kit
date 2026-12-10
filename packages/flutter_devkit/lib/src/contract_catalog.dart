@@ -118,7 +118,10 @@ final class ContractCatalog {
         contract.document,
         contract.operations,
       ),
-      metadata: {if (contract.source != null) 'source': contract.source},
+      metadata: {
+        if (contract.source != null) 'source': contract.source,
+        'api_version': describeOpenApiVersion(contract.document),
+      },
     );
   }
 
@@ -311,11 +314,22 @@ final class ContractCatalog {
         metadata.contains('openapi') ||
         removed.isNotEmpty ||
         changed.any((operation) => operation['potential_breaking'] == true);
+    final beforeVersion = describeOpenApiVersion(previous.document);
+    final afterVersion = describeOpenApiVersion(current.document);
     return {
       'before': before,
       'after': after,
       if (previous.source != null) 'before_source': previous.source,
       if (current.source != null) 'after_source': current.source,
+      'api_version_comparison': {
+        'before': beforeVersion,
+        'after': afterVersion,
+        'changed':
+            beforeVersion['status'] == 'declared' &&
+                afterVersion['status'] == 'declared'
+            ? beforeVersion['value'] != afterVersion['value']
+            : null,
+      },
       'added': added,
       'removed': removed,
       'changed': changed,
