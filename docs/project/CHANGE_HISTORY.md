@@ -70,6 +70,7 @@
 - T-004ak compares effective OpenAPI parameter declarations with explicit incomplete evidence.
 - T-004al flags new declared OpenAPI body and parameter requirements for compatibility review.
 - T-004am observes bounded OpenAPI effective parameter schemas with local resolution and explicit uncertainty.
+- T-004an reports normalized media and schemas for single OpenAPI parameter content declarations.
 - T-007b added optional AI capability report and preflight contracts, plus read-only CLI inventory output.
 - T-008e added target constraint checks and verified actual Flutter dependency and platform limitations in an isolated starter checkout.
 - T-008f surfaced reviewed Android Gradle and AGP version policy in read-only Flutter 3.50.1 plans.

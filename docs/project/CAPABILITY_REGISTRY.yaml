@@ -1654,6 +1654,11 @@ capabilities:
       including inherited and overridden local references, types and nullability.
     specification_section: 28
     status: verified
+  - id: C16.41
+    requirement: Report bounded OpenAPI effective parameter schemas from single
+      content declarations with normalized media and explicit malformed evidence.
+    specification_section: 28
+    status: verified
   acceptance_criteria:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
@@ -1698,7 +1703,7 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004am
+    source_revision: T-004an
     evidence:
     - T-004e/Nested DTOs
     - T-004f/Offline Swagger 2 operation inventory
@@ -1735,6 +1740,7 @@ capabilities:
     - T-004ak/Effective OpenAPI parameter comparison
     - T-004al/Directional OpenAPI input requirements
     - T-004am/Effective OpenAPI parameter schema evidence
+    - T-004an/OpenAPI parameter content schema evidence
   limitations:
   - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
   - Diff resolves local parameter identity conservatively. Full parameter inventory, alternate formats
@@ -1750,7 +1756,7 @@ capabilities:
   remaining_tasks:
   - Normalize authoritative API contracts and reviewed examples, resolve safe refs, diff compatibility
     and generate supported models.
-  next_action: Report bounded schemas for OpenAPI parameter content under T-004an.
+  next_action: Compare effective OpenAPI parameter schema declarations under T-004ao.
 - id: C17
   name: Impact Analysis and Dependency Graph
   specification_refs:

@@ -59,11 +59,31 @@ final class _SchemaShapeProjection {
     if (_remainingRoots <= 0) return null;
     _remainingRoots--;
     if (parameterContent) {
-      return _schemaShape(
-        'partial',
-        diagnostic: 'parameter_content_schema_unobserved',
-      );
+      return _parameterContentShape(owner);
     }
+    return _ownerShape(owner);
+  }
+
+  Map<String, Object?> _parameterContentShape(Map parameter) {
+    final content = parameter['content'];
+    const diagnostic = 'invalid_parameter_content';
+    if (parameter.containsKey('schema') ||
+        content is! Map ||
+        content.length != 1) {
+      return _schemaShape('partial', diagnostic: diagnostic);
+    }
+    final entry = content.entries.single;
+    final media = _parseMediaType(entry.key);
+    final owner = entry.value;
+    if (media == null ||
+        containsRecognizedCredential(media.type) ||
+        owner is! Map) {
+      return _schemaShape('partial', diagnostic: diagnostic);
+    }
+    return {'media_type': media.type, ..._ownerShape(owner)};
+  }
+
+  Map<String, Object?> _ownerShape(Map owner) {
     return owner.containsKey('schema')
         ? _observeSchema(owner['schema'], depth: 0)
         : _schemaShape('not_declared');

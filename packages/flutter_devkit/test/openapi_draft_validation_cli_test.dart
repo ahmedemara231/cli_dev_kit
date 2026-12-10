@@ -48,6 +48,54 @@ void main() {
     return result;
   }
 
+  test(
+    'observes one parameter media schema and rejects ambiguous declarations',
+    () async {
+      final result = await validate(r'''
+openapi: 3.1.0
+paths:
+  /items:
+    get:
+      parameters:
+        - name: filter
+          in: query
+          content:
+            'Application/JSON; profile=withheld_profile':
+              schema: {$ref: '#/components/schemas/Filter'}
+              example: withheld_example
+        - name: ambiguous
+          in: query
+          content:
+            application/json: {schema: {type: object}}
+            text/plain: {schema: {type: string}}
+        - name: both
+          in: query
+          schema: {type: string}
+          content:
+            text/plain: {schema: {type: string}}
+      responses: {'200': {}}
+components:
+  schemas:
+    Filter: {type: [object, 'null']}
+''', 4);
+      final report =
+          result['data']['operations'].single['parameter_schema_evidence'];
+      final entries = {
+        for (final entry in report['entries'] as List) entry['name']: entry,
+      };
+      expect(report['status'], 'partial');
+      expect(entries['filter']['media_type'], 'application/json');
+      expect(entries['filter']['types'], ['null', 'object']);
+      expect(entries['filter']['nullable_by_type'], true);
+      for (final name in ['ambiguous', 'both']) {
+        expect(entries[name]['status'], 'partial');
+        expect(entries[name]['diagnostics'], ['invalid_parameter_content']);
+        expect(entries[name], isNot(contains('media_type')));
+      }
+      expect(jsonEncode(result), isNot(contains('withheld_')));
+    },
+  );
+
   test('compares known and unresolved request body requiredness', () async {
     String definition(Object? required, {bool missingReference = false}) =>
         jsonEncode({
