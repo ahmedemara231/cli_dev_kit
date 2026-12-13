@@ -81,6 +81,7 @@
 - T-004av generates explicit nullable synthetic fixtures for supported declared fields.
 - T-004aw generates explicit synthetic error fixtures and records exact standalone schema provenance.
 - T-004ax generates synthetic fixtures from explicitly selected stored OpenAPI error responses.
+- T-004ay resolves bounded local references for nested required fields and array items in selected stored OpenAPI error fixtures.
 - T-007b added optional AI capability report and preflight contracts, plus read-only CLI inventory output.
 - T-008e added target constraint checks and verified actual Flutter dependency and platform limitations in an isolated starter checkout.
 - T-008f surfaced reviewed Android Gradle and AGP version policy in read-only Flutter 3.50.1 plans.

@@ -75,20 +75,27 @@ final class MockDataGenerator {
   static Object generateErrorSchema(
     Map<String, dynamic> schema, {
     required int seed,
+    Map<String, dynamic>? Function(Map<String, dynamic>)? resolveSchema,
   }) {
     if (schema['type'] != 'object') {
       throw const FormatException(
         'An error fixture requires an object schema.',
       );
     }
-    return _generateFixture(schema, 'error', seed);
+    return _generateFixture(
+      schema,
+      'error',
+      seed,
+      resolveSchema: resolveSchema,
+    );
   }
 
   static Object _generateFixture(
     Map<String, dynamic> schema,
     String scenario,
-    int seed,
-  ) {
+    int seed, {
+    _SchemaResolver? resolveSchema,
+  }) {
     var remainingSchemaNodes = _maxFixtureNodes;
     void reserveSchemaNode() {
       if (remainingSchemaNodes == 0) {
@@ -99,7 +106,11 @@ final class MockDataGenerator {
 
     switch (schema['type']) {
       case 'object':
-        final fields = _objectFields(schema, reserveSchemaNode);
+        final fields = _objectFields(
+          schema,
+          reserveSchemaNode,
+          resolveSchema: resolveSchema,
+        );
         if (scenario == 'empty' && fields.isNotEmpty) {
           throw const FormatException(
             'An empty object would omit required fixture properties.',
@@ -146,6 +157,7 @@ Object? _applyNullableDeclarations(Object value, Map schema) {
 }
 
 typedef _FixtureRenderer = Object Function(Digest digest);
+typedef _SchemaResolver = Map<String, dynamic>? Function(Map<String, dynamic>);
 typedef _Fixture = ({int size, _FixtureRenderer render});
 
 const _maxRows = 32;
@@ -183,6 +195,7 @@ Map<String, _Fixture> _objectFields(
   Object? schema,
   void Function() reserve, {
   int depth = 0,
+  _SchemaResolver? resolveSchema,
 }) {
   if (schema is! Map<String, dynamic> || schema['type'] != 'object') {
     throw const FormatException('Expected an object fixture schema.');
@@ -221,7 +234,13 @@ Map<String, _Fixture> _objectFields(
   }
   final fields = {
     for (final name in required.cast<String>().toList()..sort())
-      name: _fieldFixture(name, properties[name], depth + 1, reserve),
+      name: _fieldFixture(
+        name,
+        properties[name],
+        depth + 1,
+        reserve,
+        resolveSchema,
+      ),
   };
   _checkFixtureSize(_objectSize(fields));
   return fields;
@@ -229,17 +248,26 @@ Map<String, _Fixture> _objectFields(
 
 _Fixture _fieldFixture(
   String name,
-  Object? schema,
+  Object? declaration,
   int depth,
   void Function() reserve,
+  _SchemaResolver? resolveSchema,
 ) {
   reserve();
   if (depth > _maxDepth) {
     throw const FormatException('Fixture schema exceeds the nesting limit.');
   }
-  if (schema is! Map<String, dynamic>) {
+  if (declaration is! Map<String, dynamic>) {
     throw const FormatException(
       'Expected a schema for each required property.',
+    );
+  }
+  final schema = resolveSchema == null
+      ? declaration
+      : resolveSchema(declaration);
+  if (schema == null) {
+    throw const FormatException(
+      'Required fixture schema reference is unavailable.',
     );
   }
   if (!_fixturePropertyName.hasMatch(name)) {
@@ -266,7 +294,12 @@ _Fixture _fieldFixture(
   final type = schema['type'];
   switch (type) {
     case 'object':
-      final fields = _objectFields(schema, reserve, depth: depth);
+      final fields = _objectFields(
+        schema,
+        reserve,
+        depth: depth,
+        resolveSchema: resolveSchema,
+      );
       return (
         size: _objectSize(fields),
         render: (digest) => {
@@ -281,7 +314,13 @@ _Fixture _fieldFixture(
         'minItems',
         'maxItems',
       });
-      final item = _fieldFixture('_item', schema['items'], depth + 1, reserve);
+      final item = _fieldFixture(
+        '_item',
+        schema['items'],
+        depth + 1,
+        reserve,
+        resolveSchema,
+      );
       final length = _arrayLength(schema, empty: schema['maxItems'] == 0);
       final size = 1 + length * item.size;
       _checkFixtureSize(size);

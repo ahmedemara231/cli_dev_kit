@@ -69,7 +69,11 @@ final class ContractCatalog {
   Map<String, dynamic> document(String id) => _load(id).document;
 
   /// Selects a declared error response schema from one exact OpenAPI record.
-  ({Map<String, dynamic> schema, Map<String, Object?> source})
+  ({
+    Map<String, dynamic> schema,
+    Map<String, Object?> source,
+    Map<String, dynamic>? Function(Map<String, dynamic>) resolveSchema,
+  })
   errorFixtureSchema(
     String id, {
     required String operation,
@@ -98,6 +102,8 @@ final class ContractCatalog {
       );
     }
     final resolver = _FragmentResolver(contract.document);
+    Map<String, dynamic>? resolveSchema(Map<String, dynamic> schema) =>
+        resolver.componentObject(schema, 'schemas');
     final paths = contract.document['paths'] as Map<String, dynamic>;
     final (_, selected) = resolver.operationObjects(paths, matches.single);
     final rawResponse = (selected['responses'] as Map)[status];
@@ -118,7 +124,7 @@ final class ContractCatalog {
         : null;
     final rawSchema = selectedMedia is Map ? selectedMedia['schema'] : null;
     final schema = rawSchema is Map<String, dynamic>
-        ? resolver.componentObject(rawSchema, 'schemas')
+        ? resolveSchema(rawSchema)
         : null;
     if (schema == null) {
       throw const FormatException(
@@ -127,6 +133,7 @@ final class ContractCatalog {
     }
     return (
       schema: schema,
+      resolveSchema: resolveSchema,
       source: {
         'format': 'openapi',
         'path': captured.path,

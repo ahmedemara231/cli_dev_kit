@@ -95,6 +95,15 @@ paths:
           content:
             application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}
             'application/problem+json; profile=hidden_profile': {schema: {$ref: '#/components/schemas/Problem'}}
+        '451':
+          content:
+            application/problem+json: {schema: {$ref: '#/components/schemas/Recursive'}}
+        '500':
+          content:
+            application/problem+json: {schema: {$ref: '#/components/schemas/External'}}
+        '503':
+          content:
+            application/problem+json: {schema: {$ref: '#/components/schemas/Unknown'}}
 components:
   responses:
     Invalid:
@@ -104,10 +113,36 @@ components:
   schemas:
     Problem:
       type: object
-      required: [code, detail]
+      required: [code, detail, errors]
       properties:
-        code: {type: integer, minimum: 7, maximum: 7}
+        code: {$ref: '#/components/schemas/Code'}
         detail: {type: string, example: withheld_error_literal}
+        errors:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items: {$ref: '#/components/schemas/Entry'}
+    Code: {type: integer, minimum: 7, maximum: 7}
+    Entry:
+      type: object
+      required: [code]
+      properties:
+        code: {$ref: '#/components/schemas/Code'}
+    Recursive:
+      type: object
+      required: [child]
+      properties:
+        child: {$ref: '#/components/schemas/Recursive'}
+    External:
+      type: object
+      required: [child]
+      properties:
+        child: {$ref: 'https://example.invalid/withheld_external'}
+    Unknown:
+      type: object
+      required: [child]
+      properties:
+        child: {$ref: '#/components/schemas/WithheldMissing'}
 ''');
       final original = sha256.convert(file.readAsBytesSync()).toString();
       await run(['init'], 0, mock: false);
@@ -130,6 +165,12 @@ components:
       ];
       final result = await run([...command, '--status', '422'], 0);
       expect(result['data']['fixture']['code'], 7);
+      expect(result['data']['fixture']['errors'], [
+        {'code': 7},
+        {'code': 7},
+      ]);
+      final repeated = await run([...command, '--status', '422'], 0);
+      expect(repeated['data'], result['data']);
       expect(result['data']['synthetic'], true);
       expect(result['data']['source'], {
         'format': 'openapi',
@@ -146,10 +187,20 @@ components:
         'media_type': 'application/problem+json',
       });
       expect(jsonEncode(result), isNot(contains('withheld_error_literal')));
-      for (final status in ['200', '429', '499']) {
+      for (final status in ['200', '429', '451', '499', '500', '503']) {
         final rejected = await run([...command, '--status', status], 2);
-        expect(jsonEncode(rejected), isNot(contains('hidden_profile')));
+        expect(
+          jsonEncode(rejected),
+          isNot(matches('hidden_profile|withheld_external|WithheldMissing')),
+        );
       }
+      File(p.join(root.path, 'standalone.yaml')).writeAsStringSync(r'''
+type: object
+required: [code]
+properties:
+  code: {$ref: '#/components/schemas/Code'}
+''');
+      await run(['generate', 'standalone.yaml', '--scenario', 'error'], 2);
       expect(record.readAsBytesSync(), bytes);
     },
   );

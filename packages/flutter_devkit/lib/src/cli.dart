@@ -4363,6 +4363,7 @@ final class DevKitCli {
       fixture = MockDataGenerator.generateErrorSchema(
         selected.schema,
         seed: seed,
+        resolveSchema: selected.resolveSchema,
       );
       source = selected.source;
     } else {
