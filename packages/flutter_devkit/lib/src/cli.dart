@@ -212,6 +212,7 @@ Commands
   api generate KIND NAME --contract CONTRACT --operation ID
                                             Generate a Flutter list or form
   mock generate FILE [--seed N] [--scenario success|empty|nullables|error]
+  mock generate CONTRACT --stored --scenario error --operation ID --status CODE --media TYPE
                                             Generate a local synthetic JSON fixture
 
 Options
@@ -4322,6 +4323,10 @@ final class DevKitCli {
     final local =
         (ArgParser()
               ..addOption('seed', defaultsTo: '0')
+              ..addFlag('stored', negatable: false)
+              ..addOption('operation')
+              ..addOption('status')
+              ..addOption('media')
               ..addOption(
                 'scenario',
                 allowed: ['success', 'empty', 'nullables', 'error'],
@@ -4335,18 +4340,52 @@ final class DevKitCli {
     }
     final scenario = local.option('scenario')!;
     final path = local.rest.single;
-    final captured = MockDataGenerator(project)
-        .capture(path, scenario: scenario, seed: seed);
+    final operation = local.option('operation');
+    final status = local.option('status');
+    final media = local.option('media');
+    final Object fixture;
+    final Map<String, Object?> source;
+    if (local.flag('stored')) {
+      if (scenario != 'error' ||
+          operation == null ||
+          status == null ||
+          media == null) {
+        throw const FormatException(
+          'Select --scenario error, --operation, --status and --media for a stored fixture.',
+        );
+      }
+      final selected = ContractCatalog(project).errorFixtureSchema(
+        path,
+        operation: operation,
+        status: status,
+        media: media,
+      );
+      fixture = MockDataGenerator.generateErrorSchema(
+        selected.schema,
+        seed: seed,
+      );
+      source = selected.source;
+    } else {
+      if (operation != null || status != null || media != null) {
+        throw const FormatException(
+          'Operation, status and media require --stored.',
+        );
+      }
+      final captured = MockDataGenerator(project)
+          .capture(path, scenario: scenario, seed: seed);
+      fixture = captured.fixture;
+      source = {
+        'format': 'standalone_schema',
+        'path': path,
+        'sha256': captured.sha256,
+      };
+    }
     return _Result.ok({
       'synthetic': true,
       'scenario': scenario,
       'seed': seed,
-      'fixture': captured.fixture,
-      'source': {
-        'format': 'standalone_schema',
-        'path': path,
-        'sha256': captured.sha256,
-      },
+      'fixture': fixture,
+      'source': source,
     });
   }
 

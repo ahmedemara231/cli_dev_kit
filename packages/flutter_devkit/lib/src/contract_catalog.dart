@@ -68,6 +68,77 @@ final class ContractCatalog {
   /// Reads a fresh copy of the validated, project-local OpenAPI document.
   Map<String, dynamic> document(String id) => _load(id).document;
 
+  /// Selects a declared error response schema from one exact OpenAPI record.
+  ({Map<String, dynamic> schema, Map<String, Object?> source})
+  errorFixtureSchema(
+    String id, {
+    required String operation,
+    required String status,
+    required String media,
+  }) {
+    final normalized = _parseMediaType(media);
+    if (!_errorResponseStatus.hasMatch(status) ||
+        normalized == null ||
+        normalized.parameterized ||
+        containsRecognizedCredential(normalized.type) ||
+        operation.isEmpty ||
+        operation.length > 128 ||
+        _openApiMetadataControl.hasMatch(operation) ||
+        containsRecognizedCredential(operation)) {
+      throw const FormatException(
+        'Select a safe operation, error status and media type.',
+      );
+    }
+    final captured = capture(id);
+    final contract = _validatedOpenApi(captured.document);
+    final matches = contract.operations.where((row) => row['id'] == operation);
+    if (matches.length != 1) {
+      throw const FormatException(
+        'Select an unambiguous OpenAPI operation ID.',
+      );
+    }
+    final resolver = _FragmentResolver(contract.document);
+    final paths = contract.document['paths'] as Map<String, dynamic>;
+    final (_, selected) = resolver.operationObjects(paths, matches.single);
+    final rawResponse = (selected['responses'] as Map)[status];
+    final response = rawResponse is Map<String, dynamic>
+        ? resolver.componentObject(rawResponse, 'responses')
+        : null;
+    final content = response?['content'];
+    if (content is! Map || content.length > 64) {
+      throw const FormatException(
+        'The selected error response content is unavailable.',
+      );
+    }
+    final mediaMatches = content.entries.where(
+      (entry) => _parseMediaType(entry.key)?.type == normalized.type,
+    );
+    final selectedMedia = mediaMatches.length == 1
+        ? mediaMatches.single.value
+        : null;
+    final rawSchema = selectedMedia is Map ? selectedMedia['schema'] : null;
+    final schema = rawSchema is Map<String, dynamic>
+        ? resolver.componentObject(rawSchema, 'schemas')
+        : null;
+    if (schema == null) {
+      throw const FormatException(
+        'The selected error schema is unavailable or ambiguous.',
+      );
+    }
+    return (
+      schema: schema,
+      source: {
+        'format': 'openapi',
+        'path': captured.path,
+        'sha256': captured.sha256,
+        if (contract.source != null) 'original_source': contract.source,
+        'operation': operation,
+        'response_status': status,
+        'media_type': normalized.type,
+      },
+    );
+  }
+
   Map<String, Object?> example(String id) {
     final document = _readDocument(id);
     if (document['devkit_kind'] != JsonExampleInventory.storageKind) {
@@ -638,6 +709,7 @@ const _methods = {
 final _unsafeParameterName = RegExp(
   r'[\x00-\x20\x7F-\x9F\u2028-\u202E\u2066-\u2069=]|://',
 );
+final _errorResponseStatus = RegExp(r'^[45][0-9]{2}(?![\s\S])');
 
 Map<String, Object?>? _compareParameterDeclarations(
   Map<String, Object?> before,

@@ -11,7 +11,11 @@ void main() {
   setUp(() => root = Directory.systemTemp.createTempSync('devkit-mock-cli-'));
   tearDown(() => root.deleteSync(recursive: true));
 
-  Future<Map<String, dynamic>> run(List<String> args, int expected) async {
+  Future<Map<String, dynamic>> run(
+    List<String> args,
+    int expected, {
+    bool mock = true,
+  }) async {
     final output = StringBuffer();
     final errors = StringBuffer();
     final code = await DevKitCli(stdout: output, stderr: errors).run([
@@ -20,7 +24,7 @@ void main() {
       '--json',
       '--offline',
       '--no-ai',
-      'mock',
+      if (mock) 'mock',
       ...args,
     ]);
     final result = jsonDecode(output.toString()) as Map<String, dynamic>;
@@ -73,6 +77,82 @@ items:
     await run(['generate', 'schema.yaml', '--scenario', 'unknown'], 2);
     expect(root.listSync(), isEmpty);
   });
+
+  test(
+    'generates a scoped error fixture from the exact stored OpenAPI record',
+    () async {
+      final file = File(p.join(root.path, 'contract.yaml'))
+        ..writeAsStringSync(r'''
+openapi: 3.1.0
+paths:
+  /items:
+    get:
+      operationId: readItems
+      responses:
+        '200': {}
+        '422': {$ref: '#/components/responses/Invalid'}
+        '429':
+          content:
+            application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}
+            'application/problem+json; profile=hidden_profile': {schema: {$ref: '#/components/schemas/Problem'}}
+components:
+  responses:
+    Invalid:
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+  schemas:
+    Problem:
+      type: object
+      required: [code, detail]
+      properties:
+        code: {type: integer, minimum: 7, maximum: 7}
+        detail: {type: string, example: withheld_error_literal}
+''');
+      final original = sha256.convert(file.readAsBytesSync()).toString();
+      await run(['init'], 0, mock: false);
+      await run(['api', 'import', 'contract.yaml'], 0, mock: false);
+      file.renameSync(p.join(root.path, 'moved.yaml'));
+      final record = File(
+        p.join(root.path, '.devkit', 'contracts', 'contract.json'),
+      );
+      final bytes = record.readAsBytesSync();
+      const command = [
+        'generate',
+        'contract',
+        '--stored',
+        '--scenario',
+        'error',
+        '--operation',
+        'readItems',
+        '--media',
+        'application/problem+json',
+      ];
+      final result = await run([...command, '--status', '422'], 0);
+      expect(result['data']['fixture']['code'], 7);
+      expect(result['data']['synthetic'], true);
+      expect(result['data']['source'], {
+        'format': 'openapi',
+        'path': '.devkit/contracts/contract.json',
+        'sha256': sha256.convert(bytes).toString(),
+        'original_source': {
+          'format': 'openapi',
+          'version': '3.1.0',
+          'path': 'contract.yaml',
+          'sha256': original,
+        },
+        'operation': 'readItems',
+        'response_status': '422',
+        'media_type': 'application/problem+json',
+      });
+      expect(jsonEncode(result), isNot(contains('withheld_error_literal')));
+      for (final status in ['200', '429', '499']) {
+        final rejected = await run([...command, '--status', status], 2);
+        expect(jsonEncode(rejected), isNot(contains('hidden_profile')));
+      }
+      expect(record.readAsBytesSync(), bytes);
+    },
+  );
 
   test(
     'generates an explicit error fixture with exact schema provenance',

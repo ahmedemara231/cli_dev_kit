@@ -2069,6 +2069,11 @@ capabilities:
       standalone object schema and bind fixture evidence to exact schema source bytes.
     specification_section: 38
     status: verified
+  - id: C21.8
+    requirement: Generate synthetic fixtures for an explicitly selected stored OpenAPI
+      error response and retain exact catalog and original capture provenance.
+    specification_section: 38
+    status: verified
   acceptance_criteria:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
   implementation_paths:
@@ -2086,14 +2091,15 @@ capabilities:
     - T-004au/Bounded nested synthetic fixtures
     - T-004av/Declared nullable synthetic values
     - T-004aw/Explicit error fixture and schema provenance
-    source_revision: T-004aw
+    - T-004ax/Selected OpenAPI synthetic error fixture
+    source_revision: T-004ax
   limitations:
-  - Inputs are caller-selected standalone schemas. Richer constraints, enum handling, non-success scenarios and
-    interactive previews remain open.
+  - Fixtures accept caller-selected standalone schemas and explicitly selected stored OpenAPI
+    error responses. Richer constraints, nested references, other scenarios and interactive previews remain open.
   blockers: []
   remaining_tasks:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
-  next_action: Generate a synthetic fixture from an explicitly selected stored OpenAPI error response under T-004ax.
+  next_action: Resolve bounded nested local schema references for stored error fixtures under T-004ay.
 - id: C22
   name: Localization
   specification_refs:

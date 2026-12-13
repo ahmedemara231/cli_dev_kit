@@ -60,18 +60,28 @@ final class MockDataGenerator {
       );
     }
 
-    if (scenario == 'error' && schema['type'] != 'object') {
-      throw const FormatException(
-        'An error fixture requires an object schema.',
-      );
-    }
-    final fixture = _generateFixture(schema, scenario, seed);
+    final fixture = scenario == 'error'
+        ? generateErrorSchema(schema, seed: seed)
+        : _generateFixture(schema, scenario, seed);
     return (
       fixture: scenario == 'nullables'
           ? _applyNullableDeclarations(fixture, schema)!
           : fixture,
       sha256: captured.sha256,
     );
+  }
+
+  /// Generates synthetic data for an explicitly selected error object schema.
+  static Object generateErrorSchema(
+    Map<String, dynamic> schema, {
+    required int seed,
+  }) {
+    if (schema['type'] != 'object') {
+      throw const FormatException(
+        'An error fixture requires an object schema.',
+      );
+    }
+    return _generateFixture(schema, 'error', seed);
   }
 
   static Object _generateFixture(
