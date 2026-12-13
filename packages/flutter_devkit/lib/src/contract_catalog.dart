@@ -68,20 +68,24 @@ final class ContractCatalog {
   /// Reads a fresh copy of the validated, project-local OpenAPI document.
   Map<String, dynamic> document(String id) => _load(id).document;
 
-  /// Selects a declared error response schema from one exact OpenAPI record.
+  /// Selects a declared response schema from one exact OpenAPI record.
   ({
     Map<String, dynamic> schema,
     Map<String, Object?> source,
     Map<String, dynamic>? Function(Map<String, dynamic>) resolveSchema,
   })
-  errorFixtureSchema(
+  responseFixtureSchema(
     String id, {
     required String operation,
     required String status,
     required String media,
+    required bool error,
   }) {
     final normalized = _parseMediaType(media);
-    if (!_errorResponseStatus.hasMatch(status) ||
+    final responseStatus = error
+        ? _errorResponseStatus
+        : _successResponseStatus;
+    if (!responseStatus.hasMatch(status) ||
         normalized == null ||
         normalized.parameterized ||
         containsRecognizedCredential(normalized.type) ||
@@ -90,7 +94,7 @@ final class ContractCatalog {
         _openApiMetadataControl.hasMatch(operation) ||
         containsRecognizedCredential(operation)) {
       throw const FormatException(
-        'Select a safe operation, error status and media type.',
+        'Select a safe operation, status matching the scenario and media type.',
       );
     }
     final captured = capture(id);
@@ -113,7 +117,7 @@ final class ContractCatalog {
     final content = response?['content'];
     if (content is! Map || content.length > 64) {
       throw const FormatException(
-        'The selected error response content is unavailable.',
+        'The selected response content is unavailable.',
       );
     }
     final mediaMatches = content.entries.where(
@@ -128,7 +132,7 @@ final class ContractCatalog {
         : null;
     if (schema == null) {
       throw const FormatException(
-        'The selected error schema is unavailable or ambiguous.',
+        'The selected response schema is unavailable or ambiguous.',
       );
     }
     return (
@@ -717,6 +721,7 @@ final _unsafeParameterName = RegExp(
   r'[\x00-\x20\x7F-\x9F\u2028-\u202E\u2066-\u2069=]|://',
 );
 final _errorResponseStatus = RegExp(r'^[45][0-9]{2}(?![\s\S])');
+final _successResponseStatus = RegExp(r'^2[0-9]{2}(?![\s\S])');
 
 Map<String, Object?>? _compareParameterDeclarations(
   Map<String, Object?> before,

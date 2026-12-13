@@ -2079,6 +2079,11 @@ capabilities:
       and array items in selected stored OpenAPI error fixtures.
     specification_section: 38
     status: verified
+  - id: C21.10
+    requirement: Generate deterministic stored OpenAPI success fixtures from explicitly
+      selected 2xx response schemas, including bounded arrays of reusable objects.
+    specification_section: 38
+    status: verified
   acceptance_criteria:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
   implementation_paths:
@@ -2098,14 +2103,15 @@ capabilities:
     - T-004aw/Explicit error fixture and schema provenance
     - T-004ax/Selected OpenAPI synthetic error fixture
     - T-004ay/Bounded nested error schema references
-    source_revision: T-004ay
+    - T-004az/Selected OpenAPI success fixtures
+    source_revision: T-004az
   limitations:
   - Fixtures accept caller-selected standalone schemas and explicitly selected stored OpenAPI
-    error responses. Richer constraints, other scenarios and interactive previews remain open.
+    success and error responses. Richer constraints, other scenarios and interactive previews remain open.
   blockers: []
   remaining_tasks:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
-  next_action: Generate selected stored OpenAPI success fixtures under T-004az to support pagination fixtures.
+  next_action: Generate caller-sized stored OpenAPI page and offset fixtures under T-004ba.
 - id: C22
   name: Localization
   specification_refs:

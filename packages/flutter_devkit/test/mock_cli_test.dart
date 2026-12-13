@@ -206,6 +206,78 @@ properties:
   );
 
   test(
+    'generates a bounded success list from a stored response schema',
+    () async {
+      final input = File(p.join(root.path, 'listing.yaml'))
+        ..writeAsStringSync(r'''
+openapi: 3.1.0
+paths:
+  /items:
+    get:
+      operationId: listItems
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                minItems: 2
+                maxItems: 2
+                items: {$ref: '#/components/schemas/Item'}
+        '204': {}
+        '400':
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/Item'}}
+components:
+  schemas:
+    Item:
+      type: object
+      required: [quantity]
+      properties:
+        quantity: {type: integer, minimum: 3, maximum: 3}
+''');
+      final sourceHash = sha256.convert(input.readAsBytesSync()).toString();
+      await run(['init'], 0, mock: false);
+      await run(['api', 'import', 'listing.yaml'], 0, mock: false);
+      input.renameSync(p.join(root.path, 'listing.archive'));
+      final record = File(
+        p.join(root.path, '.devkit', 'contracts', 'listing.json'),
+      );
+      final recordBytes = record.readAsBytesSync();
+      const args = [
+        'generate',
+        'listing',
+        '--stored',
+        '--operation',
+        'listItems',
+        '--media',
+        'application/json',
+      ];
+      final result = await run([
+        ...args,
+        '--scenario',
+        'success',
+        '--status',
+        '200',
+      ], 0);
+      final data = result['data'];
+      expect(data['fixture'], [
+        {'quantity': 3},
+        {'quantity': 3},
+      ]);
+      expect(data['scenario'], 'success');
+      expect(data['source']['response_status'], '200');
+      expect(data['source']['sha256'], sha256.convert(recordBytes).toString());
+      expect(data['source']['original_source']['sha256'], sourceHash);
+      for (final status in ['204', '400']) {
+        await run([...args, '--scenario', 'success', '--status', status], 2);
+      }
+      await run([...args, '--scenario', 'error', '--status', '200'], 2);
+      expect(record.readAsBytesSync(), recordBytes);
+    },
+  );
+
+  test(
     'generates an explicit error fixture with exact schema provenance',
     () async {
       final file = File(p.join(root.path, 'error.yaml'))

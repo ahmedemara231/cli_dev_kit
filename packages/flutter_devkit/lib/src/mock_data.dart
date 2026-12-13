@@ -61,7 +61,7 @@ final class MockDataGenerator {
     }
 
     final fixture = scenario == 'error'
-        ? generateErrorSchema(schema, seed: seed)
+        ? generateResponseSchema(schema, seed: seed, scenario: scenario)
         : _generateFixture(schema, scenario, seed);
     return (
       fixture: scenario == 'nullables'
@@ -71,20 +71,26 @@ final class MockDataGenerator {
     );
   }
 
-  /// Generates synthetic data for an explicitly selected error object schema.
-  static Object generateErrorSchema(
+  /// Generates synthetic data from an explicitly selected response schema.
+  static Object generateResponseSchema(
     Map<String, dynamic> schema, {
     required int seed,
+    required String scenario,
     Map<String, dynamic>? Function(Map<String, dynamic>)? resolveSchema,
   }) {
-    if (schema['type'] != 'object') {
+    if (scenario != 'success' && scenario != 'error') {
+      throw const FormatException(
+        'Expected a success or error response scenario.',
+      );
+    }
+    if (scenario == 'error' && schema['type'] != 'object') {
       throw const FormatException(
         'An error fixture requires an object schema.',
       );
     }
     return _generateFixture(
       schema,
-      'error',
+      scenario,
       seed,
       resolveSchema: resolveSchema,
     );
@@ -119,7 +125,14 @@ final class MockDataGenerator {
         return _generateObject(fields, seed, 0);
       case 'array':
         _checkKeywords(schema, const {'type', 'items', 'minItems', 'maxItems'});
-        final fields = _objectFields(schema['items'], reserveSchemaNode);
+        final items = schema['items'];
+        final fields = _objectFields(
+          items is Map<String, dynamic>
+              ? _resolveFixtureSchema(items, resolveSchema)
+              : items,
+          reserveSchemaNode,
+          resolveSchema: resolveSchema,
+        );
         final rows = _arrayLength(schema, empty: scenario == 'empty');
         _checkFixtureSize(1 + rows * _objectSize(fields));
         return [
@@ -262,14 +275,7 @@ _Fixture _fieldFixture(
       'Expected a schema for each required property.',
     );
   }
-  final schema = resolveSchema == null
-      ? declaration
-      : resolveSchema(declaration);
-  if (schema == null) {
-    throw const FormatException(
-      'Required fixture schema reference is unavailable.',
-    );
-  }
+  final schema = _resolveFixtureSchema(declaration, resolveSchema);
   if (!_fixturePropertyName.hasMatch(name)) {
     throw const FormatException('Unsupported fixture property name.');
   }
@@ -350,6 +356,17 @@ _Fixture _fieldFixture(
     default:
       throw const FormatException('Unsupported required fixture schema type.');
   }
+}
+
+Map<String, dynamic> _resolveFixtureSchema(
+  Map<String, dynamic> schema,
+  _SchemaResolver? resolveSchema,
+) {
+  if (resolveSchema == null) return schema;
+  return resolveSchema(schema) ??
+      (throw const FormatException(
+        'Required fixture schema reference is unavailable.',
+      ));
 }
 
 int _arrayLength(Map<String, dynamic> schema, {bool empty = false}) {

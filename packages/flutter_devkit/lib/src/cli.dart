@@ -212,6 +212,7 @@ Commands
   api generate KIND NAME --contract CONTRACT --operation ID
                                             Generate a Flutter list or form
   mock generate FILE [--seed N] [--scenario success|empty|nullables|error]
+  mock generate CONTRACT --stored --scenario success|error --operation ID --status CODE --media TYPE
   mock generate CONTRACT --stored --scenario error --operation ID --status CODE --media TYPE
                                             Generate a local synthetic JSON fixture
 
@@ -4346,23 +4347,25 @@ final class DevKitCli {
     final Object fixture;
     final Map<String, Object?> source;
     if (local.flag('stored')) {
-      if (scenario != 'error' ||
+      if ((scenario != 'success' && scenario != 'error') ||
           operation == null ||
           status == null ||
           media == null) {
         throw const FormatException(
-          'Select --scenario error, --operation, --status and --media for a stored fixture.',
+          'Select success or error with --operation, --status and --media for a stored fixture.',
         );
       }
-      final selected = ContractCatalog(project).errorFixtureSchema(
+      final selected = ContractCatalog(project).responseFixtureSchema(
         path,
         operation: operation,
         status: status,
         media: media,
+        error: scenario == 'error',
       );
-      fixture = MockDataGenerator.generateErrorSchema(
+      fixture = MockDataGenerator.generateResponseSchema(
         selected.schema,
         seed: seed,
+        scenario: scenario,
         resolveSchema: selected.resolveSchema,
       );
       source = selected.source;
