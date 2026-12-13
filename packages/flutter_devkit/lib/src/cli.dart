@@ -213,6 +213,7 @@ Commands
                                             Generate a Flutter list or form
   mock generate FILE [--seed N] [--scenario success|empty|nullables|error]
   mock generate CONTRACT --stored --scenario success|error --operation ID --status CODE --media TYPE
+  mock generate CONTRACT --stored --scenario pagination --operation ID --status CODE --media TYPE --rows N
   mock generate CONTRACT --stored --scenario error --operation ID --status CODE --media TYPE
                                             Generate a local synthetic JSON fixture
 
@@ -4328,9 +4329,16 @@ final class DevKitCli {
               ..addOption('operation')
               ..addOption('status')
               ..addOption('media')
+              ..addOption('rows')
               ..addOption(
                 'scenario',
-                allowed: ['success', 'empty', 'nullables', 'error'],
+                allowed: [
+                  'success',
+                  'empty',
+                  'nullables',
+                  'error',
+                  'pagination',
+                ],
                 defaultsTo: 'success',
               ))
             .parse(command.skip(2).toList());
@@ -4344,15 +4352,31 @@ final class DevKitCli {
     final operation = local.option('operation');
     final status = local.option('status');
     final media = local.option('media');
+    final rowCount = local.option('rows');
+    final int? rows;
+    if (scenario == 'pagination') {
+      rows = rowCount == null ? null : int.tryParse(rowCount, radix: 10);
+      if (!local.flag('stored') || rows == null || rows < 0) {
+        throw const FormatException(
+          'Pagination requires --stored and a nonnegative integer --rows.',
+        );
+      }
+    } else {
+      rows = null;
+      if (rowCount != null) {
+        throw const FormatException('--rows requires --scenario pagination.');
+      }
+    }
     final Object fixture;
     final Map<String, Object?> source;
+    final Map<String, Object?>? pagination;
     if (local.flag('stored')) {
-      if ((scenario != 'success' && scenario != 'error') ||
+      if (!const {'success', 'error', 'pagination'}.contains(scenario) ||
           operation == null ||
           status == null ||
           media == null) {
         throw const FormatException(
-          'Select success or error with --operation, --status and --media for a stored fixture.',
+          'Select success, error or pagination with --operation, --status and --media for a stored fixture.',
         );
       }
       final selected = ContractCatalog(project).responseFixtureSchema(
@@ -4360,15 +4384,17 @@ final class DevKitCli {
         operation: operation,
         status: status,
         media: media,
-        error: scenario == 'error',
+        scenario: scenario,
       );
       fixture = MockDataGenerator.generateResponseSchema(
         selected.schema,
         seed: seed,
         scenario: scenario,
+        rows: rows,
         resolveSchema: selected.resolveSchema,
       );
       source = selected.source;
+      pagination = selected.pagination;
     } else {
       if (operation != null || status != null || media != null) {
         throw const FormatException(
@@ -4378,6 +4404,7 @@ final class DevKitCli {
       final captured = MockDataGenerator(project)
           .capture(path, scenario: scenario, seed: seed);
       fixture = captured.fixture;
+      pagination = null;
       source = {
         'format': 'standalone_schema',
         'path': path,
@@ -4390,6 +4417,7 @@ final class DevKitCli {
       'seed': seed,
       'fixture': fixture,
       'source': source,
+      if (pagination != null) 'pagination': {...pagination, 'rows': rows},
     });
   }
 

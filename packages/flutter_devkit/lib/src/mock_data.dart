@@ -76,11 +76,12 @@ final class MockDataGenerator {
     Map<String, dynamic> schema, {
     required int seed,
     required String scenario,
+    int? rows,
     Map<String, dynamic>? Function(Map<String, dynamic>)? resolveSchema,
   }) {
-    if (scenario != 'success' && scenario != 'error') {
+    if (!const {'success', 'error', 'pagination'}.contains(scenario)) {
       throw const FormatException(
-        'Expected a success or error response scenario.',
+        'Expected a success, error or pagination response scenario.',
       );
     }
     if (scenario == 'error' && schema['type'] != 'object') {
@@ -88,11 +89,23 @@ final class MockDataGenerator {
         'An error fixture requires an object schema.',
       );
     }
+    if (scenario == 'pagination' &&
+        (schema['type'] != 'array' || rows == null)) {
+      throw const FormatException(
+        'A pagination fixture requires an array schema and a row count.',
+      );
+    }
+    if (scenario != 'pagination' && rows != null) {
+      throw const FormatException(
+        'A row count requires the pagination scenario.',
+      );
+    }
     return _generateFixture(
       schema,
       scenario,
       seed,
       resolveSchema: resolveSchema,
+      requestedRows: rows,
     );
   }
 
@@ -101,6 +114,7 @@ final class MockDataGenerator {
     String scenario,
     int seed, {
     _SchemaResolver? resolveSchema,
+    int? requestedRows,
   }) {
     var remainingSchemaNodes = _maxFixtureNodes;
     void reserveSchemaNode() {
@@ -133,7 +147,11 @@ final class MockDataGenerator {
           reserveSchemaNode,
           resolveSchema: resolveSchema,
         );
-        final rows = _arrayLength(schema, empty: scenario == 'empty');
+        final rows = _arrayLength(
+          schema,
+          empty: scenario == 'empty',
+          requestedRows: requestedRows,
+        );
         _checkFixtureSize(1 + rows * _objectSize(fields));
         return [
           for (var row = 0; row < rows; row++)
@@ -369,10 +387,14 @@ Map<String, dynamic> _resolveFixtureSchema(
       ));
 }
 
-int _arrayLength(Map<String, dynamic> schema, {bool empty = false}) {
+int _arrayLength(
+  Map<String, dynamic> schema, {
+  bool empty = false,
+  int? requestedRows,
+}) {
   final minimum = _nonnegativeInteger(schema, 'minItems') ?? 0;
   final maximum = _nonnegativeInteger(schema, 'maxItems');
-  final rows = empty ? 0 : math.max(1, minimum);
+  final rows = requestedRows ?? (empty ? 0 : math.max(1, minimum));
   if (rows < minimum || (maximum != null && rows > maximum)) {
     throw const FormatException(
       'The scenario does not satisfy the fixture array item limits.',

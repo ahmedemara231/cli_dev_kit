@@ -72,6 +72,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C21.8 | `mock generate CONTRACT --stored --scenario error --operation ID --status CODE --media TYPE` | Generates a fixture from a selected stored OpenAPI error response and reports exact capture provenance. |
 | C21.9 | `mock generate CONTRACT --stored --scenario error --operation ID --status CODE --media TYPE` | Resolves bounded nested local schemas for required properties and array items from the same record. |
 | C21.10 | `mock generate CONTRACT --stored --scenario success --operation ID --status CODE --media TYPE` | Generates synthetic data from a selected concrete 2xx response schema. |
+| C21.11 | `mock generate CONTRACT --stored --scenario pagination --operation ID --status CODE --media TYPE --rows N` | Generates a caller-sized object list from a selected success response on an explicitly declared page or offset operation. Runtime is reported as unverified. |
 | C22, C27, C32, C36, C37, C50 | `l10n audit`, `mcp serve`, `security secrets`, `changes`, `upgrade flutter`, `workflow validate`, `workflow run` | scoped package tests |
 | C02 | `profile validate [ID VERSION]` | `test/profiles_test.dart`, `test/cli_workflow_test.dart` |
 | C03, C04 | `skill inspect NAME`, `skill validate [NAME]`, `rule inspect ID` | `test/guidance_test.dart`, `test/cli_workflow_test.dart` |

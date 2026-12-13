@@ -73,16 +73,17 @@ final class ContractCatalog {
     Map<String, dynamic> schema,
     Map<String, Object?> source,
     Map<String, dynamic>? Function(Map<String, dynamic>) resolveSchema,
+    Map<String, Object?>? pagination,
   })
   responseFixtureSchema(
     String id, {
     required String operation,
     required String status,
     required String media,
-    required bool error,
+    required String scenario,
   }) {
     final normalized = _parseMediaType(media);
-    final responseStatus = error
+    final responseStatus = scenario == 'error'
         ? _errorResponseStatus
         : _successResponseStatus;
     if (!responseStatus.hasMatch(status) ||
@@ -110,6 +111,27 @@ final class ContractCatalog {
         resolver.componentObject(schema, 'schemas');
     final paths = contract.document['paths'] as Map<String, dynamic>;
     final (_, selected) = resolver.operationObjects(paths, matches.single);
+    final Map<String, Object?>? pagination;
+    if (scenario == 'pagination') {
+      pagination = _paginationFrom(
+        _parameterSummary(
+          matches.single,
+          paths,
+          resolver,
+          null,
+          includePagination: true,
+        ),
+      );
+      if (pagination == null ||
+          pagination['status'] != 'observed' ||
+          !const {'page', 'offset'}.contains(pagination['mode'])) {
+        throw const FormatException(
+          'Pagination fixtures require an observed page or offset declaration.',
+        );
+      }
+    } else {
+      pagination = null;
+    }
     final rawResponse = (selected['responses'] as Map)[status];
     final response = rawResponse is Map<String, dynamic>
         ? resolver.componentObject(rawResponse, 'responses')
@@ -138,6 +160,7 @@ final class ContractCatalog {
     return (
       schema: schema,
       resolveSchema: resolveSchema,
+      pagination: pagination,
       source: {
         'format': 'openapi',
         'path': captured.path,

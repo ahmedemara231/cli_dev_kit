@@ -277,6 +277,175 @@ components:
     },
   );
 
+  test('generates seeded pagination rows from explicitly declared stored responses', () async {
+    final input = File(p.join(root.path, 'pagination.yaml'))
+      ..writeAsStringSync(r'''
+openapi: 3.1.0
+paths:
+  /page:
+    parameters:
+      - {in: query, name: page, schema: {type: integer}}
+    get:
+      operationId: byPage
+      parameters:
+        - {in: query, name: size, schema: {type: integer}}
+      x-devkit-pagination: {mode: page, position_parameter: page, size_parameter: size}
+      responses:
+        '200': {$ref: '#/components/responses/Listing'}
+        '201':
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/Item'}}
+        '203':
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/Listing'}}
+            'application/json; charset=utf-8': {schema: {$ref: '#/components/schemas/Listing'}}
+        '206':
+          content:
+            application/json:
+              schema:
+                type: array
+                minItems: 1
+                items: {$ref: '#/components/schemas/Item'}
+  /offset:
+    get:
+      operationId: byOffset
+      parameters:
+        - {in: query, name: offset, schema: {type: integer}}
+      x-devkit-pagination: {mode: offset, position_parameter: offset}
+      responses:
+        '200': {$ref: '#/components/responses/Listing'}
+  /cursor:
+    get:
+      operationId: byCursor
+      parameters:
+        - {in: query, name: cursor, schema: {type: string}}
+      x-devkit-pagination: {mode: cursor, position_parameter: cursor}
+      responses:
+        '200': {$ref: '#/components/responses/Listing'}
+  /ambiguous:
+    get:
+      operationId: byDuplicate
+      parameters:
+        - {in: query, name: page, schema: {type: integer}}
+        - {in: query, name: page, schema: {type: integer}}
+      x-devkit-pagination: {mode: page, position_parameter: page}
+      responses:
+        '200': {$ref: '#/components/responses/Listing'}
+  /undeclared:
+    get:
+      operationId: noDeclaration
+      parameters:
+        - {in: query, name: page, schema: {type: integer}}
+      responses:
+        '200': {$ref: '#/components/responses/Listing'}
+components:
+  responses:
+    Listing:
+      content:
+        application/json: {schema: {$ref: '#/components/schemas/Listing'}}
+  schemas:
+    Listing:
+      type: array
+      maxItems: 3
+      items: {$ref: '#/components/schemas/Item'}
+    Item:
+      type: object
+      required: [label, quantity]
+      properties:
+        label: {type: string, minLength: 12, maxLength: 12, example: withheld_label}
+        quantity: {type: integer, minimum: 3, maximum: 3}
+''');
+    final original = sha256.convert(input.readAsBytesSync()).toString();
+    await run(['init'], 0, mock: false);
+    await run(['api', 'import', 'pagination.yaml'], 0, mock: false);
+    input.renameSync(p.join(root.path, 'pagination.archive'));
+    final record = File(
+      p.join(root.path, '.devkit', 'contracts', 'pagination.json'),
+    );
+    final storedBytes = record.readAsBytesSync();
+    const stored = [
+      'generate',
+      'pagination',
+      '--stored',
+      '--media',
+      'application/json',
+      '--seed',
+      '27',
+    ];
+    List<String> args(String operation, {String status = '200'}) => [
+      ...stored,
+      '--scenario',
+      'pagination',
+      '--operation',
+      operation,
+      '--status',
+      status,
+    ];
+
+    final page = (await run([...args('byPage'), '--rows', '3'], 0))['data'];
+    final pageRows = page['fixture'] as List;
+    expect(page['synthetic'], isTrue);
+    expect(page['scenario'], 'pagination');
+    expect(page['pagination'], {
+      'status': 'observed',
+      'mode': 'page',
+      'position_parameter': 'page',
+      'size_parameter': 'size',
+      'runtime': 'unverified',
+      'diagnostics': [],
+      'rows': 3,
+    });
+    expect(pageRows, hasLength(3));
+    for (final row in pageRows.cast<Map>()) {
+      expect(row['quantity'], 3);
+      expect(row['label'], matches(r'^synthetic_[0-9a-f]{2}$'));
+    }
+    expect(page['source'], {
+      'format': 'openapi',
+      'path': '.devkit/contracts/pagination.json',
+      'sha256': sha256.convert(storedBytes).toString(),
+      'original_source': {
+        'format': 'openapi',
+        'version': '3.1.0',
+        'path': 'pagination.yaml',
+        'sha256': original,
+      },
+      'operation': 'byPage',
+      'response_status': '200',
+      'media_type': 'application/json',
+    });
+    expect((await run([...args('byPage'), '--rows', '3'], 0))['data'], page);
+
+    final offset = (await run([...args('byOffset'), '--rows', '2'], 0))['data'];
+    expect(offset['fixture'], pageRows.take(2).toList());
+    expect(offset['pagination'], {
+      'status': 'observed',
+      'mode': 'offset',
+      'position_parameter': 'offset',
+      'runtime': 'unverified',
+      'diagnostics': [],
+      'rows': 2,
+    });
+    final empty = (await run([...args('byPage'), '--rows', '0'], 0))['data'];
+    expect(empty['fixture'], isEmpty);
+    expect(empty['pagination']['rows'], 0);
+
+    for (final operation in ['byCursor', 'byDuplicate', 'noDeclaration']) {
+      await run([...args(operation), '--rows', '1'], 2);
+    }
+    for (final status in ['201', '203']) {
+      await run([...args('byPage', status: status), '--rows', '1'], 2);
+    }
+    for (final rows in ['-1', '4', '1.5']) {
+      await run([...args('byPage'), '--rows', rows], 2);
+    }
+    await run(args('byPage'), 2);
+    for (final rows in ['0', '33']) {
+      await run([...args('byPage', status: '206'), '--rows', rows], 2);
+    }
+    expect(record.readAsBytesSync(), storedBytes);
+  });
+
   test(
     'generates an explicit error fixture with exact schema provenance',
     () async {

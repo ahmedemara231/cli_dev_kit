@@ -2084,6 +2084,11 @@ capabilities:
       selected 2xx response schemas, including bounded arrays of reusable objects.
     specification_section: 38
     status: verified
+  - id: C21.11
+    requirement: Generate caller-sized deterministic object-list fixtures for explicitly
+      declared stored OpenAPI page or offset operations within response schema bounds.
+    specification_section: 38
+    status: verified
   acceptance_criteria:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
   implementation_paths:
@@ -2104,14 +2109,16 @@ capabilities:
     - T-004ax/Selected OpenAPI synthetic error fixture
     - T-004ay/Bounded nested error schema references
     - T-004az/Selected OpenAPI success fixtures
-    source_revision: T-004az
+    - T-004ba/Caller-sized page and offset payloads
+    source_revision: T-004ba
   limitations:
   - Fixtures accept caller-selected standalone schemas and explicitly selected stored OpenAPI
-    success and error responses. Richer constraints, other scenarios and interactive previews remain open.
+    success and error responses. Page and offset scenarios cover object-list payloads with explicit counts.
+    Richer constraints, cursor fixtures, other scenarios and interactive previews remain open.
   blockers: []
   remaining_tasks:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
-  next_action: Generate caller-sized stored OpenAPI page and offset fixtures under T-004ba.
+  next_action: Generate standalone fixtures at explicitly declared bounds under T-004bb.
 - id: C22
   name: Localization
   specification_refs:
