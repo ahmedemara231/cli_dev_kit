@@ -8,6 +8,8 @@ import 'project.dart';
 import 'security.dart';
 import 'snapshot_reader.dart';
 
+enum FixtureBoundary { minimum, maximum }
+
 /// Generates synthetic JSON from a caller-selected project schema file.
 ///
 /// The file contains a standalone OpenAPI-compatible Schema Object. Its use
@@ -32,10 +34,24 @@ final class MockDataGenerator {
     String schemaPath, {
     required String scenario,
     required int seed,
+    FixtureBoundary? boundary,
+    String? boundaryProperty,
   }) {
-    if (!const {'success', 'empty', 'nullables', 'error'}.contains(scenario)) {
+    if (!const {
+      'success',
+      'empty',
+      'nullables',
+      'error',
+      'boundary',
+    }.contains(scenario)) {
       throw const FormatException(
-        'Expected success, empty, nullables or error.',
+        'Expected success, empty, nullables, error or boundary.',
+      );
+    }
+    if ((scenario == 'boundary') != (boundary != null) ||
+        (boundaryProperty != null && boundary == null)) {
+      throw const FormatException(
+        'A boundary fixture requires an explicit bound.',
       );
     }
     if (containsRecognizedCredential(schemaPath)) {
@@ -60,9 +76,16 @@ final class MockDataGenerator {
       );
     }
 
-    final fixture = scenario == 'error'
-        ? generateResponseSchema(schema, seed: seed, scenario: scenario)
-        : _generateFixture(schema, scenario, seed);
+    final fixture = switch (scenario) {
+      'error' => generateResponseSchema(schema, seed: seed, scenario: scenario),
+      'boundary' => _generateBoundaryFixture(
+        schema,
+        seed,
+        boundary!,
+        boundaryProperty,
+      ),
+      _ => _generateFixture(schema, scenario, seed),
+    };
     return (
       fixture: scenario == 'nullables'
           ? _applyNullableDeclarations(fixture, schema)!
@@ -109,12 +132,44 @@ final class MockDataGenerator {
     );
   }
 
+  static Object _generateBoundaryFixture(
+    Map<String, dynamic> schema,
+    int seed,
+    FixtureBoundary bound,
+    String? property,
+  ) {
+    if (schema['type'] == 'array' && property == null) {
+      final keyword = bound == FixtureBoundary.minimum
+          ? 'minItems'
+          : 'maxItems';
+      final rows = _nonnegativeInteger(schema, keyword);
+      if (rows == null) {
+        throw const FormatException(
+          'The requested array item bound is undeclared.',
+        );
+      }
+      return _generateFixture(schema, 'boundary', seed, requestedRows: rows);
+    }
+    if (schema['type'] == 'object' && property != null) {
+      return _generateFixture(
+        schema,
+        'boundary',
+        seed,
+        numericBoundary: (property: property, bound: bound),
+      );
+    }
+    throw const FormatException(
+      'Select an array item bound or a required numeric property of an object.',
+    );
+  }
+
   static Object _generateFixture(
     Map<String, dynamic> schema,
     String scenario,
     int seed, {
     _SchemaResolver? resolveSchema,
     int? requestedRows,
+    _NumericBoundary? numericBoundary,
   }) {
     var remainingSchemaNodes = _maxFixtureNodes;
     void reserveSchemaNode() {
@@ -130,6 +185,7 @@ final class MockDataGenerator {
           schema,
           reserveSchemaNode,
           resolveSchema: resolveSchema,
+          numericBoundary: numericBoundary,
         );
         if (scenario == 'empty' && fields.isNotEmpty) {
           throw const FormatException(
@@ -189,6 +245,7 @@ Object? _applyNullableDeclarations(Object value, Map schema) {
 
 typedef _FixtureRenderer = Object Function(Digest digest);
 typedef _SchemaResolver = Map<String, dynamic>? Function(Map<String, dynamic>);
+typedef _NumericBoundary = ({String property, FixtureBoundary bound});
 typedef _Fixture = ({int size, _FixtureRenderer render});
 
 const _maxRows = 32;
@@ -227,6 +284,7 @@ Map<String, _Fixture> _objectFields(
   void Function() reserve, {
   int depth = 0,
   _SchemaResolver? resolveSchema,
+  _NumericBoundary? numericBoundary,
 }) {
   if (schema is! Map<String, dynamic> || schema['type'] != 'object') {
     throw const FormatException('Expected an object fixture schema.');
@@ -263,6 +321,9 @@ Map<String, _Fixture> _objectFields(
       'Fixtures support up to 64 required properties.',
     );
   }
+  if (numericBoundary != null && !required.contains(numericBoundary.property)) {
+    throw const FormatException('Select a required fixture property.');
+  }
   final fields = {
     for (final name in required.cast<String>().toList()..sort())
       name: _fieldFixture(
@@ -271,6 +332,9 @@ Map<String, _Fixture> _objectFields(
         depth + 1,
         reserve,
         resolveSchema,
+        boundary: numericBoundary != null && numericBoundary.property == name
+            ? numericBoundary.bound
+            : null,
       ),
   };
   _checkFixtureSize(_objectSize(fields));
@@ -282,8 +346,9 @@ _Fixture _fieldFixture(
   Object? declaration,
   int depth,
   void Function() reserve,
-  _SchemaResolver? resolveSchema,
-) {
+  _SchemaResolver? resolveSchema, {
+  FixtureBoundary? boundary,
+}) {
   reserve();
   if (depth > _maxDepth) {
     throw const FormatException('Fixture schema exceeds the nesting limit.');
@@ -316,6 +381,9 @@ _Fixture _fieldFixture(
   }
 
   final type = schema['type'];
+  if (boundary != null && type != 'integer' && type != 'number') {
+    throw const FormatException('Select a numeric fixture property.');
+  }
   switch (type) {
     case 'object':
       final fields = _objectFields(
@@ -366,7 +434,11 @@ _Fixture _fieldFixture(
       _checkKeywords(schema, const {..._scalarKeywords, 'minimum', 'maximum'});
       return (
         size: 1,
-        render: _numericFixture(schema, integer: type == 'integer'),
+        render: _numericFixture(
+          schema,
+          integer: type == 'integer',
+          boundary: boundary,
+        ),
       );
     case 'boolean':
       _checkKeywords(schema, _scalarKeywords);
@@ -440,9 +512,18 @@ _FixtureRenderer _stringFixture(Map<String, dynamic> schema) {
 _FixtureRenderer _numericFixture(
   Map<String, dynamic> schema, {
   required bool integer,
+  FixtureBoundary? boundary,
 }) {
   final minimum = _bound(schema, 'minimum');
   final maximum = _bound(schema, 'maximum');
+  final endpoint = switch (boundary) {
+    FixtureBoundary.minimum => minimum,
+    FixtureBoundary.maximum => maximum,
+    null => null,
+  };
+  if (boundary != null && endpoint == null) {
+    throw const FormatException('The requested numeric bound is undeclared.');
+  }
   final lower = minimum ?? (maximum == null ? 0 : maximum - 100);
   final upper = maximum ?? (minimum == null ? 100 : minimum + 100);
   if (lower > upper) {
@@ -454,8 +535,12 @@ _FixtureRenderer _numericFixture(
     if (first > last) {
       throw const FormatException('Fixture numeric bounds contain no integer.');
     }
+    if (endpoint != null) {
+      return (_) => boundary == FixtureBoundary.minimum ? first : last;
+    }
     return (digest) => first + _sample(digest) % (last - first + 1);
   }
+  if (endpoint != null) return (_) => endpoint;
   return (digest) {
     final fraction = _sample(digest) / 0xffffffff;
     return (lower + (upper - lower) * fraction).clamp(lower, upper);

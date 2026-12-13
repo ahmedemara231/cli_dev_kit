@@ -212,6 +212,7 @@ Commands
   api generate KIND NAME --contract CONTRACT --operation ID
                                             Generate a Flutter list or form
   mock generate FILE [--seed N] [--scenario success|empty|nullables|error]
+  mock generate FILE --scenario boundary --bound minimum|maximum [--property NAME]
   mock generate CONTRACT --stored --scenario success|error --operation ID --status CODE --media TYPE
   mock generate CONTRACT --stored --scenario pagination --operation ID --status CODE --media TYPE --rows N
   mock generate CONTRACT --stored --scenario error --operation ID --status CODE --media TYPE
@@ -4330,6 +4331,8 @@ final class DevKitCli {
               ..addOption('status')
               ..addOption('media')
               ..addOption('rows')
+              ..addOption('bound', allowed: ['minimum', 'maximum'])
+              ..addOption('property')
               ..addOption(
                 'scenario',
                 allowed: [
@@ -4338,6 +4341,7 @@ final class DevKitCli {
                   'nullables',
                   'error',
                   'pagination',
+                  'boundary',
                 ],
                 defaultsTo: 'success',
               ))
@@ -4353,6 +4357,17 @@ final class DevKitCli {
     final status = local.option('status');
     final media = local.option('media');
     final rowCount = local.option('rows');
+    final boundName = local.option('bound');
+    final boundaryProperty = local.option('property');
+    if (scenario == 'boundary') {
+      if (local.flag('stored') || boundName == null) {
+        throw const FormatException('Select a standalone schema and --bound.');
+      }
+    } else if (boundName != null || boundaryProperty != null) {
+      throw const FormatException(
+        '--bound and --property require --scenario boundary.',
+      );
+    }
     final int? rows;
     if (scenario == 'pagination') {
       rows = rowCount == null ? null : int.tryParse(rowCount, radix: 10);
@@ -4401,8 +4416,15 @@ final class DevKitCli {
           'Operation, status and media require --stored.',
         );
       }
-      final captured = MockDataGenerator(project)
-          .capture(path, scenario: scenario, seed: seed);
+      final captured = MockDataGenerator(project).capture(
+        path,
+        scenario: scenario,
+        seed: seed,
+        boundary: boundName == null
+            ? null
+            : FixtureBoundary.values.byName(boundName),
+        boundaryProperty: boundaryProperty,
+      );
       fixture = captured.fixture;
       pagination = null;
       source = {
@@ -4418,6 +4440,11 @@ final class DevKitCli {
       'fixture': fixture,
       'source': source,
       if (pagination != null) 'pagination': {...pagination, 'rows': rows},
+      if (boundName != null)
+        'boundary': {
+          'bound': boundName,
+          if (boundaryProperty != null) 'property': boundaryProperty,
+        },
     });
   }
 

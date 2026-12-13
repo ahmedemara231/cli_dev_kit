@@ -79,6 +79,116 @@ items:
   });
 
   test(
+    'generates declared numeric boundaries for required local fields',
+    () async {
+      final source = File(p.join(root.path, 'object.yaml'))
+        ..writeAsStringSync('''
+type: object
+required: [quantity, ratio, label, oneSided]
+properties:
+  quantity: {type: integer, minimum: -2.4, maximum: 6.9}
+  ratio: {type: number, minimum: -0.25, maximum: 0.75}
+  label: {type: string, minLength: 12, maxLength: 12}
+  oneSided: {type: number, minimum: 0}
+  optional: {type: number, minimum: 0, maximum: 1}
+''');
+      final bytes = source.readAsBytesSync();
+      const generate = ['generate', 'object.yaml', '--seed', '27'];
+      const boundary = [...generate, '--scenario', 'boundary'];
+      final success = (await run(generate, 0))['data']['fixture'] as Map;
+      for (final (property, bound, value) in [
+        ('quantity', 'minimum', -2),
+        ('quantity', 'maximum', 6),
+        ('ratio', 'minimum', -0.25),
+        ('ratio', 'maximum', 0.75),
+        ('oneSided', 'minimum', 0),
+      ]) {
+        final args = [...boundary, '--bound', bound, '--property', property];
+        final data = (await run(args, 0))['data'];
+        expect(data['synthetic'], isTrue);
+        expect(data['scenario'], 'boundary');
+        expect(data['boundary'], {'bound': bound, 'property': property});
+        expect(data['source'], {
+          'format': 'standalone_schema',
+          'path': 'object.yaml',
+          'sha256': sha256.convert(bytes).toString(),
+        });
+        expect(data['fixture'], {...success, property: value});
+        expect((await run(args, 0))['data'], data);
+      }
+      await run([...boundary, '--property', 'quantity'], 2);
+      await run([...boundary, '--bound', 'minimum'], 2);
+      for (final property in ['optional', 'oneSided', 'label']) {
+        await run([
+          ...boundary,
+          '--bound',
+          'maximum',
+          '--property',
+          property,
+        ], 2);
+      }
+      expect(source.readAsBytesSync(), bytes);
+
+      source.writeAsStringSync('''
+type: object
+required: [quantity]
+properties:
+  quantity: {type: integer, minimum: 6, maximum: 2}
+''');
+      await run([
+        ...boundary,
+        '--bound',
+        'minimum',
+        '--property',
+        'quantity',
+      ], 2);
+    },
+  );
+
+  test(
+    'generates declared root array boundaries within fixture limits',
+    () async {
+      final source = File(p.join(root.path, 'array.yaml'));
+      void writeSchema(String bounds) => source.writeAsStringSync('''
+type: array
+$bounds
+items:
+  type: object
+  required: [label]
+  properties:
+    label: {type: string, minLength: 12, maxLength: 12}
+''');
+      writeSchema('minItems: 0\nmaxItems: 2');
+      final bytes = source.readAsBytesSync();
+      const generate = ['generate', 'array.yaml', '--seed', '27'];
+      const boundary = [...generate, '--scenario', 'boundary', '--bound'];
+      final success = (await run(generate, 0))['data']['fixture'] as List;
+      final minimum = (await run([...boundary, 'minimum'], 0))['data'];
+      expect(minimum['fixture'], isEmpty);
+      expect(minimum['boundary'], {'bound': 'minimum'});
+      final maximum = (await run([...boundary, 'maximum'], 0))['data'];
+      final rows = maximum['fixture'] as List;
+      expect(rows, hasLength(2));
+      expect(rows.first, success.single);
+      expect(maximum['boundary'], {'bound': 'maximum'});
+      expect(maximum['source']['sha256'], sha256.convert(bytes).toString());
+      await run([...boundary, 'maximum', '--property', 'label'], 2);
+      expect(source.readAsBytesSync(), bytes);
+
+      writeSchema('maxItems: 0');
+      await run([...boundary, 'minimum'], 2);
+      expect(
+        (await run([...boundary, 'maximum'], 0))['data']['fixture'],
+        isEmpty,
+      );
+      writeSchema('minItems: 3\nmaxItems: 2');
+      await run([...boundary, 'maximum'], 2);
+      writeSchema('minItems: 0\nmaxItems: 33');
+      await run([...boundary, 'maximum'], 2);
+    },
+  );
+
+  test(
     'generates a scoped error fixture from the exact stored OpenAPI record',
     () async {
       final file = File(p.join(root.path, 'contract.yaml'))

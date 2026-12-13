@@ -2089,6 +2089,11 @@ capabilities:
       declared stored OpenAPI page or offset operations within response schema bounds.
     specification_section: 38
     status: verified
+  - id: C21.12
+    requirement: Generate explicit numeric and root object-list boundary fixtures from
+      declared standalone schema limits with deterministic siblings and exact provenance.
+    specification_section: 38
+    status: verified
   acceptance_criteria:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
   implementation_paths:
@@ -2110,7 +2115,8 @@ capabilities:
     - T-004ay/Bounded nested error schema references
     - T-004az/Selected OpenAPI success fixtures
     - T-004ba/Caller-sized page and offset payloads
-    source_revision: T-004ba
+    - T-004bb/Declared numeric and object-list boundaries
+    source_revision: T-004bb
   limitations:
   - Fixtures accept caller-selected standalone schemas and explicitly selected stored OpenAPI
     success and error responses. Page and offset scenarios cover object-list payloads with explicit counts.
@@ -2118,7 +2124,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
-  next_action: Generate standalone fixtures at explicitly declared bounds under T-004bb.
+  next_action: Generate standalone string fixtures at explicitly declared length bounds under T-004bc.
 - id: C22
   name: Localization
   specification_refs:
