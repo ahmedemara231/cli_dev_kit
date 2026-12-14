@@ -219,21 +219,102 @@ void main() {
     }
   });
 
-  test('validates nullable schemas before producing null', () {
-    save(
-      _object(
-        {
-          'label': {
-            'type': 'string',
-            'nullable': true,
-            'enum': ['too short', null],
-            'minLength': 20,
+  test(
+    'generates null-only enum values in required nested fields and items',
+    () {
+      save(
+        _object(
+          {
+            'details': _object(
+              {
+                'label': {
+                  'type': 'string',
+                  'nullable': true,
+                  'enum': ['too short', null],
+                  'minLength': 20,
+                },
+                'count': {
+                  'type': ['null', 'integer'],
+                  'minimum': 5,
+                  'enum': [4, null],
+                },
+                'score': {
+                  'type': ['number', 'null'],
+                  'maximum': 2,
+                  'enum': [2.5, null],
+                },
+                'visible': {
+                  'type': 'boolean',
+                  'nullable': true,
+                  'enum': [true, null],
+                },
+              },
+              required: ['label', 'count', 'score', 'visible'],
+            ),
+            'flags': {
+              'type': 'array',
+              'minItems': 2,
+              'maxItems': 2,
+              'items': {
+                'type': ['boolean', 'null'],
+                'enum': [null],
+              },
+            },
           },
+          required: ['details', 'flags'],
+        ),
+      );
+      final result = generate(scenario: 'nullables');
+      expect(result, {
+        'details': {
+          'label': null,
+          'count': null,
+          'score': null,
+          'visible': null,
         },
-        required: ['label'],
-      ),
-    );
-    expect(() => generate(scenario: 'nullables'), throwsFormatException);
+        'flags': [null, null],
+      });
+      expect(generate(scenario: 'nullables'), result);
+      expect(generate, throwsFormatException);
+      expect(() => generate(scenario: 'error'), throwsFormatException);
+    },
+  );
+
+  test('validates nullable schemas before producing null', () {
+    for (final declaration in [
+      {
+        'type': 'boolean',
+        'nullable': false,
+        'enum': [null],
+      },
+      {
+        'type': 'boolean',
+        'nullable': true,
+        'enum': [null, null],
+      },
+      {
+        'type': 'boolean',
+        'nullable': true,
+        'enum': [null, ...List.generate(64, (i) => i)],
+      },
+      {'type': 'boolean', 'nullable': true, 'enum': 'null'},
+      {
+        'type': 'string',
+        'nullable': true,
+        'enum': [null],
+        'minLength': 20,
+        'maxLength': 10,
+      },
+      {
+        'type': 'string',
+        'nullable': true,
+        'enum': [null],
+        'pattern': '^custom',
+      },
+    ]) {
+      save(_object({'field': declaration}, required: ['field']));
+      expect(() => generate(scenario: 'nullables'), throwsFormatException);
+    }
   });
 
   test('generates seeded flat rows satisfying scalar bounds from YAML', () {

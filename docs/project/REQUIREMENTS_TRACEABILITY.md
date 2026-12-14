@@ -176,6 +176,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C21.21 | §38 | Generate deterministic numeric and boolean fixtures from bounded enums subject to declared types and numeric limits. |
 | C21.22 | §38 | Generate deterministic string fixtures from authorized schema enums subject to declared lengths and credential filtering. |
 | C21.23 | §38 | Generate fixtures from explicit single-scalar nullable OpenAPI 3.1 type unions with bounded enum intersection and exact source evidence. |
+| C21.24 | §38 | Generate explicit null for supported standalone scalar enums when the schema admits null and no bounded nonnull witness is available. |
 | C23.5 | §42 | `ai_capabilities.dart` and `ai_capabilities_test.dart` verify strict versioned reports and execution-kind boundaries. |
 | E22.3 | §50 | `ai_capabilities.dart`, `cli.dart`, and the T-007b report and foundation tests verify readiness, offline policy and read-only inventory output. |
 | C37.3 | §67 | `maintenance.dart` and `maintenance_test.dart` verify target ranges and provenance. The T-008e report records the actual Flutter target from a detached checkout. |

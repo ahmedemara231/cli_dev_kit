@@ -2147,6 +2147,10 @@ capabilities:
     requirement: Generate fixtures from explicit single-scalar nullable OpenAPI 3.1 type unions with bounded enum intersection and exact source evidence.
     specification_section: 38
     status: verified
+  - id: C21.24
+    requirement: Generate explicit null for supported standalone scalar enums when the schema admits null and no bounded nonnull witness is available.
+    specification_section: 38
+    status: verified
   acceptance_criteria:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
   implementation_paths:
@@ -2182,7 +2186,8 @@ capabilities:
     - T-004bk/Numeric and boolean fixture enums
     - T-004bl/Bounded string fixture enums
     - T-004bm/OpenAPI 3.1 nullable scalar fixtures
-    source_revision: T-004bm
+    - T-004bn/Declared null-only standalone fixtures
+    source_revision: T-004bn
   limitations:
   - Fixtures accept caller-selected standalone schemas and explicitly selected stored OpenAPI
     success and error responses. Page and offset scenarios cover object-list payloads with explicit counts.
@@ -2192,7 +2197,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
-  next_action: Generate a declared null-only fixture when schema constraints admit no nonnull witness.
+  next_action: Generate explicit null-only stored cursor continuations while preserving row constraints and exact capture provenance.
 - id: C22
   name: Localization
   specification_refs:

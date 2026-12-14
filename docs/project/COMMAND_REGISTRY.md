@@ -85,6 +85,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C21.21 | `mock generate FILE` | Generate deterministic numeric and boolean fixtures from bounded enums subject to declared types and numeric limits. |
 | C21.22 | `mock generate FILE` | Generate deterministic string fixtures from authorized schema enums subject to declared lengths and credential filtering. |
 | C21.23 | `mock generate FILE` | Generate fixtures from explicit single-scalar nullable OpenAPI 3.1 type unions with bounded enum intersection and exact source evidence. |
+| C21.24 | `mock generate FILE` | Generate explicit null for supported standalone scalar enums when the schema admits null and no bounded nonnull witness is available. |
 | C22, C27, C32, C36, C37, C50 | `l10n audit`, `mcp serve`, `security secrets`, `changes`, `upgrade flutter`, `workflow validate`, `workflow run` | scoped package tests |
 | C02 | `profile validate [ID VERSION]` | `test/profiles_test.dart`, `test/cli_workflow_test.dart` |
 | C03, C04 | `skill inspect NAME`, `skill validate [NAME]`, `rule inspect ID` | `test/guidance_test.dart`, `test/cli_workflow_test.dart` |

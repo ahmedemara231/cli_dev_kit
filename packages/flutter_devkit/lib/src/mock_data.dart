@@ -212,13 +212,16 @@ final class MockDataGenerator {
           propertyBoundary: propertyBoundary,
           propertyRows: propertyRows,
           omittedProperty: omittedProperty,
+          allowNullOnly: scenario == 'nullables',
         );
         if (scenario == 'empty' && fields.isNotEmpty) {
           throw const FormatException(
             'An empty object would omit required fixture properties.',
           );
         }
-        return _generateObject(fields, seed, 0);
+        return scenario == 'nullables'
+            ? _generateObject<Object?>(fields, seed, 0)
+            : _generateObject<Object>(fields, seed, 0);
       case 'array':
         _checkKeywords(schema, const {'type', 'items', 'minItems', 'maxItems'});
         final items = schema['items'];
@@ -228,6 +231,7 @@ final class MockDataGenerator {
               : items,
           reserveSchemaNode,
           resolveSchema: resolveSchema,
+          allowNullOnly: scenario == 'nullables',
         );
         final rows = _arrayLength(
           schema,
@@ -235,9 +239,15 @@ final class MockDataGenerator {
           requestedRows: requestedRows,
         );
         _checkFixtureSize(1 + rows * _objectSize(fields));
+        if (scenario == 'nullables') {
+          return [
+            for (var row = 0; row < rows; row++)
+              _generateObject<Object?>(fields, seed, row),
+          ];
+        }
         return [
           for (var row = 0; row < rows; row++)
-            _generateObject(fields, seed, row),
+            _generateObject<Object>(fields, seed, row),
         ];
       default:
         throw const FormatException(
@@ -247,14 +257,14 @@ final class MockDataGenerator {
   }
 }
 
-Object? _applyNullableDeclarations(Object value, Map schema) {
+Object? _applyNullableDeclarations(Object? value, Map schema) {
   if ((schema['nullable'] == true ||
           _nullableFixtureScalar(schema['type']) != null) &&
       (!schema.containsKey('enum') ||
           (schema['enum'] as List).contains(null))) {
     return null;
   }
-  if (value is Map<String, Object>) {
+  if (value is Map<String, Object?>) {
     final properties = schema['properties'] as Map?;
     return {
       for (final entry in value.entries)
@@ -266,10 +276,7 @@ Object? _applyNullableDeclarations(Object value, Map schema) {
   }
   if (value is List) {
     final items = schema['items'] as Map;
-    return [
-      for (final item in value)
-        _applyNullableDeclarations(item as Object, items),
-    ];
+    return [for (final item in value) _applyNullableDeclarations(item, items)];
   }
   return value;
 }
@@ -281,7 +288,7 @@ String? _nullableFixtureScalar(Object? type) => switch (type) {
   _ => null,
 };
 
-typedef _FixtureRenderer = Object Function(Digest digest);
+typedef _FixtureRenderer = Object? Function(Digest digest);
 typedef _SchemaResolver = Map<String, dynamic>? Function(Map<String, dynamic>);
 typedef _PropertyBoundary = ({String property, FixtureBoundary bound});
 typedef _PropertyRows = ({String property, int rows});
@@ -327,6 +334,7 @@ Map<String, _Fixture> _objectFields(
   _PropertyBoundary? propertyBoundary,
   _PropertyRows? propertyRows,
   String? omittedProperty,
+  bool allowNullOnly = false,
 }) {
   if (schema is! Map<String, dynamic> || schema['type'] != 'object') {
     throw const FormatException('Expected an object fixture schema.');
@@ -394,6 +402,7 @@ Map<String, _Fixture> _objectFields(
         requestedRows: propertyRows != null && propertyRows.property == name
             ? propertyRows.rows
             : null,
+        allowNullOnly: allowNullOnly,
       ),
   };
   _checkFixtureSize(_objectSize(fields));
@@ -408,6 +417,7 @@ _Fixture _fieldFixture(
   _SchemaResolver? resolveSchema, {
   FixtureBoundary? boundary,
   int? requestedRows,
+  bool allowNullOnly = false,
 }) {
   reserve();
   if (depth > _maxDepth) {
@@ -428,7 +438,14 @@ _Fixture _fieldFixture(
     }
   }
 
-  final type = _nullableFixtureScalar(schema['type']) ?? schema['type'];
+  final nullableScalar = _nullableFixtureScalar(schema['type']);
+  final type = nullableScalar ?? schema['type'];
+  final enumValues = schema['enum'];
+  final nullAllowed =
+      allowNullOnly &&
+      (schema['nullable'] == true || nullableScalar != null) &&
+      enumValues is List &&
+      enumValues.contains(null);
   if (requestedRows != null && type != 'array') {
     throw const FormatException(
       'Pagination items require an array of objects.',
@@ -445,13 +462,13 @@ _Fixture _fieldFixture(
         reserve,
         depth: depth,
         resolveSchema: resolveSchema,
+        allowNullOnly: allowNullOnly,
       );
       return (
         size: _objectSize(fields),
-        render: (digest) => {
-          for (final field in fields.entries)
-            field.key: field.value.render(_nestedDigest(digest, field.key)),
-        },
+        render: (digest) => allowNullOnly
+            ? _renderNestedFields<Object?>(fields, digest)
+            : _renderNestedFields<Object>(fields, digest),
       );
     case 'array':
       _checkKeywords(schema, const {
@@ -478,6 +495,7 @@ _Fixture _fieldFixture(
         depth + 1,
         reserve,
         resolveSchema,
+        allowNullOnly: allowNullOnly,
       );
       final length = _arrayLength(
         schema,
@@ -488,10 +506,9 @@ _Fixture _fieldFixture(
       _checkFixtureSize(size);
       return (
         size: size,
-        render: (digest) => [
-          for (var index = 0; index < length; index++)
-            item.render(_nestedDigest(digest, index)),
-        ],
+        render: (digest) => allowNullOnly
+            ? _renderItems<Object?>(item, length, digest)
+            : _renderItems<Object>(item, length, digest),
       );
     case 'string':
       _checkKeywords(schema, const {
@@ -500,7 +517,14 @@ _Fixture _fieldFixture(
         'maxLength',
         'enum',
       });
-      return (size: 1, render: _stringFixture(schema, boundary: boundary));
+      return (
+        size: 1,
+        render: _stringFixture(
+          schema,
+          boundary: boundary,
+          nullAllowed: nullAllowed,
+        ),
+      );
     case 'integer' || 'number':
       _checkKeywords(schema, const {
         ..._scalarKeywords,
@@ -514,6 +538,7 @@ _Fixture _fieldFixture(
           schema,
           integer: type == 'integer',
           boundary: boundary,
+          nullAllowed: nullAllowed,
         ),
       );
     case 'boolean':
@@ -522,7 +547,9 @@ _Fixture _fieldFixture(
         final choices = _fixtureEnum<bool>(
           schema['enum'],
           (value) => value is bool ? value : null,
+          nullAllowed: nullAllowed,
         );
+        if (choices.isEmpty) return (size: 1, render: (_) => null);
         return (
           size: 1,
           render: (digest) => choices[_sample(digest) % choices.length],
@@ -599,6 +626,7 @@ Digest _nestedDigest(Digest parent, Object key) =>
 _FixtureRenderer _stringFixture(
   Map<String, dynamic> schema, {
   FixtureBoundary? boundary,
+  required bool nullAllowed,
 }) {
   final declaredMinimum = _nonnegativeInteger(schema, 'minLength');
   final minimum = declaredMinimum ?? 0;
@@ -629,7 +657,8 @@ _FixtureRenderer _stringFixture(
               count <= _maxTextLength
           ? value
           : null;
-    });
+    }, nullAllowed: nullAllowed);
+    if (choices.isEmpty) return (_) => null;
     if (boundary != null) {
       final lengths = choices.map((value) => value.runes.length);
       final selected = lengths.reduce(
@@ -658,6 +687,7 @@ _FixtureRenderer _numericFixture(
   Map<String, dynamic> schema, {
   required bool integer,
   FixtureBoundary? boundary,
+  required bool nullAllowed,
 }) {
   final minimum = _bound(schema, 'minimum');
   final maximum = _bound(schema, 'maximum');
@@ -683,7 +713,8 @@ _FixtureRenderer _numericFixture(
         return null;
       }
       return integer ? value.toInt() : value;
-    });
+    }, nullAllowed: nullAllowed);
+    if (choices.isEmpty) return (_) => null;
     return switch (boundary) {
       FixtureBoundary.minimum => (_) => choices.reduce(math.min),
       FixtureBoundary.maximum => (_) => choices.reduce(math.max),
@@ -712,8 +743,9 @@ _FixtureRenderer _numericFixture(
 
 List<T> _fixtureEnum<T extends Object>(
   Object? input,
-  T? Function(Object?) allowedValue,
-) {
+  T? Function(Object?) allowedValue, {
+  required bool nullAllowed,
+}) {
   if (input is! List ||
       input.isEmpty ||
       input.length > _maxEnumValues ||
@@ -723,7 +755,7 @@ List<T> _fixtureEnum<T extends Object>(
     );
   }
   final allowed = input.map(allowedValue).nonNulls.toList(growable: false);
-  if (allowed.isEmpty) {
+  if (allowed.isEmpty && !nullAllowed) {
     throw const FormatException(
       'No fixture enum value satisfies the supported constraints.',
     );
@@ -760,7 +792,7 @@ num? _bound(Map<String, dynamic> schema, String key) {
   return value;
 }
 
-Map<String, Object> _generateObject(
+Map<String, T> _generateObject<T extends Object?>(
   Map<String, _Fixture> fields,
   int seed,
   int row,
@@ -768,8 +800,25 @@ Map<String, Object> _generateObject(
   for (final field in fields.entries)
     field.key: field.value.render(
       sha256.convert(utf8.encode(jsonEncode([seed, row, field.key]))),
-    ),
+    ) as T,
 };
+
+Map<String, T> _renderNestedFields<T extends Object?>(
+  Map<String, _Fixture> fields,
+  Digest digest,
+) => {
+  for (final field in fields.entries)
+    field.key: field.value.render(_nestedDigest(digest, field.key)) as T,
+};
+
+List<T> _renderItems<T extends Object?>(
+  _Fixture item,
+  int length,
+  Digest digest,
+) => [
+  for (var index = 0; index < length; index++)
+    item.render(_nestedDigest(digest, index)) as T,
+];
 
 int _sample(Digest digest) =>
     digest.bytes.take(4).fold(0, (value, byte) => value * 256 + byte);
