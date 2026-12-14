@@ -89,6 +89,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C21.25 | `mock generate FILE` | Generate an explicit null-only cursor continuation from a selected stored response while preserving bounded seeded rows and exact provenance. |
 | C21.26 | `preview SCOPE NAME --kind form --contract ID --operation ID` | Verify independent light and dark appearance and LTR and RTL direction at narrow and desktop widths while retaining entered form values. |
 | C21.27 | `preview SCOPE NAME --kind form --contract ID --operation ID` | Preview bounded schema-declared string choices using ordinal synthetic labels, with original values and defaults withheld. |
+| C21.28 | `preview SCOPE NAME --contract ID --operation ID` | Verify keyboard traversal and activation in the isolated Flutter list and form previews. |
 | C22, C27, C32, C36, C37, C50 | `l10n audit`, `mcp serve`, `security secrets`, `changes`, `upgrade flutter`, `workflow validate`, `workflow run` | scoped package tests |
 | C02 | `profile validate [ID VERSION]` | `test/profiles_test.dart`, `test/cli_workflow_test.dart` |
 | C03, C04 | `skill inspect NAME`, `skill validate [NAME]`, `rule inspect ID` | `test/guidance_test.dart`, `test/cli_workflow_test.dart` |

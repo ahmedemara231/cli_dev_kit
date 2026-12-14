@@ -2163,6 +2163,10 @@ capabilities:
     requirement: Preview bounded schema-declared string choices using ordinal synthetic labels, with original values and defaults withheld.
     specification_section: 38
     status: verified
+  - id: C21.28
+    requirement: Verify keyboard traversal and activation in the isolated Flutter list and form previews.
+    specification_section: 37
+    status: verified
   acceptance_criteria:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
   implementation_paths:
@@ -2202,7 +2206,8 @@ capabilities:
     - T-004bo/Declared null-only stored cursor continuations
     - T-004bp/Flutter form preview themes and direction
     - T-004bq/Synthetic form choices from declared enums
-    source_revision: T-004bq
+    - T-004br/Keyboard traversal in Flutter previews
+    source_revision: T-004br
   limitations:
   - Fixtures accept caller-selected standalone schemas and explicitly selected stored OpenAPI
     success and error responses. Page and offset scenarios cover object-list payloads with explicit counts.
@@ -2212,7 +2217,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
-  next_action: Verify keyboard traversal and activation in the isolated Flutter previews.
+  next_action: Associate a stored fixture report with an explicitly selected active feature and exact OpenAPI response evidence.
 - id: C22
   name: Localization
   specification_refs:

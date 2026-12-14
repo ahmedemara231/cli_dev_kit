@@ -91,7 +91,8 @@ These tasks extend decomposition of the 11 parent workstreams. Readiness follows
 | T-004bo | T-004, C21.2, T-004bn | Generate explicit null-only stored cursor continuations while preserving row constraints and exact capture provenance. | Complete for supported fixture values. |
 | T-004bp | T-004, C21.1, T-004bo | Verify independent light and dark appearance and LTR and RTL direction in the isolated Flutter form preview. | Complete for supported fixture values. |
 | T-004bq | T-004, C21.2, T-004bp | Preview bounded schema-declared string choices with input validation and simulated submission. | Complete for supported fixture values. |
-| T-004br | T-004, C21.1, T-004bq | Verify keyboard traversal and activation in the isolated Flutter previews. | Ready |
+| T-004br | T-004, C21.1, T-004bq | Verify keyboard traversal and activation in the isolated Flutter previews. | Complete for supported fixture values. |
+| T-004bs | T-004, C21.2, T-004br | Associate a stored fixture report with an explicitly selected active feature and exact OpenAPI response evidence. | Ready |
 | T-005av | T-005, C13, T-005au | Capture bounded in-project analyzer options includes in graph evidence. Verify indirect drift, unsafe links and absent or cyclic includes. | Queued |
 | T-006e | T-006, C22, T-001 | Detect existing ARB localization configuration and report missing and duplicate keys. Verify scoped catalogs and preserved translations. | Local verified |
 | T-006f | C22.1, C22.3–.4, T-006e | Validate configured Flutter ARB message syntax and placeholder compatibility via the local adapter. Verify ICU plural/select shapes, malformed inputs and intact translations. | Local verified |

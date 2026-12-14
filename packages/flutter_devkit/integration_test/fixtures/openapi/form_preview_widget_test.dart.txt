@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -11,6 +12,48 @@ String fieldValue(WidgetTester tester, Finder field) => tester
     .text;
 
 void main() {
+  testWidgets('keyboard reaches required fields and submits the preview form', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const DevKitFormPreview());
+    await tester.pumpAndSettle();
+    final label = find.byKey(const ValueKey('label'));
+    final quantity = find.byKey(const ValueKey('quantity'));
+
+    Future<void> tabTo(Finder control) async {
+      final target = tester.element(control);
+      for (var attempt = 0; attempt < 16; attempt++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        var reached = false;
+        FocusManager.instance.primaryFocus?.context?.visitAncestorElements((
+          ancestor,
+        ) {
+          reached = identical(ancestor, target);
+          return !reached;
+        });
+        if (reached) return;
+      }
+      fail('Cannot reach $control by keyboard.');
+    }
+
+    await tabTo(label);
+    tester.testTextInput.enterText('Keyboard item');
+    await tester.pump();
+    expect(fieldValue(tester, label), 'Keyboard item');
+    await tabTo(quantity);
+    tester.testTextInput.enterText('3');
+    await tester.pump();
+    expect(fieldValue(tester, quantity), '3');
+    await tabTo(find.widgetWithText(FilledButton, 'Submit'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('Submitted.'), findsOneWidget);
+    expect(fieldValue(tester, label), 'Keyboard item');
+    expect(fieldValue(tester, quantity), '3');
+    expect(tester.takeException(), isNull);
+  });
+
   for (final width in [320.0, 1280.0]) {
     testWidgets('form appearance changes preserve input at width $width', (
       tester,
