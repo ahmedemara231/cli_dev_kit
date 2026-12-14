@@ -215,6 +215,13 @@ paths:
                   default: withheld_default_label
                   example: withheld_form_example
                 quantity: {type: integer, minimum: 1, maximum: 4, default: 2}
+                category:
+                  type: string
+                  minLength: 17
+                  maxLength: 17
+                  enum: [x, withheld_choice_a, withheld_choice_b, withheld_choice_long]
+                  default: withheld_choice_a
+                  example: withheld_choice_b
       responses:
         '201': {}
     put:
@@ -226,7 +233,19 @@ paths:
               type: object
               required: [category]
               properties:
-                category: {type: string, enum: [withheld_choice]}
+                category: {type: string, minLength: 40, enum: [withheld_choice]}
+      responses:
+        '200': {}
+    patch:
+      operationId: oversizedChoices
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [category]
+              properties:
+                category: {type: string, enum: ${jsonEncode(List.generate(65, (index) => 'withheld_choice_$index'))}}
       responses:
         '200': {}
 ''');
@@ -298,6 +317,12 @@ paths:
       ];
       final invalid = await run([...formArgs, 'replaceItem'], 2, mock: false);
       expect(jsonEncode(invalid), isNot(contains('withheld_choice')));
+      final oversized = await run(
+        [...formArgs, 'oversizedChoices'],
+        2,
+        mock: false,
+      );
+      expect(jsonEncode(oversized), isNot(contains('withheld_choice')));
       await run([...formArgs, 'listItems'], 2, mock: false);
       await run([...formArgs, 'createItem', '--status', '201'], 2, mock: false);
       await run([...formArgs, 'createItem', '--seed', '3'], 2, mock: false);
@@ -314,10 +339,15 @@ paths:
       expect(form['source']['original_source']['sha256'], sourceHash);
       final generatedForm = File(p.join(root.path, formTarget))
           .readAsStringSync();
+      expect(generatedForm, contains('Option 1'));
+      expect(generatedForm, contains('Option 2'));
+      expect(generatedForm, isNot(contains('Option 3')));
       expect(
         generatedForm,
         isNot(
-          matches('withheld_default|withheld_form_example|defaultValue: 2'),
+          matches(
+            'withheld_default|withheld_form_example|withheld_choice|defaultValue: 2',
+          ),
         ),
       );
       expect(manifest.readAsBytesSync(), manifestBefore);

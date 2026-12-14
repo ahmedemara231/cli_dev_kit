@@ -365,12 +365,10 @@ final class ContractService {
     });
     List<String>? choices;
     if (schema.containsKey('enum')) {
-      if (preview) {
-        throw const FormatException(
-          'Form previews require properties without string enums.',
-        );
-      }
       final raw = schema['enum'];
+      if (preview && raw is List && raw.length > 64) {
+        throw const FormatException('Form previews support up to 64 choices.');
+      }
       if (raw is! List ||
           raw.isEmpty ||
           raw.any((value) => value is! String) ||
@@ -421,13 +419,28 @@ final class ContractService {
         );
       }
     }
+    final previewChoices = preview && choices != null;
+    if (previewChoices) {
+      // Apply the declared length limits before assigning synthetic labels.
+      final count = choices.where((choice) {
+        final length = choice.runes.length;
+        return (minLength == null || length >= minLength) &&
+            (maxLength == null || length <= maxLength);
+      }).length;
+      if (count == 0) {
+        throw const FormatException(
+          'No declared choice satisfies the preview bounds.',
+        );
+      }
+      choices = [for (var index = 1; index <= count; index++) 'Option $index'];
+    }
     return _RequestProperty(
       name: name,
       kind: kind,
       required: required,
       choices: choices,
-      minLength: minLength,
-      maxLength: maxLength,
+      minLength: previewChoices ? null : minLength,
+      maxLength: previewChoices ? null : maxLength,
       minimum: minimum,
       maximum: maximum,
       defaultValue: preview ? null : defaultValue,

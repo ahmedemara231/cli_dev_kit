@@ -63,8 +63,14 @@ void main() {
 
     final label = find.byKey(const ValueKey('label'));
     final quantity = find.byKey(const ValueKey('quantity'));
+    final category = find.byKey(const ValueKey('category'));
+    final dropdown = find.descendant(
+      of: category,
+      matching: find.byType(DropdownButton<String>),
+    );
     expect(fieldValue(tester, label), isEmpty);
     expect(fieldValue(tester, quantity), isEmpty);
+    expect(tester.widget<DropdownButton<String>>(dropdown).value, isNull);
     expect(find.textContaining('withheld_preview_'), findsNothing);
 
     Future<void> submit() async {
@@ -87,8 +93,18 @@ void main() {
 
     await tester.enterText(label, 'Demo item');
     await tester.enterText(quantity, '3');
+    await tester.ensureVisible(category);
+    await tester.tap(dropdown);
+    await tester.pumpAndSettle();
+    expect(find.text('Option 1'), findsWidgets);
+    expect(find.text('Option 2'), findsWidgets);
+    expect(find.text('Option 3'), findsNothing);
+    expect(find.textContaining('withheld_preview_'), findsNothing);
+    await tester.tap(find.text('Option 2').last);
+    await tester.pumpAndSettle();
     await submit();
     expect(find.text('Submitted.'), findsOneWidget);
+    expect(tester.widget<DropdownButton<String>>(dropdown).value, 'Option 2');
 
     final failure = find.widgetWithText(SwitchListTile, 'Simulate failure');
     await tester.tap(failure);
@@ -105,6 +121,7 @@ void main() {
     expect(find.text('Could not submit. Please try again.'), findsNothing);
     expect(fieldValue(tester, label), 'Demo item');
     expect(fieldValue(tester, quantity), '3');
+    expect(tester.widget<DropdownButton<String>>(dropdown).value, 'Option 2');
     expect(tester.takeException(), isNull);
   });
 }
