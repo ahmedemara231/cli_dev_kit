@@ -91,10 +91,7 @@ final class ContractCatalog {
         normalized == null ||
         normalized.parameterized ||
         containsRecognizedCredential(normalized.type) ||
-        operation.isEmpty ||
-        operation.length > 128 ||
-        _openApiMetadataControl.hasMatch(operation) ||
-        containsRecognizedCredential(operation)) {
+        !_safeFixtureOperation(operation)) {
       throw const FormatException(
         'Select a safe operation, status matching the scenario and media type.',
       );
@@ -171,6 +168,33 @@ final class ContractCatalog {
         'operation': operation,
         'response_status': status,
         'media_type': normalized.type,
+      },
+    );
+  }
+
+  /// Renders a synthetic form from a write request in one exact OpenAPI capture.
+  ({String content, Map<String, Object?> source}) formPreview(
+    String id, {
+    required String operation,
+    required bool useMaterialUi,
+  }) {
+    if (!_safeFixtureOperation(operation)) {
+      throw const FormatException('Select a safe stored operation ID.');
+    }
+    final captured = capture(id);
+    final contract = _validatedOpenApi(captured.document);
+    return (
+      content: contract.service.renderFormPreview(
+        operation,
+        useMaterialUi: useMaterialUi,
+      ),
+      source: {
+        'format': 'openapi',
+        'path': captured.path,
+        'sha256': captured.sha256,
+        if (contract.source != null) 'original_source': contract.source,
+        'operation': operation,
+        'media_type': 'application/json',
       },
     );
   }
@@ -747,6 +771,12 @@ final _unsafeParameterName = RegExp(
 );
 final _errorResponseStatus = RegExp(r'^[45][0-9]{2}(?![\s\S])');
 final _successResponseStatus = RegExp(r'^2[0-9]{2}(?![\s\S])');
+
+bool _safeFixtureOperation(String operation) =>
+    operation.isNotEmpty &&
+    operation.length <= 128 &&
+    !_openApiMetadataControl.hasMatch(operation) &&
+    !containsRecognizedCredential(operation);
 
 Map<String, Object?>? _compareParameterDeclarations(
   Map<String, Object?> before,

@@ -2110,6 +2110,11 @@ capabilities:
       in the isolated Flutter list preview at desktop and narrow viewport widths.
     specification_section: 37
     status: verified
+  - id: C21.16
+    requirement: Generate and run an isolated Flutter form preview with contract-driven
+      validation and simulated submission, failure and recovery for selected stored requests.
+    specification_section: 37
+    status: verified
   acceptance_criteria:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
   implementation_paths:
@@ -2137,16 +2142,18 @@ capabilities:
     - T-004bc/Declared string length boundaries
     - T-004bd/Development-only Flutter list preview
     - T-004be/Flutter preview appearance and direction
-    source_revision: T-004be
+    - T-004bf/Flutter form preview and simulated submission
+    source_revision: T-004bf
   limitations:
   - Fixtures accept caller-selected standalone schemas and explicitly selected stored OpenAPI
     success and error responses. Page and offset scenarios cover object-list payloads with explicit counts.
-    The isolated Flutter preview supports explicitly selected GET list presentations. Broader component
+    Isolated Flutter previews support explicitly selected GET lists and primitive write-request forms.
+    Form previews withhold stored defaults and examples and refuse string enums. Broader component
     catalog and variants, richer fixture constraints, cursor and other fixture scenarios remain open.
   blockers: []
   remaining_tasks:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
-  next_action: Generate an isolated Flutter form preview and verify simulated submission and validation under T-004bf.
+  next_action: Generate bounded cursor fixtures with explicit continuation and item selection under T-004bg.
 - id: C22
   name: Localization
   specification_refs:

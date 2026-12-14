@@ -124,6 +124,35 @@ paths:
                   properties:
                     label: {type: string, example: withheld_source_label}
                     privateNote: {type: string}
+    post:
+      operationId: createItem
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [label, quantity]
+              properties:
+                label:
+                  type: string
+                  minLength: 3
+                  default: withheld_default_label
+                  example: withheld_form_example
+                quantity: {type: integer, minimum: 1, maximum: 4, default: 2}
+      responses:
+        '201': {}
+    put:
+      operationId: replaceItem
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [category]
+              properties:
+                category: {type: string, enum: [withheld_choice]}
+      responses:
+        '200': {}
 ''');
       final sourceHash = sha256.convert(contract.readAsBytesSync()).toString();
       await run(['api', 'import', 'preview.yaml'], 0, mock: false);
@@ -175,6 +204,41 @@ paths:
       );
       await run(args, 2, mock: false);
       expect(output.readAsBytesSync(), bytes);
+
+      const formArgs = [
+        'preview',
+        'catalog',
+        'inventory',
+        '--kind',
+        'form',
+        '--contract',
+        'preview',
+        '--operation',
+      ];
+      final invalid = await run([...formArgs, 'replaceItem'], 2, mock: false);
+      expect(jsonEncode(invalid), isNot(contains('withheld_choice')));
+      await run([...formArgs, 'listItems'], 2, mock: false);
+      await run([...formArgs, 'createItem', '--status', '201'], 2, mock: false);
+      await run([...formArgs, 'createItem', '--seed', '3'], 2, mock: false);
+      final form = (await run(
+        [...formArgs, 'createItem'],
+        0,
+        mock: false,
+      ))['data'];
+      const formTarget =
+          'tool/devkit_preview/catalog/inventory_form_preview.dart';
+      expect(form['files'], [formTarget]);
+      expect(form['submission'], 'simulated');
+      expect(form['scenarios'], ['validation', 'success', 'error']);
+      expect(form['source']['original_source']['sha256'], sourceHash);
+      final generatedForm = File(p.join(root.path, formTarget))
+          .readAsStringSync();
+      expect(
+        generatedForm,
+        isNot(
+          matches('withheld_default|withheld_form_example|defaultValue: 2'),
+        ),
+      );
       expect(manifest.readAsBytesSync(), manifestBefore);
       expect(main.readAsBytesSync(), mainBefore);
     },

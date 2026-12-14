@@ -77,6 +77,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C21.13 | `mock generate FILE --scenario boundary --bound minimum\|maximum --property NAME` | Generates a declared length boundary for a required top-level string under the synthetic generation cap. |
 | C21.14 | `preview SCOPE NAME --contract ID --operation ID --status CODE [--seed N]` | Generates a create-only development entrypoint for an active feature and stored OpenAPI JSON list. The returned path can be selected with `flutter run --target PATH`. |
 | C21.15 | `preview SCOPE NAME --contract ID --operation ID --status CODE [--seed N]` | The generated list preview provides independent appearance and direction controls. |
+| C21.16 | `preview SCOPE NAME --kind form --contract ID --operation ID` | Generates a create-only synthetic form entrypoint and reports exact stored request provenance and simulated submission. |
 | C22, C27, C32, C36, C37, C50 | `l10n audit`, `mcp serve`, `security secrets`, `changes`, `upgrade flutter`, `workflow validate`, `workflow run` | scoped package tests |
 | C02 | `profile validate [ID VERSION]` | `test/profiles_test.dart`, `test/cli_workflow_test.dart` |
 | C03, C04 | `skill inspect NAME`, `skill validate [NAME]`, `rule inspect ID` | `test/guidance_test.dart`, `test/cli_workflow_test.dart` |

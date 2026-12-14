@@ -1,0 +1,66 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../tool/devkit_preview/catalog/inventory_form_preview.dart';
+
+void main() {
+  testWidgets('form preview validates, simulates failure and recovers', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const DevKitFormPreview());
+    await tester.pumpAndSettle();
+    expect(find.text('Synthetic form preview'), findsOneWidget);
+
+    final label = find.byKey(const ValueKey('label'));
+    final quantity = find.byKey(const ValueKey('quantity'));
+    String fieldValue(Finder field) => tester
+        .widget<EditableText>(
+          find.descendant(of: field, matching: find.byType(EditableText)),
+        )
+        .controller
+        .text;
+    expect(fieldValue(label), isEmpty);
+    expect(fieldValue(quantity), isEmpty);
+    expect(find.textContaining('withheld_preview_'), findsNothing);
+
+    Future<void> submit() async {
+      final button = find.text('Submit');
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    await submit();
+    expect(find.text('Required.'), findsNWidgets(2));
+    expect(find.text('Submitted.'), findsNothing);
+
+    await tester.enterText(label, 'x');
+    await tester.enterText(quantity, '5');
+    await submit();
+    expect(find.text('Minimum characters: 2.'), findsOneWidget);
+    expect(find.text('Maximum: 4.'), findsOneWidget);
+    expect(find.text('Submitted.'), findsNothing);
+
+    await tester.enterText(label, 'Demo item');
+    await tester.enterText(quantity, '3');
+    await submit();
+    expect(find.text('Submitted.'), findsOneWidget);
+
+    final failure = find.widgetWithText(SwitchListTile, 'Simulate failure');
+    await tester.tap(failure);
+    await tester.pumpAndSettle();
+    await submit();
+    expect(find.text('Could not submit. Please try again.'), findsOneWidget);
+    expect(find.text('Submitted.'), findsNothing);
+    expect(find.textContaining('Synthetic submit failure'), findsNothing);
+
+    await tester.tap(failure);
+    await tester.pumpAndSettle();
+    await submit();
+    expect(find.text('Submitted.'), findsOneWidget);
+    expect(find.text('Could not submit. Please try again.'), findsNothing);
+    expect(fieldValue(label), 'Demo item');
+    expect(fieldValue(quantity), '3');
+    expect(tester.takeException(), isNull);
+  });
+}

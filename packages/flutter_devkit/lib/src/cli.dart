@@ -216,6 +216,7 @@ Commands
   mock generate CONTRACT --stored --scenario success|error --operation ID --status CODE --media TYPE
   mock generate CONTRACT --stored --scenario pagination --operation ID --status CODE --media TYPE --rows N
   preview SCOPE NAME --contract ID --operation ID --status CODE [--seed N]
+  preview SCOPE NAME --kind form --contract ID --operation ID
   mock generate CONTRACT --stored --scenario error --operation ID --status CODE --media TYPE
                                             Generate a local synthetic JSON fixture
 
@@ -4228,11 +4229,12 @@ final class DevKitCli {
     bool dryRun,
   ) async {
     const syntax =
-        'preview SCOPE NAME --contract ID --operation ID --status CODE [--seed N]';
+        'preview SCOPE NAME --contract ID --operation ID [--kind list|form]';
     final local =
         (ArgParser()
               ..addOption('contract')
               ..addOption('operation')
+              ..addOption('kind', allowed: ['list', 'form'], defaultsTo: 'list')
               ..addOption('status')
               ..addOption('seed', defaultsTo: '0'))
             .parse(arguments);
@@ -4241,12 +4243,13 @@ final class DevKitCli {
     final operation = local.option('operation');
     final status = local.option('status');
     final seed = int.tryParse(local.option('seed')!, radix: 10);
-    if (contract == null ||
-        operation == null ||
-        status == null ||
-        seed == null) {
+    final kind = local.option('kind')!;
+    if (contract == null || operation == null) {
+      throw const FormatException('Select a contract and operation.');
+    }
+    if (kind == 'form' && (status != null || local.wasParsed('seed'))) {
       throw const FormatException(
-        'Select a contract, operation, status and decimal seed.',
+        '--status and --seed apply to list previews.',
       );
     }
     final [scope, name] = local.rest;
@@ -4255,7 +4258,65 @@ final class DevKitCli {
       throw const FormatException('Select a safe feature identifier.');
     }
     final dependencies = _flutterDependencies(project);
-    final selected = ContractCatalog(project).responseFixtureSchema(
+    final catalog = ContractCatalog(project);
+    final useMaterialUi = dependencies.containsKey('material_ui');
+    final String entrypoint;
+    final String content;
+    final Map<String, Object?> evidence;
+    if (kind == 'form') {
+      entrypoint = 'tool/devkit_preview/$scope/${name}_form_preview.dart';
+      final selected = catalog.formPreview(
+        contract,
+        operation: operation,
+        useMaterialUi: useMaterialUi,
+      );
+      content = selected.content;
+      evidence = {
+        'source': selected.source,
+        'submission': 'simulated',
+        'scenarios': ['validation', 'success', 'error'],
+      };
+    } else {
+      if (status == null || seed == null) {
+        throw const FormatException(
+          'Select a status and decimal seed for the list.',
+        );
+      }
+      entrypoint = 'tool/devkit_preview/$scope/${name}_preview.dart';
+      final list = _listPreview(
+        catalog,
+        contract,
+        operation,
+        status,
+        seed,
+        useMaterialUi,
+      );
+      content = list.content;
+      evidence = list.evidence;
+    }
+    final result = await _apply(project, _effectiveConfig(project), {
+      entrypoint: content,
+    }, dryRun);
+    return _Result.ok({
+      ...result.data,
+      'entrypoint': entrypoint,
+      'feature': {'scope': scope, 'name': name, 'path': feature['path']},
+      'selection': 'caller_selected',
+      'synthetic': true,
+      'kind': kind,
+      ...evidence,
+    });
+  }
+
+  ({String content, Map<String, Object?> evidence}) _listPreview(
+    ContractCatalog catalog,
+    String contract,
+    String operation,
+    String status,
+    int seed,
+    bool useMaterialUi,
+  ) {
+    final selected = catalog.responseFixtureSchema(
       contract,
       operation: operation,
       status: status,
@@ -4274,31 +4335,25 @@ final class DevKitCli {
       );
     }
     final allowsEmpty = (selected.schema['minItems'] ?? 0) == 0;
-    final entrypoint = 'tool/devkit_preview/$scope/${name}_preview.dart';
     final source = selected.service.renderListPreview(
       operation,
       status: status,
       rows: fixture,
       allowsEmpty: allowsEmpty,
-      useMaterialUi: dependencies.containsKey('material_ui'),
+      useMaterialUi: useMaterialUi,
     );
-    final result = await _apply(project, _effectiveConfig(project), {
-      entrypoint: source,
-    }, dryRun);
-    return _Result.ok({
-      ...result.data,
-      'entrypoint': entrypoint,
-      'feature': {'scope': scope, 'name': name, 'path': feature['path']},
-      'selection': 'caller_selected',
-      'synthetic': true,
-      'seed': seed,
-      'source': selected.source,
-      'scenarios': ['success', 'loading', if (allowsEmpty) 'empty', 'error'],
-      'variants': {
-        'theme': ['light', 'dark'],
-        'direction': ['ltr', 'rtl'],
+    return (
+      content: source,
+      evidence: {
+        'seed': seed,
+        'source': selected.source,
+        'scenarios': ['success', 'loading', if (allowsEmpty) 'empty', 'error'],
+        'variants': {
+          'theme': ['light', 'dark'],
+          'direction': ['ltr', 'rtl'],
+        },
       },
-    });
+    );
   }
 
   static Map<String, Object?> _validateStoredApiContract(

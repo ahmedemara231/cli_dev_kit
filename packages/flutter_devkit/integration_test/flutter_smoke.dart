@@ -35,6 +35,10 @@ Future<void> main(List<String> arguments) async {
       ('feature.yaml', 'feature.yaml'),
       ('widget_test.dart.txt', 'test/widget_test.dart'),
       ('preview_widget_test.dart.txt', 'test/preview_widget_test.dart'),
+      (
+        'form_preview_widget_test.dart.txt',
+        'test/form_preview_widget_test.dart',
+      ),
       if (buildWeb) ('main.dart.txt', 'lib/main.dart'),
     ]);
     final snapshot = p.join(scratch.path, 'devkit.dill');
@@ -134,83 +138,129 @@ Future<String> _verifyPreview(
       File(p.joinAll([project.path, ...relative.split('/')]));
 
   const entrypoint = 'tool/devkit_preview/catalog/inventory_preview.dart';
+  const formEntrypoint =
+      'tool/devkit_preview/catalog/inventory_form_preview.dart';
   const catalog = '.devkit/contracts/contract.json';
   const feature = '.devkit/features/catalog/inventory.yaml';
   const archive = 'contract.archive';
-  const args = [
+  const selectionArgs = [
     'preview',
     'catalog',
     'inventory',
     '--contract',
     'contract',
-    '--operation',
-    'listItems',
-    '--status',
-    '200',
-    '--seed',
-    '27',
   ];
   await devkit(['feature', 'import', 'feature.yaml']);
   file('contract.yaml').renameSync(file(archive).path);
 
   Map<String, String> projectHashes() => {
     for (final entity in project.listSync(recursive: true, followLinks: false))
-      if (entity is File && entity.path != file(entrypoint).path)
-        p.relative(entity.path, from: project.path): _fileHash(entity),
+      if (entity is File)
+        p.posix.joinAll(p.split(p.relative(entity.path, from: project.path))):
+            _fileHash(entity),
   };
 
-  final before = projectHashes();
-  void verifyUnchanged() {
+  final expected = projectHashes();
+  void verifyProject() {
     final after = projectHashes();
-    if (after.length != before.length ||
-        before.entries.any((entry) => after[entry.key] != entry.value)) {
-      throw StateError('Preview modified files outside its entrypoint.');
+    if (after.length != expected.length ||
+        expected.entries.any((entry) => after[entry.key] != entry.value)) {
+      throw StateError('Preview changed unexpected project files.');
     }
   }
 
-  Map report(String text, bool dryRun) {
+  Map report(
+    String text, {
+    required bool dryRun,
+    required String kind,
+    required String output,
+    required String operation,
+  }) {
     final data = (jsonDecode(text) as Map)['data'] as Map;
     final selection = data['feature'] as Map;
     final source = data['source'] as Map;
     final original = source['original_source'] as Map;
     if (data['dry_run'] != dryRun ||
-        data['entrypoint'] != entrypoint ||
-        (data['files'] as List).single != entrypoint ||
+        data['entrypoint'] != output ||
+        (data['files'] as List).single != output ||
         data['selection'] != 'caller_selected' ||
         data['synthetic'] != true ||
-        data['seed'] != 27 ||
-        jsonEncode(data['scenarios']) !=
-            '["success","loading","empty","error"]' ||
-        jsonEncode(data['variants']) !=
-            '{"theme":["light","dark"],"direction":["ltr","rtl"]}' ||
+        data['kind'] != kind ||
         selection['path'] != feature ||
         selection['scope'] != 'catalog' ||
         selection['name'] != 'inventory' ||
         source['path'] != catalog ||
         source['sha256'] != _fileHash(file(catalog)) ||
-        source['operation'] != 'listItems' ||
-        source['response_status'] != '200' ||
+        source['operation'] != operation ||
         source['media_type'] != 'application/json' ||
         original['path'] != 'contract.yaml' ||
         original['sha256'] != _fileHash(file(archive))) {
       throw StateError('Unexpected preview selection or provenance.');
     }
+    if (kind == 'list') {
+      if (data['seed'] != 27 ||
+          source['response_status'] != '200' ||
+          jsonEncode(data['scenarios']) !=
+              '["success","loading","empty","error"]' ||
+          jsonEncode(data['variants']) !=
+              '{"theme":["light","dark"],"direction":["ltr","rtl"]}') {
+        throw StateError('Unexpected list preview evidence.');
+      }
+    } else if (data['submission'] != 'simulated' ||
+        data.containsKey('seed') ||
+        source.containsKey('response_status') ||
+        jsonEncode(data['scenarios']) != '["validation","success","error"]') {
+      throw StateError('Unexpected form preview evidence.');
+    }
     return data;
   }
 
-  final planned = report(await devkit(['--dry-run', ...args]), true);
-  if (FileSystemEntity.typeSync(file(entrypoint).parent.path) !=
-      FileSystemEntityType.notFound) {
-    throw StateError('Preview dry run created an output directory.');
+  Future<void> generate(
+    String kind,
+    String output,
+    String operation,
+    List<String> options,
+  ) async {
+    final args = [...selectionArgs, '--operation', operation, ...options];
+    final outputFile = file(output);
+    final parentBefore = FileSystemEntity.typeSync(outputFile.parent.path);
+    final planned = report(
+      await devkit(['--dry-run', ...args]),
+      dryRun: true,
+      kind: kind,
+      output: output,
+      operation: operation,
+    );
+    if (FileSystemEntity.typeSync(outputFile.parent.path) != parentBefore) {
+      throw StateError('Preview dry run changed its output directory.');
+    }
+    verifyProject();
+    final written = report(
+      await devkit(args),
+      dryRun: false,
+      kind: kind,
+      output: output,
+      operation: operation,
+    );
+    final digest = _fileHash(outputFile);
+    if ((planned['sha256'] as Map)[output] != digest ||
+        (written['sha256'] as Map)[output] != digest) {
+      throw StateError('Preview bytes differ from the planned artifact.');
+    }
+    expected[output] = digest;
+    verifyProject();
   }
-  verifyUnchanged();
-  final written = report(await devkit(args), false);
-  final digest = _fileHash(file(entrypoint));
-  if ((planned['sha256'] as Map)[entrypoint] != digest ||
-      (written['sha256'] as Map)[entrypoint] != digest) {
-    throw StateError('Preview bytes differ from the planned artifact.');
+
+  await generate('list', entrypoint, 'listItems', [
+    '--status',
+    '200',
+    '--seed',
+    '27',
+  ]);
+  await generate('form', formEntrypoint, 'previewItem', ['--kind', 'form']);
+  if (file(formEntrypoint).readAsStringSync().contains('withheld_preview_')) {
+    throw StateError('The form preview copied private source literals.');
   }
-  verifyUnchanged();
   return entrypoint;
 }
 

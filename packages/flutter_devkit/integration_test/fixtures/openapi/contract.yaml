@@ -26,6 +26,14 @@ paths:
       responses:
         '201':
           description: Created
+  /preview-items:
+    post:
+      operationId: previewItem
+      requestBody:
+        $ref: '#/components/requestBodies/PreviewItem'
+      responses:
+        '201':
+          description: Created
 components:
   schemas:
     Item:
@@ -71,9 +79,30 @@ components:
           type: string
           enum: [standard, 'daily $offer']
           default: standard
+    PreviewRequest:
+      type: object
+      required: [label, quantity]
+      properties:
+        label:
+          type: string
+          minLength: 2
+          maxLength: 40
+          default: withheld_preview_default
+          example: withheld_preview_example
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 4
+          default: 4
+          example: 2
   requestBodies:
     AddItem:
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Request'
+    PreviewItem:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PreviewRequest'

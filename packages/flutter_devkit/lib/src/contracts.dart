@@ -42,7 +42,23 @@ final class ContractService {
             if (row.containsKey(field)) field: row[field],
         },
     ];
-    return _listPreview(list, visibleRows, allowsEmpty, useMaterialUi);
+    return _listPreview(
+      list,
+      visibleRows,
+      allowsEmpty,
+      _materialPackage(useMaterialUi),
+    );
+  }
+
+  /// Renders a development-only form with a local simulated submit callback.
+  String renderFormPreview(String operationId, {required bool useMaterialUi}) {
+    final operation = _operations().singleWhere(
+      (operation) => operation.id == operationId,
+      orElse: () =>
+          throw const FormatException('Select a stored operation ID.'),
+    );
+    final form = _formSource(operation, 'PreviewRequest', preview: true);
+    return _formPreview(form, _materialPackage(useMaterialUi));
   }
 
   final Map<String, dynamic> _document;
@@ -102,9 +118,7 @@ final class ContractService {
       return part[0].toUpperCase() + part.substring(1);
     }).join();
 
-    final materialPackage = useMaterialUi
-        ? 'package:material_ui/material_ui.dart'
-        : 'package:flutter/material.dart';
+    final materialPackage = _materialPackage(useMaterialUi);
     final widget = kind == 'list'
         ? _listSource(operation, className)
         : _formSource(operation, className);
@@ -252,7 +266,11 @@ final class ContractService {
     return _DisplayField(name, type, field['nullable'] == true);
   }
 
-  String _formSource(_Operation operation, String className) {
+  String _formSource(
+    _Operation operation,
+    String className, {
+    bool preview = false,
+  }) {
     if (!const ['post', 'put', 'patch'].contains(operation.method)) {
       throw const FormatException(
         'A form requires a POST, PUT or PATCH operation.',
@@ -286,6 +304,9 @@ final class ContractService {
     if (properties.isEmpty) {
       throw const FormatException('Expected at least one request property.');
     }
+    if (preview && properties.length > 64) {
+      throw const FormatException('Form previews support up to 64 properties.');
+    }
     final required = _requiredFields(schema, properties);
     final fields = <_RequestProperty>[];
     for (final entry in properties.entries) {
@@ -294,16 +315,18 @@ final class ContractService {
           entry.key,
           _resolve(entry.value, 'request property ${entry.key}'),
           required: required.contains(entry.key),
+          preview: preview,
         ),
       );
     }
-    return _formWidget(className, fields);
+    return _formWidget(className, fields, explicitOptions: preview);
   }
 
   _RequestProperty _requestProperty(
     String name,
     Map<String, dynamic> schema, {
     required bool required,
+    required bool preview,
   }) {
     _rejectSensitive(name, schema);
     final type = schema['type'];
@@ -342,6 +365,11 @@ final class ContractService {
     });
     List<String>? choices;
     if (schema.containsKey('enum')) {
+      if (preview) {
+        throw const FormatException(
+          'Form previews require properties without string enums.',
+        );
+      }
       final raw = schema['enum'];
       if (raw is! List ||
           raw.isEmpty ||
@@ -402,7 +430,7 @@ final class ContractService {
       maxLength: maxLength,
       minimum: minimum,
       maximum: maximum,
-      defaultValue: defaultValue,
+      defaultValue: preview ? null : defaultValue,
     );
   }
 
@@ -587,21 +615,25 @@ final class _RequestProperty {
   final num? maximum;
   final Object? defaultValue;
 
-  String source() {
+  String source({required bool explicitOptions}) {
     final args = [
       _dartString(name),
       '_Kind.$kind',
       'required: $required',
       if (choices case final values?)
-        'choices: [${values.map(_dartString).join(', ')}]',
-      if (minLength case final limit?) 'minLength: $limit',
-      if (maxLength case final limit?) 'maxLength: $limit',
-      if (minimum case final limit?) 'minimum: $limit',
-      if (maximum case final limit?) 'maximum: $limit',
+        'choices: [${values.map(_dartString).join(', ')}]'
+      else if (explicitOptions)
+        'choices: []',
+      if (minLength != null || explicitOptions) 'minLength: $minLength',
+      if (maxLength != null || explicitOptions) 'maxLength: $maxLength',
+      if (minimum != null || explicitOptions) 'minimum: $minimum',
+      if (maximum != null || explicitOptions) 'maximum: $maximum',
       if (defaultValue case final String value)
         'defaultValue: ${_dartString(value)}'
       else if (defaultValue case final value?)
-        'defaultValue: $value',
+        'defaultValue: $value'
+      else if (explicitOptions)
+        'defaultValue: null',
     ];
     return '_RequestField(${args.join(', ')})';
   }
@@ -609,18 +641,22 @@ final class _RequestProperty {
 
 String _dartString(String input) => jsonEncode(input).replaceAll(r'$', r'\$');
 
+String _materialPackage(bool useMaterialUi) => useMaterialUi
+    ? 'package:material_ui/material_ui.dart'
+    : 'package:flutter/material.dart';
+
 String _listPreview(
   String list,
   List<Map<String, Object?>> rows,
   bool allowsEmpty,
-  bool useMaterialUi,
+  String materialPackage,
 ) =>
     '''
 // Development-only entrypoint. All displayed values are synthetic.
 import 'dart:async';
 import 'dart:convert';
 
-import '${useMaterialUi ? 'package:material_ui/material_ui.dart' : 'package:flutter/material.dart'}';
+import '$materialPackage';
 
 void main() => runApp(const DevKitListPreview());
 
@@ -720,6 +756,49 @@ class _DevKitListPreviewState extends State<DevKitListPreview> {
 }
 
 $list
+''';
+
+String _formPreview(String form, String materialPackage) =>
+    '''
+// Development-only entrypoint. Submissions are simulated locally.
+import '$materialPackage';
+
+void main() => runApp(const DevKitFormPreview());
+
+class DevKitFormPreview extends StatefulWidget {
+  const DevKitFormPreview({super.key});
+
+  @override
+  State<DevKitFormPreview> createState() => _DevKitFormPreviewState();
+}
+
+class _DevKitFormPreviewState extends State<DevKitFormPreview> {
+  bool _simulateFailure = false;
+
+  Future<void> _submit(Map<String, Object?> _) async {
+    if (_simulateFailure) throw StateError('Synthetic submit failure.');
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    home: Scaffold(
+      appBar: AppBar(title: const Text('Synthetic form preview')),
+      body: Column(
+        children: [
+          SwitchListTile(
+            title: const Text('Simulate failure'),
+            value: _simulateFailure,
+            onChanged: (value) => setState(() => _simulateFailure = value),
+          ),
+          Expanded(child: PreviewRequestForm(submit: _submit)),
+        ],
+      ),
+    ),
+  );
+}
+
+$form
 ''';
 
 String _listWidget(
@@ -822,8 +901,15 @@ class _${name}ListState extends State<${name}List> {
 ''';
 }
 
-String _formWidget(String name, List<_RequestProperty> fields) {
-  final fieldSource = fields.map((field) => field.source()).join(',\n');
+String _formWidget(
+  String name,
+  List<_RequestProperty> fields, {
+  required bool explicitOptions,
+}) {
+  final fieldSource = fields
+      .map((field) => field.source(explicitOptions: explicitOptions))
+      .join(',\n');
+  final option = explicitOptions ? 'required ' : '';
   return '''
 /// Collects a validated JSON request body. Transport, authorization, and
 /// response handling belong to the application-supplied callback.
@@ -961,12 +1047,12 @@ class _RequestField {
     this.name,
     this.kind, {
     required this.required,
-    this.choices = const [],
-    this.minLength,
-    this.maxLength,
-    this.minimum,
-    this.maximum,
-    this.defaultValue,
+    ${explicitOptions ? 'required this.choices' : 'this.choices = const []'},
+    ${option}this.minLength,
+    ${option}this.maxLength,
+    ${option}this.minimum,
+    ${option}this.maximum,
+    ${option}this.defaultValue,
   });
 
   final String name;
