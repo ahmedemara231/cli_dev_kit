@@ -2167,6 +2167,10 @@ capabilities:
     requirement: Verify keyboard traversal and activation in the isolated Flutter list and form previews.
     specification_section: 37
     status: verified
+  - id: C21.29
+    requirement: Associate a stored synthetic fixture with a caller-selected active feature and report exact feature and contract fingerprints.
+    specification_section: 38
+    status: verified
   acceptance_criteria:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
   implementation_paths:
@@ -2207,7 +2211,8 @@ capabilities:
     - T-004bp/Flutter form preview themes and direction
     - T-004bq/Synthetic form choices from declared enums
     - T-004br/Keyboard traversal in Flutter previews
-    source_revision: T-004br
+    - T-004bs/Exact feature-associated synthetic fixtures
+    source_revision: T-004bs
   limitations:
   - Fixtures accept caller-selected standalone schemas and explicitly selected stored OpenAPI
     success and error responses. Page and offset scenarios cover object-list payloads with explicit counts.
@@ -2217,7 +2222,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
-  next_action: Associate a stored fixture report with an explicitly selected active feature and exact OpenAPI response evidence.
+  next_action: Generate an explicitly selected stored empty response fixture when its schema permits empty output.
 - id: C22
   name: Localization
   specification_refs:

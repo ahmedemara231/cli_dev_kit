@@ -800,6 +800,27 @@ components:
       await run(['init'], 0, mock: false);
       await run(['api', 'import', 'listing.yaml'], 0, mock: false);
       input.renameSync(p.join(root.path, 'listing.archive'));
+      final featureDraft = File(p.join(root.path, 'feature.yaml'))
+        ..writeAsStringSync('''
+schema_version: 1
+scope: catalog
+name: inventory
+type: read
+requirements: [Withheld feature requirement.]
+acceptance: [Show seeded inventory.]
+''');
+      await run(['feature', 'import', 'feature.yaml'], 0, mock: false);
+      featureDraft.renameSync(p.join(root.path, 'feature.archive'));
+      const featurePath = '.devkit/features/catalog/inventory.yaml';
+      final feature = File(p.joinAll([root.path, ...featurePath.split('/')]))
+        ..writeAsStringSync('\n', mode: FileMode.append);
+      final featureBytes = feature.readAsBytesSync();
+      File(p.join(root.path, 'local.yaml')).writeAsStringSync('type: object\n');
+      Map<String, String> snapshot() => {
+        for (final file in root.listSync(recursive: true).whereType<File>())
+          file.path: base64Encode(file.readAsBytesSync()),
+      };
+      final before = snapshot();
       final record = File(
         p.join(root.path, '.devkit', 'contracts', 'listing.json'),
       );
@@ -829,11 +850,50 @@ components:
       expect(data['source']['response_status'], '200');
       expect(data['source']['sha256'], sha256.convert(recordBytes).toString());
       expect(data['source']['original_source']['sha256'], sourceHash);
+      const linkedArgs = [
+        ...args,
+        '--scenario',
+        'success',
+        '--status',
+        '200',
+        '--feature',
+        'catalog/inventory',
+      ];
+      final linked = await run(linkedArgs, 0);
+      expect(linked['data'], {
+        ...data as Map,
+        'feature': {
+          'scope': 'catalog',
+          'name': 'inventory',
+          'path': featurePath,
+          'sha256': sha256.convert(featureBytes).toString(),
+        },
+        'selection': 'caller_selected',
+      });
+      expect(
+        jsonEncode(linked),
+        isNot(contains('Withheld feature requirement.')),
+      );
+      for (final invalid in [
+        'catalog/missing',
+        'catalog',
+        'catalog/inventory/extra',
+        '../inventory',
+      ]) {
+        await run([...args, '--status', '200', '--feature', invalid], 2);
+      }
+      await run([
+        'generate',
+        'local.yaml',
+        '--feature',
+        'catalog/inventory',
+      ], 2);
       for (final status in ['204', '400']) {
         await run([...args, '--scenario', 'success', '--status', status], 2);
       }
       await run([...args, '--scenario', 'error', '--status', '200'], 2);
       expect(record.readAsBytesSync(), recordBytes);
+      expect(snapshot(), before);
     },
   );
 

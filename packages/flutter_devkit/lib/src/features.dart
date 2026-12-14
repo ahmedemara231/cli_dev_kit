@@ -119,6 +119,23 @@ final class FeatureService {
     return {...spec.data, ...spec.summary};
   }
 
+  /// Reports the identity and fingerprint of an exact active feature capture.
+  Map<String, Object?> captureIdentity(String scope, String name) {
+    final path = _storedPath(scope, name, exactPath: true);
+    final captured = _capture(path, 'active feature specification');
+    if (captured.spec.path != path) {
+      throw const FormatException(
+        'Stored feature scope and name must match its path.',
+      );
+    }
+    return {
+      'scope': scope,
+      'name': name,
+      'path': path,
+      'sha256': captured.sha256,
+    };
+  }
+
   /// Reviews exact, local bytes for replacing an existing feature record.
   Map<String, Object?> previewEdit(
     String scope,

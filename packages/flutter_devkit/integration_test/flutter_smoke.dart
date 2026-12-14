@@ -189,6 +189,7 @@ Future<String> _verifyPreview(
         jsonEncode(data['variants']) !=
             '{"theme":["light","dark"],"direction":["ltr","rtl"]}' ||
         selection['path'] != feature ||
+        selection['sha256'] != _fileHash(file(feature)) ||
         selection['scope'] != 'catalog' ||
         selection['name'] != 'inventory' ||
         source['path'] != catalog ||

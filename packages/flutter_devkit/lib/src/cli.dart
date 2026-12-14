@@ -215,6 +215,7 @@ Commands
   mock generate FILE --scenario boundary --bound minimum|maximum [--property NAME]
   mock generate FILE --scenario missing_optional --omit-property NAME
   mock generate CONTRACT --stored --scenario success|error --operation ID --status CODE --media TYPE
+                                           Add --feature SCOPE/NAME to associate a stored fixture with an active feature
   mock generate CONTRACT --stored --scenario pagination --operation ID --status CODE --media TYPE --rows N [--items-property NAME [--null-continuation]]
   preview SCOPE NAME --contract ID --operation ID --status CODE [--seed N]
   preview SCOPE NAME --kind form --contract ID --operation ID
@@ -4224,6 +4225,17 @@ final class DevKitCli {
     return dependencies;
   }
 
+  static Map<String, Object?> _captureFeatureIdentity(
+    Project project,
+    String scope,
+    String name,
+  ) {
+    if (containsRecognizedCredential('$scope/$name')) {
+      throw const FormatException('Select a safe feature identifier.');
+    }
+    return FeatureService(project).captureIdentity(scope, name);
+  }
+
   Future<_Result> _preview(
     Project project,
     List<String> arguments,
@@ -4254,10 +4266,7 @@ final class DevKitCli {
       );
     }
     final [scope, name] = local.rest;
-    final feature = FeatureService(project).inspect(scope, name);
-    if (containsRecognizedCredential('$scope/$name')) {
-      throw const FormatException('Select a safe feature identifier.');
-    }
+    final feature = _captureFeatureIdentity(project, scope, name);
     final dependencies = _flutterDependencies(project);
     final catalog = ContractCatalog(project);
     final useMaterialUi = dependencies.containsKey('material_ui');
@@ -4301,7 +4310,7 @@ final class DevKitCli {
     return _Result.ok({
       ...result.data,
       'entrypoint': entrypoint,
-      'feature': {'scope': scope, 'name': name, 'path': feature['path']},
+      'feature': feature,
       'selection': 'caller_selected',
       'synthetic': true,
       'kind': kind,
@@ -4482,6 +4491,7 @@ final class DevKitCli {
               ..addOption('seed', defaultsTo: '0')
               ..addFlag('stored', negatable: false)
               ..addOption('operation')
+              ..addOption('feature')
               ..addOption('status')
               ..addOption('media')
               ..addOption('rows')
@@ -4514,6 +4524,17 @@ final class DevKitCli {
     final operation = local.option('operation');
     final status = local.option('status');
     final media = local.option('media');
+    final featureId = local.option('feature');
+    Map<String, Object?>? feature;
+    if (featureId != null) {
+      final parts = featureId.split('/');
+      if (!local.flag('stored') || parts.length != 2) {
+        throw const FormatException(
+          '--feature requires --stored and SCOPE/NAME.',
+        );
+      }
+      feature = _captureFeatureIdentity(project, parts[0], parts[1]);
+    }
     final rowCount = local.option('rows');
     final itemsProperty = local.option('items-property');
     final nullContinuation = local.flag('null-continuation');
@@ -4612,6 +4633,10 @@ final class DevKitCli {
       'seed': seed,
       'fixture': fixture,
       'source': source,
+      if (feature != null) ...{
+        'feature': feature,
+        'selection': 'caller_selected',
+      },
       if (omittedProperty != null) 'omitted_property': omittedProperty,
       if (pagination != null) 'pagination': {...pagination, 'rows': rows},
       if (boundName != null)
