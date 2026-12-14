@@ -2040,15 +2040,15 @@ capabilities:
   - id: C21.1
     requirement: Apply section 37 (Component catalog and preview) to Mock Data and Feature Preview.
     specification_section: 37
-    status: not_started
+    status: partially_implemented
   - id: C21.2
     requirement: Apply section 38 (Mock data) to Mock Data and Feature Preview.
     specification_section: 38
-    status: not_started
+    status: partially_implemented
   - id: C21.3
     requirement: Apply section 49 (Mandatory fallback matrix) to Mock Data and Feature Preview.
     specification_section: 49
-    status: not_started
+    status: verified
   - id: C21.4
     requirement: Generate deterministic, explicitly synthetic JSON for supported flat schemas and success or empty
       scenarios.
@@ -2099,6 +2099,12 @@ capabilities:
       boundaries on selected required standalone string properties.
     specification_section: 38
     status: verified
+  - id: C21.14
+    requirement: Generate and run a development-only Flutter list preview with seeded
+      data, loading, supported empty state, error and retry from an explicitly selected
+      stored contract and active feature.
+    specification_section: 37
+    status: verified
   acceptance_criteria:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
   implementation_paths:
@@ -2106,9 +2112,11 @@ capabilities:
   - packages/flutter_devkit/lib/src/cli.dart
   commands:
   - mock generate FILE
+  - preview SCOPE NAME --contract ID --operation ID --status CODE
   tests:
   - packages/flutter_devkit/test/mock_data_test.dart
   - packages/flutter_devkit/test/mock_cli_test.dart
+  - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
     evidence:
@@ -2122,15 +2130,17 @@ capabilities:
     - T-004ba/Caller-sized page and offset payloads
     - T-004bb/Declared numeric and object-list boundaries
     - T-004bc/Declared string length boundaries
-    source_revision: T-004bc
+    - T-004bd/Development-only Flutter list preview
+    source_revision: T-004bd
   limitations:
   - Fixtures accept caller-selected standalone schemas and explicitly selected stored OpenAPI
     success and error responses. Page and offset scenarios cover object-list payloads with explicit counts.
-    Richer constraints, cursor fixtures, other scenarios and interactive previews remain open.
+    The isolated Flutter preview supports explicitly selected GET list presentations. Broader component
+    catalog and variants, richer fixture constraints, cursor and other fixture scenarios remain open.
   blockers: []
   remaining_tasks:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
-  next_action: Generate a development-only Flutter list preview for an active feature and selected stored success response under T-004bd.
+  next_action: Add appearance and direction variants with real Flutter viewport verification under T-004be.
 - id: C22
   name: Localization
   specification_refs:

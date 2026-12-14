@@ -1,0 +1,44 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../tool/devkit_preview/catalog/inventory_preview.dart';
+
+void main() {
+  testWidgets('preview exercises synthetic success, loading, empty and retry', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const DevKitListPreview());
+    await tester.pumpAndSettle();
+    expect(find.text('Synthetic list preview'), findsOneWidget);
+    final label = find.textContaining(RegExp(r'^synthetic_[0-9a-f]{14}$'));
+    expect(label, findsOneWidget);
+    final seededValue = tester.widget<Text>(label).data!;
+
+    await tester.tap(find.text('Loading'));
+    final semantics = tester.ensureSemantics();
+    try {
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.bySemanticsLabel('Loading items'), findsOneWidget);
+    } finally {
+      semantics.dispose();
+    }
+    expect(label, findsNothing);
+
+    await tester.tap(find.text('Empty'));
+    await tester.pumpAndSettle();
+    expect(find.text('No items.'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    await tester.tap(find.text('Error'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not load items.'), findsOneWidget);
+    expect(find.textContaining('Synthetic load failure'), findsNothing);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text(seededValue), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+}

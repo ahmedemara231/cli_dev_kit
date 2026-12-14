@@ -74,6 +74,7 @@ final class ContractCatalog {
     Map<String, Object?> source,
     Map<String, dynamic>? Function(Map<String, dynamic>) resolveSchema,
     Map<String, Object?>? pagination,
+    ContractService service,
   })
   responseFixtureSchema(
     String id, {
@@ -161,6 +162,7 @@ final class ContractCatalog {
       schema: schema,
       resolveSchema: resolveSchema,
       pagination: pagination,
+      service: contract.service,
       source: {
         'format': 'openapi',
         'path': captured.path,

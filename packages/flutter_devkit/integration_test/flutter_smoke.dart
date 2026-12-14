@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 Future<void> main(List<String> arguments) async {
@@ -31,7 +32,9 @@ Future<void> main(List<String> arguments) async {
     _copyFixtures(fixtures, project, [
       ('pubspec.yaml.txt', 'pubspec.yaml'),
       ('contract.yaml', 'contract.yaml'),
+      ('feature.yaml', 'feature.yaml'),
       ('widget_test.dart.txt', 'test/widget_test.dart'),
+      ('preview_widget_test.dart.txt', 'test/preview_widget_test.dart'),
       if (buildWeb) ('main.dart.txt', 'lib/main.dart'),
     ]);
     final snapshot = p.join(scratch.path, 'devkit.dill');
@@ -73,6 +76,7 @@ Future<void> main(List<String> arguments) async {
       ]);
     }
     await devkit(['validate', '--fast']);
+    final preview = await _verifyPreview(project, (args) => devkit(args));
     await _run(flutter, ['pub', 'get'], project);
     await _run(flutter, ['analyze', '--no-pub'], project);
     await _run(flutter, [
@@ -83,10 +87,22 @@ Future<void> main(List<String> arguments) async {
     ], project);
     if (buildWeb) {
       await _run(flutter, ['build', 'web', '--no-pub'], project);
-      final webRoot = Directory(p.join(project.path, 'build', 'web'));
-      if (!File(p.join(webRoot.path, 'index.html')).existsSync() ||
-          !File(p.join(webRoot.path, 'main.dart.js')).existsSync()) {
-        throw StateError('Flutter did not produce the expected Web output.');
+      final production = _webArtifactHashes(project, 'build/web');
+      await _run(flutter, [
+        'build',
+        'web',
+        '--no-pub',
+        '--target',
+        preview,
+        '--output',
+        'build/preview-web',
+      ], project);
+      _webArtifactHashes(project, 'build/preview-web');
+      if (jsonEncode(_webArtifactHashes(project, 'build/web')) !=
+          jsonEncode(production)) {
+        throw StateError(
+          'Building the preview altered the production Web output.',
+        );
       }
     }
     final localization = Directory(p.join(scratch.path, 'localization'))
@@ -100,6 +116,100 @@ Future<void> main(List<String> arguments) async {
   } finally {
     scratch.deleteSync(recursive: true);
   }
+}
+
+String _fileHash(File file) =>
+    sha256.convert(file.readAsBytesSync()).toString();
+
+Map<String, String> _webArtifactHashes(Directory project, String output) => {
+  for (final artifact in ['index.html', 'main.dart.js'])
+    artifact: _fileHash(File(p.join(project.path, output, artifact))),
+};
+
+Future<String> _verifyPreview(
+  Directory project,
+  Future<String> Function(List<String>) devkit,
+) async {
+  File file(String relative) =>
+      File(p.joinAll([project.path, ...relative.split('/')]));
+
+  const entrypoint = 'tool/devkit_preview/catalog/inventory_preview.dart';
+  const catalog = '.devkit/contracts/contract.json';
+  const feature = '.devkit/features/catalog/inventory.yaml';
+  const archive = 'contract.archive';
+  const args = [
+    'preview',
+    'catalog',
+    'inventory',
+    '--contract',
+    'contract',
+    '--operation',
+    'listItems',
+    '--status',
+    '200',
+    '--seed',
+    '27',
+  ];
+  await devkit(['feature', 'import', 'feature.yaml']);
+  file('contract.yaml').renameSync(file(archive).path);
+
+  Map<String, String> projectHashes() => {
+    for (final entity in project.listSync(recursive: true, followLinks: false))
+      if (entity is File && entity.path != file(entrypoint).path)
+        p.relative(entity.path, from: project.path): _fileHash(entity),
+  };
+
+  final before = projectHashes();
+  void verifyUnchanged() {
+    final after = projectHashes();
+    if (after.length != before.length ||
+        before.entries.any((entry) => after[entry.key] != entry.value)) {
+      throw StateError('Preview modified files outside its entrypoint.');
+    }
+  }
+
+  Map report(String text, bool dryRun) {
+    final data = (jsonDecode(text) as Map)['data'] as Map;
+    final selection = data['feature'] as Map;
+    final source = data['source'] as Map;
+    final original = source['original_source'] as Map;
+    if (data['dry_run'] != dryRun ||
+        data['entrypoint'] != entrypoint ||
+        (data['files'] as List).single != entrypoint ||
+        data['selection'] != 'caller_selected' ||
+        data['synthetic'] != true ||
+        data['seed'] != 27 ||
+        jsonEncode(data['scenarios']) !=
+            '["success","loading","empty","error"]' ||
+        selection['path'] != feature ||
+        selection['scope'] != 'catalog' ||
+        selection['name'] != 'inventory' ||
+        source['path'] != catalog ||
+        source['sha256'] != _fileHash(file(catalog)) ||
+        source['operation'] != 'listItems' ||
+        source['response_status'] != '200' ||
+        source['media_type'] != 'application/json' ||
+        original['path'] != 'contract.yaml' ||
+        original['sha256'] != _fileHash(file(archive))) {
+      throw StateError('Unexpected preview selection or provenance.');
+    }
+    return data;
+  }
+
+  final planned = report(await devkit(['--dry-run', ...args]), true);
+  if (FileSystemEntity.typeSync(file(entrypoint).parent.path) !=
+      FileSystemEntityType.notFound) {
+    throw StateError('Preview dry run created an output directory.');
+  }
+  verifyUnchanged();
+  final written = report(await devkit(args), false);
+  final digest = _fileHash(file(entrypoint));
+  if ((planned['sha256'] as Map)[entrypoint] != digest ||
+      (written['sha256'] as Map)[entrypoint] != digest) {
+    throw StateError('Preview bytes differ from the planned artifact.');
+  }
+  verifyUnchanged();
+  return entrypoint;
 }
 
 void _copyFixtures(

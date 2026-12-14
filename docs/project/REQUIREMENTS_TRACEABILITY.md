@@ -166,6 +166,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C21.11 | §38 | Selected stored OpenAPI pagination fixtures verify page and offset declarations, bounded explicit row counts, exact provenance and offline behavior. |
 | C21.12 | §38 | Standalone boundary fixtures verify declared object-list counts and inclusive numeric extremes with stable sibling values and exact schema provenance. |
 | C21.13 | §38 | Selected standalone string boundaries verify bounded declared lengths, stable siblings, withheld example literals and exact schema provenance. |
+| C21.14 | §§37/49 | Isolated real Flutter list preview verifies exact OpenAPI provenance, no-AI generation, synthetic interaction, guarded publication and production integrity. |
 | C23.5 | §42 | `ai_capabilities.dart` and `ai_capabilities_test.dart` verify strict versioned reports and execution-kind boundaries. |
 | E22.3 | §50 | `ai_capabilities.dart`, `cli.dart`, and the T-007b report and foundation tests verify readiness, offline policy and read-only inventory output. |
 | C37.3 | §67 | `maintenance.dart` and `maintenance_test.dart` verify target ranges and provenance. The T-008e report records the actual Flutter target from a detached checkout. |

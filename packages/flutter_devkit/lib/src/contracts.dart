@@ -10,6 +10,41 @@ final class ContractService {
     }
   }
 
+  /// Renders an isolated Flutter entrypoint with a synthetic list loader.
+  String renderListPreview(
+    String operationId, {
+    required String status,
+    required List<Map<String, Object?>> rows,
+    required bool allowsEmpty,
+    required bool useMaterialUi,
+  }) {
+    final operation = _operations().singleWhere(
+      (operation) => operation.id == operationId,
+      orElse: () =>
+          throw const FormatException('Select a stored operation ID.'),
+    );
+    final list = _listSource(operation, 'PreviewItems', expectedStatus: status);
+    final presentation = operation.data['x-devkit-presentation'] as Map;
+    final title = presentation['titleField'] as String;
+    if (rows.any((row) => row[title] == null)) {
+      throw const FormatException(
+        'Synthetic rows require a populated list title.',
+      );
+    }
+    final fields = [
+      title,
+      if (presentation['subtitleField'] case final String subtitle) subtitle,
+    ];
+    final visibleRows = [
+      for (final row in rows)
+        {
+          for (final field in fields)
+            if (row.containsKey(field)) field: row[field],
+        },
+    ];
+    return _listPreview(list, visibleRows, allowsEmpty, useMaterialUi);
+  }
+
   final Map<String, dynamic> _document;
   static const _methods = [
     'get',
@@ -121,7 +156,11 @@ final class ContractService {
     return keys;
   }
 
-  String _listSource(_Operation operation, String className) {
+  String _listSource(
+    _Operation operation,
+    String className, {
+    String? expectedStatus,
+  }) {
     if (operation.method != 'get') {
       throw const FormatException(
         'A list presentation requires a GET operation.',
@@ -143,7 +182,7 @@ final class ContractService {
     }
 
     final responses = _object(operation.data['responses'], 'responses');
-    final candidates = <Map<String, dynamic>>[];
+    final candidates = <({String status, Map<String, dynamic> schema})>[];
     for (final status in _responseKeys(
       operation,
     ).where((key) => key.startsWith('2'))) {
@@ -151,7 +190,10 @@ final class ContractService {
       if (!response.containsKey('content')) continue;
       final content = _object(response['content'], 'response $status content');
       if (content.containsKey('application/json')) {
-        candidates.add(_jsonSchema(content, 'response $status'));
+        candidates.add((
+          status: status,
+          schema: _jsonSchema(content, 'response $status'),
+        ));
       }
     }
     if (candidates.length != 1) {
@@ -159,7 +201,13 @@ final class ContractService {
         'Expected one successful application/json response.',
       );
     }
-    final array = candidates.single;
+    final candidate = candidates.single;
+    if (expectedStatus != null && candidate.status != expectedStatus) {
+      throw const FormatException(
+        'Select the JSON list response used by the presentation.',
+      );
+    }
+    final array = candidate.schema;
     _rejectComposition(array, 'list response');
     if (array['type'] != 'array') {
       throw const FormatException('Expected a JSON array response.');
@@ -560,6 +608,92 @@ final class _RequestProperty {
 }
 
 String _dartString(String input) => jsonEncode(input).replaceAll(r'$', r'\$');
+
+String _listPreview(
+  String list,
+  List<Map<String, Object?>> rows,
+  bool allowsEmpty,
+  bool useMaterialUi,
+) =>
+    '''
+// Development-only entrypoint. All displayed values are synthetic.
+import 'dart:async';
+import 'dart:convert';
+
+import '${useMaterialUi ? 'package:material_ui/material_ui.dart' : 'package:flutter/material.dart'}';
+
+void main() => runApp(const DevKitListPreview());
+
+class DevKitListPreview extends StatefulWidget {
+  const DevKitListPreview({super.key});
+
+  @override
+  State<DevKitListPreview> createState() => _DevKitListPreviewState();
+}
+
+enum _Scenario {
+  success('Success'),
+  loading('Loading'),
+  ${allowsEmpty ? "empty('Empty')," : ''}
+  failure('Error');
+
+  const _Scenario(this.label);
+  final String label;
+}
+
+class _DevKitListPreviewState extends State<DevKitListPreview> {
+  final _rows = (jsonDecode(${_dartString(jsonEncode(rows))}) as List)
+      .cast<Map<String, Object?>>()
+      .map(PreviewItemsListRow.fromJson)
+      .toList(growable: false);
+  _Scenario _scenario = _Scenario.success;
+  Key _listKey = UniqueKey();
+  bool _failNext = false;
+
+  Future<List<PreviewItemsListRow>> _load() async {
+    switch (_scenario) {
+      case _Scenario.loading:
+        return Completer<List<PreviewItemsListRow>>().future;
+      ${allowsEmpty ? 'case _Scenario.empty:\n        return const [];' : ''}
+      case _Scenario.failure:
+        if (_failNext) {
+          _failNext = false;
+          throw StateError('Synthetic load failure.');
+        }
+        return _rows;
+      case _Scenario.success:
+        return _rows;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    home: Scaffold(
+      appBar: AppBar(title: const Text('Synthetic list preview')),
+      body: Column(
+        children: [
+          Wrap(
+            children: [
+              for (final scenario in _Scenario.values)
+                TextButton(
+                  onPressed: () => setState(() {
+                    _scenario = scenario;
+                    _failNext = scenario == _Scenario.failure;
+                    _listKey = UniqueKey();
+                  }),
+                  child: Text(scenario.label),
+                ),
+            ],
+          ),
+          Expanded(child: PreviewItemsList(key: _listKey, loadItems: _load)),
+        ],
+      ),
+    ),
+  );
+}
+
+$list
+''';
 
 String _listWidget(
   String name,

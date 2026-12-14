@@ -79,6 +79,108 @@ items:
   });
 
   test(
+    'previews only a selected active Flutter feature in a guarded tool file',
+    () async {
+      File write(String path, String text) {
+        final file = File(p.join(root.path, path));
+        file.parent.createSync(recursive: true);
+        return file..writeAsStringSync(text);
+      }
+
+      await run(['init'], 0, mock: false);
+      final manifest = write(
+        'pubspec.yaml',
+        'name: test_app\ndependencies:\n  flutter:\n    sdk: flutter\n',
+      );
+      final main = write('lib/main.dart', 'void main() {}\n');
+      write('feature.yaml', '''
+schema_version: 1
+scope: catalog
+name: inventory
+type: read
+requirements: [Review synthetic fixture states.]
+acceptance: [Preview is runnable.]
+unknowns: []
+pending_enhancements: []
+''');
+      await run(['feature', 'import', 'feature.yaml'], 0, mock: false);
+      final contract = write('preview.yaml', '''
+openapi: 3.1.0
+paths:
+  /items:
+    get:
+      operationId: listItems
+      x-devkit-presentation: {titleField: label}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                minItems: 1
+                items:
+                  type: object
+                  required: [label, privateNote]
+                  properties:
+                    label: {type: string, example: withheld_source_label}
+                    privateNote: {type: string}
+''');
+      final sourceHash = sha256.convert(contract.readAsBytesSync()).toString();
+      await run(['api', 'import', 'preview.yaml'], 0, mock: false);
+      contract.renameSync(p.join(root.path, 'preview.archive'));
+      const args = [
+        'preview',
+        'catalog',
+        'inventory',
+        '--contract',
+        'preview',
+        '--operation',
+        'listItems',
+        '--status',
+        '200',
+      ];
+      const target = 'tool/devkit_preview/catalog/inventory_preview.dart';
+      final config = File(p.join(root.path, 'devkit.yaml'));
+      final originalConfig = config.readAsStringSync();
+      config.writeAsStringSync(
+        originalConfig.replaceFirst(
+          'protected_paths: []',
+          'protected_paths: [tool/devkit_preview]',
+        ),
+      );
+      await run(['--dry-run', ...args], 2, mock: false);
+      config.writeAsStringSync(originalConfig);
+      final tool = Directory(p.join(root.path, 'tool'));
+      final planned = (await run(
+        ['--dry-run', ...args],
+        0,
+        mock: false,
+      ))['data'];
+      expect(tool.existsSync(), isFalse);
+      expect(planned['entrypoint'], target);
+      expect(planned['files'], [target]);
+      expect(planned['scenarios'], ['success', 'loading', 'error']);
+      expect(planned['selection'], 'caller_selected');
+      expect(planned['source']['original_source']['sha256'], sourceHash);
+      final manifestBefore = manifest.readAsBytesSync();
+      final mainBefore = main.readAsBytesSync();
+      final applied = (await run(args, 0, mock: false))['data'];
+      expect(applied['sha256'], planned['sha256']);
+      final output = File(p.join(root.path, target));
+      final bytes = output.readAsBytesSync();
+      expect(sha256.convert(bytes).toString(), planned['sha256'][target]);
+      expect(
+        utf8.decode(bytes),
+        isNot(matches('withheld_source_label|privateNote|_Scenario.empty')),
+      );
+      await run(args, 2, mock: false);
+      expect(output.readAsBytesSync(), bytes);
+      expect(manifest.readAsBytesSync(), manifestBefore);
+      expect(main.readAsBytesSync(), mainBefore);
+    },
+  );
+
+  test(
     'generates declared numeric boundaries for required local fields',
     () async {
       final source = File(p.join(root.path, 'object.yaml'))

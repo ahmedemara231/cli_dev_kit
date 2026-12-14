@@ -215,6 +215,7 @@ Commands
   mock generate FILE --scenario boundary --bound minimum|maximum [--property NAME]
   mock generate CONTRACT --stored --scenario success|error --operation ID --status CODE --media TYPE
   mock generate CONTRACT --stored --scenario pagination --operation ID --status CODE --media TYPE --rows N
+  preview SCOPE NAME --contract ID --operation ID --status CODE [--seed N]
   mock generate CONTRACT --stored --scenario error --operation ID --status CODE --media TYPE
                                             Generate a local synthetic JSON fixture
 
@@ -443,6 +444,7 @@ final class DevKitCli {
     }
     if (options.flag('dry-run') &&
         !(verb == 'init' ||
+            verb == 'preview' ||
             verb == 'make' && command.length > 2 ||
             verb == 'template' &&
                 const {
@@ -892,6 +894,12 @@ final class DevKitCli {
         return _api(project, command.skip(1).toList(), options.flag('dry-run'));
       case 'mock':
         return _mock(project, command);
+      case 'preview':
+        return _preview(
+          project,
+          command.skip(1).toList(),
+          options.flag('dry-run'),
+        );
       case 'config':
         if (command case ['config', 'validate', ...final configArguments]) {
           final local = (ArgParser()..addOption('file')).parse(configArguments);
@@ -4184,17 +4192,7 @@ final class DevKitCli {
         if (contract == null || operation == null) {
           throw const FormatException('Provide --contract and --operation.');
         }
-        final pubspec = File(project.resolve('pubspec.yaml'));
-        final dependencies = pubspec.existsSync()
-            ? readYamlObject(pubspec)['dependencies']
-            : null;
-        if (dependencies is! Map ||
-            dependencies['flutter'] is! Map ||
-            (dependencies['flutter'] as Map)['sdk'] != 'flutter') {
-          throw const FormatException(
-            'A Flutter SDK dependency is required for UI generation.',
-          );
-        }
+        final dependencies = _flutterDependencies(project);
         final files = catalog
             .load(contract)
             .render(
@@ -4207,6 +4205,96 @@ final class DevKitCli {
       default:
         throw const FormatException('Usage: devkit $syntax');
     }
+  }
+
+  static Map _flutterDependencies(Project project) {
+    final pubspec = File(project.resolve('pubspec.yaml'));
+    final dependencies = pubspec.existsSync()
+        ? readYamlObject(pubspec)['dependencies']
+        : null;
+    if (dependencies is! Map ||
+        dependencies['flutter'] is! Map ||
+        (dependencies['flutter'] as Map)['sdk'] != 'flutter') {
+      throw const FormatException(
+        'A Flutter SDK dependency is required for UI generation.',
+      );
+    }
+    return dependencies;
+  }
+
+  Future<_Result> _preview(
+    Project project,
+    List<String> arguments,
+    bool dryRun,
+  ) async {
+    const syntax =
+        'preview SCOPE NAME --contract ID --operation ID --status CODE [--seed N]';
+    final local =
+        (ArgParser()
+              ..addOption('contract')
+              ..addOption('operation')
+              ..addOption('status')
+              ..addOption('seed', defaultsTo: '0'))
+            .parse(arguments);
+    _requireCount(local.rest, 2, syntax);
+    final contract = local.option('contract');
+    final operation = local.option('operation');
+    final status = local.option('status');
+    final seed = int.tryParse(local.option('seed')!, radix: 10);
+    if (contract == null ||
+        operation == null ||
+        status == null ||
+        seed == null) {
+      throw const FormatException(
+        'Select a contract, operation, status and decimal seed.',
+      );
+    }
+    final [scope, name] = local.rest;
+    final feature = FeatureService(project).inspect(scope, name);
+    if (containsRecognizedCredential('$scope/$name')) {
+      throw const FormatException('Select a safe feature identifier.');
+    }
+    final dependencies = _flutterDependencies(project);
+    final selected = ContractCatalog(project).responseFixtureSchema(
+      contract,
+      operation: operation,
+      status: status,
+      media: 'application/json',
+      scenario: 'success',
+    );
+    final fixture = MockDataGenerator.generateResponseSchema(
+      selected.schema,
+      seed: seed,
+      scenario: 'success',
+      resolveSchema: selected.resolveSchema,
+    );
+    if (fixture is! List<Map<String, Object?>>) {
+      throw const FormatException(
+        'Preview requires a stored object-list response.',
+      );
+    }
+    final allowsEmpty = (selected.schema['minItems'] ?? 0) == 0;
+    final entrypoint = 'tool/devkit_preview/$scope/${name}_preview.dart';
+    final source = selected.service.renderListPreview(
+      operation,
+      status: status,
+      rows: fixture,
+      allowsEmpty: allowsEmpty,
+      useMaterialUi: dependencies.containsKey('material_ui'),
+    );
+    final result = await _apply(project, _effectiveConfig(project), {
+      entrypoint: source,
+    }, dryRun);
+    return _Result.ok({
+      ...result.data,
+      'entrypoint': entrypoint,
+      'feature': {'scope': scope, 'name': name, 'path': feature['path']},
+      'selection': 'caller_selected',
+      'synthetic': true,
+      'seed': seed,
+      'source': selected.source,
+      'scenarios': ['success', 'loading', if (allowsEmpty) 'empty', 'error'],
+    });
   }
 
   static Map<String, Object?> _validateStoredApiContract(
