@@ -174,6 +174,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C21.19 | §§37/38 | Flutter list preview verifies refresh progress, retained synthetic rows, sanitized failure, retry and stale completion handling. |
 | C21.20 | §38 | Standalone optional omission verifies declared requiredness, withheld defaults and examples, deterministic required fields and exact capture provenance. |
 | C21.21 | §38 | Generate deterministic numeric and boolean fixtures from bounded enums subject to declared types and numeric limits. |
+| C21.22 | §38 | Generate deterministic string fixtures from authorized schema enums subject to declared lengths and credential filtering. |
 | C23.5 | §42 | `ai_capabilities.dart` and `ai_capabilities_test.dart` verify strict versioned reports and execution-kind boundaries. |
 | E22.3 | §50 | `ai_capabilities.dart`, `cli.dart`, and the T-007b report and foundation tests verify readiness, offline policy and read-only inventory output. |
 | C37.3 | §67 | `maintenance.dart` and `maintenance_test.dart` verify target ranges and provenance. The T-008e report records the actual Flutter target from a detached checkout. |

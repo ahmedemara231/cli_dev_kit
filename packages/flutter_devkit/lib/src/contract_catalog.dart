@@ -200,6 +200,21 @@ final class ContractCatalog {
             'A null continuation requires a declared nullable string property.',
           );
         }
+        final properties = schema['properties'];
+        final declaration = properties is Map
+            ? properties[binding['property']]
+            : null;
+        final property = declaration is Map<String, dynamic>
+            ? resolveSchema(declaration)
+            : null;
+        if (property == null ||
+            (property.containsKey('enum') &&
+                (property['enum'] is! List ||
+                    !(property['enum'] as List).contains(null)))) {
+          throw const FormatException(
+            'The selected continuation schema must permit null.',
+          );
+        }
         nullContinuationProperty = binding['property'] as String;
       }
       pagination = {

@@ -248,7 +248,11 @@ final class MockDataGenerator {
 }
 
 Object? _applyNullableDeclarations(Object value, Map schema) {
-  if (schema['nullable'] == true) return null;
+  if (schema['nullable'] == true &&
+      (!schema.containsKey('enum') ||
+          (schema['enum'] as List).contains(null))) {
+    return null;
+  }
   if (value is Map<String, Object>) {
     final properties = schema['properties'] as Map?;
     return {
@@ -486,6 +490,7 @@ _Fixture _fieldFixture(
         ..._scalarKeywords,
         'minLength',
         'maxLength',
+        'enum',
       });
       return (size: 1, render: _stringFixture(schema, boundary: boundary));
     case 'integer' || 'number':
@@ -602,6 +607,32 @@ _FixtureRenderer _stringFixture(
     throw const FormatException(
       'The requested string length bound is undeclared.',
     );
+  }
+  if (schema.containsKey('enum')) {
+    final choices = _fixtureEnum<String>(schema['enum'], (value) {
+      if (value is! String ||
+          containsRecognizedCredential(value) ||
+          secretFindings(value, 'fixture.enum').isNotEmpty) {
+        return null;
+      }
+      final count = value.runes.length;
+      return count >= minimum &&
+              count <= (maximum ?? _maxTextLength) &&
+              count <= _maxTextLength
+          ? value
+          : null;
+    });
+    if (boundary != null) {
+      final lengths = choices.map((value) => value.runes.length);
+      final selected = lengths.reduce(
+        boundary == FixtureBoundary.minimum ? math.min : math.max,
+      );
+      final endpoints = choices
+          .where((value) => value.runes.length == selected)
+          .toList();
+      return (digest) => endpoints[_sample(digest) % endpoints.length];
+    }
+    return (digest) => choices[_sample(digest) % choices.length];
   }
   if (length > _maxTextLength) {
     throw const FormatException(

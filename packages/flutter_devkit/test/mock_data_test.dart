@@ -113,7 +113,7 @@ void main() {
     expect(() => generate(), throwsFormatException);
   });
 
-  test('validates nullable schemas before producing null', () {
+  test('nullable enum fixtures preserve declarations that exclude null', () {
     save(
       _object(
         {
@@ -121,6 +121,56 @@ void main() {
             'type': 'string',
             'nullable': true,
             'enum': ['allowed'],
+          },
+          'note': {
+            'type': 'string',
+            'nullable': true,
+            'enum': ['sample', null],
+          },
+          'count': {
+            'type': 'integer',
+            'nullable': true,
+            'enum': [2, null],
+          },
+          'available': {
+            'type': 'boolean',
+            'nullable': true,
+            'enum': [true],
+          },
+          'active': {
+            'type': 'boolean',
+            'nullable': false,
+            'enum': [false, null],
+          },
+        },
+        required: ['label', 'note', 'count', 'available', 'active'],
+      ),
+    );
+    expect(generate(), {
+      'label': 'allowed',
+      'note': 'sample',
+      'count': 2,
+      'available': true,
+      'active': false,
+    });
+    expect(generate(scenario: 'nullables'), {
+      'label': 'allowed',
+      'note': null,
+      'count': null,
+      'available': true,
+      'active': false,
+    });
+  });
+
+  test('validates nullable schemas before producing null', () {
+    save(
+      _object(
+        {
+          'label': {
+            'type': 'string',
+            'nullable': true,
+            'enum': ['too short', null],
+            'minLength': 20,
           },
         },
         required: ['label'],
@@ -227,10 +277,7 @@ items:
   test('rejects unsupported, inconsistent, or excessive required schemas', () {
     const requiredSchemas = [
       {'type': 'string', 'pattern': '^custom'},
-      {
-        'type': 'string',
-        'enum': ['unreviewed-enum'],
-      },
+      {'type': 'string', 'enum': []},
       {
         'type': 'object',
         'additionalProperties': {'type': 'string'},

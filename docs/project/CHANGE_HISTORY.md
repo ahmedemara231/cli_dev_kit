@@ -94,6 +94,7 @@
 - T-004bi verifies simulated refresh failure and retry while retaining seeded rows in the isolated Flutter list preview.
 - T-004bj verifies explicit omission of a declared optional property in standalone synthetic fixtures.
 - T-004bk verifies numeric and boolean fixture enums.
+- T-004bl verifies bounded string fixture enums.
 - T-007b added optional AI capability report and preflight contracts, plus read-only CLI inventory output.
 - T-008e added target constraint checks and verified actual Flutter dependency and platform limitations in an isolated starter checkout.
 - T-008f surfaced reviewed Android Gradle and AGP version policy in read-only Flutter 3.50.1 plans.

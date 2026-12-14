@@ -452,6 +452,7 @@ properties:
       },
       {
         'type': 'string',
+        'pattern': '^withheld',
         'enum': ['withheld_enum_literal'],
       },
     ]) {
@@ -465,6 +466,61 @@ properties:
       final rejected = await run([...generate, '27'], 2);
       expect(jsonEncode(rejected), isNot(contains('withheld_enum_literal')));
     }
+  });
+
+  test('generates safe string enums using declared rune lengths', () async {
+    final credential = 'ghp_${'x' * 40}';
+    final source = File(p.join(root.path, 'strings.json'));
+    void save(List<String> choices) => source.writeAsStringSync(
+      jsonEncode({
+        'type': 'object',
+        'required': ['label', 'count'],
+        'properties': {
+          'label': {
+            'type': 'string',
+            'minLength': 2,
+            'maxLength': 64,
+            'enum': choices,
+          },
+          'count': {'type': 'integer', 'minimum': 1, 'maximum': 100},
+        },
+      }),
+    );
+
+    save(['🚀', '界abc', '🚀a', credential, 'z' * 65]);
+    final bytes = source.readAsBytesSync();
+    const generate = ['generate', 'strings.json', '--seed'];
+    for (final seed in ['4', '17', '27']) {
+      final args = [...generate, seed];
+      final report = await run(args, 0);
+      final data = report['data'];
+      final fixture = data['fixture'] as Map;
+      expect(fixture['label'], isIn(['界abc', '🚀a']));
+      expect(jsonEncode(report), isNot(contains(credential)));
+      expect(data['source']['sha256'], sha256.convert(bytes).toString());
+      expect((await run(args, 0))['data'], data);
+      for (final (bound, endpoint) in [
+        ('minimum', '🚀a'),
+        ('maximum', '界abc'),
+      ]) {
+        final boundary = (await run([
+          ...args,
+          '--scenario',
+          'boundary',
+          '--bound',
+          bound,
+          '--property',
+          'label',
+        ], 0))['data'];
+        expect(boundary['fixture'], {...fixture, 'label': endpoint});
+      }
+    }
+    expect(source.readAsBytesSync(), bytes);
+    save(['🚀', credential]);
+    expect(
+      jsonEncode(await run([...generate, '27'], 2)),
+      isNot(contains(credential)),
+    );
   });
 
   test('generates bounded short and long synthetic string values', () async {
@@ -1013,6 +1069,10 @@ components:
                 'nonnullableContinuation',
                 'NonnullableContinuation',
               ),
+              '/enum-continuation': path(
+                'enumContinuation',
+                'EnumContinuation',
+              ),
             },
             'components': {
               'parameters': {
@@ -1030,6 +1090,13 @@ components:
                 ),
                 'NonnullableContinuation': envelope(
                   continuation: {'type': 'string', 'nullable': false},
+                ),
+                'EnumContinuation': envelope(
+                  continuation: {
+                    'type': 'string',
+                    'nullable': true,
+                    'enum': ['declared-cursor'],
+                  },
                 ),
                 'Rows': {
                   'type': 'array',
@@ -1173,6 +1240,11 @@ components:
         isFalse,
       );
       expect(nonnullable['fixture']['next'], isA<String>());
+      final enumContinuation = (await run(
+        args(operation: 'enumContinuation'),
+        0,
+      ))['data'];
+      expect(enumContinuation['fixture']['next'], 'declared-cursor');
       for (final invalid in [
         args(items: null),
         args(items: null, nullContinuation: true),
@@ -1185,6 +1257,7 @@ components:
         args(operation: 'optionalContinuation'),
         args(operation: 'wrongContinuation'),
         args(operation: 'nonnullableContinuation', nullContinuation: true),
+        args(operation: 'enumContinuation', nullContinuation: true),
         args(status: '206'),
         args(media: 'application/vnd.test+json'),
         args(rows: '4'),
