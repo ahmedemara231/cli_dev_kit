@@ -91,6 +91,7 @@
 - T-004bf generates isolated Flutter form previews with contract-driven validation and local simulated submissions.
 - T-004bg generates bounded stored OpenAPI cursor fixtures with explicit item and continuation bindings.
 - T-004bh generates an explicit JSON null cursor continuation when selected schema evidence permits it.
+- T-004bi verifies simulated refresh failure and retry while retaining seeded rows in the isolated Flutter list preview.
 - T-007b added optional AI capability report and preflight contracts, plus read-only CLI inventory output.
 - T-008e added target constraint checks and verified actual Flutter dependency and platform limitations in an isolated starter checkout.
 - T-008f surfaced reviewed Android Gradle and AGP version policy in read-only Flutter 3.50.1 plans.

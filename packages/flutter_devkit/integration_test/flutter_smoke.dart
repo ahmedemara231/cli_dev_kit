@@ -201,7 +201,7 @@ Future<String> _verifyPreview(
       if (data['seed'] != 27 ||
           source['response_status'] != '200' ||
           jsonEncode(data['scenarios']) !=
-              '["success","loading","empty","error"]' ||
+              '["success","loading","empty","error","refresh_failure"]' ||
           jsonEncode(data['variants']) !=
               '{"theme":["light","dark"],"direction":["ltr","rtl"]}') {
         throw StateError('Unexpected list preview evidence.');

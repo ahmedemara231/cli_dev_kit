@@ -4347,7 +4347,13 @@ final class DevKitCli {
       evidence: {
         'seed': seed,
         'source': selected.source,
-        'scenarios': ['success', 'loading', if (allowsEmpty) 'empty', 'error'],
+        'scenarios': [
+          'success',
+          'loading',
+          if (allowsEmpty) 'empty',
+          'error',
+          'refresh_failure',
+        ],
         'variants': {
           'theme': ['light', 'dark'],
           'direction': ['ltr', 'rtl'],

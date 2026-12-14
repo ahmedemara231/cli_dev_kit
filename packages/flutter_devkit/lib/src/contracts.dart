@@ -677,6 +677,8 @@ enum _Scenario {
   final String label;
 }
 
+enum _Refresh { idle, pending, failure }
+
 class _DevKitListPreviewState extends State<DevKitListPreview> {
   final _rows = (jsonDecode(${_dartString(jsonEncode(rows))}) as List)
       .cast<Map<String, Object?>>()
@@ -685,6 +687,8 @@ class _DevKitListPreviewState extends State<DevKitListPreview> {
   _Scenario _scenario = _Scenario.success;
   Key _listKey = UniqueKey();
   bool _failNext = false;
+  _Refresh _refresh = _Refresh.idle;
+  bool _failNextRefresh = false;
   bool _dark = false;
   TextDirection _direction = TextDirection.ltr;
 
@@ -702,6 +706,19 @@ class _DevKitListPreviewState extends State<DevKitListPreview> {
       case _Scenario.success:
         return _rows;
     }
+  }
+
+  Future<void> _refreshItems() async {
+    if (_scenario != _Scenario.success || _refresh == _Refresh.pending) return;
+    final listKey = _listKey;
+    final fails = _failNextRefresh;
+    setState(() {
+      _refresh = _Refresh.pending;
+      _failNextRefresh = false;
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    if (!mounted || _listKey != listKey) return;
+    setState(() => _refresh = fails ? _Refresh.failure : _Refresh.idle);
   }
 
   @override
@@ -725,6 +742,8 @@ class _DevKitListPreviewState extends State<DevKitListPreview> {
                   onPressed: () => setState(() {
                     _scenario = scenario;
                     _failNext = scenario == _Scenario.failure;
+                    _refresh = _Refresh.idle;
+                    _failNextRefresh = false;
                     _listKey = UniqueKey();
                   }),
                   child: Text(scenario.label),
@@ -748,6 +767,41 @@ class _DevKitListPreviewState extends State<DevKitListPreview> {
               ),
             ],
           ),
+          if (_scenario == _Scenario.success)
+            Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                FilterChip(
+                  label: const Text('Fail next refresh'),
+                  selected: _failNextRefresh,
+                  onSelected: _refresh == _Refresh.pending
+                      ? null
+                      : (selected) => setState(() => _failNextRefresh = selected),
+                ),
+                if (_refresh != _Refresh.failure)
+                  TextButton(
+                    onPressed: _refresh == _Refresh.pending ? null : _refreshItems,
+                    child: const Text('Refresh'),
+                  ),
+              ],
+            ),
+          if (_refresh == _Refresh.pending)
+            const LinearProgressIndicator(semanticsLabel: 'Refreshing items'),
+          if (_refresh == _Refresh.failure)
+            Semantics(
+              liveRegion: true,
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const Text('Could not refresh items.'),
+                  TextButton(
+                    onPressed: _refreshItems,
+                    child: const Text('Retry refresh'),
+                  ),
+                ],
+              ),
+            ),
           Expanded(child: PreviewItemsList(key: _listKey, loadItems: _load)),
         ],
       ),

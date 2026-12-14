@@ -188,7 +188,12 @@ paths:
       expect(tool.existsSync(), isFalse);
       expect(planned['entrypoint'], target);
       expect(planned['files'], [target]);
-      expect(planned['scenarios'], ['success', 'loading', 'error']);
+      expect(planned['scenarios'], [
+        'success',
+        'loading',
+        'error',
+        'refresh_failure',
+      ]);
       expect(planned['selection'], 'caller_selected');
       expect(planned['source']['original_source']['sha256'], sourceHash);
       final manifestBefore = manifest.readAsBytesSync();

@@ -80,4 +80,66 @@ void main() {
     expect(find.text('Retry'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('refresh failure and retry keep the loaded synthetic rows', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const DevKitListPreview());
+    await tester.pumpAndSettle();
+    final label = find.textContaining(RegExp(r'^synthetic_[0-9a-f]{14}$'));
+    final seededValue = tester.widget<Text>(label).data!;
+    final row = find.text(seededValue);
+    final progress = find.byType(LinearProgressIndicator);
+    final error = find.text('Could not refresh items.');
+    final retry = find.text('Retry refresh');
+    final refresh = find.text('Refresh');
+
+    Future<void> startFailingRefresh() async {
+      await tester.tap(find.text('Fail next refresh'));
+      await tester.pumpAndSettle();
+      await tester.tap(refresh);
+    }
+
+    await startFailingRefresh();
+    final semantics = tester.ensureSemantics();
+    try {
+      await tester.pump();
+      expect(progress, findsOneWidget);
+      expect(find.bySemanticsLabel('Refreshing items'), findsOneWidget);
+      expect(row, findsOneWidget);
+    } finally {
+      semantics.dispose();
+    }
+
+    await tester.pumpAndSettle();
+    expect(progress, findsNothing);
+    expect(error, findsOneWidget);
+    expect(retry, findsOneWidget);
+    expect(row, findsOneWidget);
+    expect(find.text('Could not load items.'), findsNothing);
+
+    await tester.tap(retry);
+    await tester.pump();
+    expect(row, findsOneWidget);
+    expect(progress, findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(row, findsOneWidget);
+    expect(progress, findsNothing);
+    expect(error, findsNothing);
+    expect(retry, findsNothing);
+    expect(refresh, findsOneWidget);
+
+    await startFailingRefresh();
+    await tester.pump();
+    expect(progress, findsOneWidget);
+    await tester.tap(find.text('Empty'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('No items.'), findsOneWidget);
+    expect(row, findsNothing);
+    expect(progress, findsNothing);
+    expect(error, findsNothing);
+    expect(retry, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -2125,6 +2125,11 @@ capabilities:
       only when its captured response schema declares the string nullable.
     specification_section: 38
     status: verified
+  - id: C21.19
+    requirement: Verify simulated refresh progress, failure and retry in the isolated Flutter
+      list preview while prior seeded content stays visible.
+    specification_section: 38
+    status: verified
   acceptance_criteria:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
   implementation_paths:
@@ -2155,7 +2160,8 @@ capabilities:
     - T-004bf/Flutter form preview and simulated submission
     - T-004bg/Bounded cursor response fixtures
     - T-004bh/Explicit null cursor continuation
-    source_revision: T-004bh
+    - T-004bi/Flutter synthetic refresh failure and retry
+    source_revision: T-004bi
   limitations:
   - Fixtures accept caller-selected standalone schemas and explicitly selected stored OpenAPI
     success and error responses. Page and offset scenarios cover object-list payloads with explicit counts.
@@ -2165,7 +2171,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
-  next_action: Verify synthetic refresh failure and retry in the isolated Flutter list preview under T-004bi.
+  next_action: Verify explicit omission of a declared optional property from standalone fixtures under T-004bj.
 - id: C22
   name: Localization
   specification_refs:
