@@ -279,6 +279,7 @@ const _maxRows = 32;
 const _maxFields = 64;
 const _maxDepth = 12;
 const _maxFixtureNodes = 4096;
+const _maxEnumValues = 64;
 const _maxTextLength = 1024;
 const _maxMagnitude = 1000000000;
 const _scalarKeywords = {'type', 'nullable', 'x-sensitive'};
@@ -488,7 +489,12 @@ _Fixture _fieldFixture(
       });
       return (size: 1, render: _stringFixture(schema, boundary: boundary));
     case 'integer' || 'number':
-      _checkKeywords(schema, const {..._scalarKeywords, 'minimum', 'maximum'});
+      _checkKeywords(schema, const {
+        ..._scalarKeywords,
+        'minimum',
+        'maximum',
+        'enum',
+      });
       return (
         size: 1,
         render: _numericFixture(
@@ -498,7 +504,17 @@ _Fixture _fieldFixture(
         ),
       );
     case 'boolean':
-      _checkKeywords(schema, _scalarKeywords);
+      _checkKeywords(schema, const {..._scalarKeywords, 'enum'});
+      if (schema.containsKey('enum')) {
+        final choices = _fixtureEnum<bool>(
+          schema['enum'],
+          (value) => value is bool ? value : null,
+        );
+        return (
+          size: 1,
+          render: (digest) => choices[_sample(digest) % choices.length],
+        );
+      }
       return (size: 1, render: (digest) => _sample(digest).isEven);
     default:
       throw const FormatException('Unsupported required fixture schema type.');
@@ -614,11 +630,29 @@ _FixtureRenderer _numericFixture(
   if (boundary != null && endpoint == null) {
     throw const FormatException('The requested numeric bound is undeclared.');
   }
-  final lower = minimum ?? (maximum == null ? 0 : maximum - 100);
-  final upper = maximum ?? (minimum == null ? 100 : minimum + 100);
-  if (lower > upper) {
+  if (minimum != null && maximum != null && minimum > maximum) {
     throw const FormatException('Conflicting fixture numeric bounds.');
   }
+  if (schema.containsKey('enum')) {
+    final choices = _fixtureEnum<num>(schema['enum'], (value) {
+      if (value is! num ||
+          !value.isFinite ||
+          value.abs() > _maxMagnitude ||
+          (integer && value != value.truncateToDouble()) ||
+          (minimum != null && value < minimum) ||
+          (maximum != null && value > maximum)) {
+        return null;
+      }
+      return integer ? value.toInt() : value;
+    });
+    return switch (boundary) {
+      FixtureBoundary.minimum => (_) => choices.reduce(math.min),
+      FixtureBoundary.maximum => (_) => choices.reduce(math.max),
+      null => (digest) => choices[_sample(digest) % choices.length],
+    };
+  }
+  final lower = minimum ?? (maximum == null ? 0 : maximum - 100);
+  final upper = maximum ?? (minimum == null ? 100 : minimum + 100);
   if (integer) {
     final first = lower.ceil();
     final last = upper.floor();
@@ -635,6 +669,27 @@ _FixtureRenderer _numericFixture(
     final fraction = _sample(digest) / 0xffffffff;
     return (lower + (upper - lower) * fraction).clamp(lower, upper);
   };
+}
+
+List<T> _fixtureEnum<T extends Object>(
+  Object? input,
+  T? Function(Object?) allowedValue,
+) {
+  if (input is! List ||
+      input.isEmpty ||
+      input.length > _maxEnumValues ||
+      input.toSet().length != input.length) {
+    throw const FormatException(
+      'Fixture enums require 1 to 64 unique declared values.',
+    );
+  }
+  final allowed = input.map(allowedValue).nonNulls.toList(growable: false);
+  if (allowed.isEmpty) {
+    throw const FormatException(
+      'No fixture enum value satisfies the supported constraints.',
+    );
+  }
+  return allowed;
 }
 
 void _checkKeywords(Map<String, dynamic> schema, Set<String> supported) {

@@ -393,6 +393,80 @@ properties:
     },
   );
 
+  test('generates only admissible numeric and boolean enum values', () async {
+    final source = File(p.join(root.path, 'enum.yaml'))
+      ..writeAsStringSync('''
+type: object
+required: [count, ratio, available]
+properties:
+  count: {type: integer, minimum: 1, maximum: 8, enum: [6, 2.5, 3.0, 0, 9, false]}
+  ratio: {type: number, minimum: -1, maximum: 2, enum: [1.5, -0.25, -2, 3, true]}
+  available: {type: boolean, enum: [null, false, 1]}
+''');
+    final bytes = source.readAsBytesSync();
+    const generate = ['generate', 'enum.yaml', '--seed'];
+    for (final seed in ['4', '17', '27']) {
+      final args = [...generate, seed];
+      final data = (await run(args, 0))['data'];
+      final fixture = data['fixture'];
+      expect(fixture['count'], allOf(isA<int>(), isIn([3, 6])));
+      expect(fixture['ratio'], isIn([-0.25, 1.5]));
+      expect(fixture['available'], isFalse);
+      expect(data['source']['sha256'], sha256.convert(bytes).toString());
+      expect((await run(args, 0))['data'], data);
+      for (final (property, bound, endpoint) in [
+        ('count', 'minimum', 3),
+        ('count', 'maximum', 6),
+        ('ratio', 'minimum', -0.25),
+        ('ratio', 'maximum', 1.5),
+      ]) {
+        final boundary = (await run([
+          ...args,
+          '--scenario',
+          'boundary',
+          '--bound',
+          bound,
+          '--property',
+          property,
+        ], 0))['data'];
+        expect(boundary['fixture'], {...fixture as Map, property: endpoint});
+      }
+    }
+    expect(source.readAsBytesSync(), bytes);
+
+    for (final declaration in [
+      {'type': 'integer', 'enum': []},
+      {'type': 'integer', 'enum': List.generate(65, (index) => index)},
+      {
+        'type': 'integer',
+        'enum': [2, 2],
+      },
+      {
+        'type': 'integer',
+        'minimum': 5,
+        'enum': [2, 5.5, true],
+      },
+      {
+        'type': 'boolean',
+        'enum': [null, 1, 'true'],
+      },
+      {
+        'type': 'string',
+        'enum': ['withheld_enum_literal'],
+      },
+    ]) {
+      source.writeAsStringSync(
+        jsonEncode({
+          'type': 'object',
+          'required': ['choice'],
+          'properties': {'choice': declaration},
+        }),
+      );
+      final rejected = await run([...generate, '27'], 2);
+      expect(jsonEncode(rejected), isNot(contains('withheld_enum_literal')));
+    }
+  });
+
   test('generates bounded short and long synthetic string values', () async {
     final file = File(p.join(root.path, 'text.yaml'));
     void writeSchema(String limits) => file.writeAsStringSync('''

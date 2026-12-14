@@ -82,6 +82,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C21.18 | `mock generate CONTRACT --stored --scenario pagination --operation ID --status CODE --media TYPE --rows N --items-property NAME --null-continuation` | Emits JSON null for the selected declared nullable cursor continuation. |
 | C21.19 | `preview SCOPE NAME --contract ID --operation ID --status CODE [--seed N]` | The generated list preview simulates refresh failure and retry with prior rows visible. |
 | C21.20 | `mock generate FILE --scenario missing_optional --omit-property NAME` | Verifies the named optional property is absent in the generated standalone object fixture. |
+| C21.21 | `mock generate FILE` | Generate deterministic numeric and boolean fixtures from bounded enums subject to declared types and numeric limits. |
 | C22, C27, C32, C36, C37, C50 | `l10n audit`, `mcp serve`, `security secrets`, `changes`, `upgrade flutter`, `workflow validate`, `workflow run` | scoped package tests |
 | C02 | `profile validate [ID VERSION]` | `test/profiles_test.dart`, `test/cli_workflow_test.dart` |
 | C03, C04 | `skill inspect NAME`, `skill validate [NAME]`, `rule inspect ID` | `test/guidance_test.dart`, `test/cli_workflow_test.dart` |

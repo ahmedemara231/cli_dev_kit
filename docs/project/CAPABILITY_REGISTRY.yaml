@@ -2135,6 +2135,10 @@ capabilities:
       standalone object fixture with deterministic required values and exact source provenance.
     specification_section: 38
     status: verified
+  - id: C21.21
+    requirement: Generate deterministic numeric and boolean fixtures from bounded enums subject to declared types and numeric limits.
+    specification_section: 38
+    status: verified
   acceptance_criteria:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
   implementation_paths:
@@ -2167,7 +2171,8 @@ capabilities:
     - T-004bh/Explicit null cursor continuation
     - T-004bi/Flutter synthetic refresh failure and retry
     - T-004bj/Explicit optional-property omission
-    source_revision: T-004bj
+    - T-004bk/Numeric and boolean fixture enums
+    source_revision: T-004bk
   limitations:
   - Fixtures accept caller-selected standalone schemas and explicitly selected stored OpenAPI
     success and error responses. Page and offset scenarios cover object-list payloads with explicit counts.
@@ -2177,7 +2182,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
-  next_action: Generate bounded numeric and boolean enum fixtures under T-004bk.
+  next_action: Generate bounded string enum fixtures with declared length constraints and credential filtering.
 - id: C22
   name: Localization
   specification_refs:
