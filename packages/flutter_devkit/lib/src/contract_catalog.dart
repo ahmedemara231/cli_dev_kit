@@ -74,6 +74,7 @@ final class ContractCatalog {
     Map<String, Object?> source,
     Map<String, dynamic>? Function(Map<String, dynamic>) resolveSchema,
     Map<String, Object?>? pagination,
+    String? nullContinuationProperty,
     ContractService service,
   })
   responseFixtureSchema(
@@ -83,7 +84,14 @@ final class ContractCatalog {
     required String media,
     required String scenario,
     String? itemsProperty,
+    bool nullContinuation = false,
   }) {
+    if ((itemsProperty != null && scenario != 'pagination') ||
+        (nullContinuation && itemsProperty == null)) {
+      throw const FormatException(
+        'Select cursor pagination with an items property.',
+      );
+    }
     final normalized = _parseMediaType(media);
     final responseStatus = scenario == 'error'
         ? _errorResponseStatus
@@ -161,6 +169,7 @@ final class ContractCatalog {
         'The selected response schema is unavailable or ambiguous.',
       );
     }
+    String? nullContinuationProperty;
     if (itemsProperty != null && pagination != null) {
       final binding = pagination['continuation'];
       if (binding is! Map ||
@@ -185,10 +194,20 @@ final class ContractCatalog {
           'Cursor fixtures require a declared required string continuation.',
         );
       }
+      if (nullContinuation) {
+        if (continuation['nullable_by_type'] != true) {
+          throw const FormatException(
+            'A null continuation requires a declared nullable string property.',
+          );
+        }
+        nullContinuationProperty = binding['property'] as String;
+      }
       pagination = {
         ...pagination,
         'continuation_evidence': continuation,
-        'continuation_value': 'synthetic',
+        'continuation_value': nullContinuationProperty == null
+            ? 'synthetic'
+            : 'null',
         'items_property': itemsProperty,
       };
     }
@@ -196,6 +215,7 @@ final class ContractCatalog {
       schema: schema,
       resolveSchema: resolveSchema,
       pagination: pagination,
+      nullContinuationProperty: nullContinuationProperty,
       service: contract.service,
       source: {
         'format': 'openapi',

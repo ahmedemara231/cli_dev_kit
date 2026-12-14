@@ -769,6 +769,7 @@ components:
       '--items-property',
       'items',
     ], 2);
+    await run([...args('byPage'), '--rows', '1', '--null-continuation'], 2);
     expect(record.readAsBytesSync(), storedBytes);
   });
 
@@ -853,6 +854,10 @@ components:
                 'wrongContinuation',
                 'NumericContinuation',
               ),
+              '/nonnullable-continuation': path(
+                'nonnullableContinuation',
+                'NonnullableContinuation',
+              ),
             },
             'components': {
               'parameters': {
@@ -867,6 +872,9 @@ components:
                 'OptionalContinuation': envelope(requireContinuation: false),
                 'NumericContinuation': envelope(
                   continuation: {'type': 'number'},
+                ),
+                'NonnullableContinuation': envelope(
+                  continuation: {'type': 'string', 'nullable': false},
                 ),
                 'Rows': {
                   'type': 'array',
@@ -911,6 +919,7 @@ components:
         String media = 'application/json',
         String rows = '2',
         String? items = 'items',
+        bool nullContinuation = false,
       }) => [
         'generate',
         'cursor',
@@ -928,6 +937,7 @@ components:
         '--seed',
         '27',
         if (items != null) ...['--items-property', items],
+        if (nullContinuation) '--null-continuation',
       ];
 
       final result = (await run(args(), 0))['data'];
@@ -983,10 +993,34 @@ components:
           ...fixture,
           'items': rows.take(count).toList(),
         });
+        final nulled = (await run(
+          args(rows: '$count', nullContinuation: true),
+          0,
+        ))['data'];
+        expect(nulled, {
+          ...shortened as Map,
+          'fixture': {...shortened['fixture'] as Map, 'next': null},
+          'pagination': {
+            ...shortened['pagination'] as Map,
+            'continuation_value': 'null',
+          },
+        });
+        expect(nulled['pagination']['runtime'], 'unverified');
+        expect(nulled['source'], result['source']);
       }
 
+      final nonnullable = (await run(
+        args(operation: 'nonnullableContinuation'),
+        0,
+      ))['data'];
+      expect(
+        nonnullable['pagination']['continuation_evidence']['nullable_by_type'],
+        isFalse,
+      );
+      expect(nonnullable['fixture']['next'], isA<String>());
       for (final invalid in [
         args(items: null),
+        args(items: null, nullContinuation: true),
         args(items: 'missing'),
         args(items: 'optionalItems'),
         args(items: 'indices'),
@@ -995,6 +1029,7 @@ components:
         args(operation: 'missingContinuation'),
         args(operation: 'optionalContinuation'),
         args(operation: 'wrongContinuation'),
+        args(operation: 'nonnullableContinuation', nullContinuation: true),
         args(status: '206'),
         args(media: 'application/vnd.test+json'),
         args(rows: '4'),

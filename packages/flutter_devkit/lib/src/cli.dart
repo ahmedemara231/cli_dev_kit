@@ -214,7 +214,7 @@ Commands
   mock generate FILE [--seed N] [--scenario success|empty|nullables|error]
   mock generate FILE --scenario boundary --bound minimum|maximum [--property NAME]
   mock generate CONTRACT --stored --scenario success|error --operation ID --status CODE --media TYPE
-  mock generate CONTRACT --stored --scenario pagination --operation ID --status CODE --media TYPE --rows N [--items-property NAME]
+  mock generate CONTRACT --stored --scenario pagination --operation ID --status CODE --media TYPE --rows N [--items-property NAME [--null-continuation]]
   preview SCOPE NAME --contract ID --operation ID --status CODE [--seed N]
   preview SCOPE NAME --kind form --contract ID --operation ID
   mock generate CONTRACT --stored --scenario error --operation ID --status CODE --media TYPE
@@ -4479,6 +4479,7 @@ final class DevKitCli {
               ..addOption('media')
               ..addOption('rows')
               ..addOption('items-property')
+              ..addFlag('null-continuation', negatable: false)
               ..addOption('bound', allowed: ['minimum', 'maximum'])
               ..addOption('property')
               ..addOption(
@@ -4506,6 +4507,7 @@ final class DevKitCli {
     final media = local.option('media');
     final rowCount = local.option('rows');
     final itemsProperty = local.option('items-property');
+    final nullContinuation = local.flag('null-continuation');
     final boundName = local.option('bound');
     final boundaryProperty = local.option('property');
     if (scenario == 'boundary') {
@@ -4527,9 +4529,9 @@ final class DevKitCli {
       }
     } else {
       rows = null;
-      if (rowCount != null || itemsProperty != null) {
+      if (rowCount != null || itemsProperty != null || nullContinuation) {
         throw const FormatException(
-          '--rows and --items-property require --scenario pagination.',
+          '--rows, --items-property and --null-continuation require --scenario pagination.',
         );
       }
     }
@@ -4552,8 +4554,9 @@ final class DevKitCli {
         media: media,
         scenario: scenario,
         itemsProperty: itemsProperty,
+        nullContinuation: nullContinuation,
       );
-      fixture = MockDataGenerator.generateResponseSchema(
+      final generated = MockDataGenerator.generateResponseSchema(
         selected.schema,
         seed: seed,
         scenario: scenario,
@@ -4561,6 +4564,10 @@ final class DevKitCli {
         itemsProperty: itemsProperty,
         resolveSchema: selected.resolveSchema,
       );
+      final nullProperty = selected.nullContinuationProperty;
+      fixture = nullProperty == null
+          ? generated
+          : {...generated as Map<String, Object?>, nullProperty: null};
       source = selected.source;
       pagination = selected.pagination;
     } else {
