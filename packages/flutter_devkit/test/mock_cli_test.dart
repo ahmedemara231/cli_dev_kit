@@ -1316,6 +1316,41 @@ components:
         expect(ordinary['source']['original_source']['sha256'], originalHash);
         expect(stored.readAsBytesSync(), storedBytes);
       }
+
+      document['openapi'] = '3.1.0';
+      next['enum'] = [null];
+      final nullOnly = File(p.join(root.path, 'null_only.json'))
+        ..writeAsStringSync(jsonEncode(document));
+      final originalHash = sha256
+          .convert(nullOnly.readAsBytesSync())
+          .toString();
+      await run(['api', 'import', 'null_only.json'], 0, mock: false);
+      nullOnly.renameSync(p.join(root.path, 'null_only.archive'));
+      final nullOnlyRecord = File(
+        p.join(root.path, '.devkit', 'contracts', 'null_only.json'),
+      );
+      final nullOnlyBytes = nullOnlyRecord.readAsBytesSync();
+      for (final count in [0, 2]) {
+        await run(args(contract: 'null_only', rows: '$count'), 2);
+        final data = (await run(
+          args(contract: 'null_only', rows: '$count', nullContinuation: true),
+          0,
+        ))['data'];
+        expect(data['fixture'], {
+          ...fixture,
+          'items': rows.take(count).toList(),
+          'next': null,
+        });
+        expect(data['pagination']['rows'], count);
+        expect(data['pagination']['continuation_value'], 'null');
+        expect(data['pagination']['runtime'], 'unverified');
+        expect(
+          data['source']['sha256'],
+          sha256.convert(nullOnlyBytes).toString(),
+        );
+        expect(data['source']['original_source']['sha256'], originalHash);
+      }
+      expect(nullOnlyRecord.readAsBytesSync(), nullOnlyBytes);
     },
   );
 

@@ -2151,6 +2151,10 @@ capabilities:
     requirement: Generate explicit null for supported standalone scalar enums when the schema admits null and no bounded nonnull witness is available.
     specification_section: 38
     status: verified
+  - id: C21.25
+    requirement: Generate an explicit null-only cursor continuation from a selected stored response while preserving bounded seeded rows and exact provenance.
+    specification_section: 38
+    status: verified
   acceptance_criteria:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
   implementation_paths:
@@ -2187,7 +2191,8 @@ capabilities:
     - T-004bl/Bounded string fixture enums
     - T-004bm/OpenAPI 3.1 nullable scalar fixtures
     - T-004bn/Declared null-only standalone fixtures
-    source_revision: T-004bn
+    - T-004bo/Declared null-only stored cursor continuations
+    source_revision: T-004bo
   limitations:
   - Fixtures accept caller-selected standalone schemas and explicitly selected stored OpenAPI
     success and error responses. Page and offset scenarios cover object-list payloads with explicit counts.
@@ -2197,7 +2202,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
-  next_action: Generate explicit null-only stored cursor continuations while preserving row constraints and exact capture provenance.
+  next_action: Verify independent light and dark appearance and LTR and RTL direction in the isolated Flutter form preview.
 - id: C22
   name: Localization
   specification_refs:

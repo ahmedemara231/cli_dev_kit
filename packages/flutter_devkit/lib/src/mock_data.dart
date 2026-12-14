@@ -113,6 +113,7 @@ final class MockDataGenerator {
     required String scenario,
     int? rows,
     String? itemsProperty,
+    String? nullContinuationProperty,
     Map<String, dynamic>? Function(Map<String, dynamic>)? resolveSchema,
   }) {
     if (!const {'success', 'error', 'pagination'}.contains(scenario)) {
@@ -137,6 +138,11 @@ final class MockDataGenerator {
         'A row count requires the pagination scenario.',
       );
     }
+    if (nullContinuationProperty != null && itemsProperty == null) {
+      throw const FormatException(
+        'A null continuation requires cursor pagination.',
+      );
+    }
     return _generateFixture(
       schema,
       scenario,
@@ -146,6 +152,7 @@ final class MockDataGenerator {
       propertyRows: itemsProperty == null
           ? null
           : (property: itemsProperty, rows: rows!),
+      nullContinuationProperty: nullContinuationProperty,
     );
   }
 
@@ -189,6 +196,7 @@ final class MockDataGenerator {
     _PropertyBoundary? propertyBoundary,
     _PropertyRows? propertyRows,
     String? omittedProperty,
+    String? nullContinuationProperty,
   }) {
     if (omittedProperty != null && schema['type'] != 'object') {
       throw const FormatException(
@@ -213,13 +221,14 @@ final class MockDataGenerator {
           propertyRows: propertyRows,
           omittedProperty: omittedProperty,
           allowNullOnly: scenario == 'nullables',
+          nullContinuationProperty: nullContinuationProperty,
         );
         if (scenario == 'empty' && fields.isNotEmpty) {
           throw const FormatException(
             'An empty object would omit required fixture properties.',
           );
         }
-        return scenario == 'nullables'
+        return scenario == 'nullables' || nullContinuationProperty != null
             ? _generateObject<Object?>(fields, seed, 0)
             : _generateObject<Object>(fields, seed, 0);
       case 'array':
@@ -334,6 +343,7 @@ Map<String, _Fixture> _objectFields(
   _PropertyBoundary? propertyBoundary,
   _PropertyRows? propertyRows,
   String? omittedProperty,
+  String? nullContinuationProperty,
   bool allowNullOnly = false,
 }) {
   if (schema is! Map<String, dynamic> || schema['type'] != 'object') {
@@ -388,6 +398,10 @@ Map<String, _Fixture> _objectFields(
     }
     _checkFixtureProperty(omittedProperty, declaration, isRequired: false);
   }
+  if (nullContinuationProperty != null &&
+      !required.contains(nullContinuationProperty)) {
+    throw const FormatException('Select a required cursor continuation.');
+  }
   final fields = {
     for (final name in required.cast<String>().toList()..sort())
       name: _fieldFixture(
@@ -403,6 +417,7 @@ Map<String, _Fixture> _objectFields(
             ? propertyRows.rows
             : null,
         allowNullOnly: allowNullOnly,
+        forceNull: nullContinuationProperty == name,
       ),
   };
   _checkFixtureSize(_objectSize(fields));
@@ -418,6 +433,7 @@ _Fixture _fieldFixture(
   FixtureBoundary? boundary,
   int? requestedRows,
   bool allowNullOnly = false,
+  bool forceNull = false,
 }) {
   reserve();
   if (depth > _maxDepth) {
@@ -441,11 +457,18 @@ _Fixture _fieldFixture(
   final nullableScalar = _nullableFixtureScalar(schema['type']);
   final type = nullableScalar ?? schema['type'];
   final enumValues = schema['enum'];
+  final nullable = schema['nullable'] == true || nullableScalar != null;
+  final enumAllowsNull = enumValues is List && enumValues.contains(null);
   final nullAllowed =
-      allowNullOnly &&
-      (schema['nullable'] == true || nullableScalar != null) &&
-      enumValues is List &&
-      enumValues.contains(null);
+      (allowNullOnly || forceNull) && nullable && enumAllowsNull;
+  if (forceNull &&
+      (type != 'string' ||
+          !nullable ||
+          (schema.containsKey('enum') && !enumAllowsNull))) {
+    throw const FormatException(
+      'The cursor continuation schema must permit null.',
+    );
+  }
   if (requestedRows != null && type != 'array') {
     throw const FormatException(
       'Pagination items require an array of objects.',
@@ -517,14 +540,12 @@ _Fixture _fieldFixture(
         'maxLength',
         'enum',
       });
-      return (
-        size: 1,
-        render: _stringFixture(
-          schema,
-          boundary: boundary,
-          nullAllowed: nullAllowed,
-        ),
+      final render = _stringFixture(
+        schema,
+        boundary: boundary,
+        nullAllowed: nullAllowed,
       );
+      return (size: 1, render: forceNull ? (_) => null : render);
     case 'integer' || 'number':
       _checkKeywords(schema, const {
         ..._scalarKeywords,

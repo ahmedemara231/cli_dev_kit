@@ -4571,18 +4571,15 @@ final class DevKitCli {
         itemsProperty: itemsProperty,
         nullContinuation: nullContinuation,
       );
-      final generated = MockDataGenerator.generateResponseSchema(
+      fixture = MockDataGenerator.generateResponseSchema(
         selected.schema,
         seed: seed,
         scenario: scenario,
         rows: rows,
         itemsProperty: itemsProperty,
+        nullContinuationProperty: selected.nullContinuationProperty,
         resolveSchema: selected.resolveSchema,
       );
-      final nullProperty = selected.nullContinuationProperty;
-      fixture = nullProperty == null
-          ? generated
-          : {...generated as Map<String, Object?>, nullProperty: null};
       source = selected.source;
       pagination = selected.pagination;
     } else {

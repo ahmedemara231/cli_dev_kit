@@ -88,7 +88,8 @@ These tasks extend decomposition of the 11 parent workstreams. Readiness follows
 | T-004bl | T-004, C21.2, T-004bk | Generate bounded string enum fixtures with declared length constraints and credential filtering. | Complete for supported fixture values. |
 | T-004bm | T-004, C21.2, T-004bl | Generate stored OpenAPI 3.1 scalar fixtures with explicit nullable type unions. Verify enum intersections and exact capture provenance. | Complete for supported fixture values. |
 | T-004bn | T-004, C21.2, T-004bm | Generate a declared null-only fixture when schema constraints admit no nonnull witness. | Complete for supported fixture values. |
-| T-004bo | T-004, C21.2, T-004bn | Generate explicit null-only stored cursor continuations while preserving row constraints and exact capture provenance. | Ready |
+| T-004bo | T-004, C21.2, T-004bn | Generate explicit null-only stored cursor continuations while preserving row constraints and exact capture provenance. | Complete for supported fixture values. |
+| T-004bp | T-004, C21.1, T-004bo | Verify independent light and dark appearance and LTR and RTL direction in the isolated Flutter form preview. | Ready |
 | T-005av | T-005, C13, T-005au | Capture bounded in-project analyzer options includes in graph evidence. Verify indirect drift, unsafe links and absent or cyclic includes. | Queued |
 | T-006e | T-006, C22, T-001 | Detect existing ARB localization configuration and report missing and duplicate keys. Verify scoped catalogs and preserved translations. | Local verified |
 | T-006f | C22.1, C22.3–.4, T-006e | Validate configured Flutter ARB message syntax and placeholder compatibility via the local adapter. Verify ICU plural/select shapes, malformed inputs and intact translations. | Local verified |

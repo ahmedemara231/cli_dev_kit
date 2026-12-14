@@ -97,6 +97,7 @@
 - T-004bl verifies bounded string fixture enums.
 - T-004bm verifies openapi 3.1 nullable scalar fixtures.
 - T-004bn verifies declared null-only standalone fixtures.
+- T-004bo verifies declared null-only stored cursor continuations.
 - T-007b added optional AI capability report and preflight contracts, plus read-only CLI inventory output.
 - T-008e added target constraint checks and verified actual Flutter dependency and platform limitations in an isolated starter checkout.
 - T-008f surfaced reviewed Android Gradle and AGP version policy in read-only Flutter 3.50.1 plans.
