@@ -162,6 +162,63 @@ void main() {
     });
   });
 
+  test('generates supported nullable scalar unions in either order', () {
+    save(
+      _object(
+        {
+          'label': {
+            'type': ['string', 'null'],
+            'enum': ['sample', null],
+          },
+          'quantity': {
+            'type': ['null', 'integer'],
+            'enum': [3],
+          },
+          'ratio': {
+            'type': ['number', 'null'],
+            'minimum': 0.5,
+            'maximum': 0.5,
+          },
+          'active': {
+            'type': ['null', 'boolean'],
+            'enum': [true, null],
+          },
+        },
+        required: ['label', 'quantity', 'ratio', 'active'],
+      ),
+    );
+    expect(generate(), {
+      'label': 'sample',
+      'quantity': 3,
+      'ratio': 0.5,
+      'active': true,
+    });
+    expect(generate(scenario: 'nullables'), {
+      'label': null,
+      'quantity': 3,
+      'ratio': null,
+      'active': null,
+    });
+    for (final type in [
+      ['string', 'boolean'],
+      ['string', 'string'],
+      ['null'],
+      ['integer', 'number', 'null'],
+      ['object', 'null'],
+      ['null', 'array'],
+    ]) {
+      save(
+        _object(
+          {
+            'field': {'type': type},
+          },
+          required: ['field'],
+        ),
+      );
+      expect(generate, throwsFormatException, reason: '$type');
+    }
+  });
+
   test('validates nullable schemas before producing null', () {
     save(
       _object(

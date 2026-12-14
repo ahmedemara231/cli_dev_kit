@@ -2143,6 +2143,10 @@ capabilities:
     requirement: Generate deterministic string fixtures from authorized schema enums subject to declared lengths and credential filtering.
     specification_section: 38
     status: verified
+  - id: C21.23
+    requirement: Generate fixtures from explicit single-scalar nullable OpenAPI 3.1 type unions with bounded enum intersection and exact source evidence.
+    specification_section: 38
+    status: verified
   acceptance_criteria:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
   implementation_paths:
@@ -2177,7 +2181,8 @@ capabilities:
     - T-004bj/Explicit optional-property omission
     - T-004bk/Numeric and boolean fixture enums
     - T-004bl/Bounded string fixture enums
-    source_revision: T-004bl
+    - T-004bm/OpenAPI 3.1 nullable scalar fixtures
+    source_revision: T-004bm
   limitations:
   - Fixtures accept caller-selected standalone schemas and explicitly selected stored OpenAPI
     success and error responses. Page and offset scenarios cover object-list payloads with explicit counts.
@@ -2187,7 +2192,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
-  next_action: Generate stored OpenAPI 3.1 scalar fixtures with explicit nullable type unions. Verify enum intersections and exact capture provenance.
+  next_action: Generate a declared null-only fixture when schema constraints admit no nonnull witness.
 - id: C22
   name: Localization
   specification_refs:

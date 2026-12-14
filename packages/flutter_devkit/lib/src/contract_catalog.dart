@@ -114,8 +114,13 @@ final class ContractCatalog {
       );
     }
     final resolver = _FragmentResolver(contract.document);
-    Map<String, dynamic>? resolveSchema(Map<String, dynamic> schema) =>
-        resolver.componentObject(schema, 'schemas');
+    final supportsTypeUnions = (contract.document['openapi'] as String)
+        .startsWith('3.1.');
+    Map<String, dynamic>? resolveSchema(Map<String, dynamic> schema) {
+      final resolved = resolver.componentObject(schema, 'schemas');
+      return !supportsTypeUnions && resolved?['type'] is List ? null : resolved;
+    }
+
     final paths = contract.document['paths'] as Map<String, dynamic>;
     final (_, selected) = resolver.operationObjects(paths, matches.single);
     Map<String, Object?>? pagination;
@@ -189,7 +194,8 @@ final class ContractCatalog {
       );
       if (continuation['status'] != 'observed' ||
           continuation['declared_required'] != true ||
-          !sameProjectValue(continuation['types'], ['string'])) {
+          !(sameProjectValue(continuation['types'], ['string']) ||
+              sameProjectValue(continuation['types'], ['null', 'string']))) {
         throw const FormatException(
           'Cursor fixtures require a declared required string continuation.',
         );

@@ -1129,13 +1129,14 @@ components:
       final original = sha256.convert(source.readAsBytesSync()).toString();
       await run(['init'], 0, mock: false);
       await run(['api', 'import', 'cursor.json'], 0, mock: false);
-      source.renameSync(p.join(root.path, 'cursor.archive'));
+      final archived = source.renameSync(p.join(root.path, 'cursor.archive'));
       final record = File(
         p.join(root.path, '.devkit', 'contracts', 'cursor.json'),
       );
       final bytes = record.readAsBytesSync();
 
       List<String> args({
+        String contract = 'cursor',
         String operation = 'listItems',
         String status = '200',
         String media = 'application/json',
@@ -1144,7 +1145,7 @@ components:
         bool nullContinuation = false,
       }) => [
         'generate',
-        'cursor',
+        contract,
         '--stored',
         '--scenario',
         'pagination',
@@ -1265,6 +1266,56 @@ components:
         await run(invalid, 2);
       }
       expect(record.readAsBytesSync(), bytes);
+
+      final document = jsonDecode(archived.readAsStringSync()) as Map;
+      final next = document['components']['schemas']['Next'] as Map;
+      next.remove('nullable');
+      next['type'] = ['null', 'string'];
+      next['enum'] = ['declared-cursor-value', null];
+      next['minLength'] = 1;
+      next['maxLength'] = 64;
+      for (final (id, version) in [('modern', '3.1.0'), ('legacy', '3.0.3')]) {
+        document['openapi'] = version;
+        final input = File(p.join(root.path, '$id.json'))
+          ..writeAsStringSync(jsonEncode(document));
+        final originalHash = sha256.convert(input.readAsBytesSync()).toString();
+        await run(['api', 'import', '$id.json'], 0, mock: false);
+        input.renameSync(p.join(root.path, '$id.archive'));
+        if (id == 'legacy') {
+          await run(args(contract: id), 2);
+          await run(args(contract: id, nullContinuation: true), 2);
+          continue;
+        }
+        final stored = File(
+          p.join(root.path, '.devkit', 'contracts', '$id.json'),
+        );
+        final storedBytes = stored.readAsBytesSync();
+        final ordinary = (await run(args(contract: id), 0))['data'];
+        expect(ordinary['fixture'], {
+          ...fixture,
+          'next': 'declared-cursor-value',
+        });
+        expect(ordinary['pagination']['continuation_evidence'], {
+          'status': 'observed',
+          'types': ['null', 'string'],
+          'nullable_by_type': true,
+          'declared_required': true,
+        });
+        final nulled = (await run(
+          args(contract: id, nullContinuation: true),
+          0,
+        ))['data'];
+        expect(nulled['fixture'], {...fixture, 'next': null});
+        expect(nulled['pagination']['continuation_value'], 'null');
+        expect(nulled['pagination']['runtime'], 'unverified');
+        expect(nulled['source'], ordinary['source']);
+        expect(
+          ordinary['source']['sha256'],
+          sha256.convert(storedBytes).toString(),
+        );
+        expect(ordinary['source']['original_source']['sha256'], originalHash);
+        expect(stored.readAsBytesSync(), storedBytes);
+      }
     },
   );
 

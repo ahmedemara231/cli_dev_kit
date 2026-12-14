@@ -248,7 +248,8 @@ final class MockDataGenerator {
 }
 
 Object? _applyNullableDeclarations(Object value, Map schema) {
-  if (schema['nullable'] == true &&
+  if ((schema['nullable'] == true ||
+          _nullableFixtureScalar(schema['type']) != null) &&
       (!schema.containsKey('enum') ||
           (schema['enum'] as List).contains(null))) {
     return null;
@@ -272,6 +273,13 @@ Object? _applyNullableDeclarations(Object value, Map schema) {
   }
   return value;
 }
+
+String? _nullableFixtureScalar(Object? type) => switch (type) {
+  ['null', final String scalar] || [final String scalar, 'null']
+      when const {'string', 'integer', 'number', 'boolean'}.contains(scalar) =>
+    scalar,
+  _ => null,
+};
 
 typedef _FixtureRenderer = Object Function(Digest digest);
 typedef _SchemaResolver = Map<String, dynamic>? Function(Map<String, dynamic>);
@@ -420,7 +428,7 @@ _Fixture _fieldFixture(
     }
   }
 
-  final type = schema['type'];
+  final type = _nullableFixtureScalar(schema['type']) ?? schema['type'];
   if (requestedRows != null && type != 'array') {
     throw const FormatException(
       'Pagination items require an array of objects.',
