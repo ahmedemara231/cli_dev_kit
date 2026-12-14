@@ -181,6 +181,8 @@ Future<String> _verifyPreview(
         data['seed'] != 27 ||
         jsonEncode(data['scenarios']) !=
             '["success","loading","empty","error"]' ||
+        jsonEncode(data['variants']) !=
+            '{"theme":["light","dark"],"direction":["ltr","rtl"]}' ||
         selection['path'] != feature ||
         selection['scope'] != 'catalog' ||
         selection['name'] != 'inventory' ||

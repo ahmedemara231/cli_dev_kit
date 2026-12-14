@@ -649,6 +649,8 @@ class _DevKitListPreviewState extends State<DevKitListPreview> {
   _Scenario _scenario = _Scenario.success;
   Key _listKey = UniqueKey();
   bool _failNext = false;
+  bool _dark = false;
+  TextDirection _direction = TextDirection.ltr;
 
   Future<List<PreviewItemsListRow>> _load() async {
     switch (_scenario) {
@@ -668,6 +670,14 @@ class _DevKitListPreviewState extends State<DevKitListPreview> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData.light(),
+    darkTheme: ThemeData.dark(),
+    themeMode: _dark ? ThemeMode.dark : ThemeMode.light,
+    builder: (context, child) => Directionality(
+      textDirection: _direction,
+      child: child!,
+    ),
     home: Scaffold(
       appBar: AppBar(title: const Text('Synthetic list preview')),
       body: Column(
@@ -683,6 +693,23 @@ class _DevKitListPreviewState extends State<DevKitListPreview> {
                   }),
                   child: Text(scenario.label),
                 ),
+            ],
+          ),
+          Wrap(
+            spacing: 8,
+            children: [
+              FilterChip(
+                label: const Text('Dark mode'),
+                selected: _dark,
+                onSelected: (selected) => setState(() => _dark = selected),
+              ),
+              FilterChip(
+                label: const Text('Right to left'),
+                selected: _direction == TextDirection.rtl,
+                onSelected: (selected) => setState(() {
+                  _direction = selected ? TextDirection.rtl : TextDirection.ltr;
+                }),
+              ),
             ],
           ),
           Expanded(child: PreviewItemsList(key: _listKey, loadItems: _load)),

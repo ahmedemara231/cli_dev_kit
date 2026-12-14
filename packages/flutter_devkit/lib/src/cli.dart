@@ -4294,6 +4294,10 @@ final class DevKitCli {
       'seed': seed,
       'source': selected.source,
       'scenarios': ['success', 'loading', if (allowsEmpty) 'empty', 'error'],
+      'variants': {
+        'theme': ['light', 'dark'],
+        'direction': ['ltr', 'rtl'],
+      },
     });
   }
 

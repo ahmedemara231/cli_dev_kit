@@ -4,6 +4,45 @@ import 'package:flutter_test/flutter_test.dart';
 import '../tool/devkit_preview/catalog/inventory_preview.dart';
 
 void main() {
+  for (final width in [320.0, 1280.0]) {
+    testWidgets('preview changes theme and direction at width $width', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 720);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpWidget(const DevKitListPreview());
+      await tester.pumpAndSettle();
+      final list = find.byType(PreviewItemsList);
+      final label = find.textContaining(RegExp(r'^synthetic_[0-9a-f]{14}$'));
+      final seededValue = tester.widget<Text>(label).data!;
+
+      void verify(Brightness brightness, TextDirection direction) {
+        final context = tester.element(list);
+        expect(Theme.of(context).brightness, brightness);
+        expect(Directionality.of(context), direction);
+        expect(find.text(seededValue), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+
+      Future<void> toggle(String text) async {
+        await tester.tap(find.text(text));
+        await tester.pumpAndSettle();
+      }
+
+      verify(Brightness.light, TextDirection.ltr);
+      await toggle('Dark mode');
+      verify(Brightness.dark, TextDirection.ltr);
+      await toggle('Right to left');
+      verify(Brightness.dark, TextDirection.rtl);
+      await toggle('Dark mode');
+      verify(Brightness.light, TextDirection.rtl);
+      await toggle('Right to left');
+      verify(Brightness.light, TextDirection.ltr);
+    });
+  }
+
   testWidgets('preview exercises synthetic success, loading, empty and retry', (
     tester,
   ) async {
