@@ -2094,6 +2094,11 @@ capabilities:
       declared standalone schema limits with deterministic siblings and exact provenance.
     specification_section: 38
     status: verified
+  - id: C21.13
+    requirement: Generate short and long synthetic values at explicit declared length
+      boundaries on selected required standalone string properties.
+    specification_section: 38
+    status: verified
   acceptance_criteria:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
   implementation_paths:
@@ -2116,7 +2121,8 @@ capabilities:
     - T-004az/Selected OpenAPI success fixtures
     - T-004ba/Caller-sized page and offset payloads
     - T-004bb/Declared numeric and object-list boundaries
-    source_revision: T-004bb
+    - T-004bc/Declared string length boundaries
+    source_revision: T-004bc
   limitations:
   - Fixtures accept caller-selected standalone schemas and explicitly selected stored OpenAPI
     success and error responses. Page and offset scenarios cover object-list payloads with explicit counts.
@@ -2124,7 +2130,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
-  next_action: Generate standalone string fixtures at explicitly declared length bounds under T-004bc.
+  next_action: Generate a development-only Flutter list preview for an active feature and selected stored success response under T-004bd.
 - id: C22
   name: Localization
   specification_refs:

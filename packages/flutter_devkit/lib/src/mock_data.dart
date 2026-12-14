@@ -155,11 +155,11 @@ final class MockDataGenerator {
         schema,
         'boundary',
         seed,
-        numericBoundary: (property: property, bound: bound),
+        propertyBoundary: (property: property, bound: bound),
       );
     }
     throw const FormatException(
-      'Select an array item bound or a required numeric property of an object.',
+      'Select an array item bound or a required numeric or string property.',
     );
   }
 
@@ -169,7 +169,7 @@ final class MockDataGenerator {
     int seed, {
     _SchemaResolver? resolveSchema,
     int? requestedRows,
-    _NumericBoundary? numericBoundary,
+    _PropertyBoundary? propertyBoundary,
   }) {
     var remainingSchemaNodes = _maxFixtureNodes;
     void reserveSchemaNode() {
@@ -185,7 +185,7 @@ final class MockDataGenerator {
           schema,
           reserveSchemaNode,
           resolveSchema: resolveSchema,
-          numericBoundary: numericBoundary,
+          propertyBoundary: propertyBoundary,
         );
         if (scenario == 'empty' && fields.isNotEmpty) {
           throw const FormatException(
@@ -245,7 +245,7 @@ Object? _applyNullableDeclarations(Object value, Map schema) {
 
 typedef _FixtureRenderer = Object Function(Digest digest);
 typedef _SchemaResolver = Map<String, dynamic>? Function(Map<String, dynamic>);
-typedef _NumericBoundary = ({String property, FixtureBoundary bound});
+typedef _PropertyBoundary = ({String property, FixtureBoundary bound});
 typedef _Fixture = ({int size, _FixtureRenderer render});
 
 const _maxRows = 32;
@@ -284,7 +284,7 @@ Map<String, _Fixture> _objectFields(
   void Function() reserve, {
   int depth = 0,
   _SchemaResolver? resolveSchema,
-  _NumericBoundary? numericBoundary,
+  _PropertyBoundary? propertyBoundary,
 }) {
   if (schema is! Map<String, dynamic> || schema['type'] != 'object') {
     throw const FormatException('Expected an object fixture schema.');
@@ -321,7 +321,8 @@ Map<String, _Fixture> _objectFields(
       'Fixtures support up to 64 required properties.',
     );
   }
-  if (numericBoundary != null && !required.contains(numericBoundary.property)) {
+  if (propertyBoundary != null &&
+      !required.contains(propertyBoundary.property)) {
     throw const FormatException('Select a required fixture property.');
   }
   final fields = {
@@ -332,8 +333,8 @@ Map<String, _Fixture> _objectFields(
         depth + 1,
         reserve,
         resolveSchema,
-        boundary: numericBoundary != null && numericBoundary.property == name
-            ? numericBoundary.bound
+        boundary: propertyBoundary != null && propertyBoundary.property == name
+            ? propertyBoundary.bound
             : null,
       ),
   };
@@ -381,8 +382,9 @@ _Fixture _fieldFixture(
   }
 
   final type = schema['type'];
-  if (boundary != null && type != 'integer' && type != 'number') {
-    throw const FormatException('Select a numeric fixture property.');
+  if (boundary != null &&
+      !const {'integer', 'number', 'string'}.contains(type)) {
+    throw const FormatException('Select a numeric or string fixture property.');
   }
   switch (type) {
     case 'object':
@@ -429,7 +431,7 @@ _Fixture _fieldFixture(
         'minLength',
         'maxLength',
       });
-      return (size: 1, render: _stringFixture(schema));
+      return (size: 1, render: _stringFixture(schema, boundary: boundary));
     case 'integer' || 'number':
       _checkKeywords(schema, const {..._scalarKeywords, 'minimum', 'maximum'});
       return (
@@ -490,18 +492,31 @@ void _checkFixtureSize(int size) {
 Digest _nestedDigest(Digest parent, Object key) =>
     sha256.convert(utf8.encode(jsonEncode([parent.toString(), key])));
 
-_FixtureRenderer _stringFixture(Map<String, dynamic> schema) {
-  final minimum = _nonnegativeInteger(schema, 'minLength') ?? 0;
+_FixtureRenderer _stringFixture(
+  Map<String, dynamic> schema, {
+  FixtureBoundary? boundary,
+}) {
+  final declaredMinimum = _nonnegativeInteger(schema, 'minLength');
+  final minimum = declaredMinimum ?? 0;
   final maximum = _nonnegativeInteger(schema, 'maxLength');
   if (maximum != null && maximum < minimum) {
     throw const FormatException('Conflicting fixture string lengths.');
   }
-  if (minimum > _maxTextLength) {
+  final length = switch (boundary) {
+    FixtureBoundary.minimum => declaredMinimum,
+    FixtureBoundary.maximum => maximum,
+    null => math.max(minimum, math.min(maximum ?? 24, 24)),
+  };
+  if (length == null) {
+    throw const FormatException(
+      'The requested string length bound is undeclared.',
+    );
+  }
+  if (length > _maxTextLength) {
     throw const FormatException(
       'Fixture strings support up to 1024 characters.',
     );
   }
-  final length = math.max(minimum, math.min(maximum ?? 24, 24));
   return (digest) {
     final hex = digest.toString();
     final prefix = length > 10 ? 'synthetic_' : '';

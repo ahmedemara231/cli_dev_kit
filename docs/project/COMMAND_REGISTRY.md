@@ -74,6 +74,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C21.10 | `mock generate CONTRACT --stored --scenario success --operation ID --status CODE --media TYPE` | Generates synthetic data from a selected concrete 2xx response schema. |
 | C21.11 | `mock generate CONTRACT --stored --scenario pagination --operation ID --status CODE --media TYPE --rows N` | Generates a caller-sized object list from a selected success response on an explicitly declared page or offset operation. Runtime is reported as unverified. |
 | C21.12 | `mock generate FILE --scenario boundary --bound minimum\|maximum [--property NAME]` | Generates an explicit declared boundary for a standalone root object list or required top-level numeric property. |
+| C21.13 | `mock generate FILE --scenario boundary --bound minimum\|maximum --property NAME` | Generates a declared length boundary for a required top-level string under the synthetic generation cap. |
 | C22, C27, C32, C36, C37, C50 | `l10n audit`, `mcp serve`, `security secrets`, `changes`, `upgrade flutter`, `workflow validate`, `workflow run` | scoped package tests |
 | C02 | `profile validate [ID VERSION]` | `test/profiles_test.dart`, `test/cli_workflow_test.dart` |
 | C03, C04 | `skill inspect NAME`, `skill validate [NAME]`, `rule inspect ID` | `test/guidance_test.dart`, `test/cli_workflow_test.dart` |

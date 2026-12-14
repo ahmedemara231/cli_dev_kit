@@ -84,12 +84,13 @@ items:
       final source = File(p.join(root.path, 'object.yaml'))
         ..writeAsStringSync('''
 type: object
-required: [quantity, ratio, label, oneSided]
+required: [quantity, ratio, label, oneSided, available]
 properties:
   quantity: {type: integer, minimum: -2.4, maximum: 6.9}
   ratio: {type: number, minimum: -0.25, maximum: 0.75}
   label: {type: string, minLength: 12, maxLength: 12}
   oneSided: {type: number, minimum: 0}
+  available: {type: boolean}
   optional: {type: number, minimum: 0, maximum: 1}
 ''');
       final bytes = source.readAsBytesSync();
@@ -118,7 +119,7 @@ properties:
       }
       await run([...boundary, '--property', 'quantity'], 2);
       await run([...boundary, '--bound', 'minimum'], 2);
-      for (final property in ['optional', 'oneSided', 'label']) {
+      for (final property in ['optional', 'oneSided', 'available']) {
         await run([
           ...boundary,
           '--bound',
@@ -144,6 +145,48 @@ properties:
       ], 2);
     },
   );
+
+  test('generates bounded short and long synthetic string values', () async {
+    final file = File(p.join(root.path, 'text.yaml'));
+    void writeSchema(String limits) => file.writeAsStringSync('''
+type: object
+required: [body, count]
+properties:
+  body: {type: string, $limits}
+  count: {type: integer, minimum: 3, maximum: 3}
+''');
+    writeSchema('minLength: 0, maxLength: 1024, example: withheld_sample');
+    final bytes = file.readAsBytesSync();
+    const command = [
+      'generate',
+      'text.yaml',
+      '--scenario',
+      'boundary',
+      '--property',
+      'body',
+      '--seed',
+      '12',
+      '--bound',
+    ];
+    final minimum = (await run([...command, 'minimum'], 0))['data'];
+    expect(minimum['fixture'], {'body': '', 'count': 3});
+    final maximum = (await run([...command, 'maximum'], 0))['data'];
+    expect(maximum['fixture']['body'], hasLength(1024));
+    expect(maximum['fixture']['count'], 3);
+    expect(maximum['boundary'], {'bound': 'maximum', 'property': 'body'});
+    expect(maximum['source']['sha256'], sha256.convert(bytes).toString());
+    expect(jsonEncode(maximum), isNot(contains('withheld_sample')));
+    expect((await run([...command, 'maximum'], 0))['data'], maximum);
+    expect(file.readAsBytesSync(), bytes);
+    for (final limits in [
+      'minLength: 0',
+      'maxLength: 1025',
+      'minLength: 3, maxLength: 2',
+    ]) {
+      writeSchema(limits);
+      await run([...command, 'maximum'], 2);
+    }
+  });
 
   test(
     'generates declared root array boundaries within fixture limits',
