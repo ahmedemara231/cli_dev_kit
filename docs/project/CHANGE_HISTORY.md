@@ -102,6 +102,7 @@
 - T-004bq verifies synthetic form choices from declared enums.
 - T-004br verifies keyboard traversal in flutter previews.
 - T-004bs verifies exact feature-associated synthetic fixtures.
+- T-004bt verifies explicit stored empty response fixtures.
 - T-007b added optional AI capability report and preflight contracts, plus read-only CLI inventory output.
 - T-008e added target constraint checks and verified actual Flutter dependency and platform limitations in an isolated starter checkout.
 - T-008f surfaced reviewed Android Gradle and AGP version policy in read-only Flutter 3.50.1 plans.

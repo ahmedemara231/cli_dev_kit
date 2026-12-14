@@ -766,7 +766,7 @@ properties:
   );
 
   test(
-    'generates a bounded success list from a stored response schema',
+    'generates bounded success and empty fixtures from stored response schemas',
     () async {
       final input = File(p.join(root.path, 'listing.yaml'))
         ..writeAsStringSync(r'''
@@ -784,10 +784,26 @@ paths:
                 minItems: 2
                 maxItems: 2
                 items: {$ref: '#/components/schemas/Item'}
-        '204': {}
-        '400':
+        '201':
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 0
+                items: {$ref: '#/components/schemas/OptionalItem'}
+        '202':
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/OptionalItem'}}
+        '203':
           content:
             application/json: {schema: {$ref: '#/components/schemas/Item'}}
+        '204': {}
+        '2XX':
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/OptionalItem'}}
+        '400':
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/OptionalItem'}}
 components:
   schemas:
     Item:
@@ -795,6 +811,10 @@ components:
       required: [quantity]
       properties:
         quantity: {type: integer, minimum: 3, maximum: 3}
+    OptionalItem:
+      type: object
+      properties:
+        label: {type: string, example: withheld_empty_label}
 ''');
       final sourceHash = sha256.convert(input.readAsBytesSync()).toString();
       await run(['init'], 0, mock: false);
@@ -874,6 +894,34 @@ acceptance: [Show seeded inventory.]
         jsonEncode(linked),
         isNot(contains('Withheld feature requirement.')),
       );
+      for (final (status, fixture) in [
+        ('201', <Object>[]),
+        ('202', <String, Object>{}),
+      ]) {
+        final result = await run([
+          ...args,
+          '--scenario',
+          'empty',
+          '--status',
+          status,
+          '--feature',
+          'catalog/inventory',
+        ], 0);
+        final empty = result['data'];
+        expect(empty['scenario'], 'empty');
+        expect(empty['synthetic'], isTrue);
+        expect(empty['fixture'], fixture);
+        expect(empty['feature'], linked['data']['feature']);
+        expect(empty['selection'], 'caller_selected');
+        expect(empty['source'], {
+          ...data['source'] as Map,
+          'response_status': status,
+        });
+        expect(jsonEncode(result), isNot(contains('withheld_empty_label')));
+      }
+      for (final status in ['200', '203', '204', '2XX', '400']) {
+        await run([...args, '--scenario', 'empty', '--status', status], 2);
+      }
       for (final invalid in [
         'catalog/missing',
         'catalog',

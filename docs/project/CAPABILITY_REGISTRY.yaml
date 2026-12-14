@@ -2171,6 +2171,10 @@ capabilities:
     requirement: Associate a stored synthetic fixture with a caller-selected active feature and report exact feature and contract fingerprints.
     specification_section: 38
     status: verified
+  - id: C21.30
+    requirement: Generate an explicitly selected stored success fixture as an empty object or list when the captured schema permits it.
+    specification_section: 38
+    status: verified
   acceptance_criteria:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
   implementation_paths:
@@ -2212,7 +2216,8 @@ capabilities:
     - T-004bq/Synthetic form choices from declared enums
     - T-004br/Keyboard traversal in Flutter previews
     - T-004bs/Exact feature-associated synthetic fixtures
-    source_revision: T-004bs
+    - T-004bt/Explicit stored empty response fixtures
+    source_revision: T-004bt
   limitations:
   - Fixtures accept caller-selected standalone schemas and explicitly selected stored OpenAPI
     success and error responses. Page and offset scenarios cover object-list payloads with explicit counts.
@@ -2222,7 +2227,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
-  next_action: Generate an explicitly selected stored empty response fixture when its schema permits empty output.
+  next_action: Generate stored nullable response fixtures respecting dialect-specific nullability and reusable schema declarations.
 - id: C22
   name: Localization
   specification_refs:

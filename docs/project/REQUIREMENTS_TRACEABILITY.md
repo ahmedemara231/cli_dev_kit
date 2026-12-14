@@ -182,6 +182,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C21.27 | §38 | Preview bounded schema-declared string choices using ordinal synthetic labels, with original values and defaults withheld. |
 | C21.28 | §37 | Verify keyboard traversal and activation in the isolated Flutter list and form previews. |
 | C21.29 | §38 | Associate a stored synthetic fixture with a caller-selected active feature and report exact feature and contract fingerprints. |
+| C21.30 | §38 | Generate an explicitly selected stored success fixture as an empty object or list when the captured schema permits it. |
 | C23.5 | §42 | `ai_capabilities.dart` and `ai_capabilities_test.dart` verify strict versioned reports and execution-kind boundaries. |
 | E22.3 | §50 | `ai_capabilities.dart`, `cli.dart`, and the T-007b report and foundation tests verify readiness, offline policy and read-only inventory output. |
 | C37.3 | §67 | `maintenance.dart` and `maintenance_test.dart` verify target ranges and provenance. The T-008e report records the actual Flutter target from a detached checkout. |

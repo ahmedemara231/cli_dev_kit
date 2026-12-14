@@ -116,9 +116,9 @@ final class MockDataGenerator {
     String? nullContinuationProperty,
     Map<String, dynamic>? Function(Map<String, dynamic>)? resolveSchema,
   }) {
-    if (!const {'success', 'error', 'pagination'}.contains(scenario)) {
+    if (!const {'success', 'empty', 'error', 'pagination'}.contains(scenario)) {
       throw const FormatException(
-        'Expected a success, error or pagination response scenario.',
+        'Expected a success, empty, error or pagination response scenario.',
       );
     }
     if (scenario == 'error' && schema['type'] != 'object') {
