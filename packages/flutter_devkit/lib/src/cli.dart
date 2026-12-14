@@ -213,6 +213,7 @@ Commands
                                             Generate a Flutter list or form
   mock generate FILE [--seed N] [--scenario success|empty|nullables|error]
   mock generate FILE --scenario boundary --bound minimum|maximum [--property NAME]
+  mock generate FILE --scenario missing_optional --omit-property NAME
   mock generate CONTRACT --stored --scenario success|error --operation ID --status CODE --media TYPE
   mock generate CONTRACT --stored --scenario pagination --operation ID --status CODE --media TYPE --rows N [--items-property NAME [--null-continuation]]
   preview SCOPE NAME --contract ID --operation ID --status CODE [--seed N]
@@ -4488,6 +4489,7 @@ final class DevKitCli {
               ..addFlag('null-continuation', negatable: false)
               ..addOption('bound', allowed: ['minimum', 'maximum'])
               ..addOption('property')
+              ..addOption('omit-property')
               ..addOption(
                 'scenario',
                 allowed: [
@@ -4497,6 +4499,7 @@ final class DevKitCli {
                   'error',
                   'pagination',
                   'boundary',
+                  'missing_optional',
                 ],
                 defaultsTo: 'success',
               ))
@@ -4516,6 +4519,12 @@ final class DevKitCli {
     final nullContinuation = local.flag('null-continuation');
     final boundName = local.option('bound');
     final boundaryProperty = local.option('property');
+    final omittedProperty = local.option('omit-property');
+    if (local.flag('stored') && omittedProperty != null) {
+      throw const FormatException(
+        'Optional omission requires a standalone fixture schema.',
+      );
+    }
     if (scenario == 'boundary') {
       if (local.flag('stored') || boundName == null) {
         throw const FormatException('Select a standalone schema and --bound.');
@@ -4590,6 +4599,7 @@ final class DevKitCli {
             ? null
             : FixtureBoundary.values.byName(boundName),
         boundaryProperty: boundaryProperty,
+        omittedProperty: omittedProperty,
       );
       fixture = captured.fixture;
       pagination = null;
@@ -4605,6 +4615,7 @@ final class DevKitCli {
       'seed': seed,
       'fixture': fixture,
       'source': source,
+      if (omittedProperty != null) 'omitted_property': omittedProperty,
       if (pagination != null) 'pagination': {...pagination, 'rows': rows},
       if (boundName != null)
         'boundary': {

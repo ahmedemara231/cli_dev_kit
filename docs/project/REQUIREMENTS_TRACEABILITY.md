@@ -172,6 +172,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C21.17 | §38 | Stored cursor fixtures verify explicit continuation binding, required object lists, scoped row counts, deterministic replay and exact source provenance. |
 | C21.18 | §38 | Selected stored cursor fixtures verify explicit declared-null continuation, stable seeded rows, exact source provenance and refusal of nonnullable declarations. |
 | C21.19 | §§37/38 | Flutter list preview verifies refresh progress, retained synthetic rows, sanitized failure, retry and stale completion handling. |
+| C21.20 | §38 | Standalone optional omission verifies declared requiredness, withheld defaults and examples, deterministic required fields and exact capture provenance. |
 | C23.5 | §42 | `ai_capabilities.dart` and `ai_capabilities_test.dart` verify strict versioned reports and execution-kind boundaries. |
 | E22.3 | §50 | `ai_capabilities.dart`, `cli.dart`, and the T-007b report and foundation tests verify readiness, offline policy and read-only inventory output. |
 | C37.3 | §67 | `maintenance.dart` and `maintenance_test.dart` verify target ranges and provenance. The T-008e report records the actual Flutter target from a detached checkout. |

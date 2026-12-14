@@ -36,6 +36,7 @@ final class MockDataGenerator {
     required int seed,
     FixtureBoundary? boundary,
     String? boundaryProperty,
+    String? omittedProperty,
   }) {
     if (!const {
       'success',
@@ -43,15 +44,21 @@ final class MockDataGenerator {
       'nullables',
       'error',
       'boundary',
+      'missing_optional',
     }.contains(scenario)) {
       throw const FormatException(
-        'Expected success, empty, nullables, error or boundary.',
+        'Expected success, empty, nullables, error, boundary or missing_optional.',
       );
     }
     if ((scenario == 'boundary') != (boundary != null) ||
         (boundaryProperty != null && boundary == null)) {
       throw const FormatException(
         'A boundary fixture requires an explicit bound.',
+      );
+    }
+    if ((scenario == 'missing_optional') != (omittedProperty != null)) {
+      throw const FormatException(
+        'Select a property for the missing_optional scenario.',
       );
     }
     if (containsRecognizedCredential(schemaPath)) {
@@ -84,7 +91,12 @@ final class MockDataGenerator {
         boundary!,
         boundaryProperty,
       ),
-      _ => _generateFixture(schema, scenario, seed),
+      _ => _generateFixture(
+        schema,
+        scenario,
+        seed,
+        omittedProperty: omittedProperty,
+      ),
     };
     return (
       fixture: scenario == 'nullables'
@@ -176,7 +188,13 @@ final class MockDataGenerator {
     int? requestedRows,
     _PropertyBoundary? propertyBoundary,
     _PropertyRows? propertyRows,
+    String? omittedProperty,
   }) {
+    if (omittedProperty != null && schema['type'] != 'object') {
+      throw const FormatException(
+        'Optional omission requires an object fixture schema.',
+      );
+    }
     var remainingSchemaNodes = _maxFixtureNodes;
     void reserveSchemaNode() {
       if (remainingSchemaNodes == 0) {
@@ -193,6 +211,7 @@ final class MockDataGenerator {
           resolveSchema: resolveSchema,
           propertyBoundary: propertyBoundary,
           propertyRows: propertyRows,
+          omittedProperty: omittedProperty,
         );
         if (scenario == 'empty' && fields.isNotEmpty) {
           throw const FormatException(
@@ -294,6 +313,7 @@ Map<String, _Fixture> _objectFields(
   _SchemaResolver? resolveSchema,
   _PropertyBoundary? propertyBoundary,
   _PropertyRows? propertyRows,
+  String? omittedProperty,
 }) {
   if (schema is! Map<String, dynamic> || schema['type'] != 'object') {
     throw const FormatException('Expected an object fixture schema.');
@@ -337,6 +357,16 @@ Map<String, _Fixture> _objectFields(
   if (propertyRows != null && !required.contains(propertyRows.property)) {
     throw const FormatException('Select a required pagination items property.');
   }
+  if (omittedProperty != null) {
+    final declaration = properties[omittedProperty];
+    if (declaration is! Map<String, dynamic> ||
+        required.contains(omittedProperty)) {
+      throw const FormatException(
+        'Select a declared optional fixture property.',
+      );
+    }
+    _checkFixtureProperty(omittedProperty, declaration, isRequired: false);
+  }
   final fields = {
     for (final name in required.cast<String>().toList()..sort())
       name: _fieldFixture(
@@ -376,19 +406,7 @@ _Fixture _fieldFixture(
     );
   }
   final schema = _resolveFixtureSchema(declaration, resolveSchema);
-  if (!_fixturePropertyName.hasMatch(name)) {
-    throw const FormatException('Unsupported fixture property name.');
-  }
-  final normalizedName = name.toLowerCase().replaceAll(_propertySeparators, '');
-  if (_sensitiveTerms.any(normalizedName.contains) ||
-      const {'ssn', 'cvv', 'pin'}.contains(normalizedName) ||
-      schema['x-sensitive'] == true ||
-      schema['format'] == 'password' ||
-      secretFindings(name, 'fixture.property').isNotEmpty) {
-    throw const FormatException(
-      'Required sensitive fixture properties need review.',
-    );
-  }
+  _checkFixtureProperty(name, schema);
   for (final annotation in const ['nullable', 'x-sensitive']) {
     if (schema.containsKey(annotation) && schema[annotation] is! bool) {
       throw const FormatException(
@@ -484,6 +502,26 @@ _Fixture _fieldFixture(
       return (size: 1, render: (digest) => _sample(digest).isEven);
     default:
       throw const FormatException('Unsupported required fixture schema type.');
+  }
+}
+
+void _checkFixtureProperty(
+  String name,
+  Map<String, dynamic> schema, {
+  bool isRequired = true,
+}) {
+  if (!_fixturePropertyName.hasMatch(name)) {
+    throw const FormatException('Unsupported fixture property name.');
+  }
+  final normalizedName = name.toLowerCase().replaceAll(_propertySeparators, '');
+  if (_sensitiveTerms.any(normalizedName.contains) ||
+      const {'ssn', 'cvv', 'pin'}.contains(normalizedName) ||
+      schema['x-sensitive'] == true ||
+      schema['format'] == 'password' ||
+      secretFindings(name, 'fixture.property').isNotEmpty) {
+    throw FormatException(
+      '${isRequired ? 'Required' : 'Optional'} sensitive fixture properties need review.',
+    );
   }
 }
 

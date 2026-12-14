@@ -78,6 +78,82 @@ items:
     expect(root.listSync(), isEmpty);
   });
 
+  test('omits an explicitly selected optional standalone property', () async {
+    final source = File(p.join(root.path, 'object.yaml'))
+      ..writeAsStringSync('''
+type: object
+additionalProperties: false
+required: [record]
+properties:
+  record:
+    type: object
+    required: [label]
+    properties:
+      label: {type: string, minLength: 14, maxLength: 14}
+  note:
+    type: string
+    default: withheld_optional_default
+    example: withheld_optional_example
+  access_token: {type: string}
+  internalNote: {type: string, x-sensitive: true}
+''');
+    final original = source.readAsBytesSync();
+    const success = ['generate', 'object.yaml', '--seed', '27'];
+    const scenario = [...success, '--scenario', 'missing_optional'];
+    const command = [...scenario, '--omit-property', 'note'];
+    final baseline = (await run(success, 0))['data'] as Map;
+    final report = await run(command, 0);
+    final data = report['data'];
+    expect(data, {
+      ...baseline,
+      'scenario': 'missing_optional',
+      'omitted_property': 'note',
+    });
+    expect(data['synthetic'], isTrue);
+    expect((data['fixture'] as Map).keys, ['record']);
+    expect(
+      data['fixture']['record']['label'],
+      matches(r'^synthetic_[0-9a-f]{4}$'),
+    );
+    expect(data['source'], {
+      'format': 'standalone_schema',
+      'path': 'object.yaml',
+      'sha256': sha256.convert(original).toString(),
+    });
+    expect(jsonEncode(report), isNot(contains('withheld_optional_')));
+    expect((await run(command, 0))['data'], data);
+
+    await run(scenario, 2);
+    await run([...success, '--omit-property', 'note'], 2);
+    await run([...command, '--stored'], 2);
+    for (final property in [
+      'unknown',
+      'record',
+      'access_token',
+      'internalNote',
+    ]) {
+      final rejected = await run([...scenario, '--omit-property', property], 2);
+      expect(jsonEncode(rejected), isNot(contains(property)));
+    }
+    expect(source.readAsBytesSync(), original);
+
+    File(p.join(root.path, 'array.yaml')).writeAsStringSync('''
+type: array
+items:
+  type: object
+  properties:
+    note: {type: string}
+''');
+    await run([
+      'generate',
+      'array.yaml',
+      '--scenario',
+      'missing_optional',
+      '--omit-property',
+      'note',
+    ], 2);
+  });
+
   test(
     'previews only a selected active Flutter feature in a guarded tool file',
     () async {
