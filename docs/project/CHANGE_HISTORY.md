@@ -89,6 +89,7 @@
 - T-004bd generates an isolated Flutter list preview using an active feature and selected stored OpenAPI response.
 - T-004be verifies light, dark, LTR and RTL list previews at narrow and desktop viewport widths.
 - T-004bf generates isolated Flutter form previews with contract-driven validation and local simulated submissions.
+- T-004bg generates bounded stored OpenAPI cursor fixtures with explicit item and continuation bindings.
 - T-007b added optional AI capability report and preflight contracts, plus read-only CLI inventory output.
 - T-008e added target constraint checks and verified actual Flutter dependency and platform limitations in an isolated starter checkout.
 - T-008f surfaced reviewed Android Gradle and AGP version policy in read-only Flutter 3.50.1 plans.

@@ -2115,6 +2115,11 @@ capabilities:
       validation and simulated submission, failure and recovery for selected stored requests.
     specification_section: 37
     status: verified
+  - id: C21.17
+    requirement: Generate deterministic cursor response envelopes with a required, caller-selected
+      object list and explicitly bound string continuation from stored OpenAPI evidence.
+    specification_section: 38
+    status: verified
   acceptance_criteria:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
   implementation_paths:
@@ -2143,17 +2148,18 @@ capabilities:
     - T-004bd/Development-only Flutter list preview
     - T-004be/Flutter preview appearance and direction
     - T-004bf/Flutter form preview and simulated submission
-    source_revision: T-004bf
+    - T-004bg/Bounded cursor response fixtures
+    source_revision: T-004bg
   limitations:
   - Fixtures accept caller-selected standalone schemas and explicitly selected stored OpenAPI
     success and error responses. Page and offset scenarios cover object-list payloads with explicit counts.
     Isolated Flutter previews support explicitly selected GET lists and primitive write-request forms.
     Form previews withhold stored defaults and examples and refuse string enums. Broader component
-    catalog and variants, richer fixture constraints, cursor and other fixture scenarios remain open.
+    catalog and variants, nullable cursor continuations, richer constraints and other fixture scenarios remain open.
   blockers: []
   remaining_tasks:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
-  next_action: Generate bounded cursor fixtures with explicit continuation and item selection under T-004bg.
+  next_action: Generate an explicit null cursor continuation from a nullable selected response property under T-004bh.
 - id: C22
   name: Localization
   specification_refs:

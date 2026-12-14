@@ -762,8 +762,248 @@ components:
     for (final rows in ['0', '33']) {
       await run([...args('byPage', status: '206'), '--rows', rows], 2);
     }
+    await run([
+      ...args('byPage'),
+      '--rows',
+      '1',
+      '--items-property',
+      'items',
+    ], 2);
     expect(record.readAsBytesSync(), storedBytes);
   });
+
+  test(
+    'generates a bounded cursor envelope from its exact stored response',
+    () async {
+      Map<String, String> schemaRef(String name) => {
+        r'$ref': '#/components/schemas/$name',
+      };
+      Map<String, Object> envelope({
+        bool requireContinuation = true,
+        Map<String, Object>? continuation,
+      }) => {
+        'type': 'object',
+        'required': ['items', 'indices', if (requireContinuation) 'next'],
+        'properties': {
+          'items': schemaRef('Rows'),
+          'optionalItems': schemaRef('Rows'),
+          'indices': {
+            'type': 'array',
+            'items': {'type': 'integer'},
+          },
+          'next': continuation ?? schemaRef('Next'),
+        },
+      };
+      Map<String, Object> path(
+        String operation,
+        String schema, {
+        String? continuation = 'next',
+      }) => {
+        'get': {
+          'operationId': operation,
+          'parameters': [
+            {r'$ref': '#/components/parameters/Cursor'},
+          ],
+          'x-devkit-pagination': {
+            'mode': 'cursor',
+            'position_parameter': 'cursor',
+            if (continuation != null)
+              'continuation': {
+                'response_status': '200',
+                'media_type': 'Application/JSON',
+                'property': continuation,
+              },
+          },
+          'responses': {
+            for (final status in ['200', '206'])
+              status: {
+                'description': 'Response envelope',
+                'content': {
+                  for (final media in [
+                    'application/json',
+                    'application/vnd.test+json',
+                  ])
+                    media: {'schema': schemaRef(schema)},
+                },
+              },
+          },
+        },
+      };
+      final source = File(p.join(root.path, 'cursor.json'))
+        ..writeAsStringSync(
+          jsonEncode({
+            'openapi': '3.0.3',
+            'paths': {
+              '/items': path('listItems', 'Envelope'),
+              '/missing-binding': path(
+                'missingBinding',
+                'Envelope',
+                continuation: null,
+              ),
+              '/missing-continuation': path(
+                'missingContinuation',
+                'Envelope',
+                continuation: 'missing',
+              ),
+              '/optional-continuation': path(
+                'optionalContinuation',
+                'OptionalContinuation',
+              ),
+              '/wrong-continuation': path(
+                'wrongContinuation',
+                'NumericContinuation',
+              ),
+            },
+            'components': {
+              'parameters': {
+                'Cursor': {
+                  'name': 'cursor',
+                  'in': 'query',
+                  'schema': {'type': 'string'},
+                },
+              },
+              'schemas': {
+                'Envelope': envelope(),
+                'OptionalContinuation': envelope(requireContinuation: false),
+                'NumericContinuation': envelope(
+                  continuation: {'type': 'number'},
+                ),
+                'Rows': {
+                  'type': 'array',
+                  'minItems': 0,
+                  'maxItems': 3,
+                  'items': schemaRef('Item'),
+                },
+                'Item': {
+                  'type': 'object',
+                  'required': ['label'],
+                  'properties': {
+                    'label': {
+                      'type': 'string',
+                      'minLength': 12,
+                      'maxLength': 12,
+                    },
+                  },
+                },
+                'Next': {
+                  'type': 'string',
+                  'nullable': true,
+                  'minLength': 16,
+                  'maxLength': 16,
+                  'example': 'withheld_cursor_literal',
+                },
+              },
+            },
+          }),
+        );
+      final original = sha256.convert(source.readAsBytesSync()).toString();
+      await run(['init'], 0, mock: false);
+      await run(['api', 'import', 'cursor.json'], 0, mock: false);
+      source.renameSync(p.join(root.path, 'cursor.archive'));
+      final record = File(
+        p.join(root.path, '.devkit', 'contracts', 'cursor.json'),
+      );
+      final bytes = record.readAsBytesSync();
+
+      List<String> args({
+        String operation = 'listItems',
+        String status = '200',
+        String media = 'application/json',
+        String rows = '2',
+        String? items = 'items',
+      }) => [
+        'generate',
+        'cursor',
+        '--stored',
+        '--scenario',
+        'pagination',
+        '--operation',
+        operation,
+        '--status',
+        status,
+        '--media',
+        media,
+        '--rows',
+        rows,
+        '--seed',
+        '27',
+        if (items != null) ...['--items-property', items],
+      ];
+
+      final result = (await run(args(), 0))['data'];
+      expect(result['synthetic'], isTrue);
+      expect(result['pagination'], {
+        'status': 'observed',
+        'mode': 'cursor',
+        'position_parameter': 'cursor',
+        'continuation': {
+          'response_status': '200',
+          'media_type': 'application/json',
+          'property': 'next',
+        },
+        'runtime': 'unverified',
+        'diagnostics': [],
+        'continuation_evidence': {
+          'status': 'observed',
+          'types': ['string'],
+          'nullable_by_type': true,
+          'declared_required': true,
+        },
+        'continuation_value': 'synthetic',
+        'items_property': 'items',
+        'rows': 2,
+      });
+      expect(result['source'], {
+        'format': 'openapi',
+        'path': '.devkit/contracts/cursor.json',
+        'sha256': sha256.convert(bytes).toString(),
+        'original_source': {
+          'format': 'openapi',
+          'version': '3.0.3',
+          'path': 'cursor.json',
+          'sha256': original,
+        },
+        'operation': 'listItems',
+        'response_status': '200',
+        'media_type': 'application/json',
+      });
+      final fixture = result['fixture'] as Map;
+      final rows = fixture['items'] as List;
+      expect(rows, hasLength(2));
+      for (final row in rows.cast<Map>()) {
+        expect(row['label'], matches(r'^synthetic_[0-9a-f]{2}$'));
+      }
+      expect(fixture['next'], matches(r'^synthetic_[0-9a-f]{6}$'));
+      expect(jsonEncode(result), isNot(contains('withheld_cursor_literal')));
+      expect((await run(args(), 0))['data'], result);
+      for (final count in [0, 1]) {
+        final shortened = (await run(args(rows: '$count'), 0))['data'];
+        expect(shortened['pagination']['rows'], count);
+        expect(shortened['fixture'], {
+          ...fixture,
+          'items': rows.take(count).toList(),
+        });
+      }
+
+      for (final invalid in [
+        args(items: null),
+        args(items: 'missing'),
+        args(items: 'optionalItems'),
+        args(items: 'indices'),
+        args(items: 'next'),
+        args(operation: 'missingBinding'),
+        args(operation: 'missingContinuation'),
+        args(operation: 'optionalContinuation'),
+        args(operation: 'wrongContinuation'),
+        args(status: '206'),
+        args(media: 'application/vnd.test+json'),
+        args(rows: '4'),
+      ]) {
+        await run(invalid, 2);
+      }
+      expect(record.readAsBytesSync(), bytes);
+    },
+  );
 
   test(
     'generates an explicit error fixture with exact schema provenance',

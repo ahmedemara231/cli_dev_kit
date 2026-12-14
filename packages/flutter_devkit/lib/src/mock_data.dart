@@ -100,6 +100,7 @@ final class MockDataGenerator {
     required int seed,
     required String scenario,
     int? rows,
+    String? itemsProperty,
     Map<String, dynamic>? Function(Map<String, dynamic>)? resolveSchema,
   }) {
     if (!const {'success', 'error', 'pagination'}.contains(scenario)) {
@@ -113,12 +114,13 @@ final class MockDataGenerator {
       );
     }
     if (scenario == 'pagination' &&
-        (schema['type'] != 'array' || rows == null)) {
+        (schema['type'] != (itemsProperty == null ? 'array' : 'object') ||
+            rows == null)) {
       throw const FormatException(
-        'A pagination fixture requires an array schema and a row count.',
+        'A pagination fixture requires an object list and a row count.',
       );
     }
-    if (scenario != 'pagination' && rows != null) {
+    if (scenario != 'pagination' && (rows != null || itemsProperty != null)) {
       throw const FormatException(
         'A row count requires the pagination scenario.',
       );
@@ -128,7 +130,10 @@ final class MockDataGenerator {
       scenario,
       seed,
       resolveSchema: resolveSchema,
-      requestedRows: rows,
+      requestedRows: itemsProperty == null ? rows : null,
+      propertyRows: itemsProperty == null
+          ? null
+          : (property: itemsProperty, rows: rows!),
     );
   }
 
@@ -170,6 +175,7 @@ final class MockDataGenerator {
     _SchemaResolver? resolveSchema,
     int? requestedRows,
     _PropertyBoundary? propertyBoundary,
+    _PropertyRows? propertyRows,
   }) {
     var remainingSchemaNodes = _maxFixtureNodes;
     void reserveSchemaNode() {
@@ -186,6 +192,7 @@ final class MockDataGenerator {
           reserveSchemaNode,
           resolveSchema: resolveSchema,
           propertyBoundary: propertyBoundary,
+          propertyRows: propertyRows,
         );
         if (scenario == 'empty' && fields.isNotEmpty) {
           throw const FormatException(
@@ -246,6 +253,7 @@ Object? _applyNullableDeclarations(Object value, Map schema) {
 typedef _FixtureRenderer = Object Function(Digest digest);
 typedef _SchemaResolver = Map<String, dynamic>? Function(Map<String, dynamic>);
 typedef _PropertyBoundary = ({String property, FixtureBoundary bound});
+typedef _PropertyRows = ({String property, int rows});
 typedef _Fixture = ({int size, _FixtureRenderer render});
 
 const _maxRows = 32;
@@ -285,6 +293,7 @@ Map<String, _Fixture> _objectFields(
   int depth = 0,
   _SchemaResolver? resolveSchema,
   _PropertyBoundary? propertyBoundary,
+  _PropertyRows? propertyRows,
 }) {
   if (schema is! Map<String, dynamic> || schema['type'] != 'object') {
     throw const FormatException('Expected an object fixture schema.');
@@ -325,6 +334,9 @@ Map<String, _Fixture> _objectFields(
       !required.contains(propertyBoundary.property)) {
     throw const FormatException('Select a required fixture property.');
   }
+  if (propertyRows != null && !required.contains(propertyRows.property)) {
+    throw const FormatException('Select a required pagination items property.');
+  }
   final fields = {
     for (final name in required.cast<String>().toList()..sort())
       name: _fieldFixture(
@@ -335,6 +347,9 @@ Map<String, _Fixture> _objectFields(
         resolveSchema,
         boundary: propertyBoundary != null && propertyBoundary.property == name
             ? propertyBoundary.bound
+            : null,
+        requestedRows: propertyRows != null && propertyRows.property == name
+            ? propertyRows.rows
             : null,
       ),
   };
@@ -349,6 +364,7 @@ _Fixture _fieldFixture(
   void Function() reserve,
   _SchemaResolver? resolveSchema, {
   FixtureBoundary? boundary,
+  int? requestedRows,
 }) {
   reserve();
   if (depth > _maxDepth) {
@@ -382,6 +398,11 @@ _Fixture _fieldFixture(
   }
 
   final type = schema['type'];
+  if (requestedRows != null && type != 'array') {
+    throw const FormatException(
+      'Pagination items require an array of objects.',
+    );
+  }
   if (boundary != null &&
       !const {'integer', 'number', 'string'}.contains(type)) {
     throw const FormatException('Select a numeric or string fixture property.');
@@ -408,14 +429,30 @@ _Fixture _fieldFixture(
         'minItems',
         'maxItems',
       });
+      var itemSchema = schema['items'];
+      if (requestedRows != null) {
+        if (itemSchema is Map<String, dynamic>) {
+          itemSchema = _resolveFixtureSchema(itemSchema, resolveSchema);
+        }
+        if (itemSchema is! Map<String, dynamic> ||
+            itemSchema['type'] != 'object') {
+          throw const FormatException(
+            'Pagination items require an array of objects.',
+          );
+        }
+      }
       final item = _fieldFixture(
         '_item',
-        schema['items'],
+        itemSchema,
         depth + 1,
         reserve,
         resolveSchema,
       );
-      final length = _arrayLength(schema, empty: schema['maxItems'] == 0);
+      final length = _arrayLength(
+        schema,
+        empty: schema['maxItems'] == 0,
+        requestedRows: requestedRows,
+      );
       final size = 1 + length * item.size;
       _checkFixtureSize(size);
       return (

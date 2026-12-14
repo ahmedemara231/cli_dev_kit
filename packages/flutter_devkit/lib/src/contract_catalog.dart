@@ -82,6 +82,7 @@ final class ContractCatalog {
     required String status,
     required String media,
     required String scenario,
+    String? itemsProperty,
   }) {
     final normalized = _parseMediaType(media);
     final responseStatus = scenario == 'error'
@@ -109,7 +110,7 @@ final class ContractCatalog {
         resolver.componentObject(schema, 'schemas');
     final paths = contract.document['paths'] as Map<String, dynamic>;
     final (_, selected) = resolver.operationObjects(paths, matches.single);
-    final Map<String, Object?>? pagination;
+    Map<String, Object?>? pagination;
     if (scenario == 'pagination') {
       pagination = _paginationFrom(
         _parameterSummary(
@@ -122,9 +123,14 @@ final class ContractCatalog {
       );
       if (pagination == null ||
           pagination['status'] != 'observed' ||
-          !const {'page', 'offset'}.contains(pagination['mode'])) {
+          !const {'page', 'offset', 'cursor'}.contains(pagination['mode'])) {
         throw const FormatException(
-          'Pagination fixtures require an observed page or offset declaration.',
+          'Pagination fixtures require an observed pagination declaration.',
+        );
+      }
+      if ((pagination['mode'] == 'cursor') != (itemsProperty != null)) {
+        throw const FormatException(
+          'Select an items property for cursor pagination only.',
         );
       }
     } else {
@@ -154,6 +160,37 @@ final class ContractCatalog {
       throw const FormatException(
         'The selected response schema is unavailable or ambiguous.',
       );
+    }
+    if (itemsProperty != null && pagination != null) {
+      final binding = pagination['continuation'];
+      if (binding is! Map ||
+          binding['response_status'] != status ||
+          binding['media_type'] != normalized.type ||
+          !isSafeApiPropertyName(itemsProperty) ||
+          itemsProperty == binding['property']) {
+        throw const FormatException(
+          'Select the declared cursor response and a distinct safe items property.',
+        );
+      }
+      final projection = _SchemaShapeProjection(resolver)
+          .observe(normalized.type, selectedMedia as Map);
+      final continuation = _continuationPropertyEvidence(
+        projection,
+        binding['property'],
+      );
+      if (continuation['status'] != 'observed' ||
+          continuation['declared_required'] != true ||
+          !sameProjectValue(continuation['types'], ['string'])) {
+        throw const FormatException(
+          'Cursor fixtures require a declared required string continuation.',
+        );
+      }
+      pagination = {
+        ...pagination,
+        'continuation_evidence': continuation,
+        'continuation_value': 'synthetic',
+        'items_property': itemsProperty,
+      };
     }
     return (
       schema: schema,

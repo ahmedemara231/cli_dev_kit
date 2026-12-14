@@ -214,7 +214,7 @@ Commands
   mock generate FILE [--seed N] [--scenario success|empty|nullables|error]
   mock generate FILE --scenario boundary --bound minimum|maximum [--property NAME]
   mock generate CONTRACT --stored --scenario success|error --operation ID --status CODE --media TYPE
-  mock generate CONTRACT --stored --scenario pagination --operation ID --status CODE --media TYPE --rows N
+  mock generate CONTRACT --stored --scenario pagination --operation ID --status CODE --media TYPE --rows N [--items-property NAME]
   preview SCOPE NAME --contract ID --operation ID --status CODE [--seed N]
   preview SCOPE NAME --kind form --contract ID --operation ID
   mock generate CONTRACT --stored --scenario error --operation ID --status CODE --media TYPE
@@ -4478,6 +4478,7 @@ final class DevKitCli {
               ..addOption('status')
               ..addOption('media')
               ..addOption('rows')
+              ..addOption('items-property')
               ..addOption('bound', allowed: ['minimum', 'maximum'])
               ..addOption('property')
               ..addOption(
@@ -4504,6 +4505,7 @@ final class DevKitCli {
     final status = local.option('status');
     final media = local.option('media');
     final rowCount = local.option('rows');
+    final itemsProperty = local.option('items-property');
     final boundName = local.option('bound');
     final boundaryProperty = local.option('property');
     if (scenario == 'boundary') {
@@ -4525,8 +4527,10 @@ final class DevKitCli {
       }
     } else {
       rows = null;
-      if (rowCount != null) {
-        throw const FormatException('--rows requires --scenario pagination.');
+      if (rowCount != null || itemsProperty != null) {
+        throw const FormatException(
+          '--rows and --items-property require --scenario pagination.',
+        );
       }
     }
     final Object fixture;
@@ -4547,12 +4551,14 @@ final class DevKitCli {
         status: status,
         media: media,
         scenario: scenario,
+        itemsProperty: itemsProperty,
       );
       fixture = MockDataGenerator.generateResponseSchema(
         selected.schema,
         seed: seed,
         scenario: scenario,
         rows: rows,
+        itemsProperty: itemsProperty,
         resolveSchema: selected.resolveSchema,
       );
       source = selected.source;

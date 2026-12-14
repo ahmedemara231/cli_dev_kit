@@ -141,10 +141,18 @@ Map<String, Object?> _continuationEvidence(Map schemas, Map binding) {
       diagnostics.contains('invalid_media_type_entry')) {
     return partial('unresolved_continuation_media');
   }
-  final properties = matching.single['object_properties'];
+  return _continuationPropertyEvidence(matching.single, binding['property']);
+}
+
+Map<String, Object?> _continuationPropertyEvidence(Map? schema, Object? name) {
+  Map<String, Object?> partial(String reason) => {
+    'status': 'partial',
+    'diagnostic': reason,
+  };
+  final properties = schema?['object_properties'];
   if (properties is! Map) return partial('unresolved_continuation_properties');
   for (final field in (properties['entries'] as List).cast<Map>()) {
-    if (field['name'] != binding['property']) continue;
+    if (field['name'] != name) continue;
     if (field['status'] != 'observed') {
       return partial('unresolved_continuation_property_schema');
     }
