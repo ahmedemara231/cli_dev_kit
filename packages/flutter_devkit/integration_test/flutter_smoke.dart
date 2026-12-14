@@ -186,6 +186,8 @@ Future<String> _verifyPreview(
         data['selection'] != 'caller_selected' ||
         data['synthetic'] != true ||
         data['kind'] != kind ||
+        jsonEncode(data['variants']) !=
+            '{"theme":["light","dark"],"direction":["ltr","rtl"]}' ||
         selection['path'] != feature ||
         selection['scope'] != 'catalog' ||
         selection['name'] != 'inventory' ||
@@ -201,9 +203,7 @@ Future<String> _verifyPreview(
       if (data['seed'] != 27 ||
           source['response_status'] != '200' ||
           jsonEncode(data['scenarios']) !=
-              '["success","loading","empty","error","refresh_failure"]' ||
-          jsonEncode(data['variants']) !=
-              '{"theme":["light","dark"],"direction":["ltr","rtl"]}') {
+              '["success","loading","empty","error","refresh_failure"]') {
         throw StateError('Unexpected list preview evidence.');
       }
     } else if (data['submission'] != 'simulated' ||

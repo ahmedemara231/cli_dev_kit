@@ -4305,6 +4305,10 @@ final class DevKitCli {
       'selection': 'caller_selected',
       'synthetic': true,
       'kind': kind,
+      'variants': {
+        'theme': ['light', 'dark'],
+        'direction': ['ltr', 'rtl'],
+      },
       ...evidence,
     });
   }
@@ -4355,10 +4359,6 @@ final class DevKitCli {
           'error',
           'refresh_failure',
         ],
-        'variants': {
-          'theme': ['light', 'dark'],
-          'direction': ['ltr', 'rtl'],
-        },
       },
     );
   }

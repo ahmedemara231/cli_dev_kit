@@ -3,7 +3,57 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../tool/devkit_preview/catalog/inventory_form_preview.dart';
 
+String fieldValue(WidgetTester tester, Finder field) => tester
+    .widget<EditableText>(
+      find.descendant(of: field, matching: find.byType(EditableText)),
+    )
+    .controller
+    .text;
+
 void main() {
+  for (final width in [320.0, 1280.0]) {
+    testWidgets('form appearance changes preserve input at width $width', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 720);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpWidget(const DevKitFormPreview());
+      await tester.pumpAndSettle();
+      final label = find.byKey(const ValueKey('label'));
+      final quantity = find.byKey(const ValueKey('quantity'));
+      await tester.enterText(label, 'Demo item');
+      await tester.enterText(quantity, '3');
+
+      void verify(Brightness brightness, TextDirection direction) {
+        for (final field in [label, quantity]) {
+          final context = tester.element(field);
+          expect(Theme.of(context).brightness, brightness);
+          expect(Directionality.of(context), direction);
+        }
+        expect(fieldValue(tester, label), 'Demo item');
+        expect(fieldValue(tester, quantity), '3');
+        expect(tester.takeException(), isNull);
+      }
+
+      Future<void> toggle(String text) async {
+        await tester.tap(find.text(text));
+        await tester.pumpAndSettle();
+      }
+
+      verify(Brightness.light, TextDirection.ltr);
+      await toggle('Dark mode');
+      verify(Brightness.dark, TextDirection.ltr);
+      await toggle('Right to left');
+      verify(Brightness.dark, TextDirection.rtl);
+      await toggle('Dark mode');
+      verify(Brightness.light, TextDirection.rtl);
+      await toggle('Right to left');
+      verify(Brightness.light, TextDirection.ltr);
+    });
+  }
+
   testWidgets('form preview validates, simulates failure and recovers', (
     tester,
   ) async {
@@ -13,14 +63,8 @@ void main() {
 
     final label = find.byKey(const ValueKey('label'));
     final quantity = find.byKey(const ValueKey('quantity'));
-    String fieldValue(Finder field) => tester
-        .widget<EditableText>(
-          find.descendant(of: field, matching: find.byType(EditableText)),
-        )
-        .controller
-        .text;
-    expect(fieldValue(label), isEmpty);
-    expect(fieldValue(quantity), isEmpty);
+    expect(fieldValue(tester, label), isEmpty);
+    expect(fieldValue(tester, quantity), isEmpty);
     expect(find.textContaining('withheld_preview_'), findsNothing);
 
     Future<void> submit() async {
@@ -59,8 +103,8 @@ void main() {
     await submit();
     expect(find.text('Submitted.'), findsOneWidget);
     expect(find.text('Could not submit. Please try again.'), findsNothing);
-    expect(fieldValue(label), 'Demo item');
-    expect(fieldValue(quantity), '3');
+    expect(fieldValue(tester, label), 'Demo item');
+    expect(fieldValue(tester, quantity), '3');
     expect(tester.takeException(), isNull);
   });
 }

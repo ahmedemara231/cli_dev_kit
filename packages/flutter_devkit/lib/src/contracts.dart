@@ -679,7 +679,7 @@ enum _Scenario {
 
 enum _Refresh { idle, pending, failure }
 
-class _DevKitListPreviewState extends State<DevKitListPreview> {
+class _DevKitListPreviewState extends State<DevKitListPreview> with _PreviewAppearance<DevKitListPreview> {
   final _rows = (jsonDecode(${_dartString(jsonEncode(rows))}) as List)
       .cast<Map<String, Object?>>()
       .map(PreviewItemsListRow.fromJson)
@@ -689,8 +689,6 @@ class _DevKitListPreviewState extends State<DevKitListPreview> {
   bool _failNext = false;
   _Refresh _refresh = _Refresh.idle;
   bool _failNextRefresh = false;
-  bool _dark = false;
-  TextDirection _direction = TextDirection.ltr;
 
   Future<List<PreviewItemsListRow>> _load() async {
     switch (_scenario) {
@@ -722,16 +720,7 @@ class _DevKitListPreviewState extends State<DevKitListPreview> {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    debugShowCheckedModeBanner: false,
-    theme: ThemeData.light(),
-    darkTheme: ThemeData.dark(),
-    themeMode: _dark ? ThemeMode.dark : ThemeMode.light,
-    builder: (context, child) => Directionality(
-      textDirection: _direction,
-      child: child!,
-    ),
-    home: Scaffold(
+  Widget build(BuildContext context) => _previewApp(Scaffold(
       appBar: AppBar(title: const Text('Synthetic list preview')),
       body: Column(
         children: [
@@ -750,23 +739,7 @@ class _DevKitListPreviewState extends State<DevKitListPreview> {
                 ),
             ],
           ),
-          Wrap(
-            spacing: 8,
-            children: [
-              FilterChip(
-                label: const Text('Dark mode'),
-                selected: _dark,
-                onSelected: (selected) => setState(() => _dark = selected),
-              ),
-              FilterChip(
-                label: const Text('Right to left'),
-                selected: _direction == TextDirection.rtl,
-                onSelected: (selected) => setState(() {
-                  _direction = selected ? TextDirection.rtl : TextDirection.ltr;
-                }),
-              ),
-            ],
-          ),
+          _appearanceControls(),
           if (_scenario == _Scenario.success)
             Wrap(
               spacing: 8,
@@ -805,11 +778,48 @@ class _DevKitListPreviewState extends State<DevKitListPreview> {
           Expanded(child: PreviewItemsList(key: _listKey, loadItems: _load)),
         ],
       ),
-    ),
-  );
+    ));
 }
 
+$_previewAppearance
 $list
+''';
+
+const _previewAppearance = '''
+mixin _PreviewAppearance<T extends StatefulWidget> on State<T> {
+  bool _dark = false;
+  TextDirection _direction = TextDirection.ltr;
+
+  Widget _previewApp(Widget home) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData.light(),
+    darkTheme: ThemeData.dark(),
+    themeMode: _dark ? ThemeMode.dark : ThemeMode.light,
+    builder: (context, child) => Directionality(
+      textDirection: _direction,
+      child: child!,
+    ),
+    home: home,
+  );
+
+  Widget _appearanceControls() => Wrap(
+    spacing: 8,
+    children: [
+      FilterChip(
+        label: const Text('Dark mode'),
+        selected: _dark,
+        onSelected: (selected) => setState(() => _dark = selected),
+      ),
+      FilterChip(
+        label: const Text('Right to left'),
+        selected: _direction == TextDirection.rtl,
+        onSelected: (selected) => setState(() {
+          _direction = selected ? TextDirection.rtl : TextDirection.ltr;
+        }),
+      ),
+    ],
+  );
+}
 ''';
 
 String _formPreview(String form, String materialPackage) =>
@@ -826,7 +836,7 @@ class DevKitFormPreview extends StatefulWidget {
   State<DevKitFormPreview> createState() => _DevKitFormPreviewState();
 }
 
-class _DevKitFormPreviewState extends State<DevKitFormPreview> {
+class _DevKitFormPreviewState extends State<DevKitFormPreview> with _PreviewAppearance<DevKitFormPreview> {
   bool _simulateFailure = false;
 
   Future<void> _submit(Map<String, Object?> _) async {
@@ -834,12 +844,11 @@ class _DevKitFormPreviewState extends State<DevKitFormPreview> {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    debugShowCheckedModeBanner: false,
-    home: Scaffold(
+  Widget build(BuildContext context) => _previewApp(Scaffold(
       appBar: AppBar(title: const Text('Synthetic form preview')),
       body: Column(
         children: [
+          _appearanceControls(),
           SwitchListTile(
             title: const Text('Simulate failure'),
             value: _simulateFailure,
@@ -848,10 +857,10 @@ class _DevKitFormPreviewState extends State<DevKitFormPreview> {
           Expanded(child: PreviewRequestForm(submit: _submit)),
         ],
       ),
-    ),
-  );
+    ));
 }
 
+$_previewAppearance
 $form
 ''';
 
