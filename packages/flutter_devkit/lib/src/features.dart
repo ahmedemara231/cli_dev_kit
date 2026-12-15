@@ -60,9 +60,9 @@ final class FeatureService {
     String relativeOutput, {
     required int targetVersion,
   }) {
-    if (targetVersion < 2 || targetVersion > 4) {
+    if (targetVersion < 2 || targetVersion > 5) {
       throw const FormatException(
-        'Expected feature migration target 2, 3 or 4.',
+        'Expected feature migration target 2, 3, 4 or 5.',
       );
     }
     final parts = validateRelativePath(relativeOutput);
@@ -79,7 +79,8 @@ final class FeatureService {
       throw FormatException(switch (targetVersion) {
         2 => 'Migration requires a schema v1 source.',
         3 => 'Migration requires a schema v1 or v2 source.',
-        _ => 'Migration requires a schema v1, v2 or v3 source.',
+        4 => 'Migration requires a schema v1, v2 or v3 source.',
+        _ => 'Migration requires a schema v1, v2, v3 or v4 source.',
       });
     }
     final candidate = _FeatureSpec.parse({
@@ -90,7 +91,8 @@ final class FeatureService {
         'navigation': null,
         'permissions': null,
       },
-      if (targetVersion == 4) 'apis': null,
+      if (targetVersion >= 4 && sourceVersion < 4) 'apis': null,
+      if (targetVersion == 5) 'business_rules': null,
     });
     return {relativeOutput: _serialize(candidate)};
   }
@@ -579,16 +581,17 @@ final class _FeatureSpec {
       'design_refs',
     };
     final schema = input['schema_version'];
-    if (schema is! int || schema < 1 || schema > 4) {
+    if (schema is! int || schema < 1 || schema > 5) {
       throw const FormatException(
-        'Expected feature schema_version: 1, 2, 3 or 4.',
+        'Expected feature schema_version: 1, 2, 3, 4 or 5.',
       );
     }
     _checkFields(input, {
       ...fields,
       if (schema >= 2) ...{'profile', 'profile_version'},
       if (schema >= 3) ...{'navigation', 'permissions'},
-      if (schema == 4) 'apis',
+      if (schema >= 4) 'apis',
+      if (schema == 5) 'business_rules',
     }, 'feature specification');
     final name = FeatureService._identifier(input['name'], 'name');
     final scope = FeatureService._identifier(input['scope'], 'scope');
@@ -614,7 +617,9 @@ final class _FeatureSpec {
         'navigation': _requirements(input, 'navigation', 'destination'),
         'permissions': _requirements(input, 'permissions', 'requirement'),
       },
-      if (schema == 4) 'apis': _apiBindings(input),
+      if (schema >= 4) 'apis': _apiBindings(input),
+      if (schema == 5)
+        'business_rules': _requirements(input, 'business_rules', 'requirement'),
     });
   }
 
@@ -648,7 +653,7 @@ final class _FeatureSpec {
       'pending_enhancements',
     ])
       field: (data[field] as List).length,
-    for (final field in ['navigation', 'permissions', 'apis'])
+    for (final field in ['navigation', 'permissions', 'apis', 'business_rules'])
       if (data.containsKey(field))
         field: featureRequirementEvidence(
           data[field] as List<Map<String, String?>>?,

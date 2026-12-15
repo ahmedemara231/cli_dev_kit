@@ -91,7 +91,7 @@ void main() {
     write('malformed.yaml', 'requirements: [unclosed_content_marker\n');
     write(
       'unsupported.yaml',
-      _spec.replaceFirst('schema_version: 1', 'schema_version: 5'),
+      _spec.replaceFirst('schema_version: 1', 'schema_version: 6'),
     );
     write(
       'empty_acceptance.yaml',
@@ -533,6 +533,171 @@ permissions: [{id: read_items, requirement: null}]
     expect(snapshot(), after);
   });
 
+  test(
+    'round-trips v5 business rules and reports only evidence in validation',
+    () async {
+      await cli(['init'], 0);
+      const recorded = {
+        'id': 'available_stock',
+        'requirement': 'Withheld_rule_marker.',
+      };
+      const unresolved = {'id': 'minimum_order', 'requirement': null};
+      for (final (name, rules, unknown)
+          in <(String, List<Map<String, Object?>>?, int?)>[
+            ('unknown', null, null),
+            ('none', [], 0),
+            ('partial', [recorded, unresolved], 1),
+            ('recorded', [recorded], 0),
+          ]) {
+        final draft = '$name.yaml';
+        write(draft, _v5Spec(name, 'business_rules: ${jsonEncode(rules)}\n'));
+        final before = snapshot();
+        final report = await run([draft], 0);
+        final evidence = {
+          'status': name,
+          'entries': rules?.length,
+          'unknown_entries': unknown,
+        };
+        expect(report['data']['schema_version'], 5);
+        expect(report['data']['business_rules'], evidence);
+        expect(jsonEncode(report), isNot(contains('Withheld_rule_marker')));
+        expect(snapshot(), before);
+        await cli(['feature', 'import', draft], 0);
+        final inspected = (await cli([
+          'feature',
+          'inspect',
+          'catalog',
+          name,
+        ], 0))['data'];
+        expect(inspected['business_rules'], rules);
+        expect(
+          (await run(['catalog', name], 0))['data']['business_rules'],
+          evidence,
+        );
+      }
+    },
+  );
+
+  test(
+    'rejects missing and invalid v5 business rules and v5-only fields on v4',
+    () async {
+      const rule = {
+        'id': 'available_stock',
+        'requirement': 'Withheld_rule_marker.',
+      };
+      final invalidRules = [
+        rule,
+        [rule, rule],
+        [
+          {'id': 'available_stock'},
+        ],
+        [
+          {...rule, 'id': 'unscoped/rule'},
+        ],
+        [
+          {...rule, 'requirement': 4},
+        ],
+        [
+          {...rule, 'requirement': ' '},
+        ],
+        [
+          {...rule, 'extra': 'withheld_extra'},
+        ],
+      ];
+      write('missing.yaml', _v5Spec('inventory', ''));
+      write(
+        'legacy.yaml',
+        _v4Spec('inventory', 'apis: null\nbusiness_rules: null\n'),
+      );
+      for (final (index, rules) in invalidRules.indexed) {
+        write(
+          'invalid_$index.yaml',
+          _v5Spec('inventory', 'business_rules: ${jsonEncode(rules)}\n'),
+        );
+      }
+      final before = snapshot();
+      for (final draft in [
+        'missing.yaml',
+        'legacy.yaml',
+        for (final (index, _) in invalidRules.indexed) 'invalid_$index.yaml',
+      ]) {
+        final result = await run([draft], 2);
+        expect(
+          jsonEncode(result),
+          isNot(matches('Withheld_rule_marker|withheld_extra')),
+        );
+      }
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
+    'explicit v4 to v5 migration preserves API bindings and old record shape',
+    () async {
+      await cli(['init'], 0);
+      const input = '.devkit/features/catalog/inventory.yaml';
+      const output = 'candidates/inventory.yaml';
+      final source = write(
+        input,
+        _v4Spec('inventory', '''
+apis:
+  - {id: list_items, contract: inventory_api, operation: listItems}
+  - {id: add_item, contract: inventory_api, operation: null}
+'''),
+      );
+      final sourceBytes = source.readAsBytesSync();
+      final legacy =
+          (await cli(['feature', 'inspect', 'catalog', 'inventory'], 0))['data']
+              as Map;
+      expect(legacy.containsKey('business_rules'), isFalse);
+      expect(
+        ((await run(['catalog', 'inventory'], 0))['data'] as Map).containsKey(
+          'business_rules',
+        ),
+        isFalse,
+      );
+
+      const migrate = [
+        'feature',
+        'spec',
+        'migrate',
+        input,
+        output,
+        '--to',
+        '5',
+      ];
+      final before = snapshot();
+      final planned = await cli([...migrate, '--dry-run'], 0);
+      expect(snapshot(), before);
+      final written = await cli(migrate, 0);
+      final bytes = File(p.join(root.path, output)).readAsBytesSync();
+      expect(written['data']['sha256'], {
+        output: sha256.convert(bytes).toString(),
+      });
+      expect(written['data']['sha256'], planned['data']['sha256']);
+      expect(jsonDecode(utf8.decode(bytes)), {
+        ...(Map.of(legacy)
+          ..remove('path')
+          ..remove('status')),
+        'schema_version': 5,
+        'business_rules': null,
+      });
+      expect((await run([output], 0))['data']['business_rules'], {
+        'status': 'unknown',
+        'entries': null,
+        'unknown_entries': null,
+      });
+      expect(source.readAsBytesSync(), sourceBytes);
+      expect(
+        (await cli(['feature', 'inspect', 'catalog', 'inventory'], 0))['data'],
+        legacy,
+      );
+      final after = snapshot();
+      await cli(migrate, 2);
+      expect(snapshot(), after);
+    },
+  );
+
   test('rejects malformed v3 typed entries without disclosing field values', () async {
     await cli(['init'], 0);
     const token = 'sk-abcdefghijklmnopqrstuvwxyz';
@@ -948,6 +1113,11 @@ String _v4Spec(String name, String apis) => _v3Spec(
   name,
   'navigation: null\npermissions: null\n$apis',
 ).replaceFirst('schema_version: 3', 'schema_version: 4');
+
+String _v5Spec(String name, String businessRules) => _v4Spec(
+  name,
+  'apis: null\n$businessRules',
+).replaceFirst('schema_version: 4', 'schema_version: 5');
 
 String _aliasedSpec(String scalar, int copies) =>
     '''

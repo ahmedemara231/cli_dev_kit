@@ -858,6 +858,14 @@ capabilities:
     requirement: Generate an isolated Flutter list or form preview through a selected recorded API binding with exact feature and schema evidence.
     specification_section: 23
     status: verified
+  - id: C10.16
+    requirement: Retain typed business rules with explicit unknowns through feature validation, guarded edits, planning and portable export.
+    specification_section: 23
+    status: verified
+  - id: C10.17
+    requirement: Explicitly migrate older feature drafts to create-only v5 candidates with prior API bindings and typed sections preserved and business rules initialized as unknown.
+    specification_section: 86
+    status: verified
   acceptance_criteria:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
   implementation_paths:
@@ -875,6 +883,7 @@ capabilities:
   - feature spec migrate FILE OUTPUT
   - feature spec migrate FILE OUTPUT --to 3
   - feature spec migrate FILE OUTPUT --to 4
+  - feature spec migrate FILE OUTPUT --to 5
   - feature edit SCOPE NAME FILE --dry-run
   - feature edit SCOPE NAME FILE --expect-baseline SHA --expect-candidate SHA
   tests:
@@ -899,16 +908,17 @@ capabilities:
     - T-003ah/Typed stored API binding intent and v4 migration
     - T-003ai/Recorded API bindings for synthetic fixtures
     - T-003aj/Recorded API bindings for Flutter previews
-    source_revision: T-003aj
+    - T-003ak/Typed business rules and v5 migration
+    source_revision: T-003ak
   limitations:
-  - Schemas 1 through 4 have validated storage identities. Schema 3 adds declarative navigation and
-    permission requirements. Schema 4 adds stored API binding intent and pending plan review. Migration
-    creates a separate candidate. Active record replacement has passed the Linux, macOS and Windows
-    matrix. Remaining feature fields and consuming CLI workflows are open.
+  - Schemas 1 through 5 have validated storage identities. Schema 3 adds declarative navigation and
+    permission requirements, schema 4 adds stored API binding intent, and schema 5 adds business rules.
+    Migration creates a separate candidate with unknown states for new sections. Active record replacement
+    has passed the Linux, macOS and Windows matrix. Remaining feature fields and consuming workflows are open.
   blockers: []
   remaining_tasks:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
-  next_action: Record typed feature business rules with explicit unknowns and retain them through guarded feature edits, planning and portable export.
+  next_action: Expose exact active feature requirements and scoped decision evidence through a bounded feature context command.
 - id: C11
   name: Code Generation
   specification_refs:
