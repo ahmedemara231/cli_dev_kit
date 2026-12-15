@@ -215,6 +215,7 @@ Commands
   mock generate FILE --scenario boundary --bound minimum|maximum [--property NAME]
   mock generate FILE --scenario missing_optional --omit-property NAME
   mock generate CONTRACT --stored --scenario success|empty|nullables|error --operation ID --status CODE --media TYPE
+  mock generate CONTRACT --stored --scenario boundary --operation ID --status CODE --media TYPE --bound minimum|maximum [--property NAME]
                                            Add --feature SCOPE/NAME to associate a stored fixture with an active feature
   mock generate CONTRACT --stored --scenario pagination --operation ID --status CODE --media TYPE --rows N [--items-property NAME [--null-continuation]]
   preview SCOPE NAME --contract ID --operation ID --status CODE [--seed N]
@@ -4539,6 +4540,9 @@ final class DevKitCli {
     final itemsProperty = local.option('items-property');
     final nullContinuation = local.flag('null-continuation');
     final boundName = local.option('bound');
+    final boundary = boundName == null
+        ? null
+        : FixtureBoundary.values.byName(boundName);
     final boundaryProperty = local.option('property');
     final omittedProperty = local.option('omit-property');
     if (local.flag('stored') && omittedProperty != null) {
@@ -4547,8 +4551,8 @@ final class DevKitCli {
       );
     }
     if (scenario == 'boundary') {
-      if (local.flag('stored') || boundName == null) {
-        throw const FormatException('Select a standalone schema and --bound.');
+      if (boundary == null) {
+        throw const FormatException('--scenario boundary requires --bound.');
       }
     } else if (boundName != null || boundaryProperty != null) {
       throw const FormatException(
@@ -4581,12 +4585,13 @@ final class DevKitCli {
             'nullables',
             'error',
             'pagination',
+            'boundary',
           }.contains(scenario) ||
           operation == null ||
           status == null ||
           media == null) {
         throw const FormatException(
-          'Select success, empty, nullables, error or pagination with --operation, --status and --media for a stored fixture.',
+          'Select success, empty, nullables, error, pagination or boundary with --operation, --status and --media for a stored fixture.',
         );
       }
       final selected = ContractCatalog(project).responseFixtureSchema(
@@ -4605,6 +4610,8 @@ final class DevKitCli {
         rows: rows,
         itemsProperty: itemsProperty,
         nullContinuationProperty: selected.nullContinuationProperty,
+        boundary: boundary,
+        boundaryProperty: boundaryProperty,
         resolveSchema: selected.resolveSchema,
       );
       source = selected.source;
@@ -4619,9 +4626,7 @@ final class DevKitCli {
         path,
         scenario: scenario,
         seed: seed,
-        boundary: boundName == null
-            ? null
-            : FixtureBoundary.values.byName(boundName),
+        boundary: boundary,
         boundaryProperty: boundaryProperty,
         omittedProperty: omittedProperty,
       );

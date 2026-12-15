@@ -114,6 +114,8 @@ final class MockDataGenerator {
     int? rows,
     String? itemsProperty,
     String? nullContinuationProperty,
+    FixtureBoundary? boundary,
+    String? boundaryProperty,
     Map<String, dynamic>? Function(Map<String, dynamic>)? resolveSchema,
   }) {
     if (!const {
@@ -122,9 +124,16 @@ final class MockDataGenerator {
       'nullables',
       'error',
       'pagination',
+      'boundary',
     }.contains(scenario)) {
       throw const FormatException(
-        'Expected a success, empty, nullables, error or pagination response scenario.',
+        'Expected a success, empty, nullables, error, pagination or boundary response scenario.',
+      );
+    }
+    if ((scenario == 'boundary') != (boundary != null) ||
+        (boundaryProperty != null && boundary == null)) {
+      throw const FormatException(
+        'Select a boundary for the boundary scenario.',
       );
     }
     if (scenario == 'error' && schema['type'] != 'object') {
@@ -149,6 +158,15 @@ final class MockDataGenerator {
         'A null continuation requires cursor pagination.',
       );
     }
+    if (boundary != null) {
+      return _generateBoundaryFixture(
+        schema,
+        seed,
+        boundary,
+        boundaryProperty,
+        resolveSchema: resolveSchema,
+      );
+    }
     final fixture = _generateFixture(
       schema,
       scenario,
@@ -169,8 +187,9 @@ final class MockDataGenerator {
     Map<String, dynamic> schema,
     int seed,
     FixtureBoundary bound,
-    String? property,
-  ) {
+    String? property, {
+    _SchemaResolver? resolveSchema,
+  }) {
     if (schema['type'] == 'array' && property == null) {
       final keyword = bound == FixtureBoundary.minimum
           ? 'minItems'
@@ -181,7 +200,13 @@ final class MockDataGenerator {
           'The requested array item bound is undeclared.',
         );
       }
-      return _generateFixture(schema, 'boundary', seed, requestedRows: rows);
+      return _generateFixture(
+        schema,
+        'boundary',
+        seed,
+        requestedRows: rows,
+        resolveSchema: resolveSchema,
+      );
     }
     if (schema['type'] == 'object' && property != null) {
       return _generateFixture(
@@ -189,6 +214,7 @@ final class MockDataGenerator {
         'boundary',
         seed,
         propertyBoundary: (property: property, bound: bound),
+        resolveSchema: resolveSchema,
       );
     }
     throw const FormatException(

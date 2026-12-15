@@ -765,11 +765,9 @@ properties:
     },
   );
 
-  test(
-    'generates bounded success and empty fixtures from stored response schemas',
-    () async {
-      final input = File(p.join(root.path, 'listing.yaml'))
-        ..writeAsStringSync(r'''
+  test('generates success, empty and boundary fixtures from stored response schemas', () async {
+    final input = File(p.join(root.path, 'listing.yaml'))
+      ..writeAsStringSync(r'''
 openapi: 3.1.0
 paths:
   /items:
@@ -798,13 +796,34 @@ paths:
           content:
             application/json: {schema: {$ref: '#/components/schemas/Item'}}
         '204': {}
+        '206': {$ref: '#/components/responses/BoundaryList'}
+        '207':
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/BoundaryItem'}}
+        '208':
+          content:
+            application/json:
+              schema:
+                type: array
+                minItems: 1
+                items: {$ref: '#/components/schemas/BoundaryItem'}
         '2XX':
           content:
             application/json: {schema: {$ref: '#/components/schemas/OptionalItem'}}
         '400':
           content:
             application/json: {schema: {$ref: '#/components/schemas/OptionalItem'}}
+        '409': {$ref: '#/components/responses/BoundaryList'}
 components:
+  responses:
+    BoundaryList:
+      content:
+        application/json:
+          schema:
+            type: array
+            minItems: 0
+            maxItems: 2
+            items: {$ref: '#/components/schemas/BoundaryItem'}
   schemas:
     Item:
       type: object
@@ -815,13 +834,21 @@ components:
       type: object
       properties:
         label: {type: string, example: withheld_empty_label}
+    BoundaryItem:
+      type: object
+      required: [quantity, label]
+      properties:
+        quantity: {$ref: '#/components/schemas/Quantity'}
+        label: {type: string, minLength: 10}
+        optional: {$ref: '#/components/schemas/Quantity'}
+    Quantity: {type: integer, minimum: 2.5, maximum: 6.1}
 ''');
-      final sourceHash = sha256.convert(input.readAsBytesSync()).toString();
-      await run(['init'], 0, mock: false);
-      await run(['api', 'import', 'listing.yaml'], 0, mock: false);
-      input.renameSync(p.join(root.path, 'listing.archive'));
-      final featureDraft = File(p.join(root.path, 'feature.yaml'))
-        ..writeAsStringSync('''
+    final sourceHash = sha256.convert(input.readAsBytesSync()).toString();
+    await run(['init'], 0, mock: false);
+    await run(['api', 'import', 'listing.yaml'], 0, mock: false);
+    input.renameSync(p.join(root.path, 'listing.archive'));
+    final featureDraft = File(p.join(root.path, 'feature.yaml'))
+      ..writeAsStringSync('''
 schema_version: 1
 scope: catalog
 name: inventory
@@ -829,121 +856,180 @@ type: read
 requirements: [Withheld feature requirement.]
 acceptance: [Show seeded inventory.]
 ''');
-      await run(['feature', 'import', 'feature.yaml'], 0, mock: false);
-      featureDraft.renameSync(p.join(root.path, 'feature.archive'));
-      const featurePath = '.devkit/features/catalog/inventory.yaml';
-      final feature = File(p.joinAll([root.path, ...featurePath.split('/')]))
-        ..writeAsStringSync('\n', mode: FileMode.append);
-      final featureBytes = feature.readAsBytesSync();
-      File(p.join(root.path, 'local.yaml')).writeAsStringSync('type: object\n');
-      Map<String, String> snapshot() => {
-        for (final file in root.listSync(recursive: true).whereType<File>())
-          file.path: base64Encode(file.readAsBytesSync()),
-      };
-      final before = snapshot();
-      final record = File(
-        p.join(root.path, '.devkit', 'contracts', 'listing.json'),
-      );
-      final recordBytes = record.readAsBytesSync();
-      const args = [
-        'generate',
-        'listing',
-        '--stored',
-        '--operation',
-        'listItems',
-        '--media',
-        'application/json',
-      ];
+    await run(['feature', 'import', 'feature.yaml'], 0, mock: false);
+    featureDraft.renameSync(p.join(root.path, 'feature.archive'));
+    const featurePath = '.devkit/features/catalog/inventory.yaml';
+    final feature = File(p.joinAll([root.path, ...featurePath.split('/')]))
+      ..writeAsStringSync('\n', mode: FileMode.append);
+    final featureBytes = feature.readAsBytesSync();
+    File(p.join(root.path, 'local.yaml')).writeAsStringSync('type: object\n');
+    Map<String, String> snapshot() => {
+      for (final file in root.listSync(recursive: true).whereType<File>())
+        file.path: base64Encode(file.readAsBytesSync()),
+    };
+    final before = snapshot();
+    final record = File(
+      p.join(root.path, '.devkit', 'contracts', 'listing.json'),
+    );
+    final recordBytes = record.readAsBytesSync();
+    const args = [
+      'generate',
+      'listing',
+      '--stored',
+      '--operation',
+      'listItems',
+      '--media',
+      'application/json',
+    ];
+    final result = await run([
+      ...args,
+      '--scenario',
+      'success',
+      '--status',
+      '200',
+    ], 0);
+    final data = result['data'];
+    expect(data['fixture'], [
+      {'quantity': 3},
+      {'quantity': 3},
+    ]);
+    expect(data['scenario'], 'success');
+    expect(data['source']['response_status'], '200');
+    expect(data['source']['sha256'], sha256.convert(recordBytes).toString());
+    expect(data['source']['original_source']['sha256'], sourceHash);
+    const linkedArgs = [
+      ...args,
+      '--scenario',
+      'success',
+      '--status',
+      '200',
+      '--feature',
+      'catalog/inventory',
+    ];
+    final linked = await run(linkedArgs, 0);
+    expect(linked['data'], {
+      ...data as Map,
+      'feature': {
+        'scope': 'catalog',
+        'name': 'inventory',
+        'path': featurePath,
+        'sha256': sha256.convert(featureBytes).toString(),
+      },
+      'selection': 'caller_selected',
+    });
+    expect(
+      jsonEncode(linked),
+      isNot(contains('Withheld feature requirement.')),
+    );
+    for (final (status, fixture) in [
+      ('201', <Object>[]),
+      ('202', <String, Object>{}),
+    ]) {
       final result = await run([
         ...args,
         '--scenario',
-        'success',
+        'empty',
         '--status',
-        '200',
+        status,
+        '--feature',
+        'catalog/inventory',
       ], 0);
-      final data = result['data'];
-      expect(data['fixture'], [
-        {'quantity': 3},
-        {'quantity': 3},
-      ]);
-      expect(data['scenario'], 'success');
-      expect(data['source']['response_status'], '200');
-      expect(data['source']['sha256'], sha256.convert(recordBytes).toString());
-      expect(data['source']['original_source']['sha256'], sourceHash);
-      const linkedArgs = [
-        ...args,
-        '--scenario',
-        'success',
-        '--status',
-        '200',
-        '--feature',
-        'catalog/inventory',
-      ];
-      final linked = await run(linkedArgs, 0);
-      expect(linked['data'], {
-        ...data as Map,
-        'feature': {
-          'scope': 'catalog',
-          'name': 'inventory',
-          'path': featurePath,
-          'sha256': sha256.convert(featureBytes).toString(),
-        },
-        'selection': 'caller_selected',
+      final empty = result['data'];
+      expect(empty['scenario'], 'empty');
+      expect(empty['synthetic'], isTrue);
+      expect(empty['fixture'], fixture);
+      expect(empty['feature'], linked['data']['feature']);
+      expect(empty['selection'], 'caller_selected');
+      expect(empty['source'], {
+        ...data['source'] as Map,
+        'response_status': status,
       });
-      expect(
-        jsonEncode(linked),
-        isNot(contains('Withheld feature requirement.')),
-      );
-      for (final (status, fixture) in [
-        ('201', <Object>[]),
-        ('202', <String, Object>{}),
-      ]) {
-        final result = await run([
-          ...args,
-          '--scenario',
-          'empty',
-          '--status',
-          status,
-          '--feature',
-          'catalog/inventory',
-        ], 0);
-        final empty = result['data'];
-        expect(empty['scenario'], 'empty');
-        expect(empty['synthetic'], isTrue);
-        expect(empty['fixture'], fixture);
-        expect(empty['feature'], linked['data']['feature']);
-        expect(empty['selection'], 'caller_selected');
-        expect(empty['source'], {
-          ...data['source'] as Map,
-          'response_status': status,
-        });
-        expect(jsonEncode(result), isNot(contains('withheld_empty_label')));
-      }
-      for (final status in ['200', '203', '204', '2XX', '400']) {
-        await run([...args, '--scenario', 'empty', '--status', status], 2);
-      }
-      for (final invalid in [
-        'catalog/missing',
-        'catalog',
-        'catalog/inventory/extra',
-        '../inventory',
-      ]) {
-        await run([...args, '--status', '200', '--feature', invalid], 2);
-      }
+      expect(jsonEncode(result), isNot(contains('withheld_empty_label')));
+    }
+    for (final status in ['200', '203', '204', '2XX', '400']) {
+      await run([...args, '--scenario', 'empty', '--status', status], 2);
+    }
+    const seeded = [...args, '--seed', '27'];
+    const boundary = [
+      ...seeded,
+      '--scenario',
+      'boundary',
+      '--feature',
+      'catalog/inventory',
+    ];
+    final baseline =
+        (await run([...seeded, '--status', '207'], 0))['data']['fixture']
+            as Map;
+    final baselineRows =
+        (await run([...seeded, '--status', '206'], 0))['data']['fixture']
+            as List;
+    for (final (bound, quantity) in [('minimum', 3), ('maximum', 6)]) {
+      final object = (await run([
+        ...boundary,
+        '--status',
+        '207',
+        '--bound',
+        bound,
+        '--property',
+        'quantity',
+      ], 0))['data'];
+      expect(object['boundary'], {'bound': bound, 'property': 'quantity'});
+      expect(object['fixture'], {...baseline, 'quantity': quantity});
+      expect(object['source'], {
+        ...data['source'] as Map,
+        'response_status': '207',
+      });
+      expect(object['feature'], linked['data']['feature']);
+      expect(object['selection'], 'caller_selected');
+
+      final array = (await run([
+        ...boundary,
+        '--status',
+        '206',
+        '--bound',
+        bound,
+      ], 0))['data'];
+      final rows = array['fixture'] as List;
+      expect(rows, hasLength(bound == 'minimum' ? 0 : 2));
+      if (rows.isNotEmpty) expect(rows.first, baselineRows.single);
+      expect(array['boundary'], {'bound': bound});
+      expect(array['source'], {
+        ...data['source'] as Map,
+        'response_status': '206',
+      });
+      expect(array['feature'], linked['data']['feature']);
+    }
+    await run([...boundary, '--status', '206'], 2);
+    for (final status in ['208', '409']) {
+      await run([...boundary, '--status', status, '--bound', 'maximum'], 2);
+    }
+    for (final property in ['optional', 'label', 'missing']) {
       await run([
-        'generate',
-        'local.yaml',
-        '--feature',
-        'catalog/inventory',
+        ...boundary,
+        '--status',
+        '207',
+        '--bound',
+        'maximum',
+        '--property',
+        property,
       ], 2);
-      for (final status in ['204', '400']) {
-        await run([...args, '--scenario', 'success', '--status', status], 2);
-      }
-      await run([...args, '--scenario', 'error', '--status', '200'], 2);
-      expect(record.readAsBytesSync(), recordBytes);
-      expect(snapshot(), before);
-    },
-  );
+    }
+    for (final invalid in [
+      'catalog/missing',
+      'catalog',
+      'catalog/inventory/extra',
+      '../inventory',
+    ]) {
+      await run([...args, '--status', '200', '--feature', invalid], 2);
+    }
+    await run(['generate', 'local.yaml', '--feature', 'catalog/inventory'], 2);
+    for (final status in ['204', '400']) {
+      await run([...args, '--scenario', 'success', '--status', status], 2);
+    }
+    await run([...args, '--scenario', 'error', '--status', '200'], 2);
+    expect(record.readAsBytesSync(), recordBytes);
+    expect(snapshot(), before);
+  });
 
   test('generates seeded pagination rows from explicitly declared stored responses', () async {
     final input = File(p.join(root.path, 'pagination.yaml'))

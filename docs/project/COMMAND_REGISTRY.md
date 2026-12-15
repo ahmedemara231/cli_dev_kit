@@ -93,6 +93,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C21.29 | `mock generate CONTRACT --stored --feature SCOPE/NAME` | Associate a stored synthetic fixture with a caller-selected active feature and report exact feature and contract fingerprints. |
 | C21.30 | `mock generate CONTRACT --stored --scenario empty --operation ID --status CODE --media TYPE` | Generate an explicitly selected stored success fixture as an empty object or list when the captured schema permits it. |
 | C21.31 | `mock generate CONTRACT --stored --scenario nullables --operation ID --status CODE --media TYPE` | Generate nullable fixtures from explicitly selected stored response schemas with dialect-specific declarations, local references and enum constraints. |
+| C21.32 | `mock generate CONTRACT --stored --scenario boundary --bound minimum\|maximum` | Generate declared numeric, string and root array boundary fixtures from exact stored success responses with local references. |
 | C22, C27, C32, C36, C37, C50 | `l10n audit`, `mcp serve`, `security secrets`, `changes`, `upgrade flutter`, `workflow validate`, `workflow run` | scoped package tests |
 | C02 | `profile validate [ID VERSION]` | `test/profiles_test.dart`, `test/cli_workflow_test.dart` |
 | C03, C04 | `skill inspect NAME`, `skill validate [NAME]`, `rule inspect ID` | `test/guidance_test.dart`, `test/cli_workflow_test.dart` |
