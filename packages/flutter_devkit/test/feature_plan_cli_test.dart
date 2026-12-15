@@ -45,7 +45,7 @@ void main() {
   };
 
   test(
-    'exports exact active feature context with scoped portable evidence',
+    'exports exact feature context and a deterministic portable prompt',
     () async {
       const path = '.devkit/features/catalog/inventory.yaml';
       const spec = '''
@@ -152,17 +152,56 @@ business_rules:
       );
       expect(report['context_manifest']['redacted_figma_links'], 1);
       expect(report['context_manifest']['redacted_credential_links'], 1);
-      final size = utf8.encode(jsonEncode(report)).length;
-      expect(report['context_manifest']['budget']['payload_bytes'], size);
-      final adjusted = await cli([...command, '--max-bytes', '$size'], 0);
-      final exactSize =
-          adjusted['context_manifest']['budget']['payload_bytes'] as int;
-      final exact = await cli([...command, '--max-bytes', '$exactSize'], 0);
-      expect(exact['context_manifest']['budget']['payload_bytes'], exactSize);
-      expect(utf8.encode(jsonEncode(exact)).length, exactSize);
-      for (final budget in ['0', 'invalid', '1', '${exactSize - 1}']) {
-        await cli([...command, '--max-bytes', budget], 2);
+      Future<void> verifyBudget(List<String> args, Map payload) async {
+        final size = utf8.encode(jsonEncode(payload)).length;
+        expect(payload['context_manifest']['budget']['payload_bytes'], size);
+        final adjusted = await cli([...args, '--max-bytes', '$size'], 0);
+        final exactSize =
+            adjusted['context_manifest']['budget']['payload_bytes'] as int;
+        final exact = await cli([...args, '--max-bytes', '$exactSize'], 0);
+        expect(exact['context_manifest']['budget']['payload_bytes'], exactSize);
+        expect(utf8.encode(jsonEncode(exact)).length, exactSize);
+        for (final budget in ['0', 'invalid', '1', '${exactSize - 1}']) {
+          await cli([...args, '--max-bytes', budget], 2);
+        }
       }
+
+      await verifyBudget(command, report);
+
+      const promptCommand = ['feature', 'prompt', 'catalog', 'inventory'];
+      final prompt = await cli(promptCommand, 0);
+      expect(prompt['kind'], 'feature_prompt');
+      expect(prompt['feature'], feature);
+      expect(
+        prompt['architecture_decisions'],
+        report['architecture_decisions'],
+      );
+      expect(resource(prompt), featureResource);
+      expect(prompt['context_manifest']['provider_tokens'], isNull);
+      final markdown = prompt['implementation_prompt'] as String;
+      expect(markdown, startsWith('# Implement catalog/inventory\n'));
+      expect(markdown, contains('Keep unresolved inputs explicit'));
+      expect(markdown, contains('verify the acceptance criteria'));
+      const contextHeading = '## Recorded feature context\n\n';
+      expect(markdown, contains(contextHeading));
+      final contextLines = const LineSplitter().convert(
+        markdown.split(contextHeading).last,
+      );
+      expect(contextLines, everyElement(startsWith('    ')));
+      expect(
+        jsonDecode(contextLines.map((line) => line.substring(4)).join('\n')),
+        {
+          'feature_source_sha256': sha256.convert(utf8.encode(spec)).toString(),
+          'feature': feature,
+          'architecture_decisions': report['architecture_decisions'],
+        },
+      );
+      expect(
+        markdown,
+        isNot(matches('figma.com|fixture_handle|ADR-001|ADR-003|ADR-004')),
+      );
+      expect(await cli(promptCommand, 0), prompt);
+      await verifyBudget(promptCommand, prompt);
       expect(files(), before);
 
       final reformatted = '$spec\n';

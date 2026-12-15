@@ -870,6 +870,10 @@ capabilities:
     requirement: Build bounded read-only context from one exact active feature specification and its effective scoped decisions, retaining redacted typed evidence and both source and export fingerprints.
     specification_section: 23
     status: verified
+  - id: C10.19
+    requirement: Render a deterministic portable implementation prompt from a bounded exact recorded feature and scoped decision context without invoking a provider.
+    specification_section: 23
+    status: verified
   acceptance_criteria:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
   implementation_paths:
@@ -889,6 +893,7 @@ capabilities:
   - feature spec migrate FILE OUTPUT --to 4
   - feature spec migrate FILE OUTPUT --to 5
   - feature context SCOPE NAME [--max-bytes N]
+  - feature prompt SCOPE NAME [--max-bytes N]
   - feature edit SCOPE NAME FILE --dry-run
   - feature edit SCOPE NAME FILE --expect-baseline SHA --expect-candidate SHA
   tests:
@@ -915,7 +920,8 @@ capabilities:
     - T-003aj/Recorded API bindings for Flutter previews
     - T-003ak/Typed business rules and v5 migration
     - T-003al/Bounded exact active feature context
-    source_revision: T-003al
+    - T-003am/Deterministic portable feature prompt
+    source_revision: T-003am
   limitations:
   - Schemas 1 through 5 have validated storage identities. Schema 3 adds declarative navigation and
     permission requirements, schema 4 adds stored API binding intent, and schema 5 adds business rules.
@@ -924,7 +930,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
-  next_action: Render a deterministic portable implementation prompt from exact scoped feature context with redaction, byte limits and no provider call.
+  next_action: Prepare a read-only feature resume report with exact current source evidence and recorded pending requirements.
 - id: C11
   name: Code Generation
   specification_refs:

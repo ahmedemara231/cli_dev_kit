@@ -7,6 +7,8 @@ import 'features.dart';
 import 'project.dart';
 import 'security.dart';
 
+enum _HandoffKind { handoff, plan, context, prompt }
+
 /// Builds a portable, read-only handoff from one recorded feature specification.
 final class HandoffService {
   HandoffService(Project project)
@@ -34,7 +36,7 @@ final class HandoffService {
     name,
     maxBytes: maxBytes,
     includeDecisions: includeDecisions,
-    planning: false,
+    kind: _HandoffKind.handoff,
   );
 
   /// Builds a reviewable plan with the effective local decisions for the
@@ -49,7 +51,7 @@ final class HandoffService {
     name,
     maxBytes: maxBytes,
     includeDecisions: true,
-    planning: true,
+    kind: _HandoffKind.plan,
     effectiveProfile: effectiveProfile,
   );
 
@@ -63,8 +65,20 @@ final class HandoffService {
     name,
     maxBytes: maxBytes,
     includeDecisions: true,
-    planning: false,
-    exactContext: true,
+    kind: _HandoffKind.context,
+  );
+
+  /// Renders instructions from redacted exact feature context without an agent.
+  Map<String, Object?> prompt(
+    String scope,
+    String name, {
+    int maxBytes = 32768,
+  }) => _build(
+    scope,
+    name,
+    maxBytes: maxBytes,
+    includeDecisions: true,
+    kind: _HandoffKind.prompt,
   );
 
   Map<String, Object?> _build(
@@ -72,20 +86,21 @@ final class HandoffService {
     String name, {
     required int maxBytes,
     required bool includeDecisions,
-    required bool planning,
-    bool exactContext = false,
+    required _HandoffKind kind,
     ({String id, String? version})? effectiveProfile,
   }) {
-    final (label, kind) = switch ((planning, exactContext)) {
-      (_, true) => ('Feature context', 'feature_context'),
-      (true, _) => ('Feature plan', 'feature_plan'),
-      _ => ('Handoff', 'feature_handoff'),
+    final (label, documentKind) = switch (kind) {
+      _HandoffKind.context => ('Feature context', 'feature_context'),
+      _HandoffKind.plan => ('Feature plan', 'feature_plan'),
+      _HandoffKind.prompt => ('Feature prompt', 'feature_prompt'),
+      _HandoffKind.handoff => ('Handoff', 'feature_handoff'),
     };
     if (maxBytes <= 0) {
       throw FormatException('$label maxBytes must be greater than zero.');
     }
 
-    final capture = exactContext
+    final planning = kind == _HandoffKind.plan;
+    final capture = kind == _HandoffKind.context || kind == _HandoffKind.prompt
         ? _features.captureSpecification(scope, name)
         : null;
     final recorded = capture?.spec ?? _features.inspect(scope, name);
@@ -220,9 +235,17 @@ final class HandoffService {
     };
     final document = <String, Object?>{
       'schema_version': 1,
-      'kind': kind,
+      'kind': documentKind,
       'feature': feature,
       if (includeDecisions) 'architecture_decisions': decisions,
+      if (kind == _HandoffKind.prompt)
+        'implementation_prompt': _implementationPrompt(
+          scope,
+          name,
+          capture!.sha256,
+          feature,
+          decisions,
+        ),
       if (planning)
         'planning': {
           'status': 'review_required',
@@ -372,6 +395,28 @@ final class HandoffService {
       );
     }
     return document;
+  }
+
+  static String _implementationPrompt(
+    String scope,
+    String name,
+    String sourceSha256,
+    Map<String, Object?> feature,
+    List<Map<String, Object?>> decisions,
+  ) {
+    final context = const JsonEncoder.withIndent('  ').convert({
+      'feature_source_sha256': sourceSha256,
+      'feature': feature,
+      'architecture_decisions': decisions,
+    });
+    final indented = const LineSplitter()
+        .convert(context)
+        .map((line) => '    $line')
+        .join('\n');
+    return '# Implement $scope/$name\n\n'
+        'Use the recorded feature requirements and scoped decisions below. '
+        'Keep unresolved inputs explicit and verify the acceptance criteria.\n\n'
+        '## Recorded feature context\n\n$indented\n';
   }
 
   static Map<String, String> _compareProfile(
