@@ -2183,6 +2183,10 @@ capabilities:
     requirement: Generate declared numeric, string and root array boundary fixtures from exact stored success responses with local references.
     specification_section: 38
     status: verified
+  - id: C21.33
+    requirement: Generate a seeded stored success fixture with an explicitly selected optional property omitted while preserving required fields and exact provenance.
+    specification_section: 38
+    status: verified
   acceptance_criteria:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
   implementation_paths:
@@ -2227,7 +2231,8 @@ capabilities:
     - T-004bt/Explicit stored empty response fixtures
     - T-004bu/Dialect-aware nullable stored response fixtures
     - T-004bv/Declared stored response boundaries
-    source_revision: T-004bv
+    - T-004bw/Explicit stored optional omission
+    source_revision: T-004bw
   limitations:
   - Fixtures accept caller-selected standalone schemas and explicitly selected stored OpenAPI
     success and error responses. Page and offset scenarios cover object-list payloads with explicit counts.
@@ -2237,7 +2242,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
-  next_action: Generate a selected stored fixture with an explicitly named optional property omitted.
+  next_action: Audit deterministic fixture scenarios and exact source evidence against the canonical fixture acceptance gate.
 - id: C22
   name: Localization
   specification_refs:

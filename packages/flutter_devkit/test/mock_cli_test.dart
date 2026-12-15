@@ -1031,6 +1031,91 @@ acceptance: [Show seeded inventory.]
     expect(snapshot(), before);
   });
 
+  test(
+    'omits a selected optional property in a stored object response',
+    () async {
+      final input = File(p.join(root.path, 'omission.yaml'))
+        ..writeAsStringSync(r'''
+openapi: 3.1.0
+paths:
+  /items:
+    get:
+      operationId: readItem
+      responses:
+        '200': {$ref: '#/components/responses/Item'}
+        '206':
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Item'}
+        '422': {$ref: '#/components/responses/Item'}
+components:
+  responses:
+    Item:
+      content:
+        application/json: {schema: {$ref: '#/components/schemas/Item'}}
+  schemas:
+    Item:
+      type: object
+      required: [label]
+      properties:
+        label: {type: string, minLength: 14, maxLength: 14}
+        note: {$ref: '#/components/schemas/Note'}
+    Note: {type: string, default: withheld_stored_default, example: withheld_stored_example}
+''');
+      final originalBytes = input.readAsBytesSync();
+      await run(['init'], 0, mock: false);
+      await run(['api', 'import', 'omission.yaml'], 0, mock: false);
+      final archive = input.renameSync(p.join(root.path, 'omission.archive'));
+      final record = File(
+        p.join(root.path, '.devkit', 'contracts', 'omission.json'),
+      );
+      final recordBytes = record.readAsBytesSync();
+      const stored = [
+        'generate',
+        'omission',
+        '--stored',
+        '--operation',
+        'readItem',
+        '--media',
+        'application/json',
+        '--seed',
+        '27',
+      ];
+      const omit = [...stored, '--scenario', 'missing_optional'];
+      const command = [...omit, '--status', '200', '--omit-property', 'note'];
+      final success =
+          (await run([...stored, '--status', '200'], 0))['data'] as Map;
+      final result = await run(command, 0);
+      final data = result['data'];
+      expect(data, {
+        ...success,
+        'scenario': 'missing_optional',
+        'omitted_property': 'note',
+      });
+      expect((data['fixture'] as Map).keys, ['label']);
+      expect(data['fixture']['label'], matches(r'^synthetic_[0-9a-f]{4}$'));
+      expect(data['source']['sha256'], sha256.convert(recordBytes).toString());
+      expect(
+        data['source']['original_source']['sha256'],
+        sha256.convert(originalBytes).toString(),
+      );
+      expect(jsonEncode(result), isNot(contains('withheld_stored_')));
+      expect((await run(command, 0))['data'], data);
+
+      await run([...omit, '--status', '200'], 2);
+      for (final property in ['label', 'unknown']) {
+        await run([...omit, '--status', '200', '--omit-property', property], 2);
+      }
+      for (final status in ['206', '422']) {
+        await run([...omit, '--status', status, '--omit-property', 'note'], 2);
+      }
+      expect(record.readAsBytesSync(), recordBytes);
+      expect(archive.readAsBytesSync(), originalBytes);
+    },
+  );
+
   test('generates seeded pagination rows from explicitly declared stored responses', () async {
     final input = File(p.join(root.path, 'pagination.yaml'))
       ..writeAsStringSync(r'''

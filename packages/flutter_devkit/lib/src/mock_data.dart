@@ -116,6 +116,7 @@ final class MockDataGenerator {
     String? nullContinuationProperty,
     FixtureBoundary? boundary,
     String? boundaryProperty,
+    String? omittedProperty,
     Map<String, dynamic>? Function(Map<String, dynamic>)? resolveSchema,
   }) {
     if (!const {
@@ -125,15 +126,21 @@ final class MockDataGenerator {
       'error',
       'pagination',
       'boundary',
+      'missing_optional',
     }.contains(scenario)) {
       throw const FormatException(
-        'Expected a success, empty, nullables, error, pagination or boundary response scenario.',
+        'Expected a success, empty, nullables, error, pagination, boundary or missing_optional response scenario.',
       );
     }
     if ((scenario == 'boundary') != (boundary != null) ||
         (boundaryProperty != null && boundary == null)) {
       throw const FormatException(
         'Select a boundary for the boundary scenario.',
+      );
+    }
+    if ((scenario == 'missing_optional') != (omittedProperty != null)) {
+      throw const FormatException(
+        'Select a property for the missing_optional scenario.',
       );
     }
     if (scenario == 'error' && schema['type'] != 'object') {
@@ -177,6 +184,7 @@ final class MockDataGenerator {
           ? null
           : (property: itemsProperty, rows: rows!),
       nullContinuationProperty: nullContinuationProperty,
+      omittedProperty: omittedProperty,
     );
     return scenario == 'nullables'
         ? _applyNullableDeclarations(fixture, schema, resolveSchema)!
@@ -440,7 +448,11 @@ Map<String, _Fixture> _objectFields(
         'Select a declared optional fixture property.',
       );
     }
-    _checkFixtureProperty(omittedProperty, declaration, isRequired: false);
+    _checkFixtureProperty(
+      omittedProperty,
+      _resolveFixtureSchema(declaration, resolveSchema),
+      isRequired: false,
+    );
   }
   if (nullContinuationProperty != null &&
       !required.contains(nullContinuationProperty)) {
@@ -652,9 +664,7 @@ Map<String, dynamic> _resolveFixtureSchema(
 ) {
   if (resolveSchema == null) return schema;
   return resolveSchema(schema) ??
-      (throw const FormatException(
-        'Required fixture schema reference is unavailable.',
-      ));
+      (throw const FormatException('Fixture schema reference is unavailable.'));
 }
 
 int _arrayLength(

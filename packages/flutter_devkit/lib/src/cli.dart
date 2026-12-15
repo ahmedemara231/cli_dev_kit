@@ -216,6 +216,7 @@ Commands
   mock generate FILE --scenario missing_optional --omit-property NAME
   mock generate CONTRACT --stored --scenario success|empty|nullables|error --operation ID --status CODE --media TYPE
   mock generate CONTRACT --stored --scenario boundary --operation ID --status CODE --media TYPE --bound minimum|maximum [--property NAME]
+  mock generate CONTRACT --stored --scenario missing_optional --operation ID --status CODE --media TYPE --omit-property NAME
                                            Add --feature SCOPE/NAME to associate a stored fixture with an active feature
   mock generate CONTRACT --stored --scenario pagination --operation ID --status CODE --media TYPE --rows N [--items-property NAME [--null-continuation]]
   preview SCOPE NAME --contract ID --operation ID --status CODE [--seed N]
@@ -4545,9 +4546,9 @@ final class DevKitCli {
         : FixtureBoundary.values.byName(boundName);
     final boundaryProperty = local.option('property');
     final omittedProperty = local.option('omit-property');
-    if (local.flag('stored') && omittedProperty != null) {
+    if ((scenario == 'missing_optional') != (omittedProperty != null)) {
       throw const FormatException(
-        'Optional omission requires a standalone fixture schema.',
+        'Select --omit-property with --scenario missing_optional.',
       );
     }
     if (scenario == 'boundary') {
@@ -4586,12 +4587,13 @@ final class DevKitCli {
             'error',
             'pagination',
             'boundary',
+            'missing_optional',
           }.contains(scenario) ||
           operation == null ||
           status == null ||
           media == null) {
         throw const FormatException(
-          'Select success, empty, nullables, error, pagination or boundary with --operation, --status and --media for a stored fixture.',
+          'Select --operation, --status and --media for a stored response fixture.',
         );
       }
       final selected = ContractCatalog(project).responseFixtureSchema(
@@ -4612,6 +4614,7 @@ final class DevKitCli {
         nullContinuationProperty: selected.nullContinuationProperty,
         boundary: boundary,
         boundaryProperty: boundaryProperty,
+        omittedProperty: omittedProperty,
         resolveSchema: selected.resolveSchema,
       );
       source = selected.source;
