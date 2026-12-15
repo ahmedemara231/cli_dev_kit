@@ -222,6 +222,8 @@ Commands
   mock generate CONTRACT --stored --scenario pagination --operation ID --status CODE --media TYPE --rows N [--items-property NAME [--null-continuation]]
   preview SCOPE NAME --contract ID --operation ID --status CODE [--seed N]
   preview SCOPE NAME --kind form --contract ID --operation ID
+  preview SCOPE NAME --api-binding ID --status CODE [--seed N]
+  preview SCOPE NAME --kind form --api-binding ID
   mock generate CONTRACT --stored --scenario error --operation ID --status CODE --media TYPE
                                             Generate a local synthetic JSON fixture
 
@@ -4229,48 +4231,53 @@ final class DevKitCli {
     return dependencies;
   }
 
-  static Map<String, Object?> _captureFeatureIdentity(
-    Project project,
-    String scope,
-    String name,
-  ) {
-    if (containsRecognizedCredential('$scope/$name')) {
-      throw const FormatException('Select a safe feature identifier.');
-    }
-    return FeatureService(project).captureIdentity(scope, name);
-  }
-
   Future<_Result> _preview(
     Project project,
     List<String> arguments,
     bool dryRun,
   ) async {
     const syntax =
-        'preview SCOPE NAME --contract ID --operation ID [--kind list|form]';
+        'preview SCOPE NAME (--contract ID --operation ID | --api-binding ID) [--kind list|form]';
     final local =
         (ArgParser()
               ..addOption('contract')
               ..addOption('operation')
+              ..addOption('api-binding')
               ..addOption('kind', allowed: ['list', 'form'], defaultsTo: 'list')
               ..addOption('status')
               ..addOption('seed', defaultsTo: '0'))
             .parse(arguments);
     _requireCount(local.rest, 2, syntax);
-    final contract = local.option('contract');
-    final operation = local.option('operation');
+    var contract = local.option('contract');
+    var operation = local.option('operation');
+    final apiBinding = local.option('api-binding');
     final status = local.option('status');
     final seed = int.tryParse(local.option('seed')!, radix: 10);
     final kind = local.option('kind')!;
-    if (contract == null || operation == null) {
-      throw const FormatException('Select a contract and operation.');
-    }
     if (kind == 'form' && (status != null || local.wasParsed('seed'))) {
       throw const FormatException(
         '--status and --seed apply to list previews.',
       );
     }
     final [scope, name] = local.rest;
-    final feature = _captureFeatureIdentity(project, scope, name);
+    final features = FeatureService(project);
+    final Map<String, Object?> feature;
+    if (apiBinding != null) {
+      if (contract != null || operation != null) {
+        throw const FormatException(
+          'Select an API binding or an explicit contract and operation.',
+        );
+      }
+      final selected = features.captureApiBinding(scope, name, apiBinding);
+      contract = selected.contract;
+      operation = selected.operation;
+      feature = selected.feature;
+    } else {
+      if (contract == null || operation == null) {
+        throw const FormatException('Select a contract and operation.');
+      }
+      feature = features.captureIdentity(scope, name);
+    }
     final dependencies = _flutterDependencies(project);
     final catalog = ContractCatalog(project);
     final useMaterialUi = dependencies.containsKey('material_ui');
@@ -4315,7 +4322,10 @@ final class DevKitCli {
       ...result.data,
       'entrypoint': entrypoint,
       'feature': feature,
-      'selection': 'caller_selected',
+      'selection': apiBinding == null
+          ? 'caller_selected'
+          : 'recorded_api_binding',
+      if (apiBinding != null) 'api_binding': apiBinding,
       'synthetic': true,
       'kind': kind,
       'variants': {
@@ -4552,7 +4562,7 @@ final class DevKitCli {
           '--feature requires --stored and SCOPE/NAME.',
         );
       }
-      feature = _captureFeatureIdentity(project, parts[0], parts[1]);
+      feature = FeatureService(project).captureIdentity(parts[0], parts[1]);
     }
     final rowCount = local.option('rows');
     final itemsProperty = local.option('items-property');

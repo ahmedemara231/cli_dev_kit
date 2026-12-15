@@ -143,14 +143,24 @@ Future<String> _verifyPreview(
   const catalog = '.devkit/contracts/contract.json';
   const feature = '.devkit/features/catalog/inventory.yaml';
   const archive = 'contract.archive';
-  const selectionArgs = [
-    'preview',
-    'catalog',
-    'inventory',
-    '--contract',
-    'contract',
+  const selectionArgs = ['preview', 'catalog', 'inventory'];
+  const candidate = 'feature.v4.yaml';
+  await devkit([
+    'feature',
+    'spec',
+    'migrate',
+    'feature.yaml',
+    candidate,
+    '--to',
+    '4',
+  ]);
+  final v4 = jsonDecode(file(candidate).readAsStringSync()) as Map;
+  v4['apis'] = [
+    {'id': 'list', 'contract': 'contract', 'operation': 'listItems'},
+    {'id': 'form', 'contract': 'contract', 'operation': 'previewItem'},
   ];
-  await devkit(['feature', 'import', 'feature.yaml']);
+  file(candidate).writeAsStringSync(jsonEncode(v4));
+  await devkit(['feature', 'import', candidate]);
   file('contract.yaml').renameSync(file(archive).path);
 
   Map<String, String> projectHashes() => {
@@ -175,6 +185,7 @@ Future<String> _verifyPreview(
     required String kind,
     required String output,
     required String operation,
+    String? binding,
   }) {
     final data = (jsonDecode(text) as Map)['data'] as Map;
     final selection = data['feature'] as Map;
@@ -183,7 +194,9 @@ Future<String> _verifyPreview(
     if (data['dry_run'] != dryRun ||
         data['entrypoint'] != output ||
         (data['files'] as List).single != output ||
-        data['selection'] != 'caller_selected' ||
+        data['selection'] !=
+            (binding == null ? 'caller_selected' : 'recorded_api_binding') ||
+        data['api_binding'] != binding ||
         data['synthetic'] != true ||
         data['kind'] != kind ||
         jsonEncode(data['variants']) !=
@@ -222,11 +235,19 @@ Future<String> _verifyPreview(
     String operation,
     List<String> options,
   ) async {
-    final args = [...selectionArgs, '--operation', operation, ...options];
+    final explicit = [
+      ...selectionArgs,
+      '--contract',
+      'contract',
+      '--operation',
+      operation,
+      ...options,
+    ];
+    final recorded = [...selectionArgs, '--api-binding', kind, ...options];
     final outputFile = file(output);
     final parentBefore = FileSystemEntity.typeSync(outputFile.parent.path);
     final planned = report(
-      await devkit(['--dry-run', ...args]),
+      await devkit(['--dry-run', ...explicit]),
       dryRun: true,
       kind: kind,
       output: output,
@@ -237,11 +258,12 @@ Future<String> _verifyPreview(
     }
     verifyProject();
     final written = report(
-      await devkit(args),
+      await devkit(recorded),
       dryRun: false,
       kind: kind,
       output: output,
       operation: operation,
+      binding: kind,
     );
     final digest = _fileHash(outputFile);
     if ((planned['sha256'] as Map)[output] != digest ||

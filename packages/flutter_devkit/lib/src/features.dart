@@ -158,6 +158,9 @@ final class FeatureService {
     String scope,
     String name,
   ) {
+    if (containsRecognizedCredential('$scope/$name')) {
+      throw const FormatException('Select a safe feature identifier.');
+    }
     final path = _storedPath(scope, name, exactPath: true);
     final captured = _capture(path, 'active feature specification');
     if (captured.spec.path != path) {

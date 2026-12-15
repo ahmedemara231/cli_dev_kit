@@ -217,6 +217,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C10.12 | §23 | Persist versioned stored OpenAPI binding intent with explicit unknown states and retain it in feature planning and bounded portable exports. |
 | C10.13 | §86 | Explicitly migrate supported older feature records to create-only v4 candidates, preserving recorded navigation, permissions and profile provenance and initializing API bindings as unknown. |
 | C10.14 | §23 | Generate an explicitly selected stored response fixture through recorded feature API binding intent, reporting exact feature and contract fingerprints. |
+| C10.15 | §23 | Generate an isolated Flutter list or form preview through a selected recorded API binding with exact feature and schema evidence. |
 | C12.5 | §§20, 49, 62, 88 | `generation.dart`, `cli.dart` and `template_cli_test.dart` verify explicit literal extraction, protected and previewed writes, and golden generation through `make`. |
 | C12.6 | §§12, 20, 49, 62, 88 | `guidance.dart`, `generation.dart`, `cli.dart` and `template_cli_test.dart` verify exact skill example selection, guarded extraction, and reproducible generation. |
 | C04.4 | §§13, 55 | `guidance.dart`, `cli.dart` and `rule_explain_cli_test.dart` verify exact rule explanation, effective profile overrides, scoped evidence and severity-sensitive exit behavior. |

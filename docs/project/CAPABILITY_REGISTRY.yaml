@@ -854,6 +854,10 @@ capabilities:
     requirement: Generate an explicitly selected stored response fixture through recorded feature API binding intent, reporting exact feature and contract fingerprints.
     specification_section: 23
     status: verified
+  - id: C10.15
+    requirement: Generate an isolated Flutter list or form preview through a selected recorded API binding with exact feature and schema evidence.
+    specification_section: 23
+    status: verified
   acceptance_criteria:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
   implementation_paths:
@@ -894,7 +898,8 @@ capabilities:
     - T-003ag/Full CI
     - T-003ah/Typed stored API binding intent and v4 migration
     - T-003ai/Recorded API bindings for synthetic fixtures
-    source_revision: T-003ai
+    - T-003aj/Recorded API bindings for Flutter previews
+    source_revision: T-003aj
   limitations:
   - Schemas 1 through 4 have validated storage identities. Schema 3 adds declarative navigation and
     permission requirements. Schema 4 adds stored API binding intent and pending plan review. Migration
@@ -903,7 +908,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
-  next_action: Resolve an explicitly selected recorded API binding into isolated Flutter list and form previews with exact feature and schema evidence.
+  next_action: Record typed feature business rules with explicit unknowns and retain them through guarded feature edits, planning and portable export.
 - id: C11
   name: Code Generation
   specification_refs:
