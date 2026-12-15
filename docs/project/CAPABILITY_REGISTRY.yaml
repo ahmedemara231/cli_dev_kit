@@ -2175,6 +2175,10 @@ capabilities:
     requirement: Generate an explicitly selected stored success fixture as an empty object or list when the captured schema permits it.
     specification_section: 38
     status: verified
+  - id: C21.31
+    requirement: Generate nullable fixtures from explicitly selected stored response schemas with dialect-specific declarations, local references and enum constraints.
+    specification_section: 38
+    status: verified
   acceptance_criteria:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
   implementation_paths:
@@ -2217,7 +2221,8 @@ capabilities:
     - T-004br/Keyboard traversal in Flutter previews
     - T-004bs/Exact feature-associated synthetic fixtures
     - T-004bt/Explicit stored empty response fixtures
-    source_revision: T-004bt
+    - T-004bu/Dialect-aware nullable stored response fixtures
+    source_revision: T-004bu
   limitations:
   - Fixtures accept caller-selected standalone schemas and explicitly selected stored OpenAPI
     success and error responses. Page and offset scenarios cover object-list payloads with explicit counts.
@@ -2227,7 +2232,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
-  next_action: Generate stored nullable response fixtures respecting dialect-specific nullability and reusable schema declarations.
+  next_action: Generate declared boundary fixtures for explicitly selected stored OpenAPI success responses.
 - id: C22
   name: Localization
   specification_refs:

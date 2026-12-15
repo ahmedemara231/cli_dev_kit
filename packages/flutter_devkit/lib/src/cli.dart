@@ -214,7 +214,7 @@ Commands
   mock generate FILE [--seed N] [--scenario success|empty|nullables|error]
   mock generate FILE --scenario boundary --bound minimum|maximum [--property NAME]
   mock generate FILE --scenario missing_optional --omit-property NAME
-  mock generate CONTRACT --stored --scenario success|empty|error --operation ID --status CODE --media TYPE
+  mock generate CONTRACT --stored --scenario success|empty|nullables|error --operation ID --status CODE --media TYPE
                                            Add --feature SCOPE/NAME to associate a stored fixture with an active feature
   mock generate CONTRACT --stored --scenario pagination --operation ID --status CODE --media TYPE --rows N [--items-property NAME [--null-continuation]]
   preview SCOPE NAME --contract ID --operation ID --status CODE [--seed N]
@@ -4578,6 +4578,7 @@ final class DevKitCli {
       if (!const {
             'success',
             'empty',
+            'nullables',
             'error',
             'pagination',
           }.contains(scenario) ||
@@ -4585,7 +4586,7 @@ final class DevKitCli {
           status == null ||
           media == null) {
         throw const FormatException(
-          'Select success, empty, error or pagination with --operation, --status and --media for a stored fixture.',
+          'Select success, empty, nullables, error or pagination with --operation, --status and --media for a stored fixture.',
         );
       }
       final selected = ContractCatalog(project).responseFixtureSchema(

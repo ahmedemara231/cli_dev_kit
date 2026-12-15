@@ -118,7 +118,16 @@ final class ContractCatalog {
         .startsWith('3.1.');
     Map<String, dynamic>? resolveSchema(Map<String, dynamic> schema) {
       final resolved = resolver.componentObject(schema, 'schemas');
-      return !supportsTypeUnions && resolved?['type'] is List ? null : resolved;
+      if (resolved == null ||
+          (!supportsTypeUnions && resolved['type'] is List)) {
+        return null;
+      }
+      if (scenario == 'nullables' &&
+          supportsTypeUnions &&
+          resolved.containsKey('nullable')) {
+        return {...resolved}..remove('nullable');
+      }
+      return resolved;
     }
 
     final paths = contract.document['paths'] as Map<String, dynamic>;

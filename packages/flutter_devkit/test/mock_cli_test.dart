@@ -1531,6 +1531,102 @@ properties:
   );
 
   test(
+    'generates stored nullable fixtures using each OpenAPI dialect',
+    () async {
+      await run(['init'], 0, mock: false);
+      for (final (id, version) in [('modern', '3.1.0'), ('legacy', '3.0.3')]) {
+        final modern = id == 'modern';
+        final file = File(p.join(root.path, '$id.yaml'))
+          ..writeAsStringSync('''
+openapi: '$version'
+paths:
+  /items:
+    get:
+      operationId: listItems
+      responses:
+        '200': {\$ref: '#/components/responses/ItemList'}
+components:
+  responses:
+    ItemList:
+      content:
+        application/json:
+          schema:
+            type: array
+            items: {\$ref: '#/components/schemas/Item'}
+  schemas:
+    Item:
+      type: object
+      required: [details, count]
+      properties:
+        details: {\$ref: '#/components/schemas/Details'}
+        count: {type: integer, minimum: 7, maximum: 7}
+    Details:
+      type: object
+      required: [dialect, annotation, choice]
+      properties:
+        dialect: {\$ref: '#/components/schemas/Nullable'}
+        annotation: {\$ref: '#/components/schemas/Annotation'}
+        choice: {${modern ? 'type: [string, "null"]' : 'type: string, nullable: true'}, enum: [eligible]}
+    Nullable: {${modern ? 'type: ["null", number], enum: [null]' : 'type: number, nullable: true, enum: [1.5, null]'}}
+    Annotation: {type: integer, minimum: 4, maximum: 4, nullable: true}
+''');
+        final sourceBytes = file.readAsBytesSync();
+        await run(['api', 'import', '$id.yaml'], 0, mock: false);
+        final archive = file.renameSync(p.join(root.path, '$id.archive'));
+        final record = File(
+          p.join(root.path, '.devkit', 'contracts', '$id.json'),
+        );
+        final recordBytes = record.readAsBytesSync();
+        final command = [
+          'generate',
+          id,
+          '--stored',
+          '--scenario',
+          'nullables',
+          '--operation',
+          'listItems',
+          '--status',
+          '200',
+          '--media',
+          'application/json',
+          '--seed',
+          '27',
+        ];
+        final result = (await run(command, 0))['data'];
+        expect(result['fixture'], [
+          {
+            'count': 7,
+            'details': {
+              'dialect': null,
+              'annotation': modern ? 4 : null,
+              'choice': 'eligible',
+            },
+          },
+        ]);
+        expect(result['scenario'], 'nullables');
+        expect(result['synthetic'], isTrue);
+        expect(result['source'], {
+          'format': 'openapi',
+          'path': '.devkit/contracts/$id.json',
+          'sha256': sha256.convert(recordBytes).toString(),
+          'original_source': {
+            'format': 'openapi',
+            'version': version,
+            'path': '$id.yaml',
+            'sha256': sha256.convert(sourceBytes).toString(),
+          },
+          'operation': 'listItems',
+          'response_status': '200',
+          'media_type': 'application/json',
+        });
+        expect((await run(command, 0))['data'], result);
+        expect(record.readAsBytesSync(), recordBytes);
+        expect(archive.readAsBytesSync(), sourceBytes);
+      }
+    },
+  );
+
+  test(
     'emits null only for required fields with a nullable declaration',
     () async {
       final file = File(p.join(root.path, 'schema.yaml'))

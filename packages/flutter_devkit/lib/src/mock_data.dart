@@ -116,9 +116,15 @@ final class MockDataGenerator {
     String? nullContinuationProperty,
     Map<String, dynamic>? Function(Map<String, dynamic>)? resolveSchema,
   }) {
-    if (!const {'success', 'empty', 'error', 'pagination'}.contains(scenario)) {
+    if (!const {
+      'success',
+      'empty',
+      'nullables',
+      'error',
+      'pagination',
+    }.contains(scenario)) {
       throw const FormatException(
-        'Expected a success, empty, error or pagination response scenario.',
+        'Expected a success, empty, nullables, error or pagination response scenario.',
       );
     }
     if (scenario == 'error' && schema['type'] != 'object') {
@@ -143,7 +149,7 @@ final class MockDataGenerator {
         'A null continuation requires cursor pagination.',
       );
     }
-    return _generateFixture(
+    final fixture = _generateFixture(
       schema,
       scenario,
       seed,
@@ -154,6 +160,9 @@ final class MockDataGenerator {
           : (property: itemsProperty, rows: rows!),
       nullContinuationProperty: nullContinuationProperty,
     );
+    return scenario == 'nullables'
+        ? _applyNullableDeclarations(fixture, schema, resolveSchema)!
+        : fixture;
   }
 
   static Object _generateBoundaryFixture(
@@ -266,7 +275,12 @@ final class MockDataGenerator {
   }
 }
 
-Object? _applyNullableDeclarations(Object? value, Map schema) {
+Object? _applyNullableDeclarations(
+  Object? value,
+  Map<String, dynamic> declaration, [
+  _SchemaResolver? resolveSchema,
+]) {
+  final schema = _resolveFixtureSchema(declaration, resolveSchema);
   if ((schema['nullable'] == true ||
           _nullableFixtureScalar(schema['type']) != null) &&
       (!schema.containsKey('enum') ||
@@ -279,13 +293,17 @@ Object? _applyNullableDeclarations(Object? value, Map schema) {
       for (final entry in value.entries)
         entry.key: _applyNullableDeclarations(
           entry.value,
-          properties![entry.key] as Map,
+          properties![entry.key] as Map<String, dynamic>,
+          resolveSchema,
         ),
     };
   }
   if (value is List) {
-    final items = schema['items'] as Map;
-    return [for (final item in value) _applyNullableDeclarations(item, items)];
+    final items = schema['items'] as Map<String, dynamic>;
+    return [
+      for (final item in value)
+        _applyNullableDeclarations(item, items, resolveSchema),
+    ];
   }
   return value;
 }
