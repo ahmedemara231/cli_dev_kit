@@ -850,6 +850,10 @@ capabilities:
     requirement: Explicitly migrate supported older feature records to create-only v4 candidates, preserving recorded navigation, permissions and profile provenance and initializing API bindings as unknown.
     specification_section: 86
     status: verified
+  - id: C10.14
+    requirement: Generate an explicitly selected stored response fixture through recorded feature API binding intent, reporting exact feature and contract fingerprints.
+    specification_section: 23
+    status: verified
   acceptance_criteria:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
   implementation_paths:
@@ -889,7 +893,8 @@ capabilities:
     - T-003ag/Reviewed active feature edit and recovery
     - T-003ag/Full CI
     - T-003ah/Typed stored API binding intent and v4 migration
-    source_revision: T-003ah
+    - T-003ai/Recorded API bindings for synthetic fixtures
+    source_revision: T-003ai
   limitations:
   - Schemas 1 through 4 have validated storage identities. Schema 3 adds declarative navigation and
     permission requirements. Schema 4 adds stored API binding intent and pending plan review. Migration
@@ -898,7 +903,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
-  next_action: Resolve an explicitly selected recorded API binding to a stored response fixture with exact active feature and contract evidence.
+  next_action: Resolve an explicitly selected recorded API binding into isolated Flutter list and form previews with exact feature and schema evidence.
 - id: C11
   name: Code Generation
   specification_refs:

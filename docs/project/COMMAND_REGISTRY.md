@@ -125,6 +125,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C10.11 | `feature edit SCOPE NAME FILE --expect-baseline SHA --expect-candidate SHA` | Applies both previewed digests, preserves the original in private recovery storage, and reports the backup path. Use that file as the candidate in a new preview and reviewed apply to restore it. |
 | C10.12 | `feature spec validate FILE`, `feature plan SCOPE NAME`, `feature export SCOPE NAME` | Persist versioned stored OpenAPI binding intent with explicit unknown states and retain it in feature planning and bounded portable exports. |
 | C10.13 | `feature spec migrate FILE OUTPUT --to 4` | Explicitly migrate supported older feature records to create-only v4 candidates, preserving recorded navigation, permissions and profile provenance and initializing API bindings as unknown. |
+| C10.14 | `mock generate SCOPE/NAME --api-binding ID --status CODE --media TYPE` | Generate an explicitly selected stored response fixture through recorded feature API binding intent, reporting exact feature and contract fingerprints. |
 | C06, C14, E32 | `feature export SCOPE NAME --include-decisions` | `test/handoff_test.dart`, `test/cli_workflow_test.dart`, `test/mcp_cli_test.dart` |
 | C32, C36 | `make TYPE NAME --journal`, `transaction list`, `transaction inspect ID` | `test/create_journal_test.dart`, `test/journal_cli_test.dart` |
 | C01, E03 | Terminal `init`, `init --non-interactive`, `doctor` infrastructure candidates | `test/project_discovery_test.dart`, `test/init_cli_test.dart` |

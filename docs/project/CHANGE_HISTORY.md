@@ -132,6 +132,7 @@
 - T-003af previews edits to an exact stored feature with raw digests, metadata-only field changes and effective path protections.
 - T-003ag applies exact reviewed feature edits using the native writer and retains the previous bytes for reviewed restoration.
 - T-003ah verifies typed stored api binding intent and v4 migration.
+- T-003ai verifies recorded api bindings for synthetic fixtures.
 - T-003s adds guarded developer-guided extraction of single-file Dart templates.
 - T-003t adds deterministic template creation from an exact selected local skill example.
 - T-003u adds read-only scoped explanation and evidence for one exact effective rule.

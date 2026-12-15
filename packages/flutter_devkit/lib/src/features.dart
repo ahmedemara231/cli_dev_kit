@@ -129,6 +129,35 @@ final class FeatureService {
 
   /// Reports the identity and fingerprint of an exact active feature capture.
   Map<String, Object?> captureIdentity(String scope, String name) {
+    final captured = _captureActive(scope, name);
+    return _identity(scope, name, captured.spec.path, captured.sha256);
+  }
+
+  /// Selects a complete API binding from the same bytes used for provenance.
+  ({Map<String, Object?> feature, String contract, String operation})
+  captureApiBinding(String scope, String name, String binding) {
+    final id = _identifier(binding, 'API binding id');
+    final captured = _captureActive(scope, name);
+    final apis = captured.spec.data['apis'] as List<Map<String, String?>>?;
+    final selected = apis?.where((entry) => entry['id'] == id).firstOrNull;
+    final contract = selected?['contract'];
+    final operation = selected?['operation'];
+    if (contract == null || operation == null) {
+      throw const FormatException(
+        'Select a recorded API binding with both contract and operation.',
+      );
+    }
+    return (
+      feature: _identity(scope, name, captured.spec.path, captured.sha256),
+      contract: contract,
+      operation: operation,
+    );
+  }
+
+  ({_FeatureSpec spec, List<int> bytes, String sha256}) _captureActive(
+    String scope,
+    String name,
+  ) {
     final path = _storedPath(scope, name, exactPath: true);
     final captured = _capture(path, 'active feature specification');
     if (captured.spec.path != path) {
@@ -136,13 +165,15 @@ final class FeatureService {
         'Stored feature scope and name must match its path.',
       );
     }
-    return {
-      'scope': scope,
-      'name': name,
-      'path': path,
-      'sha256': captured.sha256,
-    };
+    return captured;
   }
+
+  static Map<String, Object?> _identity(
+    String scope,
+    String name,
+    String path,
+    String sha256,
+  ) => {'scope': scope, 'name': name, 'path': path, 'sha256': sha256};
 
   /// Reviews exact, local bytes for replacing an existing feature record.
   Map<String, Object?> previewEdit(

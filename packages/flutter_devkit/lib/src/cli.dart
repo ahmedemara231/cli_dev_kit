@@ -217,6 +217,7 @@ Commands
   mock generate CONTRACT --stored --scenario success|empty|nullables|error --operation ID --status CODE --media TYPE
   mock generate CONTRACT --stored --scenario boundary --operation ID --status CODE --media TYPE --bound minimum|maximum [--property NAME]
   mock generate CONTRACT --stored --scenario missing_optional --operation ID --status CODE --media TYPE --omit-property NAME
+  mock generate SCOPE/NAME --api-binding ID --status CODE --media TYPE
                                            Add --feature SCOPE/NAME to associate a stored fixture with an active feature
   mock generate CONTRACT --stored --scenario pagination --operation ID --status CODE --media TYPE --rows N [--items-property NAME [--null-continuation]]
   preview SCOPE NAME --contract ID --operation ID --status CODE [--seed N]
@@ -4495,6 +4496,7 @@ final class DevKitCli {
               ..addFlag('stored', negatable: false)
               ..addOption('operation')
               ..addOption('feature')
+              ..addOption('api-binding')
               ..addOption('status')
               ..addOption('media')
               ..addOption('rows')
@@ -4523,15 +4525,29 @@ final class DevKitCli {
       throw const FormatException('--seed must be a decimal integer.');
     }
     final scenario = local.option('scenario')!;
-    final path = local.rest.single;
-    final operation = local.option('operation');
+    var path = local.rest.single;
+    var operation = local.option('operation');
     final status = local.option('status');
     final media = local.option('media');
     final featureId = local.option('feature');
+    final apiBinding = local.option('api-binding');
+    final stored = local.flag('stored') || apiBinding != null;
     Map<String, Object?>? feature;
-    if (featureId != null) {
+    if (apiBinding != null) {
+      final parts = path.split('/');
+      if (parts.length != 2 || featureId != null || operation != null) {
+        throw const FormatException(
+          '--api-binding requires SCOPE/NAME as the only feature and operation selection.',
+        );
+      }
+      final selected = FeatureService(project)
+          .captureApiBinding(parts[0], parts[1], apiBinding);
+      feature = selected.feature;
+      path = selected.contract;
+      operation = selected.operation;
+    } else if (featureId != null) {
       final parts = featureId.split('/');
-      if (!local.flag('stored') || parts.length != 2) {
+      if (!stored || parts.length != 2) {
         throw const FormatException(
           '--feature requires --stored and SCOPE/NAME.',
         );
@@ -4564,9 +4580,9 @@ final class DevKitCli {
     final int? rows;
     if (scenario == 'pagination') {
       rows = rowCount == null ? null : int.tryParse(rowCount, radix: 10);
-      if (!local.flag('stored') || rows == null || rows < 0) {
+      if (!stored || rows == null || rows < 0) {
         throw const FormatException(
-          'Pagination requires --stored and a nonnegative integer --rows.',
+          'Pagination requires a stored response and a nonnegative integer --rows.',
         );
       }
     } else {
@@ -4580,7 +4596,7 @@ final class DevKitCli {
     final Object fixture;
     final Map<String, Object?> source;
     final Map<String, Object?>? pagination;
-    if (local.flag('stored')) {
+    if (stored) {
       if (!const {
             'success',
             'empty',
@@ -4654,7 +4670,10 @@ final class DevKitCli {
       },
       if (feature != null) ...{
         'feature': feature,
-        'selection': 'caller_selected',
+        'selection': apiBinding == null
+            ? 'caller_selected'
+            : 'recorded_api_binding',
+        if (apiBinding != null) 'api_binding': apiBinding,
       },
       if (omittedProperty != null) 'omitted_property': omittedProperty,
       if (pagination != null) 'pagination': {...pagination, 'rows': rows},

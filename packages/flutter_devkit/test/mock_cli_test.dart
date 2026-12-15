@@ -769,6 +769,137 @@ properties:
     },
   );
 
+  test(
+    'generates a fixture from the exact recorded feature API binding',
+    () async {
+      final contract = File(p.join(root.path, 'inventory_api.yaml'))
+        ..writeAsStringSync('''
+openapi: 3.1.0
+paths:
+  /items:
+    get:
+      operationId: listInventory
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [label]
+                properties:
+                  label: {type: string, minLength: 14, maxLength: 14}
+''');
+      final draft = File(p.join(root.path, 'feature.yaml'))
+        ..writeAsStringSync('''
+schema_version: 4
+scope: catalog
+name: inventory
+type: read
+profile: null
+profile_version: null
+requirements: [Show inventory.]
+acceptance: [Show seeded inventory.]
+navigation: null
+permissions: null
+apis:
+  - {id: list_items, contract: inventory_api, operation: listInventory}
+  - {id: incomplete, contract: inventory_api, operation: null}
+  - {id: missing_contract, contract: null, operation: listInventory}
+  - {id: invalid_operation, contract: inventory_api, operation: anotherOperation}
+''');
+      final originalBytes = contract.readAsBytesSync();
+      await run(['init'], 0, mock: false);
+      await run(['api', 'import', 'inventory_api.yaml'], 0, mock: false);
+      await run(['feature', 'import', 'feature.yaml'], 0, mock: false);
+      contract.renameSync(p.join(root.path, 'inventory_api.archive'));
+      draft.renameSync(p.join(root.path, 'feature.archive'));
+      const featurePath = '.devkit/features/catalog/inventory.yaml';
+      final active = File(p.joinAll([root.path, ...featurePath.split('/')]))
+        ..writeAsStringSync('\n', mode: FileMode.append);
+      final stored = File(
+        p.join(root.path, '.devkit', 'contracts', 'inventory_api.json'),
+      );
+      Map<String, String> snapshot() => {
+        for (final file in root.listSync(recursive: true).whereType<File>())
+          file.path: base64Encode(file.readAsBytesSync()),
+      };
+      final before = snapshot();
+      const response = [
+        '--status',
+        '200',
+        '--media',
+        'application/json',
+        '--seed',
+        '27',
+      ];
+      final direct =
+          (await run([
+                'generate',
+                'inventory_api',
+                '--stored',
+                '--operation',
+                'listInventory',
+                ...response,
+              ], 0))['data']
+              as Map;
+      const chosen = [
+        'generate',
+        'catalog/inventory',
+        '--api-binding',
+        'list_items',
+        ...response,
+      ];
+      final linked = (await run(chosen, 0))['data'];
+      expect(linked, {
+        ...direct,
+        'feature': {
+          'scope': 'catalog',
+          'name': 'inventory',
+          'path': featurePath,
+          'sha256': sha256.convert(active.readAsBytesSync()).toString(),
+        },
+        'selection': 'recorded_api_binding',
+        'api_binding': 'list_items',
+      });
+      expect(linked['fixture']['label'], matches(r'^synthetic_[0-9a-f]{4}$'));
+      expect(linked['source']['path'], '.devkit/contracts/inventory_api.json');
+      expect(
+        linked['source']['sha256'],
+        sha256.convert(stored.readAsBytesSync()).toString(),
+      );
+      expect(
+        linked['source']['original_source']['sha256'],
+        sha256.convert(originalBytes).toString(),
+      );
+      expect((await run(chosen, 0))['data'], linked);
+
+      for (final id in [
+        'missing',
+        'incomplete',
+        'missing_contract',
+        'invalid_operation',
+      ]) {
+        await run([
+          'generate',
+          'catalog/inventory',
+          '--api-binding',
+          id,
+          ...response,
+        ], 2);
+      }
+      await run([...chosen, '--feature', 'catalog/inventory'], 2);
+      await run([...chosen, '--operation', 'listInventory'], 2);
+      await run([
+        'generate',
+        'catalog/not_found',
+        '--api-binding',
+        'list_items',
+        ...response,
+      ], 2);
+      expect(snapshot(), before);
+    },
+  );
+
   test('generates success, empty and boundary fixtures from stored response schemas', () async {
     final input = File(p.join(root.path, 'listing.yaml'))
       ..writeAsStringSync(r'''
