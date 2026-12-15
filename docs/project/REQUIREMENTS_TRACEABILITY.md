@@ -220,6 +220,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C10.15 | §23 | Generate an isolated Flutter list or form preview through a selected recorded API binding with exact feature and schema evidence. |
 | C10.16 | §23 | Retain typed business rules with explicit unknowns through feature validation, guarded edits, planning and portable export. |
 | C10.17 | §86 | Explicitly migrate older feature drafts to create-only v5 candidates with prior API bindings and typed sections preserved and business rules initialized as unknown. |
+| C10.18 | §23 | Build bounded read-only context from one exact active feature specification and its effective scoped decisions, retaining redacted typed evidence and both source and export fingerprints. |
 | C12.5 | §§20, 49, 62, 88 | `generation.dart`, `cli.dart` and `template_cli_test.dart` verify explicit literal extraction, protected and previewed writes, and golden generation through `make`. |
 | C12.6 | §§12, 20, 49, 62, 88 | `guidance.dart`, `generation.dart`, `cli.dart` and `template_cli_test.dart` verify exact skill example selection, guarded extraction, and reproducible generation. |
 | C04.4 | §§13, 55 | `guidance.dart`, `cli.dart` and `rule_explain_cli_test.dart` verify exact rule explanation, effective profile overrides, scoped evidence and severity-sensitive exit behavior. |

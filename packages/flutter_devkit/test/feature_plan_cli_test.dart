@@ -45,6 +45,140 @@ void main() {
   };
 
   test(
+    'exports exact active feature context with scoped portable evidence',
+    () async {
+      const path = '.devkit/features/catalog/inventory.yaml';
+      const spec = '''
+schema_version: 5
+scope: catalog
+name: inventory
+type: read
+profile: null
+profile_version: null
+requirements: [Show inventory in München.]
+acceptance: [Show seeded inventory.]
+navigation: null
+permissions: []
+apis:
+  - {id: list_items, contract: inventory_api, operation: listItems}
+  - {id: update_item, contract: inventory_api, operation: null}
+business_rules:
+  - id: approved_values
+    requirement: 'Review [prototype](https://www.figma.com/design/fixture) and [owner](https://fixture_handle@mirror.example.invalid/permission).'
+  - {id: minimum_order, requirement: null}
+''';
+      write('devkit.yaml', 'schema_version: 1\nprofile: minimal\n');
+      write(path, spec);
+      void decision(
+        String id,
+        String feature,
+        String status, {
+        List<String> supersedes = const [],
+      }) {
+        write(
+          '.devkit/decisions/$id.yaml',
+          jsonEncode({
+            'schema_version': 1,
+            'id': id,
+            'date': '2026-11-30',
+            'title': 'Inventory decision $id',
+            'context': 'An explicit local review is available.',
+            'decision': 'Retain an application-owned data callback.',
+            'rationale': 'Use the documented application boundary.',
+            'status': status,
+            'links': {
+              'features': [feature],
+            },
+            'alternatives': const <String>[],
+            'supersedes': supersedes,
+          }),
+        );
+      }
+
+      decision('ADR-001', 'catalog/inventory', 'accepted');
+      decision(
+        'ADR-002',
+        'catalog/inventory',
+        'accepted',
+        supersedes: ['ADR-001'],
+      );
+      decision('ADR-003', 'catalog/inventory', 'proposed');
+      decision('ADR-004', 'catalog/inventory_history', 'accepted');
+      final before = files();
+      const command = ['feature', 'context', 'catalog', 'inventory'];
+      final report = await cli(command, 0);
+      expect(report['kind'], 'feature_context');
+      final feature = report['feature'] as Map;
+      expect(feature['schema_version'], 5);
+      expect(feature['apis'], [
+        {
+          'id': 'list_items',
+          'contract': 'inventory_api',
+          'operation': 'listItems',
+        },
+        {'id': 'update_item', 'contract': 'inventory_api', 'operation': null},
+      ]);
+      expect(feature['business_rules'], [
+        {
+          'id': 'approved_values',
+          'requirement': 'Review [prototype]([Figma link omitted]) and [owner]([Credential-bearing link omitted]).',
+        },
+        {'id': 'minimum_order', 'requirement': null},
+      ]);
+      expect(jsonEncode(report), isNot(matches('figma.com|fixture_handle')));
+      expect(
+        (report['architecture_decisions'] as List).single['id'],
+        'ADR-002',
+      );
+
+      Map resource(Map data) => (data['context_manifest']['resources'] as List)
+          .cast<Map>()
+          .singleWhere((entry) => entry['kind'] == 'feature_specification');
+      final featureResource = resource(report);
+      expect(featureResource['path'], path);
+      expect(featureResource['included_fields'], feature.keys.toList());
+      expect(featureResource['source_fingerprint'], {
+        'algorithm': 'sha256',
+        'scope': 'exact active feature file bytes',
+        'value': sha256.convert(utf8.encode(spec)).toString(),
+      });
+      expect(
+        featureResource['fingerprint']['value'],
+        sha256.convert(utf8.encode(jsonEncode(feature))).toString(),
+      );
+      expect(
+        featureResource['fingerprint']['value'],
+        isNot(featureResource['source_fingerprint']['value']),
+      );
+      expect(report['context_manifest']['redacted_figma_links'], 1);
+      expect(report['context_manifest']['redacted_credential_links'], 1);
+      final size = utf8.encode(jsonEncode(report)).length;
+      expect(report['context_manifest']['budget']['payload_bytes'], size);
+      final adjusted = await cli([...command, '--max-bytes', '$size'], 0);
+      final exactSize =
+          adjusted['context_manifest']['budget']['payload_bytes'] as int;
+      final exact = await cli([...command, '--max-bytes', '$exactSize'], 0);
+      expect(exact['context_manifest']['budget']['payload_bytes'], exactSize);
+      expect(utf8.encode(jsonEncode(exact)).length, exactSize);
+      for (final budget in ['0', 'invalid', '1', '${exactSize - 1}']) {
+        await cli([...command, '--max-bytes', budget], 2);
+      }
+      expect(files(), before);
+
+      final reformatted = '$spec\n';
+      write(path, reformatted);
+      final afterReformat = files();
+      final updated = await cli(command, 0);
+      final expected = jsonDecode(jsonEncode(report)) as Map;
+      resource(expected)['source_fingerprint']['value'] = sha256
+          .convert(utf8.encode(reformatted))
+          .toString();
+      expect(updated, expected);
+      expect(files(), afterReformat);
+    },
+  );
+
+  test(
     'plans a feature with scoped decisions and pending review steps',
     () async {
       void decision(

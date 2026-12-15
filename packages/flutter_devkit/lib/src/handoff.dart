@@ -53,20 +53,42 @@ final class HandoffService {
     effectiveProfile: effectiveProfile,
   );
 
+  /// Builds local requirements context with exact active source provenance.
+  Map<String, Object?> context(
+    String scope,
+    String name, {
+    int maxBytes = 32768,
+  }) => _build(
+    scope,
+    name,
+    maxBytes: maxBytes,
+    includeDecisions: true,
+    planning: false,
+    exactContext: true,
+  );
+
   Map<String, Object?> _build(
     String scope,
     String name, {
     required int maxBytes,
     required bool includeDecisions,
     required bool planning,
+    bool exactContext = false,
     ({String id, String? version})? effectiveProfile,
   }) {
-    final label = planning ? 'Feature plan' : 'Handoff';
+    final (label, kind) = switch ((planning, exactContext)) {
+      (_, true) => ('Feature context', 'feature_context'),
+      (true, _) => ('Feature plan', 'feature_plan'),
+      _ => ('Handoff', 'feature_handoff'),
+    };
     if (maxBytes <= 0) {
       throw FormatException('$label maxBytes must be greater than zero.');
     }
 
-    final recorded = _features.inspect(scope, name);
+    final capture = exactContext
+        ? _features.captureSpecification(scope, name)
+        : null;
+    final recorded = capture?.spec ?? _features.inspect(scope, name);
     final profileComparison = planning && recorded.containsKey('profile')
         ? _compareProfile(recorded, effectiveProfile)
         : null;
@@ -198,7 +220,7 @@ final class HandoffService {
     };
     final document = <String, Object?>{
       'schema_version': 1,
-      'kind': planning ? 'feature_plan' : 'feature_handoff',
+      'kind': kind,
       'feature': feature,
       if (includeDecisions) 'architecture_decisions': decisions,
       if (planning)
@@ -285,6 +307,12 @@ final class HandoffService {
             'path': recorded['path'],
             'kind': 'feature_specification',
             'included_fields': feature.keys.toList(),
+            if (capture != null)
+              'source_fingerprint': {
+                'algorithm': 'sha256',
+                'scope': 'exact active feature file bytes',
+                'value': capture.sha256,
+              },
             'fingerprint': {
               'algorithm': 'sha256',
               'scope': 'exported feature object encoded as compact UTF-8 JSON',

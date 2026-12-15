@@ -135,6 +135,18 @@ final class FeatureService {
     return _identity(scope, name, captured.spec.path, captured.sha256);
   }
 
+  /// Reads the specification and its fingerprint from one exact active capture.
+  ({Map<String, dynamic> spec, String sha256}) captureSpecification(
+    String scope,
+    String name,
+  ) {
+    final captured = _captureActive(scope, name);
+    return (
+      spec: {...captured.spec.data, ...captured.spec.summary},
+      sha256: captured.sha256,
+    );
+  }
+
   /// Selects a complete API binding from the same bytes used for provenance.
   ({Map<String, Object?> feature, String contract, String operation})
   captureApiBinding(String scope, String name, String binding) {

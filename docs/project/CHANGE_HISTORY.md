@@ -135,6 +135,7 @@
 - T-003ai verifies recorded api bindings for synthetic fixtures.
 - T-003aj verifies recorded api bindings for flutter previews.
 - T-003ak verifies typed business rules and v5 migration.
+- T-003al verifies bounded exact active feature context.
 - T-003s adds guarded developer-guided extraction of single-file Dart templates.
 - T-003t adds deterministic template creation from an exact selected local skill example.
 - T-003u adds read-only scoped explanation and evidence for one exact effective rule.
