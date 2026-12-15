@@ -86,7 +86,7 @@ final class HandoffService {
     ];
 
     final typedRequirements = {
-      for (final section in ['navigation', 'permissions'])
+      for (final section in ['navigation', 'permissions', 'apis'])
         if (recorded.containsKey(section))
           section: recorded[section] as List<Map<String, String?>>?,
     };
@@ -230,6 +230,7 @@ final class HandoffService {
             for (final (section, action) in const [
               ('navigation', 'review_navigation_requirements'),
               ('permissions', 'review_permission_requirements'),
+              ('apis', 'review_api_requirements'),
             ])
               if (requirementEvidence[section] case final evidence?
                   when evidence['status'] != 'none')

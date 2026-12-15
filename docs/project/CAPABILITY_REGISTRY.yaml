@@ -788,11 +788,11 @@ capabilities:
   - id: C10.1
     requirement: Apply section 23 (Feature specifications) to Feature Specifications.
     specification_section: 23
-    status: not_started
+    status: partially_implemented
   - id: C10.2
     requirement: Apply section 86 (Configuration and versioning) to Feature Specifications.
     specification_section: 86
-    status: not_started
+    status: partially_implemented
   - id: C10.3
     requirement: Validate an explicit feature draft or exact stored record against the import schema with bounded
       reads, exact identity checking and metadata-only evidence.
@@ -842,6 +842,14 @@ capabilities:
       private original. Verify refusal of stale input and competing writers and pass native host CI.
     specification_section: 23
     status: verified
+  - id: C10.12
+    requirement: Persist versioned stored OpenAPI binding intent with explicit unknown states and retain it in feature planning and bounded portable exports.
+    specification_section: 23
+    status: verified
+  - id: C10.13
+    requirement: Explicitly migrate supported older feature records to create-only v4 candidates, preserving recorded navigation, permissions and profile provenance and initializing API bindings as unknown.
+    specification_section: 86
+    status: verified
   acceptance_criteria:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
   implementation_paths:
@@ -858,6 +866,7 @@ capabilities:
   - feature spec validate FILE | SCOPE NAME
   - feature spec migrate FILE OUTPUT
   - feature spec migrate FILE OUTPUT --to 3
+  - feature spec migrate FILE OUTPUT --to 4
   - feature edit SCOPE NAME FILE --dry-run
   - feature edit SCOPE NAME FILE --expect-baseline SHA --expect-candidate SHA
   tests:
@@ -879,16 +888,17 @@ capabilities:
     - T-003af/Exact active feature edit preview
     - T-003ag/Reviewed active feature edit and recovery
     - T-003ag/Full CI
-    source_revision: T-003ag
+    - T-003ah/Typed stored API binding intent and v4 migration
+    source_revision: T-003ah
   limitations:
-  - Schemas 1 through 3 have validated storage identities. Schema 3 adds declarative navigation and
-    permission requirements with pending plan review. Migration creates a separate candidate. Active
-    record replacement has passed the Linux, macOS and Windows matrix. Remaining feature fields and
-    consuming CLI workflows are open.
+  - Schemas 1 through 4 have validated storage identities. Schema 3 adds declarative navigation and
+    permission requirements. Schema 4 adds stored API binding intent and pending plan review. Migration
+    creates a separate candidate. Active record replacement has passed the Linux, macOS and Windows
+    matrix. Remaining feature fields and consuming CLI workflows are open.
   blockers: []
   remaining_tasks:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
-  next_action: Add remaining typed feature fields and verify spec-driven feature workflows.
+  next_action: Resolve an explicitly selected recorded API binding to a stored response fixture with exact active feature and contract evidence.
 - id: C11
   name: Code Generation
   specification_refs:

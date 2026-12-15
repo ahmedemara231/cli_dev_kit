@@ -91,7 +91,7 @@ void main() {
     write('malformed.yaml', 'requirements: [unclosed_content_marker\n');
     write(
       'unsupported.yaml',
-      _spec.replaceFirst('schema_version: 1', 'schema_version: 4'),
+      _spec.replaceFirst('schema_version: 1', 'schema_version: 5'),
     );
     write(
       'empty_acceptance.yaml',
@@ -364,6 +364,173 @@ void main() {
       expect(before['$name.yaml'], original);
       expect(snapshot(), before);
     }
+  });
+
+  test(
+    'round-trips typed v4 API bindings and reports only validation metadata',
+    () async {
+      await cli(['init'], 0);
+      const recorded = {
+        'id': 'list_items',
+        'contract': 'inventory_api',
+        'operation': 'listInventoryMarker',
+      };
+      const partial = {
+        'id': 'update_item',
+        'contract': 'inventory_api',
+        'operation': null,
+      };
+      for (final (name, entries, unknown)
+          in <(String, List<Map<String, Object?>>?, int?)>[
+            ('unknown', null, null),
+            ('none', [], 0),
+            ('partial', [recorded, partial], 1),
+            ('recorded', [recorded], 0),
+          ]) {
+        final draft = '$name.yaml';
+        write(draft, _v4Spec(name, 'apis: ${jsonEncode(entries)}\n'));
+        final before = snapshot();
+        final result = await run([draft], 0);
+        final evidence = {
+          'status': name,
+          'entries': entries?.length,
+          'unknown_entries': unknown,
+        };
+        expect(result['data']['schema_version'], 4);
+        expect(result['data']['apis'], evidence);
+        expect(jsonEncode(result), isNot(contains('listInventoryMarker')));
+        expect(snapshot(), before);
+        await cli(['feature', 'import', draft], 0);
+        final inspected =
+            (await cli(['feature', 'inspect', 'catalog', name], 0))['data']
+                as Map;
+        expect(inspected['apis'], entries);
+        expect(inspected['path'], '.devkit/features/catalog/$name.yaml');
+        expect((await run(['catalog', name], 0))['data']['apis'], evidence);
+      }
+    },
+  );
+
+  test(
+    'rejects invalid v4 API declarations and API fields on v3 records',
+    () async {
+      const binding = {
+        'id': 'list_items',
+        'contract': 'inventory_api',
+        'operation': 'listInventoryMarker',
+      };
+      final invalidRows = [
+        binding,
+        [
+          {'id': 'list_items', 'contract': 'inventory_api'},
+        ],
+        [
+          {'id': 'list_items', 'operation': 'listItems'},
+        ],
+        [binding, binding],
+        [
+          {...binding, 'endpoint': 'withheld_extra'},
+        ],
+        [
+          {...binding, 'contract': '../outside'},
+        ],
+        [
+          {
+            ...binding,
+            'operation': 'https://example.invalid/withheld_operation',
+          },
+        ],
+        [
+          {...binding, 'operation': ' leadingSpace'},
+        ],
+        [
+          {...binding, 'operation': 'ghp_${'x' * 40}'},
+        ],
+      ];
+      write('missing.yaml', _v4Spec('inventory', ''));
+      write(
+        'legacy.yaml',
+        _v3Spec(
+          'inventory',
+          'navigation: null\npermissions: null\napis: null\n',
+        ),
+      );
+      for (final (index, entries) in invalidRows.indexed) {
+        write(
+          'invalid_$index.yaml',
+          _v4Spec('inventory', 'apis: ${jsonEncode(entries)}\n'),
+        );
+      }
+      final before = snapshot();
+      for (final draft in [
+        'missing.yaml',
+        'legacy.yaml',
+        for (final (index, _) in invalidRows.indexed) 'invalid_$index.yaml',
+      ]) {
+        final result = await run([draft], 2);
+        expect(
+          jsonEncode(result),
+          isNot(matches('listInventoryMarker|withheld_|ghp_')),
+        );
+      }
+      expect(snapshot(), before);
+    },
+  );
+
+  test('explicit v3 to v4 migration preserves old fields and initializes API unknowns', () async {
+    await cli(['init'], 0);
+    const source = '.devkit/features/catalog/inventory.yaml';
+    const target = 'candidates/inventory.yaml';
+    write(
+      source,
+      _v3Spec('inventory', '''
+navigation: [{id: open_items, kind: entry, destination: /items}]
+permissions: [{id: read_items, requirement: null}]
+''', provenance: 'profile: catalog_fixture\nprofile_version: 1.2.3'),
+    );
+    final before = snapshot();
+    final legacy =
+        (await cli(['feature', 'inspect', 'catalog', 'inventory'], 0))['data']
+            as Map;
+    expect(legacy.containsKey('apis'), isFalse);
+    expect(
+      ((await run(['catalog', 'inventory'], 0))['data'] as Map).containsKey(
+        'apis',
+      ),
+      isFalse,
+    );
+    const migrate = ['feature', 'spec', 'migrate', source, target, '--to', '4'];
+    final planned = await cli([...migrate, '--dry-run'], 0);
+    expect(snapshot(), before);
+    final written = await cli(migrate, 0);
+    final candidate = File(p.joinAll([root.path, ...target.split('/')]));
+    final bytes = candidate.readAsBytesSync();
+    expect(written['data']['sha256'], {
+      target: sha256.convert(bytes).toString(),
+    });
+    expect(written['data']['sha256'], planned['data']['sha256']);
+    expect(jsonDecode(utf8.decode(bytes)), {
+      ...(Map.of(legacy)
+        ..remove('path')
+        ..remove('status')),
+      'schema_version': 4,
+      'apis': null,
+    });
+    expect((await run([target], 0))['data']['apis'], {
+      'status': 'unknown',
+      'entries': null,
+      'unknown_entries': null,
+    });
+    expect(
+      (await cli(['feature', 'inspect', 'catalog', 'inventory'], 0))['data'],
+      legacy,
+    );
+    final after = snapshot();
+    for (final file in before.entries) {
+      expect(after[file.key], file.value);
+    }
+    await cli(migrate, 2);
+    expect(snapshot(), after);
   });
 
   test('rejects malformed v3 typed entries without disclosing field values', () async {
@@ -776,6 +943,11 @@ String _v3Spec(
   String provenance = 'profile: null\nprofile_version: null',
 }) =>
     '${_v2Spec(name, provenance).replaceFirst('schema_version: 2', 'schema_version: 3')}$sections';
+
+String _v4Spec(String name, String apis) => _v3Spec(
+  name,
+  'navigation: null\npermissions: null\n$apis',
+).replaceFirst('schema_version: 3', 'schema_version: 4');
 
 String _aliasedSpec(String scalar, int copies) =>
     '''

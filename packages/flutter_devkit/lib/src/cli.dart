@@ -2801,8 +2801,9 @@ final class DevKitCli {
         final targetVersion = switch (local.option('to')) {
           '2' => 2,
           '3' => 3,
+          '4' => 4,
           _ => throw const FormatException(
-            'Expected feature migration target 2 or 3.',
+            'Expected feature migration target 2, 3 or 4.',
           ),
         };
         return _apply(

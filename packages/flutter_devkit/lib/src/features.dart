@@ -5,8 +5,10 @@ import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
 import 'config_edit_writer.dart';
+import 'contract_catalog.dart';
 import 'profiles.dart';
 import 'project.dart';
+import 'security.dart';
 import 'semantic_version.dart';
 import 'snapshot_reader.dart';
 
@@ -58,8 +60,10 @@ final class FeatureService {
     String relativeOutput, {
     required int targetVersion,
   }) {
-    if (targetVersion != 2 && targetVersion != 3) {
-      throw const FormatException('Expected feature migration target 2 or 3.');
+    if (targetVersion < 2 || targetVersion > 4) {
+      throw const FormatException(
+        'Expected feature migration target 2, 3 or 4.',
+      );
     }
     final parts = validateRelativePath(relativeOutput);
     if (parts.length >= 2 &&
@@ -72,17 +76,21 @@ final class FeatureService {
     final source = _read(relativeSource);
     final sourceVersion = source.data['schema_version'] as int;
     if (sourceVersion >= targetVersion) {
-      throw FormatException(
-        targetVersion == 2
-            ? 'Migration requires a schema v1 source.'
-            : 'Migration requires a schema v1 or v2 source.',
-      );
+      throw FormatException(switch (targetVersion) {
+        2 => 'Migration requires a schema v1 source.',
+        3 => 'Migration requires a schema v1 or v2 source.',
+        _ => 'Migration requires a schema v1, v2 or v3 source.',
+      });
     }
     final candidate = _FeatureSpec.parse({
       ...source.data,
       'schema_version': targetVersion,
       if (sourceVersion == 1) ...{'profile': null, 'profile_version': null},
-      if (targetVersion == 3) ...{'navigation': null, 'permissions': null},
+      if (targetVersion >= 3 && sourceVersion < 3) ...{
+        'navigation': null,
+        'permissions': null,
+      },
+      if (targetVersion == 4) 'apis': null,
     });
     return {relativeOutput: _serialize(candidate)};
   }
@@ -537,15 +545,16 @@ final class _FeatureSpec {
       'design_refs',
     };
     final schema = input['schema_version'];
-    if (schema is! int || schema < 1 || schema > 3) {
+    if (schema is! int || schema < 1 || schema > 4) {
       throw const FormatException(
-        'Expected feature schema_version: 1, 2 or 3.',
+        'Expected feature schema_version: 1, 2, 3 or 4.',
       );
     }
     _checkFields(input, {
       ...fields,
       if (schema >= 2) ...{'profile', 'profile_version'},
-      if (schema == 3) ...{'navigation', 'permissions'},
+      if (schema >= 3) ...{'navigation', 'permissions'},
+      if (schema == 4) 'apis',
     }, 'feature specification');
     final name = FeatureService._identifier(input['name'], 'name');
     final scope = FeatureService._identifier(input['scope'], 'scope');
@@ -567,10 +576,11 @@ final class _FeatureSpec {
       'unknowns': _texts(input['unknowns'], 'unknowns'),
       'pending_enhancements': _enhancements(input['pending_enhancements']),
       'design_refs': _designRefs(input['design_refs']),
-      if (schema == 3) ...{
+      if (schema >= 3) ...{
         'navigation': _requirements(input, 'navigation', 'destination'),
         'permissions': _requirements(input, 'permissions', 'requirement'),
       },
+      if (schema == 4) 'apis': _apiBindings(input),
     });
   }
 
@@ -604,12 +614,61 @@ final class _FeatureSpec {
       'pending_enhancements',
     ])
       field: (data[field] as List).length,
-    if (data['schema_version'] == 3)
-      for (final field in ['navigation', 'permissions'])
+    for (final field in ['navigation', 'permissions', 'apis'])
+      if (data.containsKey(field))
         field: featureRequirementEvidence(
           data[field] as List<Map<String, String?>>?,
         ),
   };
+
+  static List<Map<String, String?>>? _apiBindings(Map<String, dynamic> input) {
+    if (!input.containsKey('apis')) {
+      throw const FormatException('Specify apis or use null for unknown.');
+    }
+    final value = input['apis'];
+    if (value == null) return null;
+    final ids = <String>{};
+    final bindings = <Map<String, String?>>[];
+    for (final entry in _objects(value, 'apis')) {
+      _checkFields(entry, const {'id', 'contract', 'operation'}, 'API binding');
+      final id = FeatureService._identifier(entry['id'], 'API binding id');
+      if (!ids.add(id)) {
+        throw const FormatException('API binding ids must be unique.');
+      }
+      if (!entry.containsKey('contract') || !entry.containsKey('operation')) {
+        throw const FormatException(
+          'Specify API binding contract and operation or use null for unknown.',
+        );
+      }
+      final contract = entry['contract'];
+      if (contract != null) {
+        if (contract is! String ||
+            contract.length > 128 ||
+            containsRecognizedCredential(contract)) {
+          throw const FormatException(
+            'Expected a safe API binding contract ID.',
+          );
+        }
+        ContractCatalog.pathFor(contract);
+      }
+      final operation = entry['operation'];
+      if (operation != null &&
+          (operation is! String ||
+              !ContractCatalog.isFixtureOperationId(operation) ||
+              operation.trim() != operation ||
+              operation.contains('://'))) {
+        throw const FormatException(
+          'Expected a safe API binding operation ID.',
+        );
+      }
+      bindings.add({
+        'id': id,
+        'contract': contract as String?,
+        'operation': operation as String?,
+      });
+    }
+    return bindings;
+  }
 
   static Map<String, String?> _profileProvenance(Map<String, dynamic> input) {
     if (!input.containsKey('profile') ||

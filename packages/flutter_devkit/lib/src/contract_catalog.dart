@@ -39,6 +39,12 @@ final class ContractCatalog {
     return path;
   }
 
+  static bool isFixtureOperationId(String operation) =>
+      operation.isNotEmpty &&
+      operation.length <= 128 &&
+      !_openApiMetadataControl.hasMatch(operation) &&
+      !containsRecognizedCredential(operation);
+
   /// Lists sorted identifiers of regular JSON files in the catalog.
   ///
   /// Documents are parsed and checked on [load], [operations], or [diff].
@@ -100,7 +106,7 @@ final class ContractCatalog {
         normalized == null ||
         normalized.parameterized ||
         containsRecognizedCredential(normalized.type) ||
-        !_safeFixtureOperation(operation)) {
+        !isFixtureOperationId(operation)) {
       throw const FormatException(
         'Select a safe operation, status matching the scenario and media type.',
       );
@@ -265,7 +271,7 @@ final class ContractCatalog {
     required String operation,
     required bool useMaterialUi,
   }) {
-    if (!_safeFixtureOperation(operation)) {
+    if (!isFixtureOperationId(operation)) {
       throw const FormatException('Select a safe stored operation ID.');
     }
     final captured = capture(id);
@@ -858,12 +864,6 @@ final _unsafeParameterName = RegExp(
 );
 final _errorResponseStatus = RegExp(r'^[45][0-9]{2}(?![\s\S])');
 final _successResponseStatus = RegExp(r'^2[0-9]{2}(?![\s\S])');
-
-bool _safeFixtureOperation(String operation) =>
-    operation.isNotEmpty &&
-    operation.length <= 128 &&
-    !_openApiMetadataControl.hasMatch(operation) &&
-    !containsRecognizedCredential(operation);
 
 Map<String, Object?>? _compareParameterDeclarations(
   Map<String, Object?> before,
