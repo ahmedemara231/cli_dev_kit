@@ -132,6 +132,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C10.18 | `feature context SCOPE NAME [--max-bytes N]` | Build bounded read-only context from one exact active feature specification and its effective scoped decisions, retaining redacted typed evidence and both source and export fingerprints. |
 | C10.19 | `feature prompt SCOPE NAME [--max-bytes N]` | Render a deterministic portable implementation prompt from a bounded exact recorded feature and scoped decision context without invoking a provider. |
 | C10.20 | `feature resume SCOPE NAME [--expect-source SHA] [--max-bytes N]` | Refresh scoped feature context in a bounded read-only resume report and compare the exact current source with a caller-provided prior fingerprint. |
+| C10.21 | `make feature --spec FILE` | Generate a create-only feature scaffold from an exact project-local feature specification using the effective generator and reported source provenance. |
 | C06, C14, E32 | `feature export SCOPE NAME --include-decisions` | `test/handoff_test.dart`, `test/cli_workflow_test.dart`, `test/mcp_cli_test.dart` |
 | C32, C36 | `make TYPE NAME --journal`, `transaction list`, `transaction inspect ID` | `test/create_journal_test.dart`, `test/journal_cli_test.dart` |
 | C01, E03 | Terminal `init`, `init --non-interactive`, `doctor` infrastructure candidates | `test/project_discovery_test.dart`, `test/init_cli_test.dart` |

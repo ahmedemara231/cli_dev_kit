@@ -413,6 +413,19 @@ final class FeatureService {
   Map<String, Object?> validateDraft(String relativeSource) =>
       _read(relativeSource).validation('draft');
 
+  /// Validates and fingerprints the exact bytes selected for feature generation.
+  Map<String, Object?> captureDraft(String relativeSource) {
+    if (containsRecognizedCredential(relativeSource)) {
+      throw const FormatException('Select a safe feature specification path.');
+    }
+    final captured = _capture(relativeSource, 'feature specification draft');
+    return {
+      ...captured.spec.validation('draft'),
+      'path': relativeSource,
+      'sha256': captured.sha256,
+    };
+  }
+
   /// Checks a stored record, including its identity and catalog path.
   Map<String, Object?> validateStored(String scope, String name) =>
       _readStored(scope, name, exactPath: true).validation('stored');

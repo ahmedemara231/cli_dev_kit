@@ -96,6 +96,7 @@ Commands
                                             Apply an explicitly reviewed profile update
   make list | TYPE NAME [--var KEY=VALUE]   List or run local generators
                         [--journal]        Record evidence for a generated create
+  make feature --spec FILE                 Generate a scaffold from an exact feature draft
   generator list                            List available generator types
   template list                             List effective custom generator templates
   template inspect GENERATOR                Show metadata for an exact custom template
@@ -2361,13 +2362,21 @@ final class DevKitCli {
     }
     final parser = ArgParser()
       ..addMultiOption('var', splitCommas: false)
+      ..addOption('spec')
       ..addFlag('journal', negatable: false);
     final local = parser.parse(arguments);
+    final source = local.option('spec');
     _requireCount(
       local.rest,
-      2,
-      'make TYPE NAME [--var KEY=VALUE] [--journal]',
+      source == null ? 2 : 1,
+      source == null
+          ? 'make TYPE NAME [--var KEY=VALUE] [--journal]'
+          : 'make feature --spec FILE [--var KEY=VALUE] [--journal]',
     );
+    final type = local.rest.first;
+    if (source != null && type != 'feature') {
+      throw const FormatException('--spec applies to the feature generator.');
+    }
     final variables = <String, String>{};
     for (final assignment in local.multiOption('var')) {
       final separator = assignment.indexOf('=');
@@ -2381,19 +2390,39 @@ final class DevKitCli {
       variables[key] = assignment.substring(separator + 1);
     }
     final config = _effectiveConfig(project);
-    final type = local.rest[0];
+    final spec = source == null
+        ? null
+        : FeatureService(project).captureDraft(source);
+    final profile = spec?['profile'];
+    final profileVersion = spec?['profile_version'];
+    if ((profile != null && profile != config['profile']) ||
+        (profileVersion != null &&
+            profileVersion != config['profile_version'])) {
+      throw const FormatException(
+        'The feature specification profile must match the effective generator profile.',
+      );
+    }
+    final name = spec == null ? local.rest[1] : spec['name']! as String;
     final bound = await CoreBindings(project, config).resolve(type, variables);
     final files = GenerationService(
       project.root,
       config,
-    ).render(type, local.rest[1], variables: bound);
-    return _apply(
+    ).render(type, name, variables: bound);
+    final result = await _apply(
       project,
       config,
       files,
       dryRun,
       journal: local.flag('journal'),
     );
+    return spec == null || result.code != 0
+        ? result
+        : _Result.ok({
+            ...result.data,
+            'feature_specification': spec,
+            'generation_scope': 'scaffold',
+            'verification': 'pending',
+          });
   }
 
   Future<_Result> _validate(Project project, List<String> arguments) async {

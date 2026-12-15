@@ -62,6 +62,7 @@ Future<void> main(List<String> arguments) async {
     await devkit(['init']);
     await devkit(['make', 'model', 'inventory']);
     await devkit(['make', 'screen', 'inventory']);
+    await devkit(['make', 'feature', '--spec', 'feature.yaml']);
     await devkit(['api', 'import', 'contract.yaml']);
     await devkit(['api', 'model', 'contract', 'ModelItem', 'inventory_item']);
     for (final (kind, name, operation) in [

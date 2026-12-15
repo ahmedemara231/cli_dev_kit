@@ -878,6 +878,10 @@ capabilities:
     requirement: Refresh scoped feature context in a bounded read-only resume report and compare the exact current source with a caller-provided prior fingerprint.
     specification_section: 23
     status: verified
+  - id: C10.21
+    requirement: Generate a create-only feature scaffold from an exact project-local feature specification using the effective generator and reported source provenance.
+    specification_section: 23
+    status: verified
   acceptance_criteria:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
   implementation_paths:
@@ -899,6 +903,7 @@ capabilities:
   - feature context SCOPE NAME [--max-bytes N]
   - feature prompt SCOPE NAME [--max-bytes N]
   - feature resume SCOPE NAME [--expect-source SHA] [--max-bytes N]
+  - make feature --spec FILE
   - feature edit SCOPE NAME FILE --dry-run
   - feature edit SCOPE NAME FILE --expect-baseline SHA --expect-candidate SHA
   tests:
@@ -927,7 +932,8 @@ capabilities:
     - T-003al/Bounded exact active feature context
     - T-003am/Deterministic portable feature prompt
     - T-003an/Current feature resume context
-    source_revision: T-003an
+    - T-003ao/Exact spec-driven feature scaffolding
+    source_revision: T-003ao
   limitations:
   - Schemas 1 through 5 have validated storage identities. Schema 3 adds declarative navigation and
     permission requirements, schema 4 adds stored API binding intent, and schema 5 adds business rules.
@@ -936,7 +942,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
-  next_action: Generate a create-only feature scaffold from an explicit validated specification through the existing profile-aware generator.
+  next_action: Record typed related feature identities with explicit unknowns and preserve them through feature planning and context.
 - id: C11
   name: Code Generation
   specification_refs:

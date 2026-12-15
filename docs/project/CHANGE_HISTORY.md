@@ -138,6 +138,7 @@
 - T-003al verifies bounded exact active feature context.
 - T-003am verifies deterministic portable feature prompt.
 - T-003an verifies current feature resume context.
+- T-003ao verifies exact spec-driven feature scaffolding.
 - T-003s adds guarded developer-guided extraction of single-file Dart templates.
 - T-003t adds deterministic template creation from an exact selected local skill example.
 - T-003u adds read-only scoped explanation and evidence for one exact effective rule.

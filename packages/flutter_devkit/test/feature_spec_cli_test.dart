@@ -48,6 +48,107 @@ void main() {
       cli(['feature', 'spec', 'validate', ...args], expected);
 
   test(
+    'makes a guarded feature scaffold from an exact validated draft',
+    () async {
+      await cli(['init'], 0);
+      const path = 'draft space/inventory.yaml';
+      final draftText = _v5Spec('inventory', '''
+business_rules:
+  - {id: stock_review, requirement: Withheld_business_marker.}
+''').replaceFirst('profile: null', 'profile: minimal');
+      final draft = write(path, '# Exact active draft bytes.\n$draftText');
+      final draftBytes = draft.readAsBytesSync();
+      const make = ['make', 'feature', '--spec', path, '--journal'];
+      final unsupported = snapshot();
+      await cli(make, 2);
+      expect(snapshot(), unsupported);
+
+      write(
+        'pubspec.yaml',
+        'name: fixture\ndependencies:\n  flutter:\n    sdk: flutter\n',
+      );
+      write(
+        'draft space/mismatch.yaml',
+        draftText.replaceFirst('profile: minimal', 'profile: other'),
+      );
+      write(
+        'draft space/version.yaml',
+        draftText.replaceFirst(
+          'profile_version: null',
+          'profile_version: 1.2.3',
+        ),
+      );
+      write(
+        'draft space/invalid.yaml',
+        draftText.replaceFirst('schema_version: 5', 'schema_version: 6'),
+      );
+      final before = snapshot();
+      for (final source in [
+        'mismatch.yaml',
+        'version.yaml',
+        'invalid.yaml',
+        'missing.yaml',
+      ]) {
+        await cli(['make', 'feature', '--spec', 'draft space/$source'], 2);
+      }
+      await cli(['make', 'model', '--spec', path], 2);
+      await cli(['make', 'feature', 'different_name', '--spec', path], 2);
+      expect(snapshot(), before);
+
+      const output = 'lib/features/inventory/inventory_screen.dart';
+      final direct =
+          (await cli(['make', 'feature', 'inventory', '--dry-run'], 0))['data']
+              as Map;
+      final validation = (await run([path], 0))['data'] as Map;
+      final planned = (await cli([...make, '--dry-run'], 0))['data'] as Map;
+      expect(planned, {
+        ...direct,
+        'feature_specification': {
+          ...validation,
+          'path': path,
+          'sha256': sha256.convert(draftBytes).toString(),
+        },
+        'generation_scope': 'scaffold',
+        'verification': 'pending',
+      });
+      expect(planned['files'], [output]);
+      expect(
+        jsonEncode(planned),
+        isNot(matches('Withheld_business_marker|First_requirement_marker')),
+      );
+      expect(snapshot(), before);
+
+      final written = (await cli(make, 0))['data'] as Map;
+      final target = File(p.joinAll([root.path, ...output.split('/')]));
+      final bytes = target.readAsBytesSync();
+      final transaction = written['transaction_id'] as String;
+      expect(written, {
+        ...planned,
+        'dry_run': false,
+        'transaction_id': transaction,
+      });
+      expect(written['sha256'], {output: sha256.convert(bytes).toString()});
+      expect(utf8.decode(bytes), contains('class InventoryScreen'));
+      expect(
+        utf8.decode(bytes),
+        isNot(matches('Withheld_business_marker|First_requirement_marker')),
+      );
+      final journal = (await cli([
+        'transaction',
+        'inspect',
+        transaction,
+      ], 0))['data'];
+      expect(journal['status'], 'complete');
+      expect(journal['paths'].single['path'], output);
+      expect(draft.readAsBytesSync(), draftBytes);
+      expect((await cli(['feature', 'list'], 0))['data']['features'], isEmpty);
+      final after = snapshot();
+      await cli(make, 2);
+      expect(snapshot(), after);
+    },
+  );
+
+  test(
     'validates an explicit draft without initializing or importing it',
     () async {
       write('draft space/inventory.yaml', _spec);
