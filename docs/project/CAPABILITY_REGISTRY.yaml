@@ -2044,7 +2044,7 @@ capabilities:
   - id: C21.2
     requirement: Apply section 38 (Mock data) to Mock Data and Feature Preview.
     specification_section: 38
-    status: partially_implemented
+    status: verified
   - id: C21.3
     requirement: Apply section 49 (Mandatory fallback matrix) to Mock Data and Feature Preview.
     specification_section: 49
@@ -2232,17 +2232,19 @@ capabilities:
     - T-004bu/Dialect-aware nullable stored response fixtures
     - T-004bv/Declared stored response boundaries
     - T-004bw/Explicit stored optional omission
-    source_revision: T-004bw
+    - T-004bx/Section 38 deterministic fixture acceptance
+    source_revision: T-004bx
   limitations:
   - Fixtures accept caller-selected standalone schemas and explicitly selected stored OpenAPI
     success and error responses. Page and offset scenarios cover object-list payloads with explicit counts.
     Isolated Flutter previews support explicitly selected GET lists and primitive write-request forms.
     Form previews withhold stored defaults and examples and use synthetic labels for bounded string enums. Broader component
-    catalog and variants, richer constraints and other fixture scenarios remain open.
+    catalog and component variants remain open under §37. Fixtures refuse unsupported
+    schema constraints and expose undeclared constraints and service behavior as unknown.
   blockers: []
   remaining_tasks:
-  - Generate seeded schema-valid synthetic scenarios and preview feature behavior.
-  next_action: Audit deterministic fixture scenarios and exact source evidence against the canonical fixture acceptance gate.
+  - Expand the isolated component catalog and preview coverage required by §37.
+  next_action: Resolve the C20 component catalog dependencies for broader preview coverage.
 - id: C22
   name: Localization
   specification_refs:

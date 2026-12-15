@@ -81,6 +81,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C21.17 | `mock generate CONTRACT --stored --scenario pagination --operation ID --status CODE --media TYPE --rows N --items-property NAME` | Generates a bounded cursor envelope with a caller-sized object list and a synthetic required string continuation. |
 | C21.18 | `mock generate CONTRACT --stored --scenario pagination --operation ID --status CODE --media TYPE --rows N --items-property NAME --null-continuation` | Emits JSON null for the selected declared nullable cursor continuation. |
 | C21.19 | `preview SCOPE NAME --contract ID --operation ID --status CODE [--seed N]` | The generated list preview simulates refresh failure and retry with prior rows visible. |
+| C21.2 | `mock generate FILE`, `mock generate CONTRACT --stored`, `preview SCOPE NAME` | Verified seeded fixture scenarios, isolated refresh and form validation, unknown assumptions, and exact local source provenance. |
 | C21.20 | `mock generate FILE --scenario missing_optional --omit-property NAME` | Verifies the named optional property is absent in the generated standalone object fixture. |
 | C21.21 | `mock generate FILE` | Generate deterministic numeric and boolean fixtures from bounded enums subject to declared types and numeric limits. |
 | C21.22 | `mock generate FILE` | Generate deterministic string fixtures from authorized schema enums subject to declared lengths and credential filtering. |

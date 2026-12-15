@@ -4647,6 +4647,10 @@ final class DevKitCli {
       'seed': seed,
       'fixture': fixture,
       'source': source,
+      'assumptions': {
+        'undeclared_constraints': 'unknown',
+        'service_behavior': 'unknown',
+      },
       if (feature != null) ...{
         'feature': feature,
         'selection': 'caller_selected',

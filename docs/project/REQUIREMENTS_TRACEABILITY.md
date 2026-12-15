@@ -172,6 +172,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C21.17 | §38 | Stored cursor fixtures verify explicit continuation binding, required object lists, scoped row counts, deterministic replay and exact source provenance. |
 | C21.18 | §38 | Selected stored cursor fixtures verify explicit declared-null continuation, stable seeded rows, exact source provenance and refusal of nonnullable declarations. |
 | C21.19 | §§37/38 | Flutter list preview verifies refresh progress, retained synthetic rows, sanitized failure, retry and stale completion handling. |
+| C21.2 | §38 | Verified seeded fixture scenarios, isolated refresh and form validation, unknown assumptions, and exact local source provenance. See [the fixture acceptance audit](CAPABILITY_CLOSURE_AUDIT.md#c212-fixture-acceptance). |
 | C21.20 | §38 | Standalone optional omission verifies declared requiredness, withheld defaults and examples, deterministic required fields and exact capture provenance. |
 | C21.21 | §38 | Generate deterministic numeric and boolean fixtures from bounded enums subject to declared types and numeric limits. |
 | C21.22 | §38 | Generate deterministic string fixtures from authorized schema enums subject to declared lengths and credential filtering. |

@@ -54,6 +54,10 @@ items:
     final second = (await run(args, 0))['data'] as Map;
     expect(first, second);
     expect(first['synthetic'], isTrue);
+    expect(first['assumptions'], {
+      'undeclared_constraints': 'unknown',
+      'service_behavior': 'unknown',
+    });
     expect(first['seed'], 17);
     final fixture = first['fixture'] as List;
     expect(fixture, isNotEmpty);
