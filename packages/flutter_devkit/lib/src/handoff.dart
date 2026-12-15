@@ -7,7 +7,7 @@ import 'features.dart';
 import 'project.dart';
 import 'security.dart';
 
-enum _HandoffKind { handoff, plan, context, prompt }
+enum _HandoffKind { handoff, plan, context, prompt, resume }
 
 /// Builds a portable, read-only handoff from one recorded feature specification.
 final class HandoffService {
@@ -22,6 +22,7 @@ final class HandoffService {
     r'''(?<![a-z0-9.-])(?:(?:https?:)?//)?(?:[a-z0-9-]+\.)*figma\.(?:com|site)(?![a-z0-9.-])(?:[/#?][^\s<>()\[\]{}"']*)?''',
     caseSensitive: false,
   );
+  static final _featureDigest = RegExp(r'^[0-9a-f]{64}(?![\s\S])');
 
   /// Applies [maxBytes] to the compact JSON payload, including its manifest.
   /// The CLI envelope and trailing newline are outside the payload budget.
@@ -81,6 +82,27 @@ final class HandoffService {
     kind: _HandoffKind.prompt,
   );
 
+  /// Refreshes recorded local context and compares it with an optional prior
+  /// feature source fingerprint.
+  Map<String, Object?> resume(
+    String scope,
+    String name, {
+    int maxBytes = 32768,
+    String? expectedSource,
+  }) {
+    if (expectedSource != null && !_featureDigest.hasMatch(expectedSource)) {
+      throw const FormatException('Expected a lowercase feature SHA-256.');
+    }
+    return _build(
+      scope,
+      name,
+      maxBytes: maxBytes,
+      includeDecisions: true,
+      kind: _HandoffKind.resume,
+      expectedSource: expectedSource,
+    );
+  }
+
   Map<String, Object?> _build(
     String scope,
     String name, {
@@ -88,11 +110,13 @@ final class HandoffService {
     required bool includeDecisions,
     required _HandoffKind kind,
     ({String id, String? version})? effectiveProfile,
+    String? expectedSource,
   }) {
     final (label, documentKind) = switch (kind) {
       _HandoffKind.context => ('Feature context', 'feature_context'),
       _HandoffKind.plan => ('Feature plan', 'feature_plan'),
       _HandoffKind.prompt => ('Feature prompt', 'feature_prompt'),
+      _HandoffKind.resume => ('Feature resume', 'feature_resume'),
       _HandoffKind.handoff => ('Handoff', 'feature_handoff'),
     };
     if (maxBytes <= 0) {
@@ -100,9 +124,12 @@ final class HandoffService {
     }
 
     final planning = kind == _HandoffKind.plan;
-    final capture = kind == _HandoffKind.context || kind == _HandoffKind.prompt
-        ? _features.captureSpecification(scope, name)
-        : null;
+    final capture = switch (kind) {
+      _HandoffKind.context ||
+      _HandoffKind.prompt ||
+      _HandoffKind.resume => _features.captureSpecification(scope, name),
+      _ => null,
+    };
     final recorded = capture?.spec ?? _features.inspect(scope, name);
     final profileComparison = planning && recorded.containsKey('profile')
         ? _compareProfile(recorded, effectiveProfile)
@@ -246,6 +273,17 @@ final class HandoffService {
           feature,
           decisions,
         ),
+      if (kind == _HandoffKind.resume)
+        'resume': {
+          'source_status': switch (expectedSource) {
+            null => 'current_context',
+            _ when expectedSource == capture!.sha256 => 'same_source',
+            _ => 'source_changed',
+          },
+          if (expectedSource != null) 'expected_source_sha256': expectedSource,
+          'current_source_sha256': capture!.sha256,
+          'verification': 'pending',
+        },
       if (planning)
         'planning': {
           'status': 'review_required',

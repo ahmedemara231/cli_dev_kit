@@ -44,11 +44,9 @@ void main() {
           : null,
   };
 
-  test(
-    'exports exact feature context and a deterministic portable prompt',
-    () async {
-      const path = '.devkit/features/catalog/inventory.yaml';
-      const spec = '''
+  test('exports exact feature context and prompts and refreshes resumed evidence', () async {
+    const path = '.devkit/features/catalog/inventory.yaml';
+    const spec = '''
 schema_version: 5
 scope: catalog
 name: inventory
@@ -67,155 +65,227 @@ business_rules:
     requirement: 'Review [prototype](https://www.figma.com/design/fixture) and [owner](https://fixture_handle@mirror.example.invalid/permission).'
   - {id: minimum_order, requirement: null}
 ''';
-      write('devkit.yaml', 'schema_version: 1\nprofile: minimal\n');
-      write(path, spec);
-      void decision(
-        String id,
-        String feature,
-        String status, {
-        List<String> supersedes = const [],
-      }) {
-        write(
-          '.devkit/decisions/$id.yaml',
-          jsonEncode({
-            'schema_version': 1,
-            'id': id,
-            'date': '2026-11-30',
-            'title': 'Inventory decision $id',
-            'context': 'An explicit local review is available.',
-            'decision': 'Retain an application-owned data callback.',
-            'rationale': 'Use the documented application boundary.',
-            'status': status,
-            'links': {
-              'features': [feature],
-            },
-            'alternatives': const <String>[],
-            'supersedes': supersedes,
-          }),
-        );
+    write('devkit.yaml', 'schema_version: 1\nprofile: minimal\n');
+    write(path, spec);
+    void decision(
+      String id,
+      String feature,
+      String status, {
+      List<String> supersedes = const [],
+    }) {
+      write(
+        '.devkit/decisions/$id.yaml',
+        jsonEncode({
+          'schema_version': 1,
+          'id': id,
+          'date': '2026-11-30',
+          'title': 'Inventory decision $id',
+          'context': 'An explicit local review is available.',
+          'decision': 'Retain an application-owned data callback.',
+          'rationale': 'Use the documented application boundary.',
+          'status': status,
+          'links': {
+            'features': [feature],
+          },
+          'alternatives': const <String>[],
+          'supersedes': supersedes,
+        }),
+      );
+    }
+
+    decision('ADR-001', 'catalog/inventory', 'accepted');
+    decision(
+      'ADR-002',
+      'catalog/inventory',
+      'accepted',
+      supersedes: ['ADR-001'],
+    );
+    decision('ADR-003', 'catalog/inventory', 'proposed');
+    decision('ADR-004', 'catalog/inventory_history', 'accepted');
+    final before = files();
+    const command = ['feature', 'context', 'catalog', 'inventory'];
+    final report = await cli(command, 0);
+    expect(report['kind'], 'feature_context');
+    final feature = report['feature'] as Map;
+    expect(feature['schema_version'], 5);
+    expect(feature['apis'], [
+      {
+        'id': 'list_items',
+        'contract': 'inventory_api',
+        'operation': 'listItems',
+      },
+      {'id': 'update_item', 'contract': 'inventory_api', 'operation': null},
+    ]);
+    expect(feature['business_rules'], [
+      {
+        'id': 'approved_values',
+        'requirement': 'Review [prototype]([Figma link omitted]) and [owner]([Credential-bearing link omitted]).',
+      },
+      {'id': 'minimum_order', 'requirement': null},
+    ]);
+    expect(jsonEncode(report), isNot(matches('figma.com|fixture_handle')));
+    expect((report['architecture_decisions'] as List).single['id'], 'ADR-002');
+
+    Map resource(Map data) => (data['context_manifest']['resources'] as List)
+        .cast<Map>()
+        .singleWhere((entry) => entry['kind'] == 'feature_specification');
+    final featureResource = resource(report);
+    expect(featureResource['path'], path);
+    expect(featureResource['included_fields'], feature.keys.toList());
+    expect(featureResource['source_fingerprint'], {
+      'algorithm': 'sha256',
+      'scope': 'exact active feature file bytes',
+      'value': sha256.convert(utf8.encode(spec)).toString(),
+    });
+    expect(
+      featureResource['fingerprint']['value'],
+      sha256.convert(utf8.encode(jsonEncode(feature))).toString(),
+    );
+    expect(
+      featureResource['fingerprint']['value'],
+      isNot(featureResource['source_fingerprint']['value']),
+    );
+    expect(report['context_manifest']['redacted_figma_links'], 1);
+    expect(report['context_manifest']['redacted_credential_links'], 1);
+    Future<void> verifyBudget(List<String> args, Map payload) async {
+      final size = utf8.encode(jsonEncode(payload)).length;
+      expect(payload['context_manifest']['budget']['payload_bytes'], size);
+      final adjusted = await cli([...args, '--max-bytes', '$size'], 0);
+      final exactSize =
+          adjusted['context_manifest']['budget']['payload_bytes'] as int;
+      final exact = await cli([...args, '--max-bytes', '$exactSize'], 0);
+      expect(exact['context_manifest']['budget']['payload_bytes'], exactSize);
+      expect(utf8.encode(jsonEncode(exact)).length, exactSize);
+      for (final budget in ['0', 'invalid', '1', '${exactSize - 1}']) {
+        await cli([...args, '--max-bytes', budget], 2);
       }
+    }
 
-      decision('ADR-001', 'catalog/inventory', 'accepted');
-      decision(
-        'ADR-002',
-        'catalog/inventory',
-        'accepted',
-        supersedes: ['ADR-001'],
-      );
-      decision('ADR-003', 'catalog/inventory', 'proposed');
-      decision('ADR-004', 'catalog/inventory_history', 'accepted');
-      final before = files();
-      const command = ['feature', 'context', 'catalog', 'inventory'];
-      final report = await cli(command, 0);
-      expect(report['kind'], 'feature_context');
-      final feature = report['feature'] as Map;
-      expect(feature['schema_version'], 5);
-      expect(feature['apis'], [
-        {
-          'id': 'list_items',
-          'contract': 'inventory_api',
-          'operation': 'listItems',
-        },
-        {'id': 'update_item', 'contract': 'inventory_api', 'operation': null},
-      ]);
-      expect(feature['business_rules'], [
-        {
-          'id': 'approved_values',
-          'requirement': 'Review [prototype]([Figma link omitted]) and [owner]([Credential-bearing link omitted]).',
-        },
-        {'id': 'minimum_order', 'requirement': null},
-      ]);
-      expect(jsonEncode(report), isNot(matches('figma.com|fixture_handle')));
-      expect(
-        (report['architecture_decisions'] as List).single['id'],
-        'ADR-002',
-      );
+    await verifyBudget(command, report);
 
-      Map resource(Map data) => (data['context_manifest']['resources'] as List)
-          .cast<Map>()
-          .singleWhere((entry) => entry['kind'] == 'feature_specification');
-      final featureResource = resource(report);
-      expect(featureResource['path'], path);
-      expect(featureResource['included_fields'], feature.keys.toList());
-      expect(featureResource['source_fingerprint'], {
-        'algorithm': 'sha256',
-        'scope': 'exact active feature file bytes',
-        'value': sha256.convert(utf8.encode(spec)).toString(),
-      });
-      expect(
-        featureResource['fingerprint']['value'],
-        sha256.convert(utf8.encode(jsonEncode(feature))).toString(),
-      );
-      expect(
-        featureResource['fingerprint']['value'],
-        isNot(featureResource['source_fingerprint']['value']),
-      );
-      expect(report['context_manifest']['redacted_figma_links'], 1);
-      expect(report['context_manifest']['redacted_credential_links'], 1);
-      Future<void> verifyBudget(List<String> args, Map payload) async {
-        final size = utf8.encode(jsonEncode(payload)).length;
-        expect(payload['context_manifest']['budget']['payload_bytes'], size);
-        final adjusted = await cli([...args, '--max-bytes', '$size'], 0);
-        final exactSize =
-            adjusted['context_manifest']['budget']['payload_bytes'] as int;
-        final exact = await cli([...args, '--max-bytes', '$exactSize'], 0);
-        expect(exact['context_manifest']['budget']['payload_bytes'], exactSize);
-        expect(utf8.encode(jsonEncode(exact)).length, exactSize);
-        for (final budget in ['0', 'invalid', '1', '${exactSize - 1}']) {
-          await cli([...args, '--max-bytes', budget], 2);
-        }
-      }
+    const promptCommand = ['feature', 'prompt', 'catalog', 'inventory'];
+    final prompt = await cli(promptCommand, 0);
+    expect(prompt['kind'], 'feature_prompt');
+    expect(prompt['feature'], feature);
+    expect(prompt['architecture_decisions'], report['architecture_decisions']);
+    expect(resource(prompt), featureResource);
+    expect(prompt['context_manifest']['provider_tokens'], isNull);
+    final markdown = prompt['implementation_prompt'] as String;
+    expect(markdown, startsWith('# Implement catalog/inventory\n'));
+    expect(markdown, contains('Keep unresolved inputs explicit'));
+    expect(markdown, contains('verify the acceptance criteria'));
+    const contextHeading = '## Recorded feature context\n\n';
+    expect(markdown, contains(contextHeading));
+    final contextLines = const LineSplitter().convert(
+      markdown.split(contextHeading).last,
+    );
+    expect(contextLines, everyElement(startsWith('    ')));
+    expect(
+      jsonDecode(contextLines.map((line) => line.substring(4)).join('\n')),
+      {
+        'feature_source_sha256': sha256.convert(utf8.encode(spec)).toString(),
+        'feature': feature,
+        'architecture_decisions': report['architecture_decisions'],
+      },
+    );
+    expect(
+      markdown,
+      isNot(matches('figma.com|fixture_handle|ADR-001|ADR-003|ADR-004')),
+    );
+    expect(await cli(promptCommand, 0), prompt);
+    await verifyBudget(promptCommand, prompt);
+    expect(files(), before);
 
-      await verifyBudget(command, report);
+    const resumeCommand = ['feature', 'resume', 'catalog', 'inventory'];
+    final originalSha = sha256.convert(utf8.encode(spec)).toString();
+    final current = await cli(resumeCommand, 0);
+    expect(current['kind'], 'feature_resume');
+    expect(current['feature'], feature);
+    expect(resource(current), featureResource);
+    expect(current['resume'], {
+      'source_status': 'current_context',
+      'current_source_sha256': originalSha,
+      'verification': 'pending',
+    });
+    final prior = [...resumeCommand, '--expect-source', originalSha];
+    final same = await cli(prior, 0);
+    expect(same['resume'], {
+      'source_status': 'same_source',
+      'expected_source_sha256': originalSha,
+      'current_source_sha256': originalSha,
+      'verification': 'pending',
+    });
+    for (final invalid in [
+      'abc',
+      originalSha.toUpperCase(),
+      '$originalSha\n',
+    ]) {
+      await cli([...resumeCommand, '--expect-source', invalid], 2);
+    }
+    expect(files(), before);
 
-      const promptCommand = ['feature', 'prompt', 'catalog', 'inventory'];
-      final prompt = await cli(promptCommand, 0);
-      expect(prompt['kind'], 'feature_prompt');
-      expect(prompt['feature'], feature);
-      expect(
-        prompt['architecture_decisions'],
-        report['architecture_decisions'],
-      );
-      expect(resource(prompt), featureResource);
-      expect(prompt['context_manifest']['provider_tokens'], isNull);
-      final markdown = prompt['implementation_prompt'] as String;
-      expect(markdown, startsWith('# Implement catalog/inventory\n'));
-      expect(markdown, contains('Keep unresolved inputs explicit'));
-      expect(markdown, contains('verify the acceptance criteria'));
-      const contextHeading = '## Recorded feature context\n\n';
-      expect(markdown, contains(contextHeading));
-      final contextLines = const LineSplitter().convert(
-        markdown.split(contextHeading).last,
-      );
-      expect(contextLines, everyElement(startsWith('    ')));
-      expect(
-        jsonDecode(contextLines.map((line) => line.substring(4)).join('\n')),
-        {
-          'feature_source_sha256': sha256.convert(utf8.encode(spec)).toString(),
-          'feature': feature,
-          'architecture_decisions': report['architecture_decisions'],
-        },
-      );
-      expect(
-        markdown,
-        isNot(matches('figma.com|fixture_handle|ADR-001|ADR-003|ADR-004')),
-      );
-      expect(await cli(promptCommand, 0), prompt);
-      await verifyBudget(promptCommand, prompt);
-      expect(files(), before);
+    final reformatted = '$spec\n';
+    write(path, reformatted);
+    final afterReformat = files();
+    final updated = await cli(command, 0);
+    final expected = jsonDecode(jsonEncode(report)) as Map;
+    resource(expected)['source_fingerprint']['value'] = sha256
+        .convert(utf8.encode(reformatted))
+        .toString();
+    expect(updated, expected);
+    expect(files(), afterReformat);
 
-      final reformatted = '$spec\n';
-      write(path, reformatted);
-      final afterReformat = files();
-      final updated = await cli(command, 0);
-      final expected = jsonDecode(jsonEncode(report)) as Map;
-      resource(expected)['source_fingerprint']['value'] = sha256
-          .convert(utf8.encode(reformatted))
-          .toString();
-      expect(updated, expected);
-      expect(files(), afterReformat);
-    },
-  );
+    final revised = spec
+        .replaceFirst(
+          'id: minimum_order, requirement: null',
+          'id: minimum_order, requirement: Confirm the amount with Operations.',
+        )
+        .replaceFirst('operation: null', 'operation: updateItem');
+    final changedSpec = '''$revised
+pending_enhancements:
+  - {id: review_approval, area: inventory, reason: Review the recorded rule.}
+''';
+    write(path, changedSpec);
+    decision(
+      'ADR-005',
+      'catalog/inventory',
+      'accepted',
+      supersedes: ['ADR-002'],
+    );
+    final beforeResume = files();
+    final resumed = await cli(prior, 0);
+    final changedSha = sha256.convert(utf8.encode(changedSpec)).toString();
+    expect(resumed['resume'], {
+      'source_status': 'source_changed',
+      'expected_source_sha256': originalSha,
+      'current_source_sha256': changedSha,
+      'verification': 'pending',
+    });
+    expect(resource(resumed)['source_fingerprint']['value'], changedSha);
+    expect(resumed['feature']['apis'].last['operation'], 'updateItem');
+    expect(
+      resumed['feature']['business_rules'].last['requirement'],
+      'Confirm the amount with Operations.',
+    );
+    expect(resumed['feature']['pending_enhancements'], [
+      {
+        'id': 'review_approval',
+        'area': 'inventory',
+        'reason': 'Review the recorded rule.',
+        'required_inputs': [],
+        'status': 'pending',
+      },
+    ]);
+    expect((resumed['architecture_decisions'] as List).single['id'], 'ADR-005');
+    expect(
+      jsonEncode(resumed),
+      isNot(
+        matches('figma.com|fixture_handle|ADR-001|ADR-002|ADR-003|ADR-004'),
+      ),
+    );
+    await verifyBudget(prior, resumed);
+    expect(files(), beforeResume);
+  });
 
   test(
     'plans a feature with scoped decisions and pending review steps',

@@ -134,6 +134,7 @@ Commands
   feature export SCOPE NAME [--max-bytes N] Build a portable implementation handoff
   feature context SCOPE NAME [--max-bytes N] Read bounded context from an exact feature record
   feature prompt SCOPE NAME [--max-bytes N] Build an offline implementation prompt
+  feature resume SCOPE NAME [--expect-source SHA] [--max-bytes N] Refresh local feature context
                  [--include-decisions]      Include accepted ADRs linked to the feature
   core discover | validate                  Resolve contracts in configured local roots
   architecture discover                     Report observed architecture evidence
@@ -2621,7 +2622,7 @@ final class DevKitCli {
     bool dryRun,
   ) async {
     const syntax =
-        'feature import FILE | list | inspect SCOPE NAME | edit SCOPE NAME FILE | spec | plan SCOPE NAME | context SCOPE NAME | prompt SCOPE NAME | pending | export SCOPE NAME';
+        'feature import FILE | list | inspect SCOPE NAME | edit SCOPE NAME FILE | spec | plan SCOPE NAME | context SCOPE NAME | prompt SCOPE NAME | resume SCOPE NAME | pending | export SCOPE NAME';
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
     final service = FeatureService(project);
     if (arguments.first == 'spec') {
@@ -2649,18 +2650,23 @@ final class DevKitCli {
       case 'pending':
         _requireCount(arguments, 1, 'feature pending');
         return _Result.ok({'enhancements': service.pending()});
-      case 'export' || 'plan' || 'context' || 'prompt':
+      case 'export' || 'plan' || 'context' || 'prompt' || 'resume':
         final action = arguments.first;
         final parser = ArgParser()..addOption('max-bytes', defaultsTo: '32768');
         if (action == 'export') {
           parser.addFlag('include-decisions', negatable: false);
         }
+        if (action == 'resume') parser.addOption('expect-source');
         final local = parser.parse(arguments.skip(1).toList());
         _requireCount(
           local.rest,
           2,
           'feature $action SCOPE NAME [--max-bytes N]'
-          '${action == 'export' ? ' [--include-decisions]' : ''}',
+          '${switch (action) {
+            'export' => ' [--include-decisions]',
+            'resume' => ' [--expect-source SHA]',
+            _ => '',
+          }}',
         );
         final limit = int.tryParse(local.option('max-bytes')!);
         if (limit == null || limit < 1) {
@@ -2683,6 +2689,12 @@ final class DevKitCli {
           ),
           'context' => handoff.context(scope, name, maxBytes: limit),
           'prompt' => handoff.prompt(scope, name, maxBytes: limit),
+          'resume' => handoff.resume(
+            scope,
+            name,
+            maxBytes: limit,
+            expectedSource: local.option('expect-source'),
+          ),
           _ => handoff.build(
             scope,
             name,
