@@ -918,6 +918,14 @@ capabilities:
     requirement: Apply explicitly selected active feature title and subtitle fields to a synthetic Flutter list preview after checking the exact stored response and display safety.
     specification_section: 23
     status: verified
+  - id: C10.31
+    requirement: Preserve exact infrastructure role and Dart contract identities with explicit unknowns through feature validation, planning and portable context.
+    specification_section: 23
+    status: verified
+  - id: C10.32
+    requirement: Explicitly migrate older feature drafts to create-only v10 candidates with earlier typed sections preserved and role bindings initialized as unknown.
+    specification_section: 86
+    status: verified
   acceptance_criteria:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
   implementation_paths:
@@ -941,6 +949,7 @@ capabilities:
   - feature spec migrate FILE OUTPUT --to 7
   - feature spec migrate FILE OUTPUT --to 8
   - feature spec migrate FILE OUTPUT --to 9
+  - feature spec migrate FILE OUTPUT --to 10
   - feature context SCOPE NAME [--max-bytes N]
   - feature prompt SCOPE NAME [--max-bytes N]
   - feature resume SCOPE NAME [--expect-source SHA] [--max-bytes N]
@@ -982,12 +991,13 @@ capabilities:
     - T-003ar/Typed skill and rule versions and v8 migration
     - T-003as/Typed presentation declarations and v9 migration
     - T-003at/Recorded feature display fields in Flutter list previews
-    source_revision: T-003at
+    - T-003au/Typed infrastructure role bindings and v10 migration
+    source_revision: T-003au
   limitations:
-  - Schemas 1 through 9 have validated storage identities. Schema 3 adds navigation and permission intent,
+  - Schemas 1 through 10 have validated storage identities. Schema 3 adds navigation and permission intent,
     schema 4 adds API binding intent, schema 5 adds business rules, schema 6 adds related feature identities,
-    schema 7 adds test requirements, schema 8 adds skill and rule version intent, and schema 9 adds presentation
-    declarations. These declarations carry pending review of applicability. Migration creates a separate
+    schema 7 adds tests, schema 8 adds skill and rule versions, schema 9 adds presentation, and schema 10 adds
+    infrastructure role binding intent. These declarations carry pending review of applicability. Migration creates a separate
   - An opt-in list preview consumes explicit title and subtitle selections and checks the stored response.
     Image, formatting and component declarations remain planning inputs.
     candidate with unknown states for new sections. Active record replacement has passed the Linux, macOS and Windows matrix.
@@ -995,7 +1005,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
-  next_action: Record typed infrastructure role bindings with exact catalog identities and explicit unknowns through feature planning and context.
+  next_action: Record typed feature pagination, cache and form requirements with explicit unknowns through planning and context.
 - id: C11
   name: Code Generation
   specification_refs:

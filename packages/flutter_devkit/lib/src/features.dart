@@ -79,9 +79,9 @@ final class FeatureService {
     String relativeOutput, {
     required int targetVersion,
   }) {
-    if (targetVersion < 2 || targetVersion > 9) {
+    if (targetVersion < 2 || targetVersion > 10) {
       throw const FormatException(
-        'Expected feature migration target 2 through 9.',
+        'Expected feature migration target 2 through 10.',
       );
     }
     final parts = validateRelativePath(relativeOutput);
@@ -103,7 +103,8 @@ final class FeatureService {
         6 => 'Migration requires a schema v1, v2, v3, v4 or v5 source.',
         7 => 'Migration requires a schema v1 through v6 source.',
         8 => 'Migration requires a schema v1 through v7 source.',
-        _ => 'Migration requires a schema v1 through v8 source.',
+        9 => 'Migration requires a schema v1 through v8 source.',
+        _ => 'Migration requires a schema v1 through v9 source.',
       });
     }
     final candidate = _FeatureSpec.parse({
@@ -122,7 +123,8 @@ final class FeatureService {
         'skill_versions': null,
         'rule_versions': null,
       },
-      if (targetVersion == 9) 'presentation': null,
+      if (targetVersion >= 9 && sourceVersion < 9) 'presentation': null,
+      if (targetVersion == 10) 'role_bindings': null,
     });
     return {relativeOutput: _serialize(candidate)};
   }
@@ -697,9 +699,9 @@ final class _FeatureSpec {
       'design_refs',
     };
     final schema = input['schema_version'];
-    if (schema is! int || schema < 1 || schema > 9) {
+    if (schema is! int || schema < 1 || schema > 10) {
       throw const FormatException(
-        'Expected feature schema_version: 1 through 9.',
+        'Expected feature schema_version: 1 through 10.',
       );
     }
     _checkFields(input, {
@@ -711,7 +713,8 @@ final class _FeatureSpec {
       if (schema >= 6) 'related_features',
       if (schema >= 7) 'tests',
       if (schema >= 8) ...{'skill_versions', 'rule_versions'},
-      if (schema == 9) 'presentation',
+      if (schema >= 9) 'presentation',
+      if (schema == 10) 'role_bindings',
     }, 'feature specification');
     final name = FeatureService._identifier(input['name'], 'name');
     final scope = FeatureService._identifier(input['scope'], 'scope');
@@ -754,7 +757,8 @@ final class _FeatureSpec {
           skill: false,
         ),
       },
-      if (schema == 9) 'presentation': _presentation(input),
+      if (schema >= 9) 'presentation': _presentation(input),
+      if (schema == 10) 'role_bindings': _roleBindings(input),
     });
   }
 
@@ -797,6 +801,7 @@ final class _FeatureSpec {
       'tests',
       'skill_versions',
       'rule_versions',
+      'role_bindings',
     ])
       if (data.containsKey(field))
         field: featureRequirementEvidence(
@@ -807,6 +812,93 @@ final class _FeatureSpec {
         data['presentation'] as Map<String, Object?>?,
       ),
   };
+
+  static List<Map<String, String?>>? _roleBindings(Map<String, dynamic> input) {
+    if (!input.containsKey('role_bindings')) {
+      throw const FormatException(
+        'Specify role_bindings or use null for unknown.',
+      );
+    }
+    final value = input['role_bindings'];
+    if (value == null) return null;
+    final ids = <String>{};
+    final bindings = <Map<String, String?>>[];
+    for (final entry in _objects(value, 'role_bindings')) {
+      _checkFields(entry, const {'id', 'role', 'contract_id'}, 'role binding');
+      final id = FeatureService._identifier(entry['id'], 'role binding id');
+      if (!ids.add(id)) {
+        throw const FormatException('Role binding ids must be unique.');
+      }
+      if (!entry.containsKey('role') || !entry.containsKey('contract_id')) {
+        throw const FormatException(
+          'Specify role and contract_id or use null for unknown.',
+        );
+      }
+      final role = entry['role'];
+      final roleName = role == null ? null : _text(role, 'infrastructure role');
+      if (roleName != null &&
+          (roleName.trim() != roleName ||
+              _controlCharacters.hasMatch(roleName))) {
+        throw const FormatException(
+          'Expected an exact infrastructure role name.',
+        );
+      }
+      final contract = entry['contract_id'];
+      bindings.add({
+        'id': id,
+        'role': roleName,
+        'contract_id': contract == null ? null : _roleContractId(contract),
+      });
+    }
+    return bindings;
+  }
+
+  static final _controlCharacters = RegExp(r'[\x00-\x1f\x7f-\x9f]');
+  static final _publicSymbolName = RegExp(
+    r'^[\p{L}$][\p{L}\p{N}_$]*=?$',
+    unicode: true,
+  );
+  static final _packageName = RegExp(r'^[a-z_][a-z0-9_]*$');
+
+  static String _roleContractId(Object? value) {
+    final id = _text(value, 'role binding contract_id');
+    const invalid = FormatException(
+      'Expected an exact package or project Dart contract identity.',
+    );
+    final separator = id.lastIndexOf('#');
+    if (separator == -1 || _controlCharacters.hasMatch(id)) throw invalid;
+    final library = id.substring(0, separator);
+    final symbol = id.substring(separator + 1);
+    if (_publicSymbolName.stringMatch(symbol) != symbol) throw invalid;
+    final String path;
+    if (library.startsWith('project:')) {
+      path = library.substring('project:'.length);
+    } else if (library.startsWith('package:')) {
+      final uri = Uri.tryParse(library);
+      if (uri == null ||
+          uri.hasAuthority ||
+          uri.hasQuery ||
+          uri.hasFragment ||
+          uri.toString() != library ||
+          uri.pathSegments.length < 2 ||
+          !_packageName.hasMatch(uri.pathSegments.first) ||
+          uri.pathSegments.any((segment) => segment.contains('/'))) {
+        throw invalid;
+      }
+      path = uri.pathSegments.join('/');
+    } else {
+      throw invalid;
+    }
+    if (!path.endsWith('.dart') || _controlCharacters.hasMatch(path)) {
+      throw invalid;
+    }
+    try {
+      validateRelativePath(path);
+    } on FormatException {
+      throw invalid;
+    }
+    return id;
+  }
 
   static Map<String, Object?>? _presentation(Map<String, dynamic> input) {
     if (!input.containsKey('presentation')) {

@@ -47,7 +47,7 @@ void main() {
   test('exports exact feature context and prompts and refreshes resumed evidence', () async {
     const path = '.devkit/features/catalog/inventory.yaml';
     const spec = '''
-schema_version: 9
+schema_version: 10
 scope: catalog
 name: inventory
 type: read
@@ -82,6 +82,9 @@ presentation:
     price: {format: currency}
     status: {component: badge}
     internal_id: {visible: false}
+role_bindings:
+  - {id: state, role: read_state_manager, contract_id: 'package:inventory/state.dart#InventoryState'}
+  - {id: cache, role: cache_service, contract_id: null}
 ''';
     write('devkit.yaml', 'schema_version: 1\nprofile: minimal\n');
     write(path, spec);
@@ -125,7 +128,7 @@ presentation:
     final report = await cli(command, 0);
     expect(report['kind'], 'feature_context');
     final feature = report['feature'] as Map;
-    expect(feature['schema_version'], 9);
+    expect(feature['schema_version'], 10);
     expect(feature['apis'], [
       {
         'id': 'list_items',
@@ -165,6 +168,14 @@ presentation:
         'internal_id': {'visible': false},
       },
     });
+    expect(feature['role_bindings'], [
+      {
+        'id': 'state',
+        'role': 'read_state_manager',
+        'contract_id': 'package:inventory/state.dart#InventoryState',
+      },
+      {'id': 'cache', 'role': 'cache_service', 'contract_id': null},
+    ]);
     final plan = await cli(['feature', 'plan', 'catalog', 'inventory'], 0);
     expect(plan['feature']['related_features'], feature['related_features']);
     expect(plan['planning']['requirement_evidence']['related_features'], {
@@ -202,6 +213,11 @@ presentation:
       'status': 'partial',
       'field_count': 3,
     });
+    expect(plan['planning']['requirement_evidence']['role_bindings'], {
+      'status': 'partial',
+      'entries': 2,
+      'unknown_entries': 1,
+    });
     expect(
       plan['planning']['steps'],
       contains(
@@ -229,6 +245,11 @@ presentation:
           'action': 'review_feature_presentation',
           'status': 'pending',
           'source': 'feature.presentation',
+        }),
+        equals({
+          'action': 'review_role_bindings',
+          'status': 'pending',
+          'source': 'feature.role_bindings',
         }),
       ]),
     );

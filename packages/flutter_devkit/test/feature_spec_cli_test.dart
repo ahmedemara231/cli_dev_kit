@@ -80,7 +80,7 @@ business_rules:
       );
       write(
         'draft space/invalid.yaml',
-        draftText.replaceFirst('schema_version: 5', 'schema_version: 10'),
+        draftText.replaceFirst('schema_version: 5', 'schema_version: 11'),
       );
       final before = snapshot();
       for (final source in [
@@ -192,7 +192,7 @@ business_rules:
     write('malformed.yaml', 'requirements: [unclosed_content_marker\n');
     write(
       'unsupported.yaml',
-      _spec.replaceFirst('schema_version: 1', 'schema_version: 10'),
+      _spec.replaceFirst('schema_version: 1', 'schema_version: 11'),
     );
     write(
       'empty_acceptance.yaml',
@@ -1456,6 +1456,194 @@ rule_versions: [{id: Inventory.Check, version: null}]
     },
   );
 
+  test(
+    'round-trips v10 role binding intents with evidence-only validation',
+    () async {
+      await cli(['init'], 0);
+      const package = {
+        'id': 'read_store',
+        'role': 'Inventory reader',
+        'contract_id': 'package:inventory/src/store.dart#InventoryReader',
+      };
+      const project = {
+        'id': 'write_store',
+        'role': 'Inventory writer',
+        'contract_id': 'project:lib/store.dart#InventoryWriter',
+      };
+      const unknownRole = {
+        'id': 'resolve_role',
+        'role': null,
+        'contract_id': 'project:lib/store.dart#InventoryWriter',
+      };
+      const unknownContract = {
+        'id': 'resolve_contract',
+        'role': 'Inventory reader',
+        'contract_id': null,
+      };
+      for (final (name, records, unknown)
+          in <(String, List<Map<String, Object?>>?, int?)>[
+            ('unknown', null, null),
+            ('none', [], 0),
+            ('partial', [package, unknownRole, unknownContract], 2),
+            ('recorded', [package, project], 0),
+          ]) {
+        final draft = '$name.yaml';
+        write(draft, _v10Spec(name, 'role_bindings: ${jsonEncode(records)}\n'));
+        final before = snapshot();
+        final report = await run([draft], 0);
+        final evidence = {
+          'status': name,
+          'entries': records?.length,
+          'unknown_entries': unknown,
+        };
+        expect(report['data']['schema_version'], 10);
+        expect(report['data']['role_bindings'], evidence);
+        expect(
+          jsonEncode(report),
+          isNot(
+            matches('Inventory reader|InventoryWriter|inventory/src/store'),
+          ),
+        );
+        expect(snapshot(), before);
+        await cli(['feature', 'import', draft], 0);
+        final inspected = await cli(['feature', 'inspect', 'catalog', name], 0);
+        expect(inspected['data']['role_bindings'], records);
+        expect(
+          (await run(['catalog', name], 0))['data']['role_bindings'],
+          evidence,
+        );
+      }
+    },
+  );
+
+  test(
+    'rejects unsafe or malformed role bindings and v10-only fields on v9',
+    () async {
+      const row = {
+        'id': 'read_store',
+        'role': 'Inventory reader',
+        'contract_id': 'project:lib/store.dart#InventoryReader',
+      };
+      final invalid = [
+        row,
+        [row, row],
+        [
+          {'id': 'read_store', 'role': null},
+        ],
+        [
+          {'id': 'read_store', 'contract_id': null},
+        ],
+        [
+          {...row, 'id': 'folder/id'},
+        ],
+        [
+          {...row, 'role': ' Leading role'},
+        ],
+        [
+          {...row, 'role': 'Line\nbreak'},
+        ],
+        [
+          {...row, 'role': 1},
+        ],
+        [
+          {...row, 'unexpected': 'withheld_binding_marker'},
+        ],
+        for (final contract in [
+          'InventoryReader',
+          'https://example.invalid/store.dart#Reader',
+          'project:../store.dart#Reader',
+          'project:lib/store.dart#_Private',
+          'package:inventory/%2Fstore.dart#Reader',
+          'package:Inventory/store.dart#Reader',
+        ])
+          [
+            {...row, 'contract_id': contract},
+          ],
+      ];
+      write(
+        'legacy.yaml',
+        _v9Spec('inventory', 'presentation: null\nrole_bindings: null\n'),
+      );
+      write('missing.yaml', _v10Spec('inventory', ''));
+      for (final (index, data) in invalid.indexed) {
+        write(
+          'invalid_$index.yaml',
+          _v10Spec('inventory', 'role_bindings: ${jsonEncode(data)}\n'),
+        );
+      }
+      final before = snapshot();
+      for (final path in before.keys.where((path) => path.endsWith('.yaml'))) {
+        expect(
+          jsonEncode(await run([path], 2)),
+          isNot(contains('withheld_binding_marker')),
+        );
+      }
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
+    'migrates v9 to a create-only v10 candidate retaining prior declarations',
+    () async {
+      await cli(['init'], 0);
+      const input = '.devkit/features/catalog/inventory.yaml';
+      const output = 'candidates/inventory.yaml';
+      final spec =
+          _v9Spec(
+                'inventory',
+                'presentation: {type: list, title_field: inventoryLabel}\n',
+              )
+              .replaceFirst(
+                'tests: null',
+                'tests: [{id: verify_list, requirement: Show inventory.}]',
+              )
+              .replaceFirst(
+                'skill_versions: null',
+                'skill_versions: [{id: inventory-read, version: 1.2.3}]',
+              )
+              .replaceFirst(
+                'rule_versions: null',
+                'rule_versions: [{id: Inventory.Check, version: 2.3.4}]',
+              );
+      final source = write(input, spec);
+      final sourceBytes = source.readAsBytesSync();
+      const inspect = ['feature', 'inspect', 'catalog', 'inventory'];
+      final legacy = (await cli(inspect, 0))['data'] as Map;
+      expect(legacy.containsKey('role_bindings'), isFalse);
+      const migrate = [
+        'feature',
+        'spec',
+        'migrate',
+        input,
+        output,
+        '--to',
+        '10',
+      ];
+      final before = snapshot();
+      final planned = await cli([...migrate, '--dry-run'], 0);
+      expect(snapshot(), before);
+      final written = await cli(migrate, 0);
+      final bytes = File(p.joinAll([root.path, ...output.split('/')]))
+          .readAsBytesSync();
+      expect(written['data']['sha256'], {
+        output: sha256.convert(bytes).toString(),
+      });
+      expect(written['data']['sha256'], planned['data']['sha256']);
+      expect(jsonDecode(utf8.decode(bytes)), {
+        ...(Map.of(legacy)
+          ..remove('path')
+          ..remove('status')),
+        'schema_version': 10,
+        'role_bindings': null,
+      });
+      expect(source.readAsBytesSync(), sourceBytes);
+      expect((await cli(inspect, 0))['data'], legacy);
+      final after = snapshot();
+      await cli(migrate, 2);
+      expect(snapshot(), after);
+    },
+  );
+
   test('rejects malformed v3 typed entries without disclosing field values', () async {
     await cli(['init'], 0);
     const token = 'sk-abcdefghijklmnopqrstuvwxyz';
@@ -1896,6 +2084,11 @@ String _v9Spec(String name, String presentation) => _v8Spec(
   name,
   'skill_versions: null\nrule_versions: null\n$presentation',
 ).replaceFirst('schema_version: 8', 'schema_version: 9');
+
+String _v10Spec(String name, String roleBindings) => _v9Spec(
+  name,
+  'presentation: null\n$roleBindings',
+).replaceFirst('schema_version: 9', 'schema_version: 10');
 
 String _aliasedSpec(String scalar, int copies) =>
     '''
