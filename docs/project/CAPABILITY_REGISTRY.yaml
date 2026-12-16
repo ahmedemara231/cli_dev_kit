@@ -890,6 +890,14 @@ capabilities:
     requirement: Explicitly migrate older feature drafts to create-only v6 candidates with earlier typed sections preserved and related features initialized as unknown.
     specification_section: 86
     status: verified
+  - id: C10.24
+    requirement: Preserve typed test requirements and explicit unknowns through validation, planning and portable context, with execution pending.
+    specification_section: 23
+    status: verified
+  - id: C10.25
+    requirement: Explicitly migrate older feature drafts to create-only v7 candidates with earlier typed sections preserved and test requirements initialized as unknown.
+    specification_section: 86
+    status: verified
   acceptance_criteria:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
   implementation_paths:
@@ -909,6 +917,7 @@ capabilities:
   - feature spec migrate FILE OUTPUT --to 4
   - feature spec migrate FILE OUTPUT --to 5
   - feature spec migrate FILE OUTPUT --to 6
+  - feature spec migrate FILE OUTPUT --to 7
   - feature context SCOPE NAME [--max-bytes N]
   - feature prompt SCOPE NAME [--max-bytes N]
   - feature resume SCOPE NAME [--expect-source SHA] [--max-bytes N]
@@ -943,17 +952,18 @@ capabilities:
     - T-003an/Current feature resume context
     - T-003ao/Exact spec-driven feature scaffolding
     - T-003ap/Typed related features and v6 migration
-    source_revision: T-003ap
+    - T-003aq/Typed test requirements and v7 migration
+    source_revision: T-003aq
   limitations:
-  - Schemas 1 through 6 have validated storage identities. Schema 3 adds navigation and permission intent,
-    schema 4 adds API binding intent, schema 5 adds business rules, and schema 6 adds related feature identities.
-    Related features record intent and carry pending review. Migration creates a separate candidate with unknown
-    states for new sections. Active record replacement has passed the Linux, macOS and Windows matrix.
+  - Schemas 1 through 7 have validated storage identities. Schema 3 adds navigation and permission intent,
+    schema 4 adds API binding intent, schema 5 adds business rules, schema 6 adds related feature identities,
+    and schema 7 adds test requirements. Recorded tests carry pending review. Migration creates a separate
+    candidate with unknown states for new sections. Active record replacement has passed the Linux, macOS and Windows matrix.
     Remaining feature fields and consuming workflows are open.
   blockers: []
   remaining_tasks:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
-  next_action: Record typed test requirements with explicit unknowns and preserve them through feature planning and context.
+  next_action: Record exact skill and rule version intent with explicit unknowns and preserve it through feature planning and context.
 - id: C11
   name: Code Generation
   specification_refs:

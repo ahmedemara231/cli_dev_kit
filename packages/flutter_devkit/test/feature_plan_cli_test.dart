@@ -47,7 +47,7 @@ void main() {
   test('exports exact feature context and prompts and refreshes resumed evidence', () async {
     const path = '.devkit/features/catalog/inventory.yaml';
     const spec = '''
-schema_version: 6
+schema_version: 7
 scope: catalog
 name: inventory
 type: read
@@ -67,6 +67,9 @@ business_rules:
 related_features:
   - {id: history, feature: catalog/inventory_history}
   - {id: audits, feature: null}
+tests:
+  - {id: empty_state, requirement: Render the empty state.}
+  - {id: refresh_failure, requirement: null}
 ''';
     write('devkit.yaml', 'schema_version: 1\nprofile: minimal\n');
     write(path, spec);
@@ -110,7 +113,7 @@ related_features:
     final report = await cli(command, 0);
     expect(report['kind'], 'feature_context');
     final feature = report['feature'] as Map;
-    expect(feature['schema_version'], 6);
+    expect(feature['schema_version'], 7);
     expect(feature['apis'], [
       {
         'id': 'list_items',
@@ -130,6 +133,10 @@ related_features:
       {'id': 'history', 'feature': 'catalog/inventory_history'},
       {'id': 'audits', 'feature': null},
     ]);
+    expect(feature['tests'], [
+      {'id': 'empty_state', 'requirement': 'Render the empty state.'},
+      {'id': 'refresh_failure', 'requirement': null},
+    ]);
     final plan = await cli(['feature', 'plan', 'catalog', 'inventory'], 0);
     expect(plan['feature']['related_features'], feature['related_features']);
     expect(plan['planning']['requirement_evidence']['related_features'], {
@@ -144,6 +151,22 @@ related_features:
           'action': 'review_related_features',
           'status': 'pending',
           'source': 'feature.related_features',
+        }),
+      ),
+    );
+    expect(plan['feature']['tests'], feature['tests']);
+    expect(plan['planning']['requirement_evidence']['tests'], {
+      'status': 'partial',
+      'entries': 2,
+      'unknown_entries': 1,
+    });
+    expect(
+      plan['planning']['steps'],
+      contains(
+        equals({
+          'action': 'review_test_requirements',
+          'status': 'pending',
+          'source': 'feature.tests',
         }),
       ),
     );

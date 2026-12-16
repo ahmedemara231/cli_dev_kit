@@ -226,6 +226,8 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C10.21 | §23 | Generate a create-only feature scaffold from an exact project-local feature specification using the effective generator and reported source provenance. |
 | C10.22 | §23 | Preserve typed related feature identities and explicit unknowns through validation, planning and portable context. |
 | C10.23 | §86 | Explicitly migrate older feature drafts to create-only v6 candidates with earlier typed sections preserved and related features initialized as unknown. |
+| C10.24 | §23 | Preserve typed test requirements and explicit unknowns through validation, planning and portable context, with execution pending. |
+| C10.25 | §86 | Explicitly migrate older feature drafts to create-only v7 candidates with earlier typed sections preserved and test requirements initialized as unknown. |
 | C12.5 | §§20, 49, 62, 88 | `generation.dart`, `cli.dart` and `template_cli_test.dart` verify explicit literal extraction, protected and previewed writes, and golden generation through `make`. |
 | C12.6 | §§12, 20, 49, 62, 88 | `guidance.dart`, `generation.dart`, `cli.dart` and `template_cli_test.dart` verify exact skill example selection, guarded extraction, and reproducible generation. |
 | C04.4 | §§13, 55 | `guidance.dart`, `cli.dart` and `rule_explain_cli_test.dart` verify exact rule explanation, effective profile overrides, scoped evidence and severity-sensitive exit behavior. |
