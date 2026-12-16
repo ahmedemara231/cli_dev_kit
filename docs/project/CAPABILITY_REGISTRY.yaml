@@ -926,6 +926,14 @@ capabilities:
     requirement: Explicitly migrate older feature drafts to create-only v10 candidates with earlier typed sections preserved and role bindings initialized as unknown.
     specification_section: 86
     status: verified
+  - id: C10.33
+    requirement: Preserve typed pagination, cache and form requirements with explicit unknowns through feature validation, planning and portable context.
+    specification_section: 23
+    status: verified
+  - id: C10.34
+    requirement: Explicitly migrate older feature drafts to create-only v11 candidates with earlier typed sections preserved and pagination, cache and form requirements initialized as unknown.
+    specification_section: 86
+    status: verified
   acceptance_criteria:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
   implementation_paths:
@@ -950,6 +958,7 @@ capabilities:
   - feature spec migrate FILE OUTPUT --to 8
   - feature spec migrate FILE OUTPUT --to 9
   - feature spec migrate FILE OUTPUT --to 10
+  - feature spec migrate FILE OUTPUT --to 11
   - feature context SCOPE NAME [--max-bytes N]
   - feature prompt SCOPE NAME [--max-bytes N]
   - feature resume SCOPE NAME [--expect-source SHA] [--max-bytes N]
@@ -992,20 +1001,21 @@ capabilities:
     - T-003as/Typed presentation declarations and v9 migration
     - T-003at/Recorded feature display fields in Flutter list previews
     - T-003au/Typed infrastructure role bindings and v10 migration
-    source_revision: T-003au
+    - T-003av/Typed pagination, cache and form requirements and v11 migration
+    source_revision: T-003av
   limitations:
-  - Schemas 1 through 10 have validated storage identities. Schema 3 adds navigation and permission intent,
-    schema 4 adds API binding intent, schema 5 adds business rules, schema 6 adds related feature identities,
-    schema 7 adds tests, schema 8 adds skill and rule versions, schema 9 adds presentation, and schema 10 adds
-    infrastructure role binding intent. These declarations carry pending review of applicability. Migration creates a separate
+  - Schemas 1 through 11 have validated storage identities. Schema 3 adds navigation and permission intent,
+    schema 4 adds API bindings, schema 5 adds business rules, schema 6 adds related features, schema 7 adds tests,
+    schema 8 adds skill and rule versions, schema 9 adds presentation, schema 10 adds infrastructure roles, and
+    schema 11 adds pagination, cache and form requirements. These declarations carry pending review of applicability.
+  - Migration creates a separate candidate with unknown states for new sections. Active record replacement
+    has passed the Linux, macOS and Windows matrix.
   - An opt-in list preview consumes explicit title and subtitle selections and checks the stored response.
     Image, formatting and component declarations remain planning inputs.
-    candidate with unknown states for new sections. Active record replacement has passed the Linux, macOS and Windows matrix.
-    Remaining feature fields and consuming workflows are open.
   blockers: []
   remaining_tasks:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
-  next_action: Record typed feature pagination, cache and form requirements with explicit unknowns through planning and context.
+  next_action: Record typed pending implementation and design requirements with explicit unknowns while preserving private design references in local feature specifications.
 - id: C11
   name: Code Generation
   specification_refs:

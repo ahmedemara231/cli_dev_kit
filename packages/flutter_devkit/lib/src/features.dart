@@ -79,9 +79,9 @@ final class FeatureService {
     String relativeOutput, {
     required int targetVersion,
   }) {
-    if (targetVersion < 2 || targetVersion > 10) {
+    if (targetVersion < 2 || targetVersion > 11) {
       throw const FormatException(
-        'Expected feature migration target 2 through 10.',
+        'Expected feature migration target 2 through 11.',
       );
     }
     final parts = validateRelativePath(relativeOutput);
@@ -104,7 +104,8 @@ final class FeatureService {
         7 => 'Migration requires a schema v1 through v6 source.',
         8 => 'Migration requires a schema v1 through v7 source.',
         9 => 'Migration requires a schema v1 through v8 source.',
-        _ => 'Migration requires a schema v1 through v9 source.',
+        10 => 'Migration requires a schema v1 through v9 source.',
+        _ => 'Migration requires a schema v1 through v10 source.',
       });
     }
     final candidate = _FeatureSpec.parse({
@@ -124,7 +125,12 @@ final class FeatureService {
         'rule_versions': null,
       },
       if (targetVersion >= 9 && sourceVersion < 9) 'presentation': null,
-      if (targetVersion == 10) 'role_bindings': null,
+      if (targetVersion >= 10 && sourceVersion < 10) 'role_bindings': null,
+      if (targetVersion == 11) ...{
+        'pagination': null,
+        'cache': null,
+        'forms': null,
+      },
     });
     return {relativeOutput: _serialize(candidate)};
   }
@@ -699,9 +705,9 @@ final class _FeatureSpec {
       'design_refs',
     };
     final schema = input['schema_version'];
-    if (schema is! int || schema < 1 || schema > 10) {
+    if (schema is! int || schema < 1 || schema > 11) {
       throw const FormatException(
-        'Expected feature schema_version: 1 through 10.',
+        'Expected feature schema_version: 1 through 11.',
       );
     }
     _checkFields(input, {
@@ -714,7 +720,8 @@ final class _FeatureSpec {
       if (schema >= 7) 'tests',
       if (schema >= 8) ...{'skill_versions', 'rule_versions'},
       if (schema >= 9) 'presentation',
-      if (schema == 10) 'role_bindings',
+      if (schema >= 10) 'role_bindings',
+      if (schema == 11) ...{'pagination', 'cache', 'forms'},
     }, 'feature specification');
     final name = FeatureService._identifier(input['name'], 'name');
     final scope = FeatureService._identifier(input['scope'], 'scope');
@@ -758,7 +765,12 @@ final class _FeatureSpec {
         ),
       },
       if (schema >= 9) 'presentation': _presentation(input),
-      if (schema == 10) 'role_bindings': _roleBindings(input),
+      if (schema >= 10) 'role_bindings': _roleBindings(input),
+      if (schema == 11) ...{
+        'pagination': _pagination(input),
+        'cache': _requirements(input, 'cache', 'requirement'),
+        'forms': _requirements(input, 'forms', 'requirement'),
+      },
     });
   }
 
@@ -802,6 +814,9 @@ final class _FeatureSpec {
       'skill_versions',
       'rule_versions',
       'role_bindings',
+      'pagination',
+      'cache',
+      'forms',
     ])
       if (data.containsKey(field))
         field: featureRequirementEvidence(
@@ -812,6 +827,28 @@ final class _FeatureSpec {
         data['presentation'] as Map<String, Object?>?,
       ),
   };
+
+  static List<Map<String, String?>>? _pagination(Map<String, dynamic> input) {
+    final entries = _requirements(
+      input,
+      'pagination',
+      'mode',
+      extraDetail: 'api_binding',
+    );
+    if (entries == null) return null;
+    for (final entry in entries) {
+      final mode = entry['mode'];
+      if (mode != null && !const {'cursor', 'offset', 'page'}.contains(mode)) {
+        throw const FormatException(
+          'Expected pagination mode cursor, offset, page or null.',
+        );
+      }
+      if (entry['api_binding'] case final String binding) {
+        FeatureService._identifier(binding, 'pagination API binding id');
+      }
+    }
+    return entries;
+  }
 
   static List<Map<String, String?>>? _roleBindings(Map<String, dynamic> input) {
     if (!input.containsKey('role_bindings')) {
@@ -1126,6 +1163,7 @@ final class _FeatureSpec {
     Map<String, dynamic> input,
     String section,
     String detail, {
+    String? extraDetail,
     String Function(Object?, String) parseId = FeatureService._identifier,
   }) {
     if (!input.containsKey(section)) {
@@ -1135,7 +1173,8 @@ final class _FeatureSpec {
     if (value == null) return null;
 
     final navigation = section == 'navigation';
-    final fields = {'id', if (navigation) 'kind', detail};
+    final details = [detail, if (extraDetail != null) extraDetail];
+    final fields = {'id', if (navigation) 'kind', ...details};
     final ids = <String>{};
     final entries = <Map<String, String?>>[];
     for (final entry in _objects(value, section)) {
@@ -1150,16 +1189,20 @@ final class _FeatureSpec {
           'Navigation kind must be entry, transition or post_success.',
         );
       }
-      if (!entry.containsKey(detail)) {
-        throw FormatException(
-          'Specify $section $detail or use null for unknown.',
-        );
+      for (final field in details) {
+        if (!entry.containsKey(field)) {
+          throw FormatException(
+            'Specify $section $field or use null for unknown.',
+          );
+        }
       }
-      final text = entry[detail];
       entries.add({
         'id': id,
         if (navigation) 'kind': kind as String,
-        detail: text == null ? null : _text(text, '$section $detail'),
+        for (final field in details)
+          field: entry[field] == null
+              ? null
+              : _text(entry[field], '$section $field'),
       });
     }
     return entries;

@@ -80,7 +80,7 @@ business_rules:
       );
       write(
         'draft space/invalid.yaml',
-        draftText.replaceFirst('schema_version: 5', 'schema_version: 11'),
+        draftText.replaceFirst('schema_version: 5', 'schema_version: 12'),
       );
       final before = snapshot();
       for (final source in [
@@ -192,7 +192,7 @@ business_rules:
     write('malformed.yaml', 'requirements: [unclosed_content_marker\n');
     write(
       'unsupported.yaml',
-      _spec.replaceFirst('schema_version: 1', 'schema_version: 11'),
+      _spec.replaceFirst('schema_version: 1', 'schema_version: 12'),
     );
     write(
       'empty_acceptance.yaml',
@@ -1644,6 +1644,227 @@ rule_versions: [{id: Inventory.Check, version: null}]
     },
   );
 
+  test('round-trips v11 pagination, cache and form declarations', () async {
+    await cli(['init'], 0);
+    const sections = ['pagination', 'cache', 'forms'];
+    const pagination = [
+      {'id': 'list_cursor', 'mode': 'cursor', 'api_binding': 'list_items'},
+      {'id': 'list_offset', 'mode': 'offset', 'api_binding': 'list_items'},
+      {'id': 'list_page', 'mode': 'page', 'api_binding': 'list_items'},
+    ];
+    const requirements = [
+      {'id': 'check_inventory', 'requirement': 'Withheld_v11_marker.'},
+    ];
+    for (final (name, entries, unknown)
+        in <(String, List<List<Map<String, Object?>>?>, List<int?>)>[
+          ('unknown', [null, null, null], [null, null, null]),
+          ('none', [[], [], []], [0, 0, 0]),
+          (
+            'partial',
+            [
+              [
+                ...pagination,
+                {
+                  'id': 'unknown_mode',
+                  'mode': null,
+                  'api_binding': 'list_items',
+                },
+                {'id': 'unknown_binding', 'mode': 'page', 'api_binding': null},
+              ],
+              [
+                ...requirements,
+                {'id': 'pending_cache', 'requirement': null},
+              ],
+              [
+                {'id': 'pending_form', 'requirement': null},
+              ],
+            ],
+            [2, 1, 1],
+          ),
+          ('recorded', [pagination, requirements, requirements], [0, 0, 0]),
+        ]) {
+      final draft = '$name.yaml';
+      write(
+        draft,
+        _v11Spec(
+          name,
+          sections.indexed
+              .map((entry) => '${entry.$2}: ${jsonEncode(entries[entry.$1])}\n')
+              .join(),
+        ),
+      );
+      final before = snapshot();
+      final report = await run([draft], 0);
+      expect(report['data']['schema_version'], 11);
+      expect(
+        jsonEncode(report),
+        isNot(matches('list_items|Withheld_v11_marker')),
+      );
+      expect(snapshot(), before);
+      await cli(['feature', 'import', draft], 0);
+      final inspected = (await cli([
+        'feature',
+        'inspect',
+        'catalog',
+        name,
+      ], 0))['data'];
+      final stored = (await run(['catalog', name], 0))['data'];
+      for (final (index, section) in sections.indexed) {
+        final evidence = {
+          'status': name,
+          'entries': entries[index]?.length,
+          'unknown_entries': unknown[index],
+        };
+        expect(report['data'][section], evidence);
+        expect(stored[section], evidence);
+        expect(inspected[section], entries[index]);
+      }
+    }
+  });
+
+  test(
+    'rejects malformed or missing v11 sections and v11-only data on v10',
+    () async {
+      const page = {
+        'id': 'read_list',
+        'mode': 'page',
+        'api_binding': 'list_items',
+      };
+      const requirement = {
+        'id': 'read_list',
+        'requirement': 'Withheld_v11_marker.',
+      };
+      final cases = <String, List<Object>>{
+        'pagination': [
+          page,
+          [page, page],
+          [
+            {'id': 'read_list', 'mode': 'page'},
+          ],
+          [
+            {...page, 'mode': 'custom'},
+          ],
+          [
+            {...page, 'api_binding': 'unsafe/path'},
+          ],
+          [
+            {...page, 'extra': 'Withheld_v11_marker'},
+          ],
+        ],
+        for (final section in ['cache', 'forms'])
+          section: [
+            requirement,
+            [requirement, requirement],
+            [
+              {'id': 'read_list'},
+            ],
+            [
+              {...requirement, 'id': 'unsafe/path'},
+            ],
+            [
+              {...requirement, 'requirement': 1},
+            ],
+            [
+              {...requirement, 'extra': 'Withheld_v11_marker'},
+            ],
+          ],
+      };
+      write(
+        'legacy.yaml',
+        _v10Spec(
+          'inventory',
+          'role_bindings: null\npagination: null\ncache: null\nforms: null\n',
+        ),
+      );
+      for (final entry in cases.entries) {
+        final others = cases.keys
+            .where((name) => name != entry.key)
+            .map((name) => '$name: null\n')
+            .join();
+        write('missing_${entry.key}.yaml', _v11Spec('inventory', others));
+        for (final (index, invalid) in entry.value.indexed) {
+          write(
+            '${entry.key}_$index.yaml',
+            _v11Spec(
+              'inventory',
+              '$others${entry.key}: ${jsonEncode(invalid)}\n',
+            ),
+          );
+        }
+      }
+      final before = snapshot();
+      for (final path in before.keys.where((path) => path.endsWith('.yaml'))) {
+        expect(
+          jsonEncode(await run([path], 2)),
+          isNot(contains('Withheld_v11_marker')),
+        );
+      }
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
+    'migrates v10 to a create-only v11 candidate preserving prior declarations',
+    () async {
+      await cli(['init'], 0);
+      const input = '.devkit/features/catalog/inventory.yaml';
+      const output = 'candidates/inventory.yaml';
+      final spec =
+          _v10Spec(
+                'inventory',
+                'role_bindings: [{id: reader, role: Inventory reader, contract_id: "project:lib/store.dart#Reader"}]\n',
+              )
+              .replaceFirst(
+                'presentation: null',
+                'presentation: {type: list, title_field: label}',
+              )
+              .replaceFirst(
+                'apis: null',
+                'apis: [{id: list_items, contract: inventory_api, operation: listItems}]',
+              );
+      final source = write(input, spec);
+      final sourceBytes = source.readAsBytesSync();
+      const inspect = ['feature', 'inspect', 'catalog', 'inventory'];
+      final legacy = (await cli(inspect, 0))['data'] as Map;
+      for (final field in ['pagination', 'cache', 'forms']) {
+        expect(legacy.containsKey(field), isFalse);
+      }
+      const migrate = [
+        'feature',
+        'spec',
+        'migrate',
+        input,
+        output,
+        '--to',
+        '11',
+      ];
+      final before = snapshot();
+      final planned = await cli([...migrate, '--dry-run'], 0);
+      expect(snapshot(), before);
+      final written = await cli(migrate, 0);
+      final bytes = File(p.joinAll([root.path, ...output.split('/')]))
+          .readAsBytesSync();
+      expect(written['data']['sha256'], {
+        output: sha256.convert(bytes).toString(),
+      });
+      expect(written['data']['sha256'], planned['data']['sha256']);
+      expect(jsonDecode(utf8.decode(bytes)), {
+        ...(Map.of(legacy)
+          ..remove('path')
+          ..remove('status')),
+        'schema_version': 11,
+        'pagination': null,
+        'cache': null,
+        'forms': null,
+      });
+      expect(source.readAsBytesSync(), sourceBytes);
+      expect((await cli(inspect, 0))['data'], legacy);
+      final after = snapshot();
+      await cli(migrate, 2);
+      expect(snapshot(), after);
+    },
+  );
+
   test('rejects malformed v3 typed entries without disclosing field values', () async {
     await cli(['init'], 0);
     const token = 'sk-abcdefghijklmnopqrstuvwxyz';
@@ -2089,6 +2310,11 @@ String _v10Spec(String name, String roleBindings) => _v9Spec(
   name,
   'presentation: null\n$roleBindings',
 ).replaceFirst('schema_version: 9', 'schema_version: 10');
+
+String _v11Spec(String name, String sections) => _v10Spec(
+  name,
+  'role_bindings: null\n$sections',
+).replaceFirst('schema_version: 10', 'schema_version: 11');
 
 String _aliasedSpec(String scalar, int copies) =>
     '''

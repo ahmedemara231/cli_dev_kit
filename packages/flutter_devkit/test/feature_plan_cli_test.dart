@@ -47,7 +47,7 @@ void main() {
   test('exports exact feature context and prompts and refreshes resumed evidence', () async {
     const path = '.devkit/features/catalog/inventory.yaml';
     const spec = '''
-schema_version: 10
+schema_version: 11
 scope: catalog
 name: inventory
 type: read
@@ -85,6 +85,13 @@ presentation:
 role_bindings:
   - {id: state, role: read_state_manager, contract_id: 'package:inventory/state.dart#InventoryState'}
   - {id: cache, role: cache_service, contract_id: null}
+pagination:
+  - {id: inventory, mode: cursor, api_binding: list_items}
+  - {id: history, mode: null, api_binding: null}
+cache:
+  - {id: invalidate, requirement: Refresh inventory after a confirmed update.}
+forms:
+  - {id: update, requirement: null}
 ''';
     write('devkit.yaml', 'schema_version: 1\nprofile: minimal\n');
     write(path, spec);
@@ -128,7 +135,7 @@ role_bindings:
     final report = await cli(command, 0);
     expect(report['kind'], 'feature_context');
     final feature = report['feature'] as Map;
-    expect(feature['schema_version'], 10);
+    expect(feature['schema_version'], 11);
     expect(feature['apis'], [
       {
         'id': 'list_items',
@@ -176,6 +183,19 @@ role_bindings:
       },
       {'id': 'cache', 'role': 'cache_service', 'contract_id': null},
     ]);
+    expect(feature['pagination'], [
+      {'id': 'inventory', 'mode': 'cursor', 'api_binding': 'list_items'},
+      {'id': 'history', 'mode': null, 'api_binding': null},
+    ]);
+    expect(feature['cache'], [
+      {
+        'id': 'invalidate',
+        'requirement': 'Refresh inventory after a confirmed update.',
+      },
+    ]);
+    expect(feature['forms'], [
+      {'id': 'update', 'requirement': null},
+    ]);
     final plan = await cli(['feature', 'plan', 'catalog', 'inventory'], 0);
     expect(plan['feature']['related_features'], feature['related_features']);
     expect(plan['planning']['requirement_evidence']['related_features'], {
@@ -218,6 +238,22 @@ role_bindings:
       'entries': 2,
       'unknown_entries': 1,
     });
+    final behavior = plan['planning']['requirement_evidence'] as Map;
+    expect(behavior['pagination'], {
+      'status': 'partial',
+      'entries': 2,
+      'unknown_entries': 1,
+    });
+    expect(behavior['cache'], {
+      'status': 'recorded',
+      'entries': 1,
+      'unknown_entries': 0,
+    });
+    expect(behavior['forms'], {
+      'status': 'partial',
+      'entries': 1,
+      'unknown_entries': 1,
+    });
     expect(
       plan['planning']['steps'],
       contains(
@@ -250,6 +286,21 @@ role_bindings:
           'action': 'review_role_bindings',
           'status': 'pending',
           'source': 'feature.role_bindings',
+        }),
+        equals({
+          'action': 'review_pagination_requirements',
+          'status': 'pending',
+          'source': 'feature.pagination',
+        }),
+        equals({
+          'action': 'review_cache_requirements',
+          'status': 'pending',
+          'source': 'feature.cache',
+        }),
+        equals({
+          'action': 'review_form_requirements',
+          'status': 'pending',
+          'source': 'feature.forms',
         }),
       ]),
     );

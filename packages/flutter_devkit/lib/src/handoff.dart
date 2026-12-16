@@ -160,6 +160,9 @@ final class HandoffService {
         'skill_versions',
         'rule_versions',
         'role_bindings',
+        'pagination',
+        'cache',
+        'forms',
       ])
         if (recorded.containsKey(section))
           section: recorded[section] as List<Map<String, String?>>?,
@@ -337,6 +340,9 @@ final class HandoffService {
               ('skill_versions', 'review_skill_versions'),
               ('rule_versions', 'review_rule_versions'),
               ('role_bindings', 'review_role_bindings'),
+              ('pagination', 'review_pagination_requirements'),
+              ('cache', 'review_cache_requirements'),
+              ('forms', 'review_form_requirements'),
               ('presentation', 'review_feature_presentation'),
             ])
               if (requirementEvidence[section] case final evidence?
