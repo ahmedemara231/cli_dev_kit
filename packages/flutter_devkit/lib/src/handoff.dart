@@ -164,9 +164,14 @@ final class HandoffService {
           section: recorded[section] as List<Map<String, String?>>?,
     };
     final requirementEvidence = {
-      if (planning)
+      if (planning) ...{
         for (final item in typedRequirements.entries)
           item.key: featureRequirementEvidence(item.value),
+        if (recorded.containsKey('presentation'))
+          'presentation': featurePresentationEvidence(
+            recorded['presentation'] as Map<String, Object?>?,
+          ),
+      },
     };
     final pending =
         recorded['pending_enhancements'] as List<Map<String, Object?>>;
@@ -194,6 +199,8 @@ final class HandoffService {
                       field: value == null ? null : portableText(value),
                   },
               ],
+      if (recorded.containsKey('presentation'))
+        'presentation': recorded['presentation'],
       'pending_enhancements': [
         for (final item in pending)
           {
@@ -328,6 +335,7 @@ final class HandoffService {
               ('tests', 'review_test_requirements'),
               ('skill_versions', 'review_skill_versions'),
               ('rule_versions', 'review_rule_versions'),
+              ('presentation', 'review_feature_presentation'),
             ])
               if (requirementEvidence[section] case final evidence?
                   when evidence['status'] != 'none')

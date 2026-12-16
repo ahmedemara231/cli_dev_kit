@@ -47,7 +47,7 @@ void main() {
   test('exports exact feature context and prompts and refreshes resumed evidence', () async {
     const path = '.devkit/features/catalog/inventory.yaml';
     const spec = '''
-schema_version: 8
+schema_version: 9
 scope: catalog
 name: inventory
 type: read
@@ -74,6 +74,14 @@ skill_versions:
   - {id: inventory-layout, version: 2.1.0-rc.2}
 rule_versions:
   - {id: INVENTORY.API-1, version: null}
+presentation:
+  type: list
+  title_field: product_name
+  image_field: null
+  fields:
+    price: {format: currency}
+    status: {component: badge}
+    internal_id: {visible: false}
 ''';
     write('devkit.yaml', 'schema_version: 1\nprofile: minimal\n');
     write(path, spec);
@@ -117,7 +125,7 @@ rule_versions:
     final report = await cli(command, 0);
     expect(report['kind'], 'feature_context');
     final feature = report['feature'] as Map;
-    expect(feature['schema_version'], 8);
+    expect(feature['schema_version'], 9);
     expect(feature['apis'], [
       {
         'id': 'list_items',
@@ -147,6 +155,16 @@ rule_versions:
     expect(feature['rule_versions'], [
       {'id': 'INVENTORY.API-1', 'version': null},
     ]);
+    expect(feature['presentation'], {
+      'type': 'list',
+      'title_field': 'product_name',
+      'image_field': null,
+      'fields': {
+        'price': {'format': 'currency'},
+        'status': {'component': 'badge'},
+        'internal_id': {'visible': false},
+      },
+    });
     final plan = await cli(['feature', 'plan', 'catalog', 'inventory'], 0);
     expect(plan['feature']['related_features'], feature['related_features']);
     expect(plan['planning']['requirement_evidence']['related_features'], {
@@ -180,6 +198,10 @@ rule_versions:
       'entries': 1,
       'unknown_entries': 1,
     });
+    expect(plan['planning']['requirement_evidence']['presentation'], {
+      'status': 'partial',
+      'field_count': 3,
+    });
     expect(
       plan['planning']['steps'],
       contains(
@@ -202,6 +224,11 @@ rule_versions:
           'action': 'review_rule_versions',
           'status': 'pending',
           'source': 'feature.rule_versions',
+        }),
+        equals({
+          'action': 'review_feature_presentation',
+          'status': 'pending',
+          'source': 'feature.presentation',
         }),
       ]),
     );

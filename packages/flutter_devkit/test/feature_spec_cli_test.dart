@@ -80,7 +80,7 @@ business_rules:
       );
       write(
         'draft space/invalid.yaml',
-        draftText.replaceFirst('schema_version: 5', 'schema_version: 9'),
+        draftText.replaceFirst('schema_version: 5', 'schema_version: 10'),
       );
       final before = snapshot();
       for (final source in [
@@ -192,7 +192,7 @@ business_rules:
     write('malformed.yaml', 'requirements: [unclosed_content_marker\n');
     write(
       'unsupported.yaml',
-      _spec.replaceFirst('schema_version: 1', 'schema_version: 9'),
+      _spec.replaceFirst('schema_version: 1', 'schema_version: 10'),
     );
     write(
       'empty_acceptance.yaml',
@@ -1276,6 +1276,186 @@ business_rules:
     },
   );
 
+  test(
+    'round-trips v9 presentation and reports metadata-only evidence',
+    () async {
+      await cli(['init'], 0);
+      const fixtures = <(String, Map<String, Object?>?, String, int?)>[
+        ('unknown', null, 'unknown', null),
+        (
+          'partial',
+          {'type': null, 'title_field': null, 'fields': null},
+          'partial',
+          null,
+        ),
+        (
+          'nested',
+          {
+            'type': 'list',
+            'fields': {
+              'label': null,
+              'count': {'format': null, 'component': null, 'visible': null},
+            },
+          },
+          'partial',
+          2,
+        ),
+        ('bare', {'type': 'grid'}, 'recorded', null),
+        (
+          'empty',
+          {'type': 'list', 'fields': <String, Object?>{}},
+          'recorded',
+          0,
+        ),
+        (
+          'recorded',
+          {
+            'type': 'list',
+            'title_field': 'Inventory label',
+            'subtitle_field': 'count',
+            'image_field': 'asset.image',
+            'fields': {
+              'Inventory label': {
+                'format': 'short_text',
+                'component': 'body_text',
+                'visible': true,
+              },
+              'count': {'visible': false},
+            },
+          },
+          'recorded',
+          2,
+        ),
+      ];
+      for (final (name, data, status, count) in fixtures) {
+        final draft = '$name.yaml';
+        write(draft, _v9Spec(name, 'presentation: ${jsonEncode(data)}\n'));
+        final report = await run([draft], 0);
+        final evidence = {'status': status, 'field_count': count};
+        expect(report['data']['schema_version'], 9);
+        expect(report['data']['presentation'], evidence);
+        expect(
+          jsonEncode(report),
+          isNot(matches('Inventory label|body_text|short_text')),
+        );
+        await cli(['feature', 'import', draft], 0);
+        final inspected = await cli(['feature', 'inspect', 'catalog', name], 0);
+        expect(inspected['data']['presentation'], data);
+        expect(
+          (await run(['catalog', name], 0))['data']['presentation'],
+          evidence,
+        );
+      }
+    },
+  );
+
+  test('rejects malformed v9 presentation and v9-only fields on v8', () async {
+    const type = {'type': 'list'};
+    final invalid = [
+      [],
+      {'fields': {}},
+      {'type': 'List Mode'},
+      {...type, 'title_field': '../unsafe'},
+      {...type, 'subtitle_field': 'x' * 257},
+      {...type, 'image_field': 1},
+      {...type, 'extra': 'withheld_marker'},
+      {...type, 'fields': []},
+      {
+        ...type,
+        'fields': {'bad/name': null},
+      },
+      {
+        ...type,
+        'fields': {'field': {}},
+      },
+      for (final option in [
+        {'format': 'bad-format'},
+        {'component': 'UpperCase'},
+        {'visible': 'false'},
+        {'hidden': true},
+      ])
+        {
+          ...type,
+          'fields': {'field': option},
+        },
+    ];
+    write(
+      'legacy.yaml',
+      _v8Spec(
+        'inventory',
+        'skill_versions: null\nrule_versions: null\npresentation: null\n',
+      ),
+    );
+    write('missing.yaml', _v9Spec('inventory', ''));
+    for (final (index, data) in invalid.indexed) {
+      write(
+        'invalid_$index.yaml',
+        _v9Spec('inventory', 'presentation: ${jsonEncode(data)}\n'),
+      );
+    }
+    final before = snapshot();
+    for (final path in before.keys.where((path) => path.endsWith('.yaml'))) {
+      expect(
+        jsonEncode(await run([path], 2)),
+        isNot(contains('withheld_marker')),
+      );
+    }
+    expect(snapshot(), before);
+  });
+
+  test(
+    'migrates v8 to a create-only v9 candidate preserving prior declarations',
+    () async {
+      await cli(['init'], 0);
+      const input = '.devkit/features/catalog/inventory.yaml';
+      const output = 'candidates/inventory.yaml';
+      final spec =
+          _v8Spec('inventory', '''
+skill_versions: [{id: inventory-read, version: 1.2.3}]
+rule_versions: [{id: Inventory.Check, version: null}]
+''').replaceFirst(
+            'tests: null',
+            'tests: [{id: verify_list, requirement: Show inventory.}]',
+          );
+      final source = write(input, spec);
+      final sourceBytes = source.readAsBytesSync();
+      const inspect = ['feature', 'inspect', 'catalog', 'inventory'];
+      final legacy = (await cli(inspect, 0))['data'] as Map;
+      expect(legacy.containsKey('presentation'), isFalse);
+      const migrate = [
+        'feature',
+        'spec',
+        'migrate',
+        input,
+        output,
+        '--to',
+        '9',
+      ];
+      final before = snapshot();
+      final planned = await cli([...migrate, '--dry-run'], 0);
+      expect(snapshot(), before);
+      final written = await cli(migrate, 0);
+      final bytes = File(p.joinAll([root.path, ...output.split('/')]))
+          .readAsBytesSync();
+      expect(written['data']['sha256'], {
+        output: sha256.convert(bytes).toString(),
+      });
+      expect(written['data']['sha256'], planned['data']['sha256']);
+      expect(jsonDecode(utf8.decode(bytes)), {
+        ...(Map.of(legacy)
+          ..remove('path')
+          ..remove('status')),
+        'schema_version': 9,
+        'presentation': null,
+      });
+      expect(source.readAsBytesSync(), sourceBytes);
+      expect((await cli(inspect, 0))['data'], legacy);
+      final after = snapshot();
+      await cli(migrate, 2);
+      expect(snapshot(), after);
+    },
+  );
+
   test('rejects malformed v3 typed entries without disclosing field values', () async {
     await cli(['init'], 0);
     const token = 'sk-abcdefghijklmnopqrstuvwxyz';
@@ -1711,6 +1891,11 @@ String _v8Spec(String name, String guidanceVersions) => _v7Spec(
   name,
   'tests: null\n$guidanceVersions',
 ).replaceFirst('schema_version: 7', 'schema_version: 8');
+
+String _v9Spec(String name, String presentation) => _v8Spec(
+  name,
+  'skill_versions: null\nrule_versions: null\n$presentation',
+).replaceFirst('schema_version: 8', 'schema_version: 9');
 
 String _aliasedSpec(String scalar, int copies) =>
     '''

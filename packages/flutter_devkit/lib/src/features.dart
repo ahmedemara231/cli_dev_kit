@@ -29,6 +29,24 @@ Map<String, Object?> featureRequirementEvidence(
   };
 }
 
+Map<String, Object?> featurePresentationEvidence(
+  Map<String, Object?>? presentation,
+) {
+  final fields = presentation?['fields'] as Map<String, Object?>?;
+  final incompleteField = fields?.values.any(
+    (field) => field == null || (field as Map).values.contains(null),
+  );
+  return {
+    'status': switch (presentation) {
+      null => 'unknown',
+      _ when presentation.values.contains(null) || incompleteField == true =>
+        'partial',
+      _ => 'recorded',
+    },
+    'field_count': fields?.length,
+  };
+}
+
 /// Validates project-local feature specifications and reads recorded work.
 ///
 /// Imported specifications record intent. Readiness stays pending until
@@ -61,9 +79,9 @@ final class FeatureService {
     String relativeOutput, {
     required int targetVersion,
   }) {
-    if (targetVersion < 2 || targetVersion > 8) {
+    if (targetVersion < 2 || targetVersion > 9) {
       throw const FormatException(
-        'Expected feature migration target 2 through 8.',
+        'Expected feature migration target 2 through 9.',
       );
     }
     final parts = validateRelativePath(relativeOutput);
@@ -84,7 +102,8 @@ final class FeatureService {
         5 => 'Migration requires a schema v1, v2, v3 or v4 source.',
         6 => 'Migration requires a schema v1, v2, v3, v4 or v5 source.',
         7 => 'Migration requires a schema v1 through v6 source.',
-        _ => 'Migration requires a schema v1 through v7 source.',
+        8 => 'Migration requires a schema v1 through v7 source.',
+        _ => 'Migration requires a schema v1 through v8 source.',
       });
     }
     final candidate = _FeatureSpec.parse({
@@ -99,10 +118,11 @@ final class FeatureService {
       if (targetVersion >= 5 && sourceVersion < 5) 'business_rules': null,
       if (targetVersion >= 6 && sourceVersion < 6) 'related_features': null,
       if (targetVersion >= 7 && sourceVersion < 7) 'tests': null,
-      if (targetVersion == 8) ...{
+      if (targetVersion >= 8 && sourceVersion < 8) ...{
         'skill_versions': null,
         'rule_versions': null,
       },
+      if (targetVersion == 9) 'presentation': null,
     });
     return {relativeOutput: _serialize(candidate)};
   }
@@ -616,9 +636,9 @@ final class _FeatureSpec {
       'design_refs',
     };
     final schema = input['schema_version'];
-    if (schema is! int || schema < 1 || schema > 8) {
+    if (schema is! int || schema < 1 || schema > 9) {
       throw const FormatException(
-        'Expected feature schema_version: 1 through 8.',
+        'Expected feature schema_version: 1 through 9.',
       );
     }
     _checkFields(input, {
@@ -629,7 +649,8 @@ final class _FeatureSpec {
       if (schema >= 5) 'business_rules',
       if (schema >= 6) 'related_features',
       if (schema >= 7) 'tests',
-      if (schema == 8) ...{'skill_versions', 'rule_versions'},
+      if (schema >= 8) ...{'skill_versions', 'rule_versions'},
+      if (schema == 9) 'presentation',
     }, 'feature specification');
     final name = FeatureService._identifier(input['name'], 'name');
     final scope = FeatureService._identifier(input['scope'], 'scope');
@@ -660,7 +681,7 @@ final class _FeatureSpec {
         'business_rules': _requirements(input, 'business_rules', 'requirement'),
       if (schema >= 6) 'related_features': _relatedFeatures(input),
       if (schema >= 7) 'tests': _requirements(input, 'tests', 'requirement'),
-      if (schema == 8) ...{
+      if (schema >= 8) ...{
         'skill_versions': _guidanceVersions(
           input,
           'skill_versions',
@@ -672,6 +693,7 @@ final class _FeatureSpec {
           skill: false,
         ),
       },
+      if (schema == 9) 'presentation': _presentation(input),
     });
   }
 
@@ -719,7 +741,100 @@ final class _FeatureSpec {
         field: featureRequirementEvidence(
           data[field] as List<Map<String, String?>>?,
         ),
+    if (data.containsKey('presentation'))
+      'presentation': featurePresentationEvidence(
+        data['presentation'] as Map<String, Object?>?,
+      ),
   };
+
+  static Map<String, Object?>? _presentation(Map<String, dynamic> input) {
+    if (!input.containsKey('presentation')) {
+      throw const FormatException(
+        'Specify presentation or use null for unknown.',
+      );
+    }
+    final presentation = input['presentation'];
+    if (presentation == null) return null;
+    if (presentation is! Map || !presentation.containsKey('type')) {
+      throw const FormatException(
+        'Expected a presentation mapping with a type or null type.',
+      );
+    }
+    const displayFields = ['title_field', 'subtitle_field', 'image_field'];
+    _checkFields(presentation, {
+      'type',
+      ...displayFields,
+      'fields',
+    }, 'presentation');
+    final type = presentation['type'];
+    return {
+      'type': type == null
+          ? null
+          : FeatureService._identifier(type, 'presentation type'),
+      for (final field in displayFields)
+        if (presentation.containsKey(field))
+          field: presentation[field] == null
+              ? null
+              : _presentationFieldName(presentation[field]),
+      if (presentation.containsKey('fields'))
+        'fields': _presentationFields(presentation['fields']),
+    };
+  }
+
+  static Map<String, Object?>? _presentationFields(Object? value) {
+    if (value == null) return null;
+    if (value is! Map) {
+      throw const FormatException('Presentation fields must be a mapping.');
+    }
+    return {
+      for (final MapEntry(key: field, value: options) in value.entries)
+        _presentationFieldName(field): _presentationFieldOptions(options),
+    };
+  }
+
+  static String _presentationFieldName(Object? value) {
+    final name = _text(value, 'presentation field name');
+    if (name.length > 256 || _displayFieldName.stringMatch(name) != name) {
+      throw const FormatException('Expected a safe presentation field name.');
+    }
+    return name;
+  }
+
+  static final _displayFieldName = RegExp(
+    r'^[\p{L}\p{N}_][\p{L}\p{N}_. -]*$',
+    unicode: true,
+  );
+
+  static Map<String, Object?>? _presentationFieldOptions(Object? value) {
+    if (value == null) return null;
+    if (value is! Map || value.isEmpty) {
+      throw const FormatException(
+        'Expected a nonempty presentation field options mapping or null.',
+      );
+    }
+    const identifiers = ['format', 'component'];
+    _checkFields(value, {
+      ...identifiers,
+      'visible',
+    }, 'presentation field options');
+    final visible = value['visible'];
+    if (visible != null && visible is! bool) {
+      throw const FormatException(
+        'Presentation field visibility must be boolean or null.',
+      );
+    }
+    return {
+      for (final option in identifiers)
+        if (value.containsKey(option))
+          option: value[option] == null
+              ? null
+              : FeatureService._identifier(
+                  value[option],
+                  'presentation field $option',
+                ),
+      if (value.containsKey('visible')) 'visible': visible,
+    };
+  }
 
   static List<Map<String, String?>>? _guidanceVersions(
     Map<String, dynamic> input,

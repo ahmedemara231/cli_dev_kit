@@ -906,6 +906,14 @@ capabilities:
     requirement: Explicitly migrate older feature drafts to create-only v8 candidates with earlier typed sections preserved and skill and rule versions initialized as unknown.
     specification_section: 86
     status: verified
+  - id: C10.28
+    requirement: Preserve typed presentation layout and display field selections with explicit unknowns through validation, planning and portable context.
+    specification_section: 23
+    status: verified
+  - id: C10.29
+    requirement: Explicitly migrate older feature drafts to create-only v9 candidates with earlier typed sections preserved and presentation initialized as unknown.
+    specification_section: 86
+    status: verified
   acceptance_criteria:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
   implementation_paths:
@@ -927,6 +935,7 @@ capabilities:
   - feature spec migrate FILE OUTPUT --to 6
   - feature spec migrate FILE OUTPUT --to 7
   - feature spec migrate FILE OUTPUT --to 8
+  - feature spec migrate FILE OUTPUT --to 9
   - feature context SCOPE NAME [--max-bytes N]
   - feature prompt SCOPE NAME [--max-bytes N]
   - feature resume SCOPE NAME [--expect-source SHA] [--max-bytes N]
@@ -963,18 +972,19 @@ capabilities:
     - T-003ap/Typed related features and v6 migration
     - T-003aq/Typed test requirements and v7 migration
     - T-003ar/Typed skill and rule versions and v8 migration
-    source_revision: T-003ar
+    - T-003as/Typed presentation declarations and v9 migration
+    source_revision: T-003as
   limitations:
-  - Schemas 1 through 8 have validated storage identities. Schema 3 adds navigation and permission intent,
+  - Schemas 1 through 9 have validated storage identities. Schema 3 adds navigation and permission intent,
     schema 4 adds API binding intent, schema 5 adds business rules, schema 6 adds related feature identities,
-    schema 7 adds test requirements, and schema 8 adds exact skill and rule version intent. Recorded skill
-    and rule versions carry pending review of applicability. Migration creates a separate
+    schema 7 adds test requirements, schema 8 adds skill and rule version intent, and schema 9 adds presentation
+    declarations. These declarations carry pending review of applicability. Migration creates a separate
     candidate with unknown states for new sections. Active record replacement has passed the Linux, macOS and Windows matrix.
     Remaining feature fields and consuming workflows are open.
   blockers: []
   remaining_tasks:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
-  next_action: Record bounded feature presentation type and explicit display field selections with unknowns and preserve them through feature planning and context.
+  next_action: Use explicitly selected feature list title and subtitle fields in the stored-response Flutter preview with exact source and safety checks.
 - id: C11
   name: Code Generation
   specification_refs:
