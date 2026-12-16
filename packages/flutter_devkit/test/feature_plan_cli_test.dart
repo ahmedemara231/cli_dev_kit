@@ -47,7 +47,7 @@ void main() {
   test('exports exact feature context and prompts and refreshes resumed evidence', () async {
     const path = '.devkit/features/catalog/inventory.yaml';
     const spec = '''
-schema_version: 5
+schema_version: 6
 scope: catalog
 name: inventory
 type: read
@@ -64,6 +64,9 @@ business_rules:
   - id: approved_values
     requirement: 'Review [prototype](https://www.figma.com/design/fixture) and [owner](https://fixture_handle@mirror.example.invalid/permission).'
   - {id: minimum_order, requirement: null}
+related_features:
+  - {id: history, feature: catalog/inventory_history}
+  - {id: audits, feature: null}
 ''';
     write('devkit.yaml', 'schema_version: 1\nprofile: minimal\n');
     write(path, spec);
@@ -107,7 +110,7 @@ business_rules:
     final report = await cli(command, 0);
     expect(report['kind'], 'feature_context');
     final feature = report['feature'] as Map;
-    expect(feature['schema_version'], 5);
+    expect(feature['schema_version'], 6);
     expect(feature['apis'], [
       {
         'id': 'list_items',
@@ -123,6 +126,27 @@ business_rules:
       },
       {'id': 'minimum_order', 'requirement': null},
     ]);
+    expect(feature['related_features'], [
+      {'id': 'history', 'feature': 'catalog/inventory_history'},
+      {'id': 'audits', 'feature': null},
+    ]);
+    final plan = await cli(['feature', 'plan', 'catalog', 'inventory'], 0);
+    expect(plan['feature']['related_features'], feature['related_features']);
+    expect(plan['planning']['requirement_evidence']['related_features'], {
+      'status': 'partial',
+      'entries': 2,
+      'unknown_entries': 1,
+    });
+    expect(
+      plan['planning']['steps'],
+      contains(
+        equals({
+          'action': 'review_related_features',
+          'status': 'pending',
+          'source': 'feature.related_features',
+        }),
+      ),
+    );
     expect(jsonEncode(report), isNot(matches('figma.com|fixture_handle')));
     expect((report['architecture_decisions'] as List).single['id'], 'ADR-002');
 

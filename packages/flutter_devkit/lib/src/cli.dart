@@ -2853,8 +2853,9 @@ final class DevKitCli {
           '3' => 3,
           '4' => 4,
           '5' => 5,
+          '6' => 6,
           _ => throw const FormatException(
-            'Expected feature migration target 2, 3, 4 or 5.',
+            'Expected feature migration target 2, 3, 4, 5 or 6.',
           ),
         };
         return _apply(

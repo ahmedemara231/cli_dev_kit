@@ -882,6 +882,14 @@ capabilities:
     requirement: Generate a create-only feature scaffold from an exact project-local feature specification using the effective generator and reported source provenance.
     specification_section: 23
     status: verified
+  - id: C10.22
+    requirement: Preserve typed related feature identities and explicit unknowns through validation, planning and portable context.
+    specification_section: 23
+    status: verified
+  - id: C10.23
+    requirement: Explicitly migrate older feature drafts to create-only v6 candidates with earlier typed sections preserved and related features initialized as unknown.
+    specification_section: 86
+    status: verified
   acceptance_criteria:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
   implementation_paths:
@@ -900,6 +908,7 @@ capabilities:
   - feature spec migrate FILE OUTPUT --to 3
   - feature spec migrate FILE OUTPUT --to 4
   - feature spec migrate FILE OUTPUT --to 5
+  - feature spec migrate FILE OUTPUT --to 6
   - feature context SCOPE NAME [--max-bytes N]
   - feature prompt SCOPE NAME [--max-bytes N]
   - feature resume SCOPE NAME [--expect-source SHA] [--max-bytes N]
@@ -933,16 +942,18 @@ capabilities:
     - T-003am/Deterministic portable feature prompt
     - T-003an/Current feature resume context
     - T-003ao/Exact spec-driven feature scaffolding
-    source_revision: T-003ao
+    - T-003ap/Typed related features and v6 migration
+    source_revision: T-003ap
   limitations:
-  - Schemas 1 through 5 have validated storage identities. Schema 3 adds declarative navigation and
-    permission requirements, schema 4 adds stored API binding intent, and schema 5 adds business rules.
-    Migration creates a separate candidate with unknown states for new sections. Active record replacement
-    has passed the Linux, macOS and Windows matrix. Remaining feature fields and consuming workflows are open.
+  - Schemas 1 through 6 have validated storage identities. Schema 3 adds navigation and permission intent,
+    schema 4 adds API binding intent, schema 5 adds business rules, and schema 6 adds related feature identities.
+    Related features record intent and carry pending review. Migration creates a separate candidate with unknown
+    states for new sections. Active record replacement has passed the Linux, macOS and Windows matrix.
+    Remaining feature fields and consuming workflows are open.
   blockers: []
   remaining_tasks:
   - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
-  next_action: Record typed related feature identities with explicit unknowns and preserve them through feature planning and context.
+  next_action: Record typed test requirements with explicit unknowns and preserve them through feature planning and context.
 - id: C11
   name: Code Generation
   specification_refs:

@@ -155,6 +155,7 @@ final class HandoffService {
         'permissions',
         'apis',
         'business_rules',
+        'related_features',
       ])
         if (recorded.containsKey(section))
           section: recorded[section] as List<Map<String, String?>>?,
@@ -320,6 +321,7 @@ final class HandoffService {
               ('permissions', 'review_permission_requirements'),
               ('apis', 'review_api_requirements'),
               ('business_rules', 'review_business_rules'),
+              ('related_features', 'review_related_features'),
             ])
               if (requirementEvidence[section] case final evidence?
                   when evidence['status'] != 'none')

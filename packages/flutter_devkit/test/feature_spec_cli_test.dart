@@ -80,7 +80,7 @@ business_rules:
       );
       write(
         'draft space/invalid.yaml',
-        draftText.replaceFirst('schema_version: 5', 'schema_version: 6'),
+        draftText.replaceFirst('schema_version: 5', 'schema_version: 7'),
       );
       final before = snapshot();
       for (final source in [
@@ -192,7 +192,7 @@ business_rules:
     write('malformed.yaml', 'requirements: [unclosed_content_marker\n');
     write(
       'unsupported.yaml',
-      _spec.replaceFirst('schema_version: 1', 'schema_version: 6'),
+      _spec.replaceFirst('schema_version: 1', 'schema_version: 7'),
     );
     write(
       'empty_acceptance.yaml',
@@ -799,6 +799,147 @@ apis:
     },
   );
 
+  test('round-trips v6 related features and distinguishes unknown and empty values', () async {
+    await cli(['init'], 0);
+    const known = {'id': 'stock_history', 'feature': 'reports/stock_history'};
+    const unresolved = {'id': 'order_limits', 'feature': null};
+    for (final (name, entries, unknown)
+        in <(String, List<Map<String, Object?>>?, int?)>[
+          ('unknown', null, null),
+          ('none', [], 0),
+          ('partial', [known, unresolved], 1),
+          ('recorded', [known], 0),
+        ]) {
+      final draft = '$name.yaml';
+      write(draft, _v6Spec(name, 'related_features: ${jsonEncode(entries)}\n'));
+      final before = snapshot();
+      final validated = await run([draft], 0);
+      final evidence = {
+        'status': name,
+        'entries': entries?.length,
+        'unknown_entries': unknown,
+      };
+      expect(validated['data']['schema_version'], 6);
+      expect(validated['data']['related_features'], evidence);
+      expect(jsonEncode(validated), isNot(contains('reports/stock_history')));
+      expect(snapshot(), before);
+      await cli(['feature', 'import', draft], 0);
+      final inspected = await cli(['feature', 'inspect', 'catalog', name], 0);
+      expect(inspected['data']['related_features'], entries);
+      expect(
+        (await run(['catalog', name], 0))['data']['related_features'],
+        evidence,
+      );
+    }
+  });
+
+  test(
+    'rejects malformed v6 related features and v6-only fields on v5',
+    () async {
+      write('missing.yaml', _v6Spec('inventory', ''));
+      write(
+        'legacy.yaml',
+        _v5Spec('inventory', 'business_rules: null\nrelated_features: null\n'),
+      );
+      const unsafe = [
+        'reports',
+        'reports/stock/extra',
+        '../stock',
+        'Reports/stock',
+        'reports/CON',
+        'reports/con',
+        'reports/stock\\more',
+      ];
+      for (final (index, identity) in unsafe.indexed) {
+        final entries = [
+          {'id': 'history', 'feature': identity},
+        ];
+        write(
+          'unsafe_$index.yaml',
+          _v6Spec('inventory', 'related_features: ${jsonEncode(entries)}\n'),
+        );
+      }
+      write(
+        'incomplete.yaml',
+        _v6Spec('inventory', 'related_features: [{id: history}]\n'),
+      );
+      final before = snapshot();
+      for (final draft in [
+        'missing.yaml',
+        'legacy.yaml',
+        'incomplete.yaml',
+        for (final (index, _) in unsafe.indexed) 'unsafe_$index.yaml',
+      ]) {
+        await run([draft], 2);
+      }
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
+    'migrates v5 to a create-only v6 candidate preserving typed fields',
+    () async {
+      await cli(['init'], 0);
+      const input = '.devkit/features/catalog/inventory.yaml';
+      const output = 'candidates/inventory.yaml';
+      final spec =
+          _v5Spec('inventory', '''
+business_rules:
+  - {id: available_stock, requirement: Check stock before ordering.}
+''').replaceFirst(
+            'apis: null',
+            'apis: [{id: read_items, contract: inventory_api, operation: listItems}]',
+          );
+      final source = write(input, spec);
+      final sourceBytes = source.readAsBytesSync();
+      const inspect = ['feature', 'inspect', 'catalog', 'inventory'];
+      final legacy = (await cli(inspect, 0))['data'] as Map;
+      expect(legacy.containsKey('related_features'), isFalse);
+      expect(
+        ((await run(['catalog', 'inventory'], 0))['data'] as Map).containsKey(
+          'related_features',
+        ),
+        isFalse,
+      );
+      const migrate = [
+        'feature',
+        'spec',
+        'migrate',
+        input,
+        output,
+        '--to',
+        '6',
+      ];
+      final before = snapshot();
+      final planned = await cli([...migrate, '--dry-run'], 0);
+      expect(snapshot(), before);
+      final written = await cli(migrate, 0);
+      final bytes = File(p.joinAll([root.path, ...output.split('/')]))
+          .readAsBytesSync();
+      expect(written['data']['sha256'], {
+        output: sha256.convert(bytes).toString(),
+      });
+      expect(written['data']['sha256'], planned['data']['sha256']);
+      expect(jsonDecode(utf8.decode(bytes)), {
+        ...(Map.of(legacy)
+          ..remove('path')
+          ..remove('status')),
+        'schema_version': 6,
+        'related_features': null,
+      });
+      expect((await run([output], 0))['data']['related_features'], {
+        'status': 'unknown',
+        'entries': null,
+        'unknown_entries': null,
+      });
+      expect(source.readAsBytesSync(), sourceBytes);
+      expect((await cli(inspect, 0))['data'], legacy);
+      final after = snapshot();
+      await cli(migrate, 2);
+      expect(snapshot(), after);
+    },
+  );
+
   test('rejects malformed v3 typed entries without disclosing field values', () async {
     await cli(['init'], 0);
     const token = 'sk-abcdefghijklmnopqrstuvwxyz';
@@ -1219,6 +1360,11 @@ String _v5Spec(String name, String businessRules) => _v4Spec(
   name,
   'apis: null\n$businessRules',
 ).replaceFirst('schema_version: 4', 'schema_version: 5');
+
+String _v6Spec(String name, String relatedFeatures) => _v5Spec(
+  name,
+  'business_rules: null\n$relatedFeatures',
+).replaceFirst('schema_version: 5', 'schema_version: 6');
 
 String _aliasedSpec(String scalar, int copies) =>
     '''
