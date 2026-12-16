@@ -47,7 +47,7 @@ void main() {
   test('exports exact feature context and prompts and refreshes resumed evidence', () async {
     const path = '.devkit/features/catalog/inventory.yaml';
     const spec = '''
-schema_version: 11
+schema_version: 12
 scope: catalog
 name: inventory
 type: read
@@ -92,6 +92,15 @@ cache:
   - {id: invalidate, requirement: Refresh inventory after a confirmed update.}
 forms:
   - {id: update, requirement: null}
+design_refs:
+  - {role: approved_frame, url: 'https://www.figma.com/design/localonly?node-id=1-2'}
+design_requirements:
+  - id: narrow_layout
+    role: mobile
+    requirement: 'Match the approved [layout](https://www.figma.com/design/layout).'
+  - {id: empty_state, role: empty, requirement: null}
+pending_implementation:
+  - {id: wire_refresh, requirement: Connect the approved refresh behavior.}
 ''';
     write('devkit.yaml', 'schema_version: 1\nprofile: minimal\n');
     write(path, spec);
@@ -135,7 +144,7 @@ forms:
     final report = await cli(command, 0);
     expect(report['kind'], 'feature_context');
     final feature = report['feature'] as Map;
-    expect(feature['schema_version'], 11);
+    expect(feature['schema_version'], 12);
     expect(feature['apis'], [
       {
         'id': 'list_items',
@@ -196,6 +205,21 @@ forms:
     expect(feature['forms'], [
       {'id': 'update', 'requirement': null},
     ]);
+    expect(feature.containsKey('design_refs'), isFalse);
+    expect(feature['design_requirements'], [
+      {
+        'id': 'narrow_layout',
+        'role': 'mobile',
+        'requirement': 'Match the approved [layout]([Figma link omitted]).',
+      },
+      {'id': 'empty_state', 'role': 'empty', 'requirement': null},
+    ]);
+    expect(feature['pending_implementation'], [
+      {
+        'id': 'wire_refresh',
+        'requirement': 'Connect the approved refresh behavior.',
+      },
+    ]);
     final plan = await cli(['feature', 'plan', 'catalog', 'inventory'], 0);
     expect(plan['feature']['related_features'], feature['related_features']);
     expect(plan['planning']['requirement_evidence']['related_features'], {
@@ -254,6 +278,16 @@ forms:
       'entries': 1,
       'unknown_entries': 1,
     });
+    expect(behavior['design_requirements'], {
+      'status': 'partial',
+      'entries': 2,
+      'unknown_entries': 1,
+    });
+    expect(behavior['pending_implementation'], {
+      'status': 'recorded',
+      'entries': 1,
+      'unknown_entries': 0,
+    });
     expect(
       plan['planning']['steps'],
       contains(
@@ -302,6 +336,16 @@ forms:
           'status': 'pending',
           'source': 'feature.forms',
         }),
+        equals({
+          'action': 'review_design_requirements',
+          'status': 'pending',
+          'source': 'feature.design_requirements',
+        }),
+        equals({
+          'action': 'review_pending_implementation',
+          'status': 'pending',
+          'source': 'feature.pending_implementation',
+        }),
       ]),
     );
     expect(jsonEncode(report), isNot(matches('figma.com|fixture_handle')));
@@ -326,7 +370,7 @@ forms:
       featureResource['fingerprint']['value'],
       isNot(featureResource['source_fingerprint']['value']),
     );
-    expect(report['context_manifest']['redacted_figma_links'], 1);
+    expect(report['context_manifest']['redacted_figma_links'], 2);
     expect(report['context_manifest']['redacted_credential_links'], 1);
     Future<void> verifyBudget(List<String> args, Map payload) async {
       final size = utf8.encode(jsonEncode(payload)).length;

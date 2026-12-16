@@ -2860,8 +2860,9 @@ final class DevKitCli {
           '9' => 9,
           '10' => 10,
           '11' => 11,
+          '12' => 12,
           _ => throw const FormatException(
-            'Expected feature migration target 2 through 11.',
+            'Expected feature migration target 2 through 12.',
           ),
         };
         return _apply(

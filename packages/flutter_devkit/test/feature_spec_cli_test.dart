@@ -80,7 +80,7 @@ business_rules:
       );
       write(
         'draft space/invalid.yaml',
-        draftText.replaceFirst('schema_version: 5', 'schema_version: 12'),
+        draftText.replaceFirst('schema_version: 5', 'schema_version: 13'),
       );
       final before = snapshot();
       for (final source in [
@@ -192,7 +192,7 @@ business_rules:
     write('malformed.yaml', 'requirements: [unclosed_content_marker\n');
     write(
       'unsupported.yaml',
-      _spec.replaceFirst('schema_version: 1', 'schema_version: 12'),
+      _spec.replaceFirst('schema_version: 1', 'schema_version: 13'),
     );
     write(
       'empty_acceptance.yaml',
@@ -1865,6 +1865,240 @@ rule_versions: [{id: Inventory.Check, version: null}]
     },
   );
 
+  test('round-trips v12 design and implementation requirements', () async {
+    await cli(['init'], 0);
+    const design = {
+      'id': 'empty_layout',
+      'role': 'empty_state',
+      'requirement': 'Withheld_design_marker.',
+    };
+    const pending = {
+      'id': 'implement_view',
+      'requirement': 'Withheld_implementation_marker.',
+    };
+    for (final (name, designs, tasks, unknownDesign, unknownImplementation)
+        in <
+          (
+            String,
+            List<Map<String, Object?>>?,
+            List<Map<String, Object?>>?,
+            int?,
+            int?,
+          )
+        >[
+          ('unknown', null, null, null, null),
+          ('none', [], [], 0, 0),
+          (
+            'partial',
+            [
+              design,
+              {
+                'id': 'unknown_role',
+                'role': null,
+                'requirement': 'Choose component.',
+              },
+              {
+                'id': 'unknown_requirement',
+                'role': 'loading',
+                'requirement': null,
+              },
+            ],
+            [
+              pending,
+              {'id': 'unknown_task', 'requirement': null},
+            ],
+            2,
+            1,
+          ),
+          ('recorded', [design], [pending], 0, 0),
+        ]) {
+      final draft = '$name.yaml';
+      final sections = {
+        'design_requirements': designs,
+        'pending_implementation': tasks,
+      };
+      write(
+        draft,
+        _v12Spec(
+          name,
+          sections.entries
+              .map((entry) => '${entry.key}: ${jsonEncode(entry.value)}\n')
+              .join(),
+        ),
+      );
+      final before = snapshot();
+      final validation = await run([draft], 0);
+      expect(validation['data']['schema_version'], 12);
+      expect(
+        jsonEncode(validation),
+        isNot(matches('Withheld_(design|implementation)_marker|figma.com')),
+      );
+      expect(snapshot(), before);
+      await cli(['feature', 'import', draft], 0);
+      final inspected = (await cli([
+        'feature',
+        'inspect',
+        'catalog',
+        name,
+      ], 0))['data'];
+      final stored = (await run(['catalog', name], 0))['data'];
+      for (final entry in sections.entries) {
+        final evidence = {
+          'status': name,
+          'entries': entry.value?.length,
+          'unknown_entries': entry.key == 'design_requirements'
+              ? unknownDesign
+              : unknownImplementation,
+        };
+        expect(validation['data'][entry.key], evidence);
+        expect(stored[entry.key], evidence);
+        expect(inspected[entry.key], entry.value);
+      }
+    }
+  });
+
+  test(
+    'rejects malformed v12 requirements and v12-only fields on v11',
+    () async {
+      const design = {
+        'id': 'loading',
+        'role': 'loading_state',
+        'requirement': null,
+      };
+      const task = {'id': 'loading', 'requirement': 'Withheld_marker.'};
+      final invalid = <String, List<Object>>{
+        'design_requirements': [
+          design,
+          [design, design],
+          [
+            {'id': 'loading', 'role': null},
+          ],
+          [
+            {'id': 'loading', 'requirement': null},
+          ],
+          [
+            {...design, 'role': 'loading-state'},
+          ],
+          [
+            {...design, 'role': 1},
+          ],
+          [
+            {...design, 'requirement': []},
+          ],
+          [
+            {...design, 'url': 'Withheld_marker.'},
+          ],
+        ],
+        'pending_implementation': [
+          task,
+          [task, task],
+          [
+            {'id': 'loading'},
+          ],
+          [
+            {...task, 'id': 'unsafe/path'},
+          ],
+          [
+            {...task, 'requirement': 1},
+          ],
+          [
+            {...task, 'status': 'done'},
+          ],
+        ],
+      };
+      write(
+        'legacy.yaml',
+        _v11Spec(
+          'inventory',
+          'pagination: null\ncache: null\nforms: null\ndesign_requirements: null\npending_implementation: null\n',
+        ),
+      );
+      for (final entry in invalid.entries) {
+        final others = invalid.keys
+            .where((field) => field != entry.key)
+            .map((field) => '$field: null\n')
+            .join();
+        write('missing_${entry.key}.yaml', _v12Spec('inventory', others));
+        for (final (index, data) in entry.value.indexed) {
+          write(
+            '${entry.key}_$index.yaml',
+            _v12Spec('inventory', '$others${entry.key}: ${jsonEncode(data)}\n'),
+          );
+        }
+      }
+      final before = snapshot();
+      for (final name in before.keys.where((name) => name.endsWith('.yaml'))) {
+        expect(
+          jsonEncode(await run([name], 2)),
+          isNot(contains('Withheld_marker')),
+        );
+      }
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
+    'migrates v11 to create-only v12 including local Figma design references',
+    () async {
+      await cli(['init'], 0);
+      const input = '.devkit/features/catalog/inventory.yaml';
+      const output = 'candidates/inventory.yaml';
+      final source = write(
+        input,
+        _v11Spec('inventory', '''
+pagination: [{id: list_page, mode: page, api_binding: list_items}]
+cache: [{id: local_cache, requirement: Keep an offline snapshot.}]
+forms: [{id: editor_form, requirement: null}]
+''').replaceFirst(
+          'presentation: null',
+          'presentation: {type: list, title_field: label}',
+        ),
+      );
+      final sourceBytes = source.readAsBytesSync();
+      const inspect = ['feature', 'inspect', 'catalog', 'inventory'];
+      final legacy = (await cli(inspect, 0))['data'] as Map;
+      expect(
+        legacy['design_refs'].single['url'],
+        'https://www.figma.com/design/a1b2c3/Fixture?node-id=1-2',
+      );
+      for (final field in ['design_requirements', 'pending_implementation']) {
+        expect(legacy.containsKey(field), isFalse);
+      }
+      const migrate = [
+        'feature',
+        'spec',
+        'migrate',
+        input,
+        output,
+        '--to',
+        '12',
+      ];
+      final before = snapshot();
+      final planned = await cli([...migrate, '--dry-run'], 0);
+      expect(snapshot(), before);
+      final written = await cli(migrate, 0);
+      final bytes = File(p.joinAll([root.path, ...output.split('/')]))
+          .readAsBytesSync();
+      expect(written['data']['sha256'], {
+        output: sha256.convert(bytes).toString(),
+      });
+      expect(written['data']['sha256'], planned['data']['sha256']);
+      expect(jsonDecode(utf8.decode(bytes)), {
+        ...(Map.of(legacy)
+          ..remove('path')
+          ..remove('status')),
+        'schema_version': 12,
+        'design_requirements': null,
+        'pending_implementation': null,
+      });
+      expect(source.readAsBytesSync(), sourceBytes);
+      expect((await cli(inspect, 0))['data'], legacy);
+      final after = snapshot();
+      await cli(migrate, 2);
+      expect(snapshot(), after);
+    },
+  );
+
   test('rejects malformed v3 typed entries without disclosing field values', () async {
     await cli(['init'], 0);
     const token = 'sk-abcdefghijklmnopqrstuvwxyz';
@@ -2315,6 +2549,11 @@ String _v11Spec(String name, String sections) => _v10Spec(
   name,
   'role_bindings: null\n$sections',
 ).replaceFirst('schema_version: 10', 'schema_version: 11');
+
+String _v12Spec(String name, String sections) => _v11Spec(
+  name,
+  'pagination: null\ncache: null\nforms: null\n$sections',
+).replaceFirst('schema_version: 11', 'schema_version: 12');
 
 String _aliasedSpec(String scalar, int copies) =>
     '''

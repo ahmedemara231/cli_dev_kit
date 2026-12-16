@@ -237,6 +237,8 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C10.32 | §86 | Explicitly migrate older feature drafts to create-only v10 candidates with earlier typed sections preserved and role bindings initialized as unknown. |
 | C10.33 | §23 | Preserve typed pagination, cache and form requirements with explicit unknowns through feature validation, planning and portable context. |
 | C10.34 | §86 | Explicitly migrate older feature drafts to create-only v11 candidates with earlier typed sections preserved and pagination, cache and form requirements initialized as unknown. |
+| C10.35 | §23 | Preserve typed design and pending implementation requirements with explicit unknowns and keep private design links out of portable feature context. |
+| C10.36 | §86 | Explicitly migrate older feature drafts to create-only v12 candidates with earlier typed sections and local design references preserved and new sections initialized as unknown. |
 | C12.5 | §§20, 49, 62, 88 | `generation.dart`, `cli.dart` and `template_cli_test.dart` verify explicit literal extraction, protected and previewed writes, and golden generation through `make`. |
 | C12.6 | §§12, 20, 49, 62, 88 | `guidance.dart`, `generation.dart`, `cli.dart` and `template_cli_test.dart` verify exact skill example selection, guarded extraction, and reproducible generation. |
 | C04.4 | §§13, 55 | `guidance.dart`, `cli.dart` and `rule_explain_cli_test.dart` verify exact rule explanation, effective profile overrides, scoped evidence and severity-sensitive exit behavior. |

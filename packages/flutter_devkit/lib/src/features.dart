@@ -79,9 +79,9 @@ final class FeatureService {
     String relativeOutput, {
     required int targetVersion,
   }) {
-    if (targetVersion < 2 || targetVersion > 11) {
+    if (targetVersion < 2 || targetVersion > 12) {
       throw const FormatException(
-        'Expected feature migration target 2 through 11.',
+        'Expected feature migration target 2 through 12.',
       );
     }
     final parts = validateRelativePath(relativeOutput);
@@ -105,7 +105,8 @@ final class FeatureService {
         8 => 'Migration requires a schema v1 through v7 source.',
         9 => 'Migration requires a schema v1 through v8 source.',
         10 => 'Migration requires a schema v1 through v9 source.',
-        _ => 'Migration requires a schema v1 through v10 source.',
+        11 => 'Migration requires a schema v1 through v10 source.',
+        _ => 'Migration requires a schema v1 through v11 source.',
       });
     }
     final candidate = _FeatureSpec.parse({
@@ -126,10 +127,14 @@ final class FeatureService {
       },
       if (targetVersion >= 9 && sourceVersion < 9) 'presentation': null,
       if (targetVersion >= 10 && sourceVersion < 10) 'role_bindings': null,
-      if (targetVersion == 11) ...{
+      if (targetVersion >= 11 && sourceVersion < 11) ...{
         'pagination': null,
         'cache': null,
         'forms': null,
+      },
+      if (targetVersion == 12) ...{
+        'design_requirements': null,
+        'pending_implementation': null,
       },
     });
     return {relativeOutput: _serialize(candidate)};
@@ -705,9 +710,9 @@ final class _FeatureSpec {
       'design_refs',
     };
     final schema = input['schema_version'];
-    if (schema is! int || schema < 1 || schema > 11) {
+    if (schema is! int || schema < 1 || schema > 12) {
       throw const FormatException(
-        'Expected feature schema_version: 1 through 11.',
+        'Expected feature schema_version: 1 through 12.',
       );
     }
     _checkFields(input, {
@@ -721,7 +726,8 @@ final class _FeatureSpec {
       if (schema >= 8) ...{'skill_versions', 'rule_versions'},
       if (schema >= 9) 'presentation',
       if (schema >= 10) 'role_bindings',
-      if (schema == 11) ...{'pagination', 'cache', 'forms'},
+      if (schema >= 11) ...{'pagination', 'cache', 'forms'},
+      if (schema == 12) ...{'design_requirements', 'pending_implementation'},
     }, 'feature specification');
     final name = FeatureService._identifier(input['name'], 'name');
     final scope = FeatureService._identifier(input['scope'], 'scope');
@@ -766,10 +772,18 @@ final class _FeatureSpec {
       },
       if (schema >= 9) 'presentation': _presentation(input),
       if (schema >= 10) 'role_bindings': _roleBindings(input),
-      if (schema == 11) ...{
+      if (schema >= 11) ...{
         'pagination': _pagination(input),
         'cache': _requirements(input, 'cache', 'requirement'),
         'forms': _requirements(input, 'forms', 'requirement'),
+      },
+      if (schema == 12) ...{
+        'design_requirements': _designRequirements(input),
+        'pending_implementation': _requirements(
+          input,
+          'pending_implementation',
+          'requirement',
+        ),
       },
     });
   }
@@ -817,6 +831,8 @@ final class _FeatureSpec {
       'pagination',
       'cache',
       'forms',
+      'design_requirements',
+      'pending_implementation',
     ])
       if (data.containsKey(field))
         field: featureRequirementEvidence(
@@ -827,6 +843,24 @@ final class _FeatureSpec {
         data['presentation'] as Map<String, Object?>?,
       ),
   };
+
+  static List<Map<String, String?>>? _designRequirements(
+    Map<String, dynamic> input,
+  ) {
+    final entries = _requirements(
+      input,
+      'design_requirements',
+      'role',
+      extraDetail: 'requirement',
+    );
+    if (entries == null) return null;
+    for (final entry in entries) {
+      if (entry['role'] case final String role) {
+        FeatureService._identifier(role, 'design requirement role');
+      }
+    }
+    return entries;
+  }
 
   static List<Map<String, String?>>? _pagination(Map<String, dynamic> input) {
     final entries = _requirements(

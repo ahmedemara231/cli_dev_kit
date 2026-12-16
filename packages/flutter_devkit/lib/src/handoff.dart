@@ -163,6 +163,8 @@ final class HandoffService {
         'pagination',
         'cache',
         'forms',
+        'design_requirements',
+        'pending_implementation',
       ])
         if (recorded.containsKey(section))
           section: recorded[section] as List<Map<String, String?>>?,
@@ -343,6 +345,8 @@ final class HandoffService {
               ('pagination', 'review_pagination_requirements'),
               ('cache', 'review_cache_requirements'),
               ('forms', 'review_form_requirements'),
+              ('design_requirements', 'review_design_requirements'),
+              ('pending_implementation', 'review_pending_implementation'),
               ('presentation', 'review_feature_presentation'),
             ])
               if (requirementEvidence[section] case final evidence?
