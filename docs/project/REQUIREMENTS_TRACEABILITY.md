@@ -232,6 +232,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C10.27 | §86 | Explicitly migrate older feature drafts to create-only v8 candidates with earlier typed sections preserved and skill and rule versions initialized as unknown. |
 | C10.28 | §23 | Preserve typed presentation layout and display field selections with explicit unknowns through validation, planning and portable context. |
 | C10.29 | §86 | Explicitly migrate older feature drafts to create-only v9 candidates with earlier typed sections preserved and presentation initialized as unknown. |
+| C10.30 | §§23, 34 | Apply explicitly selected active feature title and subtitle fields to a synthetic Flutter list preview after checking the exact stored response and display safety. |
 | C12.5 | §§20, 49, 62, 88 | `generation.dart`, `cli.dart` and `template_cli_test.dart` verify explicit literal extraction, protected and previewed writes, and golden generation through `make`. |
 | C12.6 | §§12, 20, 49, 62, 88 | `guidance.dart`, `generation.dart`, `cli.dart` and `template_cli_test.dart` verify exact skill example selection, guarded extraction, and reproducible generation. |
 | C04.4 | §§13, 55 | `guidance.dart`, `cli.dart` and `rule_explain_cli_test.dart` verify exact rule explanation, effective profile overrides, scoped evidence and severity-sensitive exit behavior. |

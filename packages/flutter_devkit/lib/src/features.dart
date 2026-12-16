@@ -182,7 +182,47 @@ final class FeatureService {
   captureApiBinding(String scope, String name, String binding) {
     final id = _identifier(binding, 'API binding id');
     final captured = _captureActive(scope, name);
-    final apis = captured.spec.data['apis'] as List<Map<String, String?>>?;
+    final selection = _selectApiBinding(captured.spec, id);
+    return (
+      feature: _identity(scope, name, captured.spec.path, captured.sha256),
+      contract: selection.contract,
+      operation: selection.operation,
+    );
+  }
+
+  /// Selects preview inputs and provenance from a single exact feature capture.
+  ({
+    Map<String, Object?> feature,
+    String? contract,
+    String? operation,
+    ({String title, String? subtitle})? presentation,
+  })
+  capturePreview(
+    String scope,
+    String name, {
+    String? apiBinding,
+    required bool useFeaturePresentation,
+  }) {
+    final id = apiBinding == null
+        ? null
+        : _identifier(apiBinding, 'API binding id');
+    final captured = _captureActive(scope, name);
+    final api = id == null ? null : _selectApiBinding(captured.spec, id);
+    return (
+      feature: _identity(scope, name, captured.spec.path, captured.sha256),
+      contract: api?.contract,
+      operation: api?.operation,
+      presentation: useFeaturePresentation
+          ? _listPresentation(captured.spec)
+          : null,
+    );
+  }
+
+  static ({String contract, String operation}) _selectApiBinding(
+    _FeatureSpec spec,
+    String id,
+  ) {
+    final apis = spec.data['apis'] as List<Map<String, String?>>?;
     final selected = apis?.where((entry) => entry['id'] == id).firstOrNull;
     final contract = selected?['contract'];
     final operation = selected?['operation'];
@@ -191,11 +231,32 @@ final class FeatureService {
         'Select a recorded API binding with both contract and operation.',
       );
     }
-    return (
-      feature: _identity(scope, name, captured.spec.path, captured.sha256),
-      contract: contract,
-      operation: operation,
-    );
+    return (contract: contract, operation: operation);
+  }
+
+  static ({String title, String? subtitle}) _listPresentation(
+    _FeatureSpec spec,
+  ) {
+    final presentation = spec.data['presentation'] as Map<String, Object?>?;
+    final title = presentation?['title_field'];
+    if (presentation == null ||
+        presentation['type'] != 'list' ||
+        title is! String) {
+      throw const FormatException(
+        'Select an active feature with a recorded list title field.',
+      );
+    }
+    final subtitle = presentation['subtitle_field'] as String?;
+    final fields = presentation['fields'] as Map<String, Object?>?;
+    if ([
+      title,
+      if (subtitle != null) subtitle,
+    ].any((name) => (fields?[name] as Map?)?['visible'] == false)) {
+      throw const FormatException(
+        'Preview title and subtitle fields must be visible.',
+      );
+    }
+    return (title: title, subtitle: subtitle);
   }
 
   ({_FeatureSpec spec, List<int> bytes, String sha256}) _captureActive(

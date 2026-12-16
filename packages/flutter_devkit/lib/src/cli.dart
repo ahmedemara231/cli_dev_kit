@@ -228,6 +228,7 @@ Commands
   preview SCOPE NAME --kind form --contract ID --operation ID
   preview SCOPE NAME --api-binding ID --status CODE [--seed N]
   preview SCOPE NAME --kind form --api-binding ID
+                                            Add --feature-presentation to use recorded list display fields
   mock generate CONTRACT --stored --scenario error --operation ID --status CODE --media TYPE
                                             Generate a local synthetic JSON fixture
 
@@ -4289,47 +4290,52 @@ final class DevKitCli {
     bool dryRun,
   ) async {
     const syntax =
-        'preview SCOPE NAME (--contract ID --operation ID | --api-binding ID) [--kind list|form]';
+        'preview SCOPE NAME (--contract ID --operation ID | --api-binding ID) [--kind list|form] [--feature-presentation]';
     final local =
         (ArgParser()
               ..addOption('contract')
               ..addOption('operation')
               ..addOption('api-binding')
+              ..addFlag('feature-presentation', negatable: false)
               ..addOption('kind', allowed: ['list', 'form'], defaultsTo: 'list')
               ..addOption('status')
               ..addOption('seed', defaultsTo: '0'))
             .parse(arguments);
     _requireCount(local.rest, 2, syntax);
-    var contract = local.option('contract');
-    var operation = local.option('operation');
+    final contract = local.option('contract');
+    final operation = local.option('operation');
     final apiBinding = local.option('api-binding');
     final status = local.option('status');
     final seed = int.tryParse(local.option('seed')!, radix: 10);
     final kind = local.option('kind')!;
+    final useFeaturePresentation = local.flag('feature-presentation');
+    if (kind == 'form' && useFeaturePresentation) {
+      throw const FormatException(
+        '--feature-presentation applies to list previews.',
+      );
+    }
     if (kind == 'form' && (status != null || local.wasParsed('seed'))) {
       throw const FormatException(
         '--status and --seed apply to list previews.',
       );
     }
     final [scope, name] = local.rest;
-    final features = FeatureService(project);
-    final Map<String, Object?> feature;
-    if (apiBinding != null) {
-      if (contract != null || operation != null) {
-        throw const FormatException(
-          'Select an API binding or an explicit contract and operation.',
-        );
-      }
-      final selected = features.captureApiBinding(scope, name, apiBinding);
-      contract = selected.contract;
-      operation = selected.operation;
-      feature = selected.feature;
-    } else {
-      if (contract == null || operation == null) {
-        throw const FormatException('Select a contract and operation.');
-      }
-      feature = features.captureIdentity(scope, name);
+    if (apiBinding != null && (contract != null || operation != null)) {
+      throw const FormatException(
+        'Select an API binding or an explicit contract and operation.',
+      );
     }
+    if (apiBinding == null && (contract == null || operation == null)) {
+      throw const FormatException('Select a contract and operation.');
+    }
+    final feature = FeatureService(project).capturePreview(
+      scope,
+      name,
+      apiBinding: apiBinding,
+      useFeaturePresentation: useFeaturePresentation,
+    );
+    final selectedContract = feature.contract ?? contract!;
+    final selectedOperation = feature.operation ?? operation!;
     final dependencies = _flutterDependencies(project);
     final catalog = ContractCatalog(project);
     final useMaterialUi = dependencies.containsKey('material_ui');
@@ -4339,8 +4345,8 @@ final class DevKitCli {
     if (kind == 'form') {
       entrypoint = 'tool/devkit_preview/$scope/${name}_form_preview.dart';
       final selected = catalog.formPreview(
-        contract,
-        operation: operation,
+        selectedContract,
+        operation: selectedOperation,
         useMaterialUi: useMaterialUi,
       );
       content = selected.content;
@@ -4358,11 +4364,12 @@ final class DevKitCli {
       entrypoint = 'tool/devkit_preview/$scope/${name}_preview.dart';
       final list = _listPreview(
         catalog,
-        contract,
-        operation,
+        selectedContract,
+        selectedOperation,
         status,
         seed,
         useMaterialUi,
+        displayFields: feature.presentation,
       );
       content = list.content;
       evidence = list.evidence;
@@ -4373,11 +4380,17 @@ final class DevKitCli {
     return _Result.ok({
       ...result.data,
       'entrypoint': entrypoint,
-      'feature': feature,
+      'feature': feature.feature,
       'selection': apiBinding == null
           ? 'caller_selected'
           : 'recorded_api_binding',
       if (apiBinding != null) 'api_binding': apiBinding,
+      if (feature.presentation case final presentation?)
+        'presentation': {
+          'source': 'feature_specification',
+          'title_field': presentation.title,
+          'subtitle_field': presentation.subtitle,
+        },
       'synthetic': true,
       'kind': kind,
       'variants': {
@@ -4394,8 +4407,9 @@ final class DevKitCli {
     String operation,
     String status,
     int seed,
-    bool useMaterialUi,
-  ) {
+    bool useMaterialUi, {
+    ({String title, String? subtitle})? displayFields,
+  }) {
     final selected = catalog.responseFixtureSchema(
       contract,
       operation: operation,
@@ -4421,6 +4435,7 @@ final class DevKitCli {
       rows: fixture,
       allowsEmpty: allowsEmpty,
       useMaterialUi: useMaterialUi,
+      displayFields: displayFields,
     );
     return (
       content: source,

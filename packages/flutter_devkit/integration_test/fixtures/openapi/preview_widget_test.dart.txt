@@ -3,8 +3,24 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../tool/devkit_preview/catalog/inventory_preview.dart';
+import '../tool/devkit_preview/catalog/inventory_presentation_preview.dart'
+    as recorded;
 
 void main() {
+  testWidgets('preview renders the recorded feature title and subtitle', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const recorded.DevKitListPreview());
+    await tester.pumpAndSettle();
+    final tile = tester.widget<ListTile>(find.byType(ListTile).first);
+    expect((tile.title as Text).data, matches(RegExp(r'^-?\d+$')));
+    expect(
+      (tile.subtitle as Text).data,
+      matches(RegExp(r'^synthetic_[0-9a-f]{14}$')),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('keyboard reaches and activates list preview controls', (
     tester,
   ) async {

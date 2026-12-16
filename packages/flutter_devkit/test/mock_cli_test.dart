@@ -158,6 +158,163 @@ items:
     ], 2);
   });
 
+  test('opts into exact recorded feature list presentation for either API selection', () async {
+    await run(['init'], 0, mock: false);
+    File(p.join(root.path, 'pubspec.yaml')).writeAsStringSync(
+      'name: fixture\ndependencies:\n  flutter:\n    sdk: flutter\n',
+    );
+    final contract = File(p.join(root.path, 'display.yaml'))
+      ..writeAsStringSync('''
+openapi: 3.1.0
+paths:
+  /items:
+    get:
+      operationId: listItems
+      x-devkit-presentation: {titleField: legacyLabel}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [legacyLabel, featureLabel, count]
+                  properties:
+                    legacyLabel: {type: string}
+                    featureLabel: {type: string}
+                    count: {type: integer, minimum: 7, maximum: 7}
+                    details: {type: object}
+''');
+    final originalHash = sha256.convert(contract.readAsBytesSync()).toString();
+    await run(['api', 'import', 'display.yaml'], 0, mock: false);
+    contract.renameSync(p.join(root.path, 'display.archive'));
+    final record = File(
+      p.join(root.path, '.devkit', 'contracts', 'display.json'),
+    );
+    final recordBytes = record.readAsBytesSync();
+    const featurePath = '.devkit/features/catalog/inventory.yaml';
+    final feature = File(p.joinAll([root.path, ...featurePath.split('/')]))
+      ..parent.createSync(recursive: true);
+    const presentation = {
+      'type': 'list',
+      'title_field': 'featureLabel',
+      'subtitle_field': 'count',
+    };
+    void writeFeature(Object? data, {int version = 9}) =>
+        feature.writeAsStringSync('''
+schema_version: $version
+scope: catalog
+name: inventory
+type: read
+profile: null
+profile_version: null
+requirements: [Show inventory.]
+acceptance: [Show synthetic inventory.]
+navigation: null
+permissions: null
+apis: [{id: inventory, contract: display, operation: listItems}]
+business_rules: null
+related_features: null
+tests: null
+skill_versions: null
+rule_versions: null
+${version >= 9 ? 'presentation: ${jsonEncode(data)}' : ''}
+''');
+    Map<String, String> snapshot() => {
+      for (final file in root.listSync(recursive: true).whereType<File>())
+        file.path: base64Encode(file.readAsBytesSync()),
+    };
+    const preview = ['preview', 'catalog', 'inventory'];
+    const explicit = [
+      ...preview,
+      '--contract',
+      'display',
+      '--operation',
+      'listItems',
+    ];
+    const manual = [...explicit, '--status', '200'];
+    const recorded = [
+      ...preview,
+      '--api-binding',
+      'inventory',
+      '--status',
+      '200',
+    ];
+    const optIn = '--feature-presentation';
+    writeFeature(presentation, version: 8);
+    final legacyShape = snapshot();
+    await run([...manual, optIn], 2, mock: false);
+    expect(snapshot(), legacyShape);
+    for (final invalid in [
+      null,
+      {...presentation, 'type': null},
+      {
+        ...presentation,
+        'fields': {
+          'count': {'visible': false},
+        },
+      },
+      {...presentation, 'title_field': 'details'},
+      {...presentation, 'title_field': 'missing'},
+    ]) {
+      writeFeature(invalid);
+      final before = snapshot();
+      await run([...recorded, optIn], 2, mock: false);
+      expect(snapshot(), before);
+    }
+    writeFeature(presentation);
+    final before = snapshot();
+    await run([...explicit, '--kind', 'form', optIn], 2, mock: false);
+    final legacy =
+        (await run(['--dry-run', ...manual], 0, mock: false))['data'] as Map;
+    final chosen =
+        (await run(['--dry-run', ...manual, optIn], 0, mock: false))['data']
+            as Map;
+    final bound = (await run(
+      ['--dry-run', ...recorded, optIn],
+      0,
+      mock: false,
+    ))['data'];
+    expect(bound, {
+      ...chosen,
+      'selection': 'recorded_api_binding',
+      'api_binding': 'inventory',
+    });
+    expect(chosen['presentation'], {
+      'source': 'feature_specification',
+      'title_field': 'featureLabel',
+      'subtitle_field': 'count',
+    });
+    expect(chosen['feature']['path'], featurePath);
+    expect(
+      chosen['feature']['sha256'],
+      sha256.convert(feature.readAsBytesSync()).toString(),
+    );
+    expect(chosen['source']['sha256'], sha256.convert(recordBytes).toString());
+    expect(chosen['source']['original_source']['sha256'], originalHash);
+    expect(legacy.containsKey('presentation'), isFalse);
+    expect(chosen['sha256'], isNot(legacy['sha256']));
+    expect(snapshot(), before);
+    expect(Directory(p.join(root.path, 'tool')).existsSync(), isFalse);
+
+    final emitted = (await run([...recorded, optIn], 0, mock: false))['data'];
+    expect(emitted, {...bound as Map, 'dry_run': false});
+    final output = File(
+      p.joinAll([root.path, ...(emitted['entrypoint'] as String).split('/')]),
+    );
+    expect(
+      sha256.convert(output.readAsBytesSync()).toString(),
+      chosen['sha256'][emitted['entrypoint']],
+    );
+    expect(output.readAsStringSync(), contains('featureLabel'));
+    expect(output.readAsStringSync(), isNot(contains('legacyLabel')));
+    expect(snapshot(), {
+      ...before,
+      output.path: base64Encode(output.readAsBytesSync()),
+    });
+  });
+
   test(
     'previews only a selected active Flutter feature in a guarded tool file',
     () async {

@@ -141,11 +141,11 @@ Future<String> _verifyPreview(
   const entrypoint = 'tool/devkit_preview/catalog/inventory_preview.dart';
   const formEntrypoint =
       'tool/devkit_preview/catalog/inventory_form_preview.dart';
+  const presentationEntrypoint =
+      'tool/devkit_preview/catalog/inventory_presentation_preview.dart';
   const catalog = '.devkit/contracts/contract.json';
-  const feature = '.devkit/features/catalog/inventory.yaml';
   const archive = 'contract.archive';
-  const selectionArgs = ['preview', 'catalog', 'inventory'];
-  const candidate = 'feature.v4.yaml';
+  const candidate = 'feature.v9.yaml';
   await devkit([
     'feature',
     'spec',
@@ -153,15 +153,38 @@ Future<String> _verifyPreview(
     'feature.yaml',
     candidate,
     '--to',
-    '4',
+    '9',
   ]);
-  final v4 = jsonDecode(file(candidate).readAsStringSync()) as Map;
-  v4['apis'] = [
+  final spec = jsonDecode(file(candidate).readAsStringSync()) as Map;
+  spec['apis'] = [
     {'id': 'list', 'contract': 'contract', 'operation': 'listItems'},
     {'id': 'form', 'contract': 'contract', 'operation': 'previewItem'},
   ];
-  file(candidate).writeAsStringSync(jsonEncode(v4));
+  file(candidate).writeAsStringSync(jsonEncode(spec));
   await devkit(['feature', 'import', candidate]);
+  const presented = 'feature.presentation.yaml';
+  file(presented).writeAsStringSync(
+    jsonEncode({
+      ...spec,
+      'name': 'inventory_presentation',
+      'apis': [
+        {
+          'id': 'list',
+          'contract': 'contract',
+          'operation': 'listPresentedItems',
+        },
+      ],
+      'presentation': {
+        'type': 'list',
+        'title_field': 'count',
+        'subtitle_field': 'label',
+        'fields': {
+          'access_token': {'visible': false},
+        },
+      },
+    }),
+  );
+  await devkit(['feature', 'import', presented]);
   file('contract.yaml').renameSync(file(archive).path);
 
   Map<String, String> projectHashes() => {
@@ -186,12 +209,15 @@ Future<String> _verifyPreview(
     required String kind,
     required String output,
     required String operation,
+    required String featureName,
+    Map<String, String>? presentation,
     String? binding,
   }) {
     final data = (jsonDecode(text) as Map)['data'] as Map;
     final selection = data['feature'] as Map;
     final source = data['source'] as Map;
     final original = source['original_source'] as Map;
+    final feature = '.devkit/features/catalog/$featureName.yaml';
     if (data['dry_run'] != dryRun ||
         data['entrypoint'] != output ||
         (data['files'] as List).single != output ||
@@ -200,12 +226,13 @@ Future<String> _verifyPreview(
         data['api_binding'] != binding ||
         data['synthetic'] != true ||
         data['kind'] != kind ||
+        jsonEncode(data['presentation']) != jsonEncode(presentation) ||
         jsonEncode(data['variants']) !=
             '{"theme":["light","dark"],"direction":["ltr","rtl"]}' ||
         selection['path'] != feature ||
         selection['sha256'] != _fileHash(file(feature)) ||
         selection['scope'] != 'catalog' ||
-        selection['name'] != 'inventory' ||
+        selection['name'] != featureName ||
         source['path'] != catalog ||
         source['sha256'] != _fileHash(file(catalog)) ||
         source['operation'] != operation ||
@@ -234,8 +261,11 @@ Future<String> _verifyPreview(
     String kind,
     String output,
     String operation,
-    List<String> options,
-  ) async {
+    List<String> options, {
+    String featureName = 'inventory',
+    Map<String, String>? presentation,
+  }) async {
+    final selectionArgs = ['preview', 'catalog', featureName];
     final explicit = [
       ...selectionArgs,
       '--contract',
@@ -253,6 +283,8 @@ Future<String> _verifyPreview(
       kind: kind,
       output: output,
       operation: operation,
+      featureName: featureName,
+      presentation: presentation,
     );
     if (FileSystemEntity.typeSync(outputFile.parent.path) != parentBefore) {
       throw StateError('Preview dry run changed its output directory.');
@@ -264,6 +296,8 @@ Future<String> _verifyPreview(
       kind: kind,
       output: output,
       operation: operation,
+      featureName: featureName,
+      presentation: presentation,
       binding: kind,
     );
     final digest = _fileHash(outputFile);
@@ -282,6 +316,18 @@ Future<String> _verifyPreview(
     '27',
   ]);
   await generate('form', formEntrypoint, 'previewItem', ['--kind', 'form']);
+  await generate(
+    'list',
+    presentationEntrypoint,
+    'listPresentedItems',
+    ['--status', '200', '--seed', '27', '--feature-presentation'],
+    featureName: 'inventory_presentation',
+    presentation: {
+      'source': 'feature_specification',
+      'title_field': 'count',
+      'subtitle_field': 'label',
+    },
+  );
   if (file(formEntrypoint).readAsStringSync().contains('withheld_preview_')) {
     throw StateError('The form preview copied private source literals.');
   }

@@ -17,23 +17,27 @@ final class ContractService {
     required List<Map<String, Object?>> rows,
     required bool allowsEmpty,
     required bool useMaterialUi,
+    ({String title, String? subtitle})? displayFields,
   }) {
     final operation = _operations().singleWhere(
       (operation) => operation.id == operationId,
       orElse: () =>
           throw const FormatException('Select a stored operation ID.'),
     );
-    final list = _listSource(operation, 'PreviewItems', expectedStatus: status);
-    final presentation = operation.data['x-devkit-presentation'] as Map;
-    final title = presentation['titleField'] as String;
-    if (rows.any((row) => row[title] == null)) {
+    final list = _listSource(
+      operation,
+      'PreviewItems',
+      expectedStatus: status,
+      displayFields: displayFields,
+    );
+    if (rows.any((row) => row[list.title] == null)) {
       throw const FormatException(
         'Synthetic rows require a populated list title.',
       );
     }
     final fields = [
-      title,
-      if (presentation['subtitleField'] case final String subtitle) subtitle,
+      list.title,
+      if (list.subtitle case final String subtitle) subtitle,
     ];
     final visibleRows = [
       for (final row in rows)
@@ -43,7 +47,7 @@ final class ContractService {
         },
     ];
     return _listPreview(
-      list,
+      list.source,
       visibleRows,
       allowsEmpty,
       _materialPackage(useMaterialUi),
@@ -120,7 +124,7 @@ final class ContractService {
 
     final materialPackage = _materialPackage(useMaterialUi);
     final widget = kind == 'list'
-        ? _listSource(operation, className)
+        ? _listSource(operation, className).source
         : _formSource(operation, className);
     return {
       'lib/devkit_generated/${name}_$kind.dart':
@@ -170,26 +174,20 @@ final class ContractService {
     return keys;
   }
 
-  String _listSource(
+  ({String source, String title, String? subtitle}) _listSource(
     _Operation operation,
     String className, {
     String? expectedStatus,
+    ({String title, String? subtitle})? displayFields,
   }) {
     if (operation.method != 'get') {
       throw const FormatException(
         'A list presentation requires a GET operation.',
       );
     }
-    final presentation = _object(
-      operation.data['x-devkit-presentation'],
-      'x-devkit-presentation with titleField and optional subtitleField',
-    );
-    final title = presentation['titleField'];
-    final subtitle = presentation['subtitleField'];
-    if (title is! String ||
-        title.isEmpty ||
-        (presentation.containsKey('subtitleField') &&
-            (subtitle is! String || subtitle.isEmpty || title == subtitle))) {
+    final (title: title, subtitle: subtitle) =
+        displayFields ?? _contractListDisplayFields(operation);
+    if (title.isEmpty || subtitle == '' || title == subtitle) {
       throw const FormatException(
         'Select distinct titleField and subtitleField names.',
       );
@@ -236,17 +234,39 @@ final class ContractService {
     final properties = _object(row['properties'], 'item properties');
     final required = _requiredFields(row, properties);
     final titleField = _displayField(properties, title);
-    final subtitleField = subtitle is String
+    final subtitleField = subtitle != null
         ? _displayField(properties, subtitle)
         : null;
-    return _listWidget(
-      className,
-      titleField,
-      titleRequired: required.contains(title) && !titleField.nullable,
-      subtitle: subtitleField,
-      subtitleRequired:
-          required.contains(subtitle) && !(subtitleField?.nullable ?? false),
+    return (
+      source: _listWidget(
+        className,
+        titleField,
+        titleRequired: required.contains(title) && !titleField.nullable,
+        subtitle: subtitleField,
+        subtitleRequired:
+            required.contains(subtitle) && !(subtitleField?.nullable ?? false),
+      ),
+      title: title,
+      subtitle: subtitle,
     );
+  }
+
+  ({String title, String? subtitle}) _contractListDisplayFields(
+    _Operation operation,
+  ) {
+    final presentation = _object(
+      operation.data['x-devkit-presentation'],
+      'x-devkit-presentation with titleField and optional subtitleField',
+    );
+    final title = presentation['titleField'];
+    final subtitle = presentation['subtitleField'];
+    if (title is! String ||
+        (presentation.containsKey('subtitleField') && subtitle is! String)) {
+      throw const FormatException(
+        'Select distinct titleField and subtitleField names.',
+      );
+    }
+    return (title: title, subtitle: subtitle as String?);
   }
 
   _DisplayField _displayField(Map<String, dynamic> properties, String name) {

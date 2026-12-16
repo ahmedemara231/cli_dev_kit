@@ -143,6 +143,7 @@
 - T-003aq verifies typed test requirements and v7 migration.
 - T-003ar verifies typed skill and rule versions and v8 migration.
 - T-003as verifies typed presentation declarations and v9 migration.
+- T-003at verifies recorded feature display fields in flutter list previews.
 - T-003s adds guarded developer-guided extraction of single-file Dart templates.
 - T-003t adds deterministic template creation from an exact selected local skill example.
 - T-003u adds read-only scoped explanation and evidence for one exact effective rule.
