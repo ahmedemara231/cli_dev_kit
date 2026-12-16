@@ -6,6 +6,7 @@ import 'package:yaml/yaml.dart';
 
 import 'config_edit_writer.dart';
 import 'contract_catalog.dart';
+import 'guidance.dart';
 import 'profiles.dart';
 import 'project.dart';
 import 'security.dart';
@@ -60,9 +61,9 @@ final class FeatureService {
     String relativeOutput, {
     required int targetVersion,
   }) {
-    if (targetVersion < 2 || targetVersion > 7) {
+    if (targetVersion < 2 || targetVersion > 8) {
       throw const FormatException(
-        'Expected feature migration target 2, 3, 4, 5, 6 or 7.',
+        'Expected feature migration target 2 through 8.',
       );
     }
     final parts = validateRelativePath(relativeOutput);
@@ -82,7 +83,8 @@ final class FeatureService {
         4 => 'Migration requires a schema v1, v2 or v3 source.',
         5 => 'Migration requires a schema v1, v2, v3 or v4 source.',
         6 => 'Migration requires a schema v1, v2, v3, v4 or v5 source.',
-        _ => 'Migration requires a schema v1 through v6 source.',
+        7 => 'Migration requires a schema v1 through v6 source.',
+        _ => 'Migration requires a schema v1 through v7 source.',
       });
     }
     final candidate = _FeatureSpec.parse({
@@ -96,7 +98,11 @@ final class FeatureService {
       if (targetVersion >= 4 && sourceVersion < 4) 'apis': null,
       if (targetVersion >= 5 && sourceVersion < 5) 'business_rules': null,
       if (targetVersion >= 6 && sourceVersion < 6) 'related_features': null,
-      if (targetVersion == 7) 'tests': null,
+      if (targetVersion >= 7 && sourceVersion < 7) 'tests': null,
+      if (targetVersion == 8) ...{
+        'skill_versions': null,
+        'rule_versions': null,
+      },
     });
     return {relativeOutput: _serialize(candidate)};
   }
@@ -610,9 +616,9 @@ final class _FeatureSpec {
       'design_refs',
     };
     final schema = input['schema_version'];
-    if (schema is! int || schema < 1 || schema > 7) {
+    if (schema is! int || schema < 1 || schema > 8) {
       throw const FormatException(
-        'Expected feature schema_version: 1, 2, 3, 4, 5, 6 or 7.',
+        'Expected feature schema_version: 1 through 8.',
       );
     }
     _checkFields(input, {
@@ -622,7 +628,8 @@ final class _FeatureSpec {
       if (schema >= 4) 'apis',
       if (schema >= 5) 'business_rules',
       if (schema >= 6) 'related_features',
-      if (schema == 7) 'tests',
+      if (schema >= 7) 'tests',
+      if (schema == 8) ...{'skill_versions', 'rule_versions'},
     }, 'feature specification');
     final name = FeatureService._identifier(input['name'], 'name');
     final scope = FeatureService._identifier(input['scope'], 'scope');
@@ -652,7 +659,19 @@ final class _FeatureSpec {
       if (schema >= 5)
         'business_rules': _requirements(input, 'business_rules', 'requirement'),
       if (schema >= 6) 'related_features': _relatedFeatures(input),
-      if (schema == 7) 'tests': _requirements(input, 'tests', 'requirement'),
+      if (schema >= 7) 'tests': _requirements(input, 'tests', 'requirement'),
+      if (schema == 8) ...{
+        'skill_versions': _guidanceVersions(
+          input,
+          'skill_versions',
+          skill: true,
+        ),
+        'rule_versions': _guidanceVersions(
+          input,
+          'rule_versions',
+          skill: false,
+        ),
+      },
     });
   }
 
@@ -693,12 +712,46 @@ final class _FeatureSpec {
       'business_rules',
       'related_features',
       'tests',
+      'skill_versions',
+      'rule_versions',
     ])
       if (data.containsKey(field))
         field: featureRequirementEvidence(
           data[field] as List<Map<String, String?>>?,
         ),
   };
+
+  static List<Map<String, String?>>? _guidanceVersions(
+    Map<String, dynamic> input,
+    String section, {
+    required bool skill,
+  }) {
+    final acceptsId = skill
+        ? GuidanceService.isSkillName
+        : GuidanceService.isRuleId;
+    final acceptsVersion = skill
+        ? GuidanceService.isManagedSkillVersion
+        : isExactSemanticVersion;
+    final entries = _requirements(
+      input,
+      section,
+      'version',
+      parseId: (value, field) {
+        final id = _text(value, field);
+        if (!acceptsId(id)) throw FormatException('Expected a valid $field.');
+        if (skill) validateRelativePath('$id/SKILL.md');
+        return id;
+      },
+    );
+    if (entries == null) return null;
+    for (final entry in entries) {
+      final version = entry['version'];
+      if (version != null && !acceptsVersion(version)) {
+        throw FormatException('Expected an exact semantic $section version.');
+      }
+    }
+    return entries;
+  }
 
   static List<Map<String, String?>>? _relatedFeatures(
     Map<String, dynamic> input,
@@ -804,8 +857,9 @@ final class _FeatureSpec {
   static List<Map<String, String?>>? _requirements(
     Map<String, dynamic> input,
     String section,
-    String detail,
-  ) {
+    String detail, {
+    String Function(Object?, String) parseId = FeatureService._identifier,
+  }) {
     if (!input.containsKey(section)) {
       throw FormatException('Specify $section or use null for unknown.');
     }
@@ -818,7 +872,7 @@ final class _FeatureSpec {
     final entries = <Map<String, String?>>[];
     for (final entry in _objects(value, section)) {
       _checkFields(entry, fields, section);
-      final id = FeatureService._identifier(entry['id'], '$section id');
+      final id = parseId(entry['id'], '$section id');
       if (!ids.add(id)) throw FormatException('$section ids must be unique.');
       final kind = entry['kind'];
       if (navigation &&

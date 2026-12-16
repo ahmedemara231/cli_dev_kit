@@ -80,7 +80,7 @@ business_rules:
       );
       write(
         'draft space/invalid.yaml',
-        draftText.replaceFirst('schema_version: 5', 'schema_version: 8'),
+        draftText.replaceFirst('schema_version: 5', 'schema_version: 9'),
       );
       final before = snapshot();
       for (final source in [
@@ -192,7 +192,7 @@ business_rules:
     write('malformed.yaml', 'requirements: [unclosed_content_marker\n');
     write(
       'unsupported.yaml',
-      _spec.replaceFirst('schema_version: 1', 'schema_version: 8'),
+      _spec.replaceFirst('schema_version: 1', 'schema_version: 9'),
     );
     write(
       'empty_acceptance.yaml',
@@ -1078,6 +1078,204 @@ business_rules:
     expect(snapshot(), after);
   });
 
+  test(
+    'round-trips v8 guidance version requirements with exact versions',
+    () async {
+      await cli(['init'], 0);
+      const skill = {'id': 'inventory-read', 'version': '1.2.3-rc.1+Build.4'};
+      const rule = {'id': 'Inventory.Check', 'version': '2.3.4'};
+      for (final (name, skills, rules, unknown)
+          in <
+            (
+              String,
+              List<Map<String, Object?>>?,
+              List<Map<String, Object?>>?,
+              int?,
+            )
+          >[
+            ('unknown', null, null, null),
+            ('none', [], [], 0),
+            (
+              'partial',
+              [
+                skill,
+                {'id': 'inventory-write', 'version': null},
+              ],
+              [
+                rule,
+                {'id': 'Inventory.Validate', 'version': null},
+              ],
+              1,
+            ),
+            ('recorded', [skill], [rule], 0),
+          ]) {
+        final draft = '$name.yaml';
+        final entries = {'skill_versions': skills, 'rule_versions': rules};
+        write(
+          draft,
+          _v8Spec(
+            name,
+            [
+              for (final item in entries.entries)
+                '${item.key}: ${jsonEncode(item.value)}\n',
+            ].join(),
+          ),
+        );
+        final before = snapshot();
+        final validated = await run([draft], 0);
+        expect(validated['data']['schema_version'], 8);
+        for (final item in entries.entries) {
+          expect(validated['data'][item.key], {
+            'status': name,
+            'entries': item.value?.length,
+            'unknown_entries': unknown,
+          });
+        }
+        expect(
+          jsonEncode(validated),
+          isNot(matches('inventory-read|Inventory.Check|Build.4')),
+        );
+        expect(snapshot(), before);
+        await cli(['feature', 'import', draft], 0);
+        final inspected = await cli(['feature', 'inspect', 'catalog', name], 0);
+        final stored = await run(['catalog', name], 0);
+        for (final item in entries.entries) {
+          expect(inspected['data'][item.key], item.value);
+          expect(stored['data'][item.key], validated['data'][item.key]);
+        }
+      }
+    },
+  );
+
+  test(
+    'rejects malformed v8 guidance versions and v8-only fields on v7',
+    () async {
+      write(
+        'legacy.yaml',
+        _v7Spec(
+          'inventory',
+          'tests: null\nskill_versions: null\nrule_versions: null\n',
+        ),
+      );
+      write(
+        'missing_skill.yaml',
+        _v8Spec('inventory', 'rule_versions: null\n'),
+      );
+      write(
+        'missing_rule.yaml',
+        _v8Spec('inventory', 'skill_versions: null\n'),
+      );
+      for (final (section, other, id, invalidId) in [
+        ('skill_versions', 'rule_versions', 'inventory-read', 'inventory_read'),
+        ('rule_versions', 'skill_versions', 'Inventory.Check', 'Rule/Check'),
+      ]) {
+        final row = {'id': id, 'version': '1.2.3'};
+        final malformed = [
+          row,
+          [row, row],
+          [
+            {'id': id},
+          ],
+          [
+            {...row, 'id': invalidId},
+          ],
+          [
+            {...row, 'id': '../unsafe'},
+          ],
+          [
+            {...row, 'version': '^1.2.3'},
+          ],
+          [
+            {...row, 'version': '1.02.3'},
+          ],
+          [
+            {...row, 'version': 1},
+          ],
+          [
+            {...row, 'source': 'withheld_version_marker'},
+          ],
+        ];
+        for (final (index, rows) in malformed.indexed) {
+          write(
+            '${section}_$index.yaml',
+            _v8Spec(
+              'inventory',
+              '$other: null\n$section: ${jsonEncode(rows)}\n',
+            ),
+          );
+        }
+      }
+      final before = snapshot();
+      for (final path in before.keys.where((path) => path.endsWith('.yaml'))) {
+        expect(
+          jsonEncode(await run([path], 2)),
+          isNot(contains('withheld_version_marker')),
+        );
+      }
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
+    'migrates v7 to a create-only v8 candidate preserving prior declarations',
+    () async {
+      await cli(['init'], 0);
+      const input = '.devkit/features/catalog/inventory.yaml';
+      const output = 'candidates/inventory.yaml';
+      final spec =
+          _v7Spec(
+                'inventory',
+                'tests: [{id: verify_list, requirement: Show inventory.}]\n',
+              )
+              .replaceFirst(
+                'apis: null',
+                'apis: [{id: read_items, contract: inventory_api, operation: listItems}]',
+              )
+              .replaceFirst(
+                'related_features: null',
+                'related_features: [{id: history, feature: reports/stock_history}]',
+              );
+      final source = write(input, spec);
+      final sourceBytes = source.readAsBytesSync();
+      const inspect = ['feature', 'inspect', 'catalog', 'inventory'];
+      final legacy = (await cli(inspect, 0))['data'] as Map;
+      expect(legacy.containsKey('skill_versions'), isFalse);
+      expect(legacy.containsKey('rule_versions'), isFalse);
+      const migrate = [
+        'feature',
+        'spec',
+        'migrate',
+        input,
+        output,
+        '--to',
+        '8',
+      ];
+      final before = snapshot();
+      final planned = await cli([...migrate, '--dry-run'], 0);
+      expect(snapshot(), before);
+      final written = await cli(migrate, 0);
+      final bytes = File(p.joinAll([root.path, ...output.split('/')]))
+          .readAsBytesSync();
+      expect(written['data']['sha256'], {
+        output: sha256.convert(bytes).toString(),
+      });
+      expect(written['data']['sha256'], planned['data']['sha256']);
+      expect(jsonDecode(utf8.decode(bytes)), {
+        ...(Map.of(legacy)
+          ..remove('path')
+          ..remove('status')),
+        'schema_version': 8,
+        'skill_versions': null,
+        'rule_versions': null,
+      });
+      expect(source.readAsBytesSync(), sourceBytes);
+      expect((await cli(inspect, 0))['data'], legacy);
+      final after = snapshot();
+      await cli(migrate, 2);
+      expect(snapshot(), after);
+    },
+  );
+
   test('rejects malformed v3 typed entries without disclosing field values', () async {
     await cli(['init'], 0);
     const token = 'sk-abcdefghijklmnopqrstuvwxyz';
@@ -1508,6 +1706,11 @@ String _v7Spec(String name, String tests) => _v6Spec(
   name,
   'related_features: null\n$tests',
 ).replaceFirst('schema_version: 6', 'schema_version: 7');
+
+String _v8Spec(String name, String guidanceVersions) => _v7Spec(
+  name,
+  'tests: null\n$guidanceVersions',
+).replaceFirst('schema_version: 7', 'schema_version: 8');
 
 String _aliasedSpec(String scalar, int copies) =>
     '''

@@ -71,7 +71,7 @@ class GuidanceService {
       if (++visited > limit) return overflow();
       final version = p.basename(versionEntry.path);
       final versionPath = '$_managedStorage/$version';
-      if (!_isManagedVersion(version) || version != version.toLowerCase()) {
+      if (!isManagedSkillVersion(version) || version != version.toLowerCase()) {
         skip('invalid_record');
         continue;
       }
@@ -80,7 +80,7 @@ class GuidanceService {
         if (++visited > limit) return overflow();
         final name = p.basename(skillEntry.path);
         final directory = '$versionPath/$name';
-        if (!_isSkillName(name) || !_safeResourcePath(directory)) {
+        if (!isSkillName(name) || !_safeResourcePath(directory)) {
           skip('invalid_record');
           continue;
         }
@@ -146,7 +146,7 @@ class GuidanceService {
 
   /// Returns the manifest metadata for the exact project-local skill name.
   Map<String, Object?> inspectSkill(String name, {String? version}) {
-    if (!_isSkillName(name)) {
+    if (!isSkillName(name)) {
       throw const FormatException(
         'Supply a skill name with up to 64 lowercase letters, digits, '
         'or single hyphens. Run devkit skill list to see available names.',
@@ -180,7 +180,7 @@ class GuidanceService {
       final name = _skillDirectoryName(path);
       try {
         validateRelativePath(path);
-        if (p.posix.basename(path) == 'SKILL.md' && _isSkillName(name)) {
+        if (p.posix.basename(path) == 'SKILL.md' && isSkillName(name)) {
           references[path] = name;
           continue;
         }
@@ -458,7 +458,7 @@ class GuidanceService {
       '$_managedStorage/${version.toLowerCase()}/$name';
 
   static String _managedVersion(Object? value) {
-    if (value is! String || !_isManagedVersion(value)) {
+    if (value is! String || !isManagedSkillVersion(value)) {
       throw const FormatException(
         'A managed skill requires metadata.version with an exact semantic version.',
       );
@@ -466,7 +466,8 @@ class GuidanceService {
     return value;
   }
 
-  static bool _isManagedVersion(String value) =>
+  /// Checks exact version labels supported by the managed skill catalog.
+  static bool isManagedSkillVersion(String value) =>
       value.length <= 128 && isExactSemanticVersion(value);
 
   Uint8List? _resourceBytes(String relative, int maximum) {
@@ -770,7 +771,8 @@ class GuidanceService {
     unicode: true,
   );
 
-  static bool _isSkillName(String name) =>
+  /// Checks names supported by the local skill catalog.
+  static bool isSkillName(String name) =>
       name.runes.length <= 64 &&
       name == name.toLowerCase() &&
       _skillNamePattern.hasMatch(name);
@@ -945,7 +947,7 @@ class GuidanceService {
 
     final name = _text(fields['name'], 'name in $path');
     final description = _text(fields['description'], 'description in $path');
-    if (!_isSkillName(name) || name != _skillDirectoryName(path)) {
+    if (!isSkillName(name) || name != _skillDirectoryName(path)) {
       throw FormatException(
         'Skill name in $path must match its directory and use up to 64 '
         'lowercase letters, digits, or single hyphens.',
@@ -1093,8 +1095,11 @@ class GuidanceService {
     _ => const {},
   };
 
+  /// Checks identifiers supported by local rule definitions.
+  static bool isRuleId(String id) => _ruleIdPattern.stringMatch(id) == id;
+
   static void _checkRuleId(String id) {
-    if (!_ruleIdPattern.hasMatch(id)) {
+    if (!isRuleId(id)) {
       throw FormatException('Invalid rule identifier "$id".');
     }
   }

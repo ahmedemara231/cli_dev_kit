@@ -47,7 +47,7 @@ void main() {
   test('exports exact feature context and prompts and refreshes resumed evidence', () async {
     const path = '.devkit/features/catalog/inventory.yaml';
     const spec = '''
-schema_version: 7
+schema_version: 8
 scope: catalog
 name: inventory
 type: read
@@ -70,6 +70,10 @@ related_features:
 tests:
   - {id: empty_state, requirement: Render the empty state.}
   - {id: refresh_failure, requirement: null}
+skill_versions:
+  - {id: inventory-layout, version: 2.1.0-rc.2}
+rule_versions:
+  - {id: INVENTORY.API-1, version: null}
 ''';
     write('devkit.yaml', 'schema_version: 1\nprofile: minimal\n');
     write(path, spec);
@@ -113,7 +117,7 @@ tests:
     final report = await cli(command, 0);
     expect(report['kind'], 'feature_context');
     final feature = report['feature'] as Map;
-    expect(feature['schema_version'], 7);
+    expect(feature['schema_version'], 8);
     expect(feature['apis'], [
       {
         'id': 'list_items',
@@ -136,6 +140,12 @@ tests:
     expect(feature['tests'], [
       {'id': 'empty_state', 'requirement': 'Render the empty state.'},
       {'id': 'refresh_failure', 'requirement': null},
+    ]);
+    expect(feature['skill_versions'], [
+      {'id': 'inventory-layout', 'version': '2.1.0-rc.2'},
+    ]);
+    expect(feature['rule_versions'], [
+      {'id': 'INVENTORY.API-1', 'version': null},
     ]);
     final plan = await cli(['feature', 'plan', 'catalog', 'inventory'], 0);
     expect(plan['feature']['related_features'], feature['related_features']);
@@ -160,6 +170,16 @@ tests:
       'entries': 2,
       'unknown_entries': 1,
     });
+    expect(plan['planning']['requirement_evidence']['skill_versions'], {
+      'status': 'recorded',
+      'entries': 1,
+      'unknown_entries': 0,
+    });
+    expect(plan['planning']['requirement_evidence']['rule_versions'], {
+      'status': 'partial',
+      'entries': 1,
+      'unknown_entries': 1,
+    });
     expect(
       plan['planning']['steps'],
       contains(
@@ -169,6 +189,21 @@ tests:
           'source': 'feature.tests',
         }),
       ),
+    );
+    expect(
+      plan['planning']['steps'],
+      containsAll([
+        equals({
+          'action': 'review_skill_versions',
+          'status': 'pending',
+          'source': 'feature.skill_versions',
+        }),
+        equals({
+          'action': 'review_rule_versions',
+          'status': 'pending',
+          'source': 'feature.rule_versions',
+        }),
+      ]),
     );
     expect(jsonEncode(report), isNot(matches('figma.com|fixture_handle')));
     expect((report['architecture_decisions'] as List).single['id'], 'ADR-002');
