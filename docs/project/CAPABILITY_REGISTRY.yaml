@@ -783,16 +783,16 @@ capabilities:
   phase: 2
   dependencies:
   - C01
-  status: partially_implemented
+  status: verified
   subrequirements:
   - id: C10.1
     requirement: Apply section 23 (Feature specifications) to Feature Specifications.
     specification_section: 23
-    status: partially_implemented
+    status: verified
   - id: C10.2
     requirement: Apply section 86 (Configuration and versioning) to Feature Specifications.
     specification_section: 86
-    status: partially_implemented
+    status: verified
   - id: C10.3
     requirement: Validate an explicit feature draft or exact stored record against the import schema with bounded
       reads, exact identity checking and metadata-only evidence.
@@ -985,7 +985,7 @@ capabilities:
   - packages/flutter_devkit/test/mock_cli_test.dart
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
-    status: partial
+    status: verified
     evidence:
     - T-003n/Feature specification validation
     - T-003o/Feature schema profile provenance
@@ -1013,7 +1013,8 @@ capabilities:
     - T-003av/Typed pagination, cache and form requirements and v11 migration
     - T-003aw/Typed design and pending implementation requirements and v12 migration
     - T-003ax/Populated v12 feature lifecycle
-    source_revision: T-003aw
+    - T-003ax/Full feature lifecycle matrix
+    source_revision: 4129ce33001b8804b8a674bab1d7185d0c8c66e1
   limitations:
   - Schemas 1 through 12 have validated storage identities. Schema 3 adds navigation and permissions,
     schema 4 adds API bindings, schema 5 adds business rules, schema 6 adds related features, schema 7 adds tests,
@@ -1025,9 +1026,8 @@ capabilities:
   - An opt-in list preview consumes explicit title and subtitle selections and checks the stored response.
     Image, formatting and component declarations remain planning inputs.
   blockers: []
-  remaining_tasks:
-  - Complete the populated v12 exact-head native CI and generated Flutter gate.
-  next_action: Reconcile the T-003ax matrix against §§23 and 86 before closing C10.
+  remaining_tasks: []
+  next_action: Reverify after feature schema, lifecycle or consuming command changes.
 - id: C11
   name: Code Generation
   specification_refs:

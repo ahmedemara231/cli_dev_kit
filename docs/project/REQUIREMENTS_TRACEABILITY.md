@@ -205,6 +205,8 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C06.9 | §§19, 20, 61, 87 | `decisions.dart`, `generation.dart` and `decision_cli_test.dart` verify only exact configured template file paths and expose metadata without opening or rendering the files. |
 | C12.3 | §§19, 20 | `generation.dart`, `cli.dart` and `template_cli_test.dart` cover effective template source inventory, exact file evidence, precedence, partial output and no writes. |
 | C12.4 | §§19, 20, 62 | `generation.dart`, `cli.dart` and `template_cli_test.dart` cover exact metadata inspection, bounded source access, UTF-8 and placeholder diagnostics without rendering or producing files. |
+| C10.1 | §23 | T-003ax closes versioned local feature storage and consuming CLI paths. Populated typed evidence persists across reviewed replacement and resume, and a scaffold generated from the active v12 record renders in Flutter. |
+| C10.2 | §86 | T-003ax verifies the feature schema lifecycle through explicit legacy migration, recorded unknowns, a digest-reviewed replacement and exact recovery on the native matrix. |
 | C10.3 | §§23, 86 | `features.dart`, `cli.dart` and `feature_spec_cli_test.dart` cover read-only schema validation, exact catalog identity, bounded input and metadata-only output. |
 | C10.4 | §§23, 26, 53, 86 | `features.dart`, `handoff.dart`, `feature_spec_cli_test.dart`, `handoff_test.dart` and `mcp_cli_test.dart` verify schema compatibility, recorded provenance, explicit unknowns and bounded portable output. |
 | C10.5 | §§23, 86, 88 | `features.dart`, `cli.dart` and `feature_spec_cli_test.dart` verify explicit migration candidates, preservation, dry-run hash parity, candidate validation and guarded writes. |
