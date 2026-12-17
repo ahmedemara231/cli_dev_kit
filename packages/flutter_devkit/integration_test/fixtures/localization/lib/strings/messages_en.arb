@@ -1,0 +1,15 @@
+{
+  "@@locale": "en",
+  "greeting": "Hello, {name}!",
+  "@greeting": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "issuedOn": "Issued on {date}",
+  "@issuedOn": {
+    "placeholders": {
+      "date": {"type": "DateTime", "format": "yMMMMd"}
+    }
+  }
+}

@@ -1,0 +1,216 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../tool/devkit_preview/catalog/inventory_preview.dart';
+import '../tool/devkit_preview/catalog/inventory_presentation_preview.dart'
+    as recorded;
+
+void main() {
+  testWidgets('preview renders the recorded feature title and subtitle', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const recorded.DevKitListPreview());
+    await tester.pumpAndSettle();
+    final tile = tester.widget<ListTile>(find.byType(ListTile).first);
+    expect((tile.title as Text).data, matches(RegExp(r'^-?\d+$')));
+    expect(
+      (tile.subtitle as Text).data,
+      matches(RegExp(r'^synthetic_[0-9a-f]{14}$')),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('keyboard reaches and activates list preview controls', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const DevKitListPreview());
+    await tester.pumpAndSettle();
+    final list = find.byType(PreviewItemsList);
+    final seeded = find.textContaining(RegExp(r'^synthetic_[0-9a-f]{14}$'));
+    final seededValue = tester.widget<Text>(seeded).data!;
+
+    Future<void> activate(Finder control, LogicalKeyboardKey key) async {
+      final target = tester.element(control);
+      for (var attempt = 0; attempt < 16; attempt++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        var reached = false;
+        FocusManager.instance.primaryFocus?.context?.visitAncestorElements((
+          ancestor,
+        ) {
+          reached = identical(ancestor, target);
+          return !reached;
+        });
+        if (reached) {
+          await tester.sendKeyEvent(key);
+          await tester.pumpAndSettle();
+          return;
+        }
+      }
+      fail('Cannot reach $control by keyboard.');
+    }
+
+    await activate(
+      find.widgetWithText(FilterChip, 'Dark mode'),
+      LogicalKeyboardKey.space,
+    );
+    expect(Theme.of(tester.element(list)).brightness, Brightness.dark);
+    await activate(
+      find.widgetWithText(FilterChip, 'Right to left'),
+      LogicalKeyboardKey.space,
+    );
+    expect(Directionality.of(tester.element(list)), TextDirection.rtl);
+    await activate(
+      find.widgetWithText(TextButton, 'Empty'),
+      LogicalKeyboardKey.enter,
+    );
+    expect(find.text('No items.'), findsOneWidget);
+    expect(find.text(seededValue), findsNothing);
+    await activate(
+      find.widgetWithText(TextButton, 'Success'),
+      LogicalKeyboardKey.enter,
+    );
+    expect(find.text(seededValue), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final width in [320.0, 1280.0]) {
+    testWidgets('preview changes theme and direction at width $width', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 720);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpWidget(const DevKitListPreview());
+      await tester.pumpAndSettle();
+      final list = find.byType(PreviewItemsList);
+      final label = find.textContaining(RegExp(r'^synthetic_[0-9a-f]{14}$'));
+      final seededValue = tester.widget<Text>(label).data!;
+
+      void verify(Brightness brightness, TextDirection direction) {
+        final context = tester.element(list);
+        expect(Theme.of(context).brightness, brightness);
+        expect(Directionality.of(context), direction);
+        expect(find.text(seededValue), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+
+      Future<void> toggle(String text) async {
+        await tester.tap(find.text(text));
+        await tester.pumpAndSettle();
+      }
+
+      verify(Brightness.light, TextDirection.ltr);
+      await toggle('Dark mode');
+      verify(Brightness.dark, TextDirection.ltr);
+      await toggle('Right to left');
+      verify(Brightness.dark, TextDirection.rtl);
+      await toggle('Dark mode');
+      verify(Brightness.light, TextDirection.rtl);
+      await toggle('Right to left');
+      verify(Brightness.light, TextDirection.ltr);
+    });
+  }
+
+  testWidgets('preview exercises synthetic success, loading, empty and retry', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const DevKitListPreview());
+    await tester.pumpAndSettle();
+    expect(find.text('Synthetic list preview'), findsOneWidget);
+    final label = find.textContaining(RegExp(r'^synthetic_[0-9a-f]{14}$'));
+    expect(label, findsOneWidget);
+    final seededValue = tester.widget<Text>(label).data!;
+
+    await tester.tap(find.text('Loading'));
+    final semantics = tester.ensureSemantics();
+    try {
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.bySemanticsLabel('Loading items'), findsOneWidget);
+    } finally {
+      semantics.dispose();
+    }
+    expect(label, findsNothing);
+
+    await tester.tap(find.text('Empty'));
+    await tester.pumpAndSettle();
+    expect(find.text('No items.'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    await tester.tap(find.text('Error'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not load items.'), findsOneWidget);
+    expect(find.textContaining('Synthetic load failure'), findsNothing);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text(seededValue), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('refresh failure and retry keep the loaded synthetic rows', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const DevKitListPreview());
+    await tester.pumpAndSettle();
+    final label = find.textContaining(RegExp(r'^synthetic_[0-9a-f]{14}$'));
+    final seededValue = tester.widget<Text>(label).data!;
+    final row = find.text(seededValue);
+    final progress = find.byType(LinearProgressIndicator);
+    final error = find.text('Could not refresh items.');
+    final retry = find.text('Retry refresh');
+    final refresh = find.text('Refresh');
+
+    Future<void> startFailingRefresh() async {
+      await tester.tap(find.text('Fail next refresh'));
+      await tester.pumpAndSettle();
+      await tester.tap(refresh);
+    }
+
+    await startFailingRefresh();
+    final semantics = tester.ensureSemantics();
+    try {
+      await tester.pump();
+      expect(progress, findsOneWidget);
+      expect(find.bySemanticsLabel('Refreshing items'), findsOneWidget);
+      expect(row, findsOneWidget);
+    } finally {
+      semantics.dispose();
+    }
+
+    await tester.pumpAndSettle();
+    expect(progress, findsNothing);
+    expect(error, findsOneWidget);
+    expect(retry, findsOneWidget);
+    expect(row, findsOneWidget);
+    expect(find.text('Could not load items.'), findsNothing);
+
+    await tester.tap(retry);
+    await tester.pump();
+    expect(row, findsOneWidget);
+    expect(progress, findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(row, findsOneWidget);
+    expect(progress, findsNothing);
+    expect(error, findsNothing);
+    expect(retry, findsNothing);
+    expect(refresh, findsOneWidget);
+
+    await startFailingRefresh();
+    await tester.pump();
+    expect(progress, findsOneWidget);
+    await tester.tap(find.text('Empty'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('No items.'), findsOneWidget);
+    expect(row, findsNothing);
+    expect(progress, findsNothing);
+    expect(error, findsNothing);
+    expect(retry, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+}

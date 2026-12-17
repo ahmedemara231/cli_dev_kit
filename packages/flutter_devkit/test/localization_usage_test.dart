@@ -1,0 +1,230 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_devkit/src/cli.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+void main() {
+  late Directory root;
+
+  const entrypoint = 'lib/generated/copy.dart';
+  const generated = '''
+abstract class Copy {
+  String get heading;
+  String greeting(String name);
+  String total(int count);
+  String get outside;
+  String get unused;
+}
+''';
+
+  File write(String path, String text) {
+    final file = File(p.joinAll([root.path, ...path.split('/')]));
+    file.parent.createSync(recursive: true);
+    return file..writeAsStringSync(text);
+  }
+
+  Future<Map<String, dynamic>> run(List<String> scope, int expected) async {
+    final output = StringBuffer();
+    final errors = StringBuffer();
+    final code = await DevKitCli(stdout: output, stderr: errors).run([
+      '--project',
+      root.path,
+      '--json',
+      '--offline',
+      '--no-ai',
+      'l10n',
+      'unused',
+      for (final path in scope) ...['--path', path],
+    ]);
+    expect(code, expected, reason: '$output\n$errors');
+    final result = jsonDecode(output.toString()) as Map<String, dynamic>;
+    return (result['data'] as Map<String, dynamic>?) ?? result;
+  }
+
+  setUp(() {
+    root = Directory.systemTemp.createTempSync('devkit l10n usage ');
+    write('pubspec.yaml', 'name: usage_fixture\n');
+    write('l10n.yaml', '''
+arb-dir: lib/words
+template-arb-file: words_en.arb
+output-dir: lib/generated
+output-localization-file: copy.dart
+output-class: Copy
+''');
+    write(
+      'lib/words/words_en.arb',
+      jsonEncode({
+        'heading': 'Private heading',
+        'greeting': 'Private greeting {name}',
+        'total': 'Private total {count}',
+        'outside': 'Private outside',
+        'unused': 'Private unused',
+      }),
+    );
+    write(entrypoint, generated);
+  });
+
+  tearDown(() => root.deleteSync(recursive: true));
+
+  test(
+    'counts exact getter, invocation and tear-off within selected paths',
+    () async {
+      write('lib/greeting.dart', '''
+import 'generated/copy.dart' as l10n;
+String screen(l10n.Copy strings) => strings.greeting(strings.heading);
+''');
+      write('lib/details.dart', '''
+import 'generated/copy.dart';
+String Function(int) formatter(Copy strings) => strings.total;
+class Unrelated {
+  String get unused => 'Private implementation';
+}
+/// An example of [Copy.outside].
+String unrelated(Unrelated strings) => strings.unused + '.outside';
+''');
+      write('lib/unselected.dart', '''
+import 'generated/copy.dart';
+String useOutside(Copy strings) => strings.outside;
+''');
+      Map<String, String> snapshot() => {
+        for (final entity in root.listSync(recursive: true).whereType<File>())
+          entity.path: base64Encode(entity.readAsBytesSync()),
+      };
+      final before = snapshot();
+
+      final report = await run(['lib/greeting.dart', 'lib/details.dart'], 0);
+      expect(report['scope'], ['lib/details.dart', 'lib/greeting.dart']);
+      expect(report['generated'], {
+        'class': 'Copy',
+        'path': entrypoint,
+        'status': 'matched',
+        'accessor_count': 5,
+      });
+      expect(report['used_keys'], ['greeting', 'heading', 'total']);
+      expect(report['unused_candidates'], ['outside', 'unused']);
+      expect(report['unused_candidate_count'], 2);
+      expect(report['gaps'], isEmpty);
+      expect(report['references'], [
+        {'key': 'greeting', 'path': 'lib/greeting.dart', 'line': 2},
+        {'key': 'heading', 'path': 'lib/greeting.dart', 'line': 2},
+        {'key': 'total', 'path': 'lib/details.dart', 'line': 2},
+      ]);
+      expect(jsonEncode(report), isNot(contains('Private')));
+      expect(await run(['lib/details.dart', 'lib/greeting.dart'], 0), report);
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
+    'withholds candidates when dynamic access can use a known key',
+    () async {
+      write('lib/app.dart', '''
+import 'generated/copy.dart';
+String use(Copy strings) => strings.heading;
+String dynamicUse(dynamic strings) => strings.unused;
+String dynamicCall(dynamic strings) => strings.greeting('name');
+''');
+      final report = await run(['lib/app.dart'], 4);
+      expect(report['used_keys'], ['heading']);
+      expect(report['unused_candidates'], isEmpty);
+      expect(report['unused_candidate_count'], isNull);
+      expect(report['gaps'], [
+        {'kind': 'unresolved_accessor_usage', 'path': 'lib/app.dart'},
+      ]);
+    },
+  );
+
+  test('withholds candidates for direct subclass overrides', () async {
+    write('lib/app.dart', '''
+import 'generated/copy.dart';
+abstract class Variation extends Copy {
+  @override
+  String get unused => 'A subclass owns this implementation';
+}
+String use(Variation strings) => strings.unused;
+''');
+    final report = await run(['lib/app.dart'], 4);
+    expect(report['used_keys'], isEmpty);
+    expect(report['unused_candidates'], isEmpty);
+    expect(report['gaps'], [
+      {'kind': 'unresolved_accessor_usage', 'path': 'lib/app.dart'},
+    ]);
+  });
+
+  test('reports stale, missing and generated input gaps', () async {
+    write('lib/app.dart', 'void main() {}\n');
+    final entry = write(
+      entrypoint,
+      generated.replaceFirst('get unused', 'get old'),
+    );
+    final stale = await run(['lib/app.dart'], 4);
+    expect(stale['gaps'], [
+      {
+        'kind': 'generated_accessors_do_not_match_template',
+        'path': entrypoint,
+        'missing_count': 1,
+        'missing_keys': ['unused'],
+        'unexpected_count': 1,
+        'unexpected_keys': ['old'],
+      },
+    ]);
+    expect(stale['unused_candidates'], isEmpty);
+
+    entry.deleteSync();
+    final missing = await run(['lib/app.dart'], 4);
+    expect(missing['gaps'], [
+      {'kind': 'dart_source_missing', 'path': entrypoint},
+    ]);
+    expect(missing['unused_candidates'], isEmpty);
+
+    write(entrypoint, generated);
+    final excluded = await run([entrypoint, 'lib/app.dart'], 4);
+    expect(excluded['gaps'], [
+      {'kind': 'generated_source_excluded', 'path': entrypoint},
+    ]);
+    expect(excluded['unused_candidates'], isEmpty);
+  });
+
+  test(
+    'requires safe explicit files and reports selected analysis gaps',
+    () async {
+      await run([], 2);
+      await run(['../app.dart'], 2);
+      await run(['lib/app.dart', 'lib/APP.dart'], 2);
+      write('lib/broken.dart', 'String broken() => missing;\n');
+      final report = await run(['lib/broken.dart', 'lib/absent.dart'], 4);
+      expect(report['gaps'], [
+        {'kind': 'dart_source_missing', 'path': 'lib/absent.dart'},
+        {
+          'kind': 'dart_analysis_errors',
+          'path': 'lib/broken.dart',
+          'codes': ['undefined_unqualified_name_read'],
+        },
+      ]);
+      expect(report['unused_candidate_count'], isNull);
+    },
+  );
+
+  test('honors explicit paths and refuses an escaping Dart import', () async {
+    write(
+      'analysis_options.yaml',
+      'analyzer:\n  exclude: [lib/excluded.dart]\n',
+    );
+    write('lib/excluded.dart', '''
+import 'generated/copy.dart';
+String use(Copy strings) => strings.outside;
+''');
+    write('lib/escape.dart', "import '../../outside.dart';\n");
+    final report = await run(['lib/excluded.dart', 'lib/escape.dart'], 4);
+    expect(report['gaps'], [
+      {
+        'kind': 'dart_directive_outside_supported_scope',
+        'path': 'lib/escape.dart',
+      },
+    ]);
+    expect(report['used_keys'], ['outside']);
+    expect(report['unused_candidates'], isEmpty);
+  });
+}

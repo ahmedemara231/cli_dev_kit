@@ -1,0 +1,627 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:path/path.dart' as p;
+
+Future<void> main(List<String> arguments) async {
+  if (arguments.any((argument) => argument != '--build-web')) {
+    throw ArgumentError(
+      'Usage: dart run integration_test/flutter_smoke.dart [--build-web]',
+    );
+  }
+  final buildWeb = arguments.contains('--build-web');
+  final repository = File.fromUri(Platform.script).parent.parent;
+  final fixtures = Directory(
+    p.join(repository.path, 'integration_test', 'fixtures', 'openapi'),
+  );
+  final scratch = Directory.systemTemp.createTempSync('devkit-flutter-smoke-');
+  final project = Directory(p.join(scratch.path, 'app'))..createSync();
+  final flutter = Platform.environment['DEVKIT_TEST_FLUTTER'] ?? 'flutter';
+  try {
+    if (buildWeb) {
+      await _run(flutter, [
+        'create',
+        '--no-pub',
+        '--platforms=web',
+        '--project-name',
+        'contract_smoke_fixture',
+        '.',
+      ], project);
+    }
+    _copyFixtures(fixtures, project, [
+      ('pubspec.yaml.txt', 'pubspec.yaml'),
+      ('contract.yaml', 'contract.yaml'),
+      ('feature.yaml', 'feature.yaml'),
+      ('widget_test.dart.txt', 'test/widget_test.dart'),
+      ('preview_widget_test.dart.txt', 'test/preview_widget_test.dart'),
+      (
+        'form_preview_widget_test.dart.txt',
+        'test/form_preview_widget_test.dart',
+      ),
+      if (buildWeb) ('main.dart.txt', 'lib/main.dart'),
+    ]);
+    final snapshot = p.join(scratch.path, 'devkit.dill');
+    await _run(Platform.resolvedExecutable, [
+      'compile',
+      'kernel',
+      'bin/devkit.dart',
+      '-o',
+      snapshot,
+    ], repository);
+    Future<String> devkit(
+      List<String> args, {
+      Directory? app,
+      int expectedExit = 0,
+    }) => _run(
+      Platform.resolvedExecutable,
+      [
+        snapshot,
+        '--project',
+        (app ?? project).path,
+        '--json',
+        '--no-ai',
+        '--offline',
+        ...args,
+      ],
+      repository,
+      expectedExit: expectedExit,
+    );
+    await devkit(['init']);
+    await devkit(['make', 'model', 'inventory']);
+    await devkit(['make', 'screen', 'inventory']);
+    await devkit(['api', 'import', 'contract.yaml']);
+    await devkit(['api', 'model', 'contract', 'ModelItem', 'inventory_item']);
+    for (final (kind, name, operation) in [
+      ('list', 'item', 'listItems'),
+      ('form', 'edit_item', 'addItem'),
+    ]) {
+      await devkit([
+        'api',
+        'generate',
+        kind,
+        name,
+        '--contract',
+        'contract',
+        '--operation',
+        operation,
+      ]);
+    }
+    final preview = await _verifyPreview(project, (args) => devkit(args));
+    await devkit(['validate', '--fast']);
+    await _run(flutter, ['pub', 'get'], project);
+    await _run(flutter, ['analyze', '--no-pub'], project);
+    await _run(flutter, [
+      'test',
+      '--no-pub',
+      '--reporter',
+      'expanded',
+    ], project);
+    if (buildWeb) {
+      await _run(flutter, ['build', 'web', '--no-pub'], project);
+      final production = _webArtifactHashes(project, 'build/web');
+      await _run(flutter, [
+        'build',
+        'web',
+        '--no-pub',
+        '--target',
+        preview,
+        '--output',
+        'build/preview-web',
+      ], project);
+      _webArtifactHashes(project, 'build/preview-web');
+      if (jsonEncode(_webArtifactHashes(project, 'build/web')) !=
+          jsonEncode(production)) {
+        throw StateError(
+          'Building the preview altered the production Web output.',
+        );
+      }
+    }
+    final localization = Directory(p.join(scratch.path, 'localization'))
+      ..createSync();
+    await _verifyLocalization(
+      flutter,
+      localization,
+      Directory(p.join(fixtures.parent.path, 'localization')),
+      (args, {expectedExit = 0}) =>
+          devkit(args, app: localization, expectedExit: expectedExit),
+    );
+  } finally {
+    scratch.deleteSync(recursive: true);
+  }
+}
+
+String _fileHash(File file) =>
+    sha256.convert(file.readAsBytesSync()).toString();
+
+Map<String, String> _projectFileHashes(Directory project) => {
+  for (final entity in project.listSync(recursive: true, followLinks: false))
+    if (entity is File)
+      p.posix.joinAll(p.split(p.relative(entity.path, from: project.path))):
+          _fileHash(entity),
+};
+
+void _verifyFileHashes(Directory project, Map<String, String> expected) {
+  final actual = _projectFileHashes(project);
+  if (actual.length != expected.length ||
+      expected.entries.any((entry) => actual[entry.key] != entry.value)) {
+    throw StateError('Preview changed project files.');
+  }
+}
+
+Map<String, String> _webArtifactHashes(Directory project, String output) => {
+  for (final artifact in ['index.html', 'main.dart.js'])
+    artifact: _fileHash(File(p.join(project.path, output, artifact))),
+};
+
+Future<String> _verifyPreview(
+  Directory project,
+  Future<String> Function(List<String>) devkit,
+) async {
+  File file(String relative) =>
+      File(p.joinAll([project.path, ...relative.split('/')]));
+
+  const entrypoint = 'tool/devkit_preview/catalog/inventory_preview.dart';
+  const formEntrypoint =
+      'tool/devkit_preview/catalog/inventory_form_preview.dart';
+  const presentationEntrypoint =
+      'tool/devkit_preview/catalog/inventory_presentation_preview.dart';
+  const catalog = '.devkit/contracts/contract.json';
+  const archive = 'contract.archive';
+  const candidate = 'feature.v12.yaml';
+  await devkit([
+    'feature',
+    'spec',
+    'migrate',
+    'feature.yaml',
+    candidate,
+    '--to',
+    '12',
+  ]);
+  final spec = jsonDecode(file(candidate).readAsStringSync()) as Map;
+  spec['apis'] = [
+    {'id': 'list', 'contract': 'contract', 'operation': 'listItems'},
+    {'id': 'form', 'contract': 'contract', 'operation': 'previewItem'},
+  ];
+  spec['design_requirements'] = [
+    {
+      'id': 'inventory_layout',
+      'role': 'list',
+      'requirement': 'Keep the approved inventory title visible.',
+    },
+  ];
+  spec['pending_implementation'] = [
+    {
+      'id': 'bind_inventory',
+      'requirement': 'Connect the approved inventory data source.',
+    },
+  ];
+  file(candidate).writeAsStringSync(jsonEncode(spec));
+  await devkit(['feature', 'import', candidate]);
+  const active = '.devkit/features/catalog/inventory.yaml';
+  const scaffold = 'lib/features/inventory/inventory_screen.dart';
+  final sourceHash = _fileHash(file(active));
+  final generated =
+      jsonDecode(await devkit(['make', 'feature', '--spec', active]))['data']
+          as Map;
+  final generationSource = generated['feature_specification'] as Map;
+  if (generationSource['schema_version'] != 12 ||
+      generationSource['path'] != active ||
+      generationSource['sha256'] != sourceHash ||
+      generated['generation_scope'] != 'scaffold' ||
+      generated['verification'] != 'pending' ||
+      generated['sha256'][scaffold] != _fileHash(file(scaffold)) ||
+      _fileHash(file(active)) != sourceHash) {
+    throw StateError('Scaffold evidence did not match the active v12 feature.');
+  }
+  const presented = 'feature.presentation.yaml';
+  file(presented).writeAsStringSync(
+    jsonEncode({
+      ...spec,
+      'name': 'inventory_presentation',
+      'apis': [
+        {
+          'id': 'list',
+          'contract': 'contract',
+          'operation': 'listPresentedItems',
+        },
+      ],
+      'presentation': {
+        'type': 'list',
+        'title_field': 'count',
+        'subtitle_field': 'label',
+        'fields': {
+          'access_token': {'visible': false},
+        },
+      },
+    }),
+  );
+  await devkit(['feature', 'import', presented]);
+  file('contract.yaml').renameSync(file(archive).path);
+
+  final expected = _projectFileHashes(project);
+  void verifyProject() => _verifyFileHashes(project, expected);
+
+  Map report(
+    String text, {
+    required bool dryRun,
+    required String kind,
+    required String output,
+    required String operation,
+    required String featureName,
+    Map<String, String>? presentation,
+    String? binding,
+  }) {
+    final data = (jsonDecode(text) as Map)['data'] as Map;
+    final selection = data['feature'] as Map;
+    final source = data['source'] as Map;
+    final original = source['original_source'] as Map;
+    final feature = '.devkit/features/catalog/$featureName.yaml';
+    if (data['dry_run'] != dryRun ||
+        data['entrypoint'] != output ||
+        (data['files'] as List).single != output ||
+        data['selection'] !=
+            (binding == null ? 'caller_selected' : 'recorded_api_binding') ||
+        data['api_binding'] != binding ||
+        data['synthetic'] != true ||
+        data['kind'] != kind ||
+        jsonEncode(data['presentation']) != jsonEncode(presentation) ||
+        jsonEncode(data['variants']) !=
+            '{"theme":["light","dark"],"direction":["ltr","rtl"]}' ||
+        selection['path'] != feature ||
+        selection['sha256'] != _fileHash(file(feature)) ||
+        selection['scope'] != 'catalog' ||
+        selection['name'] != featureName ||
+        source['path'] != catalog ||
+        source['sha256'] != _fileHash(file(catalog)) ||
+        source['operation'] != operation ||
+        source['media_type'] != 'application/json' ||
+        original['path'] != 'contract.yaml' ||
+        original['sha256'] != _fileHash(file(archive))) {
+      throw StateError('Unexpected preview selection or provenance.');
+    }
+    if (kind == 'list') {
+      if (data['seed'] != 27 ||
+          source['response_status'] != '200' ||
+          jsonEncode(data['scenarios']) !=
+              '["success","loading","empty","error","refresh_failure"]') {
+        throw StateError('Unexpected list preview evidence.');
+      }
+    } else if (data['submission'] != 'simulated' ||
+        data.containsKey('seed') ||
+        source.containsKey('response_status') ||
+        jsonEncode(data['scenarios']) != '["validation","success","error"]') {
+      throw StateError('Unexpected form preview evidence.');
+    }
+    return data;
+  }
+
+  Future<void> generate(
+    String kind,
+    String output,
+    String operation,
+    List<String> options, {
+    String featureName = 'inventory',
+    Map<String, String>? presentation,
+  }) async {
+    final selectionArgs = ['preview', 'catalog', featureName];
+    final explicit = [
+      ...selectionArgs,
+      '--contract',
+      'contract',
+      '--operation',
+      operation,
+      ...options,
+    ];
+    final recorded = [...selectionArgs, '--api-binding', kind, ...options];
+    final outputFile = file(output);
+    final parentBefore = FileSystemEntity.typeSync(outputFile.parent.path);
+    final planned = report(
+      await devkit(['--dry-run', ...explicit]),
+      dryRun: true,
+      kind: kind,
+      output: output,
+      operation: operation,
+      featureName: featureName,
+      presentation: presentation,
+    );
+    if (FileSystemEntity.typeSync(outputFile.parent.path) != parentBefore) {
+      throw StateError('Preview dry run changed its output directory.');
+    }
+    verifyProject();
+    final written = report(
+      await devkit(recorded),
+      dryRun: false,
+      kind: kind,
+      output: output,
+      operation: operation,
+      featureName: featureName,
+      presentation: presentation,
+      binding: kind,
+    );
+    final digest = _fileHash(outputFile);
+    if ((planned['sha256'] as Map)[output] != digest ||
+        (written['sha256'] as Map)[output] != digest) {
+      throw StateError('Preview bytes differ from the planned artifact.');
+    }
+    expected[output] = digest;
+    verifyProject();
+  }
+
+  await generate('list', entrypoint, 'listItems', [
+    '--status',
+    '200',
+    '--seed',
+    '27',
+  ]);
+  await generate('form', formEntrypoint, 'previewItem', ['--kind', 'form']);
+  await generate(
+    'list',
+    presentationEntrypoint,
+    'listPresentedItems',
+    ['--status', '200', '--seed', '27', '--feature-presentation'],
+    featureName: 'inventory_presentation',
+    presentation: {
+      'source': 'feature_specification',
+      'title_field': 'count',
+      'subtitle_field': 'label',
+    },
+  );
+  if (file(formEntrypoint).readAsStringSync().contains('withheld_preview_')) {
+    throw StateError('The form preview copied private source literals.');
+  }
+  return entrypoint;
+}
+
+void _copyFixtures(
+  Directory fixtures,
+  Directory project,
+  List<(String, String)> files,
+) {
+  for (final (source, target) in files) {
+    final output = File(p.join(project.path, target));
+    output.parent.createSync(recursive: true);
+    File(p.join(fixtures.path, source)).copySync(output.path);
+  }
+}
+
+Future<void> _verifyLocalization(
+  String flutter,
+  Directory project,
+  Directory fixtures,
+  Future<String> Function(List<String>, {int expectedExit}) devkit,
+) async {
+  const template = 'lib/strings/messages_en.arb';
+  const translation = 'lib/strings/messages_ar.arb';
+  _copyFixtures(fixtures, project, [
+    ('pubspec.yaml.txt', 'pubspec.yaml'),
+    ('l10n.yaml', 'l10n.yaml'),
+    (template, template),
+    (translation, translation),
+    ('widget_test.dart.txt', 'test/widget_test.dart'),
+  ]);
+  final catalogs = {
+    for (final relative in [template, translation])
+      relative: base64Encode(
+        File(p.join(project.path, relative)).readAsBytesSync(),
+      ),
+  };
+
+  void verifyCatalogBytes() {
+    for (final entry in catalogs.entries) {
+      final file = File(p.join(project.path, entry.key));
+      if (base64Encode(file.readAsBytesSync()) != entry.value) {
+        throw StateError('Localization tooling changed ${entry.key}.');
+      }
+    }
+  }
+
+  for (final command in ['missing', 'duplicates', 'validate']) {
+    final response = jsonDecode(await devkit(['l10n', command])) as Map;
+    final data = response['data'] as Map;
+    final configuration = data['configuration'] as Map;
+    final source = data['source'] as Map;
+    final targets = data['targets'] as List;
+    final target = targets.length == 1 ? targets.single as Map : const {};
+    if (data['status'] != 'passed' ||
+        configuration['source'] != 'l10n.yaml' ||
+        configuration['arb_directory'] != 'lib/strings' ||
+        source['path'] != template ||
+        source['status'] != 'passed' ||
+        source['locale'] != 'en' ||
+        target['path'] != translation ||
+        target['status'] != 'passed' ||
+        target['locale'] != 'ar' ||
+        (data['gaps'] as List).isNotEmpty) {
+      throw StateError(
+        'Unexpected configured localization report for $command.',
+      );
+    }
+    final verified = switch (command) {
+      'missing' => target['missing_count'] == 0,
+      'duplicates' =>
+        source['duplicate_entries'] == 0 && target['duplicate_entries'] == 0,
+      _ =>
+        (target['message_validation'] as Map)['placeholder_comparisons'] == 2,
+    };
+    if (!verified) {
+      throw StateError('Localization report omitted expected $command checks.');
+    }
+    verifyCatalogBytes();
+  }
+
+  await devkit(['init']);
+  const candidatePath = 'new_message.json';
+  final candidate = File(p.join(project.path, candidatePath))
+    ..writeAsStringSync(
+      jsonEncode({
+        'reviewSummary': 'Review for {name}',
+        '@reviewSummary': {
+          'placeholders': {
+            'name': {'type': 'String'},
+          },
+        },
+      }),
+    );
+  final candidateHash = _fileHash(candidate);
+  final templateFile = File(p.join(project.path, template));
+  const add = ['l10n', 'add', 'reviewSummary', candidatePath];
+  final preview =
+      (jsonDecode(await devkit([...add, '--dry-run'])) as Map)['data'] as Map;
+  if (preview['path'] != template ||
+      preview['baseline_sha256'] != _fileHash(templateFile) ||
+      preview['candidate_sha256'] != candidateHash ||
+      preview['status'] != 'proposed') {
+    throw StateError('Unexpected reviewed localization add preview.');
+  }
+  verifyCatalogBytes();
+  final applied =
+      (jsonDecode(
+            await devkit([
+              ...add,
+              '--expect-configuration',
+              preview['configuration_sha256'] as String,
+              '--expect-baseline',
+              preview['baseline_sha256'] as String,
+              '--expect-candidate',
+              preview['candidate_sha256'] as String,
+            ]),
+          ) as Map)['data']
+          as Map;
+  final backup = File(p.join(project.path, applied['backup'] as String));
+  if (applied['status'] != 'applied' ||
+      _fileHash(templateFile) != preview['replacement_sha256'] ||
+      _fileHash(candidate) != candidateHash ||
+      base64Encode(backup.readAsBytesSync()) != catalogs[template]) {
+    throw StateError(
+      'Reviewed localization add did not preserve its evidence.',
+    );
+  }
+  catalogs[template] = base64Encode(templateFile.readAsBytesSync());
+  final missing = jsonDecode(
+    await devkit([
+      'l10n',
+      'missing',
+      '--include-untranslated',
+    ], expectedExit: 3),
+  ) as Map;
+  final missingTarget =
+      (((missing['data'] as Map)['targets'] as List).single as Map);
+  if (missingTarget['path'] != translation ||
+      (missingTarget['missing_keys'] as List).single != 'reviewSummary') {
+    throw StateError(
+      'The target catalog must retain the new untranslated key gap.',
+    );
+  }
+  verifyCatalogBytes();
+
+  final flutterVersion = jsonDecode(
+    await _run(flutter, ['--version', '--machine'], project),
+  ) as Map;
+  final sdkRoot = flutterVersion['flutterRoot'];
+  if (sdkRoot is! String || !p.isAbsolute(sdkRoot)) {
+    throw StateError('Flutter version output omitted its installed SDK root.');
+  }
+  const expectedOutputs = {
+    'lib/strings/app_localizations.dart',
+    'lib/strings/app_localizations_ar.dart',
+    'lib/strings/app_localizations_en.dart',
+  };
+  final beforeGeneration = _projectFileHashes(project);
+  final previewResult = jsonDecode(
+    await devkit(['l10n', 'generate', '--preview', '--flutter-sdk', sdkRoot]),
+  ) as Map;
+  final previewData = previewResult['data'] as Map;
+  final outputFiles = (previewData['files'] as Map).cast<String, String>();
+  final captured = (previewData['catalogs'] as List).cast<Map>();
+  final catalogHashes = {
+    for (final catalog in captured) catalog['path']: catalog['sha256'],
+  };
+  final sha256Pattern = RegExp(r'^[0-9a-f]{64}$');
+  if (previewData['status'] != 'previewed' ||
+      previewData['output_directory'] != 'lib/strings' ||
+      previewData['configuration_sha256'] != beforeGeneration['l10n.yaml'] ||
+      previewData['pubspec_sha256'] != beforeGeneration['pubspec.yaml'] ||
+      captured.length != catalogs.length ||
+      catalogs.keys.any(
+        (path) => catalogHashes[path] != beforeGeneration[path],
+      ) ||
+      outputFiles.length != expectedOutputs.length ||
+      !outputFiles.keys.every(expectedOutputs.contains) ||
+      !outputFiles.values.every(sha256Pattern.hasMatch) ||
+      outputFiles.keys.any(beforeGeneration.containsKey)) {
+    throw StateError('Unexpected localization generation preview evidence.');
+  }
+  _verifyFileHashes(project, beforeGeneration);
+
+  await _run(flutter, ['pub', 'get'], project);
+  await _run(flutter, ['gen-l10n'], project);
+  for (final entry in outputFiles.entries) {
+    final file = File(p.joinAll([project.path, ...entry.key.split('/')]));
+    if (!file.existsSync() || _fileHash(file) != entry.value) {
+      throw StateError('Preview digest differs from generated ${entry.key}.');
+    }
+  }
+  final generated = File(
+    p.join(project.path, 'lib/strings/app_localizations.dart'),
+  );
+  if (!generated.existsSync()) {
+    throw StateError('Flutter did not generate AppLocalizations.');
+  }
+  const usageScope = 'lib/scoped_usage.dart';
+  final scopedUsage = File(p.join(project.path, usageScope))
+    ..writeAsStringSync('''
+import 'strings/app_localizations.dart';
+String scopedGreeting(AppLocalizations strings) => strings.greeting('Sam');
+String scopedSummary(AppLocalizations strings) => strings.reviewSummary('Sam');
+''');
+  final generatedBytes = base64Encode(generated.readAsBytesSync());
+  final usageBytes = base64Encode(scopedUsage.readAsBytesSync());
+  final usage =
+      jsonDecode(await devkit(['l10n', 'unused', '--path', usageScope])) as Map;
+  final data = usage['data'] as Map;
+  final evidence = data['generated'] as Map;
+  if (data['status'] != 'passed' ||
+      evidence['status'] != 'matched' ||
+      evidence['path'] != 'lib/strings/app_localizations.dart' ||
+      evidence['class'] != 'AppLocalizations' ||
+      jsonEncode(data['used_keys']) != '["greeting","reviewSummary"]' ||
+      (data['unused_candidates'] as List).single != 'issuedOn' ||
+      (data['references'] as List).length != 2 ||
+      (data['references'] as List).cast<Map>().any(
+        (reference) => reference['path'] != usageScope,
+      ) ||
+      base64Encode(generated.readAsBytesSync()) != generatedBytes ||
+      base64Encode(scopedUsage.readAsBytesSync()) != usageBytes) {
+    throw StateError(
+      'Scoped usage did not match the real generated accessors.',
+    );
+  }
+  verifyCatalogBytes();
+  await _run(flutter, ['analyze', '--no-pub'], project);
+  await _run(flutter, ['test', '--no-pub', '--reporter', 'expanded'], project);
+  verifyCatalogBytes();
+}
+
+Future<String> _run(
+  String executable,
+  List<String> args,
+  Directory directory, {
+  int expectedExit = 0,
+}) async {
+  stdout.writeln([executable, ...args].join(' '));
+  final result = await Process.run(
+    executable,
+    args,
+    workingDirectory: directory.path,
+    runInShell: Platform.isWindows && executable.toLowerCase().endsWith('.bat'),
+  );
+  stdout.write(result.stdout);
+  stderr.write(result.stderr);
+  if (result.exitCode != expectedExit) {
+    throw StateError(
+      'Process exited with status ${result.exitCode}, expected $expectedExit.',
+    );
+  }
+  return result.stdout as String;
+}
