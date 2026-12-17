@@ -44,7 +44,7 @@ void main() {
           : null,
   };
 
-  test('exports exact feature context and prompts and refreshes resumed evidence', () async {
+  test('migrates, reviews and resumes a populated feature through the CLI', () async {
     const path = '.devkit/features/catalog/inventory.yaml';
     const spec = '''
 schema_version: 12
@@ -55,8 +55,10 @@ profile: null
 profile_version: null
 requirements: [Show inventory in München.]
 acceptance: [Show seeded inventory.]
-navigation: null
+navigation:
+  - {id: open_inventory, kind: entry, destination: /catalog/inventory}
 permissions: []
+unknowns: [The inventory refresh interval is undecided.]
 apis:
   - {id: list_items, contract: inventory_api, operation: listItems}
   - {id: update_item, contract: inventory_api, operation: null}
@@ -102,8 +104,124 @@ design_requirements:
 pending_implementation:
   - {id: wire_refresh, requirement: Connect the approved refresh behavior.}
 ''';
-    write('devkit.yaml', 'schema_version: 1\nprofile: minimal\n');
-    write(path, spec);
+    const legacyPath = 'legacy.yaml';
+    const candidate = 'candidate.yaml';
+    const target = ['catalog', 'inventory'];
+    const inspect = ['feature', 'inspect', ...target];
+    const migrate = [
+      'feature',
+      'spec',
+      'migrate',
+      path,
+      candidate,
+      '--to',
+      '12',
+    ];
+    const edit = ['feature', 'edit', ...target, candidate];
+    const validate = ['feature', 'spec', 'validate'];
+    const resumeCommand = ['feature', 'resume', ...target];
+    const privateUrl = 'https://www.figma.com/design/localonly?node-id=1-2';
+    final active = File(p.joinAll([root.path, ...path.split('/')]));
+    String digest(String contents) =>
+        sha256.convert(utf8.encode(contents)).toString();
+    await cli(['init'], 0);
+    write(legacyPath, '''
+schema_version: 1
+name: inventory
+scope: catalog
+type: read
+requirements: [Show inventory in München.]
+acceptance: [Show seeded inventory.]
+unknowns: [The inventory refresh interval is undecided.]
+design_refs:
+  - {role: approved_frame, url: '$privateUrl'}
+''');
+    final legacyDraft = files();
+    expect((await cli([...validate, legacyPath], 0))['schema_version'], 1);
+    expect(files(), legacyDraft);
+    await cli(['feature', 'import', legacyPath], 0);
+    final legacyText = active.readAsStringSync();
+    final legacy = await cli(inspect, 0);
+    final beforeMigration = files();
+    final previewMigration = await cli([...migrate, '--dry-run'], 0);
+    expect(files(), beforeMigration);
+    final migration = await cli(migrate, 0);
+    expect(migration['sha256'], previewMigration['sha256']);
+    final migrated = jsonDecode(
+      File(p.join(root.path, candidate)).readAsStringSync(),
+    ) as Map;
+    expect(migrated, {
+      ...(Map.of(legacy)
+        ..remove('path')
+        ..remove('status')),
+      'schema_version': 12,
+      for (final field in [
+        'profile',
+        'profile_version',
+        'navigation',
+        'permissions',
+        'apis',
+        'business_rules',
+        'related_features',
+        'tests',
+        'skill_versions',
+        'rule_versions',
+        'presentation',
+        'role_bindings',
+        'pagination',
+        'cache',
+        'forms',
+        'design_requirements',
+        'pending_implementation',
+      ])
+        field: null,
+    });
+    expect(await cli(inspect, 0), legacy);
+    final afterMigration = files();
+    await cli(migrate, 2);
+    expect(files(), afterMigration);
+
+    write(candidate, spec);
+    final beforeEdit = files();
+    final validated = await cli([...validate, candidate], 0);
+    expect(validated['schema_version'], 12);
+    expect(validated['design_requirements']['status'], 'partial');
+    expect(jsonEncode(validated), isNot(contains(privateUrl)));
+    final previewEdit = await cli([...edit, '--dry-run'], 0);
+    expect(previewEdit['baseline_sha256'], digest(legacyText));
+    expect(previewEdit['candidate_sha256'], digest(spec));
+    expect(previewEdit['baseline_schema_version'], 1);
+    expect(previewEdit['candidate_schema_version'], 12);
+    expect(files(), beforeEdit);
+    final applied = await cli([
+      ...edit,
+      '--expect-baseline',
+      digest(legacyText),
+      '--expect-candidate',
+      digest(spec),
+    ], 0);
+    final original = File(
+      p.joinAll([root.path, ...(applied['backup'] as String).split('/')]),
+    );
+    expect(original.readAsStringSync(), legacyText);
+    expect(active.readAsStringSync(), spec);
+    final local = await cli(inspect, 0);
+    expect(local['design_refs'].single['url'], privateUrl);
+    expect(local['unknowns'], legacy['unknowns']);
+    expect(local['permissions'], isEmpty);
+    expect(local['navigation'].single['destination'], '/catalog/inventory');
+    expect(
+      (await cli(['feature', 'list'], 0))['features'].single['path'],
+      path,
+    );
+    final resumedFromLegacy = await cli([
+      ...resumeCommand,
+      '--expect-source',
+      digest(legacyText),
+    ], 0);
+    expect(resumedFromLegacy['resume']['source_status'], 'source_changed');
+    expect(resumedFromLegacy['resume']['current_source_sha256'], digest(spec));
+
     void decision(
       String id,
       String feature,
@@ -421,7 +539,6 @@ pending_implementation:
     await verifyBudget(promptCommand, prompt);
     expect(files(), before);
 
-    const resumeCommand = ['feature', 'resume', 'catalog', 'inventory'];
     final originalSha = sha256.convert(utf8.encode(spec)).toString();
     final current = await cli(resumeCommand, 0);
     expect(current['kind'], 'feature_resume');

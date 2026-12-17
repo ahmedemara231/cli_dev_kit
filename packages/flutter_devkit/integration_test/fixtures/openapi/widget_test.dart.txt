@@ -3,12 +3,21 @@ import 'dart:async';
 import 'package:contract_smoke_fixture/devkit_generated/edit_item_form.dart';
 import 'package:contract_smoke_fixture/devkit_generated/inventory_item_model.dart';
 import 'package:contract_smoke_fixture/devkit_generated/item_list.dart';
+import 'package:contract_smoke_fixture/features/inventory/inventory_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Widget host(Widget child) => MaterialApp(home: Scaffold(body: child));
 
 void main() {
+  testWidgets('v12 feature scaffold renders its supplied title and body', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: InventoryScreen(title: 'Catalog', body: Text('Seeded inventory')),
+    ));
+    expect(find.widgetWithText(AppBar, 'Catalog'), findsOneWidget);
+    expect(find.text('Seeded inventory'), findsOneWidget);
+  });
+
   test('nested API model validates and round-trips documented JSON', () {
     final payload = {
       'item': {'label': 'Inventory'},

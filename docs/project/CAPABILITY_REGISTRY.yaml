@@ -1012,6 +1012,7 @@ capabilities:
     - T-003au/Typed infrastructure role bindings and v10 migration
     - T-003av/Typed pagination, cache and form requirements and v11 migration
     - T-003aw/Typed design and pending implementation requirements and v12 migration
+    - T-003ax/Populated v12 feature lifecycle
     source_revision: T-003aw
   limitations:
   - Schemas 1 through 12 have validated storage identities. Schema 3 adds navigation and permissions,
@@ -1025,8 +1026,8 @@ capabilities:
     Image, formatting and component declarations remain planning inputs.
   blockers: []
   remaining_tasks:
-  - Validate and migrate versioned feature specifications, preserving requirements and explicit unknowns.
-  next_action: Verify the complete local feature specification lifecycle against §§23 and 86 with a populated v12 record, legacy migration, reviewed edit and generated Flutter evidence.
+  - Complete the populated v12 exact-head native CI and generated Flutter gate.
+  next_action: Reconcile the T-003ax matrix against §§23 and 86 before closing C10.
 - id: C11
   name: Code Generation
   specification_refs:

@@ -62,7 +62,6 @@ Future<void> main(List<String> arguments) async {
     await devkit(['init']);
     await devkit(['make', 'model', 'inventory']);
     await devkit(['make', 'screen', 'inventory']);
-    await devkit(['make', 'feature', '--spec', 'feature.yaml']);
     await devkit(['api', 'import', 'contract.yaml']);
     await devkit(['api', 'model', 'contract', 'ModelItem', 'inventory_item']);
     for (final (kind, name, operation) in [
@@ -80,8 +79,8 @@ Future<void> main(List<String> arguments) async {
         operation,
       ]);
     }
-    await devkit(['validate', '--fast']);
     final preview = await _verifyPreview(project, (args) => devkit(args));
+    await devkit(['validate', '--fast']);
     await _run(flutter, ['pub', 'get'], project);
     await _run(flutter, ['analyze', '--no-pub'], project);
     await _run(flutter, [
@@ -145,7 +144,7 @@ Future<String> _verifyPreview(
       'tool/devkit_preview/catalog/inventory_presentation_preview.dart';
   const catalog = '.devkit/contracts/contract.json';
   const archive = 'contract.archive';
-  const candidate = 'feature.v9.yaml';
+  const candidate = 'feature.v12.yaml';
   await devkit([
     'feature',
     'spec',
@@ -153,15 +152,44 @@ Future<String> _verifyPreview(
     'feature.yaml',
     candidate,
     '--to',
-    '9',
+    '12',
   ]);
   final spec = jsonDecode(file(candidate).readAsStringSync()) as Map;
   spec['apis'] = [
     {'id': 'list', 'contract': 'contract', 'operation': 'listItems'},
     {'id': 'form', 'contract': 'contract', 'operation': 'previewItem'},
   ];
+  spec['design_requirements'] = [
+    {
+      'id': 'inventory_layout',
+      'role': 'list',
+      'requirement': 'Keep the approved inventory title visible.',
+    },
+  ];
+  spec['pending_implementation'] = [
+    {
+      'id': 'bind_inventory',
+      'requirement': 'Connect the approved inventory data source.',
+    },
+  ];
   file(candidate).writeAsStringSync(jsonEncode(spec));
   await devkit(['feature', 'import', candidate]);
+  const active = '.devkit/features/catalog/inventory.yaml';
+  const scaffold = 'lib/features/inventory/inventory_screen.dart';
+  final sourceHash = _fileHash(file(active));
+  final generated =
+      jsonDecode(await devkit(['make', 'feature', '--spec', active]))['data']
+          as Map;
+  final generationSource = generated['feature_specification'] as Map;
+  if (generationSource['schema_version'] != 12 ||
+      generationSource['path'] != active ||
+      generationSource['sha256'] != sourceHash ||
+      generated['generation_scope'] != 'scaffold' ||
+      generated['verification'] != 'pending' ||
+      generated['sha256'][scaffold] != _fileHash(file(scaffold)) ||
+      _fileHash(file(active)) != sourceHash) {
+    throw StateError('Scaffold evidence did not match the active v12 feature.');
+  }
   const presented = 'feature.presentation.yaml';
   file(presented).writeAsStringSync(
     jsonEncode({
