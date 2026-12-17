@@ -342,6 +342,152 @@ void main() {
     },
   );
 
+  test('reports configured untranslated candidates only when requested', () async {
+    final configuration = write(
+      'l10n.yaml',
+      'arb-dir: strings\ntemplate-arb-file: messages_en.arb\n',
+    );
+    final source = write('strings/messages_en.arb', r'''{
+  "@@locale": "en",
+  "name": " Private\u0020product ",
+  "details": "Private source details",
+  "caption": "Private source caption",
+  "@caption": {"description": "Private metadata"}
+}''');
+    final arabic = write(
+      'strings/messages_ar.arb',
+      jsonEncode({
+        '@@locale': 'ar',
+        'name': 'Private product',
+        'details': ' \t\n',
+        'caption': 'وصف عربي',
+        'legacy': '',
+      }),
+    );
+    final regional = write(
+      'strings/messages_ar_SA.arb',
+      jsonEncode({
+        '@@locale': 'ar_SA',
+        'name': 'اسم',
+        'details': 'تفاصيل',
+        'caption': 'وصف',
+      }),
+    );
+    final before = {
+      for (final file in [configuration, source, arabic, regional])
+        file: file.readAsBytesSync(),
+    };
+
+    final legacy = (await runL10n(['missing'], 0))['data'] as Map;
+    expect(legacy, isNot(contains('untranslated')));
+    for (final target in (legacy['targets'] as List).cast<Map>()) {
+      expect(target, isNot(contains('untranslated')));
+    }
+
+    final result = await runL10n(['missing', '--include-untranslated'], 4);
+    final data = result['data'] as Map;
+    expect(data['status'], 'review_required');
+    expect(data['untranslated'], containsPair('status', 'complete'));
+    final [first, second] = (data['targets'] as List).cast<Map>();
+    expect(first['locale'], 'ar');
+    expect(first['status'], 'review_required');
+    expect(first['missing_keys'], isEmpty);
+    expect(first['untranslated'], {
+      'status': 'complete',
+      'candidate_count': 2,
+      'candidates': [
+        {'key': 'details', 'reason': 'blank'},
+        {'key': 'name', 'reason': 'identical_to_source'},
+      ],
+    });
+    expect(second['locale'], 'ar_SA');
+    expect(second['status'], 'passed');
+    expect(second['untranslated'], {
+      'status': 'complete',
+      'candidate_count': 0,
+      'candidates': [],
+    });
+    expect(jsonEncode(result), isNot(contains('Private')));
+    expect(jsonEncode(result), isNot(contains('وصف')));
+    for (final entry in before.entries) {
+      expect(entry.key.readAsBytesSync(), entry.value);
+    }
+
+    // An absent key remains a coverage error alongside the observed candidates.
+    catalog('strings/messages_ar.arb', {
+      'name': 'Private product',
+      'details': '',
+    });
+    final failed = await runL10n(['missing', '--include-untranslated'], 3);
+    final failedData = failed['data'] as Map;
+    final failedTarget = (failedData['targets'] as List).first as Map;
+    expect(failedTarget['missing_keys'], ['caption']);
+    expect(failedTarget['untranslated'], first['untranslated']);
+  });
+
+  test(
+    'bounds untranslated evidence and reports incomplete catalogs',
+    () async {
+      final unconfigured = await runL10n([
+        'missing',
+        '--include-untranslated',
+      ], 4);
+      expect((unconfigured['data'] as Map)['untranslated'], {
+        'status': 'partial',
+      });
+
+      write('l10n.yaml', '');
+      final keys = [
+        'a' * 257,
+        for (var index = 129; index >= 0; index--)
+          'key${index.toString().padLeft(3, '0')}',
+      ];
+      catalog('lib/l10n/app_en.arb', {
+        for (final key in keys) key: 'Private phrase',
+      });
+      catalog('lib/l10n/app_ar.arb', {for (final key in keys) key: ''});
+      write('lib/l10n/app_fr.arb', r'{"key000": "", "\u006bey000": ""}');
+
+      final result = await runL10n(['missing', '--include-untranslated'], 3);
+      final data = result['data'] as Map;
+      expect(data['untranslated'], containsPair('status', 'partial'));
+      final [valid, invalid] = (data['targets'] as List).cast<Map>();
+      expect(valid['untranslated'], {
+        'status': 'complete',
+        'candidate_count': 131,
+        'candidates': [
+          for (var index = 0; index < 128; index++)
+            {
+              'key': 'key${index.toString().padLeft(3, '0')}',
+              'reason': 'blank',
+            },
+        ],
+        'candidates_omitted': 3,
+      });
+      expect(invalid['untranslated'], {
+        'status': 'partial',
+        'reason': 'duplicate_json_keys',
+      });
+
+      write('lib/l10n/app_en.arb', '{"key000": "Private phrase",}');
+      final unavailable = await runL10n([
+        'missing',
+        '--include-untranslated',
+      ], 3);
+      final unavailableData = unavailable['data'] as Map;
+      expect(
+        unavailableData['untranslated'],
+        containsPair('status', 'partial'),
+      );
+      final noTemplate = (unavailableData['targets'] as List).first as Map;
+      expect(noTemplate['untranslated'], {
+        'status': 'partial',
+        'reason': 'source_catalog_unavailable',
+      });
+      expect(jsonEncode(unavailable), isNot(contains('Private')));
+    },
+  );
+
   test('reports exact decoded duplicate values only when requested', () async {
     final configuration = write('l10n.yaml', 'arb-dir: strings\n');
     final source = write('strings/app_en.arb', r'''{

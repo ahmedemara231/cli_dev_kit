@@ -2402,7 +2402,7 @@ capabilities:
   - id: C22.2
     requirement: Apply section 49 (Mandatory fallback matrix) to Localization.
     specification_section: 49
-    status: not_started
+    status: partially_implemented
   - id: C22.3
     requirement: Discover and inventory bounded project-local Flutter ARB catalogs from explicit
       localization configuration or confirmed Flutter generation defaults.
@@ -2444,6 +2444,12 @@ capabilities:
       unchanged sources and translations.
     specification_section: 39
     status: verified
+  - id: C22.11
+    requirement: Report bounded deterministic blank and source-identical candidates by key across configured
+      target ARB catalogs. Keep missing keys and incomplete observations distinct, preserve file bytes,
+      and retain flag-free missing diagnostics.
+    specification_section: 39
+    status: verified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
   implementation_paths:
@@ -2453,6 +2459,7 @@ capabilities:
   commands:
   - l10n audit
   - l10n missing
+  - l10n missing --include-untranslated
   - l10n duplicates
   - l10n duplicates --include-values
   - l10n unused --path FILE
@@ -2468,7 +2475,8 @@ capabilities:
     - T-006g/Configured Flutter localization runtime
     - T-006h/Configured ARB duplicate values
     - T-006i/Selected Dart Flutter localization accessor usage
-    source_revision: T-006i
+    - T-006j/Configured untranslated ARB candidates
+    source_revision: T-006j
   limitations:
   - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
     Runtime evidence covers the synthetic English and Arabic fixture on Linux.
@@ -2477,7 +2485,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Scope safe configured ARB key creation and untranslated-state evidence.
+  next_action: Implement T-006k reviewed source-only ARB key creation and verify actual generated accessors.
 - id: C23
   name: AI Agent Integration
   specification_refs:

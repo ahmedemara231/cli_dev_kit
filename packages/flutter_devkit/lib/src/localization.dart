@@ -24,8 +24,12 @@ final class LocalizationService {
   static const _maxReportedKeyLength = 256;
 
   /// Reports missing message keys in a configured Flutter ARB project.
-  Future<Map<String, Object?>> missing() =>
-      _inspectConfigured(_ConfiguredCheck.missing);
+  /// Optionally reports likely untranslated values for review.
+  Future<Map<String, Object?>> missing({bool includeUntranslated = false}) =>
+      _inspectConfigured(
+        _ConfiguredCheck.missing,
+        includeUntranslated: includeUntranslated,
+      );
 
   /// Reports repeated decoded JSON keys in configured Flutter ARB catalogs.
   /// Optionally groups keys with exactly equal, nonblank message values.
@@ -113,6 +117,7 @@ final class LocalizationService {
   Future<Map<String, Object?>> _inspectConfigured(
     _ConfiguredCheck check, {
     bool includeValues = false,
+    bool includeUntranslated = false,
   }) async {
     final inventory = await _discover();
     if (inventory == null) {
@@ -124,6 +129,7 @@ final class LocalizationService {
           {'kind': 'flutter_arb_configuration_not_detected'},
         ],
         if (includeValues) 'duplicate_values': const {'status': 'partial'},
+        if (includeUntranslated) 'untranslated': const {'status': 'partial'},
       };
     }
 
@@ -147,11 +153,12 @@ final class LocalizationService {
       gaps.add({'kind': 'target_catalogs_missing'});
     }
 
-    final sourceMessages = source.report['status'] == 'passed'
-        ? source.catalog?.messages.keys.toList()
-        : null;
-    sourceMessages?.sort();
     final sourceCatalog = source.catalog;
+    final sourceMessages = source.report['status'] == 'passed'
+        ? sourceCatalog?.messages
+        : null;
+    final sourceKeys = sourceMessages?.keys.toList() ?? <String>[];
+    sourceKeys.sort();
     final sourceArguments = validates && !relaxed && sourceCatalog != null
         ? _validateMessages(sourceCatalog, source.report, useEscaping: escaping)
         : null;
@@ -162,18 +169,33 @@ final class LocalizationService {
         duplicates: duplicates,
         includeValues: includeValues,
       );
+      var untranslatedCount = 0;
+      final untranslated = <Map<String, String>>[];
       if (target.catalog case final catalog? when !duplicates) {
         if (sourceMessages == null) {
           target.report['status'] = 'review_required';
           target.report['reason'] = 'source_catalog_unavailable';
         } else {
-          final missing = sourceMessages.where(
+          final missing = sourceKeys.where(
             (key) => !catalog.messages.containsKey(key),
           );
           final keys = _reportedKeys(missing);
           final missingCount = missing.length;
+          if (includeUntranslated) {
+            for (final key in sourceKeys) {
+              final message = catalog.messages[key];
+              if (message == null) continue;
+              final reason = _untranslatedReason(sourceMessages[key]!, message);
+              if (reason == null) continue;
+              untranslatedCount++;
+              if (untranslated.length < _maxReportedKeys &&
+                  key.length <= _maxReportedKeyLength) {
+                untranslated.add({'key': key, 'reason': reason});
+              }
+            }
+          }
           target.report.addAll({
-            'status': _status(missingCount, 0),
+            'status': _status(missingCount, untranslatedCount),
             'missing_count': missingCount,
             'missing_keys': keys,
             if (missingCount > keys.length)
@@ -189,6 +211,19 @@ final class LocalizationService {
             templateArguments: sourceArguments,
           );
         }
+      }
+      if (includeUntranslated) {
+        final compared = sourceMessages != null && target.catalog != null;
+        target.report['untranslated'] = {
+          'status': compared ? 'complete' : 'partial',
+          if (compared) ...{
+            'candidate_count': untranslatedCount,
+            'candidates': untranslated,
+            if (untranslatedCount > untranslated.length)
+              'candidates_omitted': untranslatedCount - untranslated.length,
+          } else
+            'reason': target.report['reason'],
+        };
       }
       targets.add(target.report);
     }
@@ -219,6 +254,18 @@ final class LocalizationService {
                   )
               ? 'complete'
               : 'partial',
+        },
+      if (includeUntranslated)
+        'untranslated': {
+          'status':
+              gaps.isEmpty &&
+                  targets.every(
+                    (row) =>
+                        (row['untranslated'] as Map)['status'] == 'complete',
+                  )
+              ? 'complete'
+              : 'partial',
+          'limitation': 'Blank and source-identical messages are candidates for human review.',
         },
       if (validates)
         'message_validation': {
@@ -874,6 +921,12 @@ final class LocalizationService {
     return value;
   }
 
+  static String? _untranslatedReason(String source, String target) {
+    final text = target.trim();
+    if (text.isEmpty) return 'blank';
+    return text == source.trim() ? 'identical_to_source' : null;
+  }
+
   static Map<String, Object?> _compare(_Catalog template, _Catalog catalog) {
     var missing = 0;
     var untranslated = 0;
@@ -889,12 +942,12 @@ final class LocalizationService {
         findings.add(_finding('missing_translation', key, error: true));
         continue;
       }
-      if (message.trim().isEmpty ||
-          message.trim() == template.messages[key]!.trim()) {
+      final reason = _untranslatedReason(template.messages[key]!, message);
+      if (reason != null) {
         untranslated++;
         findings.add({
           ..._finding('untranslated_candidate', key),
-          'reason': message.trim().isEmpty ? 'blank' : 'identical_to_source',
+          'reason': reason,
         });
       }
       final sourceMetadata = template.placeholders[key];

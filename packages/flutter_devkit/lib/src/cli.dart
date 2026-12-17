@@ -211,6 +211,7 @@ Commands
   api model CONTRACT COMPONENT NAME         Generate a typed Dart JSON model
   l10n audit SOURCE TARGET [TARGET...]      Check Flutter ARB catalog coverage
   l10n missing | duplicates | validate      Check configured Flutter ARB catalogs
+  l10n missing --include-untranslated        Report likely untranslated messages by key
   l10n duplicates --include-values           Report identical ARB values by key
   l10n unused --path FILE [--path FILE ...]  Find unused candidates in selected Dart files
   api generate KIND NAME --contract CONTRACT --operation ID
@@ -2498,6 +2499,9 @@ final class DevKitCli {
     const usage = 'l10n unused --path FILE [--path FILE ...]';
     final data = switch (arguments) {
       ['missing'] => await service.missing(),
+      ['missing', '--include-untranslated'] => await service.missing(
+        includeUntranslated: true,
+      ),
       ['duplicates'] => await service.duplicates(),
       ['duplicates', '--include-values'] => await service.duplicates(
         includeValues: true,
@@ -2514,7 +2518,7 @@ final class DevKitCli {
         [target, ...others],
       ),
       _ => throw const FormatException(
-        'Usage: devkit l10n missing | duplicates [--include-values] | validate | audit SOURCE TARGET [TARGET...] | $usage',
+        'Usage: devkit l10n missing [--include-untranslated] | duplicates [--include-values] | validate | audit SOURCE TARGET [TARGET...] | $usage',
       ),
     };
     return switch (data['status']) {

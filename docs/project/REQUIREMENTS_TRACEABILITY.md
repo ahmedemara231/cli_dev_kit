@@ -344,6 +344,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C38.17 | §§67, 68 | T-009e8 verifies the exact stock Linux app template's CMake minimum, C++ feature level and GTK pkg-config declaration, plus read-only declaration presence and source/target matching. Native builds remain pending. |
 | C22.9 | §39 | T-006h verifies configured Flutter ARB duplicate values, exact decoded equality within catalogs, bounded advisory key groups, incomplete and ambiguous cases, stable duplicate-key behavior and byte preservation. |
 | C22.10 | §39 | T-006i verifies advisory unused candidates, analyzer-matched generated getters and methods, incomplete-coverage gaps, selected-file scope and unchanged inputs. |
+| C22.11 | §§39 and 49 | T-006j verifies deterministic key-only configured untranslated candidates, separate missing errors, invalid catalog gaps, bounded output and byte-preserving offline operation. |
 | C52.4 | §§11, 62, 82, 86 | T-011b verifies exact versioned local bundle export, independently inspected deterministic output, project-relative resources, protected scoped writes and unchanged active selection. |
 | C52.5 | §§11, 82, 86 | T-011c verifies source and normalized catalog digests, version-scoped resource paths, effective protection, occupancy and unsafe conflicts. Project bytes and active selection stay intact. |
 | C52.6 | §§11, 82, 86, 88 | T-011d verifies exact local approved publication, protected paths, interrupted retry and competing writers. Active selection stays independent. |

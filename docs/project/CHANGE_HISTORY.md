@@ -264,6 +264,7 @@
 | T-009e8 | Replay the exact Flutter Linux app template build declarations and report Linux CMake file presence. |
 | T-006h | Report exact duplicate Flutter ARB values as key-only groups within each catalog. |
 | T-006i | Report advisory unused Flutter messages from exact scoped Dart references to configured generated accessors. |
+| T-006j | Report likely untranslated configured ARB values with bounded key-only evidence and separate missing-key errors. |
 | T-011b | Export a deterministic local bundle with an exact installed profile, selected resources and create-only protections. |
 | T-011c | Preview exact local profile bundle installation with catalog and resource destinations, hashes, effective protections and zero writes. |
 | T-011d | Install reviewed local bundles with exact digests, create-only receipt and output publication, and non-destructive retry. |
