@@ -505,6 +505,84 @@ void main() {
     );
   });
 
+  test(
+    'requires explicit preview and validates generation paths before SDK use',
+    () async {
+      final sdk = p.join(root.path, 'missing SDK');
+      final launch = ['generate', '--preview', '--flutter-sdk', sdk];
+      await runL10n(['generate', '--flutter-sdk', sdk], 2);
+      await runL10n(['generate', '--preview'], 2);
+
+      final configuration = write('l10n.yaml', 'output-dir: ../outside\n');
+      write(
+        'pubspec.yaml',
+        'name: localization_generation_fixture\nflutter:\n  generate: true\n',
+      );
+      final source = write(
+        'lib/l10n/app_en.arb',
+        '{"greeting":"Private template"}',
+      );
+      final target = write('lib/l10n/app_ar.arb', '{"greeting":"مرحبًا"}');
+      final sourceBytes = source.readAsBytesSync();
+      final targetBytes = target.readAsBytesSync();
+      for (final unsafe in [
+        'output-dir: ../outside\n',
+        'output-localization-file: ../outside.dart\n',
+        'untranslated-messages-file: ../outside.json\n',
+      ]) {
+        configuration.writeAsStringSync(unsafe);
+        final result = await runL10n(launch, 2);
+        expect(jsonEncode(result), isNot(contains('Private template')));
+        expect(configuration.readAsStringSync(), unsafe);
+      }
+      configuration.writeAsStringSync('output-dir: lib/generated\n');
+      final unavailable = await runL10n(launch, 5);
+      expect(jsonEncode(unavailable), isNot(contains('Private template')));
+      expect(source.readAsBytesSync(), sourceBytes);
+      expect(target.readAsBytesSync(), targetBytes);
+      expect(
+        Directory(p.join(root.path, 'lib', 'generated')).existsSync(),
+        isFalse,
+      );
+      expect(Directory(sdk).existsSync(), isFalse);
+    },
+  );
+
+  test(
+    'stops generation preview when the configured catalog scope is incomplete',
+    () async {
+      write('l10n.yaml', 'arb-dir: strings\n');
+      write(
+        'pubspec.yaml',
+        'name: localization_generation_fixture\nflutter:\n  generate: true\n',
+      );
+      final sdk = p.join(root.path, 'missing SDK');
+      final command = ['generate', '--preview', '--flutter-sdk', sdk];
+      await runL10n(command, 4);
+
+      final source = write('strings/app_en.arb', '{"greeting":"Hi"}');
+      final original = source.readAsBytesSync();
+      if (!Platform.isWindows) {
+        final outside = write(
+          'outside.arb',
+          '{"greeting":"Private linked value"}',
+        );
+        final linked = Link(p.join(root.path, 'strings', 'app_ar.arb'))
+          ..createSync(outside.path);
+        final result = await runL10n(command, 4);
+        expect(linked.targetSync(), outside.path);
+        expect(jsonEncode(result), isNot(contains('Private linked value')));
+      }
+      expect(source.readAsBytesSync(), original);
+      expect(
+        File(p.join(root.path, 'strings', 'app_localizations.dart'))
+            .existsSync(),
+        isFalse,
+      );
+      expect(Directory(sdk).existsSync(), isFalse);
+    },
+  );
+
   test('reports configured untranslated candidates only when requested', () async {
     final configuration = write(
       'l10n.yaml',

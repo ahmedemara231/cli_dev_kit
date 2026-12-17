@@ -266,6 +266,7 @@
 | T-006i | Report advisory unused Flutter messages from exact scoped Dart references to configured generated accessors. |
 | T-006j | Report likely untranslated configured ARB values with bounded key-only evidence and separate missing-key errors. |
 | T-006k | Add a digest-reviewed source ARB message with strict placeholder validation, byte-preserving insertion and a private retained original. |
+| T-006l | Use a prepared Flutter tool snapshot for isolated ARB generation preview with exact input and output fingerprints. |
 | T-011b | Export a deterministic local bundle with an exact installed profile, selected resources and create-only protections. |
 | T-011c | Preview exact local profile bundle installation with catalog and resource destinations, hashes, effective protections and zero writes. |
 | T-011d | Install reviewed local bundles with exact digests, create-only receipt and output publication, and non-destructive retry. |

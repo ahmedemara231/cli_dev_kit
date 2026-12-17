@@ -10,6 +10,14 @@ import 'arb_message_syntax.dart';
 import 'localization_usage.dart';
 import 'project.dart';
 
+/// The configured Flutter ARB inputs could not be captured completely.
+final class LocalizationGenerationIncomplete implements Exception {
+  const LocalizationGenerationIncomplete();
+
+  @override
+  String toString() => 'The configured Flutter ARB inventory is incomplete.';
+}
+
 /// Reads and plans scoped changes to configured Flutter ARB catalogs.
 final class LocalizationService {
   LocalizationService(this.project);
@@ -34,8 +42,218 @@ final class LocalizationService {
   static const _maxDirectoryEntries = 1024;
   static const _maxTargets = 64;
   static const _maxCatalogBytes = 1024 * 1024;
+  static const _maxGenerationCatalogBytes = 8 * 1024 * 1024;
   static const _maxReportedKeys = 128;
   static const _maxReportedKeyLength = 256;
+
+  /// Captures the complete bounded input set for a private Flutter generation.
+  Future<
+    ({
+      Map<String, Object?> evidence,
+      Map<String, Object?> projectedOptions,
+      Map<String, List<int>> catalogs,
+      String outputDirectory,
+      String outputFile,
+    })
+  >
+  captureGeneration() async {
+    final _ArbInventory? inventory;
+    try {
+      inventory = await _discover(requireExactCatalogs: true);
+    } on FileSystemException {
+      throw const LocalizationGenerationIncomplete();
+    }
+    if (inventory == null) throw const LocalizationGenerationIncomplete();
+    final options = inventory.options;
+    final arbDirectory = inventory.configuration['arb_directory']!;
+    final outputDirectory = _configuredPath(
+      options,
+      'output-dir',
+      arbDirectory,
+      allowRoot: true,
+    );
+    final outputFile = _generationFileName(
+      options['output-localization-file'] ?? 'app_localizations.dart',
+      RegExp(r'^[a-z][a-z0-9_]*\.dart$'),
+      'output-localization-file',
+    );
+    final template = _generationFileName(
+      options['template-arb-file'] ?? 'app_en.arb',
+      _baseLocaleArb,
+      'template-arb-file',
+    );
+    final projectedOptions = _projectGenerationOptions(
+      options,
+      template,
+      outputFile,
+    );
+    if (inventory.gaps.isNotEmpty) {
+      throw const LocalizationGenerationIncomplete();
+    }
+
+    const pubspec = 'pubspec.yaml';
+    final pubspecBytes = inventory.configurationPath == pubspec
+        ? inventory.configurationBytes
+        : _readGenerationPubspec();
+    final flutter = decodeProjectYamlObject(
+      pubspecBytes,
+      pubspec,
+      boundExpandedText: true,
+    )['flutter'];
+    if (flutter is! Map || flutter['generate'] != true) {
+      throw const FormatException(
+        'Set flutter.generate to true in pubspec.yaml.',
+      );
+    }
+    final catalogs = <String, List<int>>{};
+    final sources = <Map<String, String>>[];
+    final locales = <String>{};
+    var remainingBytes = _maxGenerationCatalogBytes;
+    for (final path in [inventory.source, ...inventory.targets]..sort()) {
+      final filename = p.posix.basename(path);
+      final language = _baseLocaleArb.firstMatch(filename)?.group(1);
+      if (language == null) {
+        throw const FormatException(
+          'Flutter generation preview requires supported base-locale ARB filenames.',
+        );
+      }
+      final captured = _captureGenerationArb(path, remainingBytes);
+      if ((captured.locale != null && captured.locale != language) ||
+          !locales.add(language)) {
+        throw const FormatException(
+          'Each Flutter ARB must have a distinct base locale matching its filename.',
+        );
+      }
+      if (path == inventory.source && !captured.hasMessages) {
+        throw const LocalizationGenerationIncomplete();
+      }
+      remainingBytes -= captured.bytes.length;
+      catalogs[filename] = captured.bytes;
+      sources.add({'path': path, 'sha256': _digest(captured.bytes)});
+    }
+    if (projectedOptions['preferred-supported-locales']
+        case final List preferred
+        when preferred.any((locale) => !locales.contains(locale))) {
+      throw const FormatException(
+        'Preferred locales must match captured base locales.',
+      );
+    }
+    return (
+      evidence: {
+        'configuration_path': inventory.configurationPath,
+        'configuration_sha256': _digest(inventory.configurationBytes),
+        'pubspec_sha256': _digest(pubspecBytes),
+        'pubspec_line_ending': _utf8(pubspecBytes, pubspec).contains('\r\n')
+            ? 'crlf'
+            : 'lf',
+        'source_path': inventory.source,
+        'catalogs': sources,
+        'locales': locales.toList()..sort(),
+      },
+      projectedOptions: projectedOptions,
+      catalogs: catalogs,
+      outputDirectory: outputDirectory,
+      outputFile: outputFile,
+    );
+  }
+
+  static final _baseLocaleArb = RegExp(
+    r'^(?:[A-Za-z][A-Za-z0-9]{2,}_)?([a-z]{2})\.arb$',
+  );
+
+  static String _generationFileName(
+    Object? value,
+    RegExp pattern,
+    String option,
+  ) {
+    if (value is! String || !pattern.hasMatch(value)) {
+      throw FormatException('Unsupported generation filename for $option.');
+    }
+    validateRelativePath(value);
+    return value;
+  }
+
+  static Map<String, Object?> _projectGenerationOptions(
+    Map<String, dynamic> options,
+    String template,
+    String outputFile,
+  ) {
+    final result = <String, Object?>{
+      'arb-dir': 'lib/input',
+      'output-dir': 'lib/generated',
+      'template-arb-file': template,
+      'output-localization-file': outputFile,
+    };
+    for (final MapEntry(key: option, value: value) in options.entries) {
+      switch (option) {
+        case 'arb-dir' ||
+            'output-dir' ||
+            'template-arb-file' ||
+            'output-localization-file':
+          break;
+        case 'header' when value is String:
+        case 'output-class'
+            when value is String &&
+                RegExp(r'^[A-Z][A-Za-z0-9_]*$').hasMatch(value):
+        case 'preferred-supported-locales'
+            when value is List && value.every((locale) => locale is String):
+          result[option] = value;
+        case 'format' ||
+                'nullable-getter' ||
+                'required-resource-attributes' ||
+                'suppress-warnings' ||
+                'use-deferred-loading' ||
+                'use-escaping' ||
+                'use-named-parameters'
+            when value is bool:
+          result[option] = value;
+        case 'relax-syntax' || 'synthetic-package' when value == false:
+          result[option] = value;
+        default:
+          throw const FormatException(
+            'Unsupported option in l10n.yaml for isolated generation.',
+          );
+      }
+    }
+    return result;
+  }
+
+  List<int> _readGenerationPubspec() {
+    const pubspec = 'pubspec.yaml';
+    final manifest = File(project.resolve(pubspec));
+    if (FileSystemEntity.typeSync(manifest.path, followLinks: false) !=
+        FileSystemEntityType.file) {
+      throw const LocalizationGenerationIncomplete();
+    }
+    try {
+      return _readBytes(manifest, pubspec, maxProjectDocumentBytes);
+    } on FileSystemException {
+      throw const LocalizationGenerationIncomplete();
+    }
+  }
+
+  ({List<int> bytes, String? locale, bool hasMessages}) _captureGenerationArb(
+    String path,
+    int remainingBytes,
+  ) {
+    try {
+      final bytes = _readBytes(
+        _catalogFile(path),
+        path,
+        remainingBytes < _maxCatalogBytes ? remainingBytes : _maxCatalogBytes,
+      );
+      final parsed = _parse(path, _decodeAddDocument(bytes, path));
+      return (
+        bytes: bytes,
+        locale: parsed.locale,
+        hasMessages: parsed.messages.isNotEmpty,
+      );
+    } on FormatException {
+      throw const LocalizationGenerationIncomplete();
+    } on FileSystemException {
+      throw const LocalizationGenerationIncomplete();
+    }
+  }
 
   /// Captures an exact candidate and prepares a source-only insertion.
   ({
@@ -697,7 +915,10 @@ final class LocalizationService {
     );
   }
 
-  Future<_ArbInventory?> _discover({bool includeTargets = true}) async {
+  Future<_ArbInventory?> _discover({
+    bool includeTargets = true,
+    bool requireExactCatalogs = false,
+  }) async {
     final configured = _discoverSource();
     if (configured == null) return null;
     final (
@@ -705,7 +926,7 @@ final class LocalizationService {
       :source,
       :options,
       :configurationPath,
-      configurationBytes: _,
+      :configurationBytes,
     ) = configured;
     final report = {
       'source': configurationPath == 'pubspec.yaml'
@@ -718,16 +939,22 @@ final class LocalizationService {
     if (!includeTargets) {
       return (
         configuration: report,
+        configurationPath: configurationPath,
+        configurationBytes: configurationBytes,
         options: options,
         source: source,
         targets: targets,
         gaps: gaps,
       );
     }
-    project.resolve(source);
-    final absolute = directory == '.'
-        ? project.path
-        : project.resolve(directory);
+    final String absolute;
+    try {
+      if (!requireExactCatalogs) project.resolve(source);
+      absolute = directory == '.' ? project.path : project.resolve(directory);
+    } on FormatException {
+      if (requireExactCatalogs) throw const LocalizationGenerationIncomplete();
+      rethrow;
+    }
     if (FileSystemEntity.typeSync(absolute, followLinks: false) !=
         FileSystemEntityType.directory) {
       gaps.add({'kind': 'catalog_directory_unavailable', 'path': directory});
@@ -740,11 +967,20 @@ final class LocalizationService {
         gaps.add({'kind': 'directory_entry_limit', 'path': directory});
       } else {
         entries.sort((a, b) => a.path.compareTo(b.path));
+        var sourceFound = false;
         for (final entry in entries) {
           final name = p.basename(entry.path);
+          if (requireExactCatalogs &&
+              name.toLowerCase().endsWith('.arb') &&
+              !_fileName.hasMatch(name)) {
+            gaps.add({'kind': 'unsupported_catalog_filename'});
+          }
           if (!_fileName.hasMatch(name)) continue;
           final relative = directory == '.' ? name : '$directory/$name';
-          if (relative == source) continue;
+          if (relative == source) {
+            sourceFound = entry is File;
+            continue;
+          }
           if (relative.toLowerCase() == source.toLowerCase()) {
             gaps.add({
               'kind': 'template_catalog_case_mismatch',
@@ -754,7 +990,12 @@ final class LocalizationService {
             gaps.add({'kind': 'linked_catalog_skipped', 'path': relative});
           } else if (entry is File) {
             targets.add(relative);
+          } else if (requireExactCatalogs) {
+            gaps.add({'kind': 'catalog_unavailable', 'path': relative});
           }
+        }
+        if (requireExactCatalogs && !sourceFound) {
+          gaps.add({'kind': 'source_catalog_unavailable', 'path': source});
         }
         if (targets.length > _maxTargets) {
           targets.removeRange(_maxTargets, targets.length);
@@ -764,6 +1005,8 @@ final class LocalizationService {
     }
     return (
       configuration: report,
+      configurationPath: configurationPath,
+      configurationBytes: configurationBytes,
       options: options,
       source: source,
       targets: targets,
@@ -1299,6 +1542,8 @@ final class LocalizationService {
 
 typedef _ArbInventory = ({
   Map<String, String> configuration,
+  String configurationPath,
+  List<int> configurationBytes,
   Map<String, dynamic> options,
   String source,
   List<String> targets,

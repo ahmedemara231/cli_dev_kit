@@ -2456,13 +2456,21 @@ capabilities:
       the original private, leave translations unchanged and verify the generated Flutter accessor.
     specification_section: 39
     status: implemented_unverified
+  - id: C22.13
+    requirement: Generate exact Flutter localization preview output with a prepared SDK and a bounded,
+      complete catalog snapshot in an isolated project. Report input, tool and staged output
+      fingerprints, reject unsupported file-producing options, and preserve production files.
+    specification_section: 39
+    status: implemented_unverified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
   implementation_paths:
   - packages/flutter_devkit/lib/src/localization.dart
+  - packages/flutter_devkit/lib/src/localization_generation.dart
   - packages/flutter_devkit/lib/src/arb_message_syntax.dart
   - packages/flutter_devkit/lib/src/localization_usage.dart
   commands:
+  - l10n generate --preview --flutter-sdk DIR
   - l10n add KEY FILE --dry-run
   - l10n add KEY FILE --expect-configuration SHA --expect-baseline SHA --expect-candidate SHA
   - l10n audit
@@ -2485,7 +2493,9 @@ capabilities:
     - T-006i/Selected Dart Flutter localization accessor usage
     - T-006j/Configured untranslated ARB candidates
     - T-006k/Reviewed ARB addition Linux gate
-    source_revision: T-006k
+    - T-006k/Real generated localization accessor
+    - T-006l/Isolated generation preview
+    source_revision: T-006l
   limitations:
   - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
     Runtime evidence covers the synthetic English and Arabic fixture on Linux.
@@ -2494,7 +2504,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Verify the T-006k real Flutter accessor and integrated native matrix before closing the requirement.
+  next_action: Verify exact-head native addition CI and the integrated staged generation preview. T-006m is the separate create-only publication gate.
 - id: C23
   name: AI Agent Integration
   specification_refs:

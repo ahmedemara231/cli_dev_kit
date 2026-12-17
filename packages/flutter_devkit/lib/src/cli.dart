@@ -35,6 +35,7 @@ import 'handoff.dart';
 import 'infrastructure.dart';
 import 'json_example_inventory.dart';
 import 'localization.dart';
+import 'localization_generation.dart';
 import 'maintenance.dart';
 import 'mcp.dart';
 import 'mock_data.dart';
@@ -211,6 +212,7 @@ Commands
   api model CONTRACT COMPONENT NAME         Generate a typed Dart JSON model
   l10n audit SOURCE TARGET [TARGET...]      Check Flutter ARB catalog coverage
   l10n add KEY FILE --dry-run                Review a new source ARB message
+  l10n generate --preview --flutter-sdk DIR Preview configured Flutter localization output
   l10n missing | duplicates | validate      Check configured Flutter ARB catalogs
   l10n missing --include-untranslated        Report likely untranslated messages by key
   l10n duplicates --include-values           Report identical ARB values by key
@@ -2509,6 +2511,13 @@ final class DevKitCli {
     if (arguments.firstOrNull == 'add') {
       return _addLocalization(project, service, arguments.skip(1), dryRun);
     }
+    if (arguments.firstOrNull == 'generate') {
+      return _previewLocalizationGeneration(
+        project,
+        service,
+        arguments.skip(1),
+      );
+    }
     const usage = 'l10n unused --path FILE [--path FILE ...]';
     final data = switch (arguments) {
       ['missing'] => await service.missing(),
@@ -2531,7 +2540,7 @@ final class DevKitCli {
         [target, ...others],
       ),
       _ => throw const FormatException(
-        'Usage: devkit l10n add KEY FILE | missing [--include-untranslated] | duplicates [--include-values] | validate | audit SOURCE TARGET [TARGET...] | $usage',
+        'Usage: devkit l10n add KEY FILE | generate --preview --flutter-sdk DIR | missing [--include-untranslated] | duplicates [--include-values] | validate | audit SOURCE TARGET [TARGET...] | $usage',
       ),
     };
     return switch (data['status']) {
@@ -2549,6 +2558,73 @@ final class DevKitCli {
       ),
       _ => _Result.ok(data),
     };
+  }
+
+  Future<_Result> _previewLocalizationGeneration(
+    Project project,
+    LocalizationService service,
+    Iterable<String> arguments,
+  ) async {
+    const usage = 'l10n generate --preview --flutter-sdk DIR';
+    final local =
+        (ArgParser()
+              ..addFlag('preview', negatable: false)
+              ..addOption('flutter-sdk'))
+            .parse(arguments);
+    _requireCount(local.rest, 0, usage);
+    final sdk = local.option('flutter-sdk');
+    if (!local.flag('preview') || sdk == null || !p.isAbsolute(sdk)) {
+      throw const FormatException(
+        'Specify --preview and an absolute Flutter SDK directory.',
+      );
+    }
+    try {
+      final capture = await service.captureGeneration();
+      final output = capture.outputDirectory;
+      final basename = output == '.'
+          ? p.basename(project.path)
+          : p.posix.basename(output);
+      final expectedNames = [
+        capture.outputFile,
+        for (final locale in capture.evidence['locales'] as List<String>)
+          '${p.posix.basenameWithoutExtension(capture.outputFile)}_$locale.dart',
+      ]..sort();
+      final preview = await previewFlutterLocalization(
+        sdkRoot: sdk,
+        options: capture.projectedOptions,
+        catalogs: capture.catalogs,
+        outputBasename: basename,
+        expectedFiles: expectedNames,
+        newline: capture.evidence['pubspec_line_ending'] == 'crlf'
+            ? '\r\n'
+            : '\n',
+      );
+      return _Result.ok({
+        ...capture.evidence,
+        'status': 'previewed',
+        'scope': 'isolated_flutter_generation',
+        'tool_sha256': preview.toolDigest,
+        'output_directory': output,
+        'files': {
+          for (final entry in preview.files.entries)
+            output == '.' ? entry.key : '$output/${entry.key}': entry.value,
+        },
+      });
+    } on LocalizationGenerationIncomplete {
+      return _Result.error(
+        4,
+        'partial',
+        'A complete configured ARB inventory is required for generation preview.',
+      );
+    } on LocalizationGeneratorUnavailable {
+      return _Result.error(
+        5,
+        'unavailable',
+        'A prepared Flutter SDK with a cached tool snapshot is required.',
+      );
+    } on LocalizationGenerationFailure catch (failure) {
+      return _Result.error(4, 'partial', failure.reason);
+    }
   }
 
   Future<_Result> _addLocalization(

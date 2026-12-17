@@ -248,6 +248,7 @@ Requested commands and flags absent from the current supported grammar remain tr
 | C22.9 | l10n duplicates --include-values | Bounded advisory key groups for exact decoded values in each catalog. See localization_test.dart. |
 | C22.10 | l10n unused --path FILE [--path FILE ...] | Reports advisory unused candidates from matched generated accessors in explicit Dart files. Incomplete evidence returns exit 4. |
 | C22.11 | l10n missing --include-untranslated | Reports blank and source-identical key candidates for review (exit 4). Absent keys and invalid catalogs retain exit 3. Includes per-target evidence bounds and coverage gaps. |
+| C22.13 | l10n generate --preview --flutter-sdk DIR | Runs a prepared Flutter SDK on bounded copies of configured base-locale ARB files. Reports projected file names, input fingerprints and exact staged output digests. Production files remain intact. Incomplete catalogs return exit 4 and an unavailable SDK returns 5. |
 | C22.12 | l10n add KEY FILE --dry-run | Reviews one message from a bounded project-local JSON object containing the selected string key and optional `@KEY` metadata. Reports exact configuration, source, draft and replacement digests. |
 | C22.12 | l10n add KEY FILE --expect-configuration SHA --expect-baseline SHA --expect-candidate SHA | Applies an approved source-only addition and retains a private original. Missing approval returns exit 7. Stale or invalid inputs and protected destinations are refused. Generation and translation remain explicit separate operations. |
 

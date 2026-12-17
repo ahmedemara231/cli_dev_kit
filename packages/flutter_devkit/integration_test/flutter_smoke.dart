@@ -134,6 +134,21 @@ Future<void> main(List<String> arguments) async {
 String _fileHash(File file) =>
     sha256.convert(file.readAsBytesSync()).toString();
 
+Map<String, String> _projectFileHashes(Directory project) => {
+  for (final entity in project.listSync(recursive: true, followLinks: false))
+    if (entity is File)
+      p.posix.joinAll(p.split(p.relative(entity.path, from: project.path))):
+          _fileHash(entity),
+};
+
+void _verifyFileHashes(Directory project, Map<String, String> expected) {
+  final actual = _projectFileHashes(project);
+  if (actual.length != expected.length ||
+      expected.entries.any((entry) => actual[entry.key] != entry.value)) {
+    throw StateError('Preview changed project files.');
+  }
+}
+
 Map<String, String> _webArtifactHashes(Directory project, String output) => {
   for (final artifact in ['index.html', 'main.dart.js'])
     artifact: _fileHash(File(p.join(project.path, output, artifact))),
@@ -224,21 +239,8 @@ Future<String> _verifyPreview(
   await devkit(['feature', 'import', presented]);
   file('contract.yaml').renameSync(file(archive).path);
 
-  Map<String, String> projectHashes() => {
-    for (final entity in project.listSync(recursive: true, followLinks: false))
-      if (entity is File)
-        p.posix.joinAll(p.split(p.relative(entity.path, from: project.path))):
-            _fileHash(entity),
-  };
-
-  final expected = projectHashes();
-  void verifyProject() {
-    final after = projectHashes();
-    if (after.length != expected.length ||
-        expected.entries.any((entry) => after[entry.key] != entry.value)) {
-      throw StateError('Preview changed unexpected project files.');
-    }
-  }
+  final expected = _projectFileHashes(project);
+  void verifyProject() => _verifyFileHashes(project, expected);
 
   Map report(
     String text, {
@@ -513,8 +515,53 @@ Future<void> _verifyLocalization(
   }
   verifyCatalogBytes();
 
+  final flutterVersion = jsonDecode(
+    await _run(flutter, ['--version', '--machine'], project),
+  ) as Map;
+  final sdkRoot = flutterVersion['flutterRoot'];
+  if (sdkRoot is! String || !p.isAbsolute(sdkRoot)) {
+    throw StateError('Flutter version output omitted its installed SDK root.');
+  }
+  const expectedOutputs = {
+    'lib/strings/app_localizations.dart',
+    'lib/strings/app_localizations_ar.dart',
+    'lib/strings/app_localizations_en.dart',
+  };
+  final beforeGeneration = _projectFileHashes(project);
+  final previewResult = jsonDecode(
+    await devkit(['l10n', 'generate', '--preview', '--flutter-sdk', sdkRoot]),
+  ) as Map;
+  final previewData = previewResult['data'] as Map;
+  final outputFiles = (previewData['files'] as Map).cast<String, String>();
+  final captured = (previewData['catalogs'] as List).cast<Map>();
+  final catalogHashes = {
+    for (final catalog in captured) catalog['path']: catalog['sha256'],
+  };
+  final sha256Pattern = RegExp(r'^[0-9a-f]{64}$');
+  if (previewData['status'] != 'previewed' ||
+      previewData['output_directory'] != 'lib/strings' ||
+      previewData['configuration_sha256'] != beforeGeneration['l10n.yaml'] ||
+      previewData['pubspec_sha256'] != beforeGeneration['pubspec.yaml'] ||
+      captured.length != catalogs.length ||
+      catalogs.keys.any(
+        (path) => catalogHashes[path] != beforeGeneration[path],
+      ) ||
+      outputFiles.length != expectedOutputs.length ||
+      !outputFiles.keys.every(expectedOutputs.contains) ||
+      !outputFiles.values.every(sha256Pattern.hasMatch) ||
+      outputFiles.keys.any(beforeGeneration.containsKey)) {
+    throw StateError('Unexpected localization generation preview evidence.');
+  }
+  _verifyFileHashes(project, beforeGeneration);
+
   await _run(flutter, ['pub', 'get'], project);
   await _run(flutter, ['gen-l10n'], project);
+  for (final entry in outputFiles.entries) {
+    final file = File(p.joinAll([project.path, ...entry.key.split('/')]));
+    if (!file.existsSync() || _fileHash(file) != entry.value) {
+      throw StateError('Preview digest differs from generated ${entry.key}.');
+    }
+  }
   final generated = File(
     p.join(project.path, 'lib/strings/app_localizations.dart'),
   );
