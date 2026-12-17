@@ -210,6 +210,7 @@ Commands
   api diff OLD NEW                          Compare stored contract operations
   api model CONTRACT COMPONENT NAME         Generate a typed Dart JSON model
   l10n audit SOURCE TARGET [TARGET...]      Check Flutter ARB catalog coverage
+  l10n add KEY FILE --dry-run                Review a new source ARB message
   l10n missing | duplicates | validate      Check configured Flutter ARB catalogs
   l10n missing --include-untranslated        Report likely untranslated messages by key
   l10n duplicates --include-values           Report identical ARB values by key
@@ -477,6 +478,7 @@ final class DevKitCli {
                     (command.elementAtOrNull(1) == 'spec' &&
                         command.elementAtOrNull(2) == 'migrate')) ||
             verb == 'decision' && command.length > 1 && command[1] == 'add' ||
+            verb == 'l10n' && command.elementAtOrNull(1) == 'add' ||
             verb == 'core' && command.length > 1 && command[1] == 'index' ||
             verb == 'index' &&
                 command.elementAtOrNull(1) == '--snapshot' &&
@@ -780,7 +782,11 @@ final class DevKitCli {
       case 'security':
         return _security(project, command.skip(1).toList());
       case 'l10n':
-        return _localization(project, command.skip(1).toList());
+        return _localization(
+          project,
+          command.skip(1).toList(),
+          options.flag('dry-run'),
+        );
       case 'workflow':
         return _workflow(project, command.skip(1).toList());
       case 'core':
@@ -2494,8 +2500,15 @@ final class DevKitCli {
     return _Result.ok(data);
   }
 
-  Future<_Result> _localization(Project project, List<String> arguments) async {
+  Future<_Result> _localization(
+    Project project,
+    List<String> arguments,
+    bool dryRun,
+  ) async {
     final service = LocalizationService(project);
+    if (arguments.firstOrNull == 'add') {
+      return _addLocalization(project, service, arguments.skip(1), dryRun);
+    }
     const usage = 'l10n unused --path FILE [--path FILE ...]';
     final data = switch (arguments) {
       ['missing'] => await service.missing(),
@@ -2518,7 +2531,7 @@ final class DevKitCli {
         [target, ...others],
       ),
       _ => throw const FormatException(
-        'Usage: devkit l10n missing [--include-untranslated] | duplicates [--include-values] | validate | audit SOURCE TARGET [TARGET...] | $usage',
+        'Usage: devkit l10n add KEY FILE | missing [--include-untranslated] | duplicates [--include-values] | validate | audit SOURCE TARGET [TARGET...] | $usage',
       ),
     };
     return switch (data['status']) {
@@ -2536,6 +2549,112 @@ final class DevKitCli {
       ),
       _ => _Result.ok(data),
     };
+  }
+
+  Future<_Result> _addLocalization(
+    Project project,
+    LocalizationService service,
+    Iterable<String> arguments,
+    bool dryRun,
+  ) async {
+    final local =
+        (ArgParser()
+              ..addOption('expect-configuration')
+              ..addOption('expect-baseline')
+              ..addOption('expect-candidate'))
+            .parse(arguments);
+    _requireCount(
+      local.rest,
+      2,
+      'l10n add KEY FILE [--dry-run | --expect-configuration SHA --expect-baseline SHA --expect-candidate SHA]',
+    );
+    final expected = {
+      'configuration_sha256': local.option('expect-configuration'),
+      'baseline_sha256': local.option('expect-baseline'),
+      'candidate_sha256': local.option('expect-candidate'),
+    };
+    final checksDigests = expected.values.any((digest) => digest != null);
+    if (!dryRun && !checksDigests) {
+      return _Result.error(
+        7,
+        'approval_required',
+        'Preview the addition with --dry-run, then supply all three reviewed SHA-256 digests.',
+      );
+    }
+    if (checksDigests &&
+        !expected.values.every(
+          (digest) => _sha256Digest.hasMatch(digest ?? ''),
+        )) {
+      throw const FormatException('Supply all three reviewed SHA-256 digests.');
+    }
+
+    final [key, candidate] = local.rest;
+    final config = _effectiveConfig(project);
+    final captured = service.previewAdd(key, candidate);
+    void verify(Map<String, Object?> evidence) {
+      if (checksDigests &&
+          expected.entries.any((entry) => evidence[entry.key] != entry.value)) {
+        throw const FormatException(
+          'Localization addition no longer matches the reviewed digests.',
+        );
+      }
+    }
+
+    verify(captured.evidence);
+    final writer = ConfigEditWriter.forLocalization(
+      project,
+      captured.sourcePath,
+    );
+    if (writer.protectsReplacement(_protectedPaths(config))) {
+      throw const FormatException(
+        'The source ARB or private recovery storage overlaps a protected path.',
+      );
+    }
+    final evidence = {
+      ...captured.evidence,
+      'status': 'proposed',
+      'dry_run': dryRun,
+    };
+    if (dryRun) return _Result.ok(evidence);
+    if (!ConfigEditWriter.isSupported) {
+      return _Result.error(
+        5,
+        'unavailable',
+        'Source ARB replacement is supported on Linux, macOS and Windows.',
+        evidence,
+      );
+    }
+
+    try {
+      final backup = await writer.replace(
+        originalBytes: captured.baselineBytes,
+        candidateBytes: captured.replacementBytes,
+        recheck: () {
+          final protections = _protectedPaths(_effectiveConfig(project));
+          final current = service.previewAdd(key, candidate);
+          verify(current.evidence);
+          if (current.sourcePath != captured.sourcePath ||
+              current.evidence['configuration_path'] !=
+                  evidence['configuration_path'] ||
+              current.evidence['replacement_sha256'] !=
+                  evidence['replacement_sha256']) {
+            throw const FormatException(
+              'Localization addition no longer matches the reviewed destination.',
+            );
+          }
+          return protections;
+        },
+      );
+      return _Result.ok({...evidence, 'status': 'applied', 'backup': backup});
+    } on ConfigEditWriteFailure catch (error) {
+      final backup = error.backupPath;
+      return _Result.error(
+        backup == null ? 6 : 4,
+        'localization_add_failed',
+        error.reason,
+        {...evidence, if (backup != null) 'backup': backup},
+      );
+    }
   }
 
   _Result _security(Project project, List<String> arguments) {

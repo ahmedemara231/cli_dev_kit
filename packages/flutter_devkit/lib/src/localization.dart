@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:analyzer/dart/ast/token.dart';
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
@@ -8,13 +10,25 @@ import 'arb_message_syntax.dart';
 import 'localization_usage.dart';
 import 'project.dart';
 
-/// Audits Flutter ARB catalogs without changing translations.
+/// Reads and plans scoped changes to configured Flutter ARB catalogs.
 final class LocalizationService {
   LocalizationService(this.project);
 
   final Project project;
 
   static final _identifier = RegExp(r'^[a-zA-Z_$][a-zA-Z0-9_$]*$');
+  static final _accessorName = RegExp(r'^[a-z$][a-zA-Z0-9_$]*$');
+  static const _generatedMembers = {
+    'delegate',
+    'hashCode',
+    'localeName',
+    'localizationsDelegates',
+    'noSuchMethod',
+    'of',
+    'runtimeType',
+    'supportedLocales',
+    'toString',
+  };
   static final _fileName = RegExp(r'\w+\.arb$');
   static const _maxConfigurationBytes = 64 * 1024;
   static const _maxDirectoryEntries = 1024;
@@ -22,6 +36,202 @@ final class LocalizationService {
   static const _maxCatalogBytes = 1024 * 1024;
   static const _maxReportedKeys = 128;
   static const _maxReportedKeyLength = 256;
+
+  /// Captures an exact candidate and prepares a source-only insertion.
+  ({
+    String sourcePath,
+    List<int> baselineBytes,
+    List<int> replacementBytes,
+    Map<String, Object?> evidence,
+  })
+  previewAdd(String key, String candidate) {
+    if (key.length > _maxReportedKeyLength ||
+        !_accessorName.hasMatch(key) ||
+        (Keyword.keywords[key]?.isReservedWord ?? false) ||
+        _generatedMembers.contains(key)) {
+      throw const FormatException('Expected a public Flutter ARB message key.');
+    }
+    final configured = _discoverSource();
+    if (configured == null) {
+      throw const FormatException('Flutter ARB configuration was not found.');
+    }
+    final options = configured.options;
+    if (_boolOption(options, 'relax-syntax')) {
+      throw const FormatException('Relaxed ARB syntax is unsupported for add.');
+    }
+    final source = configured.source;
+    final baselineBytes = _readBytes(
+      _catalogFile(source),
+      source,
+      _maxCatalogBytes,
+    );
+    final baseline = _decodeAddDocument(baselineBytes, source);
+    _parse(source, baseline);
+    if (baseline.containsKey(key)) {
+      throw const FormatException('The source ARB already contains this key.');
+    }
+
+    final candidateBytes = _readAddCandidate(candidate);
+    const candidateLabel = 'the ARB addition candidate';
+    final draft = _decodeAddDocument(candidateBytes, candidateLabel);
+    final metadataKey = '@$key';
+    if (!draft.containsKey(key) ||
+        draft.keys.any((name) => name != key && name != metadataKey)) {
+      throw const FormatException(
+        'The ARB addition candidate must contain only the selected message and its optional metadata.',
+      );
+    }
+    if (_boolOption(options, 'required-resource-attributes') &&
+        !draft.containsKey(metadataKey)) {
+      throw const FormatException(
+        'The configured Flutter generator requires message metadata.',
+      );
+    }
+    final parsed = _parse(candidateLabel, draft);
+    final metadata = draft[metadataKey] as Map<String, dynamic>?;
+    if (metadata?['description'] case final description?
+        when description is! String) {
+      throw const FormatException('Expected an ARB description string.');
+    }
+    _validateAddedMessage(
+      parsed.messages[key]!,
+      parsed.placeholders[key] ?? const {},
+      useEscaping: _boolOption(options, 'use-escaping'),
+    );
+
+    final replacementBytes = _insertProperties(baselineBytes, {
+      key: draft[key],
+      if (draft.containsKey(metadataKey)) metadataKey: metadata,
+    }, hasProperties: baseline.isNotEmpty);
+    if (replacementBytes.length > _maxCatalogBytes) {
+      throw const FormatException(
+        'The replacement ARB exceeds the read limit.',
+      );
+    }
+    return (
+      sourcePath: source,
+      baselineBytes: baselineBytes,
+      replacementBytes: replacementBytes,
+      evidence: {
+        'key': key,
+        'path': source,
+        'configuration_path': configured.configurationPath,
+        'configuration_sha256': _digest(configured.configurationBytes),
+        'baseline_sha256': _digest(baselineBytes),
+        'candidate_sha256': _digest(candidateBytes),
+        'replacement_sha256': _digest(replacementBytes),
+      },
+    );
+  }
+
+  static String _digest(List<int> bytes) => sha256.convert(bytes).toString();
+
+  List<int> _readAddCandidate(String candidate) {
+    const label = 'the ARB addition candidate';
+    try {
+      if (p.posix.extension(candidate).toLowerCase() != '.json') {
+        throw const FormatException();
+      }
+      final file = File(project.resolve(candidate));
+      if (FileSystemEntity.typeSync(file.path, followLinks: false) !=
+          FileSystemEntityType.file) {
+        throw const FormatException();
+      }
+      return _readBytes(file, label, _maxCatalogBytes);
+    } on FormatException {
+      throw const FormatException(
+        'Expected a bounded regular project-local JSON addition candidate.',
+      );
+    } on FileSystemException {
+      throw const FormatException('Could not read the ARB addition candidate.');
+    }
+  }
+
+  static Map<String, dynamic> _decodeAddDocument(
+    List<int> bytes,
+    String label,
+  ) {
+    final _CatalogDocument document;
+    try {
+      document = _decodeText(_utf8(bytes, label), label);
+    } on StackOverflowError {
+      throw FormatException('Document exceeds the structure limit in $label.');
+    }
+    if (document.duplicateEntries != 0) {
+      throw FormatException('Duplicate JSON object keys in $label.');
+    }
+    return document.data;
+  }
+
+  static void _validateAddedMessage(
+    String message,
+    Map<String, Map<String, String>> declared, {
+    required bool useEscaping,
+  }) {
+    final Map<String, Set<ArbArgumentRole>> used;
+    try {
+      used = readArbArguments(message, useEscaping: useEscaping);
+    } on ArbSyntaxIssue catch (issue) {
+      throw FormatException(
+        'Unsupported or invalid ARB message syntax at offset ${issue.offset}: ${issue.reason}.',
+      );
+    }
+    if (used.length != declared.length ||
+        used.keys.any((name) => !declared.containsKey(name))) {
+      throw const FormatException(
+        'Declare exactly the placeholders used by the new ARB message.',
+      );
+    }
+    for (final name in used.keys) {
+      if (Keyword.keywords[name]?.isReservedWord ?? false) {
+        throw const FormatException('A placeholder uses a reserved Dart name.');
+      }
+      final roles = _typedRoles(used[name]);
+      if (roles.length > 1 ||
+          !_matchesDeclaredType(roles, declared[name]?['type'])) {
+        throw const FormatException(
+          'An ARB placeholder type conflicts with its message role.',
+        );
+      }
+    }
+  }
+
+  static List<int> _insertProperties(
+    List<int> original,
+    Map<String, Object?> properties, {
+    required bool hasProperties,
+  }) {
+    bool whitespace(int byte) =>
+        byte == 32 || byte == 9 || byte == 10 || byte == 13;
+    // The duplicate-aware decoder already established a valid JSON object.
+    var close = original.length - 1;
+    while (whitespace(original[close])) {
+      close--;
+    }
+    var insertAt = close;
+    while (whitespace(original[insertAt - 1])) {
+      insertAt--;
+    }
+    final lineFeed = original.indexOf(10, insertAt);
+    final multiline = lineFeed >= 0 && lineFeed < close;
+    final encoded = multiline
+        ? const JsonEncoder.withIndent('  ').convert(properties)
+        : jsonEncode(properties);
+    final body = multiline
+        ? encoded
+              .substring(1, encoded.length - 2)
+              .replaceAll(
+                '\n',
+                lineFeed > 0 && original[lineFeed - 1] == 13 ? '\r\n' : '\n',
+              )
+        : encoded.substring(1, encoded.length - 1);
+    final delimiter = hasProperties ? (multiline ? ',' : ', ') : '';
+    return [
+      ...original.take(insertAt),
+      ...utf8.encode('$delimiter$body'),
+      ...original.skip(insertAt),
+    ];
+  }
 
   /// Reports missing message keys in a configured Flutter ARB project.
   /// Optionally reports likely untranslated values for review.
@@ -411,36 +621,55 @@ final class LocalizationService {
         },
       );
 
-  Future<_ArbInventory?> _discover({bool includeTargets = true}) async {
+  ({
+    String configurationPath,
+    List<int> configurationBytes,
+    String directory,
+    String source,
+    Map<String, dynamic> options,
+  })?
+  _discoverSource() {
     const configuration = 'l10n.yaml';
     final file = File(project.resolve(configuration));
     final type = FileSystemEntity.typeSync(file.path, followLinks: false);
     final Map<String, dynamic> options;
-    final String configurationSource;
+    final String configurationPath;
+    final List<int> configurationBytes;
     if (type == FileSystemEntityType.notFound) {
-      final manifest = File(project.resolve('pubspec.yaml'));
+      configurationPath = 'pubspec.yaml';
+      final manifest = File(project.resolve(configurationPath));
       if (FileSystemEntity.typeSync(manifest.path, followLinks: false) !=
           FileSystemEntityType.file) {
         return null;
       }
-      final flutter = readYamlObject(
+      configurationBytes = _readBytes(
         manifest,
+        configurationPath,
+        maxProjectDocumentBytes,
+      );
+      final flutter = decodeProjectYamlObject(
+        configurationBytes,
+        configurationPath,
         boundExpandedText: true,
       )['flutter'];
       if (flutter is! Map || flutter['generate'] != true) return null;
       options = const {};
-      configurationSource = 'pubspec.yaml#flutter.generate';
     } else {
       if (type != FileSystemEntityType.file) {
         throw const FormatException('Expected a regular l10n.yaml file.');
       }
-      final text = _readText(file, configuration, _maxConfigurationBytes);
+      configurationPath = configuration;
+      configurationBytes = _readBytes(
+        file,
+        configurationPath,
+        _maxConfigurationBytes,
+      );
+      final text = _utf8(configurationBytes, configurationPath);
       final yaml = text.trim().isEmpty ? const {} : loadYaml(text);
       if (yaml is! Map) {
         throw const FormatException('Expected a mapping in l10n.yaml.');
       }
       options = normalizeProjectDocument(yaml, boundExpandedText: true);
-      configurationSource = configuration;
     }
 
     final directory = _configuredPath(
@@ -459,10 +688,31 @@ final class LocalizationService {
         'Expected an .arb file for template-arb-file.',
       );
     }
-    String inDirectory(String name) =>
-        directory == '.' ? name : '$directory/$name';
-    final source = inDirectory(template);
-    final report = {'source': configurationSource, 'arb_directory': directory};
+    return (
+      configurationPath: configurationPath,
+      configurationBytes: configurationBytes,
+      directory: directory,
+      source: directory == '.' ? template : '$directory/$template',
+      options: options,
+    );
+  }
+
+  Future<_ArbInventory?> _discover({bool includeTargets = true}) async {
+    final configured = _discoverSource();
+    if (configured == null) return null;
+    final (
+      :directory,
+      :source,
+      :options,
+      :configurationPath,
+      configurationBytes: _,
+    ) = configured;
+    final report = {
+      'source': configurationPath == 'pubspec.yaml'
+          ? 'pubspec.yaml#flutter.generate'
+          : configurationPath,
+      'arb_directory': directory,
+    };
     final gaps = <Map<String, String>>[];
     final targets = <String>[];
     if (!includeTargets) {
@@ -493,7 +743,7 @@ final class LocalizationService {
         for (final entry in entries) {
           final name = p.basename(entry.path);
           if (!_fileName.hasMatch(name)) continue;
-          final relative = inDirectory(name);
+          final relative = directory == '.' ? name : '$directory/$name';
           if (relative == source) continue;
           if (relative.toLowerCase() == source.toLowerCase()) {
             gaps.add({
@@ -727,8 +977,16 @@ final class LocalizationService {
     return _Catalog(relative, locale, messages, metadata);
   }
 
-  static _CatalogDocument _decode(File file, String relative, {int? maxBytes}) {
-    final text = _readText(file, relative, maxBytes);
+  static _CatalogDocument _decode(
+    File file,
+    String relative, {
+    int? maxBytes,
+  }) => _decodeText(
+    _utf8(_readBytes(file, relative, maxBytes), relative),
+    relative,
+  );
+
+  static _CatalogDocument _decodeText(String text, String relative) {
     // The JSON reviver receives every parsed property, while each resulting
     // object keeps one entry per decoded key. Count losses as duplicate keys,
     // including escaped equivalents and duplicates in nested metadata.
@@ -752,7 +1010,7 @@ final class LocalizationService {
     return (data: decoded, duplicateEntries: lostProperties, text: text);
   }
 
-  static String _readText(File file, String relative, int? maxBytes) {
+  static List<int> _readBytes(File file, String relative, int? maxBytes) {
     final List<int> bytes;
     if (maxBytes == null) {
       bytes = file.readAsBytesSync();
@@ -767,6 +1025,10 @@ final class LocalizationService {
         throw FormatException('Document exceeds the read limit at $relative.');
       }
     }
+    return bytes;
+  }
+
+  static String _utf8(List<int> bytes, String relative) {
     try {
       return utf8.decode(bytes);
     } on FormatException {

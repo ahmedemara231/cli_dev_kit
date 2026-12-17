@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_devkit/src/cli.dart';
 import 'package:flutter_devkit/src/localization.dart';
 import 'package:flutter_devkit/src/project.dart';
@@ -25,21 +26,32 @@ void main() {
   List<Map<String, Object?>> targets(Map<String, Object?> result) =>
       result['targets']! as List<Map<String, Object?>>;
 
-  Future<Map<String, dynamic>> runL10n(List<String> args, int expected) async {
+  Future<Map<String, dynamic>> runCli(List<String> args, int expected) async {
     final stdout = StringBuffer();
     final stderr = StringBuffer();
-    final exit = await DevKitCli(stdout: stdout, stderr: stderr).run([
-      '--project',
-      root.path,
-      '--json',
-      '--offline',
-      '--no-ai',
-      'l10n',
-      ...args,
-    ]);
+    final exit = await DevKitCli(
+      stdout: stdout,
+      stderr: stderr,
+    ).run(['--project', root.path, '--json', '--offline', '--no-ai', ...args]);
     expect(exit, expected, reason: '$stdout\n$stderr');
     return jsonDecode(stdout.toString()) as Map<String, dynamic>;
   }
+
+  Future<Map<String, dynamic>> runL10n(List<String> args, int expected) =>
+      runCli(['l10n', ...args], expected);
+
+  String digest(File file) => sha256.convert(file.readAsBytesSync()).toString();
+
+  List<String> addApproval(Map preview) => [
+    '--expect-configuration',
+    preview['configuration_sha256'] as String,
+    '--expect-baseline',
+    preview['baseline_sha256'] as String,
+    '--expect-candidate',
+    preview['candidate_sha256'] as String,
+  ];
+
+  const add = ['add', 'reviewSummary', 'drafts/message.json'];
 
   setUp(() {
     root = Directory.systemTemp.createTempSync('devkit ARB fixture ');
@@ -341,6 +353,157 @@ void main() {
       expect(duplicate.readAsStringSync(), repeat);
     },
   );
+
+  test(
+    'previews then applies one ARB source key with an exact private original',
+    () async {
+      await runCli(['init'], 0);
+      final configuration = write(
+        'l10n.yaml',
+        'arb-dir: strings\ntemplate-arb-file: messages_en.arb\n',
+      );
+      const prefix =
+          '{\r\n  "@@locale" : "en",\r\n'
+          '  "greeting" : "Private\\u0020template"';
+      const suffix = '\r\n}\t \r\n';
+      final source = write('strings/messages_en.arb', '$prefix$suffix');
+      final target = write(
+        'strings/messages_ar.arb',
+        '{"greeting":"مرحبًا"}\n',
+      );
+      final candidate = write(
+        'drafts/message.json',
+        '{"reviewSummary":"Private review for {name}",'
+            '"@reviewSummary":{"placeholders":{"name":{"type":"String"}}}}\n',
+      );
+      final original = source.readAsBytesSync();
+      final unchanged = {
+        for (final file in [configuration, target, candidate])
+          file: file.readAsBytesSync(),
+      };
+      final storage = Directory(p.join(root.path, '.devkit', 'l10n-edits'));
+
+      final review = await runL10n([...add, '--dry-run'], 0);
+      final preview = review['data'] as Map;
+      expect(preview, containsPair('key', 'reviewSummary'));
+      expect(preview, containsPair('path', 'strings/messages_en.arb'));
+      expect(preview, containsPair('configuration_path', 'l10n.yaml'));
+      expect(
+        preview,
+        containsPair('configuration_sha256', digest(configuration)),
+      );
+      expect(preview, containsPair('baseline_sha256', digest(source)));
+      expect(preview, containsPair('candidate_sha256', digest(candidate)));
+      expect(preview['replacement_sha256'], matches(r'^[0-9a-f]{64}$'));
+      expect(preview, containsPair('dry_run', true));
+      expect(preview, containsPair('status', 'proposed'));
+      expect(jsonEncode(review), isNot(contains('Private')));
+      await runL10n(add, 7);
+      expect(source.readAsBytesSync(), original);
+      expect(storage.existsSync(), isFalse);
+      for (final entry in unchanged.entries) {
+        expect(entry.key.readAsBytesSync(), entry.value);
+      }
+
+      final result = await runL10n([...add, ...addApproval(preview)], 0);
+      final applied = result['data'] as Map;
+      expect(applied['status'], 'applied');
+      expect(applied['dry_run'], isFalse);
+      expect(applied['replacement_sha256'], preview['replacement_sha256']);
+      expect(digest(source), preview['replacement_sha256']);
+      expect(jsonEncode(result), isNot(contains('Private')));
+      final backupPath = applied['backup'] as String;
+      expect(backupPath, startsWith('.devkit/l10n-edits/edit-'));
+      final backup = File(p.joinAll([root.path, ...backupPath.split('/')]));
+      expect(backup.readAsBytesSync(), original);
+      if (Platform.isLinux || Platform.isMacOS) {
+        expect(backup.statSync().mode & 0x3f, 0);
+        expect(backup.parent.statSync().mode & 0x3f, 0);
+      }
+      final replacement = source.readAsStringSync();
+      expect(replacement, startsWith('$prefix,\r\n'));
+      expect(replacement, endsWith(suffix));
+      expect(replacement.replaceAll('\r\n', ''), isNot(contains('\n')));
+      expect(jsonDecode(replacement), {
+        ...(jsonDecode(utf8.decode(original)) as Map),
+        ...(jsonDecode(candidate.readAsStringSync()) as Map),
+      });
+      for (final entry in unchanged.entries) {
+        expect(entry.key.readAsBytesSync(), entry.value);
+      }
+      final missing = await runL10n(['missing', '--include-untranslated'], 3);
+      final missingTarget =
+          ((missing['data'] as Map)['targets'] as List).single as Map;
+      expect(missingTarget['missing_keys'], ['reviewSummary']);
+    },
+    skip: !(Platform.isLinux || Platform.isMacOS || Platform.isWindows),
+  );
+
+  test('rejects stale ARB add review after each exact input changes', () async {
+    await runCli(['init'], 0);
+    final configuration = write('l10n.yaml', 'use-escaping: false # a\n');
+    final source = write('lib/l10n/app_en.arb', '{"greeting":"Hi"} \n');
+    final candidate = write(
+      'drafts/message.json',
+      '{"reviewSummary":"Review"} \n',
+    );
+    final preview = (await runL10n([...add, '--dry-run'], 0))['data'] as Map;
+    final approval = addApproval(preview);
+    for (final (file, before, after) in [
+      (configuration, 'a\n', 'b\n'),
+      (source, ' \n', '\t\n'),
+      (candidate, ' \n', '\t\n'),
+    ]) {
+      final original = file.readAsStringSync();
+      file.writeAsStringSync(
+        original.replaceFirst(before, after, original.length - 2),
+      );
+      final baseline = source.readAsBytesSync();
+      expect(file.readAsStringSync(), isNot(original));
+      await runL10n([...add, ...approval], 2);
+      expect(source.readAsBytesSync(), baseline);
+      expect(
+        Directory(p.join(root.path, '.devkit', 'l10n-edits')).existsSync(),
+        isFalse,
+      );
+      file.writeAsStringSync(original);
+    }
+  });
+
+  test('rejects protected, duplicate and invalid ARB add requests', () async {
+    await runCli(['init', '--protect', 'lib/l10n'], 0);
+    write('l10n.yaml', '');
+    final source = write('lib/l10n/app_en.arb', '{"greeting":"Hi"}\n');
+    final original = source.readAsBytesSync();
+    final candidate = write(
+      'drafts/message.json',
+      '{"reviewSummary":"Review"}',
+    );
+    final protected = await runL10n([...add, '--dry-run'], 2);
+    expect(jsonEncode(protected).toLowerCase(), contains('protected'));
+    final config = File(p.join(root.path, 'devkit.yaml'));
+    config.deleteSync();
+    await runCli(['init'], 0);
+
+    candidate.writeAsStringSync('{"greeting":"Other private greeting"}');
+    await runL10n(['add', 'greeting', 'drafts/message.json', '--dry-run'], 2);
+    for (final invalid in [
+      r'{"reviewSummary":"Private A","\u0072eviewSummary":"Private B"}',
+      '{"reviewSummary":"Private A","another":"Private B"}',
+      '{"reviewSummary":"Private {name}"}',
+      '{"reviewSummary":"Private {count, plural, other {items}}",'
+          '"@reviewSummary":{"placeholders":{"count":{"type":"String"}}}}',
+    ]) {
+      candidate.writeAsStringSync(invalid);
+      final result = await runL10n([...add, '--dry-run'], 2);
+      expect(jsonEncode(result), isNot(contains('Private')));
+    }
+    expect(source.readAsBytesSync(), original);
+    expect(
+      Directory(p.join(root.path, '.devkit', 'l10n-edits')).existsSync(),
+      isFalse,
+    );
+  });
 
   test('reports configured untranslated candidates only when requested', () async {
     final configuration = write(

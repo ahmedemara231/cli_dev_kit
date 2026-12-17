@@ -49,16 +49,24 @@ Future<void> main(List<String> arguments) async {
       '-o',
       snapshot,
     ], repository);
-    Future<String> devkit(List<String> args, {Directory? app}) =>
-        _run(Platform.resolvedExecutable, [
-          snapshot,
-          '--project',
-          (app ?? project).path,
-          '--json',
-          '--no-ai',
-          '--offline',
-          ...args,
-        ], repository);
+    Future<String> devkit(
+      List<String> args, {
+      Directory? app,
+      int expectedExit = 0,
+    }) => _run(
+      Platform.resolvedExecutable,
+      [
+        snapshot,
+        '--project',
+        (app ?? project).path,
+        '--json',
+        '--no-ai',
+        '--offline',
+        ...args,
+      ],
+      repository,
+      expectedExit: expectedExit,
+    );
     await devkit(['init']);
     await devkit(['make', 'model', 'inventory']);
     await devkit(['make', 'screen', 'inventory']);
@@ -115,7 +123,8 @@ Future<void> main(List<String> arguments) async {
       flutter,
       localization,
       Directory(p.join(fixtures.parent.path, 'localization')),
-      (args) => devkit(args, app: localization),
+      (args, {expectedExit = 0}) =>
+          devkit(args, app: localization, expectedExit: expectedExit),
     );
   } finally {
     scratch.deleteSync(recursive: true);
@@ -378,7 +387,7 @@ Future<void> _verifyLocalization(
   String flutter,
   Directory project,
   Directory fixtures,
-  Future<String> Function(List<String>) devkit,
+  Future<String> Function(List<String>, {int expectedExit}) devkit,
 ) async {
   const template = 'lib/strings/messages_en.arb';
   const translation = 'lib/strings/messages_ar.arb';
@@ -439,6 +448,71 @@ Future<void> _verifyLocalization(
     verifyCatalogBytes();
   }
 
+  await devkit(['init']);
+  const candidatePath = 'new_message.json';
+  final candidate = File(p.join(project.path, candidatePath))
+    ..writeAsStringSync(
+      jsonEncode({
+        'reviewSummary': 'Review for {name}',
+        '@reviewSummary': {
+          'placeholders': {
+            'name': {'type': 'String'},
+          },
+        },
+      }),
+    );
+  final candidateHash = _fileHash(candidate);
+  final templateFile = File(p.join(project.path, template));
+  const add = ['l10n', 'add', 'reviewSummary', candidatePath];
+  final preview =
+      (jsonDecode(await devkit([...add, '--dry-run'])) as Map)['data'] as Map;
+  if (preview['path'] != template ||
+      preview['baseline_sha256'] != _fileHash(templateFile) ||
+      preview['candidate_sha256'] != candidateHash ||
+      preview['status'] != 'proposed') {
+    throw StateError('Unexpected reviewed localization add preview.');
+  }
+  verifyCatalogBytes();
+  final applied =
+      (jsonDecode(
+            await devkit([
+              ...add,
+              '--expect-configuration',
+              preview['configuration_sha256'] as String,
+              '--expect-baseline',
+              preview['baseline_sha256'] as String,
+              '--expect-candidate',
+              preview['candidate_sha256'] as String,
+            ]),
+          ) as Map)['data']
+          as Map;
+  final backup = File(p.join(project.path, applied['backup'] as String));
+  if (applied['status'] != 'applied' ||
+      _fileHash(templateFile) != preview['replacement_sha256'] ||
+      _fileHash(candidate) != candidateHash ||
+      base64Encode(backup.readAsBytesSync()) != catalogs[template]) {
+    throw StateError(
+      'Reviewed localization add did not preserve its evidence.',
+    );
+  }
+  catalogs[template] = base64Encode(templateFile.readAsBytesSync());
+  final missing = jsonDecode(
+    await devkit([
+      'l10n',
+      'missing',
+      '--include-untranslated',
+    ], expectedExit: 3),
+  ) as Map;
+  final missingTarget =
+      (((missing['data'] as Map)['targets'] as List).single as Map);
+  if (missingTarget['path'] != translation ||
+      (missingTarget['missing_keys'] as List).single != 'reviewSummary') {
+    throw StateError(
+      'The target catalog must retain the new untranslated key gap.',
+    );
+  }
+  verifyCatalogBytes();
+
   await _run(flutter, ['pub', 'get'], project);
   await _run(flutter, ['gen-l10n'], project);
   final generated = File(
@@ -452,6 +526,7 @@ Future<void> _verifyLocalization(
     ..writeAsStringSync('''
 import 'strings/app_localizations.dart';
 String scopedGreeting(AppLocalizations strings) => strings.greeting('Sam');
+String scopedSummary(AppLocalizations strings) => strings.reviewSummary('Sam');
 ''');
   final generatedBytes = base64Encode(generated.readAsBytesSync());
   final usageBytes = base64Encode(scopedUsage.readAsBytesSync());
@@ -463,9 +538,12 @@ String scopedGreeting(AppLocalizations strings) => strings.greeting('Sam');
       evidence['status'] != 'matched' ||
       evidence['path'] != 'lib/strings/app_localizations.dart' ||
       evidence['class'] != 'AppLocalizations' ||
-      (data['used_keys'] as List).single != 'greeting' ||
+      jsonEncode(data['used_keys']) != '["greeting","reviewSummary"]' ||
       (data['unused_candidates'] as List).single != 'issuedOn' ||
-      (data['references'] as List).cast<Map>().single['path'] != usageScope ||
+      (data['references'] as List).length != 2 ||
+      (data['references'] as List).cast<Map>().any(
+        (reference) => reference['path'] != usageScope,
+      ) ||
       base64Encode(generated.readAsBytesSync()) != generatedBytes ||
       base64Encode(scopedUsage.readAsBytesSync()) != usageBytes) {
     throw StateError(
@@ -481,8 +559,9 @@ String scopedGreeting(AppLocalizations strings) => strings.greeting('Sam');
 Future<String> _run(
   String executable,
   List<String> args,
-  Directory directory,
-) async {
+  Directory directory, {
+  int expectedExit = 0,
+}) async {
   stdout.writeln([executable, ...args].join(' '));
   final result = await Process.run(
     executable,
@@ -492,8 +571,10 @@ Future<String> _run(
   );
   stdout.write(result.stdout);
   stderr.write(result.stderr);
-  if (result.exitCode != 0) {
-    throw StateError('Process exited with status ${result.exitCode}.');
+  if (result.exitCode != expectedExit) {
+    throw StateError(
+      'Process exited with status ${result.exitCode}, expected $expectedExit.',
+    );
   }
   return result.stdout as String;
 }

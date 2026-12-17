@@ -248,6 +248,8 @@ Requested commands and flags absent from the current supported grammar remain tr
 | C22.9 | l10n duplicates --include-values | Bounded advisory key groups for exact decoded values in each catalog. See localization_test.dart. |
 | C22.10 | l10n unused --path FILE [--path FILE ...] | Reports advisory unused candidates from matched generated accessors in explicit Dart files. Incomplete evidence returns exit 4. |
 | C22.11 | l10n missing --include-untranslated | Reports blank and source-identical key candidates for review (exit 4). Absent keys and invalid catalogs retain exit 3. Includes per-target evidence bounds and coverage gaps. |
+| C22.12 | l10n add KEY FILE --dry-run | Reviews one message from a bounded project-local JSON object containing the selected string key and optional `@KEY` metadata. Reports exact configuration, source, draft and replacement digests. |
+| C22.12 | l10n add KEY FILE --expect-configuration SHA --expect-baseline SHA --expect-candidate SHA | Applies an approved source-only addition and retains a private original. Missing approval returns exit 7. Stale or invalid inputs and protected destinations are refused. Generation and translation remain explicit separate operations. |
 
 The guidance source selector also supports `flutter-breaking-index 2026-11-30` and `flutter-migration 3.50.0`. Attach the pinned captures to the same read-only range with `--guidance`.
 

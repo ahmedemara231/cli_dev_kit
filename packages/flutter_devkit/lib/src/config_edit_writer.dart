@@ -37,14 +37,20 @@ final class ConfigEditWriter {
     : _target = '.devkit/features/$scope/$name.yaml',
       _storage = featureStoragePath;
 
+  ConfigEditWriter.forLocalization(this.project, String template)
+    : _target = template,
+      _storage = '.devkit/l10n-edits';
+
   final Project project;
   final String _target;
   final String _storage;
 
   String get _lock => '$_storage/edit.lock';
   String get _ignore => '$_storage/.gitignore';
-  String? get _targetParent =>
-      _target == configurationFile ? null : p.posix.dirname(_target);
+  String? get _targetParent {
+    final parent = p.posix.dirname(_target);
+    return parent == '.' ? null : parent;
+  }
 
   static bool get isSupported =>
       Platform.isLinux || Platform.isMacOS || Platform.isWindows;
@@ -490,12 +496,12 @@ final class ConfigEditWriter {
   static bool _overlaps(Iterable<String> protected, List<String> targets) =>
       protected.any((path) {
         final key = path.toLowerCase();
-        return targets.any(
-          (target) =>
-              key == target ||
-              key.startsWith('$target/') ||
-              target.startsWith('$key/'),
-        );
+        return targets.any((target) {
+          final normalized = target.toLowerCase();
+          return key == normalized ||
+              key.startsWith('$normalized/') ||
+              normalized.startsWith('$key/');
+        });
       });
 
   void _checkProtections(List<String> protected) {

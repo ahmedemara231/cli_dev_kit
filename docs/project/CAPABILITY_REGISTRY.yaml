@@ -2450,6 +2450,12 @@ capabilities:
       and retain flag-free missing diagnostics.
     specification_section: 39
     status: verified
+  - id: C22.12
+    requirement: Add one reviewed, placeholder-validated source ARB message using exact configuration,
+      source and candidate fingerprints. Preserve existing source bytes around the insertion, keep
+      the original private, leave translations unchanged and verify the generated Flutter accessor.
+    specification_section: 39
+    status: implemented_unverified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
   implementation_paths:
@@ -2457,6 +2463,8 @@ capabilities:
   - packages/flutter_devkit/lib/src/arb_message_syntax.dart
   - packages/flutter_devkit/lib/src/localization_usage.dart
   commands:
+  - l10n add KEY FILE --dry-run
+  - l10n add KEY FILE --expect-configuration SHA --expect-baseline SHA --expect-candidate SHA
   - l10n audit
   - l10n missing
   - l10n missing --include-untranslated
@@ -2476,7 +2484,8 @@ capabilities:
     - T-006h/Configured ARB duplicate values
     - T-006i/Selected Dart Flutter localization accessor usage
     - T-006j/Configured untranslated ARB candidates
-    source_revision: T-006j
+    - T-006k/Reviewed ARB addition Linux gate
+    source_revision: T-006k
   limitations:
   - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
     Runtime evidence covers the synthetic English and Arabic fixture on Linux.
@@ -2485,7 +2494,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Implement T-006k reviewed source-only ARB key creation and verify actual generated accessors.
+  next_action: Verify the T-006k real Flutter accessor and integrated native matrix before closing the requirement.
 - id: C23
   name: AI Agent Integration
   specification_refs:
