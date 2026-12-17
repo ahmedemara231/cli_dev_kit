@@ -1,5 +1,7 @@
 # Verification report
 
+T-003aw at `8165765` passed [all four baseline CI jobs](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/49683798601). T-003ax requires new populated lifecycle evidence.
+
 | Evidence | Scope | Result |
 | --- | --- | --- |
 | T-000/Git | `git fetch --prune origin`, `git status --short --branch`, `git rev-list --left-right --count HEAD...@{upstream}` | Clean checkout and zero commits on either side at baseline `29ca1f0`. |
