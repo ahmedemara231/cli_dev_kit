@@ -382,6 +382,140 @@ void main() {
       });
     });
 
+    group('meta publisher evidence', () {
+      // Only the selected sections are needed to exercise the line scanner.
+      const releases = {
+        '1.17.0': (
+          archiveDigest: '23f08335362185a5ea2ad3a4e597f1375e78bce8a040df5c600c8d3552ef2394',
+          changelogDigest: '0ef10a48afcd430e15af58a45c2266ad128bf4ca9affdc152fe60cfdf28b6059',
+          body: '''
+## 1.17.0
+
+- Introduce `@awaitNotRequired` to annotate `Future`-returning functions and
+  `Future`-typed fields and top-level variables whose value does not
+  necessarily need to be awaited. This annotation can be used to suppress
+  `unawaited_futures` and `discarded_futures` lint diagnostics at call sites.
+
+  For example, this `log` function returns a `Future`, but maybe the return
+  value is typically not important, and is only useful in tests or while
+  debugging:
+
+  ```dart
+  @awaitNotRequired Future<LogMessage> log(String message) { ... }
+
+  void fn() {
+    log('Message'); // Not important to wait for logging to complete.
+  }
+  ```
+
+  Without the annotation on `log`, the analyzer may report a lint diagnostic at
+  the call to `log`, such as `unawaited_futures` or `discarded_futures`
+  regarding the danger of not awaiting the function call, depending on what
+  lint rules are enabled.
+
+- Mark `Required` and `required` as `@Deprecated`.
+- Update SDK constraints to `^3.5.0`.
+''',
+          ranges: [
+            {'start': 3, 'end': 6},
+            {'start': 8, 'end': 10},
+            {'start': 20, 'end': 23},
+            {'start': 25, 'end': 26},
+          ],
+          publisherLines: 13,
+          structural: [8, 9, 10, 20, 21, 22, 23],
+          findings: [
+            ('optional_modernization', 3, 6),
+            ('deprecation', 25, 25),
+            ('toolchain', 26, 26),
+          ],
+        ),
+        '1.18.0': (
+          archiveDigest: '1741988757a65eb6b36abe716829688cf01910bbf91c34354ff7ec1c3de2b349',
+          changelogDigest: '219319ec2b3f54a6c00065730dd9d12957c301eefcaf37c080fbb49259b3ab1c',
+          body: '''
+## 1.18.0
+
+- The `@redeclare` annotation is no longer considered experimental.
+- Two new TargetKinds are introduced: `TargetKind.exportDirective`, which
+  indicates an annotation is valid on an export directive, and
+  `TargetKind.partOfDirective`, which indicates an annnotation is valid on a
+  "part of" directive.
+- The `TargetKind.directive` value is deprecated in favor of the above new
+  TargetKinds and the existing `TargetKind.library`.
+''',
+          ranges: [
+            {'start': 3, 'end': 9},
+          ],
+          publisherLines: 7,
+          structural: <int>[],
+          findings: [
+            ('optional_modernization', 3, 3),
+            ('optional_modernization', 4, 7),
+            ('deprecation', 8, 9),
+          ],
+        ),
+      };
+
+      for (final MapEntry(key: version, value: source) in releases.entries) {
+        test('matches the published $version section and exact archive', () {
+          final section = pubPackageChangelogSection(
+            source.body,
+            version,
+            includeUnclassifiedCoordinates: true,
+          );
+          expect(section, {
+            'status': 'section_found',
+            'section_line': 1,
+            'explicit_findings': [],
+            'unclassified_lines_observed': source.publisherLines,
+            'unclassified_line_ranges': source.ranges,
+          });
+          final review = reviewedPubPackageChangelog(
+            package: 'meta',
+            version: version,
+            archiveDigest: source.archiveDigest,
+            changelogDigest: source.changelogDigest,
+          )!;
+          expectCoverage(
+            review.report(section),
+            publisherLines: source.publisherLines,
+            coordinates: source.findings,
+            structural: source.structural,
+          );
+
+          final shifted = source.body.replaceFirst('\n\n', '\n\n\n');
+          expect(
+            review.report(
+              pubPackageChangelogSection(
+                shifted,
+                version,
+                includeUnclassifiedCoordinates: true,
+              ),
+            ),
+            isNull,
+          );
+          final substitute = _tar([
+            _entry('CHANGELOG.md', utf8.encode(source.body)),
+          ]);
+          final report = load(
+            substitute,
+            digest: sha256.convert(substitute).toString(),
+            package: 'meta',
+            version: version,
+          ).report;
+          expect(
+            report['archive'],
+            containsPair('status', 'verified_against_metadata'),
+          );
+          expect(
+            (report['changelog'] as Map)['exact_section'],
+            pubPackageChangelogSection(source.body, version),
+          );
+        });
+      }
+    });
+
     test('requires the exact package, version and both verified digests', () {
       final source = releases[('collection', '1.19.0')]!;
       final different = releases[('collection', '1.19.1')]!;

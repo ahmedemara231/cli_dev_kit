@@ -390,3 +390,4 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C38.55 | §68 | T-009e77 verifies independent read-only baseline and candidate lock comparison, recorded target constraints, package evidence gaps and absence or unsafe path handling. |
 | C38.56 | §68 | T-009e78 verifies bounded package capture selection and exact digest association for actual hosted transitions, retaining distinct archive, interval, unsupported-source and runtime gaps. |
 | C38.57 | §68 | T-009e79 verifies bounded live acquisition, read-only preview, offline refusal and create-only protected retry for observed public package intervals. The real Flutter lock pair verified an offline replay with both published archive digests. |
+| C38.58 | §68 | T-009e80 verifies complete digest-bound meta publisher coverage for both exact releases and compiled offline replay against a fresh real Pub lock pair. Withholding one archive leaves only the meta interval partial. |

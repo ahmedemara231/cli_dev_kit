@@ -249,6 +249,51 @@ const _reviews = {
       ),
     ],
   ),
+  ('meta', '1.17.0'): ReviewedPubPackageChangelog._(
+    archiveDigest:
+        '23f08335362185a5ea2ad3a4e597f1375e78bce8a040df5c600c8d3552ef2394',
+    changelogDigest:
+        '0ef10a48afcd430e15af58a45c2266ad128bf4ca9affdc152fe60cfdf28b6059',
+    headingLine: 1,
+    // The prose around the fenced example illustrates the same annotation.
+    structuralLines: [8, 9, 10, 20, 21, 22, 23],
+    findings: [
+      _ReviewedNote(
+        3,
+        'optional_modernization',
+        'Adds @awaitNotRequired for Future-returning functions and Future values that callers can leave unawaited.',
+        endLine: 6,
+      ),
+      _ReviewedNote(25, 'deprecation', 'Deprecates Required and required.'),
+      _ReviewedNote(26, 'toolchain', 'The package requires Dart ^3.5.0.'),
+    ],
+  ),
+  ('meta', '1.18.0'): ReviewedPubPackageChangelog._(
+    archiveDigest:
+        '1741988757a65eb6b36abe716829688cf01910bbf91c34354ff7ec1c3de2b349',
+    changelogDigest:
+        '219319ec2b3f54a6c00065730dd9d12957c301eefcaf37c080fbb49259b3ab1c',
+    headingLine: 1,
+    findings: [
+      _ReviewedNote(
+        3,
+        'optional_modernization',
+        'The @redeclare annotation is no longer experimental.',
+      ),
+      _ReviewedNote(
+        4,
+        'optional_modernization',
+        'Adds TargetKind.exportDirective and TargetKind.partOfDirective for annotations on export and part of directives.',
+        endLine: 7,
+      ),
+      _ReviewedNote(
+        8,
+        'deprecation',
+        'Deprecates TargetKind.directive in favor of TargetKind.exportDirective, TargetKind.partOfDirective and TargetKind.library.',
+        endLine: 9,
+      ),
+    ],
+  ),
   ('flutter_svg', '2.2.3'): ReviewedPubPackageChangelog._(
     archiveDigest:
         '87fbd7c534435b6c5d9d98b01e1fd527812b82e68ddd8bd35fc45ed0fa8f0a95',

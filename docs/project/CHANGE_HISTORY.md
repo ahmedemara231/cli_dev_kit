@@ -147,6 +147,7 @@
 - T-003au verifies typed infrastructure role bindings and v10 migration.
 - T-003av verifies typed pagination, cache and form requirements and v11 migration.
 - T-003aw verifies typed design and pending implementation requirements and v12 migration.
+- T-003ax extends the populated feature lifecycle gate from legacy migration through reviewed replacement, portable resume and generated Flutter rendering.
 - T-003s adds guarded developer-guided extraction of single-file Dart templates.
 - T-003t adds deterministic template creation from an exact selected local skill example.
 - T-003u adds read-only scoped explanation and evidence for one exact effective rule.
@@ -339,3 +340,4 @@
 | T-009e77 | Compare an explicit candidate lockfile in a Flutter plan before package interval selection. |
 | T-009e78 | Select exact cached public package listing and archive evidence for observed lockfile transitions. |
 | T-009e79 | Acquire missing public package guidance for selected observed lockfile transitions and replay the captures offline. |
+| T-009e80 | Review the exact meta 1.17.0 and 1.18.0 archive sections and verify automatic replay against a fresh three-package Pub lock pair. |

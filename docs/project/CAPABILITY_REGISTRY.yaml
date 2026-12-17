@@ -3545,6 +3545,12 @@ capabilities:
       report partial acquisition, and preserve existing evidence on retry.
     specification_section: 68
     status: verified
+  - id: C38.58
+    requirement: Verify exact archived meta 1.17.0 and 1.18.0 publisher sections with digest-bound
+      coordinates and real Pub lock endpoints. Verify automatic three-package offline replay and
+      preserve partial evidence for a missing meta archive independently of the other intervals.
+    specification_section: 68
+    status: verified
   acceptance_criteria:
   - Resolve relevant intervening releases from official sources with provenance and offline behavior.
   implementation_paths:
@@ -3607,7 +3613,7 @@ capabilities:
   - packages/flutter_devkit/test/linux_desktop_assessment_test.dart
   verification:
     status: partial
-    source_revision: T-009e79
+    source_revision: T-009e80
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-009a/Official host archive smoke
@@ -3697,6 +3703,7 @@ capabilities:
     - T-009e77/Independent candidate lockfile planning
     - T-009e78/Directory-selected public package interval evidence
     - T-009e79/Observed public package evidence acquisition
+    - T-009e80/Exact meta publisher evidence and three-package replay
   limitations:
   - The catalog reads Linux, macOS and Windows host metadata. Cache provenance is a local observation.
     SDK binaries, project compatibility and migration execution require separate verification.
