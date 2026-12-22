@@ -2559,7 +2559,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Verify reviewed single-locale updates and reusable receipts through real Flutter and the native matrix.
+  next_action: Check native CI for the corrected T-006s writer. Inspect incomplete localization manifests and backups without mutation.
 - id: C23
   name: AI Agent Integration
   specification_refs:

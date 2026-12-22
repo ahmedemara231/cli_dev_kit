@@ -206,8 +206,8 @@ Future<({String transactionId, String backup})> refreshLocalizationPublication({
     );
     final active = operation!;
     await verifyInputs?.call();
-    verifyReceipt();
     _captureFiles(project, next, next.keys, protections());
+    verifyReceipt();
     active.complete();
     return (transactionId: active.id, backup: retained);
   } on Exception catch (error) {

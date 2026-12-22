@@ -83,6 +83,26 @@ types and roles. Identical nonblank messages can be intentional. The command
 leaves both catalogs untouched. A worksheet is for human review and cannot
 be passed to Flutter as a translated ARB file.
 
+For generated Flutter accessors, review the `files` and `plan_sha256` from
+`l10n generate --flutter-sdk DIR --preview` with a trusted prepared SDK.
+Repeat with `--expect-plan SHA` in place of `--preview` to publish new
+files. Save the returned `transaction_id`.
+
+When one locale changes, compare the current files with the completed
+publication and fresh SDK output before approving a replacement.
+
+```sh
+devkit --json l10n generate --flutter-sdk DIR --from-transaction ID --preview
+devkit --json l10n generate --flutter-sdk DIR --from-transaction ID --expect-plan SHA
+```
+
+Use the new preview digest for `SHA`. This update accepts exactly one
+changed locale with the same file set and unchanged entrypoint. It refuses
+local edits. Keep the returned backup path and use the new transaction ID
+for the next comparison. For an interrupted update, run
+`devkit --json transaction inspect ID` and review the recorded manifest,
+original and current output before taking any recovery action.
+
 Use `--quiet` to suppress successful human summaries and `--verbose` to report
 operation start and completion on stderr. `--no-color` disables ANSI error
 coloring on supported terminals. JSON results and required prompts remain available.

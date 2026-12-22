@@ -20,6 +20,24 @@ Accepted for C06. Store normalized versioned local decisions by stable ID. Prese
 
 Accepted for C32 and C36. Publish a versioned plan before writes and immutable receipts after each observed successful create. Keep expected hashes and paths, with no source file bodies. A matching hash without a receipt is uncertain. Inspect current output with scoped paths and bounded hashing. This first integration is opt-in for `make`. The journal supplies evidence for later recovery and does not authorize file deletion. Full power-loss durability and safe transactional rollback remain open.
 
+### Reviewed localization publication and refresh
+
+T-006m records the first create-only publication with all generated hashes.
+T-006q and T-006s require exact current bytes and a reviewed regeneration
+digest binding that receipt, SDK, configuration, catalogs and generated
+outputs. A single changed locale uses the native replacement writer under
+the localization edit lock. The writer stages a private original before a
+new create transaction records the metadata manifest, including the intended
+backup path and both file sets. A failure before replacement may remove
+unused staging. An attempted replacement retains recovery evidence.
+
+The transaction records creation of the manifest. Completion additionally
+requires checking the inputs, all published outputs and the manifest after
+replacement. Only a complete receipt with matching bytes supplies the next
+baseline. The journal alone cannot prove ownership or authorize a write.
+Multi-file updates, changes to the entrypoint, arbitrary competing edits
+after final checks and power-loss durability remain outside this gate.
+
 ## Recovery evidence and ownership
 
 At T-003f, DevKit keeps automatic journal recovery read-only. Digests, stable same-handle length, and surrounding metadata support review. They cannot establish operation ownership for an identical replacement. A future destructive workflow needs a platform-specific ownership and race protocol with verification.

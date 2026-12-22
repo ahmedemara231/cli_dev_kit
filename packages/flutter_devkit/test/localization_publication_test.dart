@@ -346,6 +346,32 @@ void main() {
       },
     );
 
+    test(
+      'withholds completion if the manifest changes during final checks',
+      () async {
+        final storage = Directory(project.resolve('.devkit/l10n-publications'));
+        final locale = File(project.resolve(arabic));
+        await expectLater(
+          refresh(
+            recheck: () {
+              if (locale.readAsStringSync() == utf8.decode(staged[arabic]!)) {
+                storage.listSync().whereType<File>().single.writeAsStringSync(
+                  '{}',
+                );
+              }
+              return [];
+            },
+          ),
+          throwsA(isA<LocalizationRefreshFailure>()),
+        );
+        final interrupted = CreateJournal(project)
+            .list()
+            .singleWhere((row) => row['id'] != prior);
+        expect(interrupted['status'], 'incomplete');
+        reject(interrupted['id'] as String, destinations: original.keys);
+      },
+    );
+
     test('retains the backup when final input verification fails', () async {
       late LocalizationRefreshFailure failure;
       try {
