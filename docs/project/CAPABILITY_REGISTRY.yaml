@@ -2455,7 +2455,7 @@ capabilities:
       source and candidate fingerprints. Preserve existing source bytes around the insertion, keep
       the original private, leave translations unchanged and verify the generated Flutter accessor.
     specification_section: 39
-    status: implemented_unverified
+    status: verified
   - id: C22.13
     requirement: Generate exact Flutter localization preview output with a prepared SDK and a bounded,
       complete catalog snapshot in an isolated project. Report input, tool and staged output
@@ -2467,12 +2467,18 @@ capabilities:
       SDK, catalog and output digests, current path protections, verified output and a recoverable
       creation receipt. Refuse stale approvals and occupied and protected destinations.
     specification_section: 39
-    status: implemented_unverified
+    status: verified
   - id: C22.15
     requirement: Report bounded hardcoded string candidates in explicitly selected Dart files when
       direct literals resolve to supported Flutter widget parameters. Keep literal values private,
       show incomplete analysis separately and preserve source bytes.
     specification_section: 39
+    status: verified
+  - id: C22.16
+    requirement: Extract one exactly selected Flutter literal into an explicit reviewed source ARB draft
+      with a caller-chosen key and deterministic supported String placeholders. Bind source and
+      catalog fingerprints, preserve active catalogs, and verify ordinary ARB add acceptance.
+    specification_section: 49
     status: implemented_unverified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
@@ -2493,6 +2499,8 @@ capabilities:
   - l10n duplicates --include-values
   - l10n unused --path FILE
   - l10n hardcoded --path FILE
+  - l10n extract KEY OUTPUT --path FILE --line N --column N --dry-run
+  - l10n extract KEY OUTPUT --path FILE --line N --column N --expect-plan SHA
   - l10n validate
   tests:
   - packages/flutter_devkit/test/localization_test.dart
@@ -2512,7 +2520,10 @@ capabilities:
     - T-006l/Isolated generation preview
     - T-006m/Reviewed create-only publication and receipt
     - T-006n/Resolved hardcoded Flutter strings
-    source_revision: T-006n
+    - T-006k/Corrected native and Flutter matrix
+    - T-006m/Corrected native and Flutter matrix
+    - T-006o/Reviewed no-AI literal extraction
+    source_revision: T-006o
   limitations:
   - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
     Runtime evidence covers the synthetic English and Arabic fixture on Linux.
@@ -2521,7 +2532,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Verify corrected native addition CI and T-006m publication. Continue with T-006n scoped hardcoded Flutter string candidates.
+  next_action: Complete the real Flutter extraction gate, then prepare explicit untranslated target drafts.
 - id: C23
   name: AI Agent Integration
   specification_refs:

@@ -269,6 +269,7 @@
 | T-006l | Use a prepared Flutter tool snapshot for isolated ARB generation preview with exact input and output fingerprints. |
 | T-006m | Publish approved Flutter output to create-only paths and verify exact bytes before completing the creation journal. |
 | T-006n | Report redacted, resolved Flutter and standalone Material string candidates from explicitly selected Dart files. |
+| T-006o | Extract an explicitly selected Flutter literal into a reviewed create-only ARB draft with deterministic String placeholders. |
 | T-011b | Export a deterministic local bundle with an exact installed profile, selected resources and create-only protections. |
 | T-011c | Preview exact local profile bundle installation with catalog and resource destinations, hashes, effective protections and zero writes. |
 | T-011d | Install reviewed local bundles with exact digests, create-only receipt and output publication, and non-destructive retry. |

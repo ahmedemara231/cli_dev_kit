@@ -6,7 +6,9 @@ import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/element.dart';
+import 'package:analyzer/dart/element/nullability_suffix.dart';
 import 'package:analyzer/diagnostic/diagnostic.dart';
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import 'project.dart';
@@ -61,10 +63,10 @@ Future<Map<String, Object?>> inspectHardcodedFlutterStrings(
         );
         if (unit == null) continue;
         unit.unit.accept(
-          _HardcodedFlutterVisitor((widget, argument, offset) {
+          _HardcodedFlutterVisitor((widget, argument, literal) {
             count++;
             if (candidates.length == _maxEvidence) return;
-            final location = unit.lineInfo.getLocation(offset);
+            final location = unit.lineInfo.getLocation(literal.offset);
             candidates.add({
               'path': source.relative,
               'line': location.lineNumber,
@@ -89,6 +91,90 @@ Future<Map<String, Object?>> inspectHardcodedFlutterStrings(
     if (count > candidates.length)
       'candidates_omitted': count - candidates.length,
   };
+}
+
+/// Captures the literal at an exact reported location and hashes its source.
+Future<
+  ({String sourceSha256, List<({String text, String? placeholder})> parts})
+>
+captureFlutterLiteral(
+  Project project,
+  String path,
+  int line,
+  int column,
+) async {
+  localizationUsageScope([path]);
+  if (line < 1 || column < 1) {
+    throw const FormatException('Use a positive Dart line and column.');
+  }
+  const unresolved = FormatException(
+    'The selected Dart source must resolve without analysis errors.',
+  );
+  final gaps = <Map<String, Object?>>[];
+  final source = _readSource(project, path, gaps);
+  if (source == null) throw unresolved;
+  final collection = AnalysisContextCollection(
+    includedPaths: [source.absolute],
+  );
+  try {
+    final unit = await _resolve(collection, project, source, gaps);
+    if (unit == null) throw unresolved;
+    final matches = <StringLiteral>[];
+    unit.unit.accept(
+      _HardcodedFlutterVisitor((_, _, literal) {
+        final location = unit.lineInfo.getLocation(literal.offset);
+        if (location.lineNumber == line && location.columnNumber == column) {
+          matches.add(literal);
+        }
+      }),
+    );
+    if (matches.length != 1) {
+      throw const FormatException(
+        'Select the exact start of one supported Flutter string literal.',
+      );
+    }
+    final parts = <({String text, String? placeholder})>[];
+    _literalParts(matches.single, parts);
+    return (sourceSha256: source.sha256, parts: parts);
+  } finally {
+    await collection.dispose();
+  }
+}
+
+void _literalParts(
+  StringLiteral literal,
+  List<({String text, String? placeholder})> parts,
+) {
+  void addText(String text) {
+    if (text.isNotEmpty) parts.add((text: text, placeholder: null));
+  }
+
+  switch (literal) {
+    case SimpleStringLiteral(:final value):
+      addText(value);
+    case AdjacentStrings(:final strings):
+      for (final string in strings) {
+        _literalParts(string, parts);
+      }
+    case StringInterpolation(:final elements):
+      for (final element in elements) {
+        switch (element) {
+          case InterpolationString(:final value):
+            addText(value);
+          case InterpolationExpression(:final expression):
+            if (expression case SimpleIdentifier(:final name, :final staticType)
+                when staticType != null &&
+                    staticType.isDartCoreString &&
+                    staticType.nullabilitySuffix == NullabilitySuffix.none) {
+              parts.add((text: '', placeholder: name));
+            } else {
+              throw const FormatException(
+                'Extraction supports only non-nullable String identifiers in interpolation.',
+              );
+            }
+        }
+      }
+  }
 }
 
 Future<Map<String, Object?>> inspectLocalizationUsage(
@@ -228,7 +314,12 @@ List<String> _reportedKeys(Iterable<String> keys) => keys
     .take(_maxEvidence)
     .toList();
 
-typedef _Source = ({String absolute, String relative, String text});
+typedef _Source = ({
+  String absolute,
+  String relative,
+  String text,
+  String sha256,
+});
 
 bool _generatedSibling(String entrypoint, _Source source) =>
     p.posix.dirname(source.relative) == p.posix.dirname(entrypoint) &&
@@ -255,6 +346,7 @@ _Source? _readSource(
             absolute: absolute,
             relative: relative,
             text: utf8.decode(bytes),
+            sha256: sha256.convert(bytes).toString(),
           );
         }
         reason = 'dart_source_limit';
@@ -369,7 +461,8 @@ bool _allowsDirective(Project project, _Source source, String? value) {
 final class _HardcodedFlutterVisitor extends RecursiveAstVisitor<void> {
   _HardcodedFlutterVisitor(this.record);
 
-  final void Function(String widget, String argument, int offset) record;
+  final void Function(String widget, String argument, StringLiteral literal)
+  record;
 
   @override
   void visitInstanceCreationExpression(InstanceCreationExpression node) {
@@ -428,7 +521,7 @@ final class _HardcodedFlutterVisitor extends RecursiveAstVisitor<void> {
           parameters.contains(parameter) &&
           expression is StringLiteral &&
           _hasLiteralText(expression)) {
-        record(widget, parameter, expression.offset);
+        record(widget, parameter, expression);
       }
       argument.accept(this);
     }

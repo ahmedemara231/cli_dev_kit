@@ -255,6 +255,68 @@ final class LocalizationService {
     }
   }
 
+  /// Builds a reviewable ARB draft from one resolved Flutter string.
+  Future<({String text, Map<String, Object?> evidence})> prepareExtraction(
+    String key,
+    String path,
+    int line,
+    int column,
+  ) async {
+    final source = _captureAdditionSource(key);
+    final literal = await captureFlutterLiteral(project, path, line, column);
+    final placeholders = <String, Map<String, String>>{};
+    final message = StringBuffer();
+    final escaping = _boolOption(source.options, 'use-escaping');
+    for (final part in literal.parts) {
+      if (part.placeholder case final name?) {
+        placeholders[name] = const {'type': 'String'};
+        message.write('{$name}');
+      } else {
+        if (part.text.contains('{') || part.text.contains('}')) {
+          throw const FormatException(
+            'Literal braces require a manually reviewed ARB candidate.',
+          );
+        }
+        message.write(escaping ? part.text.replaceAll("'", "''") : part.text);
+      }
+    }
+    final value = message.toString();
+    _validateAddedMessage(value, placeholders, useEscaping: escaping);
+    final names = placeholders.keys.toList()..sort();
+    final draft = {
+      key: value,
+      if (names.isNotEmpty ||
+          _boolOption(source.options, 'required-resource-attributes'))
+        '@$key': {
+          if (names.isNotEmpty)
+            'placeholders': {
+              for (final name in names) name: placeholders[name],
+            },
+        },
+    };
+    final text = '${const JsonEncoder.withIndent('  ').convert(draft)}\n';
+    final bytes = utf8.encode(text);
+    if (bytes.length > _maxCatalogBytes) {
+      throw const FormatException('The ARB draft exceeds the read limit.');
+    }
+    return (
+      text: text,
+      evidence: {
+        'key': key,
+        'path': path,
+        'line': line,
+        'column': column,
+        'source_sha256': literal.sourceSha256,
+        'configuration_path': source.configurationPath,
+        'configuration_sha256': source.configurationDigest,
+        'catalog_path': source.path,
+        'catalog_sha256': _digest(source.bytes),
+        'candidate_sha256': _digest(bytes),
+        'placeholders': names,
+      },
+    );
+  }
+
   /// Captures an exact candidate and prepares a source-only insertion.
   ({
     String sourcePath,
@@ -263,31 +325,8 @@ final class LocalizationService {
     Map<String, Object?> evidence,
   })
   previewAdd(String key, String candidate) {
-    if (key.length > _maxReportedKeyLength ||
-        !_accessorName.hasMatch(key) ||
-        (Keyword.keywords[key]?.isReservedWord ?? false) ||
-        _generatedMembers.contains(key)) {
-      throw const FormatException('Expected a public Flutter ARB message key.');
-    }
-    final configured = _discoverSource();
-    if (configured == null) {
-      throw const FormatException('Flutter ARB configuration was not found.');
-    }
-    final options = configured.options;
-    if (_boolOption(options, 'relax-syntax')) {
-      throw const FormatException('Relaxed ARB syntax is unsupported for add.');
-    }
-    final source = configured.source;
-    final baselineBytes = _readBytes(
-      _catalogFile(source),
-      source,
-      _maxCatalogBytes,
-    );
-    final baseline = _decodeAddDocument(baselineBytes, source);
-    _parse(source, baseline);
-    if (baseline.containsKey(key)) {
-      throw const FormatException('The source ARB already contains this key.');
-    }
+    final source = _captureAdditionSource(key);
+    final options = source.options;
 
     final candidateBytes = _readAddCandidate(candidate);
     const candidateLabel = 'the ARB addition candidate';
@@ -317,28 +356,68 @@ final class LocalizationService {
       useEscaping: _boolOption(options, 'use-escaping'),
     );
 
-    final replacementBytes = _insertProperties(baselineBytes, {
+    final replacementBytes = _insertProperties(source.bytes, {
       key: draft[key],
       if (draft.containsKey(metadataKey)) metadataKey: metadata,
-    }, hasProperties: baseline.isNotEmpty);
+    }, hasProperties: source.hasProperties);
     if (replacementBytes.length > _maxCatalogBytes) {
       throw const FormatException(
         'The replacement ARB exceeds the read limit.',
       );
     }
     return (
-      sourcePath: source,
-      baselineBytes: baselineBytes,
+      sourcePath: source.path,
+      baselineBytes: source.bytes,
       replacementBytes: replacementBytes,
       evidence: {
         'key': key,
-        'path': source,
-        'configuration_path': configured.configurationPath,
-        'configuration_sha256': _digest(configured.configurationBytes),
-        'baseline_sha256': _digest(baselineBytes),
+        'path': source.path,
+        'configuration_path': source.configurationPath,
+        'configuration_sha256': source.configurationDigest,
+        'baseline_sha256': _digest(source.bytes),
         'candidate_sha256': _digest(candidateBytes),
         'replacement_sha256': _digest(replacementBytes),
       },
+    );
+  }
+
+  ({
+    String path,
+    String configurationPath,
+    String configurationDigest,
+    Map<String, dynamic> options,
+    List<int> bytes,
+    bool hasProperties,
+  })
+  _captureAdditionSource(String key) {
+    if (key.length > _maxReportedKeyLength ||
+        !_accessorName.hasMatch(key) ||
+        (Keyword.keywords[key]?.isReservedWord ?? false) ||
+        _generatedMembers.contains(key)) {
+      throw const FormatException('Expected a public Flutter ARB message key.');
+    }
+    final configured = _discoverSource();
+    if (configured == null) {
+      throw const FormatException('Flutter ARB configuration was not found.');
+    }
+    final options = configured.options;
+    if (_boolOption(options, 'relax-syntax')) {
+      throw const FormatException('Relaxed ARB syntax is unsupported here.');
+    }
+    final source = configured.source;
+    final bytes = _readBytes(_catalogFile(source), source, _maxCatalogBytes);
+    final baseline = _decodeAddDocument(bytes, source);
+    _parse(source, baseline);
+    if (baseline.containsKey(key)) {
+      throw const FormatException('The source ARB already contains this key.');
+    }
+    return (
+      path: source,
+      configurationPath: configured.configurationPath,
+      configurationDigest: _digest(configured.configurationBytes),
+      options: options,
+      bytes: bytes,
+      hasProperties: baseline.isNotEmpty,
     );
   }
 

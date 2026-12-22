@@ -222,6 +222,8 @@ Commands
   l10n unused --path FILE [--path FILE ...]  Find unused candidates in selected Dart files
   l10n hardcoded --path FILE [--path FILE ...]
                                             Find hardcoded Flutter string candidates
+  l10n extract KEY OUTPUT --path FILE --line N --column N --dry-run
+                                            Review a local ARB draft from one selected literal
   api generate KIND NAME --contract CONTRACT --operation ID
                                             Generate a Flutter list or form
   mock generate FILE [--seed N] [--scenario success|empty|nullables|error]
@@ -485,7 +487,8 @@ final class DevKitCli {
                     (command.elementAtOrNull(1) == 'spec' &&
                         command.elementAtOrNull(2) == 'migrate')) ||
             verb == 'decision' && command.length > 1 && command[1] == 'add' ||
-            verb == 'l10n' && command.elementAtOrNull(1) == 'add' ||
+            verb == 'l10n' &&
+                const {'add', 'extract'}.contains(command.elementAtOrNull(1)) ||
             verb == 'core' && command.length > 1 && command[1] == 'index' ||
             verb == 'index' &&
                 command.elementAtOrNull(1) == '--snapshot' &&
@@ -2519,6 +2522,9 @@ final class DevKitCli {
     if (arguments.firstOrNull == 'generate') {
       return _generateLocalization(project, service, arguments.skip(1));
     }
+    if (arguments.firstOrNull == 'extract') {
+      return _extractLocalization(project, service, arguments.skip(1), dryRun);
+    }
     const scopeUsage = 'l10n unused|hardcoded --path FILE [--path FILE ...]';
     final data = switch (arguments) {
       ['missing'] => await service.missing(),
@@ -2552,7 +2558,7 @@ final class DevKitCli {
         [target, ...others],
       ),
       _ => throw const FormatException(
-        'Usage: devkit l10n add KEY FILE | generate --flutter-sdk DIR [--preview | --expect-plan SHA] | missing [--include-untranslated] | duplicates [--include-values] | validate | audit SOURCE TARGET [TARGET...] | $scopeUsage',
+        'Usage: devkit l10n add KEY FILE | extract KEY OUTPUT --path FILE --line N --column N | generate --flutter-sdk DIR [--preview | --expect-plan SHA] | missing [--include-untranslated] | duplicates [--include-values] | validate | audit SOURCE TARGET [TARGET...] | $scopeUsage',
       ),
     };
     return switch (data['status']) {
@@ -2572,6 +2578,75 @@ final class DevKitCli {
       ),
       _ => _Result.ok(data),
     };
+  }
+
+  Future<_Result> _extractLocalization(
+    Project project,
+    LocalizationService service,
+    Iterable<String> arguments,
+    bool dryRun,
+  ) async {
+    const usage =
+        'l10n extract KEY OUTPUT --path FILE --line N --column N [--dry-run | --expect-plan SHA]';
+    final local =
+        (ArgParser()
+              ..addOption('path')
+              ..addOption('line')
+              ..addOption('column')
+              ..addOption('expect-plan'))
+            .parse(arguments);
+    _requireCount(local.rest, 2, usage);
+    final [key, output] = local.rest;
+    final path = local.option('path');
+    final line = int.tryParse(local.option('line') ?? '');
+    final column = int.tryParse(local.option('column') ?? '');
+    if (path == null ||
+        line == null ||
+        line < 1 ||
+        column == null ||
+        column < 1) {
+      throw const FormatException(
+        'Specify an exact Dart path, line and column.',
+      );
+    }
+    if (p.posix.extension(output).toLowerCase() != '.json') {
+      throw const FormatException('Specify a project-local JSON draft path.');
+    }
+    validateRelativePath(output);
+    final expected = local.option('expect-plan');
+    if (!dryRun && expected == null) {
+      return _Result.error(
+        7,
+        'approval_required',
+        'Preview the draft with --dry-run, then supply its reviewed plan digest.',
+      );
+    }
+    if (expected != null && !_sha256Digest.hasMatch(expected)) {
+      throw const FormatException('Supply a reviewed SHA-256 plan digest.');
+    }
+
+    final draft = await service.prepareExtraction(key, path, line, column);
+    final plan = {...draft.evidence, 'output': output};
+    final digest = sha256.convert(utf8.encode(jsonEncode(plan))).toString();
+    if (expected != null && expected != digest) {
+      throw const FormatException(
+        'The ARB draft no longer matches the reviewed plan.',
+      );
+    }
+    final published = await _apply(
+      project,
+      _effectiveConfig(project),
+      {output: draft.text},
+      dryRun,
+      journal: true,
+    );
+    if (published.code != 0) return published;
+    return _Result.ok({
+      ...published.data,
+      ...plan,
+      'plan_sha256': digest,
+      'status': dryRun ? 'proposed' : 'created',
+    });
   }
 
   Future<_Result> _generateLocalization(

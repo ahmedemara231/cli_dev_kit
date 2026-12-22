@@ -733,6 +733,44 @@ Widget scopedCopy(AppLocalizations strings) => Column(
     );
   }
   _verifyFileHashes(project, beforeHardcoded);
+  final selectedText = candidates.singleWhere(
+    (row) => row['widget'] == 'Text' && row['argument'] == 'data',
+  );
+  const draftPath = 'reviewed_visible_message.json';
+  final extract = [
+    'l10n',
+    'extract',
+    'visibleCopy',
+    draftPath,
+    '--path',
+    usageScope,
+    '--line',
+    '${selectedText['line']}',
+    '--column',
+    '${selectedText['column']}',
+  ];
+  final extraction =
+      (jsonDecode(await devkit([...extract, '--dry-run'])) as Map)['data']
+          as Map;
+  _verifyFileHashes(project, beforeHardcoded);
+  final created =
+      (jsonDecode(
+            await devkit([
+              ...extract,
+              '--expect-plan',
+              extraction['plan_sha256'] as String,
+            ]),
+          ) as Map)['data']
+          as Map;
+  final draft = File(p.join(project.path, draftPath));
+  if (created['status'] != 'created' ||
+      _fileHash(draft) != extraction['candidate_sha256'] ||
+      (jsonDecode(draft.readAsStringSync()) as Map)['visibleCopy'] !=
+          'Synthetic visible copy' ||
+      extraction['source_sha256'] != _fileHash(scopedUsage)) {
+    throw StateError('Reviewed ARB extraction did not preserve its evidence.');
+  }
+  await devkit(['l10n', 'add', 'visibleCopy', draftPath, '--dry-run']);
   verifyCatalogBytes();
   await _run(flutter, ['analyze', '--no-pub'], project);
   await _run(flutter, ['test', '--no-pub', '--reporter', 'expanded'], project);

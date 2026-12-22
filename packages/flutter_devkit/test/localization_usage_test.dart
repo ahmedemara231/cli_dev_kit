@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_devkit/src/cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
@@ -25,10 +26,11 @@ abstract class Copy {
     return file..writeAsStringSync(text);
   }
 
-  Future<Map<String, dynamic>> run(
-    List<String> scope,
+  Future<Map<String, dynamic>> runCli(
+    List<String> arguments,
     int expected, {
-    String command = 'unused',
+    String? privateText,
+    String? messageContains,
   }) async {
     final output = StringBuffer();
     final errors = StringBuffer();
@@ -38,14 +40,29 @@ abstract class Copy {
       '--json',
       '--offline',
       '--no-ai',
-      'l10n',
-      command,
-      for (final path in scope) ...['--path', path],
+      ...arguments,
     ]);
     expect(code, expected, reason: '$output\n$errors');
+    if (privateText != null) {
+      expect(output.toString(), isNot(contains(privateText)));
+      expect(errors.toString(), isNot(contains(privateText)));
+    }
     final result = jsonDecode(output.toString()) as Map<String, dynamic>;
+    if (messageContains != null) {
+      expect(result['message'], contains(messageContains));
+    }
     return (result['data'] as Map<String, dynamic>?) ?? result;
   }
+
+  Future<Map<String, dynamic>> run(
+    List<String> scope,
+    int expected, {
+    String command = 'unused',
+  }) => runCli([
+    'l10n',
+    command,
+    for (final path in scope) ...['--path', path],
+  ], expected);
 
   setUp(() {
     root = Directory.systemTemp.createTempSync('devkit l10n usage ');
@@ -233,8 +250,30 @@ String use(Copy strings) => strings.outside;
   });
 
   group('hardcoded Flutter strings', () {
+    const draft = 'drafts/welcome.json';
+    const catalog = 'lib/words/words_en.arb';
+    const invocation = 'lib/extract.dart';
+    const selectWelcome = [
+      'l10n',
+      'extract',
+      'welcome',
+      draft,
+      '--path',
+      invocation,
+      '--line',
+      '2',
+      '--column',
+      '33',
+    ];
+
     Future<Map<String, dynamic>> hardcoded(List<String> scope, int expected) =>
         run(scope, expected, command: 'hardcoded');
+
+    Map<String, String> snapshot() => {
+      for (final file in root.listSync(recursive: true).whereType<File>())
+        p.relative(file.path, from: root.path).replaceAll(p.separator, '/'):
+            base64Encode(file.readAsBytesSync()),
+    };
 
     setUp(() {
       write(
@@ -323,10 +362,6 @@ const field = InputDecoration(
 import 'package:flutter/material.dart';
 const unselected = Text('Private unselected heading');
 ''');
-        Map<String, String> snapshot() => {
-          for (final file in root.listSync(recursive: true).whereType<File>())
-            file.path: base64Encode(file.readAsBytesSync()),
-        };
         final before = snapshot();
 
         final report = await hardcoded([app, decoration], 4);
@@ -452,6 +487,208 @@ const widgets = [
       expect(candidates.last['line'], 130);
       expect(report['gaps'], isEmpty);
       expect(jsonEncode(report), isNot(contains('Private')));
+    });
+
+    test('extracts a reviewed String placeholder into an add draft', () async {
+      await runCli(['init'], 0);
+      final source = write(invocation, r'''
+import 'package:flutter/material.dart';
+Text build(String name) => Text('Private welcome $name');
+''');
+      final output = File(p.join(root.path, 'drafts', 'welcome.json'));
+      final before = snapshot();
+
+      final preview = await runCli(
+        [...selectWelcome, '--dry-run'],
+        0,
+        privateText: 'Private welcome',
+      );
+      expect(preview['status'], 'proposed');
+      expect(preview['dry_run'], isTrue);
+      expect(preview['key'], 'welcome');
+      expect(preview['path'], invocation);
+      expect(preview['output'], draft);
+      expect(preview['placeholders'], ['name']);
+      expect(
+        preview['source_sha256'],
+        sha256.convert(source.readAsBytesSync()).toString(),
+      );
+      final digest = preview['plan_sha256'] as String;
+      expect(digest, matches(r'^[0-9a-f]{64}$'));
+      await runCli(selectWelcome, 7, privateText: 'Private welcome');
+      expect(snapshot(), before);
+
+      final applied = await runCli(
+        [...selectWelcome, '--expect-plan', digest],
+        0,
+        privateText: 'Private welcome',
+      );
+      expect(applied['status'], 'created');
+      expect(applied['dry_run'], isFalse);
+      expect(applied['plan_sha256'], digest);
+      final bytes = output.readAsBytesSync();
+      expect(preview['candidate_sha256'], sha256.convert(bytes).toString());
+      expect(applied['candidate_sha256'], preview['candidate_sha256']);
+      expect(jsonDecode(utf8.decode(bytes)), {
+        'welcome': 'Private welcome {name}',
+        '@welcome': {
+          'placeholders': {
+            'name': {'type': 'String'},
+          },
+        },
+      });
+      final after = snapshot();
+      final transactionId = applied['transaction_id'] as String;
+      final transactionDirectory = '.devkit/transactions/$transactionId/';
+      expect(
+        Map.of(after)
+          ..removeWhere((path, _) => path.startsWith(transactionDirectory)),
+        {...before, draft: base64Encode(bytes)},
+      );
+      final transaction = await runCli(
+        ['transaction', 'inspect', transactionId],
+        0,
+        privateText: 'Private welcome',
+      );
+      expect(transaction['status'], 'complete');
+      expect(
+        (transaction['paths'] as List).single,
+        allOf(
+          containsPair('path', draft),
+          containsPair('recorded_created', true),
+          containsPair('expected_sha256', preview['candidate_sha256']),
+          containsPair('status', 'matches'),
+        ),
+      );
+
+      final add = await runCli(
+        ['l10n', 'add', 'welcome', draft, '--dry-run'],
+        0,
+        privateText: 'Private welcome',
+      );
+      expect(add['status'], 'proposed');
+      expect(add['path'], catalog);
+      expect(add['candidate_sha256'], preview['candidate_sha256']);
+      expect(snapshot(), after);
+    });
+
+    test('includes required ARB attributes for a plain literal', () async {
+      await runCli(['init'], 0);
+      File(p.join(root.path, 'l10n.yaml')).writeAsStringSync(
+        'required-resource-attributes: true\n',
+        mode: FileMode.append,
+      );
+      write(catalog, '{"heading":"Existing title","@heading":{}}\n');
+      write(invocation, '''
+import 'package:flutter/material.dart';
+const label = Text('Private plain label');
+''');
+      final arguments = [...selectWelcome]..last = '20';
+      final preview = await runCli(
+        [...arguments, '--dry-run'],
+        0,
+        privateText: 'Private plain label',
+      );
+      expect(preview['placeholders'], isEmpty);
+      await runCli(
+        [...arguments, '--expect-plan', preview['plan_sha256'] as String],
+        0,
+        privateText: 'Private plain label',
+      );
+      final result = jsonDecode(
+        File(p.join(root.path, 'drafts', 'welcome.json')).readAsStringSync(),
+      ) as Map;
+      expect(result, containsPair('welcome', 'Private plain label'));
+      expect(result, containsPair('@welcome', isA<Map>()));
+    });
+
+    test(
+      'refuses a stale extraction and protected or occupied drafts',
+      () async {
+        await runCli(['init'], 0);
+        const code = r'''
+import 'package:flutter/material.dart';
+Text build(String name) => Text('Private welcome $name');
+''';
+        final source = write(invocation, code);
+        final preview = await runCli(
+          [...selectWelcome, '--dry-run'],
+          0,
+          privateText: 'Private welcome',
+        );
+        final apply = [
+          ...selectWelcome,
+          '--expect-plan',
+          preview['plan_sha256'] as String,
+        ];
+        source.writeAsStringSync('$code\n');
+        final stale = snapshot();
+        await runCli(apply, 2, privateText: 'Private welcome');
+        expect(snapshot(), stale);
+
+        source.writeAsStringSync(code);
+        final config = File(p.join(root.path, 'devkit.yaml'));
+        final originalConfig = config.readAsStringSync();
+        config.writeAsStringSync(
+          originalConfig.replaceFirst(
+            'protected_paths: []',
+            'protected_paths: [drafts]',
+          ),
+        );
+        final protected = snapshot();
+        await runCli(
+          apply,
+          2,
+          privateText: 'Private welcome',
+          messageContains: 'protected path',
+        );
+        expect(snapshot(), protected);
+
+        config.writeAsStringSync(originalConfig);
+        write(draft, '{"existing":"Keep this draft"}\n');
+        final occupied = snapshot();
+        await runCli(
+          apply,
+          2,
+          privateText: 'Private welcome',
+          messageContains: 'already exists',
+        );
+        expect(snapshot(), occupied);
+      },
+    );
+
+    test('refuses extraction from dynamic or computed placeholders', () async {
+      await runCli(['init'], 0);
+      const candidates = [
+        (2, 34, r"Text build(dynamic name) => Text('Private welcome $name');"),
+        (
+          2,
+          33,
+          r"Text build(String name) => Text('Private welcome ${name.trim()}');",
+        ),
+      ];
+      for (final (line, column, source) in candidates) {
+        write(invocation, "import 'package:flutter/material.dart';\n$source\n");
+        final before = snapshot();
+        await runCli(
+          [
+            'l10n',
+            'extract',
+            'welcome',
+            draft,
+            '--path',
+            invocation,
+            '--line',
+            '$line',
+            '--column',
+            '$column',
+            '--dry-run',
+          ],
+          2,
+          privateText: 'Private welcome',
+        );
+        expect(snapshot(), before);
+      }
     });
   });
 }
