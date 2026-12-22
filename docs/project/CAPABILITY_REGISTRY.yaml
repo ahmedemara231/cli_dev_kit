@@ -2550,7 +2550,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Exercise extracted String placeholders through reviewed source addition and an untranslated target draft without AI.
+  next_action: Verify T-006r through the compiled offline CLI and generated widget tests before closing the translation fallback.
 - id: C23
   name: AI Agent Integration
   specification_refs:

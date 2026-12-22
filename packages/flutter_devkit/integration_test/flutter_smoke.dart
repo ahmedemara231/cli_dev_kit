@@ -451,18 +451,78 @@ Future<void> _verifyLocalization(
   }
 
   await devkit(['init']);
+  // Resolve the real Flutter widget before selecting a message for extraction.
+  // Pub may also generate initial accessors in this disposable fixture. Keep
+  // them outside the project so first publication still starts on empty paths.
+  const expectedOutputs = {
+    'lib/strings/app_localizations.dart',
+    'lib/strings/app_localizations_ar.dart',
+    'lib/strings/app_localizations_en.dart',
+  };
+  await _run(flutter, ['pub', 'get'], project);
+  for (final path in expectedOutputs) {
+    final initial = File(p.join(project.path, path));
+    if (initial.existsSync()) {
+      initial.renameSync(p.join(project.parent.path, p.basename(path)));
+    }
+  }
+  verifyCatalogBytes();
+  const reviewSource = 'lib/review_title.dart';
+  final title = File(p.join(project.path, reviewSource))
+    ..writeAsStringSync(r'''
+import 'package:flutter/widgets.dart';
+Text reviewTitle(String name) => Text('Review for $name');
+''');
+  final titleHash = _fileHash(title);
+  final beforeSelection = _projectFileHashes(project);
+  final audit = jsonDecode(
+    await devkit([
+      'l10n',
+      'hardcoded',
+      '--path',
+      reviewSource,
+    ], expectedExit: 4),
+  ) as Map;
+  final auditData = audit['data'] as Map;
+  final selection = (auditData['candidates'] as List).single as Map;
+  if ((auditData['gaps'] as List).isNotEmpty ||
+      selection['widget'] != 'Text' ||
+      selection['argument'] != 'data' ||
+      selection['path'] != reviewSource ||
+      jsonEncode(audit).contains('Review for')) {
+    throw StateError('Expected a redacted, resolved Flutter interpolation.');
+  }
   const candidatePath = 'new_message.json';
-  final candidate = File(p.join(project.path, candidatePath))
-    ..writeAsStringSync(
-      jsonEncode({
-        'reviewSummary': 'Review for {name}',
-        '@reviewSummary': {
-          'placeholders': {
-            'name': {'type': 'String'},
-          },
-        },
-      }),
-    );
+  final select = [
+    'l10n',
+    'extract',
+    'reviewSummary',
+    candidatePath,
+    '--path',
+    reviewSource,
+    '--line',
+    '${selection['line']}',
+    '--column',
+    '${selection['column']}',
+  ];
+  final proposed =
+      (jsonDecode(await devkit([...select, '--dry-run'])) as Map)['data']
+          as Map;
+  _verifyFileHashes(project, beforeSelection);
+  if (proposed['source_sha256'] != titleHash ||
+      (proposed['placeholders'] as List).single != 'name' ||
+      jsonEncode(proposed).contains('Review for')) {
+    throw StateError('Extraction lost the resolved String argument.');
+  }
+  await devkit([...select, '--expect-plan', proposed['plan_sha256'] as String]);
+  final candidate = File(p.join(project.path, candidatePath));
+  final extracted = jsonDecode(candidate.readAsStringSync()) as Map;
+  if (_fileHash(candidate) != proposed['candidate_sha256'] ||
+      extracted['reviewSummary'] != 'Review for {name}' ||
+      _fileHash(title) != titleHash) {
+    throw StateError('Extracted candidate differs from the reviewed literal.');
+  }
+  verifyCatalogBytes();
   final candidateHash = _fileHash(candidate);
   final templateFile = File(p.join(project.path, template));
   const add = ['l10n', 'add', 'reviewSummary', candidatePath];
@@ -551,11 +611,6 @@ Future<void> _verifyLocalization(
   if (sdkRoot is! String || !p.isAbsolute(sdkRoot)) {
     throw StateError('Flutter version output omitted its installed SDK root.');
   }
-  const expectedOutputs = {
-    'lib/strings/app_localizations.dart',
-    'lib/strings/app_localizations_ar.dart',
-    'lib/strings/app_localizations_en.dart',
-  };
   final beforeGeneration = _projectFileHashes(project);
   final previewResult = jsonDecode(
     await devkit(['l10n', 'generate', '--preview', '--flutter-sdk', sdkRoot]),
@@ -620,7 +675,6 @@ Future<void> _verifyLocalization(
   _verifyFileHashes(project, protectedInputs);
   devkitConfig.writeAsStringSync(originalConfig);
 
-  await _run(flutter, ['pub', 'get'], project);
   await _run(flutter, ['gen-l10n'], project);
   void verifyOutputHashes() {
     for (final entry in outputFiles.entries) {
@@ -857,6 +911,19 @@ Widget scopedCopy(AppLocalizations strings) => Column(
   verifyCatalogBytes();
   await _run(flutter, ['analyze', '--no-pub'], project);
   await _run(flutter, ['test', '--no-pub', '--reporter', 'expanded'], project);
+  verifyCatalogBytes();
+  if (_fileHash(title) != titleHash ||
+      _fileHash(slotsFile) != slotsPlan['candidate_sha256']) {
+    throw StateError('The selected Dart source or untranslated draft changed.');
+  }
+  final unresolved =
+      jsonDecode(await devkit(['l10n', 'missing'], expectedExit: 3)) as Map;
+  final unresolvedTarget =
+      (((unresolved['data'] as Map)['targets'] as List).single as Map);
+  if (unresolvedTarget['path'] != translation ||
+      (unresolvedTarget['missing_keys'] as List).single != 'reviewSummary') {
+    throw StateError('Runtime fallback must leave translation work open.');
+  }
   verifyCatalogBytes();
   verifyOutputHashes();
 }
