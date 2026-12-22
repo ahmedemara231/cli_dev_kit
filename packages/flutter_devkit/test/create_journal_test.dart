@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter_devkit/src/changes.dart';
 import 'package:flutter_devkit/src/create_journal.dart';
 import 'package:flutter_devkit/src/project.dart';
 import 'package:path/path.dart' as p;
@@ -132,6 +133,46 @@ void main() {
     expect(recovery['review_candidates'], 1);
     expect(recovery['ownership_confirmation_required'], isTrue);
     expect(File(location('lib/written')).readAsStringSync(), content);
+  });
+
+  test('preserves byte creation receipts when publication stops before the entrypoint', () {
+    const entrypoint = 'lib/strings/app_localizations.dart';
+    const arabic = 'lib/strings/app_localizations_ar.dart';
+    const english = 'lib/strings/app_localizations_en.dart';
+    const sources = {
+      entrypoint: 'entry point',
+      arabic: 'Arabic localization',
+      english: 'English localization',
+    };
+    final operation = journal.begin(
+      sources.map((path, text) => MapEntry(path, _sha(text))),
+    );
+    expect(
+      () => CreateFiles(project).applyBytes(
+        sources.map((path, text) => MapEntry(path, utf8.encode(text))),
+        publishLast: entrypoint,
+        onCreated: (path) {
+          operation.markCreated(path);
+          throw FileSystemException('Fixture stopped after its first receipt.');
+        },
+      ),
+      throwsA(
+        isA<WriteFailure>().having((error) => error.created, 'created paths', [
+          arabic,
+        ]),
+      ),
+    );
+    final reopened = CreateJournal(project);
+    final report = reopened.inspect(operation.id);
+    expect(report['status'], 'incomplete');
+    expect(report['recorded_paths'], 1);
+    expect(File(location(arabic)).readAsStringSync(), sources[arabic]);
+    expect(File(location(english)).existsSync(), isFalse);
+    expect(File(location(entrypoint)).existsSync(), isFalse);
+    final recovery = reopened.planRecovery(operation.id);
+    expect(recovery['review_candidates'], 1);
+    expect(recovery['ownership_confirmation_required'], isTrue);
+    expect(File(location(arabic)).readAsStringSync(), sources[arabic]);
   });
 
   test('preserves protected, changed and competing recovery evidence', () {

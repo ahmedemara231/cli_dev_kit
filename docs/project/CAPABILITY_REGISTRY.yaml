@@ -2461,6 +2461,12 @@ capabilities:
       complete catalog snapshot in an isolated project. Report input, tool and staged output
       fingerprints, reject unsupported file-producing options, and preserve production files.
     specification_section: 39
+    status: verified
+  - id: C22.14
+    requirement: Publish reviewed Flutter localization to create-only project destinations with matched
+      SDK, catalog and output digests, current path protections, verified output and a recoverable
+      creation receipt. Refuse stale approvals and occupied and protected destinations.
+    specification_section: 39
     status: implemented_unverified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
@@ -2471,6 +2477,7 @@ capabilities:
   - packages/flutter_devkit/lib/src/localization_usage.dart
   commands:
   - l10n generate --preview --flutter-sdk DIR
+  - l10n generate --expect-plan SHA --flutter-sdk DIR
   - l10n add KEY FILE --dry-run
   - l10n add KEY FILE --expect-configuration SHA --expect-baseline SHA --expect-candidate SHA
   - l10n audit
@@ -2495,7 +2502,8 @@ capabilities:
     - T-006k/Reviewed ARB addition Linux gate
     - T-006k/Real generated localization accessor
     - T-006l/Isolated generation preview
-    source_revision: T-006l
+    - T-006m/Reviewed create-only publication and receipt
+    source_revision: T-006m
   limitations:
   - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
     Runtime evidence covers the synthetic English and Arabic fixture on Linux.
@@ -2504,7 +2512,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Verify exact-head native addition CI and the integrated staged generation preview. T-006m is the separate create-only publication gate.
+  next_action: Verify corrected native addition CI and T-006m publication. Continue with T-006n scoped hardcoded Flutter string candidates.
 - id: C23
   name: AI Agent Integration
   specification_refs:

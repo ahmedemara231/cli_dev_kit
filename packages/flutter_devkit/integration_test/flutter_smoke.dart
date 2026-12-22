@@ -545,6 +545,7 @@ Future<void> _verifyLocalization(
       previewData['output_directory'] != 'lib/strings' ||
       previewData['configuration_sha256'] != beforeGeneration['l10n.yaml'] ||
       previewData['pubspec_sha256'] != beforeGeneration['pubspec.yaml'] ||
+      !sha256Pattern.hasMatch(previewData['dart_sha256'] as String? ?? '') ||
       captured.length != catalogs.length ||
       catalogs.keys.any(
         (path) => catalogHashes[path] != beforeGeneration[path],
@@ -615,6 +616,7 @@ Future<void> _verifyLocalization(
   _verifyFileHashes(project, occupied);
   initialOutputs.first.deleteSync();
 
+  final beforePublication = _projectFileHashes(project);
   final response = jsonDecode(await devkit(publish)) as Map;
   final published = response['data'] as Map;
   final transactionId = published['transaction_id'];
@@ -632,6 +634,17 @@ Future<void> _verifyLocalization(
     );
   }
   verifyOutputHashes();
+  final actualPublication = _projectFileHashes(project)
+    ..removeWhere(
+      (path, _) => path.startsWith('.devkit/transactions/$transactionId/'),
+    );
+  final expectedPublication = {...beforePublication, ...outputFiles};
+  if (actualPublication.length != expectedPublication.length ||
+      expectedPublication.entries.any(
+        (entry) => actualPublication[entry.key] != entry.value,
+      )) {
+    throw StateError('Localization publication changed an unplanned file.');
+  }
   final transaction =
       (jsonDecode(await devkit(['transaction', 'inspect', transactionId]))
               as Map)['data']

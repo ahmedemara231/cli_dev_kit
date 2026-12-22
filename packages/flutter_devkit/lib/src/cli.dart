@@ -2627,6 +2627,7 @@ final class DevKitCli {
       final plan = {
         ...capture.evidence,
         'scope': 'isolated_flutter_generation',
+        'dart_sha256': staged.dartDigest,
         'tool_sha256': staged.toolDigest,
         'output_directory': output,
         'files': digests,
@@ -2650,7 +2651,8 @@ final class DevKitCli {
         );
       }
       final changes = approvedDestinations();
-      final transaction = CreateJournal(project).begin(digests);
+      final journal = CreateJournal(project);
+      final transaction = journal.begin(digests);
       try {
         changes.applyBytes(
           files,
@@ -2670,6 +2672,20 @@ final class DevKitCli {
         });
       }
       try {
+        final paths = journal.inspect(transaction.id)['paths'] as List;
+        if (paths.length != digests.length ||
+            paths.cast<Map>().any(
+              (path) =>
+                  path['recorded_created'] != true ||
+                  path['status'] != 'matches',
+            )) {
+          return _Result.error(
+            4,
+            'journal_incomplete',
+            'Published localization files did not match the reviewed output.',
+            {'transaction_id': transaction.id},
+          );
+        }
         transaction.complete();
       } on Exception catch (error) {
         if (error is! FileSystemException && error is! FormatException) rethrow;

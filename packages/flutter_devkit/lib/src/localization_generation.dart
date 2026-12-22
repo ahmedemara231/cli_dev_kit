@@ -18,7 +18,7 @@ final class LocalizationGenerationFailure implements Exception {
 }
 
 /// Runs a prepared Flutter tool against a disposable copy of the ARB inputs.
-Future<({String toolDigest, Map<String, List<int>> files})>
+Future<({String dartDigest, String toolDigest, Map<String, List<int>> files})>
 stageFlutterLocalization({
   required String sdkRoot,
   required Map<String, Object?> options,
@@ -47,8 +47,10 @@ stageFlutterLocalization({
 
   final stage = Directory.systemTemp.createTempSync('devkit-l10n-preview-');
   try {
-    final toolDigest = (await sha256.bind(File(snapshot).openRead()).first)
-        .toString();
+    final [dartDigest, toolDigest] = await Future.wait([
+      sha256.bind(File(dart).openRead()).first,
+      sha256.bind(File(snapshot).openRead()).first,
+    ]);
     final outputPath = 'output/$outputBasename';
     final input = Directory(p.join(stage.path, 'lib', 'input'))
       ..createSync(recursive: true);
@@ -143,7 +145,11 @@ stageFlutterLocalization({
         bytes.closeSync();
       }
     }
-    return (toolDigest: toolDigest, files: outputFiles);
+    return (
+      dartDigest: dartDigest.toString(),
+      toolDigest: toolDigest.toString(),
+      files: outputFiles,
+    );
   } finally {
     stage.deleteSync(recursive: true);
   }
