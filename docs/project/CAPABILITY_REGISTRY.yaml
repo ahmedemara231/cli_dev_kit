@@ -2486,6 +2486,11 @@ capabilities:
       Preserve source and target bytes and reject stale plans.
     specification_section: 49
     status: verified
+  - id: C22.18
+    requirement: Compare an exact completed localization publication with current bytes and isolated
+      Flutter output. Bind changed paths to the prior receipt, reject drift and preserve the project.
+    specification_section: 39
+    status: verified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
   implementation_paths:
@@ -2495,6 +2500,7 @@ capabilities:
   - packages/flutter_devkit/lib/src/localization_usage.dart
   commands:
   - l10n generate --preview --flutter-sdk DIR
+  - l10n generate --preview --from-transaction ID --flutter-sdk DIR
   - l10n generate --expect-plan SHA --flutter-sdk DIR
   - l10n add KEY FILE --dry-run
   - l10n add KEY FILE --expect-configuration SHA --expect-baseline SHA --expect-candidate SHA
@@ -2513,6 +2519,7 @@ capabilities:
   tests:
   - packages/flutter_devkit/test/localization_test.dart
   - packages/flutter_devkit/test/localization_usage_test.dart
+  - packages/flutter_devkit/test/localization_publication_test.dart
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
@@ -2533,7 +2540,8 @@ capabilities:
     - T-006o/Reviewed no-AI literal extraction
     - T-006o/Extraction matrix
     - T-006p/Untranslated target draft
-    source_revision: T-006p
+    - T-006q/Publication comparison
+    source_revision: T-006q
   limitations:
   - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
     Runtime evidence covers the synthetic English and Arabic fixture on Linux.
@@ -2542,7 +2550,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Review existing generated output against its prior publication and current Flutter generation.
+  next_action: Exercise extracted String placeholders through reviewed source addition and an untranslated target draft without AI.
 - id: C23
   name: AI Agent Integration
   specification_refs:

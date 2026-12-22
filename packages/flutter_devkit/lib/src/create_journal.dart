@@ -55,6 +55,15 @@ final class CreateJournal {
     return _entries(location);
   }
 
+  /// Validates a complete receipt without opening its untrusted output paths.
+  Map<String, String> completedHashes(String id) {
+    final operation = _readOperation(id);
+    if (!operation.complete) {
+      throw const FormatException('Expected a completed create transaction.');
+    }
+    return Map.unmodifiable(operation.hashes);
+  }
+
   /// Reports persisted receipts and current file evidence without changing files.
   Map<String, Object?> inspect(String id) {
     final operation = _readOperation(id);

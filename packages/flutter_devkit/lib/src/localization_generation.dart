@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
+import 'config_edit_writer.dart';
+import 'create_journal.dart';
 import 'project.dart';
 
 final class LocalizationGeneratorUnavailable implements Exception {
@@ -15,6 +17,62 @@ final class LocalizationGenerationFailure implements Exception {
   const LocalizationGenerationFailure(this.reason);
 
   final String reason;
+}
+
+/// Reads only an exact, previously recorded output set. A local receipt is
+/// evidence of the baseline, never independent authorization to replace it.
+Map<String, List<int>> captureLocalizationPublication(
+  Project project,
+  String transactionId,
+  Iterable<String> destinations,
+  List<String> protectedPaths,
+) {
+  final hashes = CreateJournal(project).completedHashes(transactionId);
+  final paths = destinations.toList()..sort();
+  if (hashes.length != paths.length ||
+      paths.toSet().length != paths.length ||
+      !paths.every(hashes.containsKey)) {
+    throw const FormatException(
+      'The publication receipt does not match the configured output set.',
+    );
+  }
+  final files = <String, List<int>>{};
+  var remaining = maxProjectDocumentBytes;
+  for (final path in paths) {
+    final writer = ConfigEditWriter.forLocalization(project, path);
+    if (writer.protectsReplacement(protectedPaths)) {
+      throw const FormatException(
+        'The output or its recovery storage overlaps a protected path.',
+      );
+    }
+    final location = project.resolve(path);
+    if (FileSystemEntity.typeSync(location, followLinks: false) !=
+        FileSystemEntityType.file) {
+      throw FormatException(
+        'Expected a regular published localization file at $path.',
+      );
+    }
+    final input = File(location).openSync();
+    try {
+      final length = input.lengthSync();
+      if (length <= 0 || length > remaining) {
+        throw const FormatException(
+          'Published localization output is empty or exceeds the read limit.',
+        );
+      }
+      final bytes = input.readSync(length);
+      if (bytes.length != length ||
+          input.lengthSync() != length ||
+          sha256.convert(bytes).toString() != hashes[path]) {
+        throw FormatException('Published localization file changed at $path.');
+      }
+      files[path] = bytes;
+      remaining -= length;
+    } finally {
+      input.closeSync();
+    }
+  }
+  return files;
 }
 
 /// Runs a prepared Flutter tool against a disposable copy of the ARB inputs.

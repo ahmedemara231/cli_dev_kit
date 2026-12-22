@@ -214,6 +214,8 @@ Commands
   l10n audit SOURCE TARGET [TARGET...]      Check Flutter ARB catalog coverage
   l10n add KEY FILE --dry-run                Review a new source ARB message
   l10n generate --preview --flutter-sdk DIR Preview configured Flutter localization output
+  l10n generate --preview --from-transaction ID --flutter-sdk DIR
+                                            Compare prior publication with staged output
   l10n generate --expect-plan SHA --flutter-sdk DIR
                                             Publish reviewed localization output to new files
   l10n scaffold TARGET OUTPUT --dry-run      Review missing and blank ARB translation slots
@@ -2674,16 +2676,21 @@ final class DevKitCli {
     Iterable<String> arguments,
   ) async {
     const usage =
-        'l10n generate --flutter-sdk DIR [--preview | --expect-plan SHA]';
+        'l10n generate --flutter-sdk DIR [--preview [--from-transaction ID] | --expect-plan SHA]';
     final local =
         (ArgParser()
               ..addFlag('preview', negatable: false)
               ..addOption('expect-plan')
+              ..addOption('from-transaction')
               ..addOption('flutter-sdk'))
             .parse(arguments);
     _requireCount(local.rest, 0, usage);
     final sdk = local.option('flutter-sdk');
     final preview = local.flag('preview');
+    final prior = local.option('from-transaction');
+    if (prior != null && !preview) {
+      throw const FormatException('Publication comparison requires --preview.');
+    }
     final expected = local.option('expect-plan');
     if (sdk == null ||
         !p.isAbsolute(sdk) ||
@@ -2715,6 +2722,20 @@ final class DevKitCli {
         return changes;
       }
 
+      Map<String, String> publicationHashes(String id) {
+        final baseline = captureLocalizationPublication(
+          project,
+          id,
+          destinations,
+          _protectedPaths(_effectiveConfig(project)),
+        );
+        return {
+          for (final entry in baseline.entries)
+            entry.key: sha256.convert(entry.value).toString(),
+        };
+      }
+
+      final baseline = prior == null ? null : publicationHashes(prior);
       if (!preview) approvedDestinations();
       final staged = await stageFlutterLocalization(
         sdkRoot: sdk,
@@ -2736,7 +2757,17 @@ final class DevKitCli {
       };
       final plan = {
         ...capture.evidence,
-        'scope': 'isolated_flutter_generation',
+        'scope': prior == null
+            ? 'isolated_flutter_generation'
+            : 'reviewed_flutter_regeneration',
+        if (baseline != null) ...{
+          'from_transaction': prior,
+          'baseline_files': baseline,
+          'changed_files': [
+            for (final path in baseline.keys)
+              if (baseline[path] != digests[path]) path,
+          ],
+        },
         'dart_sha256': staged.dartDigest,
         'tool_sha256': staged.toolDigest,
         'output_directory': output,
@@ -2746,8 +2777,10 @@ final class DevKitCli {
           .convert(utf8.encode(jsonEncode(plan)))
           .toString();
       final evidence = {...plan, 'plan_sha256': planDigest};
-      if (preview) return _Result.ok({...evidence, 'status': 'previewed'});
-      if (expected != planDigest) {
+      if (preview && prior == null) {
+        return _Result.ok({...evidence, 'status': 'previewed'});
+      }
+      if (!preview && expected != planDigest) {
         throw const FormatException(
           'Localization output no longer matches the reviewed plan digest.',
         );
@@ -2759,6 +2792,14 @@ final class DevKitCli {
         throw const FormatException(
           'Localization inputs changed during generation.',
         );
+      }
+      if (prior != null) {
+        if (jsonEncode(publicationHashes(prior)) != jsonEncode(baseline)) {
+          throw const FormatException(
+            'The publication changed during generation.',
+          );
+        }
+        return _Result.ok({...evidence, 'status': 'previewed'});
       }
       final changes = approvedDestinations();
       final journal = CreateJournal(project);

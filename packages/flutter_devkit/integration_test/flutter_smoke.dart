@@ -691,6 +691,60 @@ Future<void> _verifyLocalization(
       'Localization publication journal omitted completed files.',
     );
   }
+  final compare = [
+    'l10n',
+    'generate',
+    '--flutter-sdk',
+    sdkRoot,
+    '--from-transaction',
+    transactionId,
+    '--preview',
+  ];
+  Future<Map> comparePublication() async {
+    final before = _projectFileHashes(project);
+    final data = (jsonDecode(await devkit(compare)) as Map)['data'] as Map;
+    _verifyFileHashes(project, before);
+    if (data['status'] != 'previewed' ||
+        data['scope'] != 'reviewed_flutter_regeneration' ||
+        data['from_transaction'] != transactionId ||
+        data['plan_sha256'] == plan ||
+        outputFiles.entries.any(
+          (entry) => (data['baseline_files'] as Map)[entry.key] != entry.value,
+        )) {
+      throw StateError('Publication comparison lost its baseline.');
+    }
+    return data;
+  }
+
+  final current = await comparePublication();
+  if ((current['changed_files'] as List).isNotEmpty) {
+    throw StateError('A fresh receipt should match identical generation.');
+  }
+  const localePath = 'lib/strings/app_localizations_ar.dart';
+  final localeFile = File(p.join(project.path, localePath));
+  final originalLocale = localeFile.readAsBytesSync();
+  localeFile.writeAsStringSync('// local edit', mode: FileMode.append);
+  final drift = _projectFileHashes(project);
+  await devkit(compare, expectedExit: 2);
+  _verifyFileHashes(project, drift);
+  localeFile.writeAsBytesSync(originalLocale);
+  final changedTranslation =
+      jsonDecode(utf8.decode(originalTranslation)) as Map;
+  changedTranslation['greeting'] = 'أهلًا، {name}!';
+  targetFile.writeAsStringSync(jsonEncode(changedTranslation));
+  final changed = await comparePublication();
+  if ((changed['changed_files'] as List).single != localePath ||
+      changed['plan_sha256'] == current['plan_sha256'] ||
+      (changed['files'] as Map)[localePath] == outputFiles[localePath] ||
+      (await comparePublication())['plan_sha256'] != changed['plan_sha256']) {
+    throw StateError(
+      'Expected a stable comparison for the changed Arabic output.',
+    );
+  }
+  targetFile.writeAsBytesSync(originalTranslation);
+  verifyCatalogBytes();
+  verifyOutputHashes();
+
   final generated = File(
     p.join(project.path, 'lib/strings/app_localizations.dart'),
   );
