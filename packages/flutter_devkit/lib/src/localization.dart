@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:analyzer/dart/ast/token.dart';
 import 'package:crypto/crypto.dart';
@@ -717,11 +718,14 @@ final class LocalizationService {
 
   /// Reports missing message keys in a configured Flutter ARB project.
   /// Optionally reports likely untranslated values for review.
-  Future<Map<String, Object?>> missing({bool includeUntranslated = false}) =>
-      _inspectConfigured(
-        _ConfiguredCheck.missing,
-        includeUntranslated: includeUntranslated,
-      );
+  Future<Map<String, Object?>> missing({
+    bool includeUntranslated = false,
+    bool includeInherited = false,
+  }) => _inspectConfigured(
+    _ConfiguredCheck.missing,
+    includeUntranslated: includeUntranslated,
+    includeInherited: includeInherited,
+  );
 
   /// Reports repeated decoded JSON keys in configured Flutter ARB catalogs.
   /// Optionally groups keys with exactly equal, nonblank message values.
@@ -810,6 +814,7 @@ final class LocalizationService {
     _ConfiguredCheck check, {
     bool includeValues = false,
     bool includeUntranslated = false,
+    bool includeInherited = false,
   }) async {
     final inventory = await _discover();
     if (inventory == null) {
@@ -822,6 +827,7 @@ final class LocalizationService {
         ],
         if (includeValues) 'duplicate_values': const {'status': 'partial'},
         if (includeUntranslated) 'untranslated': const {'status': 'partial'},
+        if (includeInherited) 'inheritance': const {'status': 'partial'},
       };
     }
 
@@ -854,6 +860,34 @@ final class LocalizationService {
     final sourceArguments = validates && !relaxed && sourceCatalog != null
         ? _validateMessages(sourceCatalog, source.report, useEscaping: escaping)
         : null;
+    final presence = <String, Uint8List>{};
+    final localeByPath = <String, String>{};
+    bool reliable = sourceMessages != null && gaps.isEmpty;
+    void record(_Catalog? catalog) {
+      if (!reliable) return;
+      final locale = catalog == null
+          ? null
+          : _generationLocaleArb
+                .firstMatch(p.posix.basename(catalog.path))
+                ?.group(1);
+      if (catalog == null ||
+          locale == null ||
+          (catalog.locale != null && catalog.locale != locale) ||
+          presence.containsKey(locale) ||
+          (catalog.path == inventory.source && locale.contains('_'))) {
+        reliable = false;
+        return;
+      }
+      final flags = Uint8List(sourceKeys.length);
+      for (var i = 0; i < sourceKeys.length; i++) {
+        final value = catalog.messages[sourceKeys[i]];
+        if (value != null) flags[i] = value.trim().isEmpty ? _blank : _nonblank;
+      }
+      presence[locale] = flags;
+      localeByPath[catalog.path] = locale;
+    }
+
+    if (includeInherited) record(sourceCatalog);
     final targets = <Map<String, Object?>>[];
     for (final path in inventory.targets) {
       final target = _inspectCatalog(
@@ -861,6 +895,7 @@ final class LocalizationService {
         duplicates: duplicates,
         includeValues: includeValues,
       );
+      if (includeInherited) record(target.catalog);
       var untranslatedCount = 0;
       final untranslated = <Map<String, String>>[];
       if (target.catalog case final catalog? when !duplicates) {
@@ -920,6 +955,24 @@ final class LocalizationService {
       targets.add(target.report);
     }
 
+    final inventoryComplete = gaps.isEmpty;
+    if (includeInherited) {
+      reliable =
+          reliable &&
+          presence.keys.every(
+            (locale) => presence.containsKey(locale.split('_').first),
+          );
+      if (!reliable) gaps.add({'kind': 'inheritance_inventory_incomplete'});
+      for (final report in targets) {
+        report['inheritance'] = reliable
+            ? _inheritedKeys(
+                localeByPath[report['path']]!,
+                presence,
+                sourceKeys,
+              )
+            : const {'status': 'partial'};
+      }
+    }
     final reports = [source.report, ...targets];
     return {
       'status': reports.any((row) => row['status'] == 'failed')
@@ -935,6 +988,11 @@ final class LocalizationService {
       'source': source.report,
       'targets': targets,
       'gaps': gaps,
+      if (includeInherited)
+        'inheritance': {
+          'status': reliable ? 'complete' : 'partial',
+          'limitation': 'Catalog presence only. Inheritance neither verifies translation quality nor clears direct key gaps.',
+        },
       if (includeValues)
         'duplicate_values': {
           'status':
@@ -950,7 +1008,7 @@ final class LocalizationService {
       if (includeUntranslated)
         'untranslated': {
           'status':
-              gaps.isEmpty &&
+              inventoryComplete &&
                   targets.every(
                     (row) =>
                         (row['untranslated'] as Map)['status'] == 'complete',
@@ -964,6 +1022,52 @@ final class LocalizationService {
           'status': relaxed ? 'configuration_unsupported' : 'static_subset',
           'use_escaping': escaping,
         },
+    };
+  }
+
+  // Keep compact presence flags, never the full target messages across locales.
+  // A blank value still defines an override and blocks a more distant parent.
+  static const _absent = 0;
+  static const _blank = 1;
+  static const _nonblank = 2;
+
+  static Map<String, Object?> _inheritedKeys(
+    String locale,
+    Map<String, Uint8List> presence,
+    List<String> keys,
+  ) {
+    final parts = locale.split('_');
+    final parents = [
+      if (parts.length == 3) '${parts[0]}_${parts[1]}',
+      if (parts.length > 1) parts.first,
+    ];
+    final own = presence[locale]!;
+    var missing = 0;
+    var inherited = 0;
+    final entries = <Map<String, String>>[];
+    for (var index = 0; index < own.length; index++) {
+      if (own[index] != _absent) continue;
+      missing++;
+      for (final parent in parents) {
+        final flag = presence[parent]?[index] ?? _absent;
+        if (flag == _absent) continue;
+        if (flag == _nonblank) {
+          inherited++;
+          if (entries.length < _maxReportedKeys &&
+              keys[index].length <= _maxReportedKeyLength) {
+            entries.add({'key': keys[index], 'from_locale': parent});
+          }
+        }
+        break;
+      }
+    }
+    return {
+      'status': 'complete',
+      'inherited_count': inherited,
+      'unresolved_count': missing - inherited,
+      'entries': entries,
+      if (entries.length < inherited)
+        'entries_omitted': inherited - entries.length,
     };
   }
 

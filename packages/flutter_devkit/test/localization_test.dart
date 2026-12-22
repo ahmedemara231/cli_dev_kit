@@ -968,6 +968,187 @@ void main() {
     });
   });
 
+  group('l10n missing --include-inherited', () {
+    const inherited = '--include-inherited';
+    const untranslated = '--include-untranslated';
+    const source = 'lib/l10n/app_en.arb';
+
+    setUp(() => write('l10n.yaml', ''));
+
+    Map target(Map data, String locale) => (data['targets'] as List)
+        .cast<Map>()
+        .singleWhere((row) => row['path'] == 'lib/l10n/app_$locale.arb');
+
+    Future<Map> report(List<String> flags, int expected) async {
+      final result = await runL10n(['missing', ...flags], expected);
+      expect(jsonEncode(result), isNot(contains('Private')));
+      return result['data'] as Map;
+    }
+
+    test(
+      'reports script then language inheritance and preserves direct gaps',
+      () async {
+        catalog(source, {
+          'title': 'Private title',
+          'blocked': 'Private blocked',
+          'body': 'Private body',
+          'local': 'Private local',
+        });
+        catalog('lib/l10n/app_zh.arb', {
+          'title': 'Private generic title',
+          'body': 'Private generic body',
+          'blocked': 'Private generic blocked',
+          'local': 'Private generic local',
+        });
+        catalog('lib/l10n/app_zh_Hant.arb', {
+          '@@locale': 'zh_Hant',
+          'title': 'Private script title',
+          'blocked': ' \t\n',
+          'local': 'Private script local',
+        });
+        catalog('lib/l10n/app_zh_Hant_TW.arb', {
+          '@@locale': 'zh_Hant_TW',
+          'local': 'Private regional local',
+        });
+        Map<String, String> snapshot() => {
+          for (final file in root.listSync(recursive: true).whereType<File>())
+            file.path: digest(file),
+        };
+        final before = snapshot();
+        final legacy = await report([], 3);
+        expect(legacy, isNot(contains('inheritance')));
+        final raw = target(legacy, 'zh_Hant_TW');
+        expect(raw, isNot(contains('inheritance')));
+        expect(raw['missing_count'], 3);
+        expect(raw['missing_keys'], ['blocked', 'body', 'title']);
+
+        final data = await report([inherited], 3);
+        expect(data['inheritance'], containsPair('status', 'complete'));
+        expect(data, isNot(contains('untranslated')));
+        final regional = target(data, 'zh_Hant_TW');
+        expect(Map.of(regional)..remove('inheritance'), raw);
+        expect(regional['inheritance'], {
+          'status': 'complete',
+          'inherited_count': 2,
+          'unresolved_count': 1,
+          'entries': [
+            {'key': 'body', 'from_locale': 'zh'},
+            {'key': 'title', 'from_locale': 'zh_Hant'},
+          ],
+        });
+        final combined = await report([inherited, untranslated], 3);
+        expect(await report([untranslated, inherited], 3), combined);
+        expect(
+          target(combined, 'zh_Hant_TW')['inheritance'],
+          regional['inheritance'],
+        );
+        expect(
+          (target(combined, 'zh_Hant')['untranslated'] as Map)['candidates'],
+          [
+            {'key': 'blocked', 'reason': 'blank'},
+          ],
+        );
+        expect(snapshot(), before);
+      },
+    );
+
+    test('keeps direct regional overrides separate from inheritance', () async {
+      catalog(source, {'title': 'Private source'});
+      const path = 'lib/l10n/app_en_GB.arb';
+      catalog(path, {'title': 'Private regional title'});
+      final complete = await report([inherited, untranslated], 0);
+      expect(complete['status'], 'passed');
+      final direct = target(complete, 'en_GB');
+      expect(direct['inheritance'], {
+        'status': 'complete',
+        'inherited_count': 0,
+        'unresolved_count': 0,
+        'entries': [],
+      });
+      catalog(path, {'title': '  '});
+      final blank = await report([inherited, untranslated], 4);
+      expect(blank['status'], 'review_required');
+      expect(target(blank, 'en_GB')['inheritance'], direct['inheritance']);
+      await runL10n(['missing', inherited, inherited], 2);
+    });
+
+    test('bounds inherited entries without reducing missing counts', () async {
+      final keys = [
+        for (var index = 0; index < 130; index++)
+          'key${index.toString().padLeft(3, '0')}',
+      ];
+      catalog(source, {
+        'a' * 257: 'Private long key',
+        for (final key in keys.reversed) key: 'Private phrase',
+      });
+      catalog('lib/l10n/app_en_GB.arb', {'@@locale': 'en_GB'});
+      final data = await report([inherited], 3);
+      expect(data['status'], 'failed');
+      expect(data['inheritance'], containsPair('status', 'complete'));
+      final regional = target(data, 'en_GB');
+      expect(regional['missing_count'], 131);
+      expect(regional['inheritance'], {
+        'status': 'complete',
+        'inherited_count': 131,
+        'unresolved_count': 0,
+        'entries': [
+          for (final key in keys.take(128)) {'key': key, 'from_locale': 'en'},
+        ],
+        'entries_omitted': 3,
+      });
+      expect(jsonEncode(data), isNot(contains('a' * 257)));
+    });
+
+    test(
+      'keeps uncertain locale relationships partial without inferring entries',
+      () async {
+        catalog(source, {'title': 'Private title'});
+        for (final (locale, metadata, extra) in [
+          ('fr_CA', 'fr_CA', null),
+          ('en_GB', 'en_US', null),
+          ('en_GB', 'en_GB', 'lib/l10n/other_en_GB.arb'),
+        ]) {
+          final path = 'lib/l10n/app_$locale.arb';
+          final duplicate = extra == null
+              ? null
+              : write(extra, '{"title":"Private extra"}');
+          for (final missing in [false, true]) {
+            catalog(path, {
+              '@@locale': metadata,
+              if (!missing) 'title': 'Private translation',
+            });
+            final legacy = await report([], missing ? 3 : 0);
+            expect(legacy, isNot(contains('inheritance')));
+            final data = await report([inherited], missing ? 3 : 4);
+            expect(data['inheritance'], containsPair('status', 'partial'));
+            final regional = target(data, locale);
+            expect(regional['missing_count'], missing ? 1 : 0);
+            final evidence = regional['inheritance'] as Map;
+            expect(evidence['status'], 'partial');
+            expect(evidence['entries'] ?? [], isEmpty);
+            final combined = await report([
+              inherited,
+              untranslated,
+            ], missing ? 3 : 4);
+            expect(combined['inheritance'], data['inheritance']);
+            expect(
+              combined['untranslated'],
+              containsPair('status', 'complete'),
+            );
+            expect(target(combined, locale)['untranslated'], {
+              'status': 'complete',
+              'candidate_count': 0,
+              'candidates': [],
+            });
+          }
+          duplicate?.deleteSync();
+          File(p.join(root.path, 'lib', 'l10n', 'app_$locale.arb'))
+              .deleteSync();
+        }
+      },
+    );
+  });
+
   test('reports configured untranslated candidates only when requested', () async {
     final configuration = write(
       'l10n.yaml',

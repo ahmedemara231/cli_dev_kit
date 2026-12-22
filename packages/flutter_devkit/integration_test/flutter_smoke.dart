@@ -1014,6 +1014,33 @@ Widget scopedCopy(AppLocalizations strings) => Column(
       ('lib/strings/messages_$locale.arb', 'lib/strings/messages_$locale.arb'),
   ]);
   final beforeRegional = _projectFileHashes(project);
+  final missingWithParents =
+      (jsonDecode(
+            await devkit([
+              'l10n',
+              'missing',
+              '--include-inherited',
+            ], expectedExit: 3),
+          ) as Map)['data']
+          as Map;
+  final details = (missingWithParents['targets'] as List).cast<Map>();
+  for (final (locale, key, parent) in [
+    ('en_GB', 'issuedOn', 'en'),
+    ('ar_EG', 'issuedOn', 'ar'),
+    ('zh_Hant', 'issuedOn', 'zh'),
+    ('zh_Hant_TW', 'greeting', 'zh_Hant'),
+  ]) {
+    final item = details.singleWhere((row) => row['locale'] == locale);
+    final evidence = item['inheritance'] as Map;
+    if (evidence['status'] != 'complete' ||
+        !(item['missing_keys'] as List).contains(key) ||
+        !(evidence['entries'] as List).cast<Map>().any(
+          (row) => row['key'] == key && row['from_locale'] == parent,
+        )) {
+      throw StateError('Expected the direct gap in $locale to name $parent.');
+    }
+  }
+  _verifyFileHashes(project, beforeRegional);
   final regional =
       (jsonDecode(
             await devkit([

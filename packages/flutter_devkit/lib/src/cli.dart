@@ -223,6 +223,7 @@ Commands
   l10n inspect-refresh ID                   Inspect a locale refresh and its backup
   l10n scaffold TARGET OUTPUT --dry-run      Review missing and blank ARB translation slots
   l10n missing | duplicates | validate      Check configured Flutter ARB catalogs
+  l10n missing --include-inherited           Trace regional keys to script and language catalogs
   l10n missing --include-untranslated        Report likely untranslated messages by key
   l10n duplicates --include-values           Report identical ARB values by key
   l10n unused --path FILE [--path FILE ...]  Find unused candidates in selected Dart files
@@ -2571,6 +2572,18 @@ final class DevKitCli {
       ['missing', '--include-untranslated'] => await service.missing(
         includeUntranslated: true,
       ),
+      ['missing', '--include-inherited'] => await service.missing(
+        includeInherited: true,
+      ),
+      ['missing', '--include-inherited', '--include-untranslated'] ||
+      [
+        'missing',
+        '--include-untranslated',
+        '--include-inherited',
+      ] => await service.missing(
+        includeInherited: true,
+        includeUntranslated: true,
+      ),
       ['duplicates'] => await service.duplicates(),
       ['duplicates', '--include-values'] => await service.duplicates(
         includeValues: true,
@@ -2598,7 +2611,7 @@ final class DevKitCli {
         [target, ...others],
       ),
       _ => throw const FormatException(
-        'Usage: devkit l10n add KEY FILE | scaffold TARGET OUTPUT | inspect-refresh ID | extract KEY OUTPUT --path FILE --line N --column N | generate --flutter-sdk DIR [--preview | --expect-plan SHA] | missing [--include-untranslated] | duplicates [--include-values] | validate | audit SOURCE TARGET [TARGET...] | $scopeUsage',
+        'Usage: devkit l10n add KEY FILE | scaffold TARGET OUTPUT | inspect-refresh ID | extract KEY OUTPUT --path FILE --line N --column N | generate --flutter-sdk DIR [--preview | --expect-plan SHA] | missing [--include-untranslated] [--include-inherited] | duplicates [--include-values] | validate | audit SOURCE TARGET [TARGET...] | $scopeUsage',
       ),
     };
     return switch (data['status']) {
