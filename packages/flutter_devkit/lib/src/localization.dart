@@ -54,6 +54,7 @@ final class LocalizationService {
       Map<String, List<int>> catalogs,
       String outputDirectory,
       String outputFile,
+      List<String> outputNames,
     })
   >
   captureGeneration() async {
@@ -154,6 +155,11 @@ final class LocalizationService {
       catalogs: catalogs,
       outputDirectory: outputDirectory,
       outputFile: outputFile,
+      outputNames: [
+        outputFile,
+        for (final locale in locales)
+          '${p.posix.basenameWithoutExtension(outputFile)}_$locale.dart',
+      ]..sort(),
     );
   }
 

@@ -220,6 +220,7 @@ Commands
                                             Refresh one reviewed generated locale
   l10n generate --expect-plan SHA --flutter-sdk DIR
                                             Publish reviewed localization output to new files
+  l10n inspect-refresh ID                   Inspect a locale refresh and its backup
   l10n scaffold TARGET OUTPUT --dry-run      Review missing and blank ARB translation slots
   l10n missing | duplicates | validate      Check configured Flutter ARB catalogs
   l10n missing --include-untranslated        Report likely untranslated messages by key
@@ -2528,6 +2529,35 @@ final class DevKitCli {
     if (arguments.firstOrNull == 'add') {
       return _addLocalization(project, service, arguments.skip(1), dryRun);
     }
+    if (arguments case ['inspect-refresh', final id]) {
+      try {
+        final capture = await service.captureGeneration();
+        String destination(String name) => capture.outputDirectory == '.'
+            ? name
+            : '${capture.outputDirectory}/$name';
+        final data = inspectLocalizationRefresh(
+          project,
+          id,
+          destination(capture.outputFile),
+          capture.outputNames.map(destination),
+          _protectedPaths(_effectiveConfig(project)),
+        );
+        return data['status'] == 'passed'
+            ? _Result.ok(data)
+            : _Result.error(
+                4,
+                'partial',
+                'Review the refresh evidence before manual recovery.',
+                data,
+              );
+      } on LocalizationGenerationIncomplete {
+        return _Result.error(
+          4,
+          'partial',
+          'A complete configured ARB inventory is required to identify localization outputs.',
+        );
+      }
+    }
     if (arguments.firstOrNull == 'generate') {
       return _generateLocalization(project, service, arguments.skip(1));
     }
@@ -2568,7 +2598,7 @@ final class DevKitCli {
         [target, ...others],
       ),
       _ => throw const FormatException(
-        'Usage: devkit l10n add KEY FILE | scaffold TARGET OUTPUT | extract KEY OUTPUT --path FILE --line N --column N | generate --flutter-sdk DIR [--preview | --expect-plan SHA] | missing [--include-untranslated] | duplicates [--include-values] | validate | audit SOURCE TARGET [TARGET...] | $scopeUsage',
+        'Usage: devkit l10n add KEY FILE | scaffold TARGET OUTPUT | inspect-refresh ID | extract KEY OUTPUT --path FILE --line N --column N | generate --flutter-sdk DIR [--preview | --expect-plan SHA] | missing [--include-untranslated] | duplicates [--include-values] | validate | audit SOURCE TARGET [TARGET...] | $scopeUsage',
       ),
     };
     return switch (data['status']) {
@@ -2705,11 +2735,7 @@ final class DevKitCli {
       final basename = output == '.'
           ? p.basename(project.path)
           : p.posix.basename(output);
-      final expectedNames = [
-        capture.outputFile,
-        for (final locale in capture.evidence['locales'] as List<String>)
-          '${p.posix.basenameWithoutExtension(capture.outputFile)}_$locale.dart',
-      ]..sort();
+      final expectedNames = capture.outputNames;
       String destination(String name) => output == '.' ? name : '$output/$name';
       final destinations = expectedNames.map(destination);
       final entrypoint = destination(capture.outputFile);

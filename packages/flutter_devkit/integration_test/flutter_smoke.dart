@@ -828,6 +828,16 @@ Text reviewTitle(String name) => Text('Review for $name');
     );
   }
   final updatedHashes = _projectFileHashes(project);
+  final inspect = ['l10n', 'inspect-refresh', successor];
+  final verified = (jsonDecode(await devkit(inspect)) as Map)['data'] as Map;
+  if (verified['status'] != 'passed' ||
+      verified['output_status'] != 'refreshed' ||
+      verified['backup_status'] != 'original' ||
+      verified['automatic_recovery'] != false) {
+    throw StateError(
+      'Refresh inspection did not match the reviewed publication.',
+    );
+  }
   await devkit(compare, expectedExit: 2);
   _verifyFileHashes(project, updatedHashes);
   targetFile.writeAsBytesSync(originalTranslation);
@@ -855,6 +865,16 @@ Text reviewTitle(String name) => Text('Review for $name');
           (changed['files'] as Map)[localePath]) {
     throw StateError('Second reviewed refresh omitted the prior locale.');
   }
+  final afterRestore = _projectFileHashes(project);
+  final superseded =
+      (jsonDecode(await devkit(inspect, expectedExit: 4)) as Map)['data']
+          as Map;
+  if (superseded['status'] != 'review_required' ||
+      superseded['output_status'] != 'original' ||
+      superseded['receipt_status'] != 'complete') {
+    throw StateError('Superseded refresh evidence was misclassified.');
+  }
+  _verifyFileHashes(project, afterRestore);
   verifyCatalogBytes();
   verifyOutputHashes();
 

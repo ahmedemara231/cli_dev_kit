@@ -51,6 +51,14 @@ void main() {
       },
   };
 
+  final redactedFormatError = throwsA(
+    isA<FormatException>().having(
+      (error) => error.toString(),
+      'diagnostic',
+      isNot(contains('Private')),
+    ),
+  );
+
   void reject(
     String id, {
     Iterable<String> destinations = paths,
@@ -64,13 +72,7 @@ void main() {
         destinations,
         protectedPaths,
       ),
-      throwsA(
-        isA<FormatException>().having(
-          (error) => error.toString(),
-          'diagnostic',
-          isNot(contains('Private')),
-        ),
-      ),
+      redactedFormatError,
     );
     expect(snapshot(), before);
   }
@@ -196,6 +198,55 @@ void main() {
       expect(snapshot(), before);
     }
 
+    void expectInspection(
+      String id,
+      String status, {
+      String receipt = 'complete',
+      String output = 'refreshed',
+      String backup = 'original',
+      String changed = arabic,
+      String sibling = 'original',
+      List<String> protectedPaths = const [],
+    }) {
+      final before = snapshot();
+      final report = inspectLocalizationRefresh(
+        project,
+        id,
+        entrypoint,
+        original.keys,
+        protectedPaths,
+      );
+      expect(snapshot(), before);
+      expect(jsonEncode(report), isNot(contains('Private')));
+      expect(report['automatic_recovery'], isFalse);
+      expect(report['transaction_id'], id);
+      expect(report['changed_path'], changed);
+      expect(report['status'], status);
+      expect(report['receipt_status'], receipt);
+      expect(report['output_status'], output);
+      expect(report['backup_status'], backup);
+      expect(report['siblings_match'], sibling == 'original');
+      expect(report['siblings'], {
+        entrypoint: 'original',
+        (changed == arabic ? english : arabic): sibling,
+      });
+    }
+
+    void rejectInspection(String id, {Iterable<String>? destinations}) {
+      final before = snapshot();
+      expect(
+        () => inspectLocalizationRefresh(
+          project,
+          id,
+          entrypoint,
+          destinations ?? original.keys,
+          [],
+        ),
+        redactedFormatError,
+      );
+      expect(snapshot(), before);
+    }
+
     test(
       'retains exact backups and reusable receipts over two refreshes',
       () async {
@@ -215,6 +266,7 @@ void main() {
           [],
         );
         expect(captured, staged);
+        expectInspection(first.transactionId, 'passed');
         reject(prior, destinations: original.keys);
 
         final next = {
@@ -243,6 +295,105 @@ void main() {
           next,
         );
         reject(first.transactionId, destinations: original.keys);
+        expectInspection(second.transactionId, 'passed', changed: english);
+        expectInspection(
+          first.transactionId,
+          'review_required',
+          sibling: 'changed',
+        );
+      },
+    );
+
+    test(
+      'inspection requires a refresh receipt and the configured output set',
+      () async {
+        final result = await refresh();
+        rejectInspection(prior);
+        rejectInspection(result.transactionId, destinations: paths);
+        rejectInspection(
+          result.transactionId,
+          destinations: [...original.keys, 'lib/extra.dart'],
+        );
+      },
+    );
+
+    test('reports protected outputs and backups independently', () async {
+      final result = await refresh();
+      expectInspection(
+        result.transactionId,
+        'review_required',
+        protectedPaths: [arabic],
+        output: 'protected',
+      );
+      expectInspection(
+        result.transactionId,
+        'review_required',
+        protectedPaths: ['.devkit/l10n-edits'],
+        backup: 'protected',
+      );
+      expectInspection(
+        result.transactionId,
+        'review_required',
+        protectedPaths: [english],
+        sibling: 'protected',
+      );
+    });
+
+    test(
+      'distinguishes a restored locale, a local edit and an absent output',
+      () async {
+        final result = await refresh();
+        final locale = File(project.resolve(arabic));
+        locale.writeAsBytesSync(original[arabic]!);
+        expectInspection(
+          result.transactionId,
+          'review_required',
+          output: 'original',
+        );
+        locale.writeAsStringSync('// Private local edits');
+        expectInspection(
+          result.transactionId,
+          'review_required',
+          output: 'changed',
+        );
+        locale.deleteSync();
+        expectInspection(
+          result.transactionId,
+          'review_required',
+          output: 'missing',
+        );
+        Directory(locale.path).createSync();
+        expectInspection(
+          result.transactionId,
+          'review_required',
+          output: 'unsafe',
+        );
+      },
+    );
+
+    test(
+      'reports changed or unavailable backup bytes without restoring them',
+      () async {
+        final result = await refresh();
+        final backup = File(project.resolve(result.backup));
+        backup.writeAsStringSync('// Private edited backup');
+        expectInspection(
+          result.transactionId,
+          'review_required',
+          backup: 'changed',
+        );
+        backup.deleteSync();
+        expectInspection(
+          result.transactionId,
+          'review_required',
+          backup: 'missing',
+        );
+        Directory(backup.path).createSync();
+        expectInspection(
+          result.transactionId,
+          'review_required',
+          backup: 'unsafe',
+        );
       },
     );
 
@@ -308,6 +459,7 @@ void main() {
         metadata['backup'] = 'different';
         manifest.writeAsStringSync(jsonEncode(metadata));
         reject(first.transactionId, destinations: original.keys);
+        rejectInspection(first.transactionId);
       },
     );
 
@@ -339,6 +491,13 @@ void main() {
         expect(interrupted['status'], 'incomplete');
         expect(interrupted['recorded_paths'], 1);
         reject(interrupted['id'] as String, destinations: original.keys);
+        expectInspection(
+          interrupted['id'] as String,
+          'review_required',
+          receipt: 'incomplete',
+          output: 'original',
+          backup: 'missing',
+        );
         expect(
           captureLocalizationPublication(project, prior, original.keys, []),
           original,
@@ -369,6 +528,7 @@ void main() {
             .singleWhere((row) => row['id'] != prior);
         expect(interrupted['status'], 'incomplete');
         reject(interrupted['id'] as String, destinations: original.keys);
+        rejectInspection(interrupted['id'] as String);
       },
     );
 
@@ -395,6 +555,11 @@ void main() {
         expect(File(project.resolve(entry.key)).readAsBytesSync(), entry.value);
       }
       reject(failure.transactionId, destinations: original.keys);
+      expectInspection(
+        failure.transactionId,
+        'review_required',
+        receipt: 'incomplete',
+      );
     });
   }, skip: !(Platform.isLinux || Platform.isMacOS || Platform.isWindows));
 }

@@ -99,9 +99,11 @@ devkit --json l10n generate --flutter-sdk DIR --from-transaction ID --expect-pla
 Use the new preview digest for `SHA`. This update accepts exactly one
 changed locale with the same file set and unchanged entrypoint. It refuses
 local edits. Keep the returned backup path and use the new transaction ID
-for the next comparison. For an interrupted update, run
-`devkit --json transaction inspect ID` and review the recorded manifest,
-original and current output before taking any recovery action.
+for the next comparison. Run `devkit --json l10n inspect-refresh ID` to
+compare the current output, backup and sibling files with that refresh.
+Exit 4 requests manual review. If there is no recorded refresh manifest,
+use `devkit --json transaction inspect ID` to check journal evidence.
+Neither command modifies files.
 
 Use `--quiet` to suppress successful human summaries and `--verbose` to report
 operation start and completion on stderr. `--no-color` disables ANSI error

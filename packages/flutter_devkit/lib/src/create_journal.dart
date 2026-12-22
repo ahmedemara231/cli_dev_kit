@@ -55,13 +55,26 @@ final class CreateJournal {
     return _entries(location);
   }
 
+  /// Reads a fully recorded create plan without following output paths.
+  /// Completion is separate because the caller may have failed final checks.
+  ({Map<String, String> hashes, bool complete}) recordedPlan(String id) {
+    final operation = _readOperation(id);
+    if (operation.created.length != operation.hashes.length) {
+      throw const FormatException('Missing creation receipts.');
+    }
+    return (
+      hashes: Map.unmodifiable(operation.hashes),
+      complete: operation.complete,
+    );
+  }
+
   /// Validates a complete receipt without opening its untrusted output paths.
   Map<String, String> completedHashes(String id) {
-    final operation = _readOperation(id);
+    final operation = recordedPlan(id);
     if (!operation.complete) {
       throw const FormatException('Expected a completed create transaction.');
     }
-    return Map.unmodifiable(operation.hashes);
+    return operation.hashes;
   }
 
   /// Reports persisted receipts and current file evidence without changing files.

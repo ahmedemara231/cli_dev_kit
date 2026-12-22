@@ -34,6 +34,27 @@ Map<String, String> _publishedHashes(Project project, String id) {
   if (hashes.length != 1 || !_publicationPath.hasMatch(hashes.keys.single)) {
     return hashes;
   }
+  return _manifestHashes(_readRefreshManifest(project, hashes)['files']);
+}
+
+Map<String, String> _manifestHashes(Object? input) {
+  if (input is! Map<String, dynamic> ||
+      input.isEmpty ||
+      input.values.any(
+        (hash) => hash is! String || !RegExp(r'^[0-9a-f]{64}$').hasMatch(hash),
+      )) {
+    throw _invalidPublication;
+  }
+  return input.cast<String, String>();
+}
+
+Map<String, dynamic> _readRefreshManifest(
+  Project project,
+  Map<String, String> hashes,
+) {
+  if (hashes.length != 1 || !_publicationPath.hasMatch(hashes.keys.single)) {
+    throw _invalidPublication;
+  }
   final path = hashes.keys.single;
   if (p.posix.basenameWithoutExtension(path) != hashes[path]) {
     throw _invalidPublication;
@@ -64,9 +85,12 @@ Map<String, String> _publishedHashes(Project project, String id) {
         jsonEncode(record) != text) {
       throw _invalidPublication;
     }
-    final output = record['files'] as Map<String, dynamic>;
-    if (output.values.any((hash) => hash is! String)) throw _invalidPublication;
-    return output.cast<String, String>();
+    if (record.length != 8 ||
+        record['plan_sha256'] is! String ||
+        !RegExp(r'^[0-9a-f]{64}$').hasMatch(record['plan_sha256'] as String)) {
+      throw _invalidPublication;
+    }
+    return record;
   } on FormatException {
     throw _invalidPublication;
   } on StackOverflowError {
@@ -82,6 +106,119 @@ Map<String, String> _fileHashes(Map<String, List<int>> files) => {
 bool _sameHashes(Map<String, String> left, Map<String, String> right) =>
     left.length == right.length &&
     left.entries.every((e) => e.value == right[e.key]);
+
+/// Examines recorded refresh outcomes without treating an identical hash as
+/// proof of ownership or making any recovery changes.
+Map<String, Object?> inspectLocalizationRefresh(
+  Project project,
+  String transactionId,
+  String entrypoint,
+  Iterable<String> destinations,
+  List<String> protectedPaths,
+) {
+  final receipt = CreateJournal(project).recordedPlan(transactionId);
+  final record = _readRefreshManifest(project, receipt.hashes);
+  final previous = record['from_transaction'];
+  final changed = record['changed_path'];
+  final backup = record['backup'];
+  final baseline = _manifestHashes(record['baseline_files']);
+  final next = _manifestHashes(record['files']);
+  final paths = destinations.toSet();
+  if (previous is! String ||
+      previous == transactionId ||
+      changed is! String ||
+      changed == entrypoint ||
+      !paths.contains(changed) ||
+      !paths.contains(entrypoint) ||
+      backup is! String ||
+      !RegExp(r'^\.devkit/l10n-edits/edit-[a-zA-Z0-9_-]{6,64}/backup\.yaml$')
+          .hasMatch(backup) ||
+      next.length != paths.length ||
+      baseline.length != paths.length ||
+      !paths.every(next.containsKey) ||
+      !paths.every(baseline.containsKey) ||
+      paths.any(
+        (path) => (next[path] != baseline[path]) != (path == changed),
+      ) ||
+      !_sameHashes(_publishedHashes(project, previous), baseline)) {
+    throw _invalidPublication;
+  }
+
+  var remaining = maxProjectDocumentBytes * 2;
+  String observe(String path, String original, [String? refreshed]) {
+    final key = path.toLowerCase();
+    for (final protected in protectedPaths) {
+      final prefix = protected.toLowerCase();
+      if (key == prefix ||
+          key.startsWith('$prefix/') ||
+          prefix.startsWith('$key/')) {
+        return 'protected';
+      }
+    }
+    try {
+      final location = project.resolve(path);
+      final type = FileSystemEntity.typeSync(location, followLinks: false);
+      if (type == FileSystemEntityType.notFound) return 'missing';
+      if (type != FileSystemEntityType.file) return 'unsafe';
+      final file = File(location);
+      final before = file.statSync();
+      if (before.size > remaining || before.size > maxProjectDocumentBytes) {
+        return 'unsafe';
+      }
+      final input = file.openSync();
+      final List<int> bytes;
+      try {
+        bytes = input.readSync(before.size);
+      } finally {
+        input.closeSync();
+      }
+      remaining -= bytes.length;
+      final after = File(project.resolve(path)).statSync();
+      if (bytes.length != before.size ||
+          after.size != before.size ||
+          after.type != FileSystemEntityType.file ||
+          after.changed != before.changed ||
+          after.modified != before.modified ||
+          after.mode != before.mode) {
+        return 'unsafe';
+      }
+      final digest = sha256.convert(bytes).toString();
+      if (digest == original) return 'original';
+      return digest == refreshed ? 'refreshed' : 'changed';
+    } on FileSystemException {
+      return 'unsafe';
+    } on FormatException {
+      return 'unsafe';
+    }
+  }
+
+  final output = observe(changed, baseline[changed]!, next[changed]);
+  final retained = observe(backup, baseline[changed]!);
+  final siblings = {
+    for (final path in paths.toList()..sort())
+      if (path != changed) path: observe(path, baseline[path]!),
+  };
+  final matched = siblings.values.every((state) => state == 'original');
+  return {
+    'status':
+        receipt.complete &&
+            output == 'refreshed' &&
+            retained == 'original' &&
+            matched
+        ? 'passed'
+        : 'review_required',
+    'transaction_id': transactionId,
+    'receipt_status': receipt.complete ? 'complete' : 'incomplete',
+    'from_transaction': previous,
+    'changed_path': changed,
+    'output_status': output,
+    'backup': backup,
+    'backup_status': retained,
+    'siblings_match': matched,
+    'siblings': siblings,
+    'automatic_recovery': false,
+  };
+}
 
 /// An incomplete receipt never authorizes another update. The caller must
 /// inspect the recorded paths before deciding whether recovery is needed.

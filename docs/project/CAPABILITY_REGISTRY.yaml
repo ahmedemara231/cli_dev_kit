@@ -2497,6 +2497,11 @@ capabilities:
       permit subsequent reviews only with a completed receipt.
     specification_section: 39
     status: implemented_unverified
+  - id: C22.20
+    requirement: Inspect recorded single-locale refreshes and interrupted updates against their
+      predecessor, configured file set and private backup with bounded read-only evidence.
+    specification_section: 39
+    status: verified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
   implementation_paths:
@@ -2520,6 +2525,7 @@ capabilities:
   - l10n hardcoded --path FILE
   - l10n extract KEY OUTPUT --path FILE --line N --column N --dry-run
   - l10n extract KEY OUTPUT --path FILE --line N --column N --expect-plan SHA
+  - l10n inspect-refresh ID
   - l10n scaffold TARGET OUTPUT --dry-run
   - l10n scaffold TARGET OUTPUT --expect-plan SHA
   - l10n validate
@@ -2550,7 +2556,8 @@ capabilities:
     - T-006q/Publication comparison
     - T-006r/Translation fallback
     - T-006s/Single-locale refresh
-    source_revision: T-006s
+    - T-006t/Refresh inspection
+    source_revision: T-006t
   limitations:
   - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
     Runtime evidence covers the synthetic English and Arabic fixture on Linux.
@@ -2559,7 +2566,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Check native CI for the corrected T-006s writer. Inspect incomplete localization manifests and backups without mutation.
+  next_action: Check native CI for T-006s. Verify project-native Flutter regional catalog generation and locale selection.
 - id: C23
   name: AI Agent Integration
   specification_refs:
