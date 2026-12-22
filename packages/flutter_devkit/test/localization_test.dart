@@ -367,6 +367,11 @@ void main() {
           '  "greeting" : "Private\\u0020template"';
       const suffix = '\r\n}\t \r\n';
       final source = write('strings/messages_en.arb', '$prefix$suffix');
+      final posix = Platform.isLinux || Platform.isMacOS;
+      if (posix) {
+        expect(Process.runSync('chmod', ['0640', source.path]).exitCode, 0);
+      }
+      final originalMode = source.statSync().mode & 0xfff;
       final target = write(
         'strings/messages_ar.arb',
         '{"greeting":"مرحبًا"}\n',
@@ -416,9 +421,12 @@ void main() {
       expect(backupPath, startsWith('.devkit/l10n-edits/edit-'));
       final backup = File(p.joinAll([root.path, ...backupPath.split('/')]));
       expect(backup.readAsBytesSync(), original);
-      if (Platform.isLinux || Platform.isMacOS) {
-        expect(backup.statSync().mode & 0x3f, 0);
-        expect(backup.parent.statSync().mode & 0x3f, 0);
+      if (posix) {
+        const ownerOnlyDirectory = 0x1c0; // 0700.
+        expect(backup.statSync().mode & 0xfff, originalMode);
+        expect(source.statSync().mode & 0xfff, originalMode);
+        expect(backup.parent.statSync().mode & 0xfff, ownerOnlyDirectory);
+        expect(storage.statSync().mode & 0xfff, ownerOnlyDirectory);
       }
       final replacement = source.readAsStringSync();
       expect(replacement, startsWith('$prefix,\r\n'));
