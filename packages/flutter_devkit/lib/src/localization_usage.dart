@@ -33,6 +33,64 @@ List<String> localizationUsageScope(List<String> paths) {
   return paths.toList()..sort();
 }
 
+/// Finds review candidates at resolved Flutter string parameters.
+Future<Map<String, Object?>> inspectHardcodedFlutterStrings(
+  Project project,
+  List<String> paths,
+) async {
+  final scope = localizationUsageScope(paths);
+  final gaps = <Map<String, Object?>>[];
+  final candidates = <Map<String, Object?>>[];
+  var count = 0;
+  final sources = [
+    for (final path in scope)
+      if (_readSource(project, path, gaps) case final source?) source,
+  ];
+  if (sources.isNotEmpty) {
+    final collection = AnalysisContextCollection(
+      includedPaths: sources.map((source) => source.absolute).toList(),
+    );
+    try {
+      for (final source in sources) {
+        final unit = await _resolve(
+          collection,
+          project,
+          source,
+          gaps,
+          allowAnalysisErrors: true,
+        );
+        if (unit == null) continue;
+        unit.unit.accept(
+          _HardcodedFlutterVisitor((widget, argument, offset) {
+            count++;
+            if (candidates.length == _maxEvidence) return;
+            final location = unit.lineInfo.getLocation(offset);
+            candidates.add({
+              'path': source.relative,
+              'line': location.lineNumber,
+              'column': location.columnNumber,
+              'widget': widget,
+              'argument': argument,
+            });
+          }),
+        );
+      }
+    } finally {
+      await collection.dispose();
+    }
+  }
+
+  return {
+    'status': count > 0 || gaps.isNotEmpty ? 'review_required' : 'passed',
+    'scope': scope,
+    'candidate_count': count,
+    'candidates': candidates,
+    'gaps': gaps,
+    if (count > candidates.length)
+      'candidates_omitted': count - candidates.length,
+  };
+}
+
 Future<Map<String, Object?>> inspectLocalizationUsage(
   Project project, {
   required List<String> scope,
@@ -221,8 +279,9 @@ Future<ResolvedUnitResult?> _resolve(
   AnalysisContextCollection collection,
   Project project,
   _Source source,
-  List<Map<String, Object?>> gaps,
-) async {
+  List<Map<String, Object?>> gaps, {
+  bool allowAnalysisErrors = false,
+}) async {
   final session = collection.contexts
       .where((context) => context.contextRoot.isAnalyzed(source.absolute))
       .firstOrNull
@@ -272,7 +331,7 @@ Future<ResolvedUnitResult?> _resolve(
         'path': source.relative,
         'codes': errors.take(_maxEvidence).toList(),
       });
-      return null;
+      return allowAnalysisErrors ? result : null;
     }
   }
   gaps.add({'kind': 'dart_source_unresolved', 'path': source.relative});
@@ -305,6 +364,84 @@ bool _allowsDirective(Project project, _Source source, String? value) {
   } on UnsupportedError {
     return false;
   }
+}
+
+final class _HardcodedFlutterVisitor extends RecursiveAstVisitor<void> {
+  _HardcodedFlutterVisitor(this.record);
+
+  final void Function(String widget, String argument, int offset) record;
+
+  @override
+  void visitInstanceCreationExpression(InstanceCreationExpression node) {
+    final constructor = node.constructorName.element;
+    final widget = constructor?.enclosingElement.name;
+    final parameters = switch ((
+      constructor?.library.uri.toString(),
+      widget,
+      constructor?.name,
+    )) {
+      ('package:flutter/src/widgets/text.dart', 'Text', 'new') => const {
+        'data',
+        'semanticsLabel',
+      },
+      ('package:flutter/src/widgets/text.dart', 'Text', 'rich') => const {
+        'semanticsLabel',
+      },
+      ('package:flutter/src/painting/text_span.dart', 'TextSpan', 'new') =>
+        const {'text', 'semanticsLabel'},
+      (
+        'package:flutter/src/material/tooltip.dart' ||
+            'package:material_ui/src/tooltip.dart',
+        'Tooltip',
+        'new',
+      ) =>
+        const {'message'},
+      (
+        'package:flutter/src/material/input_decorator.dart' ||
+            'package:material_ui/src/input_decorator.dart',
+        'InputDecoration',
+        'new',
+      ) =>
+        const {
+          'labelText',
+          'hintText',
+          'helperText',
+          'errorText',
+          'counterText',
+        },
+      (
+        'package:flutter/src/material/input_decorator.dart' ||
+            'package:material_ui/src/input_decorator.dart',
+        'InputDecoration',
+        'collapsed',
+      ) =>
+        const {'hintText'},
+      _ => const <String>{},
+    };
+
+    // Walk arguments in source order so nested calls retain their position.
+    for (final argument in node.argumentList.arguments) {
+      final expression = argument.argumentExpression;
+      final parameter = argument.correspondingParameter?.name;
+      if (widget != null &&
+          parameter != null &&
+          parameters.contains(parameter) &&
+          expression is StringLiteral &&
+          _hasLiteralText(expression)) {
+        record(widget, parameter, expression.offset);
+      }
+      argument.accept(this);
+    }
+  }
+
+  static bool _hasLiteralText(StringLiteral literal) => switch (literal) {
+    SimpleStringLiteral(:final value) => value.trim().isNotEmpty,
+    AdjacentStrings(:final strings) => strings.any(_hasLiteralText),
+    StringInterpolation(:final elements) =>
+      elements.whereType<InterpolationString>().any(
+        (element) => element.value.trim().isNotEmpty,
+      ),
+  };
 }
 
 final class _UsageVisitor extends RecursiveAstVisitor<void> {

@@ -2468,6 +2468,12 @@ capabilities:
       creation receipt. Refuse stale approvals and occupied and protected destinations.
     specification_section: 39
     status: implemented_unverified
+  - id: C22.15
+    requirement: Report bounded hardcoded string candidates in explicitly selected Dart files when
+      direct literals resolve to supported Flutter widget parameters. Keep literal values private,
+      show incomplete analysis separately and preserve source bytes.
+    specification_section: 39
+    status: implemented_unverified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
   implementation_paths:
@@ -2486,9 +2492,11 @@ capabilities:
   - l10n duplicates
   - l10n duplicates --include-values
   - l10n unused --path FILE
+  - l10n hardcoded --path FILE
   - l10n validate
   tests:
   - packages/flutter_devkit/test/localization_test.dart
+  - packages/flutter_devkit/test/localization_usage_test.dart
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
@@ -2503,7 +2511,8 @@ capabilities:
     - T-006k/Real generated localization accessor
     - T-006l/Isolated generation preview
     - T-006m/Reviewed create-only publication and receipt
-    source_revision: T-006m
+    - T-006n/Resolved hardcoded Flutter strings
+    source_revision: T-006n
   limitations:
   - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
     Runtime evidence covers the synthetic English and Arabic fixture on Linux.

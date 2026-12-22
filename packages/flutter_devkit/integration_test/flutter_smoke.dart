@@ -668,9 +668,21 @@ Future<void> _verifyLocalization(
   const usageScope = 'lib/scoped_usage.dart';
   final scopedUsage = File(p.join(project.path, usageScope))
     ..writeAsStringSync('''
+import 'package:material_ui/material_ui.dart';
+
 import 'strings/app_localizations.dart';
 String scopedGreeting(AppLocalizations strings) => strings.greeting('Sam');
 String scopedSummary(AppLocalizations strings) => strings.reviewSummary('Sam');
+
+Widget scopedCopy(AppLocalizations strings) => Column(
+  children: [
+    const Text('Synthetic visible copy'),
+    Text(strings.greeting('Sam')),
+    const Tooltip(message: 'Synthetic tooltip', child: SizedBox()),
+    const Text.rich(TextSpan(text: 'Synthetic rich text')),
+    const TextField(decoration: InputDecoration(labelText: 'Synthetic label')),
+  ],
+);
 ''');
   final generatedBytes = base64Encode(generated.readAsBytesSync());
   final usageBytes = base64Encode(scopedUsage.readAsBytesSync());
@@ -694,6 +706,33 @@ String scopedSummary(AppLocalizations strings) => strings.reviewSummary('Sam');
       'Scoped usage did not match the real generated accessors.',
     );
   }
+  final beforeHardcoded = _projectFileHashes(project);
+  final hardcoded = jsonDecode(
+    await devkit(['l10n', 'hardcoded', '--path', usageScope], expectedExit: 4),
+  ) as Map;
+  final hardcodedData = hardcoded['data'] as Map;
+  final candidates = (hardcodedData['candidates'] as List).cast<Map>();
+  final observedArguments = [
+    for (final row in candidates) (row['widget'], row['argument']),
+  ];
+  const expectedArguments = [
+    ('Text', 'data'),
+    ('Tooltip', 'message'),
+    ('TextSpan', 'text'),
+    ('InputDecoration', 'labelText'),
+  ];
+  if (hardcodedData['candidate_count'] != expectedArguments.length ||
+      (hardcodedData['gaps'] as List).isNotEmpty ||
+      !expectedArguments.every(observedArguments.contains) ||
+      candidates.any(
+        (row) => row['path'] != usageScope || (row['line'] as int) < 1,
+      ) ||
+      jsonEncode(hardcoded).contains('Synthetic ')) {
+    throw StateError(
+      'Hardcoded string audit did not match real Flutter calls.',
+    );
+  }
+  _verifyFileHashes(project, beforeHardcoded);
   verifyCatalogBytes();
   await _run(flutter, ['analyze', '--no-pub'], project);
   await _run(flutter, ['test', '--no-pub', '--reporter', 'expanded'], project);

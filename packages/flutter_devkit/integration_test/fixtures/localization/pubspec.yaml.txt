@@ -9,6 +9,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   intl: any
+  material_ui: 1.11.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

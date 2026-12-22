@@ -36,6 +36,7 @@ import 'infrastructure.dart';
 import 'json_example_inventory.dart';
 import 'localization.dart';
 import 'localization_generation.dart';
+import 'localization_usage.dart';
 import 'maintenance.dart';
 import 'mcp.dart';
 import 'mock_data.dart';
@@ -219,6 +220,8 @@ Commands
   l10n missing --include-untranslated        Report likely untranslated messages by key
   l10n duplicates --include-values           Report identical ARB values by key
   l10n unused --path FILE [--path FILE ...]  Find unused candidates in selected Dart files
+  l10n hardcoded --path FILE [--path FILE ...]
+                                            Find hardcoded Flutter string candidates
   api generate KIND NAME --contract CONTRACT --operation ID
                                             Generate a Flutter list or form
   mock generate FILE [--seed N] [--scenario success|empty|nullables|error]
@@ -2516,7 +2519,7 @@ final class DevKitCli {
     if (arguments.firstOrNull == 'generate') {
       return _generateLocalization(project, service, arguments.skip(1));
     }
-    const usage = 'l10n unused --path FILE [--path FILE ...]';
+    const scopeUsage = 'l10n unused|hardcoded --path FILE [--path FILE ...]';
     final data = switch (arguments) {
       ['missing'] => await service.missing(),
       ['missing', '--include-untranslated'] => await service.missing(
@@ -2527,18 +2530,29 @@ final class DevKitCli {
         includeValues: true,
       ),
       ['validate'] => await service.validate(),
-      ['unused', ...final options] => await service.unused(() {
-        final local = (ArgParser()..addMultiOption('path', splitCommas: false))
-            .parse(options);
-        _requireCount(local.rest, 0, usage);
-        return local.multiOption('path');
-      }()),
+      [final String operation, ...final options]
+          when operation == 'unused' || operation == 'hardcoded' =>
+        await () {
+          final local =
+              (ArgParser()..addMultiOption('path', splitCommas: false)).parse(
+                options,
+              );
+          _requireCount(
+            local.rest,
+            0,
+            'l10n $operation --path FILE [--path FILE ...]',
+          );
+          final paths = local.multiOption('path');
+          return operation == 'unused'
+              ? service.unused(paths)
+              : inspectHardcodedFlutterStrings(project, paths);
+        }(),
       ['audit', final source, final target, ...final others] => service.audit(
         source,
         [target, ...others],
       ),
       _ => throw const FormatException(
-        'Usage: devkit l10n add KEY FILE | generate --flutter-sdk DIR [--preview | --expect-plan SHA] | missing [--include-untranslated] | duplicates [--include-values] | validate | audit SOURCE TARGET [TARGET...] | $usage',
+        'Usage: devkit l10n add KEY FILE | generate --flutter-sdk DIR [--preview | --expect-plan SHA] | missing [--include-untranslated] | duplicates [--include-values] | validate | audit SOURCE TARGET [TARGET...] | $scopeUsage',
       ),
     };
     return switch (data['status']) {
@@ -2551,7 +2565,9 @@ final class DevKitCli {
       'review_required' => _Result.error(
         4,
         'partial',
-        'ARB findings require review.',
+        arguments.firstOrNull == 'hardcoded'
+            ? 'Flutter string candidates or coverage gaps require review.'
+            : 'ARB findings require review.',
         data,
       ),
       _ => _Result.ok(data),

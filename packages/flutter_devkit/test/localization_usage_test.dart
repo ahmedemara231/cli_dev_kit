@@ -25,7 +25,11 @@ abstract class Copy {
     return file..writeAsStringSync(text);
   }
 
-  Future<Map<String, dynamic>> run(List<String> scope, int expected) async {
+  Future<Map<String, dynamic>> run(
+    List<String> scope,
+    int expected, {
+    String command = 'unused',
+  }) async {
     final output = StringBuffer();
     final errors = StringBuffer();
     final code = await DevKitCli(stdout: output, stderr: errors).run([
@@ -35,7 +39,7 @@ abstract class Copy {
       '--offline',
       '--no-ai',
       'l10n',
-      'unused',
+      command,
       for (final path in scope) ...['--path', path],
     ]);
     expect(code, expected, reason: '$output\n$errors');
@@ -226,5 +230,228 @@ String use(Copy strings) => strings.outside;
     ]);
     expect(report['used_keys'], ['outside']);
     expect(report['unused_candidates'], isEmpty);
+  });
+
+  group('hardcoded Flutter strings', () {
+    Future<Map<String, dynamic>> hardcoded(List<String> scope, int expected) =>
+        run(scope, expected, command: 'hardcoded');
+
+    setUp(() {
+      write(
+        '.dart_tool/package_config.json',
+        jsonEncode({
+          'configVersion': 2,
+          'packages': [
+            {
+              'name': 'usage_fixture',
+              'rootUri': '../',
+              'packageUri': 'lib/',
+              'languageVersion': '3.3',
+            },
+            {
+              'name': 'flutter',
+              'rootUri': '../flutter_fixture/',
+              'packageUri': 'lib/',
+              'languageVersion': '3.3',
+            },
+          ],
+        }),
+      );
+      write('flutter_fixture/lib/material.dart', '''
+export 'src/material/input_decorator.dart';
+export 'src/material/tooltip.dart';
+export 'src/painting/text_span.dart';
+export 'src/widgets/text.dart';
+''');
+      write('flutter_fixture/lib/src/widgets/text.dart', '''
+import '../painting/text_span.dart';
+class Text {
+  const Text(String data, {String? debugLabel});
+  const Text.rich(TextSpan span);
+}
+''');
+      write(
+        'flutter_fixture/lib/src/painting/text_span.dart',
+        'class TextSpan { const TextSpan({String? text}); }\n',
+      );
+      write(
+        'flutter_fixture/lib/src/material/tooltip.dart',
+        'class Tooltip { const Tooltip({String? message}); }\n',
+      );
+      write('flutter_fixture/lib/src/material/input_decorator.dart', '''
+class InputDecoration {
+  const InputDecoration({String? labelText, String? debugLabel});
+}
+''');
+    });
+
+    test(
+      'uses resolved Flutter arguments and reports only locations',
+      () async {
+        const app = 'lib/screens.dart';
+        const decoration = 'lib/decoration.dart';
+        const screens = r'''
+import 'package:flutter/material.dart' as ui;
+import 'package:flutter/other.dart' as other;
+class Text { const Text(String data); }
+List<Object> widgets(String person) => [
+  ui.Text('Private headline'),
+  ui.Text('Private welcome $person'),
+  ui.Text.rich(const ui.TextSpan(text: 'Private nested span')),
+  ui.Tooltip(message: 'Private tip'),
+  ui.Text(person, debugLabel: 'Private unsupported argument'),
+  ui.Text('$person'),
+  ui.Text(' '),
+  Text('Private local lookalike'),
+  other.Text('Private library lookalike'),
+];
+''';
+        const labels = r'''
+import 'package:flutter/material.dart';
+const field = InputDecoration(
+  labelText: 'Private field label',
+  debugLabel: 'Private unsupported decoration',
+);
+''';
+        write(app, screens);
+        write(decoration, labels);
+        write(
+          'flutter_fixture/lib/other.dart',
+          'class Text { const Text(String data); }\n',
+        );
+        write('lib/unselected.dart', '''
+import 'package:flutter/material.dart';
+const unselected = Text('Private unselected heading');
+''');
+        Map<String, String> snapshot() => {
+          for (final file in root.listSync(recursive: true).whereType<File>())
+            file.path: base64Encode(file.readAsBytesSync()),
+        };
+        final before = snapshot();
+
+        final report = await hardcoded([app, decoration], 4);
+        expect(report['status'], 'review_required');
+        expect(report['scope'], [decoration, app]);
+        expect(report['gaps'], isEmpty);
+        expect(report['candidate_count'], 5);
+        expect(report['candidates'], [
+          {
+            'path': decoration,
+            'line': 3,
+            'column': 14,
+            'widget': 'InputDecoration',
+            'argument': 'labelText',
+          },
+          {
+            'path': app,
+            'line': 5,
+            'column': 11,
+            'widget': 'Text',
+            'argument': 'data',
+          },
+          {
+            'path': app,
+            'line': 6,
+            'column': 11,
+            'widget': 'Text',
+            'argument': 'data',
+          },
+          {
+            'path': app,
+            'line': 7,
+            'column': 40,
+            'widget': 'TextSpan',
+            'argument': 'text',
+          },
+          {
+            'path': app,
+            'line': 8,
+            'column': 23,
+            'widget': 'Tooltip',
+            'argument': 'message',
+          },
+        ]);
+        expect(jsonEncode(report), isNot(contains('Private')));
+        expect(await hardcoded([decoration, app], 4), report);
+        expect(snapshot(), before);
+      },
+    );
+
+    test('checks exact selectors and records unresolved scope', () async {
+      await hardcoded([], 2);
+      await hardcoded(['../escape.dart'], 2);
+      await hardcoded(['lib/app.txt'], 2);
+      await hardcoded(['lib/app.dart', 'lib/App.dart'], 2);
+
+      const cleanPath = 'lib/clean.dart';
+      write(cleanPath, r'''
+import 'package:flutter/material.dart';
+Text read(String localized) => Text(localized);
+''');
+      final clean = await hardcoded([cleanPath], 0);
+      expect(clean['status'], 'passed');
+      expect(clean['candidate_count'], 0);
+      expect(clean['candidates'], isEmpty);
+      expect(clean['gaps'], isEmpty);
+
+      const resolvedPath = 'lib/resolved.dart';
+      const brokenPath = 'lib/broken.dart';
+      const missingPath = 'lib/absent.dart';
+      write(resolvedPath, '''
+import 'package:flutter/material.dart';
+const known = Text('Private known text');
+''');
+      write(brokenPath, 'String broken() => privateMissingName;\n');
+      final partial = await hardcoded([
+        resolvedPath,
+        brokenPath,
+        missingPath,
+      ], 4);
+      expect(partial['candidate_count'], 1);
+      expect(partial['candidates'], [
+        {
+          'path': resolvedPath,
+          'line': 2,
+          'column': 20,
+          'widget': 'Text',
+          'argument': 'data',
+        },
+      ]);
+      expect(
+        partial['gaps'],
+        unorderedEquals([
+          {'kind': 'dart_source_missing', 'path': missingPath},
+          {
+            'kind': 'dart_analysis_errors',
+            'path': brokenPath,
+            'codes': ['undefined_unqualified_name_read'],
+          },
+        ]),
+      );
+      expect(jsonEncode(partial), isNot(contains('Private')));
+      expect(jsonEncode(partial), isNot(contains('privateMissingName')));
+    });
+
+    test('bounds location evidence and retains the observed count', () async {
+      final source = StringBuffer('''
+import 'package:flutter/material.dart';
+const widgets = [
+''');
+      for (var i = 0; i < 130; i++) {
+        source.writeln("  Text('Private repeated $i'),");
+      }
+      source.writeln('];');
+      const path = 'lib/many.dart';
+      write(path, source.toString());
+      final report = await hardcoded([path], 4);
+      expect(report['candidate_count'], 130);
+      expect(report['candidates_omitted'], 2);
+      final candidates = (report['candidates'] as List).cast<Map>();
+      expect(candidates, hasLength(128));
+      expect(candidates.first['line'], 3);
+      expect(candidates.last['line'], 130);
+      expect(report['gaps'], isEmpty);
+      expect(jsonEncode(report), isNot(contains('Private')));
+    });
   });
 }
