@@ -515,6 +515,35 @@ Future<void> _verifyLocalization(
   }
   verifyCatalogBytes();
 
+  const slotsPath = 'arabic_untranslated.json';
+  const scaffold = ['l10n', 'scaffold', translation, slotsPath];
+  final beforeDraft = _projectFileHashes(project);
+  final slotsPlan =
+      (jsonDecode(await devkit([...scaffold, '--dry-run'])) as Map)['data']
+          as Map;
+  _verifyFileHashes(project, beforeDraft);
+  await devkit([
+    ...scaffold,
+    '--expect-plan',
+    slotsPlan['plan_sha256'] as String,
+  ]);
+  final slotsFile = File(p.join(project.path, slotsPath));
+  final slots = jsonDecode(slotsFile.readAsStringSync()) as Map;
+  final entry = (slots['entries'] as List).single as Map;
+  final placeholder = (entry['placeholders'] as List).single as Map;
+  if (_fileHash(slotsFile) != slotsPlan['candidate_sha256'] ||
+      slots['target_path'] != translation ||
+      entry['key'] != 'reviewSummary' ||
+      entry['status'] != 'untranslated' ||
+      entry['reason'] != 'missing' ||
+      !entry.containsKey('value') ||
+      entry['value'] != null ||
+      placeholder['name'] != 'name' ||
+      placeholder['type'] != 'String') {
+    throw StateError('Unexpected untranslated ARB draft.');
+  }
+  verifyCatalogBytes();
+
   final flutterVersion = jsonDecode(
     await _run(flutter, ['--version', '--machine'], project),
   ) as Map;

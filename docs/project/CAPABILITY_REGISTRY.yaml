@@ -2479,7 +2479,13 @@ capabilities:
       with a caller-chosen key and deterministic supported String placeholders. Bind source and
       catalog fingerprints, preserve active catalogs, and verify ordinary ARB add acceptance.
     specification_section: 49
-    status: implemented_unverified
+    status: verified
+  - id: C22.17
+    requirement: Create a reviewed, value-free untranslated JSON draft for one configured ARB
+      target with missing and blank keys, null translation slots and strict source placeholder roles.
+      Preserve source and target bytes and reject stale plans.
+    specification_section: 49
+    status: verified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
   implementation_paths:
@@ -2501,6 +2507,8 @@ capabilities:
   - l10n hardcoded --path FILE
   - l10n extract KEY OUTPUT --path FILE --line N --column N --dry-run
   - l10n extract KEY OUTPUT --path FILE --line N --column N --expect-plan SHA
+  - l10n scaffold TARGET OUTPUT --dry-run
+  - l10n scaffold TARGET OUTPUT --expect-plan SHA
   - l10n validate
   tests:
   - packages/flutter_devkit/test/localization_test.dart
@@ -2523,7 +2531,9 @@ capabilities:
     - T-006k/Corrected native and Flutter matrix
     - T-006m/Corrected native and Flutter matrix
     - T-006o/Reviewed no-AI literal extraction
-    source_revision: T-006o
+    - T-006o/Extraction matrix
+    - T-006p/Untranslated target draft
+    source_revision: T-006p
   limitations:
   - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
     Runtime evidence covers the synthetic English and Arabic fixture on Linux.
@@ -2532,7 +2542,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Complete the real Flutter extraction gate, then prepare explicit untranslated target drafts.
+  next_action: Review existing generated output against its prior publication and current Flutter generation.
 - id: C23
   name: AI Agent Integration
   specification_refs:

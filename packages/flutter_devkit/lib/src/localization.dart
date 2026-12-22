@@ -317,6 +317,148 @@ final class LocalizationService {
     );
   }
 
+  /// Lists translation work without writing incomplete values into a live ARB.
+  Future<({String text, Map<String, Object?> evidence})>
+  prepareUntranslatedDraft(String targetPath) async {
+    final _ArbInventory? inventory;
+    try {
+      inventory = await _discover(requireExactCatalogs: true);
+    } on LocalizationGenerationIncomplete {
+      throw const FormatException('Incomplete ARB catalog inventory.');
+    }
+    if (inventory == null ||
+        inventory.gaps.isNotEmpty ||
+        !inventory.targets.contains(targetPath)) {
+      throw const FormatException('Select an existing configured target ARB.');
+    }
+    if (_boolOption(inventory.options, 'relax-syntax')) {
+      throw const FormatException('Drafts require strict ARB syntax.');
+    }
+    final escaping = _boolOption(inventory.options, 'use-escaping');
+    final sourcePath = inventory.source;
+    final sourceBytes = _readBytes(
+      _catalogFile(sourcePath),
+      sourcePath,
+      _maxCatalogBytes,
+    );
+    final targetBytes = _readBytes(
+      _catalogFile(targetPath),
+      targetPath,
+      _maxCatalogBytes,
+    );
+    final source = _parse(
+      sourcePath,
+      _decodeAddDocument(sourceBytes, sourcePath),
+    );
+    final target = _parse(
+      targetPath,
+      _decodeAddDocument(targetBytes, targetPath),
+    );
+    final locale = target.locale;
+    if (locale != null &&
+        !RegExp(r'^[a-zA-Z]{2,8}(?:[-_][a-zA-Z0-9]{1,8}){0,3}$')
+            .hasMatch(locale)) {
+      throw const FormatException('Unsupported target locale identifier.');
+    }
+    final entries = <Map<String, Object?>>[];
+    var remaining = _maxCatalogBytes;
+    for (final key in source.messages.keys.toList()..sort()) {
+      final translation = target.messages[key];
+      if (translation != null && translation.trim().isNotEmpty) continue;
+      final entry = {
+        'key': key,
+        'status': 'untranslated',
+        'reason': translation == null ? 'missing' : 'blank',
+        'value': null,
+        'placeholders': _draftPlaceholders(source, key, escaping),
+      };
+      remaining -= utf8.encode(jsonEncode(entry)).length;
+      if (remaining < 0) {
+        throw const FormatException(
+          'The untranslated draft exceeds the size limit.',
+        );
+      }
+      entries.add(entry);
+    }
+    final draft = {
+      'schema_version': 1,
+      'scope': 'untranslated_arb_draft',
+      'source_path': sourcePath,
+      'target_path': targetPath,
+      if (locale != null) 'target_locale': locale,
+      'entries': entries,
+    };
+    final text = '${const JsonEncoder.withIndent('  ').convert(draft)}\n';
+    final bytes = utf8.encode(text);
+    if (bytes.length > _maxCatalogBytes) {
+      throw const FormatException(
+        'The untranslated draft exceeds the size limit.',
+      );
+    }
+    return (
+      text: text,
+      evidence: {
+        'scope': draft['scope'],
+        'source_path': sourcePath,
+        'source_sha256': _digest(sourceBytes),
+        'target_path': targetPath,
+        'target_sha256': _digest(targetBytes),
+        'configuration_path': inventory.configurationPath,
+        'configuration_sha256': _digest(inventory.configurationBytes),
+        'entry_count': entries.length,
+        'candidate_sha256': _digest(bytes),
+      },
+    );
+  }
+
+  static List<Map<String, Object?>> _draftPlaceholders(
+    _Catalog source,
+    String key,
+    bool escaping,
+  ) {
+    final Map<String, Set<ArbArgumentRole>> used;
+    try {
+      used = readArbArguments(source.messages[key]!, useEscaping: escaping);
+    } on ArbSyntaxIssue catch (issue) {
+      throw FormatException(
+        'Cannot draft ARB placeholders at offset ${issue.offset}: ${issue.reason}.',
+      );
+    }
+    final declared = source.placeholders[key];
+    if (declared != null &&
+        declared.keys.any((name) => !used.containsKey(name))) {
+      throw const FormatException(
+        'Unused placeholder declaration in the source message.',
+      );
+    }
+    final placeholders = <Map<String, Object?>>[];
+    for (final name in used.keys.toList()..sort()) {
+      final roles = _typedRoles(used[name]);
+      final type = declared?[name]?['type'];
+      if (roles.length > 1 ||
+          (type != null &&
+              !const {
+                'Object',
+                'String',
+                'int',
+                'num',
+                'double',
+                'DateTime',
+              }.contains(type)) ||
+          !_matchesDeclaredType(roles, type)) {
+        throw const FormatException(
+          'Unsupported ARB placeholder type or role.',
+        );
+      }
+      placeholders.add({
+        'name': name,
+        'type': type,
+        'roles': used[name]!.map((role) => role.name).toList()..sort(),
+      });
+    }
+    return placeholders;
+  }
+
   /// Captures an exact candidate and prepares a source-only insertion.
   ({
     String sourcePath,

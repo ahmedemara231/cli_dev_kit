@@ -216,6 +216,7 @@ Commands
   l10n generate --preview --flutter-sdk DIR Preview configured Flutter localization output
   l10n generate --expect-plan SHA --flutter-sdk DIR
                                             Publish reviewed localization output to new files
+  l10n scaffold TARGET OUTPUT --dry-run      Review missing and blank ARB translation slots
   l10n missing | duplicates | validate      Check configured Flutter ARB catalogs
   l10n missing --include-untranslated        Report likely untranslated messages by key
   l10n duplicates --include-values           Report identical ARB values by key
@@ -488,7 +489,11 @@ final class DevKitCli {
                         command.elementAtOrNull(2) == 'migrate')) ||
             verb == 'decision' && command.length > 1 && command[1] == 'add' ||
             verb == 'l10n' &&
-                const {'add', 'extract'}.contains(command.elementAtOrNull(1)) ||
+                const {
+                  'add',
+                  'extract',
+                  'scaffold',
+                }.contains(command.elementAtOrNull(1)) ||
             verb == 'core' && command.length > 1 && command[1] == 'index' ||
             verb == 'index' &&
                 command.elementAtOrNull(1) == '--snapshot' &&
@@ -2522,8 +2527,9 @@ final class DevKitCli {
     if (arguments.firstOrNull == 'generate') {
       return _generateLocalization(project, service, arguments.skip(1));
     }
-    if (arguments.firstOrNull == 'extract') {
-      return _extractLocalization(project, service, arguments.skip(1), dryRun);
+    if (arguments.firstOrNull == 'extract' ||
+        arguments.firstOrNull == 'scaffold') {
+      return _localizationDraft(project, service, arguments, dryRun);
     }
     const scopeUsage = 'l10n unused|hardcoded --path FILE [--path FILE ...]';
     final data = switch (arguments) {
@@ -2558,7 +2564,7 @@ final class DevKitCli {
         [target, ...others],
       ),
       _ => throw const FormatException(
-        'Usage: devkit l10n add KEY FILE | extract KEY OUTPUT --path FILE --line N --column N | generate --flutter-sdk DIR [--preview | --expect-plan SHA] | missing [--include-untranslated] | duplicates [--include-values] | validate | audit SOURCE TARGET [TARGET...] | $scopeUsage',
+        'Usage: devkit l10n add KEY FILE | scaffold TARGET OUTPUT | extract KEY OUTPUT --path FILE --line N --column N | generate --flutter-sdk DIR [--preview | --expect-plan SHA] | missing [--include-untranslated] | duplicates [--include-values] | validate | audit SOURCE TARGET [TARGET...] | $scopeUsage',
       ),
     };
     return switch (data['status']) {
@@ -2580,34 +2586,47 @@ final class DevKitCli {
     };
   }
 
-  Future<_Result> _extractLocalization(
+  Future<_Result> _localizationDraft(
     Project project,
     LocalizationService service,
-    Iterable<String> arguments,
+    List<String> arguments,
     bool dryRun,
   ) async {
-    const usage =
-        'l10n extract KEY OUTPUT --path FILE --line N --column N [--dry-run | --expect-plan SHA]';
-    final local =
-        (ArgParser()
-              ..addOption('path')
-              ..addOption('line')
-              ..addOption('column')
-              ..addOption('expect-plan'))
-            .parse(arguments);
-    _requireCount(local.rest, 2, usage);
-    final [key, output] = local.rest;
-    final path = local.option('path');
-    final line = int.tryParse(local.option('line') ?? '');
-    final column = int.tryParse(local.option('column') ?? '');
-    if (path == null ||
-        line == null ||
-        line < 1 ||
-        column == null ||
-        column < 1) {
-      throw const FormatException(
-        'Specify an exact Dart path, line and column.',
-      );
+    final extract = arguments.first == 'extract';
+    final parser = ArgParser()..addOption('expect-plan');
+    if (extract) {
+      parser
+        ..addOption('path')
+        ..addOption('line')
+        ..addOption('column');
+    }
+    final local = parser.parse(arguments.skip(1));
+    _requireCount(
+      local.rest,
+      2,
+      extract
+          ? 'l10n extract KEY OUTPUT --path FILE --line N --column N [--dry-run | --expect-plan SHA]'
+          : 'l10n scaffold TARGET OUTPUT [--dry-run | --expect-plan SHA]',
+    );
+    final [input, output] = local.rest;
+    final Future<({String text, Map<String, Object?> evidence})> Function()
+    prepare;
+    if (extract) {
+      final path = local.option('path');
+      final line = int.tryParse(local.option('line') ?? '');
+      final column = int.tryParse(local.option('column') ?? '');
+      if (path == null ||
+          line == null ||
+          line < 1 ||
+          column == null ||
+          column < 1) {
+        throw const FormatException(
+          'Specify an exact Dart path, line and column.',
+        );
+      }
+      prepare = () => service.prepareExtraction(input, path, line, column);
+    } else {
+      prepare = () => service.prepareUntranslatedDraft(input);
     }
     if (p.posix.extension(output).toLowerCase() != '.json') {
       throw const FormatException('Specify a project-local JSON draft path.');
@@ -2625,7 +2644,7 @@ final class DevKitCli {
       throw const FormatException('Supply a reviewed SHA-256 plan digest.');
     }
 
-    final draft = await service.prepareExtraction(key, path, line, column);
+    final draft = await prepare();
     final plan = {...draft.evidence, 'output': output};
     final digest = sha256.convert(utf8.encode(jsonEncode(plan))).toString();
     if (expected != null && expected != digest) {

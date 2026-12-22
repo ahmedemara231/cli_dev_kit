@@ -66,7 +66,22 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `upgrade releases FILE --from VERSION --to VERSION [--arch ARCH]` | Inspect stable Flutter Linux releases from a local archive snapshot. |
 | `transaction list\|inspect ID\|plan-recovery ID` | Inspect recorded creates and assess recovery evidence. |
 
-Write commands are create-only and refuse an existing target. For make, feature import, and API writes, the dry-run result records paths and SHA-256 of the formatted bytes. Use `--json` to receive one structured result, including on errors. Use `--offline --no-ai` to make these local modes explicit.
+Create-only commands refuse an existing target. Reviewed edits require explicit approval digests. For make, feature import, and API writes, the dry-run result records paths and SHA-256 of the formatted bytes. Use `--json` to receive one structured result, including on errors. Use `--offline --no-ai` to make these local modes explicit.
+
+For an existing Flutter ARB project, use `l10n missing --include-untranslated`
+to review missing, blank and identical messages. To prepare a translation
+worksheet for one target, run the following from the project root.
+
+```sh
+devkit --offline --no-ai --json l10n scaffold lib/l10n/app_ar.arb drafts/ar.json --dry-run
+devkit --offline --no-ai --json l10n scaffold lib/l10n/app_ar.arb drafts/ar.json --expect-plan SHA
+```
+
+Replace `SHA` with the reviewed `data.plan_sha256`. The new JSON file lists
+only missing and blank keys, with null values and source placeholder names,
+types and roles. Identical nonblank messages can be intentional. The command
+leaves both catalogs untouched. A worksheet is for human review and cannot
+be passed to Flutter as a translated ARB file.
 
 Use `--quiet` to suppress successful human summaries and `--verbose` to report
 operation start and completion on stderr. `--no-color` disables ANSI error

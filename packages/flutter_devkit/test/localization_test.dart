@@ -513,6 +513,218 @@ void main() {
     );
   });
 
+  group('l10n scaffold', () {
+    const template = 'strings/messages_en.arb';
+    const translation = 'strings/messages_ar.arb';
+    const draft = 'drafts/ar.json';
+    const scaffold = ['scaffold', translation, draft];
+    late File configuration;
+    late File source;
+    late File target;
+    late File output;
+
+    setUp(() async {
+      await runCli(['init'], 0);
+      configuration = write(
+        'l10n.yaml',
+        'arb-dir: strings\ntemplate-arb-file: messages_en.arb\n',
+      );
+      source = write(
+        template,
+        jsonEncode({
+          'welcome': 'Private greeting for {name}',
+          '@welcome': {
+            'description': 'Private description',
+            'placeholders': {
+              'name': {'type': 'String', 'example': 'Private example'},
+            },
+          },
+          'items': '{count, plural, one {Private item} other {{count} Private items}}',
+          'title': 'Private title',
+          'brand': 'Private brand',
+        }),
+      );
+      target = write(
+        translation,
+        jsonEncode({
+          '@@locale': 'ar',
+          'welcome': ' \t\n',
+          'title': 'عنوان خاص',
+          'brand': 'Private brand',
+          'legacy': '',
+        }),
+      );
+      output = File(p.join(root.path, 'drafts', 'ar.json'));
+    });
+
+    Future<Map> preview() async {
+      final result = await runL10n([...scaffold, '--dry-run'], 0);
+      expect(jsonEncode(result), isNot(contains('Private')));
+      expect(jsonEncode(result), isNot(contains('عنوان')));
+      expect(output.existsSync(), isFalse);
+      return result['data'] as Map;
+    }
+
+    test(
+      'creates only reviewed missing and blank entries with ICU roles',
+      () async {
+        final before = {
+          for (final file in [configuration, source, target])
+            file: file.readAsBytesSync(),
+        };
+        final review = await preview();
+        expect(review['status'], 'proposed');
+        expect(review['target_path'], translation);
+        expect(review['entry_count'], 2);
+        expect(review['configuration_sha256'], digest(configuration));
+        expect(review['source_sha256'], digest(source));
+        expect(review['target_sha256'], digest(target));
+        final plan = review['plan_sha256'] as String;
+        expect(plan, matches(r'^[0-9a-f]{64}$'));
+        expect((await preview())['plan_sha256'], plan);
+        await runL10n(scaffold, 7);
+        expect(output.existsSync(), isFalse);
+        for (final entry in before.entries) {
+          expect(entry.key.readAsBytesSync(), entry.value);
+        }
+
+        final result = await runL10n([...scaffold, '--expect-plan', plan], 0);
+        expect(jsonEncode(result), isNot(contains('Private')));
+        expect(jsonEncode(result), isNot(contains('عنوان')));
+        final created = result['data'] as Map;
+        expect(created['status'], 'created');
+        expect(digest(output), review['candidate_sha256']);
+        expect(jsonDecode(output.readAsStringSync()), {
+          'schema_version': 1,
+          'scope': 'untranslated_arb_draft',
+          'source_path': template,
+          'target_path': translation,
+          'target_locale': 'ar',
+          'entries': [
+            {
+              'key': 'items',
+              'status': 'untranslated',
+              'reason': 'missing',
+              'value': null,
+              'placeholders': [
+                {
+                  'name': 'count',
+                  'type': null,
+                  'roles': ['plural', 'value'],
+                },
+              ],
+            },
+            {
+              'key': 'welcome',
+              'status': 'untranslated',
+              'reason': 'blank',
+              'value': null,
+              'placeholders': [
+                {
+                  'name': 'name',
+                  'type': 'String',
+                  'roles': ['value'],
+                },
+              ],
+            },
+          ],
+        });
+        final receipt = await runCli([
+          'transaction',
+          'inspect',
+          created['transaction_id'] as String,
+        ], 0);
+        final transaction = receipt['data'] as Map;
+        expect(transaction['status'], 'complete');
+        expect(
+          (transaction['paths'] as List).single,
+          allOf(
+            containsPair('path', draft),
+            containsPair('expected_sha256', digest(output)),
+            containsPair('status', 'matches'),
+          ),
+        );
+        for (final entry in before.entries) {
+          expect(entry.key.readAsBytesSync(), entry.value);
+        }
+      },
+    );
+
+    test('binds approval to exact inputs and a vacant destination', () async {
+      final plan = (await preview())['plan_sha256'] as String;
+      final apply = [...scaffold, '--expect-plan', plan];
+      for (final file in [configuration, source, target]) {
+        final original = file.readAsBytesSync();
+        file.writeAsStringSync('\n', mode: FileMode.append);
+        final changed = file.readAsBytesSync();
+        await runL10n(apply, 2);
+        expect(file.readAsBytesSync(), changed);
+        expect(output.existsSync(), isFalse);
+        file.writeAsBytesSync(original);
+      }
+      await runL10n([
+        'scaffold',
+        translation,
+        'other.json',
+        '--expect-plan',
+        plan,
+      ], 2);
+      expect(File(p.join(root.path, 'other.json')).existsSync(), isFalse);
+      final config = File(p.join(root.path, 'devkit.yaml'));
+      final original = config.readAsStringSync();
+      config.writeAsStringSync(
+        original.replaceFirst(
+          'protected_paths: []',
+          'protected_paths: [drafts]',
+        ),
+      );
+      final protected = await runL10n(apply, 2);
+      expect(jsonEncode(protected).toLowerCase(), contains('protected path'));
+      expect(output.existsSync(), isFalse);
+      config.writeAsStringSync(original);
+      write(draft, 'Keep this draft');
+      await runL10n(apply, 2);
+      expect(output.readAsStringSync(), 'Keep this draft');
+    });
+
+    test('requires the exact path of a configured target', () async {
+      write('other/messages_ar.arb', target.readAsStringSync());
+      for (final path in [
+        template,
+        'other/messages_ar.arb',
+        'strings/messages_AR.arb',
+      ]) {
+        await runL10n(['scaffold', path, draft, '--dry-run'], 2);
+      }
+      expect(output.existsSync(), isFalse);
+    });
+
+    test(
+      'refuses invalid ICU, placeholder types, locales and duplicate keys',
+      () async {
+        for (final (file, input) in [
+          (source, '{"items":"Private {count, plural, one {item}}"}'),
+          (
+            source,
+            '{"items":"Private {count, plural, other {items}}",'
+                '"@items":{"placeholders":{"count":{"type":"String"}}}}',
+          ),
+          (target, '{"@@locale":"Private text"}'),
+          (source, r'{"items":"Private","\u0069tems":"Duplicate"}'),
+          (target, r'{"title":"Private","\u0074itle":"Duplicate"}'),
+        ]) {
+          final original = file.readAsBytesSync();
+          file.writeAsStringSync(input);
+          final result = await runL10n([...scaffold, '--dry-run'], 2);
+          expect(jsonEncode(result), isNot(contains('Private')));
+          expect(file.readAsStringSync(), input);
+          expect(output.existsSync(), isFalse);
+          file.writeAsBytesSync(original);
+        }
+      },
+    );
+  });
+
   test(
     'requires one generation mode and validates paths before SDK use',
     () async {

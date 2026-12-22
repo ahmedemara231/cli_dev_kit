@@ -1,9 +1,9 @@
 # Next tasks
 
-1. **T-006o, C22.16 (in progress).** Verify explicit exact-location Flutter extraction into a reviewed ARB addition draft. The focused extraction, journal and add handoff tests passed.
-2. **T-006n CI.** Scoped Linux tests, real Flutter and the exact Flutter fallback job passed. Check remaining Dart jobs and refresh the evidence.
+1. **C22.1, T-006q.** Compare existing localization outputs with the prior receipt and the staged Flutter output. Verify drift, missing files, protection and read-only replay.
+2. **C22 regeneration.** Review the existing generated-file replacement and interruption constraints before enabling any overwrite. Keep create-only publication intact.
 3. **T-009e, C38.1, C38.4 and C38.5.** The first combined gate at 63312c8 verified explicit missing cases. Five Flutter patch rows, five Dart patch rows and the exact Dart 3.14.0 changelog now have reconciled line evidence. Flutter 3.50.0 exact note classification is verified. Conventional app Kotlin aliases are verified as source declarations. The T-009e76 expanded gate verified all 30 native policy rows and real Flutter 3.50.1 and 3.50.2 Pub locks. Broader guidance, project applicability and the full capability closure remain open.
-4. Follow the full matrix for the current checkpoint and native regressions. All four jobs passed for the corrected Flutter localization checkpoint at 7775517.
+4. Check the native and Flutter CI matrix for T-006p. The preceding full matrix passed at 6c254d2.
 
 Check GitHub CI for the source revisions in the [verification report](VERIFICATION_REPORT.md).
 
