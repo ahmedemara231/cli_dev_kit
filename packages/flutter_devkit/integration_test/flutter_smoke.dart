@@ -1005,6 +1005,54 @@ Widget scopedCopy(AppLocalizations strings) => Column(
   }
   verifyCatalogBytes();
   verifyOutputHashes();
+  // Extend the disposable fixture only after the base-language gates pass.
+  _copyFixtures(fixtures, project, [
+    ('regional_test.dart.txt', 'test/regional_test.dart'),
+    ('lib/strings/messages_en_GB.arb', 'lib/strings/messages_en_GB.arb'),
+    ('lib/strings/messages_ar_EG.arb', 'lib/strings/messages_ar_EG.arb'),
+  ]);
+  final beforeRegional = _projectFileHashes(project);
+  final regional =
+      (jsonDecode(
+            await devkit([
+              'l10n',
+              'generate',
+              '--preview',
+              '--flutter-sdk',
+              sdkRoot,
+            ]),
+          ) as Map)['data']
+          as Map;
+  _verifyFileHashes(project, beforeRegional);
+  final regionalOutputs = (regional['files'] as Map).cast<String, String>();
+  if (jsonEncode(regional['locales']) != '["ar","ar_EG","en","en_GB"]' ||
+      regionalOutputs.length != expectedOutputs.length ||
+      !expectedOutputs.every(regionalOutputs.containsKey)) {
+    throw StateError(
+      'Expected four locale identities in three generated files.',
+    );
+  }
+  await _run(flutter, ['gen-l10n'], project);
+  for (final entry in regionalOutputs.entries) {
+    if (_fileHash(File(p.join(project.path, entry.key))) != entry.value) {
+      throw StateError('Regional output differs from the SDK at ${entry.key}.');
+    }
+  }
+  await _run(flutter, ['analyze', '--no-pub'], project);
+  await _run(flutter, [
+    'test',
+    '--no-pub',
+    '--reporter',
+    'expanded',
+    'test/regional_test.dart',
+  ], project);
+  for (final path in beforeRegional.keys.where(
+    (path) => path.endsWith('.arb'),
+  )) {
+    if (_fileHash(File(p.join(project.path, path))) != beforeRegional[path]) {
+      throw StateError('A regional catalog changed during verification.');
+    }
+  }
 }
 
 Future<String> _run(

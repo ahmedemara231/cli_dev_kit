@@ -811,6 +811,121 @@ void main() {
     },
   );
 
+  group('regional Flutter generation', () {
+    const configuration =
+        'arb-dir: strings\n'
+        'template-arb-file: messages_en.arb\n'
+        'output-dir: lib/generated\n'
+        'output-localization-file: messages.dart\n';
+
+    Map<String, String> snapshot() => {
+      for (final entity in root.listSync(recursive: true, followLinks: false))
+        entity.path: entity is File ? digest(entity) : 'directory',
+    };
+
+    setUp(() {
+      write(
+        'pubspec.yaml',
+        'name: regional_fixture\nflutter:\n  generate: true\n',
+      );
+      write('l10n.yaml', configuration);
+      catalog('strings/messages_en.arb', {
+        '@@locale': 'en',
+        'title': 'Private title',
+      });
+      catalog('strings/messages_en_GB.arb', {
+        '@@locale': 'en_GB',
+        'title': 'Private regional title',
+      });
+      catalog('strings/messages_ar.arb', {'title': 'عنوان'});
+      catalog('strings/messages_ar_EG.arb', {'title': 'عنوان مصري'});
+    });
+
+    Future<void> expectRefusal() async {
+      final before = snapshot();
+      await expectLater(
+        localization.captureGeneration(),
+        throwsFormatException,
+      );
+      expect(snapshot(), before);
+    }
+
+    test(
+      'captures all locales and groups implementations by language',
+      () async {
+        write(
+          'l10n.yaml',
+          '${configuration}preferred-supported-locales: [en_GB, ar_EG, en]\n',
+        );
+        final before = snapshot();
+        final capture = await localization.captureGeneration();
+        localization.verifyGenerationInputs(capture.evidence);
+        expect(capture.evidence['source_path'], 'strings/messages_en.arb');
+        expect(capture.evidence['locales'], ['ar', 'ar_EG', 'en', 'en_GB']);
+        expect(capture.projectedOptions['preferred-supported-locales'], [
+          'en_GB',
+          'ar_EG',
+          'en',
+        ]);
+        expect(capture.outputDirectory, 'lib/generated');
+        expect(capture.outputNames, [
+          'messages.dart',
+          'messages_ar.dart',
+          'messages_en.dart',
+        ]);
+        final files =
+            Directory(p.join(root.path, 'strings'))
+                .listSync()
+                .whereType<File>()
+                .toList()
+              ..sort((left, right) => left.path.compareTo(right.path));
+        expect(capture.catalogs, {
+          for (final file in files)
+            p.basename(file.path): file.readAsBytesSync(),
+        });
+        expect(capture.evidence['catalogs'], [
+          for (final file in files)
+            {
+              'path': 'strings/${p.basename(file.path)}',
+              'sha256': digest(file),
+            },
+        ]);
+        expect(jsonEncode(capture.evidence), isNot(contains('Private')));
+        expect(jsonEncode(capture.evidence), isNot(contains('عنوان')));
+        expect(snapshot(), before);
+      },
+    );
+
+    test(
+      'rejects invalid locale names, collisions and missing base languages',
+      () async {
+        for (final (name, data) in [
+          ('messages_en_US.arb', '{"@@locale":"en_AU"}'),
+          ('another_en_GB.arb', '{"@@locale":"en_GB"}'),
+          ('messages_en_us.arb', '{}'),
+          ('messages_fr_CA.arb', '{"@@locale":"fr_CA"}'),
+        ]) {
+          final invalid = write('strings/$name', data);
+          await expectRefusal();
+          invalid.deleteSync();
+        }
+      },
+    );
+
+    test('requires a base template and captured preferred locales', () async {
+      write(
+        'l10n.yaml',
+        configuration.replaceFirst('messages_en.arb', 'messages_en_GB.arb'),
+      );
+      await expectRefusal();
+      write(
+        'l10n.yaml',
+        '${configuration}preferred-supported-locales: [en_US]\n',
+      );
+      await expectRefusal();
+    });
+  });
+
   test('reports configured untranslated candidates only when requested', () async {
     final configuration = write(
       'l10n.yaml',

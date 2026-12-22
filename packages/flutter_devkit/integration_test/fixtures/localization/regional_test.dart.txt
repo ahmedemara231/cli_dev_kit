@@ -1,0 +1,43 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart' show DateFormat;
+import 'package:localization_smoke_fixture/strings/app_localizations.dart';
+
+void main() {
+  for (final (locale, direction, greeting, prefix) in [
+    (const Locale('en', 'GB'), TextDirection.ltr, 'Hiya, Sam!', 'Issued on '),
+    (const Locale('ar', 'EG'), TextDirection.rtl, 'أهلاً يا Sam!', 'بتاريخ '),
+  ]) {
+    testWidgets('$locale overrides greeting and inherits its dated message', (
+      tester,
+    ) async {
+      final date = DateTime(2026, 12, 1);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xFFFFFFFF),
+          locale: locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, _) {
+            final strings = AppLocalizations.of(context)!;
+            return Column(
+              children: [
+                Text(strings.greeting('Sam')),
+                Text(strings.issuedOn(date)),
+              ],
+            );
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      final title = find.text(greeting);
+      expect(title, findsOneWidget);
+      final context = tester.element(title);
+      expect(Localizations.localeOf(context), locale);
+      expect(Directionality.of(context), direction);
+      expect(AppLocalizations.of(context)!.localeName, locale.toString());
+      final formatted = DateFormat.yMMMMd(locale.toString()).format(date);
+      expect(find.text('$prefix$formatted'), findsOneWidget);
+    });
+  }
+}

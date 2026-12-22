@@ -2502,6 +2502,11 @@ capabilities:
       predecessor, configured file set and private backup with bounded read-only evidence.
     specification_section: 39
     status: verified
+  - id: C22.21
+    requirement: Generate regional Flutter catalogs alongside a base language, grouping Dart
+      implementations by language. Verify regional overrides, inherited formatting and direction.
+    specification_section: 39
+    status: verified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
   implementation_paths:
@@ -2557,7 +2562,8 @@ capabilities:
     - T-006r/Translation fallback
     - T-006s/Single-locale refresh
     - T-006t/Refresh inspection
-    source_revision: T-006t
+    - T-006u/Regional Flutter generation
+    source_revision: T-006u
   limitations:
   - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
     Runtime evidence covers the synthetic English and Arabic fixture on Linux.
@@ -2566,7 +2572,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Check native CI for T-006s. Verify project-native Flutter regional catalog generation and locale selection.
+  next_action: Check native CI for T-006s. Verify Flutter script and region inheritance with explicit script parents.
 - id: C23
   name: AI Agent Integration
   specification_refs:

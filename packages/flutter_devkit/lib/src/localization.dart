@@ -112,17 +112,17 @@ final class LocalizationService {
     var remainingBytes = _maxGenerationCatalogBytes;
     for (final path in [inventory.source, ...inventory.targets]..sort()) {
       final filename = p.posix.basename(path);
-      final language = _baseLocaleArb.firstMatch(filename)?.group(1);
-      if (language == null) {
+      final locale = _generationLocaleArb.firstMatch(filename)?.group(1);
+      if (locale == null) {
         throw const FormatException(
-          'Flutter generation preview requires supported base-locale ARB filenames.',
+          'Flutter generation preview requires supported language or regional ARB filenames.',
         );
       }
       final captured = _captureGenerationArb(path, remainingBytes);
-      if ((captured.locale != null && captured.locale != language) ||
-          !locales.add(language)) {
+      if ((captured.locale != null && captured.locale != locale) ||
+          !locales.add(locale)) {
         throw const FormatException(
-          'Each Flutter ARB must have a distinct base locale matching its filename.',
+          'Each Flutter ARB must have a distinct locale matching its filename.',
         );
       }
       if (path == inventory.source && !captured.hasMessages) {
@@ -132,11 +132,18 @@ final class LocalizationService {
       catalogs[filename] = captured.bytes;
       sources.add({'path': path, 'sha256': _digest(captured.bytes)});
     }
+    // Flutter emits the regional subclasses in their language's Dart file.
+    final languages = locales.map((locale) => locale.split('_').first).toSet();
+    if (!locales.containsAll(languages)) {
+      throw const FormatException(
+        'Each regional ARB requires its base language catalog.',
+      );
+    }
     if (projectedOptions['preferred-supported-locales']
         case final List preferred
         when preferred.any((locale) => !locales.contains(locale))) {
       throw const FormatException(
-        'Preferred locales must match captured base locales.',
+        'Preferred locales must match captured locales.',
       );
     }
     return (
@@ -157,8 +164,8 @@ final class LocalizationService {
       outputFile: outputFile,
       outputNames: [
         outputFile,
-        for (final locale in locales)
-          '${p.posix.basenameWithoutExtension(outputFile)}_$locale.dart',
+        for (final language in languages)
+          '${p.posix.basenameWithoutExtension(outputFile)}_$language.dart',
       ]..sort(),
     );
   }
@@ -190,6 +197,9 @@ final class LocalizationService {
     }
   }
 
+  static final _generationLocaleArb = RegExp(
+    r'^(?:[A-Za-z][A-Za-z0-9]{2,}_)?([a-z]{2}(?:_[A-Z]{2})?)\.arb$',
+  );
   static final _baseLocaleArb = RegExp(
     r'^(?:[A-Za-z][A-Za-z0-9]{2,}_)?([a-z]{2})\.arb$',
   );
