@@ -276,6 +276,7 @@
 | T-006s | Implement reviewed single-locale regeneration with a private original, staged manifest and reusable receipt. Real Flutter replay passed. A late manifest mutation now keeps the transaction incomplete. |
 | T-006t | Inspect a recorded locale refresh, backup and sibling files without applying recovery or exposing message bodies. |
 | T-006u | Group regional Flutter ARBs by language and verify locale-specific greetings and inherited date formatting. |
+| T-006v | Generate script and region-specific Flutter locales with verified inheritance from the correct script parent. |
 | T-011b | Export a deterministic local bundle with an exact installed profile, selected resources and create-only protections. |
 | T-011c | Preview exact local profile bundle installation with catalog and resource destinations, hashes, effective protections and zero writes. |
 | T-011d | Install reviewed local bundles with exact digests, create-only receipt and output publication, and non-destructive retry. |

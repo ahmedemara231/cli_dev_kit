@@ -2507,6 +2507,11 @@ capabilities:
       implementations by language. Verify regional overrides, inherited formatting and direction.
     specification_section: 39
     status: verified
+  - id: C22.22
+    requirement: Capture script and script-country Flutter ARBs with exact identities and verify
+      actual script-parent inheritance and regional overrides in grouped generated output.
+    specification_section: 39
+    status: verified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
   implementation_paths:
@@ -2563,16 +2568,17 @@ capabilities:
     - T-006s/Single-locale refresh
     - T-006t/Refresh inspection
     - T-006u/Regional Flutter generation
-    source_revision: T-006u
+    - T-006v/Script and region inheritance
+    source_revision: T-006v
   limitations:
   - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
-    Runtime evidence covers the synthetic English and Arabic fixture on Linux.
+    Runtime evidence covers independent English, Arabic and Chinese fixtures on Linux.
     Usage analysis covers explicit Dart files with matched generated accessors. Dynamic or out-of-scope
     usage, additional adapters and safe catalog editing require further evidence.
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Check native CI for T-006s. Verify Flutter script and region inheritance with explicit script parents.
+  next_action: Check native CI for T-006s. Distinguish catalog gaps from inherited keys in regional Flutter reports.
 - id: C23
   name: AI Agent Integration
   specification_refs:

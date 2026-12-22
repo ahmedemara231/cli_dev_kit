@@ -358,6 +358,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C22.19 | §§39 and 88 | T-006s binds one changed locale to the completed output set, candidate, inputs and prior transaction. Private original, successive Flutter publications and interrupted verification passed on Linux. Native matrix pending. |
 | C22.20 | §§39 and 88 | T-006t checks completed and interrupted refresh manifests, compares the predecessor and current files with protection checks, and verifies read-only original, refreshed, changed and unavailable outcomes. |
 | C22.21 | §39 | T-006u groups country-specific catalogs into their language outputs, verifies exact SDK hashes and exercises regional widget selection, inherited formatting and direction. |
+| C22.22 | §39 | T-006v verifies exact Flutter script, script-country and language generation, typed overrides and script-parent inheritance on zh, zh_Hant and zh_Hant_TW. |
 | C52.4 | §§11, 62, 82, 86 | T-011b verifies exact versioned local bundle export, independently inspected deterministic output, project-relative resources, protected scoped writes and unchanged active selection. |
 | C52.5 | §§11, 82, 86 | T-011c verifies source and normalized catalog digests, version-scoped resource paths, effective protection, occupancy and unsafe conflicts. Project bytes and active selection stay intact. |
 | C52.6 | §§11, 82, 86, 88 | T-011d verifies exact local approved publication, protected paths, interrupted retry and competing writers. Active selection stays independent. |

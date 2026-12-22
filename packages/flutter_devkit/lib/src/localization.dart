@@ -115,7 +115,7 @@ final class LocalizationService {
       final locale = _generationLocaleArb.firstMatch(filename)?.group(1);
       if (locale == null) {
         throw const FormatException(
-          'Flutter generation preview requires supported language or regional ARB filenames.',
+          'Flutter generation preview requires supported language, script or regional ARB filenames.',
         );
       }
       final captured = _captureGenerationArb(path, remainingBytes);
@@ -136,7 +136,7 @@ final class LocalizationService {
     final languages = locales.map((locale) => locale.split('_').first).toSet();
     if (!locales.containsAll(languages)) {
       throw const FormatException(
-        'Each regional ARB requires its base language catalog.',
+        'Each script or regional ARB requires its base language catalog.',
       );
     }
     if (projectedOptions['preferred-supported-locales']
@@ -198,7 +198,7 @@ final class LocalizationService {
   }
 
   static final _generationLocaleArb = RegExp(
-    r'^(?:[A-Za-z][A-Za-z0-9]{2,}_)?([a-z]{2}(?:_[A-Z]{2})?)\.arb$',
+    r'^(?:[A-Za-z][A-Za-z0-9]{2,}_)?([a-z]{2}(?:_[A-Z][a-z]{3})?(?:_[A-Z]{2})?)\.arb$',
   );
   static final _baseLocaleArb = RegExp(
     r'^(?:[A-Za-z][A-Za-z0-9]{2,}_)?([a-z]{2})\.arb$',

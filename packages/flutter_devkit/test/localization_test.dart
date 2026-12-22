@@ -896,6 +896,44 @@ void main() {
       },
     );
 
+    test('groups script parents and regions with the base language', () async {
+      for (final locale in ['zh', 'zh_Hant', 'zh_Hant_TW', 'zh_Hans_CN']) {
+        catalog('strings/messages_$locale.arb', {
+          '@@locale': locale,
+          'title': '示例',
+        });
+      }
+      final before = snapshot();
+      final capture = await localization.captureGeneration();
+      expect(capture.evidence['locales'], [
+        'ar',
+        'ar_EG',
+        'en',
+        'en_GB',
+        'zh',
+        'zh_Hans_CN',
+        'zh_Hant',
+        'zh_Hant_TW',
+      ]);
+      expect(capture.outputNames, [
+        'messages.dart',
+        'messages_ar.dart',
+        'messages_en.dart',
+        'messages_zh.dart',
+      ]);
+      expect(snapshot(), before);
+      final parent = write(
+        'strings/messages_zh_Hant.arb',
+        '{"title":"edited"}',
+      );
+      expect(
+        () => localization.verifyGenerationInputs(capture.evidence),
+        throwsFormatException,
+      );
+      parent.writeAsStringSync('{"@@locale":"zh_Hans"}');
+      await expectRefusal();
+    });
+
     test(
       'rejects invalid locale names, collisions and missing base languages',
       () async {
@@ -903,6 +941,10 @@ void main() {
           ('messages_en_US.arb', '{"@@locale":"en_AU"}'),
           ('another_en_GB.arb', '{"@@locale":"en_GB"}'),
           ('messages_en_us.arb', '{}'),
+          ('messages_en_latn.arb', '{}'),
+          ('messages_en_Latn_us.arb', '{}'),
+          ('messages_en_US_Latn.arb', '{}'),
+          ('messages_zh_Hant.arb', '{}'),
           ('messages_fr_CA.arb', '{"@@locale":"fr_CA"}'),
         ]) {
           final invalid = write('strings/$name', data);

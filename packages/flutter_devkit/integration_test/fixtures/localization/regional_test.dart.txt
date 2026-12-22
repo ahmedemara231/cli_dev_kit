@@ -7,8 +7,25 @@ void main() {
   for (final (locale, direction, greeting, prefix) in [
     (const Locale('en', 'GB'), TextDirection.ltr, 'Hiya, Sam!', 'Issued on '),
     (const Locale('ar', 'EG'), TextDirection.rtl, 'أهلاً يا Sam!', 'بتاريخ '),
+    (const Locale('zh'), TextDirection.ltr, '你好，Sam！', '日期：'),
+    (
+      const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+      TextDirection.ltr,
+      '您好，Sam！',
+      '日期：',
+    ),
+    (
+      const Locale.fromSubtags(
+        languageCode: 'zh',
+        scriptCode: 'Hant',
+        countryCode: 'TW',
+      ),
+      TextDirection.ltr,
+      '您好，Sam！',
+      '核發日期：',
+    ),
   ]) {
-    testWidgets('$locale overrides greeting and inherits its dated message', (
+    testWidgets('$locale selects the expected greeting and formatted date', (
       tester,
     ) async {
       final date = DateTime(2026, 12, 1);

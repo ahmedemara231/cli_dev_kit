@@ -1010,6 +1010,8 @@ Widget scopedCopy(AppLocalizations strings) => Column(
     ('regional_test.dart.txt', 'test/regional_test.dart'),
     ('lib/strings/messages_en_GB.arb', 'lib/strings/messages_en_GB.arb'),
     ('lib/strings/messages_ar_EG.arb', 'lib/strings/messages_ar_EG.arb'),
+    for (final locale in ['zh', 'zh_Hant', 'zh_Hant_TW'])
+      ('lib/strings/messages_$locale.arb', 'lib/strings/messages_$locale.arb'),
   ]);
   final beforeRegional = _projectFileHashes(project);
   final regional =
@@ -1025,11 +1027,16 @@ Widget scopedCopy(AppLocalizations strings) => Column(
           as Map;
   _verifyFileHashes(project, beforeRegional);
   final regionalOutputs = (regional['files'] as Map).cast<String, String>();
-  if (jsonEncode(regional['locales']) != '["ar","ar_EG","en","en_GB"]' ||
-      regionalOutputs.length != expectedOutputs.length ||
-      !expectedOutputs.every(regionalOutputs.containsKey)) {
+  const expectedRegional = {
+    ...expectedOutputs,
+    'lib/strings/app_localizations_zh.dart',
+  };
+  if (jsonEncode(regional['locales']) !=
+          '["ar","ar_EG","en","en_GB","zh","zh_Hant","zh_Hant_TW"]' ||
+      regionalOutputs.length != expectedRegional.length ||
+      !expectedRegional.every(regionalOutputs.containsKey)) {
     throw StateError(
-      'Expected four locale identities in three generated files.',
+      'Expected seven locale identities in four generated files.',
     );
   }
   await _run(flutter, ['gen-l10n'], project);
