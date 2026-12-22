@@ -2402,7 +2402,7 @@ capabilities:
   - id: C22.2
     requirement: Apply section 49 (Mandatory fallback matrix) to Localization.
     specification_section: 49
-    status: partially_implemented
+    status: verified
   - id: C22.3
     requirement: Discover and inventory bounded project-local Flutter ARB catalogs from explicit
       localization configuration or confirmed Flutter generation defaults.
@@ -2491,6 +2491,12 @@ capabilities:
       Flutter output. Bind changed paths to the prior receipt, reject drift and preserve the project.
     specification_section: 39
     status: verified
+  - id: C22.19
+    requirement: Apply one changed generated locale from a reviewed full publication baseline.
+      Keep a private original, recheck inputs and protections, verify the full output set and
+      permit subsequent reviews only with a completed receipt.
+    specification_section: 39
+    status: implemented_unverified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
   implementation_paths:
@@ -2501,6 +2507,7 @@ capabilities:
   commands:
   - l10n generate --preview --flutter-sdk DIR
   - l10n generate --preview --from-transaction ID --flutter-sdk DIR
+  - l10n generate --expect-plan SHA --from-transaction ID --flutter-sdk DIR
   - l10n generate --expect-plan SHA --flutter-sdk DIR
   - l10n add KEY FILE --dry-run
   - l10n add KEY FILE --expect-configuration SHA --expect-baseline SHA --expect-candidate SHA
@@ -2541,7 +2548,9 @@ capabilities:
     - T-006o/Extraction matrix
     - T-006p/Untranslated target draft
     - T-006q/Publication comparison
-    source_revision: T-006q
+    - T-006r/Translation fallback
+    - T-006s/Single-locale refresh
+    source_revision: T-006s
   limitations:
   - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
     Runtime evidence covers the synthetic English and Arabic fixture on Linux.
@@ -2550,7 +2559,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Verify T-006r through the compiled offline CLI and generated widget tests before closing the translation fallback.
+  next_action: Verify reviewed single-locale updates and reusable receipts through real Flutter and the native matrix.
 - id: C23
   name: AI Agent Integration
   specification_refs:

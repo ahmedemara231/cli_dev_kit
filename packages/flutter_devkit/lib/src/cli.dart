@@ -216,6 +216,8 @@ Commands
   l10n generate --preview --flutter-sdk DIR Preview configured Flutter localization output
   l10n generate --preview --from-transaction ID --flutter-sdk DIR
                                             Compare prior publication with staged output
+  l10n generate --expect-plan SHA --from-transaction ID --flutter-sdk DIR
+                                            Refresh one reviewed generated locale
   l10n generate --expect-plan SHA --flutter-sdk DIR
                                             Publish reviewed localization output to new files
   l10n scaffold TARGET OUTPUT --dry-run      Review missing and blank ARB translation slots
@@ -2676,7 +2678,7 @@ final class DevKitCli {
     Iterable<String> arguments,
   ) async {
     const usage =
-        'l10n generate --flutter-sdk DIR [--preview [--from-transaction ID] | --expect-plan SHA]';
+        'l10n generate --flutter-sdk DIR [--from-transaction ID] [--preview | --expect-plan SHA]';
     final local =
         (ArgParser()
               ..addFlag('preview', negatable: false)
@@ -2688,9 +2690,6 @@ final class DevKitCli {
     final sdk = local.option('flutter-sdk');
     final preview = local.flag('preview');
     final prior = local.option('from-transaction');
-    if (prior != null && !preview) {
-      throw const FormatException('Publication comparison requires --preview.');
-    }
     final expected = local.option('expect-plan');
     if (sdk == null ||
         !p.isAbsolute(sdk) ||
@@ -2736,7 +2735,7 @@ final class DevKitCli {
       }
 
       final baseline = prior == null ? null : publicationHashes(prior);
-      if (!preview) approvedDestinations();
+      if (!preview && prior == null) approvedDestinations();
       final staged = await stageFlutterLocalization(
         sdkRoot: sdk,
         options: capture.projectedOptions,
@@ -2762,6 +2761,7 @@ final class DevKitCli {
             : 'reviewed_flutter_regeneration',
         if (baseline != null) ...{
           'from_transaction': prior,
+          'replacement_scope': 'single_locale_only',
           'baseline_files': baseline,
           'changed_files': [
             for (final path in baseline.keys)
@@ -2785,21 +2785,69 @@ final class DevKitCli {
           'Localization output no longer matches the reviewed plan digest.',
         );
       }
-      final current = await service.captureGeneration();
-      if (current.outputDirectory != output ||
-          current.outputFile != capture.outputFile ||
-          jsonEncode(current.evidence) != jsonEncode(capture.evidence)) {
-        throw const FormatException(
-          'Localization inputs changed during generation.',
-        );
+      Future<void> verifyInputs() async {
+        final current = await service.captureGeneration();
+        if (current.outputDirectory != output ||
+            current.outputFile != capture.outputFile ||
+            jsonEncode(current.evidence) != jsonEncode(capture.evidence)) {
+          throw const FormatException(
+            'Localization inputs changed during generation.',
+          );
+        }
       }
+
+      await verifyInputs();
       if (prior != null) {
         if (jsonEncode(publicationHashes(prior)) != jsonEncode(baseline)) {
           throw const FormatException(
             'The publication changed during generation.',
           );
         }
-        return _Result.ok({...evidence, 'status': 'previewed'});
+        if (preview) return _Result.ok({...evidence, 'status': 'previewed'});
+        if (!ConfigEditWriter.isSupported) {
+          return _Result.error(
+            5,
+            'unavailable',
+            'Locale refresh requires Linux, macOS or Windows.',
+          );
+        }
+        try {
+          final refresh = await refreshLocalizationPublication(
+            project: project,
+            transactionId: prior,
+            planDigest: planDigest,
+            entrypoint: entrypoint,
+            files: files,
+            baselineHashes: baseline!,
+            recheck: () {
+              service.verifyGenerationInputs(capture.evidence);
+              return _protectedPaths(_effectiveConfig(project));
+            },
+            verifyInputs: verifyInputs,
+          );
+          return _Result.ok({
+            ...evidence,
+            'status': 'refreshed',
+            'backup': refresh.backup,
+            'transaction_id': refresh.transactionId,
+          });
+        } on ConfigEditWriteFailure catch (failure) {
+          return _Result.error(
+            6,
+            'localization_refresh_failed',
+            failure.reason,
+          );
+        } on LocalizationRefreshFailure catch (failure) {
+          return _Result.error(
+            4,
+            'journal_incomplete',
+            'Inspect the incomplete refresh receipt and current output before recovery.',
+            {
+              'transaction_id': failure.transactionId,
+              if (failure.backup != null) 'backup': failure.backup,
+            },
+          );
+        }
       }
       final changes = approvedDestinations();
       final journal = CreateJournal(project);

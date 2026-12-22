@@ -272,7 +272,8 @@
 | T-006o | Extract an explicitly selected Flutter literal into a reviewed create-only ARB draft with deterministic String placeholders. |
 | T-006p | Add reviewed JSON drafts for missing and blank ARB target messages with explicit untranslated values and placeholder metadata. |
 | T-006q | Compare staged Flutter generation with a matching prior publication and reject drift before offering a regeneration plan. |
-| T-006r | Exercise the no-AI localization fallback from an interpolated widget literal through the actual generated accessor. Verification in progress. |
+| T-006r | Exercise the no-AI localization fallback from an interpolated widget literal through the actual generated accessor. Linux Flutter verified. |
+| T-006s | Implement reviewed single-locale regeneration with a private original, staged manifest and reusable receipt. Real Flutter verification in progress. |
 | T-011b | Export a deterministic local bundle with an exact installed profile, selected resources and create-only protections. |
 | T-011c | Preview exact local profile bundle installation with catalog and resource destinations, hashes, effective protections and zero writes. |
 | T-011d | Install reviewed local bundles with exact digests, create-only receipt and output publication, and non-destructive retry. |

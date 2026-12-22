@@ -795,7 +795,66 @@ Text reviewTitle(String name) => Text('Review for $name');
       'Expected a stable comparison for the changed Arabic output.',
     );
   }
+  final refresh = compare.take(compare.length - 1).toList();
+  final beforeStale = _projectFileHashes(project);
+  await devkit([
+    ...refresh,
+    '--expect-plan',
+    current['plan_sha256'] as String,
+  ], expectedExit: 2);
+  _verifyFileHashes(project, beforeStale);
+  final refreshed =
+      (jsonDecode(
+            await devkit([
+              ...refresh,
+              '--expect-plan',
+              changed['plan_sha256'] as String,
+            ]),
+          ) as Map)['data']
+          as Map;
+  final successor = refreshed['transaction_id'] as String;
+  if (refreshed['status'] != 'refreshed' ||
+      successor == transactionId ||
+      _fileHash(localeFile) != (changed['files'] as Map)[localePath] ||
+      _fileHash(File(p.join(project.path, refreshed['backup'] as String))) !=
+          outputFiles[localePath] ||
+      outputFiles.entries.any(
+        (entry) =>
+            entry.key != localePath &&
+            _fileHash(File(p.join(project.path, entry.key))) != entry.value,
+      )) {
+    throw StateError(
+      'The reviewed locale refresh lost its baseline or changed a sibling.',
+    );
+  }
+  final updatedHashes = _projectFileHashes(project);
+  await devkit(compare, expectedExit: 2);
+  _verifyFileHashes(project, updatedHashes);
   targetFile.writeAsBytesSync(originalTranslation);
+  final revert = [...refresh.take(refresh.length - 1), successor];
+  final revertPlan =
+      (jsonDecode(await devkit([...revert, '--preview'])) as Map)['data']
+          as Map;
+  if ((revertPlan['changed_files'] as List).single != localePath ||
+      (revertPlan['files'] as Map)[localePath] != outputFiles[localePath]) {
+    throw StateError(
+      'Expected the successor to recognize the restored fixture.',
+    );
+  }
+  final restored =
+      (jsonDecode(
+            await devkit([
+              ...revert,
+              '--expect-plan',
+              revertPlan['plan_sha256'] as String,
+            ]),
+          ) as Map)['data']
+          as Map;
+  if (restored['status'] != 'refreshed' ||
+      _fileHash(File(p.join(project.path, restored['backup'] as String))) !=
+          (changed['files'] as Map)[localePath]) {
+    throw StateError('Second reviewed refresh omitted the prior locale.');
+  }
   verifyCatalogBytes();
   verifyOutputHashes();
 

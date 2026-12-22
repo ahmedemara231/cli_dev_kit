@@ -25,11 +25,13 @@ void main() {
 
   tearDown(() => root.deleteSync(recursive: true));
 
+  Map<String, String> hashes(Map<String, List<int>> files) => {
+    for (final file in files.entries)
+      file.key: sha256.convert(file.value).toString(),
+  };
+
   String publish(Map<String, List<int>> files, {bool complete = true}) {
-    final operation = CreateJournal(project).begin({
-      for (final file in files.entries)
-        file.key: sha256.convert(file.value).toString(),
-    });
+    final operation = CreateJournal(project).begin(hashes(files));
     for (final entry in files.entries) {
       final file = File(project.resolve(entry.key));
       file.parent.createSync(recursive: true);
@@ -157,4 +159,216 @@ void main() {
         ? 'Windows link creation needs a developer-mode or privileged runner.'
         : false,
   );
+
+  group('refresh a published locale', () {
+    const english = 'lib/strings/app_localizations_en.dart';
+    final original = {...outputs, english: utf8.encode('// Private English\n')};
+    final staged = {...original, arabic: utf8.encode('// Private أهلاً\r\n')};
+    late String prior;
+
+    setUp(() => prior = publish(original));
+
+    Future<({String transactionId, String backup})> refresh({
+      String? transactionId,
+      Map<String, List<int>>? files,
+      Map<String, String>? baseline,
+      List<String> Function()? recheck,
+      Future<void> Function()? verifyInputs,
+    }) {
+      final candidate = files ?? staged;
+      return refreshLocalizationPublication(
+        project: project,
+        transactionId: transactionId ?? prior,
+        planDigest: sha256
+            .convert(utf8.encode(jsonEncode(hashes(candidate))))
+            .toString(),
+        entrypoint: entrypoint,
+        files: candidate,
+        baselineHashes: baseline ?? hashes(original),
+        recheck: recheck ?? () => const [],
+        verifyInputs: verifyInputs,
+      );
+    }
+
+    Future<void> refuse(Future<Object> Function() attempt) async {
+      final before = snapshot();
+      await expectLater(attempt(), throwsFormatException);
+      expect(snapshot(), before);
+    }
+
+    test(
+      'retains exact backups and reusable receipts over two refreshes',
+      () async {
+        final first = await refresh();
+        expect(first.transactionId, isNot(prior));
+        expect(first.backup, startsWith('.devkit/l10n-edits/edit-'));
+        final backup = File(project.resolve(first.backup));
+        expect(backup.readAsBytesSync(), original[arabic]);
+        expect(
+          CreateJournal(project).inspect(first.transactionId)['status'],
+          'complete',
+        );
+        final captured = captureLocalizationPublication(
+          project,
+          first.transactionId,
+          original.keys,
+          [],
+        );
+        expect(captured, staged);
+        reject(prior, destinations: original.keys);
+
+        final next = {
+          ...staged,
+          english: utf8.encode('// Private updated English\n'),
+        };
+        final second = await refresh(
+          transactionId: first.transactionId,
+          files: next,
+          baseline: hashes(captured),
+        );
+        expect(second.transactionId, isNot(first.transactionId));
+        expect(second.backup, isNot(first.backup));
+        expect(
+          File(project.resolve(second.backup)).readAsBytesSync(),
+          staged[english],
+        );
+        expect(backup.readAsBytesSync(), original[arabic]);
+        expect(
+          captureLocalizationPublication(
+            project,
+            second.transactionId,
+            original.keys,
+            [],
+          ),
+          next,
+        );
+        reject(first.transactionId, destinations: original.keys);
+      },
+    );
+
+    test(
+      'requires exactly one changed locale and an unchanged entrypoint',
+      () async {
+        final changed = utf8.encode('// Private changed\n');
+        for (final files in [
+          original,
+          {...original, entrypoint: changed},
+          {...staged, english: changed},
+        ]) {
+          await refuse(() => refresh(files: files));
+        }
+      },
+    );
+
+    test(
+      'refuses stale approved hashes and edits to a sibling output',
+      () async {
+        final stale = hashes(original)..[arabic] = '0' * 64;
+        await refuse(() => refresh(baseline: stale));
+        File(project.resolve(english))
+            .writeAsStringSync('// Private local edit');
+        await refuse(() => refresh());
+      },
+    );
+
+    test(
+      'rechecks inputs and current output and storage protections',
+      () async {
+        await refuse(
+          () => refresh(
+            recheck: () => throw const FormatException('Catalog changed.'),
+          ),
+        );
+        for (final path in [
+          arabic,
+          '.devkit/l10n-publications',
+          '.devkit/l10n-edits',
+          CreateJournal.storagePath,
+        ]) {
+          await refuse(() => refresh(recheck: () => [path]));
+        }
+      },
+    );
+
+    test(
+      'rejects a changed successor manifest even with matching outputs',
+      () async {
+        final first = await refresh();
+        final record = CreateJournal(project).inspect(first.transactionId);
+        final row = (record['paths'] as List).single as Map;
+        final manifest = File(project.resolve(row['path'] as String));
+        final text = manifest.readAsStringSync();
+        expect(text, isNot(contains('Private')));
+        final metadata = jsonDecode(text) as Map;
+        expect(metadata['files'], hashes(staged));
+        expect(metadata['baseline_files'], hashes(original));
+        expect(metadata['from_transaction'], prior);
+        expect(metadata['changed_path'], arabic);
+        expect(metadata['backup'], first.backup);
+        metadata['backup'] = 'different';
+        manifest.writeAsStringSync(jsonEncode(metadata));
+        reject(first.transactionId, destinations: original.keys);
+      },
+    );
+
+    test(
+      'keeps an interrupted staged receipt incomplete before replacement',
+      () async {
+        final storage = Directory(project.resolve('.devkit/l10n-publications'));
+        final journal = CreateJournal(project);
+        await expectLater(
+          refresh(
+            recheck: () {
+              if (storage.existsSync() && storage.listSync().isNotEmpty) {
+                throw const FormatException('Inputs changed after staging.');
+              }
+              return [];
+            },
+          ),
+          throwsA(
+            isA<LocalizationRefreshFailure>().having(
+              (error) => error.backup,
+              'retained backup',
+              isNull,
+            ),
+          ),
+        );
+        final interrupted = journal.list().singleWhere(
+          (row) => row['id'] != prior,
+        );
+        expect(interrupted['status'], 'incomplete');
+        expect(interrupted['recorded_paths'], 1);
+        reject(interrupted['id'] as String, destinations: original.keys);
+        expect(
+          captureLocalizationPublication(project, prior, original.keys, []),
+          original,
+        );
+      },
+    );
+
+    test('retains the backup when final input verification fails', () async {
+      late LocalizationRefreshFailure failure;
+      try {
+        await refresh(
+          verifyInputs: () async =>
+              throw const FormatException('Inputs changed after replacement.'),
+        );
+        fail('Expected the post-replacement check to reject the refresh.');
+      } on LocalizationRefreshFailure catch (error) {
+        failure = error;
+      }
+      expect(
+        CreateJournal(project).inspect(failure.transactionId)['status'],
+        'incomplete',
+      );
+      expect(
+        File(project.resolve(failure.backup!)).readAsBytesSync(),
+        original[arabic],
+      );
+      for (final entry in staged.entries) {
+        expect(File(project.resolve(entry.key)).readAsBytesSync(), entry.value);
+      }
+      reject(failure.transactionId, destinations: original.keys);
+    });
+  }, skip: !(Platform.isLinux || Platform.isMacOS || Platform.isWindows));
 }

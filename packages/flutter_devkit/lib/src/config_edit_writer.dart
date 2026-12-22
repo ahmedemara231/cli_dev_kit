@@ -77,6 +77,7 @@ final class ConfigEditWriter {
     required List<int> originalBytes,
     required List<int> candidateBytes,
     required List<String> Function() recheck,
+    void Function(String backup)? onStaged,
   }) async {
     if (!isSupported) {
       throw const ConfigEditWriteFailure(
@@ -89,7 +90,7 @@ final class ConfigEditWriter {
 
     try {
       if (Platform.isWindows) {
-        return _replaceOnWindows(original, candidate, recheck);
+        return _replaceOnWindows(original, candidate, recheck, onStaged);
       }
       final owner = int.tryParse(_utility('id', ['-u']).trim());
       if (owner == null) throw _unavailable;
@@ -99,7 +100,7 @@ final class ConfigEditWriter {
         if (!_sameEntry(entry, _entry(_lock, _regularType))) throw _unsafe;
         _checkProtections(recheck());
         _ensureIgnore(owner);
-        return _publish(original, candidate, owner, recheck);
+        return _publish(original, candidate, owner, recheck, onStaged);
       });
     } on FileSystemException {
       throw _unavailable;
@@ -133,6 +134,7 @@ final class ConfigEditWriter {
     List<int> original,
     List<int> candidate,
     List<String> Function() recheck,
+    void Function(String backup)? onStaged,
   ) {
     final target = _path(_target);
     final parent = _targetParent;
@@ -195,6 +197,7 @@ final class ConfigEditWriter {
         storage.createFile(stagedPath);
         stagedId = storage.verify(stagedPath, isDirectory: false);
         _write(staged, candidate);
+        onStaged?.call(backup);
         _checkProtections(recheck());
         if (readWindowsFileIdentity(state, isDirectory: true) != stateId ||
             storage.verify(privatePath, isDirectory: true) != storageId ||
@@ -335,6 +338,7 @@ final class ConfigEditWriter {
     List<int> candidate,
     int owner,
     List<String> Function() recheck,
+    void Function(String backup)? onStaged,
   ) {
     final active = _entry(_target, _regularType);
     final parent = _targetParent;
@@ -360,6 +364,7 @@ final class ConfigEditWriter {
 
       final target = _path(_target);
       final replacement = _path(staged);
+      onStaged?.call(backup);
       _checkProtections(recheck());
       if (_entry(_target, _regularType) != active ||
           (parent != null && _entry(parent, _directoryType) != parentEntry)) {

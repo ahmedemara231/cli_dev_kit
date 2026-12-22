@@ -157,6 +157,33 @@ final class LocalizationService {
     );
   }
 
+  /// Re-read the exact inputs at the synchronous native replacement boundary.
+  /// Full directory inventory is checked separately before and after the edit.
+  void verifyGenerationInputs(Map<String, Object?> evidence) {
+    const changed = FormatException(
+      'Localization inputs changed during refresh.',
+    );
+    final config = _discoverSource();
+    if (config == null ||
+        config.configurationPath != evidence['configuration_path'] ||
+        _digest(config.configurationBytes) !=
+            evidence['configuration_sha256'] ||
+        _digest(_readGenerationPubspec()) != evidence['pubspec_sha256']) {
+      throw changed;
+    }
+    var remaining = _maxGenerationCatalogBytes;
+    for (final entry in evidence['catalogs'] as List<Map<String, String>>) {
+      final path = entry['path']!;
+      final bytes = _readBytes(
+        _catalogFile(path),
+        path,
+        remaining < _maxCatalogBytes ? remaining : _maxCatalogBytes,
+      );
+      if (_digest(bytes) != entry['sha256']) throw changed;
+      remaining -= bytes.length;
+    }
+  }
+
   static final _baseLocaleArb = RegExp(
     r'^(?:[A-Za-z][A-Za-z0-9]{2,}_)?([a-z]{2})\.arb$',
   );
