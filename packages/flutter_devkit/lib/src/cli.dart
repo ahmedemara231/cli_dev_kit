@@ -213,6 +213,8 @@ Commands
   l10n audit SOURCE TARGET [TARGET...]      Check Flutter ARB catalog coverage
   l10n add KEY FILE --dry-run                Review a new source ARB message
   l10n generate --preview --flutter-sdk DIR Preview configured Flutter localization output
+  l10n generate --expect-plan SHA --flutter-sdk DIR
+                                            Publish reviewed localization output to new files
   l10n missing | duplicates | validate      Check configured Flutter ARB catalogs
   l10n missing --include-untranslated        Report likely untranslated messages by key
   l10n duplicates --include-values           Report identical ARB values by key
@@ -2512,11 +2514,7 @@ final class DevKitCli {
       return _addLocalization(project, service, arguments.skip(1), dryRun);
     }
     if (arguments.firstOrNull == 'generate') {
-      return _previewLocalizationGeneration(
-        project,
-        service,
-        arguments.skip(1),
-      );
+      return _generateLocalization(project, service, arguments.skip(1));
     }
     const usage = 'l10n unused --path FILE [--path FILE ...]';
     final data = switch (arguments) {
@@ -2540,7 +2538,7 @@ final class DevKitCli {
         [target, ...others],
       ),
       _ => throw const FormatException(
-        'Usage: devkit l10n add KEY FILE | generate --preview --flutter-sdk DIR | missing [--include-untranslated] | duplicates [--include-values] | validate | audit SOURCE TARGET [TARGET...] | $usage',
+        'Usage: devkit l10n add KEY FILE | generate --flutter-sdk DIR [--preview | --expect-plan SHA] | missing [--include-untranslated] | duplicates [--include-values] | validate | audit SOURCE TARGET [TARGET...] | $usage',
       ),
     };
     return switch (data['status']) {
@@ -2560,22 +2558,29 @@ final class DevKitCli {
     };
   }
 
-  Future<_Result> _previewLocalizationGeneration(
+  Future<_Result> _generateLocalization(
     Project project,
     LocalizationService service,
     Iterable<String> arguments,
   ) async {
-    const usage = 'l10n generate --preview --flutter-sdk DIR';
+    const usage =
+        'l10n generate --flutter-sdk DIR [--preview | --expect-plan SHA]';
     final local =
         (ArgParser()
               ..addFlag('preview', negatable: false)
+              ..addOption('expect-plan')
               ..addOption('flutter-sdk'))
             .parse(arguments);
     _requireCount(local.rest, 0, usage);
     final sdk = local.option('flutter-sdk');
-    if (!local.flag('preview') || sdk == null || !p.isAbsolute(sdk)) {
+    final preview = local.flag('preview');
+    final expected = local.option('expect-plan');
+    if (sdk == null ||
+        !p.isAbsolute(sdk) ||
+        (preview && expected != null) ||
+        (!preview && !_sha256Digest.hasMatch(expected ?? ''))) {
       throw const FormatException(
-        'Specify --preview and an absolute Flutter SDK directory.',
+        'Specify an absolute Flutter SDK directory and either --preview or a reviewed --expect-plan digest.',
       );
     }
     try {
@@ -2589,7 +2594,19 @@ final class DevKitCli {
         for (final locale in capture.evidence['locales'] as List<String>)
           '${p.posix.basenameWithoutExtension(capture.outputFile)}_$locale.dart',
       ]..sort();
-      final preview = await previewFlutterLocalization(
+      String destination(String name) => output == '.' ? name : '$output/$name';
+      final destinations = expectedNames.map(destination);
+      final entrypoint = destination(capture.outputFile);
+      CreateFiles approvedDestinations() {
+        final paths = _protectedPaths(_effectiveConfig(project));
+        _ensureJournalAllowed(paths);
+        final changes = CreateFiles(project, protectedPaths: paths);
+        changes.preflight(destinations, publishLast: entrypoint);
+        return changes;
+      }
+
+      if (!preview) approvedDestinations();
+      final staged = await stageFlutterLocalization(
         sdkRoot: sdk,
         options: capture.projectedOptions,
         catalogs: capture.catalogs,
@@ -2599,22 +2616,80 @@ final class DevKitCli {
             ? '\r\n'
             : '\n',
       );
-      return _Result.ok({
+      final files = {
+        for (final entry in staged.files.entries)
+          destination(entry.key): entry.value,
+      };
+      final digests = {
+        for (final entry in files.entries)
+          entry.key: sha256.convert(entry.value).toString(),
+      };
+      final plan = {
         ...capture.evidence,
-        'status': 'previewed',
         'scope': 'isolated_flutter_generation',
-        'tool_sha256': preview.toolDigest,
+        'tool_sha256': staged.toolDigest,
         'output_directory': output,
-        'files': {
-          for (final entry in preview.files.entries)
-            output == '.' ? entry.key : '$output/${entry.key}': entry.value,
-        },
+        'files': digests,
+      };
+      final planDigest = sha256
+          .convert(utf8.encode(jsonEncode(plan)))
+          .toString();
+      final evidence = {...plan, 'plan_sha256': planDigest};
+      if (preview) return _Result.ok({...evidence, 'status': 'previewed'});
+      if (expected != planDigest) {
+        throw const FormatException(
+          'Localization output no longer matches the reviewed plan digest.',
+        );
+      }
+      final current = await service.captureGeneration();
+      if (current.outputDirectory != output ||
+          current.outputFile != capture.outputFile ||
+          jsonEncode(current.evidence) != jsonEncode(capture.evidence)) {
+        throw const FormatException(
+          'Localization inputs changed during generation.',
+        );
+      }
+      final changes = approvedDestinations();
+      final transaction = CreateJournal(project).begin(digests);
+      try {
+        changes.applyBytes(
+          files,
+          publishLast: entrypoint,
+          onCreated: transaction.markCreated,
+        );
+      } on WriteFailure catch (error) {
+        throw WriteFailure(
+          error.path,
+          error.created,
+          error.reason,
+          transactionId: transaction.id,
+        );
+      } on FormatException catch (error) {
+        return _Result.error(2, 'write_conflict', error.message, {
+          'transaction_id': transaction.id,
+        });
+      }
+      try {
+        transaction.complete();
+      } on Exception catch (error) {
+        if (error is! FileSystemException && error is! FormatException) rethrow;
+        return _Result.error(
+          4,
+          'journal_incomplete',
+          'The localization transaction could not be finalized.',
+          {'transaction_id': transaction.id},
+        );
+      }
+      return _Result.ok({
+        ...evidence,
+        'status': 'published',
+        'transaction_id': transaction.id,
       });
     } on LocalizationGenerationIncomplete {
       return _Result.error(
         4,
         'partial',
-        'A complete configured ARB inventory is required for generation preview.',
+        'A complete configured ARB inventory is required for localization generation.',
       );
     } on LocalizationGeneratorUnavailable {
       return _Result.error(
@@ -4977,18 +5052,7 @@ final class DevKitCli {
     bool journal = false,
   }) async {
     final protectedPaths = _protectedPaths(config);
-    if (journal &&
-        protectedPaths.any((path) {
-          final key = path.toLowerCase();
-          const storage = CreateJournal.storagePath;
-          return key == storage ||
-              key.startsWith('$storage/') ||
-              storage.startsWith('$key/');
-        })) {
-      throw const FormatException(
-        'Transaction storage overlaps a protected path.',
-      );
-    }
+    if (journal) _ensureJournalAllowed(protectedPaths);
     final changes = CreateFiles(project, protectedPaths: protectedPaths);
     final planned = changes.preflight(files.keys);
     final formatted = await formatDartFiles(files);
@@ -5038,6 +5102,20 @@ final class DevKitCli {
       'sha256': digests,
       if (operation != null) 'transaction_id': operation.id,
     });
+  }
+
+  void _ensureJournalAllowed(Iterable<String> protectedPaths) {
+    const storage = CreateJournal.storagePath;
+    if (protectedPaths.any((path) {
+      final key = path.toLowerCase();
+      return key == storage ||
+          key.startsWith('$storage/') ||
+          storage.startsWith('$key/');
+    })) {
+      throw const FormatException(
+        'Transaction storage overlaps a protected path.',
+      );
+    }
   }
 
   _Result _doctor(Project project) {

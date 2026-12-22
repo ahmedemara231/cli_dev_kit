@@ -533,12 +533,15 @@ Future<void> _verifyLocalization(
   ) as Map;
   final previewData = previewResult['data'] as Map;
   final outputFiles = (previewData['files'] as Map).cast<String, String>();
+  final plan = previewData['plan_sha256'];
   final captured = (previewData['catalogs'] as List).cast<Map>();
   final catalogHashes = {
     for (final catalog in captured) catalog['path']: catalog['sha256'],
   };
   final sha256Pattern = RegExp(r'^[0-9a-f]{64}$');
   if (previewData['status'] != 'previewed' ||
+      plan is! String ||
+      !sha256Pattern.hasMatch(plan) ||
       previewData['output_directory'] != 'lib/strings' ||
       previewData['configuration_sha256'] != beforeGeneration['l10n.yaml'] ||
       previewData['pubspec_sha256'] != beforeGeneration['pubspec.yaml'] ||
@@ -554,20 +557,101 @@ Future<void> _verifyLocalization(
   }
   _verifyFileHashes(project, beforeGeneration);
 
+  final publish = [
+    'l10n',
+    'generate',
+    '--flutter-sdk',
+    sdkRoot,
+    '--expect-plan',
+    plan,
+  ];
+  final targetFile = File(p.joinAll([project.path, ...translation.split('/')]));
+  final originalTranslation = targetFile.readAsBytesSync();
+  targetFile.writeAsStringSync('\n', mode: FileMode.append);
+  final staleInputs = _projectFileHashes(project);
+  await devkit(publish, expectedExit: 2);
+  _verifyFileHashes(project, staleInputs);
+  targetFile.writeAsBytesSync(originalTranslation);
+  _verifyFileHashes(project, beforeGeneration);
+
+  final devkitConfig = File(p.join(project.path, 'devkit.yaml'));
+  final originalConfig = devkitConfig.readAsStringSync();
+  devkitConfig.writeAsStringSync(
+    originalConfig.replaceFirst(
+      'protected_paths: []',
+      'protected_paths: ["lib/strings/app_localizations_ar.dart"]',
+    ),
+  );
+  final protectedInputs = _projectFileHashes(project);
+  final protected = jsonDecode(await devkit(publish, expectedExit: 2)) as Map;
+  if (!(protected['message'] as String).contains('protected path')) {
+    throw StateError('Publication did not report the protected destination.');
+  }
+  _verifyFileHashes(project, protectedInputs);
+  devkitConfig.writeAsStringSync(originalConfig);
+
   await _run(flutter, ['pub', 'get'], project);
   await _run(flutter, ['gen-l10n'], project);
-  for (final entry in outputFiles.entries) {
-    final file = File(p.joinAll([project.path, ...entry.key.split('/')]));
-    if (!file.existsSync() || _fileHash(file) != entry.value) {
-      throw StateError('Preview digest differs from generated ${entry.key}.');
+  void verifyOutputHashes() {
+    for (final entry in outputFiles.entries) {
+      final file = File(p.joinAll([project.path, ...entry.key.split('/')]));
+      if (!file.existsSync() || _fileHash(file) != entry.value) {
+        throw StateError('Preview digest differs from generated ${entry.key}.');
+      }
     }
+  }
+
+  verifyOutputHashes();
+
+  final initialOutputs = [
+    for (final path in outputFiles.keys)
+      File(p.joinAll([project.path, ...path.split('/')])),
+  ];
+  for (final file in initialOutputs.skip(1)) {
+    file.deleteSync();
+  }
+  final occupied = _projectFileHashes(project);
+  await devkit(publish, expectedExit: 2);
+  _verifyFileHashes(project, occupied);
+  initialOutputs.first.deleteSync();
+
+  final response = jsonDecode(await devkit(publish)) as Map;
+  final published = response['data'] as Map;
+  final transactionId = published['transaction_id'];
+  final publishedFiles = (published['files'] as Map).cast<String, String>();
+  if (published['status'] != 'published' ||
+      published['plan_sha256'] != plan ||
+      transactionId is! String ||
+      transactionId.isEmpty ||
+      publishedFiles.length != outputFiles.length ||
+      outputFiles.entries.any(
+        (entry) => publishedFiles[entry.key] != entry.value,
+      )) {
+    throw StateError(
+      'Publication did not match the approved localization plan.',
+    );
+  }
+  verifyOutputHashes();
+  final transaction =
+      (jsonDecode(await devkit(['transaction', 'inspect', transactionId]))
+              as Map)['data']
+          as Map;
+  final paths = (transaction['paths'] as List).cast<Map>();
+  if (transaction['status'] != 'complete' ||
+      paths.length != outputFiles.length ||
+      paths.any(
+        (path) =>
+            !outputFiles.containsKey(path['path']) ||
+            path['recorded_created'] != true ||
+            path['status'] != 'matches',
+      )) {
+    throw StateError(
+      'Localization publication journal omitted completed files.',
+    );
   }
   final generated = File(
     p.join(project.path, 'lib/strings/app_localizations.dart'),
   );
-  if (!generated.existsSync()) {
-    throw StateError('Flutter did not generate AppLocalizations.');
-  }
   const usageScope = 'lib/scoped_usage.dart';
   final scopedUsage = File(p.join(project.path, usageScope))
     ..writeAsStringSync('''
@@ -601,6 +685,7 @@ String scopedSummary(AppLocalizations strings) => strings.reviewSummary('Sam');
   await _run(flutter, ['analyze', '--no-pub'], project);
   await _run(flutter, ['test', '--no-pub', '--reporter', 'expanded'], project);
   verifyCatalogBytes();
+  verifyOutputHashes();
 }
 
 Future<String> _run(

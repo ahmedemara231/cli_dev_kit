@@ -97,9 +97,11 @@ final class CreateFiles {
   List<String> applyBytes(
     Map<String, List<int>> files, {
     required String publishLast,
+    void Function(String relative)? onCreated,
   }) => _write(
     preflight(files.keys, publishLast: publishLast),
     (file, relative) => file.writeAsBytesSync(files[relative]!, flush: true),
+    onCreated: onCreated,
   );
 
   List<String> _write(

@@ -18,8 +18,8 @@ final class LocalizationGenerationFailure implements Exception {
 }
 
 /// Runs a prepared Flutter tool against a disposable copy of the ARB inputs.
-Future<({String toolDigest, Map<String, String> files})>
-previewFlutterLocalization({
+Future<({String toolDigest, Map<String, List<int>> files})>
+stageFlutterLocalization({
   required String sdkRoot,
   required Map<String, Object?> options,
   required Map<String, List<int>> catalogs,
@@ -126,22 +126,24 @@ previewFlutterLocalization({
         'Flutter produced an unexpected localization file set.',
       );
     }
-    final hashes = <String, String>{};
+    final outputFiles = <String, List<int>>{};
+    var available = maxProjectDocumentBytes;
     for (final name in expectedFiles) {
       final bytes = files[name]!.openSync();
       try {
-        final content = bytes.readSync(maxProjectDocumentBytes + 1);
-        if (content.isEmpty || content.length > maxProjectDocumentBytes) {
+        final content = bytes.readSync(available + 1);
+        if (content.isEmpty || content.length > available) {
           throw const LocalizationGenerationFailure(
             'A generated localization file is empty or exceeds the preview limit.',
           );
         }
-        hashes[name] = sha256.convert(content).toString();
+        outputFiles[name] = content;
+        available -= content.length;
       } finally {
         bytes.closeSync();
       }
     }
-    return (toolDigest: toolDigest, files: hashes);
+    return (toolDigest: toolDigest, files: outputFiles);
   } finally {
     stage.deleteSync(recursive: true);
   }

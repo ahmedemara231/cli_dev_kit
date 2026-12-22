@@ -506,12 +506,20 @@ void main() {
   });
 
   test(
-    'requires explicit preview and validates generation paths before SDK use',
+    'requires one generation mode and validates paths before SDK use',
     () async {
       final sdk = p.join(root.path, 'missing SDK');
       final launch = ['generate', '--preview', '--flutter-sdk', sdk];
       await runL10n(['generate', '--flutter-sdk', sdk], 2);
       await runL10n(['generate', '--preview'], 2);
+      await runL10n([...launch, '--expect-plan', '0' * 64], 2);
+      await runL10n([
+        'generate',
+        '--flutter-sdk',
+        sdk,
+        '--expect-plan',
+        'invalid_digest',
+      ], 2);
 
       final configuration = write('l10n.yaml', 'output-dir: ../outside\n');
       write(
