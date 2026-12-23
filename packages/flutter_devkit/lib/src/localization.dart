@@ -198,11 +198,17 @@ final class LocalizationService {
     }
   }
 
+  // Flutter 3.50.1 gen-l10n recognizes fil and gsw in addition to two-letter languages.
+  static const _flutterLanguageCode = r'(?:[a-z]{2}|fil|gsw)';
   static final _generationLocaleArb = RegExp(
-    r'^(?:[A-Za-z][A-Za-z0-9]{2,}_)?([a-z]{2}(?:_[A-Z][a-z]{3})?(?:_[A-Z]{2})?)\.arb$',
+    r'^(?:[A-Za-z][A-Za-z0-9]{2,}_)?'
+    '($_flutterLanguageCode'
+    r'(?:_[A-Z][a-z]{3})?(?:_[A-Z]{2})?)\.arb$',
   );
   static final _baseLocaleArb = RegExp(
-    r'^(?:[A-Za-z][A-Za-z0-9]{2,}_)?([a-z]{2})\.arb$',
+    r'^(?:[A-Za-z][A-Za-z0-9]{2,}_)?'
+    '($_flutterLanguageCode)'
+    r'\.arb$',
   );
 
   static String _generationFileName(

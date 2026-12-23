@@ -282,6 +282,7 @@
 | T-006y | Review supplied translations for one missing or blank configured ARB entry with strict placeholder checks, exact fingerprints and no writes. |
 | T-006z | Apply one reviewed missing target translation with a bounded exact patch, native replacement and a private original. |
 | T-006aa | Extend reviewed target application to replace exactly one existing blank JSON string. Preserve BOM, line endings and all other entries. |
+| T-006ab | Recognize Flutter Filipino and Swiss German locale identities and verify their regional inheritance through actual generated accessors. |
 | T-011b | Export a deterministic local bundle with an exact installed profile, selected resources and create-only protections. |
 | T-011c | Preview exact local profile bundle installation with catalog and resource destinations, hashes, effective protections and zero writes. |
 | T-011d | Install reviewed local bundles with exact digests, create-only receipt and output publication, and non-destructive retry. |

@@ -7,6 +7,25 @@ void main() {
   for (final (locale, direction, greeting, prefix) in [
     (const Locale('en', 'GB'), TextDirection.ltr, 'Hiya, Sam!', 'Issued on '),
     (const Locale('ar', 'EG'), TextDirection.rtl, 'أهلاً يا Sam!', 'بتاريخ '),
+    (
+      const Locale('fil'),
+      TextDirection.ltr,
+      'Kumusta, Sam!',
+      'Inilabas noong ',
+    ),
+    (
+      const Locale('fil', 'PH'),
+      TextDirection.ltr,
+      'Magandang araw, Sam!',
+      'Inilabas noong ',
+    ),
+    (const Locale('gsw'), TextDirection.ltr, 'Hoi, Sam!', 'Usgstellt am '),
+    (
+      const Locale('gsw', 'CH'),
+      TextDirection.ltr,
+      'Grüezi, Sam!',
+      'Usgstellt am ',
+    ),
     (const Locale('zh'), TextDirection.ltr, '你好，Sam！', '日期：'),
     (
       const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),

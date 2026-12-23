@@ -1,0 +1,5 @@
+{
+  "@@locale": "fil",
+  "greeting": "Kumusta, {name}!",
+  "issuedOn": "Inilabas noong {date}"
+}

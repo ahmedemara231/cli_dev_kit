@@ -2537,6 +2537,11 @@ capabilities:
       selected JSON string and preserving all other bytes and the private original.
     specification_section: 39
     status: implemented_unverified
+  - id: C22.28
+    requirement: Support the Flutter SDK's fil and gsw locale identities across ARB generation,
+      regional inheritance and reviewed translation targets, verified with SDK widgets.
+    specification_section: 39
+    status: verified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
   implementation_paths:
@@ -2603,7 +2608,8 @@ capabilities:
     - T-006y/Supplied translation review
     - T-006z/Reviewed missing translation
     - T-006aa/Exact blank translation replacement
-    source_revision: T-006aa
+    - T-006ab/Three-letter Flutter locales
+    source_revision: T-006ab
   limitations:
   - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
     Runtime evidence covers independent English, Arabic and Chinese fixtures on Linux.
@@ -2612,7 +2618,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Verify exact native ARB replacement evidence and run the selected Flutter three-letter locale reproduction in T-006ab.
+  next_action: Capture configured header-file input for isolated generation in T-006ac. Verify pending native ARB replacement evidence.
 - id: C23
   name: AI Agent Integration
   specification_refs:

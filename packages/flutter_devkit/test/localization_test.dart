@@ -934,6 +934,109 @@ void main() {
       await expectRefusal();
     });
 
+    test('captures three-letter base, regional and template ARBs', () async {
+      catalog('strings/fil.arb', {'@@locale': 'fil', 'title': 'Private title'});
+      catalog('strings/messages_gsw.arb', {'title': 'Private title'});
+      final base = await localization.captureGeneration();
+      expect(base.evidence['locales'], [
+        'ar',
+        'ar_EG',
+        'en',
+        'en_GB',
+        'fil',
+        'gsw',
+      ]);
+      expect(base.outputNames, [
+        'messages.dart',
+        'messages_ar.dart',
+        'messages_en.dart',
+        'messages_fil.dart',
+        'messages_gsw.dart',
+      ]);
+      catalog('strings/messages_fil_PH.arb', {'@@locale': 'fil_PH'});
+      catalog('strings/gsw_CH.arb', {'@@locale': 'gsw_CH'});
+      const preferred = ['fil_PH', 'gsw_CH', 'fil'];
+      write(
+        'l10n.yaml',
+        '${configuration.replaceFirst('messages_en.arb', 'fil.arb')}'
+            'preferred-supported-locales: [${preferred.join(', ')}]\n',
+      );
+      final before = snapshot();
+      final regional = await localization.captureGeneration();
+      expect(regional.evidence['source_path'], 'strings/fil.arb');
+      expect(regional.evidence['locales'], [
+        'ar',
+        'ar_EG',
+        'en',
+        'en_GB',
+        'fil',
+        'fil_PH',
+        'gsw',
+        'gsw_CH',
+      ]);
+      expect(
+        regional.projectedOptions['preferred-supported-locales'],
+        preferred,
+      );
+      expect(regional.outputNames, base.outputNames);
+      expect(
+        regional.catalogs.keys,
+        containsAll([
+          'fil.arb',
+          'messages_gsw.arb',
+          'messages_fil_PH.arb',
+          'gsw_CH.arb',
+        ]),
+      );
+      localization.verifyGenerationInputs(regional.evidence);
+      expect(snapshot(), before);
+    });
+
+    test('rejects unsupported or mismatched three-letter identities', () async {
+      catalog('strings/messages_fil.arb', {
+        '@@locale': 'fil',
+        'title': 'Private title',
+      });
+      catalog('strings/messages_gsw.arb', {
+        '@@locale': 'gsw',
+        'title': 'Private title',
+      });
+      await localization.captureGeneration();
+      for (final (name, data) in [
+        ('messages_fil_PH.arb', '{"@@locale":"fil"}'),
+        ('messages_gsw_CH.arb', '{"@@locale":"gsw_DE"}'),
+        ('messages_fil_ph.arb', '{}'),
+        ('messages_gsw_ch.arb', '{}'),
+        ('messages_xyz.arb', '{"@@locale":"xyz","title":"Private title"}'),
+      ]) {
+        final invalid = write('strings/$name', data);
+        await expectRefusal();
+        invalid.deleteSync();
+      }
+      catalog('strings/messages_fil.arb', {
+        '@@locale': 'gsw',
+        'title': 'Private title',
+      });
+      write(
+        'l10n.yaml',
+        configuration.replaceFirst('messages_en.arb', 'messages_fil.arb'),
+      );
+      await expectRefusal();
+      catalog('strings/messages_fil.arb', {
+        '@@locale': 'fil',
+        'title': 'Private title',
+      });
+      catalog('strings/messages_xyz.arb', {
+        '@@locale': 'xyz',
+        'title': 'Private title',
+      });
+      write(
+        'l10n.yaml',
+        configuration.replaceFirst('messages_en.arb', 'messages_xyz.arb'),
+      );
+      await expectRefusal();
+    });
+
     test(
       'rejects invalid locale names, collisions and missing base languages',
       () async {
@@ -1070,6 +1173,24 @@ void main() {
       expect(blank['status'], 'review_required');
       expect(target(blank, 'en_GB')['inheritance'], direct['inheritance']);
       await runL10n(['missing', inherited, inherited], 2);
+    });
+
+    test('reports inheritance from a three-letter language parent', () async {
+      catalog(source, {'title': 'Private source'});
+      catalog('lib/l10n/app_fil.arb', {'title': 'Private base'});
+      catalog('lib/l10n/app_fil_PH.arb', {'@@locale': 'fil_PH'});
+      final data = await report([inherited], 3);
+      expect(data['inheritance'], containsPair('status', 'complete'));
+      final regional = target(data, 'fil_PH');
+      expect(regional['missing_keys'], ['title']);
+      expect(regional['inheritance'], {
+        'status': 'complete',
+        'inherited_count': 1,
+        'unresolved_count': 0,
+        'entries': [
+          {'key': 'title', 'from_locale': 'fil'},
+        ],
+      });
     });
 
     test('bounds inherited entries without reducing missing counts', () async {
