@@ -2527,6 +2527,11 @@ capabilities:
       ARB entry with strict placeholder compatibility and exact redacted input evidence.
     specification_section: 39
     status: verified
+  - id: C22.26
+    requirement: Apply a reviewed missing Flutter ARB translation with exact replacement
+      approval, scoped native publication, private original and actual locale rendering.
+    specification_section: 39
+    status: implemented_unverified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
   implementation_paths:
@@ -2555,6 +2560,7 @@ capabilities:
   - l10n scaffold TARGET OUTPUT --dry-run
   - l10n scaffold TARGET OUTPUT --expect-plan SHA
   - l10n review-translation TARGET KEY FILE [--expect-plan SHA]
+  - l10n apply-translation TARGET KEY FILE --expect-plan SHA
   - l10n validate
   tests:
   - packages/flutter_devkit/test/localization_test.dart
@@ -2590,7 +2596,8 @@ capabilities:
     - T-006w/Inherited message evidence
     - T-006x/Number and plural locale behavior
     - T-006y/Supplied translation review
-    source_revision: T-006y
+    - T-006z/Reviewed missing translation
+    source_revision: T-006z
   limitations:
   - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
     Runtime evidence covers independent English, Arabic and Chinese fixtures on Linux.
@@ -2599,7 +2606,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Apply one reviewed missing translation with a protected replacement and private original in T-006z. Check the T-006s macOS retry.
+  next_action: Finish integrated Flutter and exact native evidence for T-006z. Check the T-006s macOS retry.
 - id: C23
   name: AI Agent Integration
   specification_refs:

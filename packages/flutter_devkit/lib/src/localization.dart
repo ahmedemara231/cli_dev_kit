@@ -508,11 +508,14 @@ final class LocalizationService {
   }
 
   /// Reviews a supplied translation for a single missing or blank ARB entry.
-  Future<Map<String, Object?>> reviewTranslation(
-    String targetPath,
-    String key,
-    String candidatePath,
-  ) async {
+  Future<
+    ({
+      Map<String, Object?> evidence,
+      List<int> originalBytes,
+      List<int>? replacementBytes,
+    })
+  >
+  reviewTranslation(String targetPath, String key, String candidatePath) async {
     _requirePublicKey(key);
     final _ArbInventory? inventory;
     try {
@@ -546,10 +549,8 @@ final class LocalizationService {
       sourcePath,
       _decodeAddDocument(sourceBytes, sourcePath),
     );
-    final target = _parse(
-      targetPath,
-      _decodeAddDocument(targetBytes, targetPath),
-    );
+    final targetDocument = _decodeAddDocument(targetBytes, targetPath);
+    final target = _parse(targetPath, targetDocument);
     final sourceLocale = _generationLocaleArb
         .firstMatch(p.posix.basename(sourcePath))
         ?.group(1);
@@ -621,22 +622,60 @@ final class LocalizationService {
       );
     }
 
-    return {
-      'scope': 'reviewed_arb_translation',
-      'key': key,
-      'source_path': sourcePath,
-      'source_sha256': _digest(sourceBytes),
-      'target_path': targetPath,
-      'target_sha256': _digest(targetBytes),
-      'target_locale': targetLocale,
-      'target_state': current == null ? 'missing' : 'blank',
-      'configuration_path': inventory.configurationPath,
-      'configuration_sha256': _digest(inventory.configurationBytes),
-      'candidate_path': candidatePath,
-      'candidate_sha256': _digest(candidateBytes),
-      'placeholders': placeholders.keys.toList(),
-      'identical_to_source': sourceMessage.trim() == value.trim(),
-    };
+    final replacement = current == null
+        ? _insertProperties(targetBytes, {
+            key: value,
+          }, hasProperties: targetDocument.isNotEmpty)
+        : null;
+    if (replacement != null && replacement.length > _maxCatalogBytes) {
+      throw const FormatException(
+        'The replacement ARB exceeds the read limit.',
+      );
+    }
+    return (
+      evidence: {
+        'scope': 'reviewed_arb_translation',
+        'key': key,
+        'source_path': sourcePath,
+        'source_sha256': _digest(sourceBytes),
+        'target_path': targetPath,
+        'target_sha256': _digest(targetBytes),
+        'target_locale': targetLocale,
+        'target_state': current == null ? 'missing' : 'blank',
+        'configuration_path': inventory.configurationPath,
+        'configuration_sha256': _digest(inventory.configurationBytes),
+        'candidate_path': candidatePath,
+        'candidate_sha256': _digest(candidateBytes),
+        if (replacement != null) 'replacement_sha256': _digest(replacement),
+        'placeholders': placeholders.keys.toList(),
+        'identical_to_source': sourceMessage.trim() == value.trim(),
+      },
+      originalBytes: targetBytes,
+      replacementBytes: replacement,
+    );
+  }
+
+  /// Checks exact inputs again at the synchronous native replacement boundary.
+  void verifyTranslationInputs(Map<String, Object?> evidence) {
+    const changed = FormatException('Translation inputs changed during apply.');
+    final config = _discoverSource();
+    if (config == null ||
+        config.configurationPath != evidence['configuration_path'] ||
+        _digest(config.configurationBytes) !=
+            evidence['configuration_sha256'] ||
+        config.source != evidence['source_path']) {
+      throw changed;
+    }
+    for (final role in ['source', 'target']) {
+      final path = evidence['${role}_path'] as String;
+      final bytes = _readBytes(_catalogFile(path), path, _maxCatalogBytes);
+      if (_digest(bytes) != evidence['${role}_sha256']) throw changed;
+    }
+    final candidate = _readArbCandidate(
+      evidence['candidate_path'] as String,
+      subject: 'translation',
+    );
+    if (_digest(candidate) != evidence['candidate_sha256']) throw changed;
   }
 
   /// Captures an exact candidate and prepares a source-only insertion.

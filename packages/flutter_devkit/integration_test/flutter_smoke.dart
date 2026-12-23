@@ -1088,6 +1088,129 @@ Widget scopedCopy(AppLocalizations strings) => Column(
       throw StateError('A regional catalog changed during verification.');
     }
   }
+  await _verifyAppliedTranslation(
+    flutter,
+    project,
+    translation,
+    regionalOutputs,
+    devkit,
+  );
+}
+
+Future<void> _verifyAppliedTranslation(
+  String flutter,
+  Directory project,
+  String target,
+  Map<String, String> regionalOutputs,
+  Future<String> Function(List<String>, {int expectedExit}) devkit,
+) async {
+  const key = 'reviewSummary';
+  const message = 'ملخص لـ {name}';
+  const candidate = 'reviewed_arabic_translation.json';
+  File file(String relative) =>
+      File(p.joinAll([project.path, ...relative.split('/')]));
+  file(candidate).writeAsStringSync(jsonEncode({key: message}));
+  final baseline = _projectFileHashes(project);
+  final preview =
+      (jsonDecode(
+            await devkit([
+              'l10n',
+              'review-translation',
+              target,
+              key,
+              candidate,
+            ]),
+          ) as Map)['data']
+          as Map;
+  _verifyFileHashes(project, baseline);
+  final outputHash = preview['replacement_sha256'];
+  final plan = preview['plan_sha256'];
+  if (preview['status'] != 'reviewed' ||
+      preview['target_state'] != 'missing' ||
+      outputHash is! String ||
+      plan is! String) {
+    throw StateError('Translation review omitted its target or output digest.');
+  }
+  final applied =
+      (jsonDecode(
+            await devkit([
+              'l10n',
+              'apply-translation',
+              target,
+              key,
+              candidate,
+              '--expect-plan',
+              plan,
+            ]),
+          ) as Map)['data']
+          as Map;
+  final backup = applied['backup'];
+  if (applied['status'] != 'applied' ||
+      applied['replacement_sha256'] != outputHash ||
+      backup is! String ||
+      !backup.startsWith('.devkit/l10n-edits/') ||
+      baseline.containsKey(backup)) {
+    throw StateError(
+      'Translation apply omitted its expected recovery evidence.',
+    );
+  }
+  final expected = {...baseline, target: outputHash, backup: baseline[target]!};
+  _verifyFileHashes(project, expected);
+  final original = jsonDecode(file(backup).readAsStringSync()) as Map;
+  final actual = jsonDecode(file(target).readAsStringSync()) as Map;
+  if (jsonEncode(actual) != jsonEncode({...original, key: message})) {
+    throw StateError('Translation apply changed unrelated ARB entries.');
+  }
+
+  final report =
+      (jsonDecode(
+            await devkit([
+              'l10n',
+              'missing',
+              '--include-inherited',
+            ], expectedExit: 3),
+          ) as Map)['data']
+          as Map;
+  final targets = (report['targets'] as List).cast<Map>();
+  final arabic = targets.singleWhere((row) => row['path'] == target);
+  final egyptian = targets.singleWhere((row) => row['locale'] == 'ar_EG');
+  final inherited = ((egyptian['inheritance'] as Map)['entries'] as List)
+      .cast<Map>();
+  if (arabic['missing_count'] != 0 ||
+      !inherited.any(
+        (row) => row['key'] == key && row['from_locale'] == 'ar',
+      )) {
+    throw StateError(
+      'The reviewed translation did not reach its locale scope.',
+    );
+  }
+  _verifyFileHashes(project, expected);
+
+  await _run(flutter, ['gen-l10n'], project);
+  final changed = regionalOutputs.entries
+      .where((entry) => _fileHash(file(entry.key)) != entry.value)
+      .map((entry) => entry.key)
+      .toList();
+  if (changed.length != 1 ||
+      changed.single != 'lib/strings/app_localizations_ar.dart') {
+    throw StateError('Flutter did not isolate regeneration to Arabic output.');
+  }
+  await _run(flutter, ['analyze', '--no-pub'], project);
+  await _run(flutter, [
+    'test',
+    '--no-pub',
+    '--reporter',
+    'expanded',
+    '--dart-define=DEVKIT_TRANSLATION_APPLIED=true',
+    'test/widget_test.dart',
+  ], project);
+  for (final entry in expected.entries.where(
+    (entry) => entry.key.endsWith('.arb') || entry.key == backup,
+  )) {
+    if (_fileHash(file(entry.key)) != entry.value) {
+      throw StateError('Flutter changed a reviewed catalog or recovery file.');
+    }
+  }
 }
 
 Future<String> _run(

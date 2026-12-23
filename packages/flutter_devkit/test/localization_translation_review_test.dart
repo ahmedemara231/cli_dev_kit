@@ -3,6 +3,9 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_devkit/src/cli.dart';
+import 'package:flutter_devkit/src/config_edit_writer.dart';
+import 'package:flutter_devkit/src/localization.dart';
+import 'package:flutter_devkit/src/project.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -88,6 +91,28 @@ void main() {
       ...flags,
     ], exit);
     expect(tree(), before);
+    expect(jsonEncode(result), isNot(contains('Confidential')));
+    return result;
+  }
+
+  Future<Map<String, dynamic>> apply({
+    String key = 'welcome',
+    String candidatePath = candidate,
+    String? plan,
+    bool dryRun = false,
+    required int exit,
+  }) async {
+    final before = tree();
+    final result = await run([
+      'l10n',
+      'apply-translation',
+      target,
+      key,
+      candidatePath,
+      if (dryRun) '--dry-run',
+      if (plan != null) ...['--expect-plan', plan],
+    ], exit);
+    if (dryRun || exit != 0) expect(tree(), before);
     expect(jsonEncode(result), isNot(contains('Confidential')));
     return result;
   }
@@ -268,5 +293,194 @@ void main() {
     await review(flags: ['--expect-plan', 'invalid'], exit: 2);
     await review(flags: ['--expect-plan', '0' * 64], exit: 2);
     expect((await review(flags: flags))['data'], data);
+  });
+
+  group('apply reviewed missing translations', () {
+    const backupDirectory = '.devkit/l10n-edits';
+
+    test('appends one message and preserves exact CRLF and backup bytes', () async {
+      const prefix =
+          '{\r\n  "@@locale" : "ar",\r\n'
+          '  "existing" : "Confidential\\u0020existing"';
+      const suffix = '\r\n}\t \r\n';
+      final input = write(target, '$prefix$suffix');
+      writeJson('strings/messages_fr.arb', {
+        '@@locale': 'fr',
+        'welcome': 'Bonjour',
+      });
+      write(
+        'strings/app_localizations.dart',
+        '// Confidential generated output',
+      );
+      final posix = Platform.isLinux || Platform.isMacOS;
+      if (posix) {
+        expect(Process.runSync('chmod', ['0640', input.path]).exitCode, 0);
+      }
+      final original = input.readAsBytesSync();
+      final originalMode = input.statSync().mode & 0xfff;
+      final before = tree();
+      final preview = (await review())['data'] as Map;
+      expect(preview['target_state'], 'missing');
+      expect(preview['replacement_sha256'], matches(r'^[0-9a-f]{64}$'));
+      expect((await apply(dryRun: true, exit: 0))['data'], preview);
+      await apply(exit: 7);
+      await apply(plan: 'not-a-digest', exit: 2);
+      await apply(plan: '0' * 64, exit: 2);
+
+      final plan = preview['plan_sha256'] as String;
+      final applied = (await apply(plan: plan, exit: 0))['data'] as Map;
+      expect(applied['status'], 'applied');
+      expect(applied['replacement_sha256'], preview['replacement_sha256']);
+      expect(digest(input), preview['replacement_sha256']);
+      final refreshed = input.readAsStringSync();
+      expect(refreshed, startsWith('$prefix,\r\n'));
+      expect(refreshed, endsWith(suffix));
+      expect(refreshed.replaceAll('\r\n', ''), isNot(contains('\n')));
+      expect(jsonDecode(refreshed), {
+        ...(jsonDecode(utf8.decode(original)) as Map),
+        'welcome': welcome,
+      });
+
+      final backupPath = applied['backup'] as String;
+      expect(backupPath, startsWith('$backupDirectory/edit-'));
+      final backup = file(backupPath);
+      expect(backup.readAsBytesSync(), original);
+      if (posix) {
+        const ownerOnlyDirectory = 0x1c0; // 0700.
+        expect(input.statSync().mode & 0xfff, originalMode);
+        expect(backup.statSync().mode & 0xfff, originalMode);
+        expect(backup.parent.statSync().mode & 0xfff, ownerOnlyDirectory);
+        expect(
+          backup.parent.parent.statSync().mode & 0xfff,
+          ownerOnlyDirectory,
+        );
+      }
+      final nativeTarget = p.join('strings', 'messages_ar.arb');
+      final nativeStorage = p.join('.devkit', 'l10n-edits');
+      final unchanged = tree()
+        ..remove(nativeTarget)
+        ..removeWhere(
+          (path, _) => path == nativeStorage || p.isWithin(nativeStorage, path),
+        );
+      if (!before.containsKey('.devkit')) {
+        expect(unchanged.remove('.devkit'), 'directory');
+      }
+      expect(unchanged, before..remove(nativeTarget));
+
+      await apply(plan: plan, exit: 2);
+      expect(backup.readAsBytesSync(), original);
+
+      writeJson(candidate, {
+        'items':
+            '{count, plural, one {Confidential} other {{count} Confidential}}',
+      });
+      final secondPlan =
+          (await review(key: 'items'))['data']['plan_sha256'] as String;
+      final second =
+          (await apply(key: 'items', plan: secondPlan, exit: 0))['data'] as Map;
+      final secondBackup = second['backup'] as String;
+      expect(secondBackup, startsWith('$backupDirectory/edit-'));
+      expect(secondBackup, isNot(backupPath));
+      expect(file(secondBackup).readAsStringSync(), refreshed);
+      expect(backup.readAsBytesSync(), original);
+    }, skip: !(Platform.isLinux || Platform.isMacOS || Platform.isWindows));
+
+    test(
+      'a valid plan for a blank target cannot authorize replacement',
+      () async {
+        final data = (await review())['data'] as Map;
+        expect(data['target_state'], 'blank');
+        expect(data['replacement_sha256'], isNull);
+        final result = await apply(
+          plan: data['plan_sha256'] as String,
+          exit: 2,
+        );
+        expect(jsonEncode(result).toLowerCase(), contains('missing'));
+      },
+    );
+
+    test(
+      'refuses stale approval for changed inputs and candidate path',
+      () async {
+        writeJson(target, {'@@locale': 'ar'});
+        const alternate = 'other/translation.json';
+        write(alternate, file(candidate).readAsStringSync());
+        final plan = (await review())['data']['plan_sha256'] as String;
+        final other = (await review(candidatePath: alternate))['data'] as Map;
+        expect(other['plan_sha256'], isNot(plan));
+        await apply(candidatePath: alternate, plan: plan, exit: 2);
+        for (final path in [configuration, source, target, candidate]) {
+          final input = file(path);
+          final original = input.readAsBytesSync();
+          input.writeAsStringSync('\n', mode: FileMode.append);
+          final updated = (await review())['data'] as Map;
+          expect(updated['plan_sha256'], isNot(plan), reason: path);
+          await apply(plan: plan, exit: 2);
+          input.writeAsBytesSync(original);
+        }
+      },
+    );
+
+    test(
+      'refuses an effectively protected target or recovery directory',
+      () async {
+        writeJson(target, {'@@locale': 'ar'});
+        final plan = (await review())['data']['plan_sha256'] as String;
+        final config = file('devkit.yaml');
+        final contents = config.readAsStringSync();
+        expect(contents, contains('protected_paths: []'));
+        for (final path in [target, backupDirectory]) {
+          config.writeAsStringSync(
+            contents.replaceFirst(
+              'protected_paths: []',
+              'protected_paths: [$path]',
+            ),
+          );
+          final result = await apply(plan: plan, exit: 2);
+          expect(jsonEncode(result).toLowerCase(), contains('protected'));
+        }
+      },
+    );
+
+    test('rechecks candidate bytes after native staging', () async {
+      final input = write(target, '{"@@locale":"ar"}\n');
+      final original = input.readAsBytesSync();
+      final project = Project.find(path: root.path);
+      final service = LocalizationService(project);
+      final writer = ConfigEditWriter.forLocalization(project, target);
+      final capture = await service.reviewTranslation(
+        target,
+        'welcome',
+        candidate,
+      );
+      const alternate = {'welcome': 'Confidential changed wording for {name}'};
+      String? stagedBackup;
+      await expectLater(
+        writer.replace(
+          originalBytes: capture.originalBytes,
+          candidateBytes: capture.replacementBytes!,
+          recheck: () {
+            service.verifyTranslationInputs(capture.evidence);
+            return const [];
+          },
+          onStaged: (backup) {
+            stagedBackup = backup;
+            expect(file(backup).readAsBytesSync(), original);
+            writeJson(candidate, alternate);
+          },
+        ),
+        throwsA(
+          isA<FormatException>().having(
+            (error) => error.message,
+            'message',
+            contains('inputs changed'),
+          ),
+        ),
+      );
+      expect(stagedBackup, isNotNull);
+      expect(file(stagedBackup!).parent.existsSync(), isFalse);
+      expect(input.readAsBytesSync(), original);
+      expect(jsonDecode(file(candidate).readAsStringSync()), alternate);
+    }, skip: !ConfigEditWriter.isSupported);
   });
 }

@@ -223,6 +223,8 @@ Commands
   l10n inspect-refresh ID                   Inspect a locale refresh and its backup
   l10n scaffold TARGET OUTPUT --dry-run      Review missing and blank ARB translation slots
   l10n review-translation TARGET KEY FILE   Review one supplied ARB translation
+  l10n apply-translation TARGET KEY FILE --expect-plan SHA
+                                            Apply one reviewed missing translation
   l10n missing | duplicates | validate      Check configured Flutter ARB catalogs
   l10n missing --include-inherited           Trace regional keys to script and language catalogs
   l10n missing --include-untranslated        Report likely untranslated messages by key
@@ -498,6 +500,7 @@ final class DevKitCli {
             verb == 'l10n' &&
                 const {
                   'add',
+                  'apply-translation',
                   'extract',
                   'scaffold',
                 }.contains(command.elementAtOrNull(1)) ||
@@ -2531,36 +2534,9 @@ final class DevKitCli {
     if (arguments.firstOrNull == 'add') {
       return _addLocalization(project, service, arguments.skip(1), dryRun);
     }
-    if (arguments.firstOrNull == 'review-translation') {
-      final local = (ArgParser()..addOption('expect-plan')).parse(
-        arguments.skip(1),
-      );
-      _requireCount(
-        local.rest,
-        3,
-        'l10n review-translation TARGET KEY FILE [--expect-plan SHA]',
-      );
-      final [target, key, candidate] = local.rest;
-      final expected = local.option('expect-plan');
-      if (expected != null && !_sha256Digest.hasMatch(expected)) {
-        throw const FormatException('Supply a reviewed SHA-256 plan digest.');
-      }
-      final plan = await service.reviewTranslation(target, key, candidate);
-      final writer = ConfigEditWriter.forLocalization(project, target);
-      if (writer.protectsReplacement(
-        _protectedPaths(_effectiveConfig(project)),
-      )) {
-        throw const FormatException(
-          'The target ARB or private recovery storage overlaps a protected path.',
-        );
-      }
-      final digest = sha256.convert(utf8.encode(jsonEncode(plan))).toString();
-      if (expected != null && expected != digest) {
-        throw const FormatException(
-          'The translation no longer matches the reviewed plan.',
-        );
-      }
-      return _Result.ok({...plan, 'plan_sha256': digest, 'status': 'reviewed'});
+    if (arguments.firstOrNull == 'review-translation' ||
+        arguments.firstOrNull == 'apply-translation') {
+      return _localizationTranslation(project, service, arguments, dryRun);
     }
     if (arguments case ['inspect-refresh', final id]) {
       try {
@@ -2643,7 +2619,7 @@ final class DevKitCli {
         [target, ...others],
       ),
       _ => throw const FormatException(
-        'Usage: devkit l10n add KEY FILE | scaffold TARGET OUTPUT | review-translation TARGET KEY FILE [--expect-plan SHA] | inspect-refresh ID | extract KEY OUTPUT --path FILE --line N --column N | generate --flutter-sdk DIR [--preview | --expect-plan SHA] | missing [--include-untranslated] [--include-inherited] | duplicates [--include-values] | validate | audit SOURCE TARGET [TARGET...] | $scopeUsage',
+        'Usage: devkit l10n add KEY FILE | scaffold TARGET OUTPUT | review-translation TARGET KEY FILE [--expect-plan SHA] | apply-translation TARGET KEY FILE --expect-plan SHA | inspect-refresh ID | extract KEY OUTPUT --path FILE --line N --column N | generate --flutter-sdk DIR [--preview | --expect-plan SHA] | missing [--include-untranslated] [--include-inherited] | duplicates [--include-values] | validate | audit SOURCE TARGET [TARGET...] | $scopeUsage',
       ),
     };
     return switch (data['status']) {
@@ -2663,6 +2639,87 @@ final class DevKitCli {
       ),
       _ => _Result.ok(data),
     };
+  }
+
+  Future<_Result> _localizationTranslation(
+    Project project,
+    LocalizationService service,
+    List<String> arguments,
+    bool dryRun,
+  ) async {
+    final apply = arguments.first == 'apply-translation' && !dryRun;
+    final local = (ArgParser()..addOption('expect-plan')).parse(
+      arguments.skip(1),
+    );
+    _requireCount(
+      local.rest,
+      3,
+      'l10n ${arguments.first} TARGET KEY FILE [--expect-plan SHA]',
+    );
+    final [target, key, candidate] = local.rest;
+    final expected = local.option('expect-plan');
+    if (apply && expected == null) {
+      return _Result.error(
+        7,
+        'approval_required',
+        'Review the translation first, then supply its plan digest.',
+      );
+    }
+    if (expected != null && !_sha256Digest.hasMatch(expected)) {
+      throw const FormatException('Supply a reviewed SHA-256 plan digest.');
+    }
+    final captured = await service.reviewTranslation(target, key, candidate);
+    final writer = ConfigEditWriter.forLocalization(project, target);
+    List<String> protections() => _protectedPaths(_effectiveConfig(project));
+    if (writer.protectsReplacement(protections())) {
+      throw const FormatException(
+        'The target ARB or private recovery storage overlaps a protected path.',
+      );
+    }
+    final plan = captured.evidence;
+    final digest = sha256.convert(utf8.encode(jsonEncode(plan))).toString();
+    if (expected != null && expected != digest) {
+      throw const FormatException(
+        'The translation no longer matches the reviewed plan.',
+      );
+    }
+    final evidence = {...plan, 'plan_sha256': digest};
+    if (!apply) return _Result.ok({...evidence, 'status': 'reviewed'});
+
+    final replacement = captured.replacementBytes;
+    if (replacement == null) {
+      throw const FormatException(
+        'Reviewed application requires a missing target key.',
+      );
+    }
+    if (!ConfigEditWriter.isSupported) {
+      return _Result.error(
+        5,
+        'unavailable',
+        'Target ARB replacement is supported on Linux, macOS and Windows.',
+        evidence,
+      );
+    }
+    try {
+      final backup = await writer.replace(
+        originalBytes: captured.originalBytes,
+        candidateBytes: replacement,
+        recheck: () {
+          final currentProtections = protections();
+          service.verifyTranslationInputs(plan);
+          return currentProtections;
+        },
+      );
+      return _Result.ok({...evidence, 'status': 'applied', 'backup': backup});
+    } on ConfigEditWriteFailure catch (error) {
+      final backup = error.backupPath;
+      return _Result.error(
+        backup == null ? 6 : 4,
+        'localization_translation_failed',
+        error.reason,
+        {...evidence, if (backup != null) 'backup': backup},
+      );
+    }
   }
 
   Future<_Result> _localizationDraft(
