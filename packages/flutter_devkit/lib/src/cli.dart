@@ -224,7 +224,7 @@ Commands
   l10n scaffold TARGET OUTPUT --dry-run      Review missing and blank ARB translation slots
   l10n review-translation TARGET KEY FILE   Review one supplied ARB translation
   l10n apply-translation TARGET KEY FILE --expect-plan SHA
-                                            Apply one reviewed missing translation
+                                            Apply one reviewed missing or blank translation
   l10n missing | duplicates | validate      Check configured Flutter ARB catalogs
   l10n missing --include-inherited           Trace regional keys to script and language catalogs
   l10n missing --include-untranslated        Report likely untranslated messages by key
@@ -2686,12 +2686,6 @@ final class DevKitCli {
     final evidence = {...plan, 'plan_sha256': digest};
     if (!apply) return _Result.ok({...evidence, 'status': 'reviewed'});
 
-    final replacement = captured.replacementBytes;
-    if (replacement == null) {
-      throw const FormatException(
-        'Reviewed application requires a missing target key.',
-      );
-    }
     if (!ConfigEditWriter.isSupported) {
       return _Result.error(
         5,
@@ -2703,7 +2697,7 @@ final class DevKitCli {
     try {
       final backup = await writer.replace(
         originalBytes: captured.originalBytes,
-        candidateBytes: replacement,
+        candidateBytes: captured.replacementBytes,
         recheck: () {
           final currentProtections = protections();
           service.verifyTranslationInputs(plan);

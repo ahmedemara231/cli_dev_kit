@@ -96,15 +96,15 @@ The command checks the target slot and placeholder roles, reports the
 fingerprints of the exact inputs, and leaves the project untouched. Repeat
 with `--expect-plan SHA` to check the same inputs against the previous review.
 
-For a missing key, the review also reports the proposed ARB fingerprint.
+The review also reports the proposed ARB fingerprint.
 Use that review's `data.plan_sha256` to approve the exact change.
 
 ```sh
 devkit --offline --no-ai --json l10n apply-translation lib/l10n/app_ar.arb welcome drafts/welcome_ar.json --expect-plan SHA
 ```
 
-The result records the private original in `data.backup`. Blank entries can
-be reviewed. Applying is supported for missing keys on Linux, macOS and Windows.
+The result records the private original in `data.backup`. Applying can insert
+a missing key or replace the string of a blank key on Linux, macOS and Windows.
 
 For generated Flutter accessors, review the `files` and `plan_sha256` from
 `l10n generate --flutter-sdk DIR --preview` with a trusted prepared SDK.

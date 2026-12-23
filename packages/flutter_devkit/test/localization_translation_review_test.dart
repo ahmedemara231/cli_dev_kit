@@ -295,8 +295,22 @@ void main() {
     expect((await review(flags: flags))['data'], data);
   });
 
-  group('apply reviewed missing translations', () {
+  group('apply reviewed translations', () {
     const backupDirectory = '.devkit/l10n-edits';
+
+    void expectOnlyTargetAndBackupChanged(Map<String, String> before) {
+      final nativeTarget = p.join('strings', 'messages_ar.arb');
+      final nativeStorage = p.join('.devkit', 'l10n-edits');
+      final unchanged = tree()
+        ..remove(nativeTarget)
+        ..removeWhere(
+          (path, _) => path == nativeStorage || p.isWithin(nativeStorage, path),
+        );
+      if (!before.containsKey('.devkit')) {
+        expect(unchanged.remove('.devkit'), 'directory');
+      }
+      expect(unchanged, {...before}..remove(nativeTarget));
+    }
 
     test('appends one message and preserves exact CRLF and backup bytes', () async {
       const prefix =
@@ -355,17 +369,7 @@ void main() {
           ownerOnlyDirectory,
         );
       }
-      final nativeTarget = p.join('strings', 'messages_ar.arb');
-      final nativeStorage = p.join('.devkit', 'l10n-edits');
-      final unchanged = tree()
-        ..remove(nativeTarget)
-        ..removeWhere(
-          (path, _) => path == nativeStorage || p.isWithin(nativeStorage, path),
-        );
-      if (!before.containsKey('.devkit')) {
-        expect(unchanged.remove('.devkit'), 'directory');
-      }
-      expect(unchanged, before..remove(nativeTarget));
+      expectOnlyTargetAndBackupChanged(before);
 
       await apply(plan: plan, exit: 2);
       expect(backup.readAsBytesSync(), original);
@@ -385,17 +389,77 @@ void main() {
       expect(backup.readAsBytesSync(), original);
     }, skip: !(Platform.isLinux || Platform.isMacOS || Platform.isWindows));
 
-    test(
-      'a valid plan for a blank target cannot authorize replacement',
-      () async {
-        final data = (await review())['data'] as Map;
-        expect(data['target_state'], 'blank');
-        expect(data['replacement_sha256'], isNull);
-        final result = await apply(
-          plan: data['plan_sha256'] as String,
-          exit: 2,
+    for (final (label, oldToken) in [
+      ('empty', '""'),
+      ('escaped whitespace', r'"\u0020\t\r\n"'),
+      ('literal Unicode whitespace', '"\u2003\u00a0"'),
+    ]) {
+      test('replaces only the top-level $label string token', () async {
+        const escapedKey = r'"w\u0065lcome"';
+        final prefix =
+            '\uFEFF{\r\n'
+            '  "@@locale": "ar",\r\n'
+            '  "first" : "عربي 📦",\r\n'
+            '  "nearby" : $oldToken,\r\n'
+            '  "@nearby": {"nested":[{"welcome":$oldToken}]},\r\n'
+            '  $escapedKey \t:\t ';
+        final suffix =
+            ',\r\n'
+            '  "@welcome" : {"placeholders":{"name":{"type":"String"}}},\r\n'
+            '  "last" : $oldToken\r\n'
+            '}\t \r\n';
+        const translation = r'Confidential مرحبًا، "{name}" \ نهاية';
+        final input = write(target, '$prefix$oldToken$suffix');
+        writeJson(candidate, {'welcome': translation});
+        final original = input.readAsBytesSync();
+        final expected = utf8.encode(
+          '$prefix${jsonEncode(translation)}$suffix',
         );
-        expect(jsonEncode(result).toLowerCase(), contains('missing'));
+        final before = tree();
+        final preview = (await review())['data'] as Map;
+        expect(preview['target_state'], 'blank');
+        expect(
+          preview['replacement_sha256'],
+          sha256.convert(expected).toString(),
+        );
+        expect((await apply(dryRun: true, exit: 0))['data'], preview);
+        await apply(exit: 7);
+
+        final plan = preview['plan_sha256'] as String;
+        final applied = (await apply(plan: plan, exit: 0))['data'] as Map;
+        expect(applied['status'], 'applied');
+        expect(applied['replacement_sha256'], preview['replacement_sha256']);
+        expect(input.readAsBytesSync(), expected);
+        final backupPath = applied['backup'] as String;
+        expect(backupPath, startsWith('$backupDirectory/edit-'));
+        expect(file(backupPath).readAsBytesSync(), original);
+        expectOnlyTargetAndBackupChanged(before);
+        await apply(plan: plan, exit: 2);
+      }, skip: !ConfigEditWriter.isSupported);
+    }
+
+    test(
+      'refuses blank-slot approval after same-length drift or a nonblank edit',
+      () async {
+        final input = write(target, r'{"@@locale":"ar","welcome":"\u0020"}');
+        final original = input.readAsBytesSync();
+        final preview = (await review())['data'] as Map;
+        final plan = preview['plan_sha256'] as String;
+
+        input.writeAsStringSync(r'{"@@locale":"ar","welcome":"\u0009"}');
+        expect(input.lengthSync(), original.length);
+        final changed = (await review())['data'] as Map;
+        expect(changed['target_state'], 'blank');
+        expect(changed['replacement_sha256'], preview['replacement_sha256']);
+        expect(changed['plan_sha256'], isNot(plan));
+        await apply(plan: plan, exit: 2);
+
+        writeJson(target, {
+          ...targetMessages,
+          'welcome': 'Confidential existing {name}',
+        });
+        final refusal = await apply(plan: plan, exit: 2);
+        expect(jsonEncode(refusal), contains('nonblank'));
       },
     );
 
@@ -458,7 +522,7 @@ void main() {
       await expectLater(
         writer.replace(
           originalBytes: capture.originalBytes,
-          candidateBytes: capture.replacementBytes!,
+          candidateBytes: capture.replacementBytes,
           recheck: () {
             service.verifyTranslationInputs(capture.evidence);
             return const [];

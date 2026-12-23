@@ -512,7 +512,7 @@ final class LocalizationService {
     ({
       Map<String, Object?> evidence,
       List<int> originalBytes,
-      List<int>? replacementBytes,
+      List<int> replacementBytes,
     })
   >
   reviewTranslation(String targetPath, String key, String candidatePath) async {
@@ -626,8 +626,13 @@ final class LocalizationService {
         ? _insertProperties(targetBytes, {
             key: value,
           }, hasProperties: targetDocument.isNotEmpty)
-        : null;
-    if (replacement != null && replacement.length > _maxCatalogBytes) {
+        : _replaceArbString(
+            targetBytes,
+            _utf8(targetBytes, targetPath),
+            key,
+            value,
+          );
+    if (replacement.length > _maxCatalogBytes) {
       throw const FormatException(
         'The replacement ARB exceeds the read limit.',
       );
@@ -646,7 +651,7 @@ final class LocalizationService {
         'configuration_sha256': _digest(inventory.configurationBytes),
         'candidate_path': candidatePath,
         'candidate_sha256': _digest(candidateBytes),
-        if (replacement != null) 'replacement_sha256': _digest(replacement),
+        'replacement_sha256': _digest(replacement),
         'placeholders': placeholders.keys.toList(),
         'identical_to_source': sourceMessage.trim() == value.trim(),
       },
@@ -893,6 +898,32 @@ final class LocalizationService {
       ...utf8.encode('$delimiter$body'),
       ...original.skip(insertAt),
     ];
+  }
+
+  static List<int> _replaceArbString(
+    List<int> original,
+    String text,
+    String key,
+    String value,
+  ) {
+    for (final property in _topLevelProperties(text)) {
+      if (property.name != key) continue;
+      final start = property.valueStart;
+      final end = _jsonStringEnd(text, start);
+      // Offset from the suffix so a UTF-8 BOM remains part of the original prefix.
+      final beginByte =
+          original.length - utf8.encode(text.substring(start)).length;
+      final endByte =
+          beginByte + utf8.encode(text.substring(start, end)).length;
+      return [
+        ...original.take(beginByte),
+        ...utf8.encode(jsonEncode(value)),
+        ...original.skip(endByte),
+      ];
+    }
+    throw const FormatException(
+      'The original translation string could not be located.',
+    );
   }
 
   /// Reports missing message keys in a configured Flutter ARB project.
@@ -1912,10 +1943,18 @@ final class LocalizationService {
     };
   }
 
-  /// Counts property names in an already validated JSON object. JSON decoding
-  /// handles escapes in tokens and assures balanced arrays, objects and quotes.
   static Map<String, int> _topLevelKeyCounts(String text) {
     final counts = <String, int>{};
+    for (final property in _topLevelProperties(text)) {
+      counts.update(property.name, (count) => count + 1, ifAbsent: () => 1);
+    }
+    return counts;
+  }
+
+  /// Locates property names and value starts in an already validated object.
+  static Iterable<({String name, int valueStart})> _topLevelProperties(
+    String text,
+  ) sync* {
     var depth = 0;
     for (var index = 0; index < text.length; index++) {
       switch (text.codeUnitAt(index)) {
@@ -1925,21 +1964,31 @@ final class LocalizationService {
           depth--;
         case 0x22: // A JSON string.
           final start = index;
-          while (text.codeUnitAt(++index) != 0x22) {
-            if (text.codeUnitAt(index) == 0x5c) index++;
-          }
+          index = _jsonStringEnd(text, start) - 1;
           if (depth != 1) continue;
           var next = index + 1;
           while (next < text.length && text.codeUnitAt(next) <= 0x20) {
             next++;
           }
           if (next < text.length && text.codeUnitAt(next) == 0x3a) {
-            final key = jsonDecode(text.substring(start, index + 1)) as String;
-            counts.update(key, (count) => count + 1, ifAbsent: () => 1);
+            final name = jsonDecode(text.substring(start, index + 1)) as String;
+            next++;
+            while (text.codeUnitAt(next) <= 0x20) {
+              next++;
+            }
+            yield (name: name, valueStart: next);
           }
       }
     }
-    return counts;
+  }
+
+  static int _jsonStringEnd(String text, int quote) {
+    var index = quote + 1;
+    while (text.codeUnitAt(index) != 0x22) {
+      if (text.codeUnitAt(index) == 0x5c) index++;
+      index++;
+    }
+    return index + 1;
   }
 
   static List<String> _reportedKeys(Iterable<String> keys) => keys
