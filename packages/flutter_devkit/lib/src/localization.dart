@@ -409,12 +409,22 @@ final class LocalizationService {
     for (final key in source.messages.keys.toList()..sort()) {
       final translation = target.messages[key];
       if (translation != null && translation.trim().isNotEmpty) continue;
+      final placeholders = _sourcePlaceholders(source, key, escaping);
       final entry = {
         'key': key,
         'status': 'untranslated',
         'reason': translation == null ? 'missing' : 'blank',
         'value': null,
-        'placeholders': _draftPlaceholders(source, key, escaping),
+        'placeholders': [
+          for (final MapEntry(key: name, value: placeholder)
+              in placeholders.entries)
+            {
+              'name': name,
+              'type': placeholder.type,
+              'roles': placeholder.roles.map((role) => role.name).toList()
+                ..sort(),
+            },
+        ],
       };
       remaining -= utf8.encode(jsonEncode(entry)).length;
       if (remaining < 0) {
@@ -455,11 +465,8 @@ final class LocalizationService {
     );
   }
 
-  static List<Map<String, Object?>> _draftPlaceholders(
-    _Catalog source,
-    String key,
-    bool escaping,
-  ) {
+  static Map<String, ({String? type, Set<ArbArgumentRole> roles})>
+  _sourcePlaceholders(_Catalog source, String key, bool escaping) {
     final Map<String, Set<ArbArgumentRole>> used;
     try {
       used = readArbArguments(source.messages[key]!, useEscaping: escaping);
@@ -475,7 +482,8 @@ final class LocalizationService {
         'Unused placeholder declaration in the source message.',
       );
     }
-    final placeholders = <Map<String, Object?>>[];
+    final placeholders =
+        <String, ({String? type, Set<ArbArgumentRole> roles})>{};
     for (final name in used.keys.toList()..sort()) {
       final roles = _typedRoles(used[name]);
       final type = declared?[name]?['type'];
@@ -494,13 +502,141 @@ final class LocalizationService {
           'Unsupported ARB placeholder type or role.',
         );
       }
-      placeholders.add({
-        'name': name,
-        'type': type,
-        'roles': used[name]!.map((role) => role.name).toList()..sort(),
-      });
+      placeholders[name] = (type: type, roles: used[name]!);
     }
     return placeholders;
+  }
+
+  /// Reviews a supplied translation for a single missing or blank ARB entry.
+  Future<Map<String, Object?>> reviewTranslation(
+    String targetPath,
+    String key,
+    String candidatePath,
+  ) async {
+    _requirePublicKey(key);
+    final _ArbInventory? inventory;
+    try {
+      inventory = await _discover(requireExactCatalogs: true);
+    } on LocalizationGenerationIncomplete {
+      throw const FormatException('Incomplete ARB catalog inventory.');
+    }
+    if (inventory == null ||
+        inventory.gaps.isNotEmpty ||
+        !inventory.targets.contains(targetPath)) {
+      throw const FormatException('Select an exact configured target ARB.');
+    }
+    if (_boolOption(inventory.options, 'relax-syntax')) {
+      throw const FormatException(
+        'Translation review requires strict ARB syntax.',
+      );
+    }
+    final escaping = _boolOption(inventory.options, 'use-escaping');
+    final sourcePath = inventory.source;
+    final sourceBytes = _readBytes(
+      _catalogFile(sourcePath),
+      sourcePath,
+      _maxCatalogBytes,
+    );
+    final targetBytes = _readBytes(
+      _catalogFile(targetPath),
+      targetPath,
+      _maxCatalogBytes,
+    );
+    final source = _parse(
+      sourcePath,
+      _decodeAddDocument(sourceBytes, sourcePath),
+    );
+    final target = _parse(
+      targetPath,
+      _decodeAddDocument(targetBytes, targetPath),
+    );
+    final sourceLocale = _generationLocaleArb
+        .firstMatch(p.posix.basename(sourcePath))
+        ?.group(1);
+    final targetLocale = _generationLocaleArb
+        .firstMatch(p.posix.basename(targetPath))
+        ?.group(1);
+    if (sourceLocale == null ||
+        targetLocale == null ||
+        sourceLocale == targetLocale ||
+        (source.locale != null && source.locale != sourceLocale) ||
+        (target.locale != null && target.locale != targetLocale)) {
+      throw const FormatException(
+        'Source and target ARBs must have distinct locales matching their filenames.',
+      );
+    }
+    final sourceMessage = source.messages[key];
+    if (sourceMessage == null) {
+      throw const FormatException('The configured source ARB has no such key.');
+    }
+    final current = target.messages[key];
+    if (current != null && current.trim().isNotEmpty) {
+      throw const FormatException(
+        'The target ARB already has a nonblank value.',
+      );
+    }
+    final metadata = target.placeholders[key];
+    if (metadata != null &&
+        _compareMetadata(key, source.placeholders[key] ?? const {}, metadata) !=
+            null) {
+      throw const FormatException(
+        'The target ARB has conflicting placeholder metadata.',
+      );
+    }
+
+    final candidateBytes = _readArbCandidate(
+      candidatePath,
+      subject: 'translation',
+    );
+    final draft = _decodeAddDocument(
+      candidateBytes,
+      'the ARB translation candidate',
+    );
+    final value = draft[key];
+    if (draft.length != 1 || value is! String || value.trim().isEmpty) {
+      throw const FormatException(
+        'Supply only the selected message key with a nonblank translation string.',
+      );
+    }
+    final placeholders = _sourcePlaceholders(source, key, escaping);
+    final Map<String, Set<ArbArgumentRole>> used;
+    try {
+      used = readArbArguments(value, useEscaping: escaping);
+    } on ArbSyntaxIssue catch (issue) {
+      throw FormatException(
+        'Unsupported or invalid ARB translation syntax at offset ${issue.offset}: ${issue.reason}.',
+      );
+    }
+    if (used.length != placeholders.length ||
+        placeholders.entries.any((placeholder) {
+          final roles = used[placeholder.key];
+          if (roles == null) return true;
+          final expected = _typedRoles(placeholder.value.roles);
+          final actual = _typedRoles(roles);
+          return actual.length != expected.length ||
+              !actual.containsAll(expected);
+        })) {
+      throw const FormatException(
+        'The translation must preserve source placeholder names and roles.',
+      );
+    }
+
+    return {
+      'scope': 'reviewed_arb_translation',
+      'key': key,
+      'source_path': sourcePath,
+      'source_sha256': _digest(sourceBytes),
+      'target_path': targetPath,
+      'target_sha256': _digest(targetBytes),
+      'target_locale': targetLocale,
+      'target_state': current == null ? 'missing' : 'blank',
+      'configuration_path': inventory.configurationPath,
+      'configuration_sha256': _digest(inventory.configurationBytes),
+      'candidate_path': candidatePath,
+      'candidate_sha256': _digest(candidateBytes),
+      'placeholders': placeholders.keys.toList(),
+      'identical_to_source': sourceMessage.trim() == value.trim(),
+    };
   }
 
   /// Captures an exact candidate and prepares a source-only insertion.
@@ -514,7 +650,7 @@ final class LocalizationService {
     final source = _captureAdditionSource(key);
     final options = source.options;
 
-    final candidateBytes = _readAddCandidate(candidate);
+    final candidateBytes = _readArbCandidate(candidate);
     const candidateLabel = 'the ARB addition candidate';
     final draft = _decodeAddDocument(candidateBytes, candidateLabel);
     final metadataKey = '@$key';
@@ -576,12 +712,7 @@ final class LocalizationService {
     bool hasProperties,
   })
   _captureAdditionSource(String key) {
-    if (key.length > _maxReportedKeyLength ||
-        !_accessorName.hasMatch(key) ||
-        (Keyword.keywords[key]?.isReservedWord ?? false) ||
-        _generatedMembers.contains(key)) {
-      throw const FormatException('Expected a public Flutter ARB message key.');
-    }
+    _requirePublicKey(key);
     final configured = _discoverSource();
     if (configured == null) {
       throw const FormatException('Flutter ARB configuration was not found.');
@@ -607,10 +738,19 @@ final class LocalizationService {
     );
   }
 
+  static void _requirePublicKey(String key) {
+    if (key.length > _maxReportedKeyLength ||
+        !_accessorName.hasMatch(key) ||
+        (Keyword.keywords[key]?.isReservedWord ?? false) ||
+        _generatedMembers.contains(key)) {
+      throw const FormatException('Expected a public Flutter ARB message key.');
+    }
+  }
+
   static String _digest(List<int> bytes) => sha256.convert(bytes).toString();
 
-  List<int> _readAddCandidate(String candidate) {
-    const label = 'the ARB addition candidate';
+  List<int> _readArbCandidate(String candidate, {String subject = 'addition'}) {
+    final label = 'the ARB $subject candidate';
     try {
       if (p.posix.extension(candidate).toLowerCase() != '.json') {
         throw const FormatException();
@@ -622,11 +762,11 @@ final class LocalizationService {
       }
       return _readBytes(file, label, _maxCatalogBytes);
     } on FormatException {
-      throw const FormatException(
-        'Expected a bounded regular project-local JSON addition candidate.',
+      throw FormatException(
+        'Expected a bounded regular project-local JSON $subject candidate.',
       );
     } on FileSystemException {
-      throw const FormatException('Could not read the ARB addition candidate.');
+      throw FormatException('Could not read $label.');
     }
   }
 

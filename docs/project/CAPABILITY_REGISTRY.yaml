@@ -2522,6 +2522,11 @@ capabilities:
       through configured ARBs, generated accessors and actual English and Arabic widgets.
     specification_section: 39
     status: verified
+  - id: C22.25
+    requirement: Review one supplied translation for a missing or blank configured Flutter
+      ARB entry with strict placeholder compatibility and exact redacted input evidence.
+    specification_section: 39
+    status: verified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
   implementation_paths:
@@ -2549,11 +2554,13 @@ capabilities:
   - l10n inspect-refresh ID
   - l10n scaffold TARGET OUTPUT --dry-run
   - l10n scaffold TARGET OUTPUT --expect-plan SHA
+  - l10n review-translation TARGET KEY FILE [--expect-plan SHA]
   - l10n validate
   tests:
   - packages/flutter_devkit/test/localization_test.dart
   - packages/flutter_devkit/test/localization_usage_test.dart
   - packages/flutter_devkit/test/localization_publication_test.dart
+  - packages/flutter_devkit/test/localization_translation_review_test.dart
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
@@ -2582,7 +2589,8 @@ capabilities:
     - T-006v/Script and region inheritance
     - T-006w/Inherited message evidence
     - T-006x/Number and plural locale behavior
-    source_revision: T-006x
+    - T-006y/Supplied translation review
+    source_revision: T-006y
   limitations:
   - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
     Runtime evidence covers independent English, Arabic and Chinese fixtures on Linux.
@@ -2591,7 +2599,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Review one caller-supplied translation for a configured target in T-006y and check the T-006s macOS retry.
+  next_action: Apply one reviewed missing translation with a protected replacement and private original in T-006z. Check the T-006s macOS retry.
 - id: C23
   name: AI Agent Integration
   specification_refs:

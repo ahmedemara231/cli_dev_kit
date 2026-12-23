@@ -222,6 +222,7 @@ Commands
                                             Publish reviewed localization output to new files
   l10n inspect-refresh ID                   Inspect a locale refresh and its backup
   l10n scaffold TARGET OUTPUT --dry-run      Review missing and blank ARB translation slots
+  l10n review-translation TARGET KEY FILE   Review one supplied ARB translation
   l10n missing | duplicates | validate      Check configured Flutter ARB catalogs
   l10n missing --include-inherited           Trace regional keys to script and language catalogs
   l10n missing --include-untranslated        Report likely untranslated messages by key
@@ -2530,6 +2531,37 @@ final class DevKitCli {
     if (arguments.firstOrNull == 'add') {
       return _addLocalization(project, service, arguments.skip(1), dryRun);
     }
+    if (arguments.firstOrNull == 'review-translation') {
+      final local = (ArgParser()..addOption('expect-plan')).parse(
+        arguments.skip(1),
+      );
+      _requireCount(
+        local.rest,
+        3,
+        'l10n review-translation TARGET KEY FILE [--expect-plan SHA]',
+      );
+      final [target, key, candidate] = local.rest;
+      final expected = local.option('expect-plan');
+      if (expected != null && !_sha256Digest.hasMatch(expected)) {
+        throw const FormatException('Supply a reviewed SHA-256 plan digest.');
+      }
+      final plan = await service.reviewTranslation(target, key, candidate);
+      final writer = ConfigEditWriter.forLocalization(project, target);
+      if (writer.protectsReplacement(
+        _protectedPaths(_effectiveConfig(project)),
+      )) {
+        throw const FormatException(
+          'The target ARB or private recovery storage overlaps a protected path.',
+        );
+      }
+      final digest = sha256.convert(utf8.encode(jsonEncode(plan))).toString();
+      if (expected != null && expected != digest) {
+        throw const FormatException(
+          'The translation no longer matches the reviewed plan.',
+        );
+      }
+      return _Result.ok({...plan, 'plan_sha256': digest, 'status': 'reviewed'});
+    }
     if (arguments case ['inspect-refresh', final id]) {
       try {
         final capture = await service.captureGeneration();
@@ -2611,7 +2643,7 @@ final class DevKitCli {
         [target, ...others],
       ),
       _ => throw const FormatException(
-        'Usage: devkit l10n add KEY FILE | scaffold TARGET OUTPUT | inspect-refresh ID | extract KEY OUTPUT --path FILE --line N --column N | generate --flutter-sdk DIR [--preview | --expect-plan SHA] | missing [--include-untranslated] [--include-inherited] | duplicates [--include-values] | validate | audit SOURCE TARGET [TARGET...] | $scopeUsage',
+        'Usage: devkit l10n add KEY FILE | scaffold TARGET OUTPUT | review-translation TARGET KEY FILE [--expect-plan SHA] | inspect-refresh ID | extract KEY OUTPUT --path FILE --line N --column N | generate --flutter-sdk DIR [--preview | --expect-plan SHA] | missing [--include-untranslated] [--include-inherited] | duplicates [--include-values] | validate | audit SOURCE TARGET [TARGET...] | $scopeUsage',
       ),
     };
     return switch (data['status']) {

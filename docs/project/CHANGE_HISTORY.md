@@ -279,6 +279,7 @@
 | T-006v | Generate script and region-specific Flutter locales with verified inheritance from the correct script parent. |
 | T-006w | Add opt-in inherited-key evidence to configured missing reports while retaining direct gaps and independent untranslated checks. |
 | T-006x | Verify typed Flutter decimal formatting and plural selection in English and Arabic widgets. |
+| T-006y | Review supplied translations for one missing or blank configured ARB entry with strict placeholder checks, exact fingerprints and no writes. |
 | T-011b | Export a deterministic local bundle with an exact installed profile, selected resources and create-only protections. |
 | T-011c | Preview exact local profile bundle installation with catalog and resource destinations, hashes, effective protections and zero writes. |
 | T-011d | Install reviewed local bundles with exact digests, create-only receipt and output publication, and non-destructive retry. |

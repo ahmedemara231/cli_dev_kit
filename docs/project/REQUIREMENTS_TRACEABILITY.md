@@ -361,6 +361,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C22.22 | §39 | T-006v verifies exact Flutter script, script-country and language generation, typed overrides and script-parent inheritance on zh, zh_Hant and zh_Hant_TW. |
 | C22.23 | §39 | T-006w reports script then language inheritance separately from direct gaps. The compiled CLI identified the same four inherited messages exercised by the SDK widget fixture. |
 | C22.24 | §39 | T-006x exercises typed positive and negative decimal values and English and Arabic plural branches through actual Flutter generation and rendering. |
+| C22.25 | §39 | T-006y reviews one supplied translation for a configured missing or blank target entry. Verifies placeholder role compatibility and binds exact inputs without writes, AI or translation quality claims. |
 | C52.4 | §§11, 62, 82, 86 | T-011b verifies exact versioned local bundle export, independently inspected deterministic output, project-relative resources, protected scoped writes and unchanged active selection. |
 | C52.5 | §§11, 82, 86 | T-011c verifies source and normalized catalog digests, version-scoped resource paths, effective protection, occupancy and unsafe conflicts. Project bytes and active selection stay intact. |
 | C52.6 | §§11, 82, 86, 88 | T-011d verifies exact local approved publication, protected paths, interrupted retry and competing writers. Active selection stays independent. |

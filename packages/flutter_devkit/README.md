@@ -83,6 +83,19 @@ types and roles. Identical nonblank messages can be intentional. The command
 leaves both catalogs untouched. A worksheet is for human review and cannot
 be passed to Flutter as a translated ARB file.
 
+To review a supplied translation for a missing or blank key, put exactly one
+key and its translated string in a project-local JSON file, such as
+`{"welcome": "أهلًا، {name}!"}`. Use the key and placeholders from the
+configured source ARB.
+
+```sh
+devkit --offline --no-ai --json l10n review-translation lib/l10n/app_ar.arb welcome drafts/welcome_ar.json
+```
+
+The command checks the target slot and placeholder roles, reports the
+fingerprints of the exact inputs, and leaves the project untouched. Repeat
+with `--expect-plan SHA` to check the same inputs against the previous review.
+
 For generated Flutter accessors, review the `files` and `plan_sha256` from
 `l10n generate --flutter-sdk DIR --preview` with a trusted prepared SDK.
 Repeat with `--expect-plan SHA` in place of `--preview` to publish new
