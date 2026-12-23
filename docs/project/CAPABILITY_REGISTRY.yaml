@@ -2517,6 +2517,11 @@ capabilities:
       script and language evidence. Preserve direct coverage counts and untranslated findings.
     specification_section: 39
     status: verified
+  - id: C22.24
+    requirement: Verify typed Flutter number formatting and locale-specific plural selection
+      through configured ARBs, generated accessors and actual English and Arabic widgets.
+    specification_section: 39
+    status: verified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
   implementation_paths:
@@ -2576,7 +2581,8 @@ capabilities:
     - T-006u/Regional Flutter generation
     - T-006v/Script and region inheritance
     - T-006w/Inherited message evidence
-    source_revision: T-006w
+    - T-006x/Number and plural locale behavior
+    source_revision: T-006x
   limitations:
   - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
     Runtime evidence covers independent English, Arabic and Chinese fixtures on Linux.
@@ -2585,7 +2591,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Check native CI for T-006s and exercise localized number formatting and plural selection with real generated accessors.
+  next_action: Review one caller-supplied translation for a configured target in T-006y and check the T-006s macOS retry.
 - id: C23
   name: AI Agent Integration
   specification_refs:

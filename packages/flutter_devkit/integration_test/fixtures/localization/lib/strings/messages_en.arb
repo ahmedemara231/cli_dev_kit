@@ -11,5 +11,17 @@
     "placeholders": {
       "date": {"type": "DateTime", "format": "yMMMMd"}
     }
+  },
+  "paidAmount": "Payable: {amount}",
+  "@paidAmount": {
+    "placeholders": {
+      "amount": {"type": "double", "format": "decimalPattern"}
+    }
+  },
+  "parcelCount": "{count, plural, one {One parcel} other {{count} parcels}}",
+  "@parcelCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
   }
 }

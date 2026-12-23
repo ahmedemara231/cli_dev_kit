@@ -1,5 +1,7 @@
 {
   "@@locale": "ar",
   "greeting": "مرحبًا، {name}!",
-  "issuedOn": "بتاريخ {date}"
+  "issuedOn": "بتاريخ {date}",
+  "paidAmount": "المبلغ: {amount}",
+  "parcelCount": "{count, plural, zero {لا طرود} one {طرد واحد} two {طردان} few {{count} طرود} many {{count} طردًا} other {{count} طرد}}"
 }

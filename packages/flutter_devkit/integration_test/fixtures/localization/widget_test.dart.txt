@@ -1,14 +1,37 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:intl/intl.dart' show DateFormat;
+import 'package:intl/intl.dart' show DateFormat, NumberFormat;
 import 'package:localization_smoke_fixture/strings/app_localizations.dart';
 
 void main() {
   final issued = DateTime(2026, 12, 1);
-  for (final (language, direction, greeting, datePrefix) in [
-    ('en', TextDirection.ltr, 'Hello, Sam!', 'Issued on '),
-    ('ar', TextDirection.rtl, 'مرحبًا، Sam!', 'بتاريخ '),
-  ]) {
+  const amounts = [12345.5, -12345.5];
+  for (final (language, direction, greeting, datePrefix, amountPrefix, parcels)
+      in [
+        (
+          'en',
+          TextDirection.ltr,
+          'Hello, Sam!',
+          'Issued on ',
+          'Payable: ',
+          {1: 'One parcel', 2: '2 parcels', 5: '5 parcels'},
+        ),
+        (
+          'ar',
+          TextDirection.rtl,
+          'مرحبًا، Sam!',
+          'بتاريخ ',
+          'المبلغ: ',
+          {
+            0: 'لا طرود',
+            1: 'طرد واحد',
+            2: 'طردان',
+            3: '3 طرود',
+            11: '11 طردًا',
+            100: '100 طرد',
+          },
+        ),
+      ]) {
     testWidgets('$language renders typed messages and $direction', (
       tester,
     ) async {
@@ -26,6 +49,9 @@ void main() {
                 Text(strings.greeting('Sam')),
                 Text(strings.issuedOn(issued)),
                 Text(strings.reviewSummary('Sam')),
+                for (final amount in amounts) Text(strings.paidAmount(amount)),
+                for (final count in parcels.keys)
+                  Text(strings.parcelCount(count)),
               ],
             );
           },
@@ -42,10 +68,25 @@ void main() {
       final date = DateFormat.yMMMMd(language).format(issued);
       expect(find.text('$datePrefix$date'), findsOneWidget);
       expect(find.text('Review for Sam'), findsOneWidget);
+      final numberFormat = NumberFormat.decimalPattern(language);
+      for (final amount in amounts) {
+        expect(
+          find.text('$amountPrefix${numberFormat.format(amount)}'),
+          findsOneWidget,
+        );
+      }
+      for (final plural in parcels.values) {
+        expect(find.text(plural), findsOneWidget);
+      }
       if (language == 'ar') {
         final englishDate = DateFormat.yMMMMd('en').format(issued);
         expect(date, isNot(englishDate));
         expect(find.text('$datePrefix$englishDate'), findsNothing);
+        final negative = amounts.last;
+        final englishAmount = NumberFormat.decimalPattern('en')
+            .format(negative);
+        expect(numberFormat.format(negative), isNot(englishAmount));
+        expect(find.text('$amountPrefix$englishAmount'), findsNothing);
       }
     });
   }
