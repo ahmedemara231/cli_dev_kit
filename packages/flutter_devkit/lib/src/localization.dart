@@ -93,6 +93,19 @@ final class LocalizationService {
       throw const LocalizationGenerationIncomplete();
     }
 
+    ({String path, List<int> bytes})? header;
+    if (options.containsKey('header-file')) {
+      if (options.containsKey('header')) {
+        throw const FormatException('Configure either header or header-file.');
+      }
+      final relative = _configuredPath(options, 'header-file', '');
+      final path = arbDirectory == '.' ? relative : '$arbDirectory/$relative';
+      final bytes = _readGenerationHeader(path);
+      // Flutter reads header-file as text relative to its ARB directory.
+      projectedOptions['header'] = _utf8(bytes, path);
+      header = (path: path, bytes: bytes);
+    }
+
     const pubspec = 'pubspec.yaml';
     final pubspecBytes = inventory.configurationPath == pubspec
         ? inventory.configurationBytes
@@ -155,6 +168,10 @@ final class LocalizationService {
         'pubspec_line_ending': _utf8(pubspecBytes, pubspec).contains('\r\n')
             ? 'crlf'
             : 'lf',
+        if (header != null) ...{
+          'header_file': header.path,
+          'header_file_sha256': _digest(header.bytes),
+        },
         'source_path': inventory.source,
         'catalogs': sources,
         'locales': locales.toList()..sort(),
@@ -183,6 +200,11 @@ final class LocalizationService {
         _digest(config.configurationBytes) !=
             evidence['configuration_sha256'] ||
         _digest(_readGenerationPubspec()) != evidence['pubspec_sha256']) {
+      throw changed;
+    }
+    if (evidence['header_file'] case final String path
+        when _digest(_readGenerationHeader(path)) !=
+            evidence['header_file_sha256']) {
       throw changed;
     }
     var remaining = _maxGenerationCatalogBytes;
@@ -239,7 +261,8 @@ final class LocalizationService {
         case 'arb-dir' ||
             'output-dir' ||
             'template-arb-file' ||
-            'output-localization-file':
+            'output-localization-file' ||
+            'header-file':
           break;
         case 'header' when value is String:
         case 'output-class'
@@ -280,6 +303,15 @@ final class LocalizationService {
     } on FileSystemException {
       throw const LocalizationGenerationIncomplete();
     }
+  }
+
+  List<int> _readGenerationHeader(String path) {
+    final file = File(project.resolve(path));
+    if (FileSystemEntity.typeSync(file.path, followLinks: false) !=
+        FileSystemEntityType.file) {
+      throw const FormatException('Expected a regular Flutter header file.');
+    }
+    return _readBytes(file, path, _maxConfigurationBytes);
   }
 
   ({List<int> bytes, String? locale, bool hasMessages}) _captureGenerationArb(

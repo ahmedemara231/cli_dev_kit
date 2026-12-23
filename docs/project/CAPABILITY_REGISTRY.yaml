@@ -2496,7 +2496,7 @@ capabilities:
       Keep a private original, recheck inputs and protections, verify the full output set and
       permit subsequent reviews only with a completed receipt.
     specification_section: 39
-    status: implemented_unverified
+    status: verified
   - id: C22.20
     requirement: Inspect recorded single-locale refreshes and interrupted updates against their
       predecessor, configured file set and private backup with bounded read-only evidence.
@@ -2531,7 +2531,7 @@ capabilities:
     requirement: Apply a reviewed missing Flutter ARB translation with exact replacement
       approval, scoped native publication, private original and actual locale rendering.
     specification_section: 39
-    status: implemented_unverified
+    status: verified
   - id: C22.27
     requirement: Apply a reviewed blank Flutter ARB translation by replacing only the
       selected JSON string and preserving all other bytes and the private original.
@@ -2540,6 +2540,11 @@ capabilities:
   - id: C22.28
     requirement: Support the Flutter SDK's fil and gsw locale identities across ARB generation,
       regional inheritance and reviewed translation targets, verified with SDK widgets.
+    specification_section: 39
+    status: verified
+  - id: C22.29
+    requirement: Capture a configured Flutter header file as an exact bounded input to
+      staged generation, verifying direct SDK output and protection from stale approval.
     specification_section: 39
     status: verified
   acceptance_criteria:
@@ -2609,7 +2614,8 @@ capabilities:
     - T-006z/Reviewed missing translation
     - T-006aa/Exact blank translation replacement
     - T-006ab/Three-letter Flutter locales
-    source_revision: T-006ab
+    - T-006ac/Configured Flutter header file
+    source_revision: T-006ac
   limitations:
   - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
     Runtime evidence covers independent English, Arabic and Chinese fixtures on Linux.
@@ -2618,7 +2624,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Capture configured header-file input for isolated generation in T-006ac. Verify pending native ARB replacement evidence.
+  next_action: Support deterministic extraction of literal braces in strict escaped ICU mode in T-006ad. Check exact native blank replacement evidence.
 - id: C23
   name: AI Agent Integration
   specification_refs:

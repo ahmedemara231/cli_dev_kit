@@ -393,11 +393,14 @@ Future<void> _verifyLocalization(
 ) async {
   const template = 'lib/strings/messages_en.arb';
   const translation = 'lib/strings/messages_ar.arb';
+  const headerPath = 'lib/strings/metadata/generated_header.txt';
+  const headerMarker = '// DevKit localization smoke fixture header.';
   _copyFixtures(fixtures, project, [
     ('pubspec.yaml.txt', 'pubspec.yaml'),
     ('l10n.yaml', 'l10n.yaml'),
     (template, template),
     (translation, translation),
+    (headerPath, headerPath),
     ('widget_test.dart.txt', 'test/widget_test.dart'),
   ]);
   final catalogs = {
@@ -629,6 +632,9 @@ Text reviewTitle(String name) => Text('Review for $name');
       previewData['output_directory'] != 'lib/strings' ||
       previewData['configuration_sha256'] != beforeGeneration['l10n.yaml'] ||
       previewData['pubspec_sha256'] != beforeGeneration['pubspec.yaml'] ||
+      previewData['header_file'] != headerPath ||
+      previewData['header_file_sha256'] != beforeGeneration[headerPath] ||
+      jsonEncode(previewResult).contains(headerMarker) ||
       !sha256Pattern.hasMatch(previewData['dart_sha256'] as String? ?? '') ||
       captured.length != catalogs.length ||
       catalogs.keys.any(
@@ -652,12 +658,18 @@ Text reviewTitle(String name) => Text('Review for $name');
   ];
   final targetFile = File(p.joinAll([project.path, ...translation.split('/')]));
   final originalTranslation = targetFile.readAsBytesSync();
-  targetFile.writeAsStringSync('\n', mode: FileMode.append);
-  final staleInputs = _projectFileHashes(project);
-  await devkit(publish, expectedExit: 2);
-  _verifyFileHashes(project, staleInputs);
-  targetFile.writeAsBytesSync(originalTranslation);
-  _verifyFileHashes(project, beforeGeneration);
+  final headerFile = File(p.joinAll([project.path, ...headerPath.split('/')]));
+  for (final (file, original, suffix) in [
+    (targetFile, originalTranslation, '\n'),
+    (headerFile, headerFile.readAsBytesSync(), '// Stale fixture header.\n'),
+  ]) {
+    file.writeAsStringSync(suffix, mode: FileMode.append);
+    final staleInputs = _projectFileHashes(project);
+    await devkit(publish, expectedExit: 2);
+    _verifyFileHashes(project, staleInputs);
+    file.writeAsBytesSync(original);
+    _verifyFileHashes(project, beforeGeneration);
+  }
 
   final devkitConfig = File(p.join(project.path, 'devkit.yaml'));
   final originalConfig = devkitConfig.readAsStringSync();
@@ -679,7 +691,9 @@ Text reviewTitle(String name) => Text('Review for $name');
   void verifyOutputHashes() {
     for (final entry in outputFiles.entries) {
       final file = File(p.joinAll([project.path, ...entry.key.split('/')]));
-      if (!file.existsSync() || _fileHash(file) != entry.value) {
+      if (!file.existsSync() ||
+          _fileHash(file) != entry.value ||
+          !file.readAsStringSync().contains(headerMarker)) {
         throw StateError('Preview digest differs from generated ${entry.key}.');
       }
     }
@@ -1107,6 +1121,11 @@ Widget scopedCopy(AppLocalizations strings) => Column(
     regionalOutputs,
     devkit,
   );
+  if (_fileHash(headerFile) != beforeGeneration[headerPath]) {
+    throw StateError(
+      'Localization tooling changed the configured header file.',
+    );
+  }
 }
 
 Future<void> _verifyAppliedTranslation(

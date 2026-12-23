@@ -811,6 +811,135 @@ void main() {
     },
   );
 
+  group('Flutter generation headers', () {
+    const headerPath = 'strings/headers/banner.txt';
+    const options = 'arb-dir: strings\nheader-file: headers/banner.txt\n';
+    late File configuration;
+
+    Map<String, String> snapshot() => {
+      for (final entry in root.listSync(recursive: true, followLinks: false))
+        entry.path: switch (entry) {
+          File() => digest(entry),
+          Link() => entry.targetSync(),
+          _ => 'directory',
+        },
+    };
+
+    Future<void> expectRefusal() async {
+      final before = snapshot();
+      await expectLater(
+        localization.captureGeneration(),
+        throwsFormatException,
+      );
+      expect(snapshot(), before);
+    }
+
+    setUp(() {
+      configuration = write('l10n.yaml', options);
+      write(
+        'pubspec.yaml',
+        'name: header_fixture\nflutter:\n  generate: true\n',
+      );
+      catalog('strings/app_en.arb', {'title': 'Private source'});
+      catalog('strings/app_ar.arb', {'title': 'عنوان'});
+    });
+
+    test(
+      'captures an ARB-relative header and binds its exact original bytes',
+      () async {
+        write('headers/banner.txt', '// Different project-relative banner\n');
+        const text = '// Private banner هـ\r\n// second line\r\n';
+        final header = write(headerPath, '\uFEFF$text');
+        final before = snapshot();
+        final capture = await localization.captureGeneration();
+        expect(capture.evidence['header_file'], headerPath);
+        expect(capture.evidence['header_file_sha256'], digest(header));
+        expect(capture.projectedOptions['header'], text);
+        expect(capture.projectedOptions, isNot(contains('header-file')));
+        expect(jsonEncode(capture.evidence), isNot(contains('Private banner')));
+        localization.verifyGenerationInputs(capture.evidence);
+        expect(snapshot(), before);
+
+        header.writeAsStringSync(text);
+        expect(
+          () => localization.verifyGenerationInputs(capture.evidence),
+          throwsFormatException,
+        );
+        final changed = await localization.captureGeneration();
+        expect(changed.projectedOptions['header'], text);
+        expect(
+          changed.evidence['header_file_sha256'],
+          isNot(capture.evidence['header_file_sha256']),
+        );
+        localization.verifyGenerationInputs(changed.evidence);
+      },
+    );
+
+    test('keeps previous capture behavior without a file header', () async {
+      for (final header in <String?>[null, '// Private legacy inline']) {
+        configuration.writeAsStringSync(
+          'arb-dir: strings\n'
+          '${header == null ? '' : 'header: ${jsonEncode(header)}\n'}',
+        );
+        final before = snapshot();
+        final capture = await localization.captureGeneration();
+        expect(capture.projectedOptions['header'], header);
+        expect(capture.projectedOptions, isNot(contains('header-file')));
+        expect(capture.evidence, isNot(contains('header_file')));
+        expect(capture.evidence, isNot(contains('header_file_sha256')));
+        localization.verifyGenerationInputs(capture.evidence);
+        expect(snapshot(), before);
+      }
+    });
+
+    test(
+      'rejects conflicting headers and unsafe or nonregular paths',
+      () async {
+        final header = write(headerPath, '// Private banner\n');
+        write('outside.txt', '// Private parent path\n');
+        Directory(p.join(root.path, 'strings', 'folder.txt')).createSync();
+        for (final invalid in [
+          '${options}header: "// Private inline conflict"\n',
+          for (final path in [
+            '../outside.txt',
+            header.path,
+            'folder.txt',
+            'missing.txt',
+          ])
+            'arb-dir: strings\nheader-file: ${jsonEncode(path)}\n',
+        ]) {
+          configuration.writeAsStringSync(invalid);
+          await expectRefusal();
+        }
+        if (!Platform.isWindows) {
+          Link(p.join(root.path, 'strings', 'link.txt'))
+              .createSync(header.path);
+          Link(p.join(root.path, 'strings', 'linked'))
+              .createSync(header.parent.path);
+          for (final path in ['link.txt', 'linked/banner.txt']) {
+            configuration.writeAsStringSync(
+              'arb-dir: strings\nheader-file: $path\n',
+            );
+            await expectRefusal();
+          }
+        }
+      },
+    );
+
+    test('bounds headers by bytes and validates UTF-8', () async {
+      const maxHeaderBytes = 64 * 1024;
+      final text = '// ${'é' * ((maxHeaderBytes - 4) ~/ 2)}\n';
+      final header = write(headerPath, text);
+      expect(header.lengthSync(), maxHeaderBytes);
+      final capture = await localization.captureGeneration();
+      expect(capture.projectedOptions['header'], text);
+      header.writeAsStringSync('x', mode: FileMode.append);
+      await expectRefusal();
+      header.writeAsBytesSync([0xc3, 0x28]);
+      await expectRefusal();
+    });
+  });
+
   group('regional Flutter generation', () {
     const configuration =
         'arb-dir: strings\n'
