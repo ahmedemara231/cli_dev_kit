@@ -2561,7 +2561,7 @@ capabilities:
     requirement: Compare and refresh one generated Flutter locale within a report-bearing
       receipt while preserving the exact untranslated report and recovery evidence.
     specification_section: 39
-    status: implemented_unverified
+    status: verified
   - id: C22.33
     requirement: Verify typed nested select and plural messages through strict Flutter
       translation review, SDK generation and actual English and Arabic widgets.
@@ -2570,6 +2570,11 @@ capabilities:
   - id: C22.34
     requirement: Report structural ICU placeholder role differences that preserve names
       and compatible types, with redacted validation evidence and intact catalogs.
+    specification_section: 39
+    status: verified
+  - id: C22.35
+    requirement: Audit caller-selected Easy Localization JSON assets for direct declared
+      key coverage, respecting exact dotted root lookup and preserving catalog bytes.
     specification_section: 39
     status: verified
   acceptance_criteria:
@@ -2587,6 +2592,7 @@ capabilities:
   - l10n add KEY FILE --dry-run
   - l10n add KEY FILE --expect-configuration SHA --expect-baseline SHA --expect-candidate SHA
   - l10n audit
+  - l10n audit --adapter easy-localization-json SOURCE TARGET [TARGET...]
   - l10n missing
   - l10n missing --include-untranslated
   - l10n missing --include-inherited
@@ -2604,6 +2610,7 @@ capabilities:
   - l10n validate
   tests:
   - packages/flutter_devkit/test/localization_test.dart
+  - packages/flutter_devkit/test/localization_json_audit_test.dart
   - packages/flutter_devkit/test/localization_usage_test.dart
   - packages/flutter_devkit/test/localization_publication_test.dart
   - packages/flutter_devkit/test/localization_translation_review_test.dart
@@ -2645,7 +2652,8 @@ capabilities:
     - T-006af/Report-aware locale refresh
     - T-006ag/Nested select and plural
     - T-006ah/Structural placeholder changes
-    source_revision: T-006ah
+    - T-006ai/Easy Localization JSON audit
+    source_revision: T-006ai
   limitations:
   - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
     Runtime evidence covers independent English, Arabic and Chinese fixtures on Linux.
@@ -2654,7 +2662,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Validate explicitly supplied nested JSON catalogs for an existing Flutter localization adapter in T-006ai. Check the native report-aware refresh matrix.
+  next_action: Verify opt-in positional and named Easy Localization placeholder evidence in T-006aj.
 - id: C23
   name: AI Agent Integration
   specification_refs:

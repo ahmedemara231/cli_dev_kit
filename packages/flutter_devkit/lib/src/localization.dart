@@ -43,7 +43,7 @@ final class LocalizationService {
   static const _maxDirectoryEntries = 1024;
   static const _maxTargets = 64;
   static const _maxCatalogBytes = 1024 * 1024;
-  static const _maxGenerationCatalogBytes = 8 * 1024 * 1024;
+  static const _maxCatalogSetBytes = 8 * 1024 * 1024;
   static const _maxReportedKeys = 128;
   static const _maxReportedKeyLength = 256;
 
@@ -123,7 +123,7 @@ final class LocalizationService {
     final catalogs = <String, List<int>>{};
     final sources = <Map<String, String>>[];
     final locales = <String>{};
-    var remainingBytes = _maxGenerationCatalogBytes;
+    var remainingBytes = _maxCatalogSetBytes;
     for (final path in [inventory.source, ...inventory.targets]..sort()) {
       final filename = p.posix.basename(path);
       final locale = _generationLocaleArb.firstMatch(filename)?.group(1);
@@ -244,7 +244,7 @@ final class LocalizationService {
             evidence['header_file_sha256']) {
       throw changed;
     }
-    var remaining = _maxGenerationCatalogBytes;
+    var remaining = _maxCatalogSetBytes;
     for (final entry in evidence['catalogs'] as List<Map<String, String>>) {
       final path = entry['path']!;
       final bytes = _readBytes(
@@ -1804,6 +1804,167 @@ final class LocalizationService {
             'require separate verification.',
       ],
     };
+  }
+
+  /// Compares the declared string leaves of explicit Easy Localization assets.
+  Map<String, Object?> auditEasyLocalizationJson(
+    String source,
+    List<String> targets,
+  ) {
+    if (targets.isEmpty || targets.length > _maxTargets) {
+      throw const FormatException(
+        'Supply between 1 and 64 target JSON catalogs.',
+      );
+    }
+    final names = [
+      source,
+      ...targets,
+    ].map((path) => path.toLowerCase()).toSet();
+    if (names.length != targets.length + 1) {
+      throw const FormatException(
+        'Supply distinct source and target catalogs.',
+      );
+    }
+    var remaining = _maxCatalogSetBytes;
+    ({Map<String, String> messages, String digest}) read(String path) {
+      if (p.posix.extension(path).toLowerCase() != '.json') {
+        throw const FormatException('Specify a project-relative JSON catalog.');
+      }
+      final file = File(project.resolve(path));
+      if (FileSystemEntity.typeSync(file.path, followLinks: false) !=
+          FileSystemEntityType.file) {
+        throw const FormatException('Expected a regular JSON catalog.');
+      }
+      final bytes = _readBytes(
+        file,
+        path,
+        remaining < _maxCatalogBytes ? remaining : _maxCatalogBytes,
+      );
+      remaining -= bytes.length;
+      return (
+        messages: _easyLocalizationMessages(_decodeAddDocument(bytes, path)),
+        digest: _digest(bytes),
+      );
+    }
+
+    final template = read(source);
+    if (template.messages.isEmpty) {
+      throw const FormatException('The source JSON catalog has no messages.');
+    }
+    final sourceKeys = template.messages.keys.toList()..sort();
+    var errors = 0;
+    var warnings = 0;
+    final reports = <Map<String, Object?>>[];
+    for (final path in targets) {
+      final target = read(path);
+      final findings = <Map<String, Object?>>[];
+      var missing = 0;
+      var untranslated = 0;
+      var obsolete = 0;
+      void record(
+        String key,
+        String kind, {
+        String? reason,
+        bool error = false,
+      }) {
+        if (findings.length < _maxReportedKeys &&
+            key.length <= _maxReportedKeyLength) {
+          findings.add({
+            ..._finding(kind, key, error: error),
+            if (reason != null) 'reason': reason,
+          });
+        }
+      }
+
+      for (final key in sourceKeys) {
+        final value = target.messages[key];
+        if (value == null) {
+          missing++;
+          record(key, 'missing_translation', error: true);
+        } else if (_untranslatedReason(template.messages[key]!, value)
+            case final reason?) {
+          untranslated++;
+          record(key, 'untranslated_candidate', reason: reason);
+        }
+      }
+      for (final key in target.messages.keys.toList()..sort()) {
+        if (!template.messages.containsKey(key)) {
+          obsolete++;
+          record(key, 'obsolete_key_candidate');
+        }
+      }
+      final advisory = untranslated + obsolete;
+      errors += missing;
+      warnings += advisory;
+      reports.add({
+        'path': path,
+        'sha256': target.digest,
+        'status': _status(missing, advisory),
+        'counts': {
+          'messages': target.messages.length,
+          'present': sourceKeys.length - missing,
+          'missing': missing,
+          'untranslated_candidates': untranslated,
+          'obsolete_candidates': obsolete,
+        },
+        'findings': findings,
+        if (findings.length < missing + advisory)
+          'findings_omitted': missing + advisory - findings.length,
+      });
+    }
+    return {
+      'adapter': 'easy-localization-json',
+      'status': _status(errors, warnings),
+      'source': {
+        'path': source,
+        'sha256': template.digest,
+        'message_count': sourceKeys.length,
+      },
+      'targets': reports,
+      'counts': {
+        'targets': reports.length,
+        'errors': errors,
+        'warnings': warnings,
+      },
+      'limitations': const [
+        'Declared asset strings only. Runtime fallbacks, plural or gender calls, parameters and translation quality require separate verification.',
+        'Blank and source-identical strings are candidates for human review.',
+      ],
+    };
+  }
+
+  static Map<String, String> _easyLocalizationMessages(
+    Map<String, dynamic> data,
+  ) {
+    final messages = <String, String>{};
+    final exact = <String, String>{};
+    void collect(Map<String, dynamic> branch, String prefix, int depth) {
+      if (depth > 32) {
+        throw const FormatException('JSON catalog exceeds the nesting limit.');
+      }
+      for (final MapEntry(:key, :value) in branch.entries) {
+        final dotted = key.contains('.');
+        if (key.isEmpty ||
+            (dotted && (prefix.isNotEmpty || value is! String))) {
+          throw const FormatException(
+            'Invalid key structure in nested JSON catalog.',
+          );
+        }
+        final path = prefix.isEmpty ? key : '$prefix.$key';
+        switch (value) {
+          case final String text:
+            (dotted ? exact : messages)[path] = text;
+          case final Map<String, dynamic> nested:
+            collect(nested, path, depth + 1);
+          default:
+            throw const FormatException('JSON catalog leaves must be strings.');
+        }
+      }
+    }
+
+    collect(data, '', 0);
+    // The standard adapter tries an exact root key before nested lookup.
+    return messages..addAll(exact);
   }
 
   _Catalog _read(String relative) {

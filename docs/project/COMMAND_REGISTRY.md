@@ -246,6 +246,7 @@ Requested commands and flags absent from the current supported grammar remain tr
 | C02.13 | profile export ID VERSION OUTPUT [--dry-run] | exact export and separate-project import in profiles_test.dart |
 | C22.3–C22.5 | l10n missing, l10n duplicates | Configured Flutter ARB discovery and key checks in localization_test.dart |
 | C22.34 | l10n validate | Report structural placeholder role changes as advisories when declared types remain compatible, while preserving hard type errors and stable warning evidence. |
+| C22.35 | l10n audit --adapter easy-localization-json SOURCE TARGET [TARGET...] | Compare declared JSON string leaves using standard Easy Localization nested and exact dotted lookup. Reports bounded missing, blank, source-identical and extra-key evidence, with exact catalog digests and no writes. |
 | C22.9 | l10n duplicates --include-values | Bounded advisory key groups for exact decoded values in each catalog. See localization_test.dart. |
 | C22.10 | l10n unused --path FILE [--path FILE ...] | Reports advisory unused candidates from matched generated accessors in explicit Dart files. Incomplete evidence returns exit 4. |
 | C22.16, C22.30 | l10n extract KEY OUTPUT --path FILE --line N --column N --dry-run | Previews a local ARB addition draft from one exact resolved literal. Report coordinates, String placeholder names and approval digests. Configured use-escaping supports literal braces and apostrophes in representable strings. Use the reviewed `--expect-plan SHA` to create the JSON draft and its receipt. |

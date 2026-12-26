@@ -212,6 +212,8 @@ Commands
   api diff OLD NEW                          Compare stored contract operations
   api model CONTRACT COMPONENT NAME         Generate a typed Dart JSON model
   l10n audit SOURCE TARGET [TARGET...]      Check Flutter ARB catalog coverage
+  l10n audit --adapter easy-localization-json SOURCE TARGET [TARGET...]
+                                            Check Easy Localization JSON asset coverage
   l10n add KEY FILE --dry-run                Review a new source ARB message
   l10n generate --preview --flutter-sdk DIR Preview configured Flutter localization output
   l10n generate --preview --from-transaction ID --flutter-sdk DIR
@@ -2616,19 +2618,36 @@ final class DevKitCli {
               ? service.unused(paths)
               : inspectHardcodedFlutterStrings(project, paths);
         }(),
-      ['audit', final source, final target, ...final others] => service.audit(
-        source,
-        [target, ...others],
-      ),
+      ['audit', ...final options] => () {
+        final local =
+            (ArgParser()..addOption(
+                  'adapter',
+                  allowed: ['flutter-arb', 'easy-localization-json'],
+                  defaultsTo: 'flutter-arb',
+                ))
+                .parse(options);
+        if (local.rest.length < 2) {
+          throw const FormatException(
+            'Usage: l10n audit [--adapter ADAPTER] SOURCE TARGET [TARGET...]',
+          );
+        }
+        final [source, ...targets] = local.rest;
+        return local.option('adapter') == 'easy-localization-json'
+            ? service.auditEasyLocalizationJson(source, targets)
+            : service.audit(source, targets);
+      }(),
       _ => throw const FormatException(
-        'Usage: devkit l10n add KEY FILE | scaffold TARGET OUTPUT | review-translation TARGET KEY FILE [--expect-plan SHA] | apply-translation TARGET KEY FILE --expect-plan SHA | inspect-refresh ID | extract KEY OUTPUT --path FILE --line N --column N | generate --flutter-sdk DIR [--preview | --expect-plan SHA] | missing [--include-untranslated] [--include-inherited] | duplicates [--include-values] | validate | audit SOURCE TARGET [TARGET...] | $scopeUsage',
+        'Usage: devkit l10n add KEY FILE | scaffold TARGET OUTPUT | review-translation TARGET KEY FILE [--expect-plan SHA] | apply-translation TARGET KEY FILE --expect-plan SHA | inspect-refresh ID | extract KEY OUTPUT --path FILE --line N --column N | generate --flutter-sdk DIR [--preview | --expect-plan SHA] | missing [--include-untranslated] [--include-inherited] | duplicates [--include-values] | validate | audit [--adapter ADAPTER] SOURCE TARGET [TARGET...] | $scopeUsage',
       ),
     };
+    final coverage = data['adapter'] == 'easy-localization-json'
+        ? 'JSON localization'
+        : 'ARB';
     return switch (data['status']) {
       'failed' => _Result.error(
         3,
         'validation_failed',
-        'ARB coverage checks failed.',
+        '$coverage coverage checks failed.',
         data,
       ),
       'review_required' => _Result.error(
@@ -2636,7 +2655,7 @@ final class DevKitCli {
         'partial',
         arguments.firstOrNull == 'hardcoded'
             ? 'Flutter string candidates or coverage gaps require review.'
-            : 'ARB findings require review.',
+            : '$coverage findings require review.',
         data,
       ),
       _ => _Result.ok(data),
