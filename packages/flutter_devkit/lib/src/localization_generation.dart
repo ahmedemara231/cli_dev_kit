@@ -114,8 +114,9 @@ Map<String, Object?> inspectLocalizationRefresh(
   String transactionId,
   String entrypoint,
   Iterable<String> destinations,
-  List<String> protectedPaths,
-) {
+  List<String> protectedPaths, {
+  String? untranslatedReport,
+}) {
   final receipt = CreateJournal(project).recordedPlan(transactionId);
   final record = _readRefreshManifest(project, receipt.hashes);
   final previous = record['from_transaction'];
@@ -128,8 +129,10 @@ Map<String, Object?> inspectLocalizationRefresh(
       previous == transactionId ||
       changed is! String ||
       changed == entrypoint ||
+      changed == untranslatedReport ||
       !paths.contains(changed) ||
       !paths.contains(entrypoint) ||
+      (untranslatedReport != null && !paths.contains(untranslatedReport)) ||
       backup is! String ||
       !RegExp(r'^\.devkit/l10n-edits/edit-[a-zA-Z0-9_-]{6,64}/backup\.yaml$')
           .hasMatch(backup) ||
@@ -239,8 +242,17 @@ Future<({String transactionId, String backup})> refreshLocalizationPublication({
   required Map<String, String> baselineHashes,
   required List<String> Function() recheck,
   Future<void> Function()? verifyInputs,
+  String? untranslatedReport,
 }) async {
   final next = _fileHashes(files);
+  if (untranslatedReport != null &&
+      (untranslatedReport == entrypoint ||
+          !next.containsKey(untranslatedReport) ||
+          next[untranslatedReport] != baselineHashes[untranslatedReport])) {
+    throw const FormatException(
+      'Locale refresh requires the unchanged published untranslated report.',
+    );
+  }
   final changed = [
     for (final path in next.keys)
       if (next[path] != baselineHashes[path]) path,

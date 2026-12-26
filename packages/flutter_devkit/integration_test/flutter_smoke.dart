@@ -1164,11 +1164,12 @@ Future<void> _verifyUntranslatedReport(
   const source = 'lib/strings/messages_en.arb';
   const target = 'lib/strings/messages_ar.arb';
   const header = 'lib/strings/metadata/generated_header.txt';
+  const locale = 'lib/strings/app_localizations_ar.dart';
   const reportPath = 'reports/localization/untranslated.json';
   const expectedFiles = {
     'lib/strings/app_localizations.dart',
     'lib/strings/app_localizations_en.dart',
-    'lib/strings/app_localizations_ar.dart',
+    locale,
     reportPath,
   };
   File file(String relative) =>
@@ -1286,13 +1287,106 @@ Future<void> _verifyUntranslatedReport(
       'Report publication receipt omitted a generated artifact.',
     );
   }
-  await devkit([
+  List<String> refresh(String prior) => [
     ...generate,
     '--from-transaction',
-    transaction,
-    '--preview',
-  ], expectedExit: 2);
+    prior,
+  ];
+  Future<Map> compare(String prior) async {
+    final before = _projectFileHashes(project);
+    final response =
+        (jsonDecode(await devkit([...refresh(prior), '--preview']))
+                as Map)['data']
+            as Map;
+    _verifyFileHashes(project, before);
+    if (response['status'] != 'previewed' ||
+        response['untranslated_report_file'] != reportPath ||
+        (response['baseline_files'] as Map)[reportPath] !=
+            digests[reportPath]) {
+      throw StateError('Refresh comparison lost the recorded report baseline.');
+    }
+    return response;
+  }
+
+  List<String> applyRefresh(String prior, Map plan) => [
+    ...refresh(prior),
+    '--expect-plan',
+    plan['plan_sha256'] as String,
+  ];
+  final unchanged = await compare(transaction);
+  if ((unchanged['changed_files'] as List).isNotEmpty ||
+      (unchanged['files'] as Map)[reportPath] != digests[reportPath]) {
+    throw StateError(
+      'A new receipt should compare unchanged with direct generation.',
+    );
+  }
+  final originalReport = report.readAsBytesSync();
+  report.writeAsStringSync('\n', mode: FileMode.append);
+  final drift = _projectFileHashes(project);
+  final rejected = jsonDecode(
+    await devkit(applyRefresh(transaction, unchanged), expectedExit: 2),
+  ) as Map;
+  if (!(rejected['message'] as String).contains(reportPath)) {
+    throw StateError('Refresh did not detect drift in the recorded report.');
+  }
+  _verifyFileHashes(project, drift);
+  report.writeAsBytesSync(originalReport);
   _verifyFileHashes(project, publishedFiles);
+
+  messages['greeting'] = 'أهلًا وسهلًا، {name}!';
+  catalog.writeAsStringSync(jsonEncode(messages));
+  final changedLocale = await compare(transaction);
+  final reviewedFiles = changedLocale['files'] as Map;
+  if ((changedLocale['changed_files'] as List).single != locale ||
+      reviewedFiles[reportPath] != digests[reportPath] ||
+      reviewedFiles[locale] == digests[locale]) {
+    throw StateError(
+      'The translated greeting should only change Arabic Dart output.',
+    );
+  }
+  final beforeRefresh = _projectFileHashes(project);
+  final refreshed =
+      (jsonDecode(await devkit(applyRefresh(transaction, changedLocale)))
+              as Map)['data']
+          as Map;
+  final successor = refreshed['transaction_id'] as String;
+  final afterRefresh = _projectFileHashes(project);
+  if (refreshed['status'] != 'refreshed' ||
+      successor == transaction ||
+      afterRefresh[locale] != reviewedFiles[locale] ||
+      afterRefresh[refreshed['backup']] != beforeRefresh[locale] ||
+      beforeRefresh.entries.any(
+        (entry) =>
+            entry.key != locale && afterRefresh[entry.key] != entry.value,
+      )) {
+    throw StateError('Reviewed refresh changed a report or another sibling.');
+  }
+  final inspection =
+      (jsonDecode(await devkit(['l10n', 'inspect-refresh', successor]))
+              as Map)['data']
+          as Map;
+  if (inspection['status'] != 'passed' ||
+      inspection['backup_status'] != 'original' ||
+      (inspection['siblings'] as Map)[reportPath] != 'original') {
+    throw StateError('Refresh inspection omitted the unchanged report.');
+  }
+  _verifyFileHashes(project, afterRefresh);
+  await _run(flutter, ['gen-l10n'], project);
+  _verifyFileHashes(project, afterRefresh);
+
+  messages['issuedOn'] = 'بتاريخ {date}';
+  catalog.writeAsStringSync(jsonEncode(messages));
+  final reportChanged = await compare(successor);
+  final updatedPaths = (reportChanged['changed_files'] as List).toSet();
+  if (updatedPaths.length != 2 ||
+      !updatedPaths.containsAll([locale, reportPath]) ||
+      (reportChanged['files'] as Map)[reportPath] !=
+          sha256.convert(utf8.encode('{}')).toString()) {
+    throw StateError('Comparison omitted the changed untranslated report.');
+  }
+  final beforeRefusal = _projectFileHashes(project);
+  await devkit(applyRefresh(successor, reportChanged), expectedExit: 2);
+  _verifyFileHashes(project, beforeRefusal);
 }
 
 Future<void> _verifyAppliedTranslation(

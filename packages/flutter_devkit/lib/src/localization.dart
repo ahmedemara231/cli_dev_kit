@@ -166,7 +166,8 @@ final class LocalizationService {
         '${p.posix.basenameWithoutExtension(outputFile)}_$language.dart',
     ]..sort();
     String? untranslatedReport;
-    if (options.containsKey('untranslated-messages-file')) {
+    final configuredReport = options['untranslated-messages-file'];
+    if (configuredReport != null && configuredReport != '') {
       final path = _configuredPath(options, 'untranslated-messages-file', '');
       project.resolve(path);
       final key = path.toLowerCase();

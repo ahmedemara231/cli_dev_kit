@@ -2557,6 +2557,11 @@ capabilities:
       generation, exact report bytes and reviewed create-only publication.
     specification_section: 39
     status: verified
+  - id: C22.32
+    requirement: Compare and refresh one generated Flutter locale within a report-bearing
+      receipt while preserving the exact untranslated report and recovery evidence.
+    specification_section: 39
+    status: implemented_unverified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
   implementation_paths:
@@ -2627,7 +2632,8 @@ capabilities:
     - T-006ac/Configured Flutter header file
     - T-006ad/Escaped literal extraction
     - T-006ae/Configured untranslated report
-    source_revision: T-006ae
+    - T-006af/Report-aware locale refresh
+    source_revision: T-006af
   limitations:
   - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
     Runtime evidence covers independent English, Arabic and Chinese fixtures on Linux.
@@ -2636,7 +2642,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Compare report-bearing publications and permit single-Dart refresh only with an unchanged report in T-006af.
+  next_action: Verify typed nested select and plural behavior in T-006ag and reconcile native report-aware refresh CI.
 - id: C23
   name: AI Agent Integration
   specification_refs:

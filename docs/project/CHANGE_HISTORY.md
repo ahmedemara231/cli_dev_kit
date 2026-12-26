@@ -286,6 +286,7 @@
 | T-006ac | Capture configured Flutter header files within the ARB directory and bind the exact header bytes to generation approval. |
 | T-006ad | Preserve supported escaped braces and apostrophes in deterministic Flutter text extraction with exact widget verification. |
 | T-006ae | Capture the Flutter SDK untranslated JSON report and publish it through the reviewed create-only localization transaction. |
+| T-006af | Bind report-bearing receipt comparisons and locale refreshes to the unchanged SDK report. |
 | T-011b | Export a deterministic local bundle with an exact installed profile, selected resources and create-only protections. |
 | T-011c | Preview exact local profile bundle installation with catalog and resource destinations, hashes, effective protections and zero writes. |
 | T-011d | Install reviewed local bundles with exact digests, create-only receipt and output publication, and non-destructive retry. |

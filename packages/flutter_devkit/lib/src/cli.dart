@@ -2541,11 +2541,7 @@ final class DevKitCli {
     if (arguments case ['inspect-refresh', final id]) {
       try {
         final capture = await service.captureGeneration();
-        if (capture.evidence.containsKey('untranslated_report_file')) {
-          throw const FormatException(
-            'Locale refresh requires a configuration without an untranslated report.',
-          );
-        }
+        final report = capture.evidence['untranslated_report_file'] as String?;
         String destination(String name) => capture.outputDirectory == '.'
             ? name
             : '${capture.outputDirectory}/$name';
@@ -2553,8 +2549,9 @@ final class DevKitCli {
           project,
           id,
           destination(capture.outputFile),
-          capture.outputNames.map(destination),
+          [...capture.outputNames.map(destination), if (report != null) report],
           _protectedPaths(_effectiveConfig(project)),
+          untranslatedReport: report,
         );
         return data['status'] == 'passed'
             ? _Result.ok(data)
@@ -2833,11 +2830,6 @@ final class DevKitCli {
     try {
       final capture = await service.captureGeneration();
       final report = capture.evidence['untranslated_report_file'] as String?;
-      if (prior != null && report != null) {
-        throw const FormatException(
-          'Locale refresh requires a configuration without an untranslated report.',
-        );
-      }
       final output = capture.outputDirectory;
       final basename = output == '.'
           ? p.basename(project.path)
@@ -2962,6 +2954,7 @@ final class DevKitCli {
               return _protectedPaths(_effectiveConfig(project));
             },
             verifyInputs: verifyInputs,
+            untranslatedReport: report,
           );
           return _Result.ok({
             ...evidence,

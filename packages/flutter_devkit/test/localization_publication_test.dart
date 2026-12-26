@@ -162,41 +162,63 @@ void main() {
         : false,
   );
 
+  const english = 'lib/strings/app_localizations_en.dart';
+  final original = {...outputs, english: utf8.encode('// Private English\n')};
+  final staged = {...original, arabic: utf8.encode('// Private أهلاً\r\n')};
+  late String prior;
+
+  Future<({String transactionId, String backup})> refresh({
+    String? transactionId,
+    Map<String, List<int>>? files,
+    Map<String, String>? baseline,
+    List<String> Function()? recheck,
+    Future<void> Function()? verifyInputs,
+    String? untranslatedReport,
+  }) {
+    final candidate = files ?? staged;
+    return refreshLocalizationPublication(
+      project: project,
+      transactionId: transactionId ?? prior,
+      planDigest: sha256
+          .convert(utf8.encode(jsonEncode(hashes(candidate))))
+          .toString(),
+      entrypoint: entrypoint,
+      files: candidate,
+      baselineHashes: baseline ?? hashes(original),
+      recheck: recheck ?? () => const [],
+      verifyInputs: verifyInputs,
+      untranslatedReport: untranslatedReport,
+    );
+  }
+
+  Future<void> refuse(Future<Object> Function() attempt) async {
+    final before = snapshot();
+    await expectLater(attempt(), throwsFormatException);
+    expect(snapshot(), before);
+  }
+
+  void rejectInspection(
+    String id, {
+    Iterable<String>? destinations,
+    String? untranslatedReport,
+  }) {
+    final before = snapshot();
+    expect(
+      () => inspectLocalizationRefresh(
+        project,
+        id,
+        entrypoint,
+        destinations ?? original.keys,
+        [],
+        untranslatedReport: untranslatedReport,
+      ),
+      redactedFormatError,
+    );
+    expect(snapshot(), before);
+  }
+
   group('refresh a published locale', () {
-    const english = 'lib/strings/app_localizations_en.dart';
-    final original = {...outputs, english: utf8.encode('// Private English\n')};
-    final staged = {...original, arabic: utf8.encode('// Private أهلاً\r\n')};
-    late String prior;
-
     setUp(() => prior = publish(original));
-
-    Future<({String transactionId, String backup})> refresh({
-      String? transactionId,
-      Map<String, List<int>>? files,
-      Map<String, String>? baseline,
-      List<String> Function()? recheck,
-      Future<void> Function()? verifyInputs,
-    }) {
-      final candidate = files ?? staged;
-      return refreshLocalizationPublication(
-        project: project,
-        transactionId: transactionId ?? prior,
-        planDigest: sha256
-            .convert(utf8.encode(jsonEncode(hashes(candidate))))
-            .toString(),
-        entrypoint: entrypoint,
-        files: candidate,
-        baselineHashes: baseline ?? hashes(original),
-        recheck: recheck ?? () => const [],
-        verifyInputs: verifyInputs,
-      );
-    }
-
-    Future<void> refuse(Future<Object> Function() attempt) async {
-      final before = snapshot();
-      await expectLater(attempt(), throwsFormatException);
-      expect(snapshot(), before);
-    }
 
     void expectInspection(
       String id,
@@ -230,21 +252,6 @@ void main() {
         entrypoint: 'original',
         (changed == arabic ? english : arabic): sibling,
       });
-    }
-
-    void rejectInspection(String id, {Iterable<String>? destinations}) {
-      final before = snapshot();
-      expect(
-        () => inspectLocalizationRefresh(
-          project,
-          id,
-          entrypoint,
-          destinations ?? original.keys,
-          [],
-        ),
-        redactedFormatError,
-      );
-      expect(snapshot(), before);
     }
 
     test(
@@ -561,5 +568,104 @@ void main() {
         receipt: 'incomplete',
       );
     });
+  }, skip: !(Platform.isLinux || Platform.isMacOS || Platform.isWindows));
+
+  group('untranslated report sibling', () {
+    const report = 'reports/untranslated.json';
+    final reportBytes = utf8.encode('{\n  "ar": ["title"]\n}');
+    final originalWithReport = {...original, report: reportBytes};
+    final stagedWithReport = {...staged, report: reportBytes};
+
+    setUp(() => prior = publish(originalWithReport));
+
+    test(
+      'retains the report and detects external edits without restoring it',
+      () async {
+        final result = await refresh(
+          files: stagedWithReport,
+          baseline: hashes(originalWithReport),
+          untranslatedReport: report,
+        );
+        final file = File(project.resolve(report));
+        expect(file.readAsBytesSync(), reportBytes);
+        expect(
+          File(project.resolve(result.backup)).readAsBytesSync(),
+          original[arabic],
+        );
+        expect(
+          captureLocalizationPublication(
+            project,
+            result.transactionId,
+            stagedWithReport.keys,
+            [],
+          ),
+          stagedWithReport,
+        );
+
+        void expectReport(String status, String sibling) {
+          final before = snapshot();
+          final inspection = inspectLocalizationRefresh(
+            project,
+            result.transactionId,
+            entrypoint,
+            stagedWithReport.keys,
+            [],
+            untranslatedReport: report,
+          );
+          expect(inspection['status'], status);
+          expect(inspection['changed_path'], arabic);
+          expect(inspection['siblings_match'], sibling == 'original');
+          expect(inspection['siblings'], {
+            entrypoint: 'original',
+            english: 'original',
+            report: sibling,
+          });
+          expect(jsonEncode(inspection), isNot(contains('Private')));
+          expect(snapshot(), before);
+        }
+
+        expectReport('passed', 'original');
+        rejectInspection(
+          result.transactionId,
+          destinations: original.keys,
+          untranslatedReport: report,
+        );
+        rejectInspection(
+          result.transactionId,
+          destinations: stagedWithReport.keys,
+          untranslatedReport: arabic,
+        );
+        rejectInspection(
+          result.transactionId,
+          destinations: stagedWithReport.keys,
+          untranslatedReport: 'reports/other.json',
+        );
+        const external = '{"ar":["Private edited report"]}';
+        file.writeAsStringSync(external);
+        expectReport('review_required', 'changed');
+        reject(result.transactionId, destinations: stagedWithReport.keys);
+        expect(file.readAsStringSync(), external);
+      },
+    );
+
+    test(
+      'refuses a changed or misidentified report without a new receipt',
+      () async {
+        final changedReport = utf8.encode('{"ar":["title","other"]}');
+        for (final (files, declaredReport) in [
+          ({...originalWithReport, report: changedReport}, report),
+          ({...stagedWithReport, report: changedReport}, report),
+          (stagedWithReport, 'reports/other.json'),
+        ]) {
+          await refuse(
+            () => refresh(
+              files: files,
+              baseline: hashes(originalWithReport),
+              untranslatedReport: declaredReport,
+            ),
+          );
+        }
+      },
+    );
   }, skip: !(Platform.isLinux || Platform.isMacOS || Platform.isWindows));
 }

@@ -838,6 +838,15 @@ void main() {
         final without = await localization.captureGeneration();
         expect(without.evidence['untranslated_report_file'], isNull);
         localization.verifyGenerationInputs(without.evidence);
+        for (final disabled in ['""', 'null']) {
+          configuration.writeAsStringSync(
+            '${options}untranslated-messages-file: $disabled\n',
+          );
+          final capture = await localization.captureGeneration();
+          expect(capture.evidence['untranslated_report_file'], isNull);
+          expect(capture.outputNames, without.outputNames);
+          expect(capture.projectedOptions, without.projectedOptions);
+        }
         configure(reportPath);
         final capture = await localization.captureGeneration();
         expect(capture.evidence['untranslated_report_file'], reportPath);
