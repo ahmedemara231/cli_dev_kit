@@ -1481,8 +1481,9 @@ final class LocalizationService {
         }
       }
       for (final name in message.keys.toList()..sort()) {
-        final typedRoles = _typedRoles(message[name])
-            .union(_typedRoles(expected?[name]));
+        final targetRoles = _typedRoles(message[name]);
+        final sourceRoles = _typedRoles(expected?[name]);
+        final typedRoles = targetRoles.union(sourceRoles);
         final actualType = declared?[name]?['type'];
         final expectedType = templateDeclared?[name]?['type'];
         if (typedRoles.length > 1 ||
@@ -1495,6 +1496,19 @@ final class LocalizationService {
             'placeholder_type_conflict',
             details: {
               if (name.length <= _maxReportedKeyLength) 'placeholder': name,
+            },
+          );
+        } else if (expected?.containsKey(name) == true &&
+            (targetRoles.length != sourceRoles.length ||
+                !targetRoles.containsAll(sourceRoles))) {
+          record(
+            key,
+            'placeholder_role_changed',
+            review: true,
+            details: {
+              if (name.length <= _maxReportedKeyLength) 'placeholder': name,
+              'source_roles': _reportedRoles(sourceRoles),
+              'target_roles': _reportedRoles(targetRoles),
             },
           );
         }
@@ -1523,6 +1537,11 @@ final class LocalizationService {
       for (final role in roles)
         if (role != ArbArgumentRole.value) role,
   };
+
+  static List<String> _reportedRoles(Set<ArbArgumentRole> roles) =>
+      roles.isEmpty
+      ? [ArbArgumentRole.value.name]
+      : (roles.map((role) => role.name).toList()..sort());
 
   static bool _matchesDeclaredType(Set<ArbArgumentRole> roles, String? type) =>
       type == null ||

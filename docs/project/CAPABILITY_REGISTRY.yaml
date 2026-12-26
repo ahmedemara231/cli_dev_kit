@@ -2567,6 +2567,11 @@ capabilities:
       translation review, SDK generation and actual English and Arabic widgets.
     specification_section: 39
     status: verified
+  - id: C22.34
+    requirement: Report structural ICU placeholder role differences that preserve names
+      and compatible types, with redacted validation evidence and intact catalogs.
+    specification_section: 39
+    status: verified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
   implementation_paths:
@@ -2639,7 +2644,8 @@ capabilities:
     - T-006ae/Configured untranslated report
     - T-006af/Report-aware locale refresh
     - T-006ag/Nested select and plural
-    source_revision: T-006ag
+    - T-006ah/Structural placeholder changes
+    source_revision: T-006ah
   limitations:
   - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
     Runtime evidence covers independent English, Arabic and Chinese fixtures on Linux.
@@ -2648,7 +2654,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Diagnose structural placeholder role drift during configured validation in T-006ah. Check the native report-aware refresh matrix.
+  next_action: Validate explicitly supplied nested JSON catalogs for an existing Flutter localization adapter in T-006ai. Check the native report-aware refresh matrix.
 - id: C23
   name: AI Agent Integration
   specification_refs:

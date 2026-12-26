@@ -203,10 +203,102 @@ void main() {
         'placeholder_usage_changed',
         'placeholder_type_conflict',
       ]);
+      expect(findings.first, {
+        'kind': 'placeholder_type_conflict',
+        'key': 'counter',
+        'placeholder': 'count',
+        'severity': 'error',
+        'status': 'failed',
+      });
       expect(findings[2], containsPair('missing_placeholders', ['name']));
       expect(findings[2], containsPair('added_placeholders', ['person']));
     },
   );
+
+  test('reports structural role changes without flagging compatible choice variants', () async {
+    final config = write('l10n.yaml', '');
+    const compound =
+        '{delivery, select, pickup {{count, plural, '
+        'one {Private parcel} other {{count} Private parcels}}} '
+        'other {Private delivery fallback}}';
+    const metadata = {
+      'placeholders': {
+        'delivery': {'type': 'String'},
+        'count': {'type': 'int'},
+      },
+    };
+    final source = write(
+      'lib/l10n/app_en.arb',
+      jsonEncode({
+        'inlineDate': 'Private date {stamp, date, ::yMd}',
+        '@inlineDate': {
+          'placeholders': {
+            'stamp': {'type': 'DateTime'},
+          },
+        },
+        'introducedSelect': 'Private {status}',
+        '@introducedSelect': {
+          'placeholders': {
+            'status': {'type': 'String'},
+          },
+        },
+        'nestedDowngrade': compound,
+        '@nestedDowngrade': metadata,
+        'preservedRoles': compound,
+        '@preservedRoles': metadata,
+      }),
+    );
+    final target = write(
+      'lib/l10n/app_ar.arb',
+      jsonEncode({
+        'inlineDate': 'Private date {stamp}',
+        'introducedSelect':
+            '{status, select, ready {Private ready} other {Private unknown}}',
+        'nestedDowngrade': 'Private {delivery}: {count}',
+        'preservedRoles':
+            'Private {delivery}: {delivery, select, pickup {{count, plural, '
+            'zero {لا طرود} one {طرد واحد} two {طردان} few {{count} طرود} '
+            'many {{count} طردًا} other {{count} طرد}}} '
+            'dropoff {Private nearby delivery} '
+            'other {Private alternate fallback}}',
+      }),
+    );
+    final before = {
+      for (final file in [config, source, target]) file: file.readAsBytesSync(),
+    };
+
+    final result = await runL10n(['validate'], 4);
+    final data = result['data'] as Map<String, dynamic>;
+    expect(data['status'], 'review_required');
+    final syntax =
+        ((data['targets'] as List).single as Map)['message_validation'] as Map;
+    expect(syntax['placeholder_comparisons'], 4);
+    expect(syntax['errors'], 0);
+    expect(syntax['review_items'], 4);
+    expect(syntax['findings'], [
+      for (final (key, placeholder, previous, current) in [
+        ('inlineDate', 'stamp', ['dateTime'], ['value']),
+        ('introducedSelect', 'status', ['value'], ['select']),
+        ('nestedDowngrade', 'count', ['plural'], ['value']),
+        ('nestedDowngrade', 'delivery', ['select'], ['value']),
+      ])
+        {
+          'kind': 'placeholder_role_changed',
+          'key': key,
+          'severity': 'warning',
+          'status': 'review_required',
+          'placeholder': placeholder,
+          'source_roles': previous,
+          'target_roles': current,
+        },
+    ]);
+    expect(jsonEncode(result), isNot(contains('Private')));
+    expect(jsonEncode(result), isNot(contains('طرود')));
+    expect((await runL10n(['validate'], 4))['data'], data);
+    for (final entry in before.entries) {
+      expect(entry.key.readAsBytesSync(), entry.value);
+    }
+  });
 
   test('keeps unsupported message grammar and relaxed syntax pending', () async {
     final config = write('l10n.yaml', '');
