@@ -119,12 +119,25 @@ Future<void> main(List<String> arguments) async {
     }
     final localization = Directory(p.join(scratch.path, 'localization'))
       ..createSync();
-    await _verifyLocalization(
+    final localizationFixtures = Directory(
+      p.join(fixtures.parent.path, 'localization'),
+    );
+    final sdkRoot = await _verifyLocalization(
       flutter,
       localization,
-      Directory(p.join(fixtures.parent.path, 'localization')),
+      localizationFixtures,
       (args, {expectedExit = 0}) =>
           devkit(args, app: localization, expectedExit: expectedExit),
+    );
+    final report = Directory(p.join(scratch.path, 'localization-report'))
+      ..createSync();
+    await _verifyUntranslatedReport(
+      flutter,
+      sdkRoot,
+      report,
+      localizationFixtures,
+      (args, {expectedExit = 0}) =>
+          devkit(args, app: report, expectedExit: expectedExit),
     );
   } finally {
     scratch.deleteSync(recursive: true);
@@ -385,7 +398,7 @@ void _copyFixtures(
   }
 }
 
-Future<void> _verifyLocalization(
+Future<String> _verifyLocalization(
   String flutter,
   Directory project,
   Directory fixtures,
@@ -1138,6 +1151,148 @@ Widget scopedCopy(AppLocalizations strings) => Column(
       'Localization tooling changed the configured header file.',
     );
   }
+  return sdkRoot;
+}
+
+Future<void> _verifyUntranslatedReport(
+  String flutter,
+  String sdkRoot,
+  Directory project,
+  Directory fixtures,
+  Future<String> Function(List<String>, {int expectedExit}) devkit,
+) async {
+  const source = 'lib/strings/messages_en.arb';
+  const target = 'lib/strings/messages_ar.arb';
+  const header = 'lib/strings/metadata/generated_header.txt';
+  const reportPath = 'reports/localization/untranslated.json';
+  const expectedFiles = {
+    'lib/strings/app_localizations.dart',
+    'lib/strings/app_localizations_en.dart',
+    'lib/strings/app_localizations_ar.dart',
+    reportPath,
+  };
+  File file(String relative) =>
+      File(p.joinAll([project.path, ...relative.split('/')]));
+  _copyFixtures(fixtures, project, [
+    ('pubspec.yaml.txt', 'pubspec.yaml'),
+    ('l10n.yaml', 'l10n.yaml'),
+    (source, source),
+    (target, target),
+    (header, header),
+  ]);
+  file('l10n.yaml').writeAsStringSync(
+    'untranslated-messages-file: $reportPath\n',
+    mode: FileMode.append,
+  );
+  final catalog = file(target);
+  final messages = jsonDecode(catalog.readAsStringSync()) as Map;
+  messages.remove('issuedOn');
+  catalog.writeAsStringSync(jsonEncode(messages));
+  await devkit(['init']);
+  final baseline = _projectFileHashes(project);
+  final report = file(reportPath);
+  final generate = ['l10n', 'generate', '--flutter-sdk', sdkRoot];
+  final preview =
+      (jsonDecode(await devkit([...generate, '--preview'])) as Map)['data']
+          as Map;
+  final digests = (preview['files'] as Map).cast<String, String>();
+  if (preview['status'] != 'previewed' ||
+      preview['untranslated_report_file'] != reportPath ||
+      digests.length != expectedFiles.length ||
+      !expectedFiles.every(digests.containsKey) ||
+      report.parent.existsSync()) {
+    throw StateError(
+      'Preview did not capture a read-only untranslated report.',
+    );
+  }
+  _verifyFileHashes(project, baseline);
+
+  final publish = [
+    ...generate,
+    '--expect-plan',
+    preview['plan_sha256'] as String,
+  ];
+  final config = file('devkit.yaml');
+  final originalConfig = config.readAsStringSync();
+  config.writeAsStringSync(
+    originalConfig.replaceFirst(
+      'protected_paths: []',
+      'protected_paths: ["$reportPath"]',
+    ),
+  );
+  final protected = _projectFileHashes(project);
+  final refused = jsonDecode(await devkit(publish, expectedExit: 2)) as Map;
+  if (!(refused['message'] as String).contains('protected path')) {
+    throw StateError('Publication did not protect the report destination.');
+  }
+  _verifyFileHashes(project, protected);
+  config.writeAsStringSync(originalConfig);
+
+  report.parent.createSync(recursive: true);
+  report.writeAsStringSync('Occupied untranslated report.\n');
+  final occupied = _projectFileHashes(project);
+  await devkit(publish, expectedExit: 2);
+  _verifyFileHashes(project, occupied);
+
+  await _run(flutter, ['gen-l10n'], project);
+  final direct = _projectFileHashes(project);
+  if (digests.entries.any((entry) => direct[entry.key] != entry.value) ||
+      jsonEncode(jsonDecode(report.readAsStringSync())) !=
+          '{"ar":["issuedOn"]}') {
+    throw StateError(
+      'Direct Flutter report or Dart output differs from preview.',
+    );
+  }
+  for (final path in expectedFiles) {
+    file(path).deleteSync();
+  }
+  report.parent.deleteSync();
+  report.parent.parent.deleteSync();
+  _verifyFileHashes(project, baseline);
+
+  final published = (jsonDecode(await devkit(publish)) as Map)['data'] as Map;
+  final transaction = published['transaction_id'];
+  if (published['status'] != 'published' ||
+      published['untranslated_report_file'] != reportPath ||
+      transaction is! String) {
+    throw StateError('Reviewed report publication omitted its receipt.');
+  }
+  final actual = _projectFileHashes(project)
+    ..removeWhere(
+      (path, _) => path.startsWith('.devkit/transactions/$transaction/'),
+    );
+  final expected = {...baseline, ...digests};
+  if (actual.length != expected.length ||
+      expected.entries.any((entry) => actual[entry.key] != entry.value)) {
+    throw StateError(
+      'Report publication changed a file outside its reviewed output.',
+    );
+  }
+  final publishedFiles = _projectFileHashes(project);
+  final receipt =
+      (jsonDecode(await devkit(['transaction', 'inspect', transaction]))
+              as Map)['data']
+          as Map;
+  final paths = (receipt['paths'] as List).cast<Map>();
+  if (receipt['status'] != 'complete' ||
+      paths.length != expectedFiles.length ||
+      paths.any(
+        (entry) =>
+            !expectedFiles.contains(entry['path']) ||
+            entry['recorded_created'] != true ||
+            entry['status'] != 'matches',
+      )) {
+    throw StateError(
+      'Report publication receipt omitted a generated artifact.',
+    );
+  }
+  await devkit([
+    ...generate,
+    '--from-transaction',
+    transaction,
+    '--preview',
+  ], expectedExit: 2);
+  _verifyFileHashes(project, publishedFiles);
 }
 
 Future<void> _verifyAppliedTranslation(

@@ -2541,6 +2541,11 @@ final class DevKitCli {
     if (arguments case ['inspect-refresh', final id]) {
       try {
         final capture = await service.captureGeneration();
+        if (capture.evidence.containsKey('untranslated_report_file')) {
+          throw const FormatException(
+            'Locale refresh requires a configuration without an untranslated report.',
+          );
+        }
         String destination(String name) => capture.outputDirectory == '.'
             ? name
             : '${capture.outputDirectory}/$name';
@@ -2827,13 +2832,22 @@ final class DevKitCli {
     }
     try {
       final capture = await service.captureGeneration();
+      final report = capture.evidence['untranslated_report_file'] as String?;
+      if (prior != null && report != null) {
+        throw const FormatException(
+          'Locale refresh requires a configuration without an untranslated report.',
+        );
+      }
       final output = capture.outputDirectory;
       final basename = output == '.'
           ? p.basename(project.path)
           : p.posix.basename(output);
       final expectedNames = capture.outputNames;
       String destination(String name) => output == '.' ? name : '$output/$name';
-      final destinations = expectedNames.map(destination);
+      final destinations = [
+        ...expectedNames.map(destination),
+        if (report != null) report,
+      ];
       final entrypoint = destination(capture.outputFile);
       CreateFiles approvedDestinations() {
         final paths = _protectedPaths(_effectiveConfig(project));
@@ -2867,10 +2881,12 @@ final class DevKitCli {
         newline: capture.evidence['pubspec_line_ending'] == 'crlf'
             ? '\r\n'
             : '\n',
+        includeUntranslatedReport: report != null,
       );
       final files = {
         for (final entry in staged.files.entries)
           destination(entry.key): entry.value,
+        if (report != null) report: staged.untranslatedReport!,
       };
       final digests = {
         for (final entry in files.entries)

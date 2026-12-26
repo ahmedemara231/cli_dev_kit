@@ -427,7 +427,14 @@ Map<String, List<int>> _captureFiles(
 }
 
 /// Runs a prepared Flutter tool against a disposable copy of the ARB inputs.
-Future<({String dartDigest, String toolDigest, Map<String, List<int>> files})>
+Future<
+  ({
+    String dartDigest,
+    String toolDigest,
+    Map<String, List<int>> files,
+    List<int>? untranslatedReport,
+  })
+>
 stageFlutterLocalization({
   required String sdkRoot,
   required Map<String, Object?> options,
@@ -435,6 +442,7 @@ stageFlutterLocalization({
   required String outputBasename,
   required List<String> expectedFiles,
   required String newline,
+  required bool includeUntranslatedReport,
 }) async {
   final root = p.normalize(sdkRoot);
   final cache = p.join(root, 'bin', 'cache');
@@ -481,8 +489,15 @@ stageFlutterLocalization({
         '',
       ].join(newline),
     );
-    File(p.join(stage.path, 'l10n.yaml'))
-        .writeAsStringSync(jsonEncode({...options, 'output-dir': outputPath}));
+    const stagedReport = 'untranslated.json';
+    File(p.join(stage.path, 'l10n.yaml')).writeAsStringSync(
+      jsonEncode({
+        ...options,
+        'output-dir': outputPath,
+        if (includeUntranslatedReport)
+          'untranslated-messages-file': stagedReport,
+      }),
+    );
     final Process flutter;
     try {
       flutter = await Process.start(
@@ -537,10 +552,15 @@ stageFlutterLocalization({
         'Flutter produced an unexpected localization file set.',
       );
     }
-    final outputFiles = <String, List<int>>{};
     var available = maxProjectDocumentBytes;
-    for (final name in expectedFiles) {
-      final bytes = files[name]!.openSync();
+    List<int> readOutput(File file) {
+      if (FileSystemEntity.typeSync(file.path, followLinks: false) !=
+          FileSystemEntityType.file) {
+        throw const LocalizationGenerationFailure(
+          'Flutter did not produce a regular localization output file.',
+        );
+      }
+      final bytes = file.openSync();
       try {
         final content = bytes.readSync(available + 1);
         if (content.isEmpty || content.length > available) {
@@ -548,16 +568,40 @@ stageFlutterLocalization({
             'A generated localization file is empty or exceeds the preview limit.',
           );
         }
-        outputFiles[name] = content;
         available -= content.length;
+        return content;
       } finally {
         bytes.closeSync();
+      }
+    }
+
+    final outputFiles = {
+      for (final name in expectedFiles) name: readOutput(files[name]!),
+    };
+    final report = includeUntranslatedReport
+        ? readOutput(File(p.join(stage.path, stagedReport)))
+        : null;
+    if (report != null) {
+      try {
+        final parsed = jsonDecode(utf8.decode(report));
+        if (parsed is! Map<String, dynamic> ||
+            parsed.values.any(
+              (messages) =>
+                  messages is! List || messages.any((key) => key is! String),
+            )) {
+          throw const FormatException();
+        }
+      } on FormatException {
+        throw const LocalizationGenerationFailure(
+          'Flutter produced an invalid untranslated report.',
+        );
       }
     }
     return (
       dartDigest: dartDigest.toString(),
       toolDigest: toolDigest.toString(),
       files: outputFiles,
+      untranslatedReport: report,
     );
   } finally {
     stage.deleteSync(recursive: true);

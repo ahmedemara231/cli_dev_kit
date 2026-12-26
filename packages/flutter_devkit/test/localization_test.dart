@@ -811,6 +811,111 @@ void main() {
     },
   );
 
+  group('Flutter generation untranslated report', () {
+    const reportPath = 'reports/arabic.json';
+    const options = 'arb-dir: strings\noutput-dir: lib/generated\n';
+    late File configuration;
+
+    void configure(String path) {
+      configuration.writeAsStringSync(
+        '${options}untranslated-messages-file: ${jsonEncode(path)}\n',
+      );
+    }
+
+    setUp(() {
+      configuration = write('l10n.yaml', options);
+      write(
+        'pubspec.yaml',
+        'name: report_fixture\nflutter:\n  generate: true\n',
+      );
+      catalog('strings/app_en.arb', {'title': 'Private source'});
+      catalog('strings/app_ar.arb', {'@@locale': 'ar'});
+    });
+
+    test(
+      'captures a project-relative output path without reading report bytes',
+      () async {
+        final without = await localization.captureGeneration();
+        expect(without.evidence['untranslated_report_file'], isNull);
+        localization.verifyGenerationInputs(without.evidence);
+        configure(reportPath);
+        final capture = await localization.captureGeneration();
+        expect(capture.evidence['untranslated_report_file'], reportPath);
+        expect(capture.outputNames, without.outputNames);
+        expect(capture.projectedOptions, without.projectedOptions);
+        final report = File(p.join(root.path, 'reports', 'arabic.json'));
+        expect(report.existsSync(), isFalse);
+        expect(report.parent.existsSync(), isFalse);
+
+        const invalidJson = [0xff, 0xfe, 0x00];
+        report.parent.createSync();
+        report.writeAsBytesSync(invalidJson);
+        final existing = await localization.captureGeneration();
+        expect(existing.evidence, capture.evidence);
+        expect(existing.projectedOptions, capture.projectedOptions);
+        localization.verifyGenerationInputs(capture.evidence);
+        expect(report.readAsBytesSync(), invalidJson);
+      },
+    );
+
+    test('rejects unsafe untranslated report destinations', () async {
+      final input = write('external.json', 'Private existing bytes');
+      for (final path in [
+        input.absolute.path,
+        '../external.json',
+        'reports/../external.json',
+        '.git/arabic.json',
+        'reports/.Git/arabic.json',
+        'external.json/arabic.json',
+        'strings/app_fr.arb',
+        'strings/app_fr.ARB',
+      ]) {
+        configure(path);
+        await expectLater(
+          localization.captureGeneration(),
+          throwsFormatException,
+        );
+      }
+      if (!Platform.isWindows) {
+        Link(p.join(root.path, 'linked.json')).createSync(input.path);
+        Link(p.join(root.path, 'linked')).createSync(input.parent.path);
+        for (final path in ['linked.json', 'linked/external.json']) {
+          configure(path);
+          await expectLater(
+            localization.captureGeneration(),
+            throwsFormatException,
+          );
+        }
+      }
+      expect(input.readAsStringSync(), 'Private existing bytes');
+    });
+
+    test('rejects generated Dart paths and their case aliases', () async {
+      final capture = await localization.captureGeneration();
+      expect(
+        capture.outputNames,
+        containsAll(['app_localizations.dart', 'app_localizations_ar.dart']),
+      );
+      for (final path in [
+        'lib/generated/app_localizations.dart',
+        'Lib/Generated/APP_LOCALIZATIONS_AR.DART',
+        'strings/app_en.arb',
+        'l10n.yaml',
+        'pubspec.yaml',
+      ]) {
+        configure(path);
+        await expectLater(
+          localization.captureGeneration(),
+          throwsFormatException,
+        );
+      }
+      expect(
+        Directory(p.join(root.path, 'lib', 'generated')).existsSync(),
+        isFalse,
+      );
+    });
+  });
+
   group('Flutter generation headers', () {
     const headerPath = 'strings/headers/banner.txt';
     const options = 'arb-dir: strings\nheader-file: headers/banner.txt\n';

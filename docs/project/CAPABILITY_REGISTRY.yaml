@@ -2552,6 +2552,11 @@ capabilities:
       configured ICU escaping and verify real typed placeholder rendering.
     specification_section: 39
     status: verified
+  - id: C22.31
+    requirement: Capture the configured untranslated Flutter JSON report with bounded SDK
+      generation, exact report bytes and reviewed create-only publication.
+    specification_section: 39
+    status: verified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
   implementation_paths:
@@ -2621,7 +2626,8 @@ capabilities:
     - T-006ab/Three-letter Flutter locales
     - T-006ac/Configured Flutter header file
     - T-006ad/Escaped literal extraction
-    source_revision: T-006ad
+    - T-006ae/Configured untranslated report
+    source_revision: T-006ae
   limitations:
   - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
     Runtime evidence covers independent English, Arabic and Chinese fixtures on Linux.
@@ -2630,7 +2636,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Capture the configured Flutter untranslated report with reviewed create-only publication in T-006ae.
+  next_action: Compare report-bearing publications and permit single-Dart refresh only with an unchanged report in T-006af.
 - id: C23
   name: AI Agent Integration
   specification_refs:

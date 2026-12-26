@@ -160,6 +160,44 @@ final class LocalizationService {
         'Preferred locales must match captured locales.',
       );
     }
+    final outputNames = [
+      outputFile,
+      for (final language in languages)
+        '${p.posix.basenameWithoutExtension(outputFile)}_$language.dart',
+    ]..sort();
+    String? untranslatedReport;
+    if (options.containsKey('untranslated-messages-file')) {
+      final path = _configuredPath(options, 'untranslated-messages-file', '');
+      project.resolve(path);
+      final key = path.toLowerCase();
+      if (key.endsWith('.arb') &&
+          p.posix.dirname(key) == arbDirectory.toLowerCase()) {
+        throw const FormatException(
+          'The untranslated report cannot create an ARB catalog.',
+        );
+      }
+      final generationPaths = [
+        inventory.configurationPath,
+        pubspec,
+        for (final source in sources) source['path']!,
+        if (header != null) header.path,
+        for (final name in outputNames)
+          outputDirectory == '.' ? name : '$outputDirectory/$name',
+      ];
+      if (generationPaths
+          .map((path) => path.toLowerCase())
+          .any(
+            (path) =>
+                path == key ||
+                path.startsWith('$key/') ||
+                key.startsWith('$path/'),
+          )) {
+        throw const FormatException(
+          'The untranslated report overlaps a localization input or Dart output.',
+        );
+      }
+      untranslatedReport = path;
+    }
     return (
       evidence: {
         'configuration_path': inventory.configurationPath,
@@ -172,6 +210,8 @@ final class LocalizationService {
           'header_file': header.path,
           'header_file_sha256': _digest(header.bytes),
         },
+        if (untranslatedReport != null)
+          'untranslated_report_file': untranslatedReport,
         'source_path': inventory.source,
         'catalogs': sources,
         'locales': locales.toList()..sort(),
@@ -180,11 +220,7 @@ final class LocalizationService {
       catalogs: catalogs,
       outputDirectory: outputDirectory,
       outputFile: outputFile,
-      outputNames: [
-        outputFile,
-        for (final language in languages)
-          '${p.posix.basenameWithoutExtension(outputFile)}_$language.dart',
-      ]..sort(),
+      outputNames: outputNames,
     );
   }
 
@@ -262,7 +298,8 @@ final class LocalizationService {
             'output-dir' ||
             'template-arb-file' ||
             'output-localization-file' ||
-            'header-file':
+            'header-file' ||
+            'untranslated-messages-file':
           break;
         case 'header' when value is String:
         case 'output-class'
