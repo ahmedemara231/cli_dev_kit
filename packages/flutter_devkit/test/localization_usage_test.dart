@@ -572,6 +572,89 @@ Text build(String name) => Text('Private welcome $name');
       expect(snapshot(), after);
     });
 
+    test(
+      'extracts literal ICU-like braces only with configured escaping',
+      () async {
+        await runCli(['init'], 0);
+        write(invocation, r'''
+import 'package:flutter/material.dart';
+Text build(String name) => Text("Private it's 📦'{" "count, plural, other {boxes}}" " '$name'!");
+''');
+        final observed = await hardcoded([invocation], 4);
+        expect(observed['candidate_count'], 1);
+        expect(jsonEncode(observed), isNot(contains('Private')));
+        final before = snapshot();
+        await runCli(
+          [...selectWelcome, '--dry-run'],
+          2,
+          privateText: 'Private',
+          messageContains: 'Literal braces',
+        );
+        expect(snapshot(), before);
+        expect(await hardcoded([invocation], 4), observed);
+
+        File(p.join(root.path, 'l10n.yaml'))
+            .writeAsStringSync('use-escaping: true\n', mode: FileMode.append);
+        final configured = snapshot();
+        final preview = await runCli(
+          [...selectWelcome, '--dry-run'],
+          0,
+          privateText: 'Private',
+        );
+        expect(preview['status'], 'proposed');
+        expect(preview['placeholders'], ['name']);
+        expect(snapshot(), configured);
+        final plan = preview['plan_sha256'] as String;
+        final applied = await runCli(
+          [...selectWelcome, '--expect-plan', plan],
+          0,
+          privateText: 'Private',
+        );
+        expect(applied['status'], 'created');
+        final output = File(p.join(root.path, 'drafts', 'welcome.json'));
+        final bytes = output.readAsBytesSync();
+        expect(sha256.convert(bytes).toString(), preview['candidate_sha256']);
+        expect(jsonDecode(utf8.decode(bytes)), {
+          'welcome':
+              "Private it''s '📦''{count, plural, other {boxes}} '''{name}''!",
+          '@welcome': {
+            'placeholders': {
+              'name': {'type': 'String'},
+            },
+          },
+        });
+        final after = snapshot();
+        expect(after[invocation], configured[invocation]);
+        expect(after[catalog], configured[catalog]);
+        final add = await runCli(
+          ['l10n', 'add', 'welcome', draft, '--dry-run'],
+          0,
+          privateText: 'Private',
+        );
+        expect(add['status'], 'proposed');
+        expect(add['candidate_sha256'], preview['candidate_sha256']);
+        expect(snapshot(), after);
+      },
+    );
+
+    test('refuses a leading apostrophe adjacent to a literal brace', () async {
+      await runCli(['init'], 0);
+      File(p.join(root.path, 'l10n.yaml'))
+          .writeAsStringSync('use-escaping: true\n', mode: FileMode.append);
+      write(invocation, r'''
+import 'package:flutter/material.dart';
+Text build(String name) => Text("'" "{Private} $name");
+''');
+      final before = snapshot();
+      await runCli(
+        [...selectWelcome, '--dry-run'],
+        2,
+        privateText: 'Private',
+        messageContains: 'ambiguous escaped quote and brace sequence',
+      );
+      expect(snapshot(), before);
+    });
+
     test('includes required ARB attributes for a plain literal', () async {
       await runCli(['init'], 0);
       File(p.join(root.path, 'l10n.yaml')).writeAsStringSync(

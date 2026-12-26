@@ -7,6 +7,7 @@ void main() {
   final issued = DateTime(2026, 12, 1);
   const amounts = [12345.5, -12345.5];
   const translationApplied = bool.fromEnvironment('DEVKIT_TRANSLATION_APPLIED');
+  const sourceSummary = "Review for Sam: {DevKit's note}";
   for (final (language, direction, greeting, datePrefix, amountPrefix, parcels)
       in [
         (
@@ -70,11 +71,11 @@ void main() {
       expect(find.text('$datePrefix$date'), findsOneWidget);
       final translated = translationApplied && language == 'ar';
       expect(
-        find.text(translated ? 'ملخص لـ Sam' : 'Review for Sam'),
+        find.text(translated ? 'ملخص لـ Sam' : sourceSummary),
         findsOneWidget,
       );
       if (translated) {
-        expect(find.text('Review for Sam'), findsNothing);
+        expect(find.text(sourceSummary), findsNothing);
       }
       final numberFormat = NumberFormat.decimalPattern(language);
       for (final amount in amounts) {

@@ -474,8 +474,13 @@ Future<void> _verifyLocalization(
   final title = File(p.join(project.path, reviewSource))
     ..writeAsStringSync(r'''
 import 'package:flutter/widgets.dart';
-Text reviewTitle(String name) => Text('Review for $name');
+Text reviewTitle(String name) => Text("Review for $name: {DevKit's note}");
 ''');
+  bool containsReviewCopy(String evidence) =>
+      evidence.contains('Review for') ||
+      evidence.contains("DevKit's note") ||
+      evidence.contains("DevKit''s note");
+
   final titleHash = _fileHash(title);
   final beforeSelection = _projectFileHashes(project);
   final audit = jsonDecode(
@@ -492,7 +497,7 @@ Text reviewTitle(String name) => Text('Review for $name');
       selection['widget'] != 'Text' ||
       selection['argument'] != 'data' ||
       selection['path'] != reviewSource ||
-      jsonEncode(audit).contains('Review for')) {
+      containsReviewCopy(jsonEncode(audit))) {
     throw StateError('Expected a redacted, resolved Flutter interpolation.');
   }
   const candidatePath = 'new_message.json';
@@ -514,14 +519,21 @@ Text reviewTitle(String name) => Text('Review for $name');
   _verifyFileHashes(project, beforeSelection);
   if (proposed['source_sha256'] != titleHash ||
       (proposed['placeholders'] as List).single != 'name' ||
-      jsonEncode(proposed).contains('Review for')) {
+      containsReviewCopy(jsonEncode(proposed))) {
     throw StateError('Extraction lost the resolved String argument.');
   }
-  await devkit([...select, '--expect-plan', proposed['plan_sha256'] as String]);
+  final publishedDraft = await devkit([
+    ...select,
+    '--expect-plan',
+    proposed['plan_sha256'] as String,
+  ]);
+  if (containsReviewCopy(publishedDraft)) {
+    throw StateError('Extraction reported the selected message text.');
+  }
   final candidate = File(p.join(project.path, candidatePath));
   final extracted = jsonDecode(candidate.readAsStringSync()) as Map;
   if (_fileHash(candidate) != proposed['candidate_sha256'] ||
-      extracted['reviewSummary'] != 'Review for {name}' ||
+      extracted['reviewSummary'] != "Review for {name}: '{DevKit''s note}'" ||
       _fileHash(title) != titleHash) {
     throw StateError('Extracted candidate differs from the reviewed literal.');
   }

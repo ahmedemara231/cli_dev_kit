@@ -2536,7 +2536,7 @@ capabilities:
     requirement: Apply a reviewed blank Flutter ARB translation by replacing only the
       selected JSON string and preserving all other bytes and the private original.
     specification_section: 39
-    status: implemented_unverified
+    status: verified
   - id: C22.28
     requirement: Support the Flutter SDK's fil and gsw locale identities across ARB generation,
       regional inheritance and reviewed translation targets, verified with SDK widgets.
@@ -2545,6 +2545,11 @@ capabilities:
   - id: C22.29
     requirement: Capture a configured Flutter header file as an exact bounded input to
       staged generation, verifying direct SDK output and protection from stale approval.
+    specification_section: 39
+    status: verified
+  - id: C22.30
+    requirement: Extract literal braces and apostrophes from resolved Flutter text with
+      configured ICU escaping and verify real typed placeholder rendering.
     specification_section: 39
     status: verified
   acceptance_criteria:
@@ -2615,7 +2620,8 @@ capabilities:
     - T-006aa/Exact blank translation replacement
     - T-006ab/Three-letter Flutter locales
     - T-006ac/Configured Flutter header file
-    source_revision: T-006ac
+    - T-006ad/Escaped literal extraction
+    source_revision: T-006ad
   limitations:
   - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
     Runtime evidence covers independent English, Arabic and Chinese fixtures on Linux.
@@ -2624,7 +2630,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Support deterministic extraction of literal braces in strict escaped ICU mode in T-006ad. Check exact native blank replacement evidence.
+  next_action: Capture the configured Flutter untranslated report with reviewed create-only publication in T-006ae.
 - id: C23
   name: AI Agent Integration
   specification_refs:

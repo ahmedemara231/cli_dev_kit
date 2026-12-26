@@ -348,20 +348,23 @@ final class LocalizationService {
     final literal = await captureFlutterLiteral(project, path, line, column);
     final placeholders = <String, Map<String, String>>{};
     final message = StringBuffer();
+    final textRun = StringBuffer();
     final escaping = _boolOption(source.options, 'use-escaping');
+    void writeTextRun() {
+      message.write(_extractionText(textRun.toString(), useEscaping: escaping));
+      textRun.clear();
+    }
+
     for (final part in literal.parts) {
       if (part.placeholder case final name?) {
+        writeTextRun();
         placeholders[name] = const {'type': 'String'};
         message.write('{$name}');
       } else {
-        if (part.text.contains('{') || part.text.contains('}')) {
-          throw const FormatException(
-            'Literal braces require a manually reviewed ARB candidate.',
-          );
-        }
-        message.write(escaping ? part.text.replaceAll("'", "''") : part.text);
+        textRun.write(part.text);
       }
     }
+    writeTextRun();
     final value = message.toString();
     _validateAddedMessage(value, placeholders, useEscaping: escaping);
     final names = placeholders.keys.toList()..sort();
@@ -397,6 +400,45 @@ final class LocalizationService {
         'placeholders': names,
       },
     );
+  }
+
+  static final _literalBrace = RegExp(r'[{}]');
+
+  static String _extractionText(String text, {required bool useEscaping}) {
+    final brace = text.indexOf(_literalBrace);
+    if (brace < 0) return useEscaping ? text.replaceAll("'", "''") : text;
+    if (!useEscaping) {
+      throw const FormatException(
+        'Literal braces require a manually reviewed ARB candidate.',
+      );
+    }
+
+    // Flutter inserts an apostrophe when a quoted token starts immediately
+    // after another quote. Start this token at a nonquote boundary.
+    var start = brace;
+    while (start > 0 &&
+        (text[start] == "'" ||
+            text[start - 1] == "'" ||
+            _splitsSurrogatePair(text, start))) {
+      start--;
+    }
+    if (text[start] == "'") {
+      throw const FormatException(
+        'The literal begins with an ambiguous escaped quote and brace sequence.',
+      );
+    }
+    final prefix = text.substring(0, start).replaceAll("'", "''");
+    final quoted = text.substring(start).replaceAll("'", "''");
+    return "$prefix'$quoted'";
+  }
+
+  static bool _splitsSurrogatePair(String text, int offset) {
+    final before = text.codeUnitAt(offset - 1);
+    final after = text.codeUnitAt(offset);
+    return before >= 0xD800 &&
+        before <= 0xDBFF &&
+        after >= 0xDC00 &&
+        after <= 0xDFFF;
   }
 
   /// Lists translation work without writing incomplete values into a live ARB.
