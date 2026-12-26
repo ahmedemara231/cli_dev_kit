@@ -2562,6 +2562,11 @@ capabilities:
       receipt while preserving the exact untranslated report and recovery evidence.
     specification_section: 39
     status: implemented_unverified
+  - id: C22.33
+    requirement: Verify typed nested select and plural messages through strict Flutter
+      translation review, SDK generation and actual English and Arabic widgets.
+    specification_section: 39
+    status: verified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
   implementation_paths:
@@ -2633,7 +2638,8 @@ capabilities:
     - T-006ad/Escaped literal extraction
     - T-006ae/Configured untranslated report
     - T-006af/Report-aware locale refresh
-    source_revision: T-006af
+    - T-006ag/Nested select and plural
+    source_revision: T-006ag
   limitations:
   - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
     Runtime evidence covers independent English, Arabic and Chinese fixtures on Linux.
@@ -2642,7 +2648,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Verify typed nested select and plural behavior in T-006ag and reconcile native report-aware refresh CI.
+  next_action: Diagnose structural placeholder role drift during configured validation in T-006ah. Check the native report-aware refresh matrix.
 - id: C23
   name: AI Agent Integration
   specification_refs:

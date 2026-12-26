@@ -171,6 +171,95 @@ void main() {
     },
   );
 
+  group('nested select and plural translation review', () {
+    const key = 'parcelSummary';
+    const sourcePlural =
+        '{count, plural, one {Confidential parcel} '
+        'other {{count} Confidential parcels}}';
+    const targetPlural =
+        '{count, plural, zero {Confidential لا طرود} '
+        'one {طرد واحد} two {طردان} few {{count} طرود} '
+        'many {{count} طردًا} other {{count} طرد}}';
+    const translation =
+        '{delivery, select, pickup {$targetPlural} '
+        'other {Confidential Arabic fallback}}';
+
+    void prepareSource({String delivery = 'String', String count = 'int'}) {
+      writeJson(source, {
+        ...sourceMessages,
+        key:
+            '{delivery, select, pickup {$sourcePlural} '
+            'other {Confidential English fallback}}',
+        '@$key': {
+          'placeholders': {
+            'delivery': {'type': delivery},
+            'count': {'type': count},
+          },
+        },
+      });
+    }
+
+    setUp(prepareSource);
+
+    test(
+      'preserves both typed roles and accepts target plural branches',
+      () async {
+        writeJson(candidate, {key: translation});
+        final data = (await review(key: key))['data'] as Map;
+        expect(data['status'], 'reviewed');
+        expect(data['target_state'], 'missing');
+        expect(data['target_locale'], 'ar');
+        expect(data['placeholders'], ['count', 'delivery']);
+        expect(data['candidate_sha256'], digest(file(candidate)));
+        expect(
+          (await review(
+            key: key,
+            flags: ['--expect-plan', data['plan_sha256'] as String],
+          ))['data'],
+          data,
+        );
+      },
+    );
+
+    test('refuses incompatible roles and missing choice fallbacks', () async {
+      for (final (value, reason) in [
+        (
+          '{delivery, plural, one {$targetPlural} other {Confidential fallback}}',
+          'preserve source placeholder names and roles',
+        ),
+        (
+          '{delivery, select, pickup {{count, select, one {Confidential} other {{count}}}} other {Confidential fallback}}',
+          'preserve source placeholder names and roles',
+        ),
+        (
+          '{delivery, select, pickup {{count} Confidential} other {Confidential fallback}}',
+          'preserve source placeholder names and roles',
+        ),
+        ('{delivery, select, pickup {$targetPlural}}', 'missing_other_choice'),
+        (
+          '{delivery, select, pickup {{count, plural, one {Confidential}}} other {Confidential fallback}}',
+          'missing_other_choice',
+        ),
+      ]) {
+        writeJson(candidate, {key: value});
+        final response = await review(key: key, exit: 2);
+        expect(response['message'], contains(reason));
+      }
+    });
+
+    test('checks each source declaration against its typed role', () async {
+      writeJson(candidate, {key: translation});
+      for (final (delivery, count) in [('int', 'int'), ('String', 'String')]) {
+        prepareSource(delivery: delivery, count: count);
+        final response = await review(key: key, exit: 2);
+        expect(
+          response['message'],
+          contains('Unsupported ARB placeholder type or role'),
+        );
+      }
+    });
+  });
+
   test('treats a source-identical candidate as an advisory', () async {
     writeJson(candidate, {'welcome': sourceMessages['welcome']});
     final data = (await review())['data'] as Map;

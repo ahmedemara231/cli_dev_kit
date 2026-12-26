@@ -458,7 +458,7 @@ Future<String> _verifyLocalization(
       'duplicates' =>
         source['duplicate_entries'] == 0 && target['duplicate_entries'] == 0,
       _ =>
-        (target['message_validation'] as Map)['placeholder_comparisons'] == 4,
+        (target['message_validation'] as Map)['placeholder_comparisons'] == 5,
     };
     if (!verified) {
       throw StateError('Localization report omitted expected $command checks.');
@@ -951,7 +951,7 @@ Widget scopedCopy(AppLocalizations strings) => Column(
       evidence['class'] != 'AppLocalizations' ||
       jsonEncode(data['used_keys']) != '["greeting","reviewSummary"]' ||
       jsonEncode(data['unused_candidates']) !=
-          '["issuedOn","paidAmount","parcelCount"]' ||
+          '["deliveryState","issuedOn","paidAmount","parcelCount"]' ||
       (data['references'] as List).length != 2 ||
       (data['references'] as List).cast<Map>().any(
         (reference) => reference['path'] != usageScope,

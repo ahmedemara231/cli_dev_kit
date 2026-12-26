@@ -23,5 +23,12 @@
     "placeholders": {
       "count": {"type": "int"}
     }
+  },
+  "deliveryState": "{state, select, ready {{count, plural, one {One delivery ready} other {{count} deliveries ready}}} other {Delivery pending}}",
+  "@deliveryState": {
+    "placeholders": {
+      "state": {"type": "String"},
+      "count": {"type": "int"}
+    }
   }
 }

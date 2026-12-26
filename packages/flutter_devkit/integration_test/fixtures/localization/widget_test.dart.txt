@@ -8,7 +8,15 @@ void main() {
   const amounts = [12345.5, -12345.5];
   const translationApplied = bool.fromEnvironment('DEVKIT_TRANSLATION_APPLIED');
   const sourceSummary = "Review for Sam: {DevKit's note}";
-  for (final (language, direction, greeting, datePrefix, amountPrefix, parcels)
+  for (final (
+        language,
+        direction,
+        greeting,
+        datePrefix,
+        amountPrefix,
+        parcels,
+        deliveries,
+      )
       in [
         (
           'en',
@@ -17,6 +25,12 @@ void main() {
           'Issued on ',
           'Payable: ',
           {1: 'One parcel', 2: '2 parcels', 5: '5 parcels'},
+          {
+            ('ready', 1): 'One delivery ready',
+            ('ready', 3): '3 deliveries ready',
+            ('ready', 100): '100 deliveries ready',
+            ('waiting', 1): 'Delivery pending',
+          },
         ),
         (
           'ar',
@@ -31,6 +45,12 @@ void main() {
             3: '3 طرود',
             11: '11 طردًا',
             100: '100 طرد',
+          },
+          {
+            ('ready', 1): 'شحنة واحدة جاهزة',
+            ('ready', 3): '3 شحنات جاهزة',
+            ('ready', 100): 'جاهز للتسليم: 100 شحنة',
+            ('waiting', 1): 'التسليم قيد الانتظار',
           },
         ),
       ]) {
@@ -54,6 +74,8 @@ void main() {
                 for (final amount in amounts) Text(strings.paidAmount(amount)),
                 for (final count in parcels.keys)
                   Text(strings.parcelCount(count)),
+                for (final (state, count) in deliveries.keys)
+                  Text(strings.deliveryState(state, count)),
               ],
             );
           },
@@ -86,6 +108,9 @@ void main() {
       }
       for (final plural in parcels.values) {
         expect(find.text(plural), findsOneWidget);
+      }
+      for (final delivery in deliveries.values) {
+        expect(find.text(delivery), findsOneWidget);
       }
       if (language == 'ar') {
         final englishDate = DateFormat.yMMMMd('en').format(issued);

@@ -3,5 +3,6 @@
   "greeting": "مرحبًا، {name}!",
   "issuedOn": "بتاريخ {date}",
   "paidAmount": "المبلغ: {amount}",
-  "parcelCount": "{count, plural, zero {لا طرود} one {طرد واحد} two {طردان} few {{count} طرود} many {{count} طردًا} other {{count} طرد}}"
+  "parcelCount": "{count, plural, zero {لا طرود} one {طرد واحد} two {طردان} few {{count} طرود} many {{count} طردًا} other {{count} طرد}}",
+  "deliveryState": "{state, select, ready {{count, plural, one {شحنة واحدة جاهزة} few {{count} شحنات جاهزة} other {جاهز للتسليم: {count} شحنة}}} other {التسليم قيد الانتظار}}"
 }
