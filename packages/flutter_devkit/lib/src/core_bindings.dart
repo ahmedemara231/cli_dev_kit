@@ -1,0 +1,176 @@
+import 'infrastructure.dart';
+import 'project.dart';
+
+/// Resolves declared template variables against the project's public contracts.
+final class CoreBindings {
+  CoreBindings(this.project, this.config) : _bindings = _parse(config);
+
+  final Project project;
+  final Map<String, dynamic> config;
+  final Map<String, List<_Binding>> _bindings;
+
+  static final _identifier = RegExp(r'^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$');
+
+  /// Reuses one fresh discovery report for all roles used by [generator].
+  ///
+  /// The caller's map is returned unchanged when there are no bindings. Bound
+  /// variables cannot be supplied by the caller, even with the same value.
+  Future<Map<String, String>> resolve(
+    String generator,
+    Map<String, String> variables,
+  ) async {
+    final bindings = _bindings[generator];
+    if (bindings == null || bindings.isEmpty) return variables;
+    for (final binding in bindings) {
+      if (variables.containsKey(binding.variable)) {
+        throw FormatException(
+          'Generator "$generator" binds "${binding.variable}" to core role '
+          '"${binding.role}". Remove the --var override.',
+        );
+      }
+    }
+
+    final report = await InfrastructureService(project, config).discover();
+    final roles = _index(report['roles'], 'role');
+    final symbols = _index(report['symbols'], 'id');
+    final result = Map<String, String>.of(variables);
+    final contracts = <String, _PublicContract>{};
+    for (final binding in bindings) {
+      final contract = contracts.putIfAbsent(
+        binding.role,
+        () => _contract(binding.role, roles[binding.role], symbols),
+      );
+      result[binding.variable] = switch (binding.select) {
+        _Selection.symbol => contract.name,
+        _Selection.importUri => contract.importUri,
+      };
+    }
+    return result;
+  }
+
+  _PublicContract _contract(
+    String role,
+    Map<String, Object?>? resolution,
+    Map<String, Map<String, Object?>> symbols,
+  ) {
+    if (resolution == null) {
+      throw FormatException(
+        'Core role "$role" is not configured in infrastructure_roles.',
+      );
+    }
+    final status = resolution['status'];
+    if (status != 'resolved') {
+      final remedy = switch (status) {
+        'ambiguous' =>
+          'Select the intended library_uri in infrastructure_roles.',
+        'not_importable' =>
+          'Use a symbol exported by a public package library.',
+        _ => 'Check the symbol selector and configured infrastructure roots.',
+      };
+      throw FormatException('Core role "$role" is $status. $remedy');
+    }
+
+    final symbol = symbols[resolution['contract_id']];
+    final name = symbol?['name'];
+    if (symbol == null ||
+        symbol['visibility'] != 'public_declaration' ||
+        name is! String ||
+        name != resolution['symbol']) {
+      throw FormatException('Core role "$role" has no matching public symbol.');
+    }
+
+    final imports = (symbol['import_uris'] as List<String>).toSet();
+    final settings = (config['infrastructure_roles'] as Map)[role] as Map;
+    final preferred = settings['library_uri'];
+    if (preferred is String && imports.contains(preferred)) {
+      return (name: name, importUri: preferred);
+    }
+    if (imports.isEmpty) {
+      throw FormatException(
+        'Core role "$role" has no verified public import URI.',
+      );
+    }
+    if (imports.length != 1) {
+      final choices = imports.toList()..sort();
+      throw FormatException(
+        'Core role "$role" has ambiguous public imports. Set library_uri to '
+        'a verified option from ${choices.join(', ')}.',
+      );
+    }
+    return (name: name, importUri: imports.single);
+  }
+
+  static Map<String, Map<String, Object?>> _index(Object? rows, String field) {
+    return {
+      for (final row in (rows as List).cast<Map<String, Object?>>())
+        row[field] as String: row,
+    };
+  }
+
+  static Map<String, List<_Binding>> _parse(Map<String, dynamic> config) {
+    const key = 'generator_role_bindings';
+    if (!config.containsKey(key)) return {};
+    final raw = config[key];
+    if (raw is! Map) {
+      throw const FormatException('generator_role_bindings must be a mapping.');
+    }
+    final parsed = <String, List<_Binding>>{};
+    for (final entry in raw.entries) {
+      final generator = entry.key;
+      final bindings = entry.value;
+      if (generator is! String ||
+          !_identifier.hasMatch(generator) ||
+          generator == 'list' ||
+          bindings is! Map) {
+        throw const FormatException(
+          'Each generator_role_bindings entry needs a generator identifier and '
+          'a variable mapping.',
+        );
+      }
+      parsed[generator] = [
+        for (final entry in bindings.entries)
+          _parseBinding(generator, entry.key, entry.value),
+      ];
+    }
+    return parsed;
+  }
+
+  static _Binding _parseBinding(
+    String generator,
+    Object? variable,
+    Object? spec,
+  ) {
+    if (variable is! String || !_identifier.hasMatch(variable)) {
+      throw FormatException(
+        'Generator "$generator" bindings need lower_snake_case variables.',
+      );
+    }
+    if (spec is! Map ||
+        spec.length != 2 ||
+        !spec.containsKey('role') ||
+        !spec.containsKey('select')) {
+      throw FormatException(
+        'Generator "$generator" variable "$variable" needs exactly role and select.',
+      );
+    }
+    final role = spec['role'];
+    if (role is! String || role.isEmpty || role.trim() != role) {
+      throw FormatException(
+        'Generator "$generator" variable "$variable" needs an infrastructure role name.',
+      );
+    }
+    final select = switch (spec['select']) {
+      'symbol' => _Selection.symbol,
+      'import_uri' => _Selection.importUri,
+      _ => throw FormatException(
+        'Generator "$generator" variable "$variable" select must be symbol or import_uri.',
+      ),
+    };
+    return (variable: variable, role: role, select: select);
+  }
+}
+
+enum _Selection { symbol, importUri }
+
+typedef _Binding = ({String variable, String role, _Selection select});
+typedef _PublicContract = ({String name, String importUri});

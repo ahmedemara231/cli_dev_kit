@@ -1,0 +1,127 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart' show DateFormat, NumberFormat;
+import 'package:localization_smoke_fixture/strings/app_localizations.dart';
+
+void main() {
+  final issued = DateTime(2026, 12, 1);
+  const amounts = [12345.5, -12345.5];
+  const translationApplied = bool.fromEnvironment('DEVKIT_TRANSLATION_APPLIED');
+  const sourceSummary = "Review for Sam: {DevKit's note}";
+  for (final (
+        language,
+        direction,
+        greeting,
+        datePrefix,
+        amountPrefix,
+        parcels,
+        deliveries,
+      )
+      in [
+        (
+          'en',
+          TextDirection.ltr,
+          'Hello, Sam!',
+          'Issued on ',
+          'Payable: ',
+          {1: 'One parcel', 2: '2 parcels', 5: '5 parcels'},
+          {
+            ('ready', 1): 'One delivery ready',
+            ('ready', 3): '3 deliveries ready',
+            ('ready', 100): '100 deliveries ready',
+            ('waiting', 1): 'Delivery pending',
+          },
+        ),
+        (
+          'ar',
+          TextDirection.rtl,
+          'مرحبًا، Sam!',
+          'بتاريخ ',
+          'المبلغ: ',
+          {
+            0: 'لا طرود',
+            1: 'طرد واحد',
+            2: 'طردان',
+            3: '3 طرود',
+            11: '11 طردًا',
+            100: '100 طرد',
+          },
+          {
+            ('ready', 1): 'شحنة واحدة جاهزة',
+            ('ready', 3): '3 شحنات جاهزة',
+            ('ready', 100): 'جاهز للتسليم: 100 شحنة',
+            ('waiting', 1): 'التسليم قيد الانتظار',
+          },
+        ),
+      ]) {
+    testWidgets('$language renders typed messages and $direction', (
+      tester,
+    ) async {
+      final locale = Locale(language);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xFFFFFFFF),
+          locale: locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, _) {
+            final strings = AppLocalizations.of(context)!;
+            return Column(
+              children: [
+                Text(strings.greeting('Sam')),
+                Text(strings.issuedOn(issued)),
+                Text(strings.reviewSummary('Sam')),
+                for (final amount in amounts) Text(strings.paidAmount(amount)),
+                for (final count in parcels.keys)
+                  Text(strings.parcelCount(count)),
+                for (final (state, count) in deliveries.keys)
+                  Text(strings.deliveryState(state, count)),
+              ],
+            );
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final greetingWidget = find.text(greeting);
+      expect(greetingWidget, findsOneWidget);
+      final context = tester.element(greetingWidget);
+      expect(Localizations.localeOf(context), locale);
+      expect(Directionality.of(context), direction);
+
+      final date = DateFormat.yMMMMd(language).format(issued);
+      expect(find.text('$datePrefix$date'), findsOneWidget);
+      final translated = translationApplied && language == 'ar';
+      expect(
+        find.text(translated ? 'ملخص لـ Sam' : sourceSummary),
+        findsOneWidget,
+      );
+      if (translated) {
+        expect(find.text(sourceSummary), findsNothing);
+      }
+      final numberFormat = NumberFormat.decimalPattern(language);
+      for (final amount in amounts) {
+        expect(
+          find.text('$amountPrefix${numberFormat.format(amount)}'),
+          findsOneWidget,
+        );
+      }
+      for (final plural in parcels.values) {
+        expect(find.text(plural), findsOneWidget);
+      }
+      for (final delivery in deliveries.values) {
+        expect(find.text(delivery), findsOneWidget);
+      }
+      if (language == 'ar') {
+        final englishDate = DateFormat.yMMMMd('en').format(issued);
+        expect(date, isNot(englishDate));
+        expect(find.text('$datePrefix$englishDate'), findsNothing);
+        final negative = amounts.last;
+        final englishAmount = NumberFormat.decimalPattern('en')
+            .format(negative);
+        expect(numberFormat.format(negative), isNot(englishAmount));
+        expect(find.text('$amountPrefix$englishAmount'), findsNothing);
+      }
+    });
+  }
+}

@@ -1,0 +1,1529 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:path/path.dart' as p;
+
+Future<void> main(List<String> arguments) async {
+  if (arguments.any((argument) => argument != '--build-web')) {
+    throw ArgumentError(
+      'Usage: dart run integration_test/flutter_smoke.dart [--build-web]',
+    );
+  }
+  final buildWeb = arguments.contains('--build-web');
+  final repository = File.fromUri(Platform.script).parent.parent;
+  final fixtures = Directory(
+    p.join(repository.path, 'integration_test', 'fixtures', 'openapi'),
+  );
+  final scratch = Directory.systemTemp.createTempSync('devkit-flutter-smoke-');
+  final project = Directory(p.join(scratch.path, 'app'))..createSync();
+  final flutter = Platform.environment['DEVKIT_TEST_FLUTTER'] ?? 'flutter';
+  try {
+    if (buildWeb) {
+      await _run(flutter, [
+        'create',
+        '--no-pub',
+        '--platforms=web',
+        '--project-name',
+        'contract_smoke_fixture',
+        '.',
+      ], project);
+    }
+    _copyFixtures(fixtures, project, [
+      ('pubspec.yaml.txt', 'pubspec.yaml'),
+      ('contract.yaml', 'contract.yaml'),
+      ('feature.yaml', 'feature.yaml'),
+      ('widget_test.dart.txt', 'test/widget_test.dart'),
+      ('preview_widget_test.dart.txt', 'test/preview_widget_test.dart'),
+      (
+        'form_preview_widget_test.dart.txt',
+        'test/form_preview_widget_test.dart',
+      ),
+      if (buildWeb) ('main.dart.txt', 'lib/main.dart'),
+    ]);
+    final snapshot = p.join(scratch.path, 'devkit.dill');
+    await _run(Platform.resolvedExecutable, [
+      'compile',
+      'kernel',
+      'bin/devkit.dart',
+      '-o',
+      snapshot,
+    ], repository);
+    Future<String> devkit(
+      List<String> args, {
+      Directory? app,
+      int expectedExit = 0,
+    }) => _run(
+      Platform.resolvedExecutable,
+      [
+        snapshot,
+        '--project',
+        (app ?? project).path,
+        '--json',
+        '--no-ai',
+        '--offline',
+        ...args,
+      ],
+      repository,
+      expectedExit: expectedExit,
+    );
+    await devkit(['init']);
+    await devkit(['make', 'model', 'inventory']);
+    await devkit(['make', 'screen', 'inventory']);
+    await devkit(['api', 'import', 'contract.yaml']);
+    await devkit(['api', 'model', 'contract', 'ModelItem', 'inventory_item']);
+    for (final (kind, name, operation) in [
+      ('list', 'item', 'listItems'),
+      ('form', 'edit_item', 'addItem'),
+    ]) {
+      await devkit([
+        'api',
+        'generate',
+        kind,
+        name,
+        '--contract',
+        'contract',
+        '--operation',
+        operation,
+      ]);
+    }
+    final preview = await _verifyPreview(project, (args) => devkit(args));
+    await devkit(['validate', '--fast']);
+    await _run(flutter, ['pub', 'get'], project);
+    await _run(flutter, ['analyze', '--no-pub'], project);
+    await _run(flutter, [
+      'test',
+      '--no-pub',
+      '--reporter',
+      'expanded',
+    ], project);
+    if (buildWeb) {
+      await _run(flutter, ['build', 'web', '--no-pub'], project);
+      final production = _webArtifactHashes(project, 'build/web');
+      await _run(flutter, [
+        'build',
+        'web',
+        '--no-pub',
+        '--target',
+        preview,
+        '--output',
+        'build/preview-web',
+      ], project);
+      _webArtifactHashes(project, 'build/preview-web');
+      if (jsonEncode(_webArtifactHashes(project, 'build/web')) !=
+          jsonEncode(production)) {
+        throw StateError(
+          'Building the preview altered the production Web output.',
+        );
+      }
+    }
+    final localization = Directory(p.join(scratch.path, 'localization'))
+      ..createSync();
+    final localizationFixtures = Directory(
+      p.join(fixtures.parent.path, 'localization'),
+    );
+    final sdkRoot = await _verifyLocalization(
+      flutter,
+      localization,
+      localizationFixtures,
+      (args, {expectedExit = 0}) =>
+          devkit(args, app: localization, expectedExit: expectedExit),
+    );
+    final report = Directory(p.join(scratch.path, 'localization-report'))
+      ..createSync();
+    await _verifyUntranslatedReport(
+      flutter,
+      sdkRoot,
+      report,
+      localizationFixtures,
+      (args, {expectedExit = 0}) =>
+          devkit(args, app: report, expectedExit: expectedExit),
+    );
+  } finally {
+    scratch.deleteSync(recursive: true);
+  }
+}
+
+String _fileHash(File file) =>
+    sha256.convert(file.readAsBytesSync()).toString();
+
+Map<String, String> _projectFileHashes(Directory project) => {
+  for (final entity in project.listSync(recursive: true, followLinks: false))
+    if (entity is File)
+      p.posix.joinAll(p.split(p.relative(entity.path, from: project.path))):
+          _fileHash(entity),
+};
+
+void _verifyFileHashes(Directory project, Map<String, String> expected) {
+  final actual = _projectFileHashes(project);
+  if (actual.length != expected.length ||
+      expected.entries.any((entry) => actual[entry.key] != entry.value)) {
+    throw StateError('Preview changed project files.');
+  }
+}
+
+Map<String, String> _webArtifactHashes(Directory project, String output) => {
+  for (final artifact in ['index.html', 'main.dart.js'])
+    artifact: _fileHash(File(p.join(project.path, output, artifact))),
+};
+
+Future<String> _verifyPreview(
+  Directory project,
+  Future<String> Function(List<String>) devkit,
+) async {
+  File file(String relative) =>
+      File(p.joinAll([project.path, ...relative.split('/')]));
+
+  const entrypoint = 'tool/devkit_preview/catalog/inventory_preview.dart';
+  const formEntrypoint =
+      'tool/devkit_preview/catalog/inventory_form_preview.dart';
+  const presentationEntrypoint =
+      'tool/devkit_preview/catalog/inventory_presentation_preview.dart';
+  const catalog = '.devkit/contracts/contract.json';
+  const archive = 'contract.archive';
+  const candidate = 'feature.v12.yaml';
+  await devkit([
+    'feature',
+    'spec',
+    'migrate',
+    'feature.yaml',
+    candidate,
+    '--to',
+    '12',
+  ]);
+  final spec = jsonDecode(file(candidate).readAsStringSync()) as Map;
+  spec['apis'] = [
+    {'id': 'list', 'contract': 'contract', 'operation': 'listItems'},
+    {'id': 'form', 'contract': 'contract', 'operation': 'previewItem'},
+  ];
+  spec['design_requirements'] = [
+    {
+      'id': 'inventory_layout',
+      'role': 'list',
+      'requirement': 'Keep the approved inventory title visible.',
+    },
+  ];
+  spec['pending_implementation'] = [
+    {
+      'id': 'bind_inventory',
+      'requirement': 'Connect the approved inventory data source.',
+    },
+  ];
+  file(candidate).writeAsStringSync(jsonEncode(spec));
+  await devkit(['feature', 'import', candidate]);
+  const active = '.devkit/features/catalog/inventory.yaml';
+  const scaffold = 'lib/features/inventory/inventory_screen.dart';
+  final sourceHash = _fileHash(file(active));
+  final generated =
+      jsonDecode(await devkit(['make', 'feature', '--spec', active]))['data']
+          as Map;
+  final generationSource = generated['feature_specification'] as Map;
+  if (generationSource['schema_version'] != 12 ||
+      generationSource['path'] != active ||
+      generationSource['sha256'] != sourceHash ||
+      generated['generation_scope'] != 'scaffold' ||
+      generated['verification'] != 'pending' ||
+      generated['sha256'][scaffold] != _fileHash(file(scaffold)) ||
+      _fileHash(file(active)) != sourceHash) {
+    throw StateError('Scaffold evidence did not match the active v12 feature.');
+  }
+  const presented = 'feature.presentation.yaml';
+  file(presented).writeAsStringSync(
+    jsonEncode({
+      ...spec,
+      'name': 'inventory_presentation',
+      'apis': [
+        {
+          'id': 'list',
+          'contract': 'contract',
+          'operation': 'listPresentedItems',
+        },
+      ],
+      'presentation': {
+        'type': 'list',
+        'title_field': 'count',
+        'subtitle_field': 'label',
+        'fields': {
+          'access_token': {'visible': false},
+        },
+      },
+    }),
+  );
+  await devkit(['feature', 'import', presented]);
+  file('contract.yaml').renameSync(file(archive).path);
+
+  final expected = _projectFileHashes(project);
+  void verifyProject() => _verifyFileHashes(project, expected);
+
+  Map report(
+    String text, {
+    required bool dryRun,
+    required String kind,
+    required String output,
+    required String operation,
+    required String featureName,
+    Map<String, String>? presentation,
+    String? binding,
+  }) {
+    final data = (jsonDecode(text) as Map)['data'] as Map;
+    final selection = data['feature'] as Map;
+    final source = data['source'] as Map;
+    final original = source['original_source'] as Map;
+    final feature = '.devkit/features/catalog/$featureName.yaml';
+    if (data['dry_run'] != dryRun ||
+        data['entrypoint'] != output ||
+        (data['files'] as List).single != output ||
+        data['selection'] !=
+            (binding == null ? 'caller_selected' : 'recorded_api_binding') ||
+        data['api_binding'] != binding ||
+        data['synthetic'] != true ||
+        data['kind'] != kind ||
+        jsonEncode(data['presentation']) != jsonEncode(presentation) ||
+        jsonEncode(data['variants']) !=
+            '{"theme":["light","dark"],"direction":["ltr","rtl"]}' ||
+        selection['path'] != feature ||
+        selection['sha256'] != _fileHash(file(feature)) ||
+        selection['scope'] != 'catalog' ||
+        selection['name'] != featureName ||
+        source['path'] != catalog ||
+        source['sha256'] != _fileHash(file(catalog)) ||
+        source['operation'] != operation ||
+        source['media_type'] != 'application/json' ||
+        original['path'] != 'contract.yaml' ||
+        original['sha256'] != _fileHash(file(archive))) {
+      throw StateError('Unexpected preview selection or provenance.');
+    }
+    if (kind == 'list') {
+      if (data['seed'] != 27 ||
+          source['response_status'] != '200' ||
+          jsonEncode(data['scenarios']) !=
+              '["success","loading","empty","error","refresh_failure"]') {
+        throw StateError('Unexpected list preview evidence.');
+      }
+    } else if (data['submission'] != 'simulated' ||
+        data.containsKey('seed') ||
+        source.containsKey('response_status') ||
+        jsonEncode(data['scenarios']) != '["validation","success","error"]') {
+      throw StateError('Unexpected form preview evidence.');
+    }
+    return data;
+  }
+
+  Future<void> generate(
+    String kind,
+    String output,
+    String operation,
+    List<String> options, {
+    String featureName = 'inventory',
+    Map<String, String>? presentation,
+  }) async {
+    final selectionArgs = ['preview', 'catalog', featureName];
+    final explicit = [
+      ...selectionArgs,
+      '--contract',
+      'contract',
+      '--operation',
+      operation,
+      ...options,
+    ];
+    final recorded = [...selectionArgs, '--api-binding', kind, ...options];
+    final outputFile = file(output);
+    final parentBefore = FileSystemEntity.typeSync(outputFile.parent.path);
+    final planned = report(
+      await devkit(['--dry-run', ...explicit]),
+      dryRun: true,
+      kind: kind,
+      output: output,
+      operation: operation,
+      featureName: featureName,
+      presentation: presentation,
+    );
+    if (FileSystemEntity.typeSync(outputFile.parent.path) != parentBefore) {
+      throw StateError('Preview dry run changed its output directory.');
+    }
+    verifyProject();
+    final written = report(
+      await devkit(recorded),
+      dryRun: false,
+      kind: kind,
+      output: output,
+      operation: operation,
+      featureName: featureName,
+      presentation: presentation,
+      binding: kind,
+    );
+    final digest = _fileHash(outputFile);
+    if ((planned['sha256'] as Map)[output] != digest ||
+        (written['sha256'] as Map)[output] != digest) {
+      throw StateError('Preview bytes differ from the planned artifact.');
+    }
+    expected[output] = digest;
+    verifyProject();
+  }
+
+  await generate('list', entrypoint, 'listItems', [
+    '--status',
+    '200',
+    '--seed',
+    '27',
+  ]);
+  await generate('form', formEntrypoint, 'previewItem', ['--kind', 'form']);
+  await generate(
+    'list',
+    presentationEntrypoint,
+    'listPresentedItems',
+    ['--status', '200', '--seed', '27', '--feature-presentation'],
+    featureName: 'inventory_presentation',
+    presentation: {
+      'source': 'feature_specification',
+      'title_field': 'count',
+      'subtitle_field': 'label',
+    },
+  );
+  if (file(formEntrypoint).readAsStringSync().contains('withheld_preview_')) {
+    throw StateError('The form preview copied private source literals.');
+  }
+  return entrypoint;
+}
+
+void _copyFixtures(
+  Directory fixtures,
+  Directory project,
+  List<(String, String)> files,
+) {
+  for (final (source, target) in files) {
+    final output = File(p.join(project.path, target));
+    output.parent.createSync(recursive: true);
+    File(p.join(fixtures.path, source)).copySync(output.path);
+  }
+}
+
+Future<String> _verifyLocalization(
+  String flutter,
+  Directory project,
+  Directory fixtures,
+  Future<String> Function(List<String>, {int expectedExit}) devkit,
+) async {
+  const template = 'lib/strings/messages_en.arb';
+  const translation = 'lib/strings/messages_ar.arb';
+  const headerPath = 'lib/strings/metadata/generated_header.txt';
+  const headerMarker = '// DevKit localization smoke fixture header.';
+  _copyFixtures(fixtures, project, [
+    ('pubspec.yaml.txt', 'pubspec.yaml'),
+    ('l10n.yaml', 'l10n.yaml'),
+    (template, template),
+    (translation, translation),
+    (headerPath, headerPath),
+    ('widget_test.dart.txt', 'test/widget_test.dart'),
+  ]);
+  final catalogs = {
+    for (final relative in [template, translation])
+      relative: base64Encode(
+        File(p.join(project.path, relative)).readAsBytesSync(),
+      ),
+  };
+
+  void verifyCatalogBytes() {
+    for (final entry in catalogs.entries) {
+      final file = File(p.join(project.path, entry.key));
+      if (base64Encode(file.readAsBytesSync()) != entry.value) {
+        throw StateError('Localization tooling changed ${entry.key}.');
+      }
+    }
+  }
+
+  for (final command in ['missing', 'duplicates', 'validate']) {
+    final response = jsonDecode(await devkit(['l10n', command])) as Map;
+    final data = response['data'] as Map;
+    final configuration = data['configuration'] as Map;
+    final source = data['source'] as Map;
+    final targets = data['targets'] as List;
+    final target = targets.length == 1 ? targets.single as Map : const {};
+    if (data['status'] != 'passed' ||
+        configuration['source'] != 'l10n.yaml' ||
+        configuration['arb_directory'] != 'lib/strings' ||
+        source['path'] != template ||
+        source['status'] != 'passed' ||
+        source['locale'] != 'en' ||
+        target['path'] != translation ||
+        target['status'] != 'passed' ||
+        target['locale'] != 'ar' ||
+        (data['gaps'] as List).isNotEmpty) {
+      throw StateError(
+        'Unexpected configured localization report for $command.',
+      );
+    }
+    final verified = switch (command) {
+      'missing' => target['missing_count'] == 0,
+      'duplicates' =>
+        source['duplicate_entries'] == 0 && target['duplicate_entries'] == 0,
+      _ =>
+        (target['message_validation'] as Map)['placeholder_comparisons'] == 5,
+    };
+    if (!verified) {
+      throw StateError('Localization report omitted expected $command checks.');
+    }
+    verifyCatalogBytes();
+  }
+
+  await devkit(['init']);
+  // Resolve the real Flutter widget before selecting a message for extraction.
+  // Pub may also generate initial accessors in this disposable fixture. Keep
+  // them outside the project so first publication still starts on empty paths.
+  const expectedOutputs = {
+    'lib/strings/app_localizations.dart',
+    'lib/strings/app_localizations_ar.dart',
+    'lib/strings/app_localizations_en.dart',
+  };
+  await _run(flutter, ['pub', 'get'], project);
+  for (final path in expectedOutputs) {
+    final initial = File(p.join(project.path, path));
+    if (initial.existsSync()) {
+      initial.renameSync(p.join(project.parent.path, p.basename(path)));
+    }
+  }
+  verifyCatalogBytes();
+  const reviewSource = 'lib/review_title.dart';
+  final title = File(p.join(project.path, reviewSource))
+    ..writeAsStringSync(r'''
+import 'package:flutter/widgets.dart';
+Text reviewTitle(String name) => Text("Review for $name: {DevKit's note}");
+''');
+  bool containsReviewCopy(String evidence) =>
+      evidence.contains('Review for') ||
+      evidence.contains("DevKit's note") ||
+      evidence.contains("DevKit''s note");
+
+  final titleHash = _fileHash(title);
+  final beforeSelection = _projectFileHashes(project);
+  final audit = jsonDecode(
+    await devkit([
+      'l10n',
+      'hardcoded',
+      '--path',
+      reviewSource,
+    ], expectedExit: 4),
+  ) as Map;
+  final auditData = audit['data'] as Map;
+  final selection = (auditData['candidates'] as List).single as Map;
+  if ((auditData['gaps'] as List).isNotEmpty ||
+      selection['widget'] != 'Text' ||
+      selection['argument'] != 'data' ||
+      selection['path'] != reviewSource ||
+      containsReviewCopy(jsonEncode(audit))) {
+    throw StateError('Expected a redacted, resolved Flutter interpolation.');
+  }
+  const candidatePath = 'new_message.json';
+  final select = [
+    'l10n',
+    'extract',
+    'reviewSummary',
+    candidatePath,
+    '--path',
+    reviewSource,
+    '--line',
+    '${selection['line']}',
+    '--column',
+    '${selection['column']}',
+  ];
+  final proposed =
+      (jsonDecode(await devkit([...select, '--dry-run'])) as Map)['data']
+          as Map;
+  _verifyFileHashes(project, beforeSelection);
+  if (proposed['source_sha256'] != titleHash ||
+      (proposed['placeholders'] as List).single != 'name' ||
+      containsReviewCopy(jsonEncode(proposed))) {
+    throw StateError('Extraction lost the resolved String argument.');
+  }
+  final publishedDraft = await devkit([
+    ...select,
+    '--expect-plan',
+    proposed['plan_sha256'] as String,
+  ]);
+  if (containsReviewCopy(publishedDraft)) {
+    throw StateError('Extraction reported the selected message text.');
+  }
+  final candidate = File(p.join(project.path, candidatePath));
+  final extracted = jsonDecode(candidate.readAsStringSync()) as Map;
+  if (_fileHash(candidate) != proposed['candidate_sha256'] ||
+      extracted['reviewSummary'] != "Review for {name}: '{DevKit''s note}'" ||
+      _fileHash(title) != titleHash) {
+    throw StateError('Extracted candidate differs from the reviewed literal.');
+  }
+  verifyCatalogBytes();
+  final candidateHash = _fileHash(candidate);
+  final templateFile = File(p.join(project.path, template));
+  const add = ['l10n', 'add', 'reviewSummary', candidatePath];
+  final preview =
+      (jsonDecode(await devkit([...add, '--dry-run'])) as Map)['data'] as Map;
+  if (preview['path'] != template ||
+      preview['baseline_sha256'] != _fileHash(templateFile) ||
+      preview['candidate_sha256'] != candidateHash ||
+      preview['status'] != 'proposed') {
+    throw StateError('Unexpected reviewed localization add preview.');
+  }
+  verifyCatalogBytes();
+  final applied =
+      (jsonDecode(
+            await devkit([
+              ...add,
+              '--expect-configuration',
+              preview['configuration_sha256'] as String,
+              '--expect-baseline',
+              preview['baseline_sha256'] as String,
+              '--expect-candidate',
+              preview['candidate_sha256'] as String,
+            ]),
+          ) as Map)['data']
+          as Map;
+  final backup = File(p.join(project.path, applied['backup'] as String));
+  if (applied['status'] != 'applied' ||
+      _fileHash(templateFile) != preview['replacement_sha256'] ||
+      _fileHash(candidate) != candidateHash ||
+      base64Encode(backup.readAsBytesSync()) != catalogs[template]) {
+    throw StateError(
+      'Reviewed localization add did not preserve its evidence.',
+    );
+  }
+  catalogs[template] = base64Encode(templateFile.readAsBytesSync());
+  final missing = jsonDecode(
+    await devkit([
+      'l10n',
+      'missing',
+      '--include-untranslated',
+    ], expectedExit: 3),
+  ) as Map;
+  final missingTarget =
+      (((missing['data'] as Map)['targets'] as List).single as Map);
+  if (missingTarget['path'] != translation ||
+      (missingTarget['missing_keys'] as List).single != 'reviewSummary') {
+    throw StateError(
+      'The target catalog must retain the new untranslated key gap.',
+    );
+  }
+  verifyCatalogBytes();
+
+  const slotsPath = 'arabic_untranslated.json';
+  const scaffold = ['l10n', 'scaffold', translation, slotsPath];
+  final beforeDraft = _projectFileHashes(project);
+  final slotsPlan =
+      (jsonDecode(await devkit([...scaffold, '--dry-run'])) as Map)['data']
+          as Map;
+  _verifyFileHashes(project, beforeDraft);
+  await devkit([
+    ...scaffold,
+    '--expect-plan',
+    slotsPlan['plan_sha256'] as String,
+  ]);
+  final slotsFile = File(p.join(project.path, slotsPath));
+  final slots = jsonDecode(slotsFile.readAsStringSync()) as Map;
+  final entry = (slots['entries'] as List).single as Map;
+  final placeholder = (entry['placeholders'] as List).single as Map;
+  if (_fileHash(slotsFile) != slotsPlan['candidate_sha256'] ||
+      slots['target_path'] != translation ||
+      entry['key'] != 'reviewSummary' ||
+      entry['status'] != 'untranslated' ||
+      entry['reason'] != 'missing' ||
+      !entry.containsKey('value') ||
+      entry['value'] != null ||
+      placeholder['name'] != 'name' ||
+      placeholder['type'] != 'String') {
+    throw StateError('Unexpected untranslated ARB draft.');
+  }
+  verifyCatalogBytes();
+
+  final flutterVersion = jsonDecode(
+    await _run(flutter, ['--version', '--machine'], project),
+  ) as Map;
+  final sdkRoot = flutterVersion['flutterRoot'];
+  if (sdkRoot is! String || !p.isAbsolute(sdkRoot)) {
+    throw StateError('Flutter version output omitted its installed SDK root.');
+  }
+  final beforeGeneration = _projectFileHashes(project);
+  final previewResult = jsonDecode(
+    await devkit(['l10n', 'generate', '--preview', '--flutter-sdk', sdkRoot]),
+  ) as Map;
+  final previewData = previewResult['data'] as Map;
+  final outputFiles = (previewData['files'] as Map).cast<String, String>();
+  final plan = previewData['plan_sha256'];
+  final captured = (previewData['catalogs'] as List).cast<Map>();
+  final catalogHashes = {
+    for (final catalog in captured) catalog['path']: catalog['sha256'],
+  };
+  final sha256Pattern = RegExp(r'^[0-9a-f]{64}$');
+  if (previewData['status'] != 'previewed' ||
+      plan is! String ||
+      !sha256Pattern.hasMatch(plan) ||
+      previewData['output_directory'] != 'lib/strings' ||
+      previewData['configuration_sha256'] != beforeGeneration['l10n.yaml'] ||
+      previewData['pubspec_sha256'] != beforeGeneration['pubspec.yaml'] ||
+      previewData['header_file'] != headerPath ||
+      previewData['header_file_sha256'] != beforeGeneration[headerPath] ||
+      jsonEncode(previewResult).contains(headerMarker) ||
+      !sha256Pattern.hasMatch(previewData['dart_sha256'] as String? ?? '') ||
+      captured.length != catalogs.length ||
+      catalogs.keys.any(
+        (path) => catalogHashes[path] != beforeGeneration[path],
+      ) ||
+      outputFiles.length != expectedOutputs.length ||
+      !outputFiles.keys.every(expectedOutputs.contains) ||
+      !outputFiles.values.every(sha256Pattern.hasMatch) ||
+      outputFiles.keys.any(beforeGeneration.containsKey)) {
+    throw StateError('Unexpected localization generation preview evidence.');
+  }
+  _verifyFileHashes(project, beforeGeneration);
+
+  final publish = [
+    'l10n',
+    'generate',
+    '--flutter-sdk',
+    sdkRoot,
+    '--expect-plan',
+    plan,
+  ];
+  final targetFile = File(p.joinAll([project.path, ...translation.split('/')]));
+  final originalTranslation = targetFile.readAsBytesSync();
+  final headerFile = File(p.joinAll([project.path, ...headerPath.split('/')]));
+  for (final (file, original, suffix) in [
+    (targetFile, originalTranslation, '\n'),
+    (headerFile, headerFile.readAsBytesSync(), '// Stale fixture header.\n'),
+  ]) {
+    file.writeAsStringSync(suffix, mode: FileMode.append);
+    final staleInputs = _projectFileHashes(project);
+    await devkit(publish, expectedExit: 2);
+    _verifyFileHashes(project, staleInputs);
+    file.writeAsBytesSync(original);
+    _verifyFileHashes(project, beforeGeneration);
+  }
+
+  final devkitConfig = File(p.join(project.path, 'devkit.yaml'));
+  final originalConfig = devkitConfig.readAsStringSync();
+  devkitConfig.writeAsStringSync(
+    originalConfig.replaceFirst(
+      'protected_paths: []',
+      'protected_paths: ["lib/strings/app_localizations_ar.dart"]',
+    ),
+  );
+  final protectedInputs = _projectFileHashes(project);
+  final protected = jsonDecode(await devkit(publish, expectedExit: 2)) as Map;
+  if (!(protected['message'] as String).contains('protected path')) {
+    throw StateError('Publication did not report the protected destination.');
+  }
+  _verifyFileHashes(project, protectedInputs);
+  devkitConfig.writeAsStringSync(originalConfig);
+
+  await _run(flutter, ['gen-l10n'], project);
+  void verifyOutputHashes() {
+    for (final entry in outputFiles.entries) {
+      final file = File(p.joinAll([project.path, ...entry.key.split('/')]));
+      if (!file.existsSync() ||
+          _fileHash(file) != entry.value ||
+          !file.readAsStringSync().contains(headerMarker)) {
+        throw StateError('Preview digest differs from generated ${entry.key}.');
+      }
+    }
+  }
+
+  verifyOutputHashes();
+
+  final initialOutputs = [
+    for (final path in outputFiles.keys)
+      File(p.joinAll([project.path, ...path.split('/')])),
+  ];
+  for (final file in initialOutputs.skip(1)) {
+    file.deleteSync();
+  }
+  final occupied = _projectFileHashes(project);
+  await devkit(publish, expectedExit: 2);
+  _verifyFileHashes(project, occupied);
+  initialOutputs.first.deleteSync();
+
+  final beforePublication = _projectFileHashes(project);
+  final response = jsonDecode(await devkit(publish)) as Map;
+  final published = response['data'] as Map;
+  final transactionId = published['transaction_id'];
+  final publishedFiles = (published['files'] as Map).cast<String, String>();
+  if (published['status'] != 'published' ||
+      published['plan_sha256'] != plan ||
+      transactionId is! String ||
+      transactionId.isEmpty ||
+      publishedFiles.length != outputFiles.length ||
+      outputFiles.entries.any(
+        (entry) => publishedFiles[entry.key] != entry.value,
+      )) {
+    throw StateError(
+      'Publication did not match the approved localization plan.',
+    );
+  }
+  verifyOutputHashes();
+  final actualPublication = _projectFileHashes(project)
+    ..removeWhere(
+      (path, _) => path.startsWith('.devkit/transactions/$transactionId/'),
+    );
+  final expectedPublication = {...beforePublication, ...outputFiles};
+  if (actualPublication.length != expectedPublication.length ||
+      expectedPublication.entries.any(
+        (entry) => actualPublication[entry.key] != entry.value,
+      )) {
+    throw StateError('Localization publication changed an unplanned file.');
+  }
+  final transaction =
+      (jsonDecode(await devkit(['transaction', 'inspect', transactionId]))
+              as Map)['data']
+          as Map;
+  final paths = (transaction['paths'] as List).cast<Map>();
+  if (transaction['status'] != 'complete' ||
+      paths.length != outputFiles.length ||
+      paths.any(
+        (path) =>
+            !outputFiles.containsKey(path['path']) ||
+            path['recorded_created'] != true ||
+            path['status'] != 'matches',
+      )) {
+    throw StateError(
+      'Localization publication journal omitted completed files.',
+    );
+  }
+  final compare = [
+    'l10n',
+    'generate',
+    '--flutter-sdk',
+    sdkRoot,
+    '--from-transaction',
+    transactionId,
+    '--preview',
+  ];
+  Future<Map> comparePublication() async {
+    final before = _projectFileHashes(project);
+    final data = (jsonDecode(await devkit(compare)) as Map)['data'] as Map;
+    _verifyFileHashes(project, before);
+    if (data['status'] != 'previewed' ||
+        data['scope'] != 'reviewed_flutter_regeneration' ||
+        data['from_transaction'] != transactionId ||
+        data['plan_sha256'] == plan ||
+        outputFiles.entries.any(
+          (entry) => (data['baseline_files'] as Map)[entry.key] != entry.value,
+        )) {
+      throw StateError('Publication comparison lost its baseline.');
+    }
+    return data;
+  }
+
+  final current = await comparePublication();
+  if ((current['changed_files'] as List).isNotEmpty) {
+    throw StateError('A fresh receipt should match identical generation.');
+  }
+  const localePath = 'lib/strings/app_localizations_ar.dart';
+  final localeFile = File(p.join(project.path, localePath));
+  final originalLocale = localeFile.readAsBytesSync();
+  localeFile.writeAsStringSync('// local edit', mode: FileMode.append);
+  final drift = _projectFileHashes(project);
+  await devkit(compare, expectedExit: 2);
+  _verifyFileHashes(project, drift);
+  localeFile.writeAsBytesSync(originalLocale);
+  final changedTranslation =
+      jsonDecode(utf8.decode(originalTranslation)) as Map;
+  changedTranslation['greeting'] = 'أهلًا، {name}!';
+  targetFile.writeAsStringSync(jsonEncode(changedTranslation));
+  final changed = await comparePublication();
+  if ((changed['changed_files'] as List).single != localePath ||
+      changed['plan_sha256'] == current['plan_sha256'] ||
+      (changed['files'] as Map)[localePath] == outputFiles[localePath] ||
+      (await comparePublication())['plan_sha256'] != changed['plan_sha256']) {
+    throw StateError(
+      'Expected a stable comparison for the changed Arabic output.',
+    );
+  }
+  final refresh = compare.take(compare.length - 1).toList();
+  final beforeStale = _projectFileHashes(project);
+  await devkit([
+    ...refresh,
+    '--expect-plan',
+    current['plan_sha256'] as String,
+  ], expectedExit: 2);
+  _verifyFileHashes(project, beforeStale);
+  final refreshed =
+      (jsonDecode(
+            await devkit([
+              ...refresh,
+              '--expect-plan',
+              changed['plan_sha256'] as String,
+            ]),
+          ) as Map)['data']
+          as Map;
+  final successor = refreshed['transaction_id'] as String;
+  if (refreshed['status'] != 'refreshed' ||
+      successor == transactionId ||
+      _fileHash(localeFile) != (changed['files'] as Map)[localePath] ||
+      _fileHash(File(p.join(project.path, refreshed['backup'] as String))) !=
+          outputFiles[localePath] ||
+      outputFiles.entries.any(
+        (entry) =>
+            entry.key != localePath &&
+            _fileHash(File(p.join(project.path, entry.key))) != entry.value,
+      )) {
+    throw StateError(
+      'The reviewed locale refresh lost its baseline or changed a sibling.',
+    );
+  }
+  final updatedHashes = _projectFileHashes(project);
+  final inspect = ['l10n', 'inspect-refresh', successor];
+  final verified = (jsonDecode(await devkit(inspect)) as Map)['data'] as Map;
+  if (verified['status'] != 'passed' ||
+      verified['output_status'] != 'refreshed' ||
+      verified['backup_status'] != 'original' ||
+      verified['automatic_recovery'] != false) {
+    throw StateError(
+      'Refresh inspection did not match the reviewed publication.',
+    );
+  }
+  await devkit(compare, expectedExit: 2);
+  _verifyFileHashes(project, updatedHashes);
+  targetFile.writeAsBytesSync(originalTranslation);
+  final revert = [...refresh.take(refresh.length - 1), successor];
+  final revertPlan =
+      (jsonDecode(await devkit([...revert, '--preview'])) as Map)['data']
+          as Map;
+  if ((revertPlan['changed_files'] as List).single != localePath ||
+      (revertPlan['files'] as Map)[localePath] != outputFiles[localePath]) {
+    throw StateError(
+      'Expected the successor to recognize the restored fixture.',
+    );
+  }
+  final restored =
+      (jsonDecode(
+            await devkit([
+              ...revert,
+              '--expect-plan',
+              revertPlan['plan_sha256'] as String,
+            ]),
+          ) as Map)['data']
+          as Map;
+  if (restored['status'] != 'refreshed' ||
+      _fileHash(File(p.join(project.path, restored['backup'] as String))) !=
+          (changed['files'] as Map)[localePath]) {
+    throw StateError('Second reviewed refresh omitted the prior locale.');
+  }
+  final afterRestore = _projectFileHashes(project);
+  final superseded =
+      (jsonDecode(await devkit(inspect, expectedExit: 4)) as Map)['data']
+          as Map;
+  if (superseded['status'] != 'review_required' ||
+      superseded['output_status'] != 'original' ||
+      superseded['receipt_status'] != 'complete') {
+    throw StateError('Superseded refresh evidence was misclassified.');
+  }
+  _verifyFileHashes(project, afterRestore);
+  verifyCatalogBytes();
+  verifyOutputHashes();
+
+  final generated = File(
+    p.join(project.path, 'lib/strings/app_localizations.dart'),
+  );
+  const usageScope = 'lib/scoped_usage.dart';
+  final scopedUsage = File(p.join(project.path, usageScope))
+    ..writeAsStringSync('''
+import 'package:material_ui/material_ui.dart';
+
+import 'strings/app_localizations.dart';
+String scopedGreeting(AppLocalizations strings) => strings.greeting('Sam');
+String scopedSummary(AppLocalizations strings) => strings.reviewSummary('Sam');
+
+Widget scopedCopy(AppLocalizations strings) => Column(
+  children: [
+    const Text('Synthetic visible copy'),
+    Text(strings.greeting('Sam')),
+    const Tooltip(message: 'Synthetic tooltip', child: SizedBox()),
+    const Text.rich(TextSpan(text: 'Synthetic rich text')),
+    const TextField(decoration: InputDecoration(labelText: 'Synthetic label')),
+  ],
+);
+''');
+  final generatedBytes = base64Encode(generated.readAsBytesSync());
+  final usageBytes = base64Encode(scopedUsage.readAsBytesSync());
+  final usage =
+      jsonDecode(await devkit(['l10n', 'unused', '--path', usageScope])) as Map;
+  final data = usage['data'] as Map;
+  final evidence = data['generated'] as Map;
+  if (data['status'] != 'passed' ||
+      evidence['status'] != 'matched' ||
+      evidence['path'] != 'lib/strings/app_localizations.dart' ||
+      evidence['class'] != 'AppLocalizations' ||
+      jsonEncode(data['used_keys']) != '["greeting","reviewSummary"]' ||
+      jsonEncode(data['unused_candidates']) !=
+          '["deliveryState","issuedOn","paidAmount","parcelCount"]' ||
+      (data['references'] as List).length != 2 ||
+      (data['references'] as List).cast<Map>().any(
+        (reference) => reference['path'] != usageScope,
+      ) ||
+      base64Encode(generated.readAsBytesSync()) != generatedBytes ||
+      base64Encode(scopedUsage.readAsBytesSync()) != usageBytes) {
+    throw StateError(
+      'Scoped usage did not match the real generated accessors.',
+    );
+  }
+  final beforeHardcoded = _projectFileHashes(project);
+  final hardcoded = jsonDecode(
+    await devkit(['l10n', 'hardcoded', '--path', usageScope], expectedExit: 4),
+  ) as Map;
+  final hardcodedData = hardcoded['data'] as Map;
+  final candidates = (hardcodedData['candidates'] as List).cast<Map>();
+  final observedArguments = [
+    for (final row in candidates) (row['widget'], row['argument']),
+  ];
+  const expectedArguments = [
+    ('Text', 'data'),
+    ('Tooltip', 'message'),
+    ('TextSpan', 'text'),
+    ('InputDecoration', 'labelText'),
+  ];
+  if (hardcodedData['candidate_count'] != expectedArguments.length ||
+      (hardcodedData['gaps'] as List).isNotEmpty ||
+      !expectedArguments.every(observedArguments.contains) ||
+      candidates.any(
+        (row) => row['path'] != usageScope || (row['line'] as int) < 1,
+      ) ||
+      jsonEncode(hardcoded).contains('Synthetic ')) {
+    throw StateError(
+      'Hardcoded string audit did not match real Flutter calls.',
+    );
+  }
+  _verifyFileHashes(project, beforeHardcoded);
+  final selectedText = candidates.singleWhere(
+    (row) => row['widget'] == 'Text' && row['argument'] == 'data',
+  );
+  const draftPath = 'reviewed_visible_message.json';
+  final extract = [
+    'l10n',
+    'extract',
+    'visibleCopy',
+    draftPath,
+    '--path',
+    usageScope,
+    '--line',
+    '${selectedText['line']}',
+    '--column',
+    '${selectedText['column']}',
+  ];
+  final extraction =
+      (jsonDecode(await devkit([...extract, '--dry-run'])) as Map)['data']
+          as Map;
+  _verifyFileHashes(project, beforeHardcoded);
+  final created =
+      (jsonDecode(
+            await devkit([
+              ...extract,
+              '--expect-plan',
+              extraction['plan_sha256'] as String,
+            ]),
+          ) as Map)['data']
+          as Map;
+  final draft = File(p.join(project.path, draftPath));
+  if (created['status'] != 'created' ||
+      _fileHash(draft) != extraction['candidate_sha256'] ||
+      (jsonDecode(draft.readAsStringSync()) as Map)['visibleCopy'] !=
+          'Synthetic visible copy' ||
+      extraction['source_sha256'] != _fileHash(scopedUsage)) {
+    throw StateError('Reviewed ARB extraction did not preserve its evidence.');
+  }
+  await devkit(['l10n', 'add', 'visibleCopy', draftPath, '--dry-run']);
+  verifyCatalogBytes();
+  await _run(flutter, ['analyze', '--no-pub'], project);
+  await _run(flutter, ['test', '--no-pub', '--reporter', 'expanded'], project);
+  verifyCatalogBytes();
+  if (_fileHash(title) != titleHash ||
+      _fileHash(slotsFile) != slotsPlan['candidate_sha256']) {
+    throw StateError('The selected Dart source or untranslated draft changed.');
+  }
+  final unresolved =
+      jsonDecode(await devkit(['l10n', 'missing'], expectedExit: 3)) as Map;
+  final unresolvedTarget =
+      (((unresolved['data'] as Map)['targets'] as List).single as Map);
+  if (unresolvedTarget['path'] != translation ||
+      (unresolvedTarget['missing_keys'] as List).single != 'reviewSummary') {
+    throw StateError('Runtime fallback must leave translation work open.');
+  }
+  verifyCatalogBytes();
+  verifyOutputHashes();
+  // Extend the disposable fixture only after the base-language gates pass.
+  _copyFixtures(fixtures, project, [
+    ('regional_test.dart.txt', 'test/regional_test.dart'),
+    for (final locale in [
+      'ar_EG',
+      'en_GB',
+      'fil',
+      'fil_PH',
+      'gsw',
+      'gsw_CH',
+      'zh',
+      'zh_Hant',
+      'zh_Hant_TW',
+    ])
+      ('lib/strings/messages_$locale.arb', 'lib/strings/messages_$locale.arb'),
+  ]);
+  final beforeRegional = _projectFileHashes(project);
+  final missingWithParents =
+      (jsonDecode(
+            await devkit([
+              'l10n',
+              'missing',
+              '--include-inherited',
+            ], expectedExit: 3),
+          ) as Map)['data']
+          as Map;
+  final details = (missingWithParents['targets'] as List).cast<Map>();
+  for (final (locale, key, parent) in [
+    ('en_GB', 'issuedOn', 'en'),
+    ('ar_EG', 'issuedOn', 'ar'),
+    ('fil_PH', 'issuedOn', 'fil'),
+    ('gsw_CH', 'issuedOn', 'gsw'),
+    ('zh_Hant', 'issuedOn', 'zh'),
+    ('zh_Hant_TW', 'greeting', 'zh_Hant'),
+  ]) {
+    final item = details.singleWhere((row) => row['locale'] == locale);
+    final evidence = item['inheritance'] as Map;
+    if (evidence['status'] != 'complete' ||
+        !(item['missing_keys'] as List).contains(key) ||
+        !(evidence['entries'] as List).cast<Map>().any(
+          (row) => row['key'] == key && row['from_locale'] == parent,
+        )) {
+      throw StateError('Expected the direct gap in $locale to name $parent.');
+    }
+  }
+  _verifyFileHashes(project, beforeRegional);
+  final regional =
+      (jsonDecode(
+            await devkit([
+              'l10n',
+              'generate',
+              '--preview',
+              '--flutter-sdk',
+              sdkRoot,
+            ]),
+          ) as Map)['data']
+          as Map;
+  _verifyFileHashes(project, beforeRegional);
+  final regionalOutputs = (regional['files'] as Map).cast<String, String>();
+  const expectedRegional = {
+    ...expectedOutputs,
+    'lib/strings/app_localizations_fil.dart',
+    'lib/strings/app_localizations_gsw.dart',
+    'lib/strings/app_localizations_zh.dart',
+  };
+  if (jsonEncode(regional['locales']) !=
+          '["ar","ar_EG","en","en_GB","fil","fil_PH","gsw","gsw_CH","zh","zh_Hant","zh_Hant_TW"]' ||
+      regionalOutputs.length != expectedRegional.length ||
+      !expectedRegional.every(regionalOutputs.containsKey)) {
+    throw StateError(
+      'Expected eleven locale identities in six generated files.',
+    );
+  }
+  await _run(flutter, ['gen-l10n'], project);
+  for (final entry in regionalOutputs.entries) {
+    if (_fileHash(File(p.join(project.path, entry.key))) != entry.value) {
+      throw StateError('Regional output differs from the SDK at ${entry.key}.');
+    }
+  }
+  await _run(flutter, ['analyze', '--no-pub'], project);
+  await _run(flutter, [
+    'test',
+    '--no-pub',
+    '--reporter',
+    'expanded',
+    'test/regional_test.dart',
+  ], project);
+  for (final path in beforeRegional.keys.where(
+    (path) => path.endsWith('.arb'),
+  )) {
+    if (_fileHash(File(p.join(project.path, path))) != beforeRegional[path]) {
+      throw StateError('A regional catalog changed during verification.');
+    }
+  }
+  await _verifyAppliedTranslation(
+    flutter,
+    project,
+    translation,
+    regionalOutputs,
+    devkit,
+  );
+  if (_fileHash(headerFile) != beforeGeneration[headerPath]) {
+    throw StateError(
+      'Localization tooling changed the configured header file.',
+    );
+  }
+  return sdkRoot;
+}
+
+Future<void> _verifyUntranslatedReport(
+  String flutter,
+  String sdkRoot,
+  Directory project,
+  Directory fixtures,
+  Future<String> Function(List<String>, {int expectedExit}) devkit,
+) async {
+  const source = 'lib/strings/messages_en.arb';
+  const target = 'lib/strings/messages_ar.arb';
+  const header = 'lib/strings/metadata/generated_header.txt';
+  const locale = 'lib/strings/app_localizations_ar.dart';
+  const reportPath = 'reports/localization/untranslated.json';
+  const expectedFiles = {
+    'lib/strings/app_localizations.dart',
+    'lib/strings/app_localizations_en.dart',
+    locale,
+    reportPath,
+  };
+  File file(String relative) =>
+      File(p.joinAll([project.path, ...relative.split('/')]));
+  _copyFixtures(fixtures, project, [
+    ('pubspec.yaml.txt', 'pubspec.yaml'),
+    ('l10n.yaml', 'l10n.yaml'),
+    (source, source),
+    (target, target),
+    (header, header),
+  ]);
+  file('l10n.yaml').writeAsStringSync(
+    'untranslated-messages-file: $reportPath\n',
+    mode: FileMode.append,
+  );
+  final catalog = file(target);
+  final messages = jsonDecode(catalog.readAsStringSync()) as Map;
+  messages.remove('issuedOn');
+  catalog.writeAsStringSync(jsonEncode(messages));
+  await devkit(['init']);
+  final baseline = _projectFileHashes(project);
+  final report = file(reportPath);
+  final generate = ['l10n', 'generate', '--flutter-sdk', sdkRoot];
+  final preview =
+      (jsonDecode(await devkit([...generate, '--preview'])) as Map)['data']
+          as Map;
+  final digests = (preview['files'] as Map).cast<String, String>();
+  if (preview['status'] != 'previewed' ||
+      preview['untranslated_report_file'] != reportPath ||
+      digests.length != expectedFiles.length ||
+      !expectedFiles.every(digests.containsKey) ||
+      report.parent.existsSync()) {
+    throw StateError(
+      'Preview did not capture a read-only untranslated report.',
+    );
+  }
+  _verifyFileHashes(project, baseline);
+
+  final publish = [
+    ...generate,
+    '--expect-plan',
+    preview['plan_sha256'] as String,
+  ];
+  final config = file('devkit.yaml');
+  final originalConfig = config.readAsStringSync();
+  config.writeAsStringSync(
+    originalConfig.replaceFirst(
+      'protected_paths: []',
+      'protected_paths: ["$reportPath"]',
+    ),
+  );
+  final protected = _projectFileHashes(project);
+  final refused = jsonDecode(await devkit(publish, expectedExit: 2)) as Map;
+  if (!(refused['message'] as String).contains('protected path')) {
+    throw StateError('Publication did not protect the report destination.');
+  }
+  _verifyFileHashes(project, protected);
+  config.writeAsStringSync(originalConfig);
+
+  report.parent.createSync(recursive: true);
+  report.writeAsStringSync('Occupied untranslated report.\n');
+  final occupied = _projectFileHashes(project);
+  await devkit(publish, expectedExit: 2);
+  _verifyFileHashes(project, occupied);
+
+  await _run(flutter, ['gen-l10n'], project);
+  final direct = _projectFileHashes(project);
+  if (digests.entries.any((entry) => direct[entry.key] != entry.value) ||
+      jsonEncode(jsonDecode(report.readAsStringSync())) !=
+          '{"ar":["issuedOn"]}') {
+    throw StateError(
+      'Direct Flutter report or Dart output differs from preview.',
+    );
+  }
+  for (final path in expectedFiles) {
+    file(path).deleteSync();
+  }
+  report.parent.deleteSync();
+  report.parent.parent.deleteSync();
+  _verifyFileHashes(project, baseline);
+
+  final published = (jsonDecode(await devkit(publish)) as Map)['data'] as Map;
+  final transaction = published['transaction_id'];
+  if (published['status'] != 'published' ||
+      published['untranslated_report_file'] != reportPath ||
+      transaction is! String) {
+    throw StateError('Reviewed report publication omitted its receipt.');
+  }
+  final actual = _projectFileHashes(project)
+    ..removeWhere(
+      (path, _) => path.startsWith('.devkit/transactions/$transaction/'),
+    );
+  final expected = {...baseline, ...digests};
+  if (actual.length != expected.length ||
+      expected.entries.any((entry) => actual[entry.key] != entry.value)) {
+    throw StateError(
+      'Report publication changed a file outside its reviewed output.',
+    );
+  }
+  final publishedFiles = _projectFileHashes(project);
+  final receipt =
+      (jsonDecode(await devkit(['transaction', 'inspect', transaction]))
+              as Map)['data']
+          as Map;
+  final paths = (receipt['paths'] as List).cast<Map>();
+  if (receipt['status'] != 'complete' ||
+      paths.length != expectedFiles.length ||
+      paths.any(
+        (entry) =>
+            !expectedFiles.contains(entry['path']) ||
+            entry['recorded_created'] != true ||
+            entry['status'] != 'matches',
+      )) {
+    throw StateError(
+      'Report publication receipt omitted a generated artifact.',
+    );
+  }
+  List<String> refresh(String prior) => [
+    ...generate,
+    '--from-transaction',
+    prior,
+  ];
+  Future<Map> compare(String prior) async {
+    final before = _projectFileHashes(project);
+    final response =
+        (jsonDecode(await devkit([...refresh(prior), '--preview']))
+                as Map)['data']
+            as Map;
+    _verifyFileHashes(project, before);
+    if (response['status'] != 'previewed' ||
+        response['untranslated_report_file'] != reportPath ||
+        (response['baseline_files'] as Map)[reportPath] !=
+            digests[reportPath]) {
+      throw StateError('Refresh comparison lost the recorded report baseline.');
+    }
+    return response;
+  }
+
+  List<String> applyRefresh(String prior, Map plan) => [
+    ...refresh(prior),
+    '--expect-plan',
+    plan['plan_sha256'] as String,
+  ];
+  final unchanged = await compare(transaction);
+  if ((unchanged['changed_files'] as List).isNotEmpty ||
+      (unchanged['files'] as Map)[reportPath] != digests[reportPath]) {
+    throw StateError(
+      'A new receipt should compare unchanged with direct generation.',
+    );
+  }
+  final originalReport = report.readAsBytesSync();
+  report.writeAsStringSync('\n', mode: FileMode.append);
+  final drift = _projectFileHashes(project);
+  final rejected = jsonDecode(
+    await devkit(applyRefresh(transaction, unchanged), expectedExit: 2),
+  ) as Map;
+  if (!(rejected['message'] as String).contains(reportPath)) {
+    throw StateError('Refresh did not detect drift in the recorded report.');
+  }
+  _verifyFileHashes(project, drift);
+  report.writeAsBytesSync(originalReport);
+  _verifyFileHashes(project, publishedFiles);
+
+  messages['greeting'] = 'أهلًا وسهلًا، {name}!';
+  catalog.writeAsStringSync(jsonEncode(messages));
+  final changedLocale = await compare(transaction);
+  final reviewedFiles = changedLocale['files'] as Map;
+  if ((changedLocale['changed_files'] as List).single != locale ||
+      reviewedFiles[reportPath] != digests[reportPath] ||
+      reviewedFiles[locale] == digests[locale]) {
+    throw StateError(
+      'The translated greeting should only change Arabic Dart output.',
+    );
+  }
+  final beforeRefresh = _projectFileHashes(project);
+  final refreshed =
+      (jsonDecode(await devkit(applyRefresh(transaction, changedLocale)))
+              as Map)['data']
+          as Map;
+  final successor = refreshed['transaction_id'] as String;
+  final afterRefresh = _projectFileHashes(project);
+  if (refreshed['status'] != 'refreshed' ||
+      successor == transaction ||
+      afterRefresh[locale] != reviewedFiles[locale] ||
+      afterRefresh[refreshed['backup']] != beforeRefresh[locale] ||
+      beforeRefresh.entries.any(
+        (entry) =>
+            entry.key != locale && afterRefresh[entry.key] != entry.value,
+      )) {
+    throw StateError('Reviewed refresh changed a report or another sibling.');
+  }
+  final inspection =
+      (jsonDecode(await devkit(['l10n', 'inspect-refresh', successor]))
+              as Map)['data']
+          as Map;
+  if (inspection['status'] != 'passed' ||
+      inspection['backup_status'] != 'original' ||
+      (inspection['siblings'] as Map)[reportPath] != 'original') {
+    throw StateError('Refresh inspection omitted the unchanged report.');
+  }
+  _verifyFileHashes(project, afterRefresh);
+  await _run(flutter, ['gen-l10n'], project);
+  _verifyFileHashes(project, afterRefresh);
+
+  messages['issuedOn'] = 'بتاريخ {date}';
+  catalog.writeAsStringSync(jsonEncode(messages));
+  final reportChanged = await compare(successor);
+  final updatedPaths = (reportChanged['changed_files'] as List).toSet();
+  if (updatedPaths.length != 2 ||
+      !updatedPaths.containsAll([locale, reportPath]) ||
+      (reportChanged['files'] as Map)[reportPath] !=
+          sha256.convert(utf8.encode('{}')).toString()) {
+    throw StateError('Comparison omitted the changed untranslated report.');
+  }
+  final beforeRefusal = _projectFileHashes(project);
+  await devkit(applyRefresh(successor, reportChanged), expectedExit: 2);
+  _verifyFileHashes(project, beforeRefusal);
+}
+
+Future<void> _verifyAppliedTranslation(
+  String flutter,
+  Directory project,
+  String target,
+  Map<String, String> regionalOutputs,
+  Future<String> Function(List<String>, {int expectedExit}) devkit,
+) async {
+  const key = 'reviewSummary';
+  const message = 'ملخص لـ {name}';
+  const candidate = 'reviewed_arabic_translation.json';
+  File file(String relative) =>
+      File(p.joinAll([project.path, ...relative.split('/')]));
+  file(candidate).writeAsStringSync(jsonEncode({key: message}));
+  final baseline = _projectFileHashes(project);
+  final preview =
+      (jsonDecode(
+            await devkit([
+              'l10n',
+              'review-translation',
+              target,
+              key,
+              candidate,
+            ]),
+          ) as Map)['data']
+          as Map;
+  _verifyFileHashes(project, baseline);
+  final outputHash = preview['replacement_sha256'];
+  final plan = preview['plan_sha256'];
+  if (preview['status'] != 'reviewed' ||
+      preview['target_state'] != 'missing' ||
+      outputHash is! String ||
+      plan is! String) {
+    throw StateError('Translation review omitted its target or output digest.');
+  }
+  final applied =
+      (jsonDecode(
+            await devkit([
+              'l10n',
+              'apply-translation',
+              target,
+              key,
+              candidate,
+              '--expect-plan',
+              plan,
+            ]),
+          ) as Map)['data']
+          as Map;
+  final backup = applied['backup'];
+  if (applied['status'] != 'applied' ||
+      applied['replacement_sha256'] != outputHash ||
+      backup is! String ||
+      !backup.startsWith('.devkit/l10n-edits/') ||
+      baseline.containsKey(backup)) {
+    throw StateError(
+      'Translation apply omitted its expected recovery evidence.',
+    );
+  }
+  final expected = {...baseline, target: outputHash, backup: baseline[target]!};
+  _verifyFileHashes(project, expected);
+  final original = jsonDecode(file(backup).readAsStringSync()) as Map;
+  final actual = jsonDecode(file(target).readAsStringSync()) as Map;
+  if (jsonEncode(actual) != jsonEncode({...original, key: message})) {
+    throw StateError('Translation apply changed unrelated ARB entries.');
+  }
+
+  final report =
+      (jsonDecode(
+            await devkit([
+              'l10n',
+              'missing',
+              '--include-inherited',
+            ], expectedExit: 3),
+          ) as Map)['data']
+          as Map;
+  final targets = (report['targets'] as List).cast<Map>();
+  final arabic = targets.singleWhere((row) => row['path'] == target);
+  final egyptian = targets.singleWhere((row) => row['locale'] == 'ar_EG');
+  final inherited = ((egyptian['inheritance'] as Map)['entries'] as List)
+      .cast<Map>();
+  if (arabic['missing_count'] != 0 ||
+      !inherited.any(
+        (row) => row['key'] == key && row['from_locale'] == 'ar',
+      )) {
+    throw StateError(
+      'The reviewed translation did not reach its locale scope.',
+    );
+  }
+  _verifyFileHashes(project, expected);
+
+  await _run(flutter, ['gen-l10n'], project);
+  final changed = regionalOutputs.entries
+      .where((entry) => _fileHash(file(entry.key)) != entry.value)
+      .map((entry) => entry.key)
+      .toList();
+  if (changed.length != 1 ||
+      changed.single != 'lib/strings/app_localizations_ar.dart') {
+    throw StateError('Flutter did not isolate regeneration to Arabic output.');
+  }
+  await _run(flutter, ['analyze', '--no-pub'], project);
+  await _run(flutter, [
+    'test',
+    '--no-pub',
+    '--reporter',
+    'expanded',
+    '--dart-define=DEVKIT_TRANSLATION_APPLIED=true',
+    'test/widget_test.dart',
+  ], project);
+  for (final entry in expected.entries.where(
+    (entry) => entry.key.endsWith('.arb') || entry.key == backup,
+  )) {
+    if (_fileHash(file(entry.key)) != entry.value) {
+      throw StateError('Flutter changed a reviewed catalog or recovery file.');
+    }
+  }
+}
+
+Future<String> _run(
+  String executable,
+  List<String> args,
+  Directory directory, {
+  int expectedExit = 0,
+}) async {
+  stdout.writeln([executable, ...args].join(' '));
+  final result = await Process.run(
+    executable,
+    args,
+    workingDirectory: directory.path,
+    runInShell: Platform.isWindows && executable.toLowerCase().endsWith('.bat'),
+  );
+  stdout.write(result.stdout);
+  stderr.write(result.stderr);
+  if (result.exitCode != expectedExit) {
+    throw StateError(
+      'Process exited with status ${result.exitCode}, expected $expectedExit.',
+    );
+  }
+  return result.stdout as String;
+}

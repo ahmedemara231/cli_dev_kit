@@ -1,0 +1,6 @@
+schema_version: 1
+scope: catalog
+name: inventory
+type: read
+requirements: [Preview the inventory list with synthetic data.]
+acceptance: [Show a seeded item and allow retry after a simulated failure.]
