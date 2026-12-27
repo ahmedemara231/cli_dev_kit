@@ -101,28 +101,113 @@ final class CreateJournal {
     Iterable<String> protectedPaths = const [],
   }) {
     final operation = _readOperation(id);
-    final protected = [
-      for (final path in protectedPaths)
-        validateRelativePath(path).join('/').toLowerCase(),
-    ];
     final competing = [
       for (final other in _operationIds())
         if (other != id)
           for (final path in _readOperation(other).created)
             (id: other, path: path.toLowerCase()),
     ];
+    return _recoveryPlan(operation, _protections(protectedPaths), competing);
+  }
+
+  /// Exports current evidence for incomplete creates. Completed transactions
+  /// contribute competing claims without opening their own outputs.
+  Map<String, Object?> recoveryReport({
+    Iterable<String> protectedPaths = const [],
+  }) {
+    final protected = _protections(protectedPaths);
+    final ids = _operationIds();
+    const oversized = FormatException(
+      'Recovery report exceeds the journal limit. Inspect individual transactions.',
+    );
+    if (ids.length > 1024) throw oversized;
+    final interrupted = <_OperationRecord>[];
+    final claims = <({String id, String path})>[];
+    var planned = 0;
+    var pathUnits = 0;
+    for (final id in ids) {
+      final operation = _readOperation(id);
+      planned += operation.hashes.length;
+      for (final path in operation.hashes.keys) {
+        pathUnits += path.length;
+      }
+      if (planned > 4096 || pathUnits > _maxRecordBytes) throw oversized;
+      if (!operation.complete) interrupted.add(operation);
+      for (final path in operation.created) {
+        claims.add((id: id, path: path.toLowerCase()));
+      }
+    }
+
+    var remaining = 64 * 1024 * 1024;
+    bool reserve(int size) {
+      if (size > remaining) return false;
+      remaining -= size;
+      return true;
+    }
+
+    final operations = <Map<String, Object?>>[];
+    var paths = 0;
+    var candidates = 0;
+    var competing = 0;
+    var protectedCount = 0;
+    var claimReferences = 0;
+    for (final operation in interrupted) {
+      final plan = _recoveryPlan(
+        operation,
+        protected,
+        claims,
+        reserve: reserve,
+      );
+      operations.add(plan);
+      candidates += plan['review_candidates'] as int;
+      for (final row in plan['paths'] as List) {
+        paths++;
+        final receipts = row['competing_receipts'] as List;
+        claimReferences += receipts.length;
+        if (claimReferences > 65536) throw oversized;
+        if (receipts.isNotEmpty) competing++;
+        if (row['status'] == 'protected') protectedCount++;
+      }
+    }
+    return {
+      'schema_version': 1,
+      'status': interrupted.isEmpty ? 'passed' : 'review_required',
+      'automatic_recovery': false,
+      'counts': {
+        'transactions': ids.length,
+        'incomplete': interrupted.length,
+        'paths': paths,
+        'review_candidates': candidates,
+        'competing_paths': competing,
+        'protected_paths': protectedCount,
+      },
+      'operations': operations,
+    };
+  }
+
+  static List<String> _protections(Iterable<String> paths) => [
+    for (final path in paths)
+      validateRelativePath(path).join('/').toLowerCase(),
+  ];
+
+  Map<String, Object?> _recoveryPlan(
+    _OperationRecord operation,
+    List<String> protected,
+    List<({String id, String path})> competing, {
+    bool Function(int size)? reserve,
+  }) {
     final paths = <Map<String, Object?>>[];
     for (final entry in operation.hashes.entries) {
       final key = entry.key.toLowerCase();
       final isProtected = protected.any((root) => _overlaps(root, key));
       final claims = {
         for (final claim in competing)
-          if (_overlaps(claim.path, key)) claim.id,
+          if (claim.id != operation.id && _overlaps(claim.path, key)) claim.id,
       }.toList()..sort();
       final recorded = operation.created.contains(entry.key);
       final evidence = isProtected
           ? {'status': 'protected'}
-          : _evidence(entry.key, entry.value);
+          : _evidence(entry.key, entry.value, reserve: reserve);
       final disposition = switch (evidence['status']) {
         'protected' => 'preserve_protected',
         'missing' => 'no_output',
@@ -157,7 +242,11 @@ final class CreateJournal {
   static bool _overlaps(String left, String right) =>
       left == right || left.startsWith('$right/') || right.startsWith('$left/');
 
-  Map<String, Object?> _evidence(String path, String expected) {
+  Map<String, Object?> _evidence(
+    String path,
+    String expected, {
+    bool Function(int size)? reserve,
+  }) {
     try {
       final target = project.resolve(path);
       switch (_type(target)) {
@@ -168,6 +257,9 @@ final class CreateJournal {
           final before = file.statSync();
           if (before.type != FileSystemEntityType.file) {
             return {'status': 'unsafe'};
+          }
+          if (reserve != null && !reserve(before.size)) {
+            return {'status': 'unsafe', 'reason': 'output_byte_limit'};
           }
           final actual = _digest(file, before.size);
           final after = File(project.resolve(path)).statSync();

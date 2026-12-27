@@ -152,6 +152,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C32, C36 | `make TYPE NAME --journal`, `transaction list`, `transaction inspect ID` | `test/create_journal_test.dart`, `test/journal_cli_test.dart` |
 | C01, E03 | Terminal `init`, `init --non-interactive`, `doctor` infrastructure candidates | `test/project_discovery_test.dart`, `test/init_cli_test.dart` |
 | C25, C36 | `transaction plan-recovery ID` | `test/create_journal_test.dart`, `test/journal_cli_test.dart` |
+| C36.8 | `transaction recovery-report` | Read-only JSON export for incomplete creates with competing claims and protections. Exit 4 requires review. Limits are 1024 journals, 4096 planned paths, 1 Mi UTF-16 path units, 65536 claim references and 64 MiB of observed outputs. Oversized files remain unsafe. |
 | C21 | `mock generate FILE [--seed N] [--scenario success\|empty]` | `test/mock_data_test.dart`, `test/mock_cli_test.dart` |
 | C05 | `architecture discover` | `test/architecture_test.dart`, `test/cli_workflow_test.dart` |
 | C17 | `core graph`, `graph --all`, `graph --cycles` | `test/dependency_graph_test.dart`, `test/cli_workflow_test.dart` |

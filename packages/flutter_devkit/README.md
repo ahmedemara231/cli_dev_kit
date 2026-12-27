@@ -67,6 +67,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `changes`, `upgrade flutter [--mode MODE] [--to VERSION]` | Report Git changes and prepare a read-only SDK migration plan. |
 | `upgrade releases FILE --from VERSION --to VERSION [--arch ARCH]` | Inspect stable Flutter Linux releases from a local archive snapshot. |
 | `transaction list\|inspect ID\|plan-recovery ID` | Inspect recorded creates and assess recovery evidence. |
+| `transaction recovery-report` | Export incomplete create operations, current protections and competing receipts to stdout. Use `--json` for machine-readable evidence. Exit 4 requires review. |
 
 Create-only commands refuse an existing target. Reviewed edits require explicit approval digests. For make, feature import, and API writes, the dry-run result records paths and SHA-256 of the formatted bytes. Use `--json` to receive one structured result, including on errors. Use `--offline --no-ai` to make these local modes explicit.
 

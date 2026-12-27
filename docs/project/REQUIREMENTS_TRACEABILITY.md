@@ -375,6 +375,8 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C22.36 | §39 | T-006aj verifies opt-in positional counts and named token sets, capped evidence and default behavior. English and Arabic Easy Localization 3.0.8 widgets confirmed substitution and unresolved markers. |
 | C22.37 | §39 | T-006ak verifies repeated key offsets and bounded repeated value groups in explicit Easy Localization assets. Exact root lookup takes priority and ambiguous value comparisons are withheld. |
 | C22.38 | §§39, 88, 89 | T-006al binds the chosen path, exact successor, full generation and deferred paths. Linux two-receipt and refusal tests passed. Flutter and native matrix pending. |
+| C36.1, C36.2 | §§66, 88 | Partial. Staged, unstaged, untracked and upstream evidence and journaled creates are verified. Feature checkpoints, conditional recovery and interruption across supported mutations remain open. |
+| C36.8 | §§66, 88 | T-010a exports incomplete create plans and validated claims with per-path current evidence, effective protections, conflict dispositions and explicit review requirements. Journal CLI and service tests passed. |
 | C52.4 | §§11, 62, 82, 86 | T-011b verifies exact versioned local bundle export, independently inspected deterministic output, project-relative resources, protected scoped writes and unchanged active selection. |
 | C52.5 | §§11, 82, 86 | T-011c verifies source and normalized catalog digests, version-scoped resource paths, effective protection, occupancy and unsafe conflicts. Project bytes and active selection stay intact. |
 | C52.6 | §§11, 82, 86, 88 | T-011d verifies exact local approved publication, protected paths, interrupted retry and competing writers. Active selection stays independent. |

@@ -31,6 +31,7 @@
 - T-005c added scoped reverse import impact and verified a resolved three-library fixture through the CLI.
 - T-008b integrated stable archive metadata into the read-only SDK plan, retaining explicit baseline and cache mismatch evidence.
 - T-003f strengthened same-handle recovery reads and documented the unresolved portable ownership requirement.
+- T-010a exports current read-only conflict and ownership evidence for all incomplete create journals.
 - T-008c verified official Flutter guidance sources and added traceable references to offline release reports.
 - T-004d added typed Dart model generation and executable serialization fixtures for supported OpenAPI components.
 - T-008d applied official Flutter 3.50 deprecation guidance to bounded Dart directive scanning in read-only plans.

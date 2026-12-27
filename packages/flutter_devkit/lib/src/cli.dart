@@ -172,6 +172,7 @@ Commands
   changes                                   Inspect staged, unstaged and untracked files
   transaction list | inspect ID             Inspect recorded create evidence
   transaction plan-recovery ID              Review interrupted create evidence
+  transaction recovery-report               Report all incomplete create operations
   mcp serve                                 Start a scoped read-only MCP stdio server
   upgrade flutter [--mode MODE] [--to VERSION]
       [--release-archive FILE [--from VERSION] [--arch ARCH] [--archive-platform HOST]
@@ -906,24 +907,37 @@ final class DevKitCli {
             _requireCount(command, 3, 'transaction inspect ID');
             return _Result.ok(journal.inspect(command[2]));
           case 'plan-recovery':
-            _requireCount(command, 3, 'transaction plan-recovery ID');
+          case 'recovery-report':
+            final report = command[1] == 'recovery-report';
+            _requireCount(
+              command,
+              report ? 2 : 3,
+              report
+                  ? 'transaction recovery-report'
+                  : 'transaction plan-recovery ID',
+            );
             final config = ProfileCatalog(project)
                 .effectiveConfig(project.config(required: false));
-            return _Result.ok(
-              journal.planRecovery(
-                command[2],
-                protectedPaths: [
-                  ...stringList(
-                    config['infrastructure_roots'],
-                    'infrastructure_roots',
-                  ),
-                  ...stringList(config['protected_paths'], 'protected_paths'),
-                ],
-              ),
+            final protections = _protectedPaths(config);
+            if (!report) {
+              return _Result.ok(
+                journal.planRecovery(command[2], protectedPaths: protections),
+              );
+            }
+            final evidence = journal.recoveryReport(
+              protectedPaths: protections,
             );
+            return evidence['status'] == 'passed'
+                ? _Result.ok(evidence)
+                : _Result.error(
+                    4,
+                    'partial',
+                    'Review incomplete create transactions before recovery.',
+                    evidence,
+                  );
           default:
             throw const FormatException(
-              'Usage: devkit transaction list | inspect ID | plan-recovery ID',
+              'Usage: devkit transaction list | inspect ID | plan-recovery ID | recovery-report',
             );
         }
       case 'upgrade':

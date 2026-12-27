@@ -209,6 +209,49 @@ void main() {
     expect(() => journal.planRecovery(operation.id), throwsFormatException);
   });
 
+  test(
+    'report preserves oversized outputs and continues with smaller files',
+    () {
+      final operation = journal.begin({
+        'a.bin': _sha('original'),
+        'b.txt': _sha('second'),
+      });
+      final large = File(location('a.bin'));
+      final handle = large.openSync(mode: FileMode.write);
+      try {
+        handle.truncateSync(64 * 1024 * 1024 + 1);
+      } finally {
+        handle.closeSync();
+      }
+      write('b.txt', 'second');
+      operation.markCreated('a.bin');
+      operation.markCreated('b.txt');
+
+      final report = journal.recoveryReport();
+      final transaction = (report['operations'] as List).single as Map;
+      final paths = (transaction['paths'] as List).cast<Map>();
+      expect(paths.first['disposition'], 'preserve_unsafe');
+      expect(paths.first['reason'], 'output_byte_limit');
+      expect(paths.first, isNot(contains('actual_sha256')));
+      expect(paths.last['disposition'], 'review_candidate');
+      expect(transaction['review_candidates'], 1);
+      expect(large.lengthSync(), 64 * 1024 * 1024 + 1);
+    },
+  );
+
+  test(
+    'report refuses an oversized journal without hiding individual plans',
+    () {
+      final hash = _sha('template');
+      final operation = journal.begin({
+        for (var i = 0; i < 4097; i++) 'a$i.dart': hash,
+      });
+      expect(journal.recoveryReport, throwsFormatException);
+      expect(journal.list().single['id'], operation.id);
+      expect(journal.list().single['planned_paths'], 4097);
+    },
+  );
+
   test('reports later edits and removals after an operation completed', () {
     final longText = 'original🛠' * 17000;
     final originalHash = _sha(longText);
