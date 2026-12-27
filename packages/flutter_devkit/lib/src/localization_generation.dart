@@ -231,6 +231,46 @@ final class LocalizationRefreshFailure implements Exception {
   final String? backup;
 }
 
+/// Builds the exact successor of one selected refresh. The CLI binds both
+/// this output and the complete isolated generation to the approval.
+Map<String, List<int>> selectLocalizationRefresh({
+  required Map<String, List<int>> baseline,
+  required Map<String, List<int>> generated,
+  required String entrypoint,
+  required String selected,
+  String? untranslatedReport,
+}) {
+  final before = _fileHashes(baseline);
+  final after = _fileHashes(generated);
+  if (before.length != after.length ||
+      !before.keys.every(after.containsKey) ||
+      !before.containsKey(entrypoint) ||
+      before[entrypoint] != after[entrypoint] ||
+      (untranslatedReport != null &&
+          (untranslatedReport == entrypoint ||
+              !before.containsKey(untranslatedReport) ||
+              before[untranslatedReport] != after[untranslatedReport]))) {
+    throw const FormatException(
+      'A locale selection requires the same published files and unchanged entrypoint and report.',
+    );
+  }
+  if (selected == entrypoint ||
+      selected == untranslatedReport ||
+      !selected.endsWith('.dart') ||
+      before[selected] == after[selected]) {
+    throw const FormatException('Select one changed generated locale file.');
+  }
+  final successor = {...baseline, selected: generated[selected]!};
+  if (successor.values.any((bytes) => bytes.isEmpty) ||
+      successor.values.fold<int>(0, (sum, bytes) => sum + bytes.length) >
+          maxProjectDocumentBytes) {
+    throw const FormatException(
+      'The selected publication is empty or exceeds the size limit.',
+    );
+  }
+  return successor;
+}
+
 /// Replaces a single changed generated locale under the localization edit lock.
 /// The create journal owns a metadata record, not the replaced Dart source.
 Future<({String transactionId, String backup})> refreshLocalizationPublication({

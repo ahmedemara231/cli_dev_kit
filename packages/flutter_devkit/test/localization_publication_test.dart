@@ -165,6 +165,10 @@ void main() {
   const english = 'lib/strings/app_localizations_en.dart';
   final original = {...outputs, english: utf8.encode('// Private English\n')};
   final staged = {...original, arabic: utf8.encode('// Private أهلاً\r\n')};
+  final regenerated = {
+    ...staged,
+    english: utf8.encode('// Private new English\r\n'),
+  };
   late String prior;
 
   Future<({String transactionId, String backup})> refresh({
@@ -216,6 +220,91 @@ void main() {
     );
     expect(snapshot(), before);
   }
+
+  test('selects one changed locale and preserves the published report', () {
+    const report = 'reports/untranslated.json';
+    final baseline = {...original, report: utf8.encode('{}\n')};
+    final generated = {
+      ...regenerated,
+      entrypoint: [...original[entrypoint]!],
+      report: utf8.encode('{}\n'),
+    };
+    final previous = hashes(baseline);
+    final preview = hashes(generated);
+    final result = selectLocalizationRefresh(
+      baseline: baseline,
+      generated: generated,
+      entrypoint: entrypoint,
+      selected: english,
+      untranslatedReport: report,
+    );
+    expect(result, {...baseline, english: regenerated[english]!});
+    expect(hashes(baseline), previous);
+    expect(hashes(generated), preview);
+  });
+
+  test(
+    'refuses mismatched outputs, changed metadata and invalid selections',
+    () {
+      const report = 'reports/untranslated.json';
+      const extra = 'lib/strings/app_localizations_fr.dart';
+      final bytes = utf8.encode('Private changed');
+      void invalid({
+        Map<String, List<int>>? baseline,
+        Map<String, List<int>>? generated,
+        String selected = arabic,
+        String? untranslatedReport,
+      }) {
+        expect(
+          () => selectLocalizationRefresh(
+            baseline: baseline ?? original,
+            generated: generated ?? regenerated,
+            entrypoint: entrypoint,
+            selected: selected,
+            untranslatedReport: untranslatedReport,
+          ),
+          redactedFormatError,
+        );
+      }
+
+      invalid(selected: extra);
+      invalid(selected: entrypoint);
+      invalid(selected: english, generated: staged);
+      invalid(selected: arabic.toUpperCase());
+      invalid(generated: {...regenerated, arabic: <int>[]});
+      invalid(generated: {...regenerated, extra: bytes});
+      invalid(generated: {...regenerated}..remove(english));
+      invalid(generated: {...regenerated, extra: bytes}..remove(english));
+      invalid(generated: {...regenerated, entrypoint: bytes});
+      invalid(
+        baseline: {...original}..remove(entrypoint),
+        generated: {...regenerated}..remove(entrypoint),
+      );
+      invalid(untranslatedReport: report);
+      invalid(untranslatedReport: entrypoint);
+      final withReport = {...original, report: utf8.encode('{}')};
+      final changedReport = {...regenerated, report: bytes};
+      invalid(
+        baseline: withReport,
+        generated: changedReport,
+        untranslatedReport: report,
+      );
+      invalid(baseline: withReport, generated: changedReport, selected: report);
+    },
+  );
+
+  test('bounds the mixed successor even when each input fits separately', () {
+    final large = utf8.encode('x' * (maxProjectDocumentBytes ~/ 2));
+    expect(
+      () => selectLocalizationRefresh(
+        baseline: {...original, english: large},
+        generated: {...regenerated, arabic: large},
+        entrypoint: entrypoint,
+        selected: arabic,
+      ),
+      redactedFormatError,
+    );
+  });
 
   group('refresh a published locale', () {
     setUp(() => prior = publish(original));
@@ -308,6 +397,71 @@ void main() {
           'review_required',
           sibling: 'changed',
         );
+      },
+    );
+
+    test(
+      'refreshes a multi-locale preview using two successive receipts',
+      () async {
+        Map<String, List<int>> capture(String id) =>
+            captureLocalizationPublication(project, id, original.keys, []);
+        Map<String, List<int>> select(
+          Map<String, List<int>> baseline,
+          String path,
+        ) => selectLocalizationRefresh(
+          baseline: baseline,
+          generated: regenerated,
+          entrypoint: entrypoint,
+          selected: path,
+        );
+
+        final baseline = capture(prior);
+        final first = await refresh(
+          files: select(baseline, english),
+          baseline: hashes(baseline),
+        );
+        expectInspection(first.transactionId, 'passed', changed: english);
+        final backup = File(project.resolve(first.backup));
+        expect(backup.readAsBytesSync(), original[english]);
+        final successor = capture(first.transactionId);
+        expect(successor, {...original, english: regenerated[english]!});
+        final preview = hashes(regenerated);
+        expect(
+          [
+            for (final entry in hashes(successor).entries)
+              if (entry.value != preview[entry.key]) entry.key,
+          ],
+          [arabic],
+        );
+        await refuse(() => refresh(files: select(baseline, arabic)));
+
+        final second = await refresh(
+          transactionId: first.transactionId,
+          files: select(successor, arabic),
+          baseline: hashes(successor),
+        );
+        expectInspection(second.transactionId, 'passed');
+        expect(
+          File(project.resolve(second.backup)).readAsBytesSync(),
+          original[arabic],
+        );
+        expect(backup.readAsBytesSync(), original[english]);
+        expect(capture(second.transactionId), regenerated);
+        reject(first.transactionId, destinations: original.keys);
+      },
+    );
+
+    test(
+      'rejects drift in a deferred locale before writing the selection',
+      () async {
+        final files = selectLocalizationRefresh(
+          baseline: original,
+          generated: regenerated,
+          entrypoint: entrypoint,
+          selected: arabic,
+        );
+        File(project.resolve(english)).writeAsBytesSync(regenerated[english]!);
+        await refuse(() => refresh(files: files));
       },
     );
 

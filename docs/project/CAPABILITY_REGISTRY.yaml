@@ -2587,6 +2587,12 @@ capabilities:
       identical nonblank values by effective key only for unambiguous catalogs.
     specification_section: 39
     status: verified
+  - id: C22.38
+    requirement: Refresh a selected existing generated locale from a multi-locale
+      comparison, binding all SDK output, the actual successor and deferred changes
+      to approval and requiring a fresh completed receipt before the next refresh.
+    specification_section: 39
+    status: implemented_unverified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
   implementation_paths:
@@ -2596,8 +2602,8 @@ capabilities:
   - packages/flutter_devkit/lib/src/localization_usage.dart
   commands:
   - l10n generate --preview --flutter-sdk DIR
-  - l10n generate --preview --from-transaction ID --flutter-sdk DIR
-  - l10n generate --expect-plan SHA --from-transaction ID --flutter-sdk DIR
+  - l10n generate --preview --from-transaction ID [--only-locale-file PATH] --flutter-sdk DIR
+  - l10n generate --expect-plan SHA --from-transaction ID [--only-locale-file PATH] --flutter-sdk DIR
   - l10n generate --expect-plan SHA --flutter-sdk DIR
   - l10n add KEY FILE --dry-run
   - l10n add KEY FILE --expect-configuration SHA --expect-baseline SHA --expect-candidate SHA
@@ -2666,7 +2672,8 @@ capabilities:
     - T-006ai/Easy Localization JSON audit
     - T-006aj/Easy Localization placeholders
     - T-006ak/Easy Localization duplicates
-    source_revision: T-006ak
+    - T-006al/Selected locale refresh
+    source_revision: T-006al
   limitations:
   - Bounded Flutter ARB and explicitly selected Easy Localization JSON. Simple placeholder
     evidence excludes runtime arguments and custom loaders.
@@ -2676,7 +2683,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Verify a selected generated locale refresh from a multi-locale comparison in T-006al.
+  next_action: Confirm the T-006al Flutter replay and native matrix. Continue recovery evidence in T-010a.
 - id: C23
   name: AI Agent Integration
   specification_refs:

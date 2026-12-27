@@ -38,6 +38,13 @@ baseline. The journal alone cannot prove ownership or authorize a write.
 Multi-file updates, changes to the entrypoint, arbitrary competing edits
 after final checks and power-loss durability remain outside this gate.
 
+T-006al allows one explicit locale selection when several locale files differ.
+The reviewed digest covers both the complete SDK output and the exact
+one-file successor. The existing manifest records the actual successor.
+The entrypoint and configured report must match the original publication.
+Each deferred locale needs a fresh comparison and approval using the new
+transaction. An unfiltered comparison establishes whether any changes remain.
+
 ## Recovery evidence and ownership
 
 At T-003f, DevKit keeps automatic journal recovery read-only. Digests, stable same-handle length, and surrounding metadata support review. They cannot establish operation ownership for an identical replacement. A future destructive workflow needs a platform-specific ownership and race protocol with verification.

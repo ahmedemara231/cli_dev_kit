@@ -216,9 +216,9 @@ Commands
                                             Check Easy Localization JSON asset coverage
   l10n add KEY FILE --dry-run                Review a new source ARB message
   l10n generate --preview --flutter-sdk DIR Preview configured Flutter localization output
-  l10n generate --preview --from-transaction ID --flutter-sdk DIR
+  l10n generate --preview --from-transaction ID [--only-locale-file PATH] --flutter-sdk DIR
                                             Compare prior publication with staged output
-  l10n generate --expect-plan SHA --from-transaction ID --flutter-sdk DIR
+  l10n generate --expect-plan SHA --from-transaction ID [--only-locale-file PATH] --flutter-sdk DIR
                                             Refresh one reviewed generated locale
   l10n generate --expect-plan SHA --flutter-sdk DIR
                                             Publish reviewed localization output to new files
@@ -2856,18 +2856,25 @@ final class DevKitCli {
     Iterable<String> arguments,
   ) async {
     const usage =
-        'l10n generate --flutter-sdk DIR [--from-transaction ID] [--preview | --expect-plan SHA]';
+        'l10n generate --flutter-sdk DIR [--from-transaction ID [--only-locale-file PATH]] [--preview | --expect-plan SHA]';
     final local =
         (ArgParser()
               ..addFlag('preview', negatable: false)
               ..addOption('expect-plan')
               ..addOption('from-transaction')
+              ..addOption('only-locale-file')
               ..addOption('flutter-sdk'))
             .parse(arguments);
     _requireCount(local.rest, 0, usage);
     final sdk = local.option('flutter-sdk');
     final preview = local.flag('preview');
     final prior = local.option('from-transaction');
+    final selected = local.option('only-locale-file');
+    if (selected != null && (prior == null || selected.isEmpty)) {
+      throw const FormatException(
+        '--only-locale-file requires a generated locale path and --from-transaction.',
+      );
+    }
     final expected = local.option('expect-plan');
     if (sdk == null ||
         !p.isAbsolute(sdk) ||
@@ -2899,20 +2906,29 @@ final class DevKitCli {
         return changes;
       }
 
-      Map<String, String> publicationHashes(String id) {
-        final baseline = captureLocalizationPublication(
-          project,
-          id,
-          destinations,
-          _protectedPaths(_effectiveConfig(project)),
-        );
-        return {
-          for (final entry in baseline.entries)
-            entry.key: sha256.convert(entry.value).toString(),
-        };
-      }
+      Map<String, List<int>> publication(String id) =>
+          captureLocalizationPublication(
+            project,
+            id,
+            destinations,
+            _protectedPaths(_effectiveConfig(project)),
+          );
 
-      final baseline = prior == null ? null : publicationHashes(prior);
+      Map<String, String> hashes(Map<String, List<int>> files) => {
+        for (final entry in files.entries)
+          entry.key: sha256.convert(entry.value).toString(),
+      };
+
+      if (selected != null &&
+          (selected == entrypoint ||
+              selected == report ||
+              !destinations.contains(selected))) {
+        throw const FormatException(
+          'Select an exact configured locale output path.',
+        );
+      }
+      final published = prior == null ? null : publication(prior);
+      final baseline = published == null ? null : hashes(published);
       if (!preview && prior == null) approvedDestinations();
       final staged = await stageFlutterLocalization(
         sdkRoot: sdk,
@@ -2925,15 +2941,22 @@ final class DevKitCli {
             : '\n',
         includeUntranslatedReport: report != null,
       );
-      final files = {
+      final generated = {
         for (final entry in staged.files.entries)
           destination(entry.key): entry.value,
         if (report != null) report: staged.untranslatedReport!,
       };
-      final digests = {
-        for (final entry in files.entries)
-          entry.key: sha256.convert(entry.value).toString(),
-      };
+      final files = selected == null
+          ? generated
+          : selectLocalizationRefresh(
+              baseline: published!,
+              generated: generated,
+              entrypoint: entrypoint,
+              selected: selected,
+              untranslatedReport: report,
+            );
+      final digests = hashes(files);
+      final allGenerated = selected == null ? null : hashes(generated);
       final plan = {
         ...capture.evidence,
         'scope': prior == null
@@ -2941,7 +2964,17 @@ final class DevKitCli {
             : 'reviewed_flutter_regeneration',
         if (baseline != null) ...{
           'from_transaction': prior,
-          'replacement_scope': 'single_locale_only',
+          'replacement_scope': selected == null
+              ? 'single_locale_only'
+              : 'selected_locale_only',
+          if (allGenerated != null) ...{
+            'selected_locale_file': selected,
+            'generated_files': allGenerated,
+            'remaining_files': [
+              for (final path in baseline.keys)
+                if (digests[path] != allGenerated[path]) path,
+            ],
+          },
           'baseline_files': baseline,
           'changed_files': [
             for (final path in baseline.keys)
@@ -2978,7 +3011,7 @@ final class DevKitCli {
 
       await verifyInputs();
       if (prior != null) {
-        if (jsonEncode(publicationHashes(prior)) != jsonEncode(baseline)) {
+        if (jsonEncode(hashes(publication(prior))) != jsonEncode(baseline)) {
           throw const FormatException(
             'The publication changed during generation.',
           );

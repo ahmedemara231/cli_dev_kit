@@ -128,7 +128,16 @@ for the next comparison. Run `devkit --json l10n inspect-refresh ID` to
 compare the current output, backup and sibling files with that refresh.
 Exit 4 requests manual review. If there is no recorded refresh manifest,
 use `devkit --json transaction inspect ID` to check journal evidence.
-Neither command modifies files.
+Both inspections are read-only.
+
+When several locale files change, add `--only-locale-file PATH` to both the
+preview and the matching approval. Use the exact project-relative Dart path
+from the comparison. The entrypoint and any untranslated report must match
+the publication. Review `generated_files` for the complete SDK output,
+`files` for the selected update and `remaining_files` for deferred changes.
+Repeat the comparison with the new transaction ID after each update.
+An empty `changed_files` in a fresh, unfiltered comparison confirms the
+published files match the current SDK output.
 
 Use `--quiet` to suppress successful human summaries and `--verbose` to report
 operation start and completion on stderr. `--no-color` disables ANSI error

@@ -856,6 +856,25 @@ void main() {
         expect(configuration.readAsStringSync(), unsafe);
       }
       configuration.writeAsStringSync('output-dir: lib/generated\n');
+      await runL10n([
+        ...launch,
+        '--only-locale-file',
+        'lib/generated/app_localizations_ar.dart',
+      ], 2);
+      for (final selection in [
+        '',
+        '../outside.dart',
+        'lib/generated/app_localizations.dart',
+        'lib/generated/app_localizations_AR.dart',
+      ]) {
+        await runL10n([
+          ...launch,
+          '--from-transaction',
+          'unavailable',
+          '--only-locale-file',
+          selection,
+        ], 2);
+      }
       final unavailable = await runL10n(launch, 5);
       expect(jsonEncode(unavailable), isNot(contains('Private template')));
       expect(source.readAsBytesSync(), sourceBytes);

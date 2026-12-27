@@ -139,6 +139,17 @@ Future<void> main(List<String> arguments) async {
       (args, {expectedExit = 0}) =>
           devkit(args, app: report, expectedExit: expectedExit),
     );
+    final incremental = Directory(
+      p.join(scratch.path, 'localization-incremental'),
+    )..createSync();
+    await _verifySelectedLocaleRefresh(
+      flutter,
+      sdkRoot,
+      incremental,
+      localizationFixtures,
+      (args, {expectedExit = 0}) =>
+          devkit(args, app: incremental, expectedExit: expectedExit),
+    );
   } finally {
     scratch.deleteSync(recursive: true);
   }
@@ -1386,7 +1397,156 @@ Future<void> _verifyUntranslatedReport(
   }
   final beforeRefusal = _projectFileHashes(project);
   await devkit(applyRefresh(successor, reportChanged), expectedExit: 2);
+  await devkit([
+    ...refresh(successor),
+    '--only-locale-file',
+    locale,
+    '--preview',
+  ], expectedExit: 2);
   _verifyFileHashes(project, beforeRefusal);
+}
+
+Future<void> _verifySelectedLocaleRefresh(
+  String flutter,
+  String sdkRoot,
+  Directory project,
+  Directory fixtures,
+  Future<String> Function(List<String>, {int expectedExit}) devkit,
+) async {
+  const arabic = 'lib/strings/app_localizations_ar.dart';
+  const english = 'lib/strings/app_localizations_en.dart';
+  const report = 'reports/untranslated.json';
+  _copyFixtures(fixtures, project, [
+    ('pubspec.yaml.txt', 'pubspec.yaml'),
+    ('l10n.yaml', 'l10n.yaml'),
+    for (final name in [
+      'metadata/generated_header.txt',
+      'messages_en.arb',
+      'messages_ar.arb',
+      'messages_en_GB.arb',
+    ])
+      ('lib/strings/$name', 'lib/strings/$name'),
+  ]);
+  File file(String path) => File(p.join(project.path, path));
+  file('l10n.yaml').writeAsStringSync(
+    'untranslated-messages-file: $report\n',
+    mode: FileMode.append,
+  );
+  await devkit(['init']);
+  final generate = ['l10n', 'generate', '--flutter-sdk', sdkRoot];
+  Future<Map> data(List<String> args) async =>
+      (jsonDecode(await devkit(args)) as Map)['data'] as Map;
+  Future<Map> preview(List<String> command) async {
+    final before = _projectFileHashes(project);
+    final plan = await data([...command, '--preview']);
+    _verifyFileHashes(project, before);
+    if (plan['status'] != 'previewed') {
+      throw StateError('Expected a read-only generation preview.');
+    }
+    return plan;
+  }
+
+  List<String> approve(List<String> command, Map plan) => [
+    ...command,
+    '--expect-plan',
+    plan['plan_sha256'] as String,
+  ];
+  List<String> compare(Map publication) => [
+    ...generate,
+    '--from-transaction',
+    publication['transaction_id'] as String,
+  ];
+  final published = await data(approve(generate, await preview(generate)));
+  final baseline = (published['files'] as Map).cast<String, String>();
+  // Regional subclasses share their base language's generated file. Keep
+  // the template intact so Flutter's generated API documentation is stable.
+  for (final (locale, greeting) in [
+    ('ar', 'أهلًا، {name}!'),
+    ('en_GB', 'Hello there, {name}!'),
+  ]) {
+    final catalog = file('lib/strings/messages_$locale.arb');
+    final messages = jsonDecode(catalog.readAsStringSync()) as Map;
+    messages['greeting'] = greeting;
+    catalog.writeAsStringSync(jsonEncode(messages));
+  }
+  final refresh = compare(published);
+  final all = await preview(refresh);
+  final generated = (all['files'] as Map).cast<String, String>();
+  final changed = all['changed_files'] as List;
+  if (changed.length != 2 ||
+      !changed.toSet().containsAll([arabic, english]) ||
+      baseline[report] == null ||
+      generated[report] != baseline[report]) {
+    throw StateError('Expected two changed locales with an unchanged report.');
+  }
+  final selectArabic = [...refresh, '--only-locale-file', arabic];
+  final selectEnglish = [...refresh, '--only-locale-file', english];
+  final first = await preview(selectArabic);
+  final alternative = await preview(selectEnglish);
+  final intermediate = {...baseline, arabic: generated[arabic]!};
+  bool same(Map actual, Map expected) =>
+      actual.length == expected.length &&
+      expected.entries.every((entry) => actual[entry.key] == entry.value);
+  if (first['plan_sha256'] == alternative['plan_sha256'] ||
+      first['selected_locale_file'] != arabic ||
+      (first['changed_files'] as List).single != arabic ||
+      (first['remaining_files'] as List).single != english ||
+      !same(first['files'] as Map, intermediate) ||
+      !same(first['generated_files'] as Map, generated)) {
+    throw StateError('The reviewed selection lost the deferred English file.');
+  }
+  final before = _projectFileHashes(project);
+  await devkit(approve(refresh, all), expectedExit: 2);
+  await devkit(approve(selectEnglish, first), expectedExit: 2);
+  _verifyFileHashes(project, before);
+  final applied = await data(approve(selectArabic, first));
+  final after = _projectFileHashes(project);
+  if (applied['status'] != 'refreshed' ||
+      applied['selected_locale_file'] != arabic ||
+      (applied['remaining_files'] as List).single != english ||
+      !same(applied['files'] as Map, intermediate) ||
+      after[applied['backup']] != baseline[arabic] ||
+      after[arabic] != generated[arabic] ||
+      before.entries.any(
+        (entry) => entry.key != arabic && after[entry.key] != entry.value,
+      )) {
+    throw StateError('Selected refresh did not isolate the Arabic change.');
+  }
+  final inspection = await data([
+    'l10n',
+    'inspect-refresh',
+    applied['transaction_id'] as String,
+  ]);
+  if (inspection['status'] != 'passed' ||
+      inspection['changed_path'] != arabic ||
+      inspection['backup_status'] != 'original' ||
+      (inspection['siblings'] as Map)[english] != 'original' ||
+      (inspection['siblings'] as Map)[report] != 'original') {
+    throw StateError('Selected refresh lost its backup or sibling evidence.');
+  }
+  _verifyFileHashes(project, after);
+  final remaining = compare(applied);
+  final last = await preview(remaining);
+  if ((last['changed_files'] as List).single != english ||
+      !same(last['baseline_files'] as Map, intermediate) ||
+      !same(last['files'] as Map, generated)) {
+    throw StateError('Only the deferred English file should remain.');
+  }
+  final finished = await data(approve(remaining, last));
+  final finalHashes = _projectFileHashes(project);
+  final current = await preview(compare(finished));
+  if (finished['status'] != 'refreshed' ||
+      finalHashes[finished['backup']] != baseline[english] ||
+      after.entries.any(
+        (entry) =>
+            entry.key != english && finalHashes[entry.key] != entry.value,
+      ) ||
+      generated.entries.any((entry) => finalHashes[entry.key] != entry.value) ||
+      (current['changed_files'] as List).isNotEmpty) {
+    throw StateError('The completed refresh differs from staged generation.');
+  }
+  await _run(flutter, ['gen-l10n'], project);
+  _verifyFileHashes(project, finalHashes);
 }
 
 Future<void> _verifyAppliedTranslation(
