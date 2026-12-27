@@ -190,6 +190,143 @@ void main() {
         await run(['--adapter', 'flutter-arb', 'app_en.arb', 'app_fr.arb'], 0),
         legacy,
       );
+      await run([
+        '--adapter',
+        'flutter-arb',
+        '--check-placeholders',
+        'app_en.arb',
+        'app_fr.arb',
+      ], 2);
+    },
+  );
+
+  test(
+    'checks simple positional and named tokens only when requested',
+    () async {
+      catalog(source, {
+        'checkout': {
+          'confirm': 'Private {} {Customer} {name} {name}',
+          'display': 'Private {first} {last} {last} {} {not a token}',
+        },
+      });
+      catalog(french, {
+        'checkout.confirm': 'Confirmer {} {} {customer} {name} {extra}',
+        'checkout.display': 'Afficher {} {last} {first} {first} {not-a-token}',
+      });
+      final ordinary = await audit([french], 0);
+      expect(target(ordinary, french)['counts'], {
+        'messages': 2,
+        'present': 2,
+        'missing': 0,
+        'untranslated_candidates': 0,
+        'obsolete_candidates': 0,
+      });
+      expect(target(ordinary, french)['findings'], isEmpty);
+
+      final data = await run([
+        '--adapter',
+        adapter,
+        '--check-placeholders',
+        source,
+        french,
+      ], 4);
+      final checked = target(data, french);
+      expect(data['status'], 'review_required');
+      expect(data['counts'], {
+        'targets': 1,
+        'errors': 0,
+        'warnings': 1,
+        'placeholder_mismatches': 1,
+      });
+      final counts = checked['counts'] as Map;
+      expect(counts['placeholder_comparisons'], 2);
+      expect(counts['placeholder_mismatches'], 1);
+      final finding = (checked['findings'] as List).single as Map;
+      expect(finding, containsPair('key', 'checkout.confirm'));
+      expect(finding, containsPair('kind', 'placeholder_mismatch'));
+      expect(finding, containsPair('severity', 'warning'));
+      expect(finding, containsPair('status', 'review_required'));
+      expect(finding['source_positional'], 1);
+      expect(finding['target_positional'], 2);
+      expect(finding['missing_named_count'], 1);
+      expect(finding['missing_named'], ['Customer']);
+      expect(finding['added_named_count'], 2);
+      expect(finding['added_named'], ['customer', 'extra']);
+      expect(jsonEncode(data), isNot(contains('Confirmer')));
+      expect(
+        await run([
+          source,
+          french,
+          '--adapter',
+          adapter,
+          '--check-placeholders',
+        ], 4),
+        data,
+      );
+      expect(await audit([french], 0), ordinary);
+    },
+  );
+
+  test(
+    'bounds named evidence and skips comparisons for missing or blank leaves',
+    () async {
+      final missingNames = [
+        for (var i = 0; i < 11; i++) 'old${i.toString().padLeft(2, '0')}',
+      ];
+      final addedNames = [
+        for (var i = 0; i < 12; i++) 'new${i.toString().padLeft(2, '0')}',
+      ];
+      String tokens(List<String> names) =>
+          names.reversed.map((name) => '{$name}').join(' ');
+      catalog(source, {
+        'summary': 'Private ${tokens(missingNames)} {} {} {kept}',
+        'missing': 'Private {} {absent}',
+        'targetBlank': 'Private {} {blank}',
+        'sourceBlank': '  ',
+      });
+      catalog(arabic, {
+        'summary': 'ملخص ${tokens(addedNames)} {} {kept} {kept}',
+        'targetBlank': ' \t\n',
+        'sourceBlank': 'عنوان {} {uncompared}',
+      });
+
+      final data = await run([
+        '--adapter',
+        adapter,
+        '--check-placeholders',
+        source,
+        arabic,
+      ], 3);
+      expect(data['counts'], {
+        'targets': 1,
+        'errors': 1,
+        'warnings': 2,
+        'placeholder_mismatches': 1,
+      });
+      final checked = target(data, arabic);
+      final counts = checked['counts'] as Map;
+      expect(counts['placeholder_comparisons'], 1);
+      expect(counts['placeholder_mismatches'], 1);
+      final findings = (checked['findings'] as List).cast<Map>();
+      expect(
+        {for (final row in findings) row['key']: row['kind']},
+        {
+          'missing': 'missing_translation',
+          'summary': 'placeholder_mismatch',
+          'targetBlank': 'untranslated_candidate',
+        },
+      );
+      expect(findings, hasLength(3));
+      final mismatch = findings.singleWhere(
+        (row) => row['kind'] == 'placeholder_mismatch',
+      );
+      expect(mismatch['source_positional'], 2);
+      expect(mismatch['target_positional'], 1);
+      expect(mismatch['missing_named_count'], missingNames.length);
+      expect(mismatch['added_named_count'], addedNames.length);
+      expect(mismatch['missing_named'], missingNames.take(8).toList());
+      expect(mismatch['added_named'], addedNames.take(8).toList());
+      expect(jsonEncode(data), isNot(contains('ملخص')));
     },
   );
 

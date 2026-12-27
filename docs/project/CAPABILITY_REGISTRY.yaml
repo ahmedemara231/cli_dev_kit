@@ -2577,6 +2577,11 @@ capabilities:
       key coverage, respecting exact dotted root lookup and preserving catalog bytes.
     specification_section: 39
     status: verified
+  - id: C22.36
+    requirement: Compare positional counts and simple named placeholders for shared
+      nonblank Easy Localization strings on request, with bounded redacted evidence.
+    specification_section: 39
+    status: verified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
   implementation_paths:
@@ -2592,7 +2597,7 @@ capabilities:
   - l10n add KEY FILE --dry-run
   - l10n add KEY FILE --expect-configuration SHA --expect-baseline SHA --expect-candidate SHA
   - l10n audit
-  - l10n audit --adapter easy-localization-json SOURCE TARGET [TARGET...]
+  - l10n audit --adapter easy-localization-json [--check-placeholders] SOURCE TARGET [TARGET...]
   - l10n missing
   - l10n missing --include-untranslated
   - l10n missing --include-inherited
@@ -2653,16 +2658,18 @@ capabilities:
     - T-006ag/Nested select and plural
     - T-006ah/Structural placeholder changes
     - T-006ai/Easy Localization JSON audit
-    source_revision: T-006ai
+    - T-006aj/Easy Localization placeholders
+    source_revision: T-006aj
   limitations:
-  - Bounded strict Flutter ARB only, with unsupported message forms reported for review.
+  - Bounded Flutter ARB and explicitly selected Easy Localization JSON. Simple placeholder
+    evidence excludes runtime arguments and custom loaders.
     Runtime evidence covers independent English, Arabic and Chinese fixtures on Linux.
     Usage analysis covers explicit Dart files with matched generated accessors. Dynamic or out-of-scope
     usage, additional adapters and safe catalog editing require further evidence.
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Verify opt-in positional and named Easy Localization placeholder evidence in T-006aj.
+  next_action: Check duplicate keys and optional repeated values within explicit Easy Localization assets in T-006ak.
 - id: C23
   name: AI Agent Integration
   specification_refs:

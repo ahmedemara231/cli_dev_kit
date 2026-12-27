@@ -212,7 +212,7 @@ Commands
   api diff OLD NEW                          Compare stored contract operations
   api model CONTRACT COMPONENT NAME         Generate a typed Dart JSON model
   l10n audit SOURCE TARGET [TARGET...]      Check Flutter ARB catalog coverage
-  l10n audit --adapter easy-localization-json SOURCE TARGET [TARGET...]
+  l10n audit --adapter easy-localization-json [--check-placeholders] SOURCE TARGET [TARGET...]
                                             Check Easy Localization JSON asset coverage
   l10n add KEY FILE --dry-run                Review a new source ARB message
   l10n generate --preview --flutter-sdk DIR Preview configured Flutter localization output
@@ -2620,20 +2620,33 @@ final class DevKitCli {
         }(),
       ['audit', ...final options] => () {
         final local =
-            (ArgParser()..addOption(
-                  'adapter',
-                  allowed: ['flutter-arb', 'easy-localization-json'],
-                  defaultsTo: 'flutter-arb',
-                ))
+            (ArgParser()
+                  ..addOption(
+                    'adapter',
+                    allowed: ['flutter-arb', 'easy-localization-json'],
+                    defaultsTo: 'flutter-arb',
+                  )
+                  ..addFlag('check-placeholders', negatable: false))
                 .parse(options);
         if (local.rest.length < 2) {
           throw const FormatException(
-            'Usage: l10n audit [--adapter ADAPTER] SOURCE TARGET [TARGET...]',
+            'Usage: l10n audit [--adapter ADAPTER] [--check-placeholders] SOURCE TARGET [TARGET...]',
           );
         }
         final [source, ...targets] = local.rest;
-        return local.option('adapter') == 'easy-localization-json'
-            ? service.auditEasyLocalizationJson(source, targets)
+        final jsonAdapter = local.option('adapter') == 'easy-localization-json';
+        final placeholders = local.flag('check-placeholders');
+        if (placeholders && !jsonAdapter) {
+          throw const FormatException(
+            '--check-placeholders requires the easy-localization-json adapter.',
+          );
+        }
+        return jsonAdapter
+            ? service.auditEasyLocalizationJson(
+                source,
+                targets,
+                checkPlaceholders: placeholders,
+              )
             : service.audit(source, targets);
       }(),
       _ => throw const FormatException(

@@ -1809,8 +1809,9 @@ final class LocalizationService {
   /// Compares the declared string leaves of explicit Easy Localization assets.
   Map<String, Object?> auditEasyLocalizationJson(
     String source,
-    List<String> targets,
-  ) {
+    List<String> targets, {
+    bool checkPlaceholders = false,
+  }) {
     if (targets.isEmpty || targets.length > _maxTargets) {
       throw const FormatException(
         'Supply between 1 and 64 target JSON catalogs.',
@@ -1852,8 +1853,15 @@ final class LocalizationService {
       throw const FormatException('The source JSON catalog has no messages.');
     }
     final sourceKeys = template.messages.keys.toList()..sort();
+    final sourcePlaceholders = {
+      if (checkPlaceholders)
+        for (final entry in template.messages.entries)
+          if (entry.value.trim().isNotEmpty)
+            entry.key: _easyLocalizationPlaceholders(entry.value),
+    };
     var errors = 0;
     var warnings = 0;
+    var totalMismatches = 0;
     final reports = <Map<String, Object?>>[];
     for (final path in targets) {
       final target = read(path);
@@ -1861,17 +1869,21 @@ final class LocalizationService {
       var missing = 0;
       var untranslated = 0;
       var obsolete = 0;
+      var comparisons = 0;
+      var mismatches = 0;
       void record(
         String key,
         String kind, {
         String? reason,
         bool error = false,
+        Map<String, Object?> details = const {},
       }) {
         if (findings.length < _maxReportedKeys &&
             key.length <= _maxReportedKeyLength) {
           findings.add({
             ..._finding(kind, key, error: error),
             if (reason != null) 'reason': reason,
+            ...details,
           });
         }
       }
@@ -1881,10 +1893,40 @@ final class LocalizationService {
         if (value == null) {
           missing++;
           record(key, 'missing_translation', error: true);
-        } else if (_untranslatedReason(template.messages[key]!, value)
+          continue;
+        }
+        if (_untranslatedReason(template.messages[key]!, value)
             case final reason?) {
           untranslated++;
           record(key, 'untranslated_candidate', reason: reason);
+        }
+        final expected = sourcePlaceholders[key];
+        if (expected != null && value.trim().isNotEmpty) {
+          comparisons++;
+          final actual = _easyLocalizationPlaceholders(value);
+          final missingNames = expected.named.difference(actual.named);
+          final addedNames = actual.named.difference(expected.named);
+          if (actual.positional != expected.positional ||
+              missingNames.isNotEmpty ||
+              addedNames.isNotEmpty) {
+            mismatches++;
+            record(
+              key,
+              'placeholder_mismatch',
+              details: {
+                'source_positional': expected.positional,
+                'target_positional': actual.positional,
+                'missing_named_count': missingNames.length,
+                'added_named_count': addedNames.length,
+                'missing_named': _reportedKeys(missingNames.toList()..sort())
+                    .take(8)
+                    .toList(),
+                'added_named': _reportedKeys(addedNames.toList()..sort())
+                    .take(8)
+                    .toList(),
+              },
+            );
+          }
         }
       }
       for (final key in target.messages.keys.toList()..sort()) {
@@ -1893,9 +1935,10 @@ final class LocalizationService {
           record(key, 'obsolete_key_candidate');
         }
       }
-      final advisory = untranslated + obsolete;
+      final advisory = untranslated + obsolete + mismatches;
       errors += missing;
       warnings += advisory;
+      totalMismatches += mismatches;
       reports.add({
         'path': path,
         'sha256': target.digest,
@@ -1906,6 +1949,10 @@ final class LocalizationService {
           'missing': missing,
           'untranslated_candidates': untranslated,
           'obsolete_candidates': obsolete,
+          if (checkPlaceholders) ...{
+            'placeholder_comparisons': comparisons,
+            'placeholder_mismatches': mismatches,
+          },
         },
         'findings': findings,
         if (findings.length < missing + advisory)
@@ -1925,12 +1972,31 @@ final class LocalizationService {
         'targets': reports.length,
         'errors': errors,
         'warnings': warnings,
+        if (checkPlaceholders) 'placeholder_mismatches': totalMismatches,
       },
-      'limitations': const [
+      'limitations': [
         'Declared asset strings only. Runtime fallbacks, plural or gender calls, parameters and translation quality require separate verification.',
         'Blank and source-identical strings are candidates for human review.',
+        if (checkPlaceholders) 'Placeholder evidence compares positional counts and simple named identifiers in shared nonblank strings.',
       ],
     };
+  }
+
+  static final _easyPlaceholder = RegExp(r'\{([A-Za-z_][A-Za-z0-9_]*)?\}');
+
+  static ({int positional, Set<String> named}) _easyLocalizationPlaceholders(
+    String text,
+  ) {
+    var positional = 0;
+    final named = <String>{};
+    for (final match in _easyPlaceholder.allMatches(text)) {
+      if (match.group(1) case final String name) {
+        named.add(name);
+      } else {
+        positional++;
+      }
+    }
+    return (positional: positional, named: named);
   }
 
   static Map<String, String> _easyLocalizationMessages(
