@@ -97,7 +97,7 @@ infrastructure_roots: [lib/core]
       write(
         '.gitignore',
         '/.dart_tool/\n/.devkit/\n/devkit.yaml\n/$lockfile\n/$ignoredPath\n'
-            '/lib/core/added.dart\n',
+            '/lib/core/added.dart\n/analysis_options.yaml\n/rules/\n',
       );
       final config = write('devkit.yaml', baseConfig);
       write(
@@ -283,6 +283,85 @@ infrastructure_roots: [lib/core]
         'baseline_revision_unavailable',
         source: 'without_git',
       );
+
+      // Keep Git and the indexed Dart files unchanged while the analyzer's
+      // root options refer to a second include relative to its own directory.
+      const rootOptions = 'analysis_options.yaml';
+      const teamOptions = 'rules/team.yaml';
+      const sharedOptions = 'rules/shared.yaml';
+      write(rootOptions, 'include: $teamOptions\n');
+      write(teamOptions, 'include: shared.yaml\n');
+      final shared = write(
+        sharedOptions,
+        'analyzer:\n  errors:\n    dead_code: info\n',
+      );
+      final includedInputs = {
+        'status': 'available',
+        'paths': [
+          for (final row in (analyzerInputs['paths'] as List).cast<Map>())
+            if (row['path'] == rootOptions)
+              {
+                ...present(rootOptions, 'analysis_options'),
+                'includes': [teamOptions],
+              }
+            else
+              row,
+          present(sharedOptions, 'analysis_options_include'),
+          {
+            ...present(teamOptions, 'analysis_options_include'),
+            'includes': [sharedOptions],
+          },
+        ],
+      };
+      final included = await cli(capture('included'));
+      expect(included['analyzer_inputs'], includedInputs);
+      final includedFile = file('$coreRegistry/included.json');
+      final includedBytes = includedFile.readAsBytesSync();
+      final historical = await graph('included');
+      expect(historical['analyzer_inputs'], includedInputs);
+      expect((historical['snapshot'] as Map)['source_baseline'], binding);
+      const checkIncluded = [
+        'core',
+        'graph',
+        '--snapshot',
+        'included',
+        '--check-current',
+        '--check-analyzer-inputs',
+      ];
+      expect(
+        (await cli(checkIncluded))['analyzer_input_comparison'],
+        containsPair('status', 'matching'),
+      );
+      for (final missing in [false, true]) {
+        if (missing) {
+          shared.deleteSync();
+        } else {
+          shared.writeAsStringSync(
+            'analyzer:\n  errors:\n    dead_code: error\n',
+          );
+        }
+        final checked = await cli(checkIncluded, exitCode: 4);
+        expect(
+          checked['git_comparison'],
+          containsPair('status', 'same_revision_clean'),
+        );
+        expect(checked['analyzer_input_comparison'], {
+          'status': missing ? 'unavailable' : 'changed',
+          'added_paths': [],
+          'removed_paths': [],
+          'changed_paths': [if (!missing) sharedOptions],
+          'unavailable_paths': [if (missing) sharedOptions],
+        });
+        expect(checked['analyzer_inputs'], includedInputs);
+        expect(checked['snapshot'], historical['snapshot']);
+        expect(checked['nodes'], historical['nodes']);
+      }
+      await expectBlocked('missing_include', 'analyzer_inputs_unavailable');
+      expect(await graph('included'), historical);
+      expect(includedFile.readAsBytesSync(), includedBytes);
+      file(teamOptions).deleteSync();
+      file(rootOptions).deleteSync();
+
       final unsafeLock = Directory(file(lockfile).path)..createSync();
       expect(git(['status', '--porcelain']), isEmpty);
       await expectBlocked(

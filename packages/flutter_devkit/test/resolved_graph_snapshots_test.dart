@@ -198,8 +198,11 @@ void main() {
 
   test('round-trips analyzer input evidence and a digest-bound successor', () {
     final input = File(project.resolve('analysis_options.yaml'))
+      ..writeAsStringSync('include: shared.yaml\n');
+    final included = File(project.resolve('shared.yaml'))
       ..writeAsStringSync('analyzer: {}\n');
     final observed = AnalyzerInputs(project).observe();
+    expect((observed['paths'] as List).last['path'], 'shared.yaml');
     final captured = snapshots.create('first', boundPreview(observed));
     final reordered = {
       ...observed,
@@ -212,6 +215,7 @@ void main() {
     expect(record['schema_version'], 1);
     expect(record['analyzer_inputs'], observed);
 
+    included.deleteSync();
     input.writeAsStringSync('changed worktree bytes\n');
     final inspected = snapshots.inspect('first');
     final provenance = inspected['snapshot'] as _Row;

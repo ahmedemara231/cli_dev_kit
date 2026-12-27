@@ -178,8 +178,14 @@ Bound rebuilds record matching before and after observations of the exact
 known root analyzer inputs in `report.analyzer_inputs`. Each path records
 absence or a bounded byte count and SHA-256. An unavailable or changed
 observation blocks publication. Historical graph inspection reads the saved
-observations independently of the worktree. Included options, workspace
-ancestors, external package files, SDK inputs and transient changes between
+observations independently of the worktree. T-005av extends the five root
+rows with reachable local options files. The optional includes list on each
+options row records normalized project paths in declaration order. Read each
+distinct path once per observation, then sort included file rows by path.
+Compare by path and include edges. Missing, unsafe or cyclic local links
+block publication. Earlier five-row captures remain readable and a current
+local include absent from that evidence requires a fresh capture.
+Workspace ancestors, package URIs, SDK inputs and transient changes between
 observations remain outside this evidence.
 
 A saved graph can serve as the next resolved base after compatibility

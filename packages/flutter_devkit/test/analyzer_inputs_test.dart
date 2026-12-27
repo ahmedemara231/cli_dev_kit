@@ -62,6 +62,205 @@ void main() {
     expect(rows(evidence.observe()).first['status'], 'absent');
   });
 
+  group('local analyzer option includes', () {
+    const options = 'analysis_options.yaml';
+    const base = 'config/base.yaml';
+    const shared = 'common.yaml';
+    const leaf = '# Private 🛠\nanalyzer: {}\n';
+    const external = 'package:lints/recommended.yaml';
+
+    File write(String relative, String text) => File(path(relative))
+      ..createSync(recursive: true)
+      ..writeAsStringSync(text);
+
+    void expectUnavailable(Map<String, Object?> captured) {
+      final live = evidence.observe();
+      expect(live['status'], 'partial');
+      expect(() => AnalyzerInputs.validate(live), throwsFormatException);
+      expect(evidence.compareCaptured(captured)['status'], 'unavailable');
+      expect(
+        AnalyzerInputs.blockingReason(captured, live),
+        'analyzer_inputs_unavailable',
+      );
+      expect(jsonEncode(live), isNot(contains('Private')));
+    }
+
+    test(
+      'captures shared local includes once and detects indirect byte drift',
+      () {
+        const nested = 'config/sub/extra.yaml';
+        write(options, 'include:\n  - $external\n  - $base\n  - $nested\n');
+        write(base, 'include: ../$shared\n');
+        write(nested, 'include: ../../$shared\n');
+        final included = write(shared, leaf);
+        final captured = evidence.observe();
+        final paths = rows(captured);
+        expect(captured['status'], 'available');
+        expect(paths.map((row) => row['path']), [
+          '.dart_tool/package_config.json',
+          options,
+          'devkit.yaml',
+          'pubspec.lock',
+          'pubspec.yaml',
+          shared,
+          base,
+          nested,
+        ]);
+        expect(paths[1]['includes'], [base, nested]);
+        expect(paths[5], {
+          'path': shared,
+          'kind': 'analysis_options_include',
+          'status': 'present',
+          'sha256': sha256.convert(utf8.encode(leaf)).toString(),
+          'bytes': utf8.encode(leaf).length,
+        });
+        expect(paths[6]['includes'], [shared]);
+        expect(paths[7]['includes'], [shared]);
+        expect(jsonEncode(captured), isNot(contains('Private')));
+        expect(evidence.compareCaptured(captured)['status'], 'matching');
+        expect(
+          AnalyzerInputs.blockingReason(captured, evidence.observe()),
+          isNull,
+        );
+
+        included.writeAsStringSync(leaf.replaceFirst('Private', 'PRIVATE'));
+        expect(evidence.compareCaptured(captured), {
+          'status': 'changed',
+          'added_paths': [],
+          'removed_paths': [],
+          'changed_paths': [shared],
+          'unavailable_paths': [],
+        });
+        expect(
+          AnalyzerInputs.blockingReason(captured, evidence.observe()),
+          'analyzer_inputs_changed',
+        );
+        included.deleteSync();
+        expectUnavailable(captured);
+        expect(
+          AnalyzerInputs.validate({
+            ...captured,
+            'paths': paths.reversed.toList(),
+          }),
+          captured,
+        );
+      },
+    );
+
+    test('compares paths by name as the local include set changes', () {
+      final rootOptions = write(options, 'include: $external\n');
+      write(base, leaf);
+      write(shared, leaf);
+      final externalOnly = evidence.observe();
+      expect(rows(externalOnly), hasLength(5));
+      expect(rows(externalOnly)[1], isNot(contains('includes')));
+      rootOptions.writeAsStringSync('include: $base\n');
+      expect(evidence.compareCaptured(externalOnly)['added_paths'], [base]);
+      final captured = evidence.observe();
+      rootOptions.writeAsStringSync('include: $shared\n');
+      expect(evidence.compareCaptured(captured), {
+        'status': 'changed',
+        'added_paths': [shared],
+        'removed_paths': [base],
+        'changed_paths': [options],
+        'unavailable_paths': [],
+      });
+    });
+
+    test(
+      'blocks cycles, paths outside the project and invalid include lists',
+      () {
+        write(options, 'include: $base\n');
+        final included = write(base, leaf);
+        write(shared, 'include: $base\n');
+        final captured = evidence.observe();
+        for (final invalid in [
+          'include: ../$shared\n',
+          'include: ../$options\n',
+          'include: ../../Private.yaml\n',
+          'include: [false, 3]\n',
+        ]) {
+          included.writeAsStringSync(invalid);
+          expectUnavailable(captured);
+        }
+      },
+    );
+
+    test('refuses linked include files and directories', () {
+      write(options, 'include: $base\n');
+      final included = write(base, leaf);
+      final captured = evidence.observe();
+      final target = write(shared, leaf);
+      included.deleteSync();
+      final link = Link(included.path)..createSync(target.path);
+      expectUnavailable(captured);
+      link.deleteSync();
+      final moved = included.parent.renameSync(path('renamed'));
+      write('renamed/base.yaml', leaf);
+      Link(path('config')).createSync(moved.path);
+      expectUnavailable(captured);
+    }, skip: Platform.isWindows);
+
+    test('allows 32 distinct includes and blocks a 33rd', () {
+      final files = [for (var i = 0; i < 33; i++) 'rule$i.yaml'];
+      for (final file in files) {
+        write(file, leaf);
+      }
+      final settings = write(
+        options,
+        'include: ${jsonEncode(files.take(32).toList())}\n',
+      );
+      final captured = evidence.observe();
+      expect(rows(AnalyzerInputs.validate(captured)), hasLength(37));
+      settings.writeAsStringSync('include: ${jsonEncode(files)}\n');
+      expectUnavailable(captured);
+    });
+
+    test('rejects orphan, forged and cyclic persisted include rows', () {
+      write(options, 'include: $base\n');
+      write(base, leaf);
+      final paths = rows(evidence.observe());
+      final known = paths.take(5);
+      final extra = paths.last;
+      for (final invalid in [
+        [...known],
+        [...paths, extra],
+        [
+          ...paths,
+          {...extra, 'path': 'orphan.yaml'},
+        ],
+        for (final override in <Map<String, Object?>>[
+          {'path': '../outside.yaml'},
+          {'kind': 'analysis_options'},
+          {'contents': leaf},
+          {'includes': base},
+          {'includes': []},
+          {
+            'includes': [base],
+          },
+          {
+            'includes': [options],
+          },
+          {
+            'includes': ['pubspec.yaml'],
+          },
+        ])
+          [
+            ...known,
+            {...extra, ...override},
+          ],
+      ]) {
+        expect(
+          () => AnalyzerInputs.validate({
+            'status': 'available',
+            'paths': invalid,
+          }),
+          throwsFormatException,
+        );
+      }
+    });
+  });
+
   test('reports matching evidence and distinguishes all live path deltas', () {
     const packageConfig = '.dart_tool/package_config.json';
     final settings = File(path(packageConfig))

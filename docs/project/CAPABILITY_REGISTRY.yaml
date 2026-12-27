@@ -1179,11 +1179,11 @@ capabilities:
   - id: C13.1
     requirement: Apply section 25 (Project intelligence and indexing) to Project Intelligence.
     specification_section: 25
-    status: not_started
+    status: partially_implemented
   - id: C13.2
     requirement: Apply section 29 (Impact analysis and dependency graph) to Project Intelligence.
     specification_section: 29
-    status: not_started
+    status: partially_implemented
   - id: C13.3
     requirement: Store and inspect immutable versioned scoped library graph snapshots with exact
       digests, bounded reads and version 1 contract compatibility.
@@ -1359,6 +1359,12 @@ capabilities:
       identifying presence, byte and availability differences independently of Git state.
     specification_section: 25
     status: verified
+  - id: C13.38
+    requirement: Capture reachable project-local analysis options includes with bounded
+      edges and fingerprints. Validate historical evidence and prevent publication
+      when current indirect inputs drift or cannot be observed safely.
+    specification_section: 25
+    status: verified
   acceptance_criteria:
   - Incrementally index resolved project entities with staleness, provenance and query support.
   implementation_paths:
@@ -1458,12 +1464,13 @@ capabilities:
     - T-005as/Known analyzer input evidence
     - T-005at/Guarded analyzer input propagation
     - T-005au/Explicit historical analyzer input comparison
-    source_revision: T-005au
+    - T-005av/Local options include evidence
+    source_revision: T-005av
   limitations:
   - Graph snapshots cover configured resolved units and observed local Git state. Incremental invalidation,
     indirect analyzer-input freshness and application-wide project entity queries remain open.
-  - Bound rebuilds and eligible incremental graphs preserve five exact known analyzer inputs. Indirect
-    analyzer or workspace inputs remain open.
+  - Bound rebuilds and eligible incremental graphs preserve five exact root inputs and up to 32 local
+    options includes. Package URIs, workspace ancestors and SDK inputs remain open.
   - A matching observed Git revision and clean scope leave ignored files, analyzer inputs and graph
     freshness unverified.
   - Changed-only fingerprints cover Git-visible Dart candidates in configured roots and bounded worktree
@@ -1472,7 +1479,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Incrementally index resolved project entities with staleness, provenance and query support.
-  next_action: Decompose workspace and indirect analyzer input coverage and the remaining resolved project entity queries.
+  next_action: Extend workspace and package analyzer input coverage and remaining resolved project entity queries.
 - id: C14
   name: Smart Context
   specification_refs:
@@ -2683,7 +2690,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Confirm the T-006al Flutter replay and native matrix. Continue recovery evidence in T-010a.
+  next_action: Confirm the T-006al native matrix. Flutter replay passed.
 - id: C23
   name: AI Agent Integration
   specification_refs:

@@ -231,13 +231,16 @@ reads it independently of the current project files.
 Use `index --rebuild --snapshot ID --source-baseline BASE` to link a new
 resolved graph to a complete source baseline at the same clean Git revision.
 Capture verifies scoped source membership and fingerprints around analysis.
-It checks matching observations of five project paths before and after
-analysis: `.dart_tool/package_config.json`, `analysis_options.yaml`,
+Before and after analysis it checks five project paths,
+`.dart_tool/package_config.json`, `analysis_options.yaml`,
 `devkit.yaml`, `pubspec.lock`, and `pubspec.yaml`. Capture refuses to save
 if these observations change or any of the paths cannot be safely read.
 `core graph --snapshot ID` reports recorded absence or the observed byte
-count and SHA-256 for each input. Included options, workspace ancestors,
-external packages, and SDK inputs are outside this check.
+count and SHA-256 for each input. Relative YAML includes are resolved from
+the including file and recorded once per project path. Missing, cyclic,
+linked or escaping includes block capture. Up to 32 local includes and
+16 MiB of combined options files are supported. Package URIs, workspace
+ancestors and SDK inputs are outside the local include check.
 Add `--check-analyzer-inputs` to `core graph --snapshot ID` or
 `index inspect-resolved-refresh ID` to compare those records with the live
 project. The comparison reports added, removed, changed, and unavailable
