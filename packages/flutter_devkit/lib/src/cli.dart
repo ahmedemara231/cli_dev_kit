@@ -231,6 +231,8 @@ Commands
   l10n missing --include-inherited           Trace regional keys to script and language catalogs
   l10n missing --include-untranslated        Report likely untranslated messages by key
   l10n duplicates --include-values           Report identical ARB values by key
+  l10n duplicates --adapter easy-localization-json [--include-values] FILE [FILE...]
+                                            Check JSON keys and repeated values
   l10n unused --path FILE [--path FILE ...]  Find unused candidates in selected Dart files
   l10n hardcoded --path FILE [--path FILE ...]
                                             Find hardcoded Flutter string candidates
@@ -2596,10 +2598,26 @@ final class DevKitCli {
         includeInherited: true,
         includeUntranslated: true,
       ),
-      ['duplicates'] => await service.duplicates(),
-      ['duplicates', '--include-values'] => await service.duplicates(
-        includeValues: true,
-      ),
+      ['duplicates', ...final options] => await () async {
+        final local =
+            (ArgParser()
+                  ..addOption(
+                    'adapter',
+                    allowed: ['flutter-arb', 'easy-localization-json'],
+                    defaultsTo: 'flutter-arb',
+                  )
+                  ..addFlag('include-values', negatable: false))
+                .parse(options);
+        final includeValues = local.flag('include-values');
+        if (local.option('adapter') == 'easy-localization-json') {
+          return service.duplicatesEasyLocalizationJson(
+            local.rest,
+            includeValues: includeValues,
+          );
+        }
+        _requireCount(local.rest, 0, 'l10n duplicates [--include-values]');
+        return service.duplicates(includeValues: includeValues);
+      }(),
       ['validate'] => await service.validate(),
       [final String operation, ...final options]
           when operation == 'unused' || operation == 'hardcoded' =>
@@ -2650,7 +2668,7 @@ final class DevKitCli {
             : service.audit(source, targets);
       }(),
       _ => throw const FormatException(
-        'Usage: devkit l10n add KEY FILE | scaffold TARGET OUTPUT | review-translation TARGET KEY FILE [--expect-plan SHA] | apply-translation TARGET KEY FILE --expect-plan SHA | inspect-refresh ID | extract KEY OUTPUT --path FILE --line N --column N | generate --flutter-sdk DIR [--preview | --expect-plan SHA] | missing [--include-untranslated] [--include-inherited] | duplicates [--include-values] | validate | audit [--adapter ADAPTER] SOURCE TARGET [TARGET...] | $scopeUsage',
+        'Usage: devkit l10n add KEY FILE | scaffold TARGET OUTPUT | review-translation TARGET KEY FILE [--expect-plan SHA] | apply-translation TARGET KEY FILE --expect-plan SHA | inspect-refresh ID | extract KEY OUTPUT --path FILE --line N --column N | generate --flutter-sdk DIR [--preview | --expect-plan SHA] | missing [--include-untranslated] [--include-inherited] | duplicates [--adapter ADAPTER] [--include-values] [FILE...] | validate | audit [--adapter ADAPTER] [--check-placeholders] SOURCE TARGET [TARGET...] | $scopeUsage',
       ),
     };
     final coverage = data['adapter'] == 'easy-localization-json'

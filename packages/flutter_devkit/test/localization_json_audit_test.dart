@@ -37,7 +37,11 @@ void main() {
       },
   };
 
-  Future<Map<String, dynamic>> run(List<String> arguments, int expected) async {
+  Future<Map<String, dynamic>> run(
+    List<String> arguments,
+    int expected, {
+    String operation = 'audit',
+  }) async {
     final before = snapshot();
     final stdout = StringBuffer();
     final stderr = StringBuffer();
@@ -48,7 +52,7 @@ void main() {
       '--offline',
       '--no-ai',
       'l10n',
-      'audit',
+      operation,
       ...arguments,
     ]);
     expect(exit, expected, reason: '$stdout\n$stderr');
@@ -61,6 +65,15 @@ void main() {
 
   Future<Map<String, dynamic>> audit(List<String> destinations, int expected) =>
       run(['--adapter', adapter, source, ...destinations], expected);
+
+  Future<Map<String, dynamic>> duplicates(
+    List<String> arguments,
+    int expected,
+  ) => run(
+    ['--adapter', adapter, ...arguments],
+    expected,
+    operation: 'duplicates',
+  );
 
   Map target(Map<String, dynamic> data, String path) =>
       (data['targets'] as List).cast<Map>().singleWhere(
@@ -329,6 +342,175 @@ void main() {
       expect(jsonEncode(data), isNot(contains('ملخص')));
     },
   );
+
+  test(
+    'groups exact nonblank values within each asset only on request',
+    () async {
+      catalog(source, {
+        'title': 'Private canonical',
+        'cart.title': 'Private canonical',
+        'cart': {'title': 'Private shadowed', 'label': 'Private shadowed'},
+        'spaced': 'Private canonical ',
+        'case': 'Private Canonical',
+        'blank': ' \t',
+        'empty': ' \t',
+      });
+      catalog(french, {'title': 'Private canonical'});
+
+      final ordinary = await duplicates([source], 0);
+      expect(ordinary['adapter'], adapter);
+      expect(ordinary['status'], 'passed');
+      expect(ordinary['counts'], {'catalogs': 1, 'errors': 0, 'warnings': 0});
+      final row = (ordinary['catalogs'] as List).single as Map;
+      expect(row['path'], source);
+      expect(row['sha256'], digest(file(source)));
+      expect(row['duplicate_entries'], 0);
+      expect(row['duplicate_keys'], isEmpty);
+      expect(row, isNot(contains('duplicate_values')));
+
+      final args = ['--include-values', source, french];
+      final data = await duplicates(args, 4);
+      expect(data['status'], 'review_required');
+      expect(data['counts'], {'catalogs': 2, 'errors': 0, 'warnings': 1});
+      final rows = (data['catalogs'] as List).cast<Map>();
+      expect(rows, hasLength(2));
+      expect(rows.first['duplicate_values'], {
+        'status': 'complete',
+        'group_count': 1,
+        'groups': [
+          {
+            'keys': ['cart.title', 'title'],
+          },
+        ],
+      });
+      expect(rows.last['path'], french);
+      expect(rows.last['sha256'], digest(file(french)));
+      expect(rows.last['duplicate_values'], {
+        'status': 'complete',
+        'group_count': 0,
+        'groups': [],
+      });
+      expect(await duplicates(args, 4), data);
+    },
+  );
+
+  test(
+    'counts decoded root and nested duplicates and withholds ambiguous groups',
+    () async {
+      const text =
+          r'{"label":"Private 🛒 {\"label\":1}","lab\u0065l":"Private second","label":"Private last",'
+          r'"cart":{"title":"Private first","\u0074itle" : "Private last"},'
+          r'"other":{"title":"Private other"}}';
+      write(source, text);
+      catalog(arabic, {'first': 'Private shared', 'last': 'Private shared'});
+
+      final ordinary = await duplicates([source], 3);
+      final row = (ordinary['catalogs'] as List).single as Map;
+      expect(row['sha256'], digest(file(source)));
+      expect(row['duplicate_entries'], 3);
+      expect(row['duplicate_keys'], [
+        {'key': 'label', 'offset_utf16': text.indexOf(r'"lab\u0065l"')},
+        {'key': 'label', 'offset_utf16': text.lastIndexOf('"label"')},
+        {'key': 'title', 'offset_utf16': text.indexOf(r'"\u0074itle"')},
+      ]);
+      expect(row, isNot(contains('duplicate_values')));
+
+      final data = await duplicates(['--include-values', source, arabic], 3);
+      expect(data['status'], 'failed');
+      expect(data['counts'], {'catalogs': 2, 'errors': 3, 'warnings': 1});
+      final rows = (data['catalogs'] as List).cast<Map>();
+      expect(rows.first['duplicate_entries'], 3);
+      expect(rows.first['duplicate_values'], {
+        'status': 'partial',
+        'reason': 'duplicate_keys',
+      });
+      expect(rows.last['duplicate_values'], containsPair('group_count', 1));
+      await audit([arabic], 2);
+    },
+  );
+
+  test(
+    'bounds duplicate key locations and retains full error totals',
+    () async {
+      final key = 'Private'.padRight(257, 'x');
+      final titles = List.filled(131, '"title":"Private"').join(',');
+      write(source, '{"$key":"a","$key":"b",$titles}');
+      final data = await duplicates([source], 3);
+      expect(data['counts'], {'catalogs': 1, 'errors': 131, 'warnings': 0});
+      final row = (data['catalogs'] as List).single as Map;
+      expect(row['duplicate_entries'], 131);
+      expect(row['duplicate_keys'], hasLength(128));
+      expect(row['entries_omitted'], 3);
+    },
+  );
+
+  test('bounds duplicate value keys while counting omitted groups', () async {
+    catalog(source, {
+      for (var i = 129; i >= 0; i--) 'key$i': 'Private first group',
+      'z1': 'Private second group',
+      'z2': 'Private second group',
+    });
+    final data = await duplicates(['--include-values', source], 4);
+    expect(data['counts'], {'catalogs': 1, 'errors': 0, 'warnings': 2});
+    final row = (data['catalogs'] as List).single as Map;
+    final values = row['duplicate_values'] as Map;
+    expect(values['group_count'], 2);
+    expect(values['groups_omitted'], 1);
+    final group = (values['groups'] as List).single as Map;
+    expect(group['keys'], hasLength(128));
+    expect(group['keys_omitted'], 2);
+  });
+
+  test('requires explicit safe distinct JSON assets for duplicates', () async {
+    catalog(source, {'title': 'Private source'});
+    catalog('app.arb', {'title': 'Private other'});
+    await run([source], 2, operation: 'duplicates');
+    await run(['--adapter', 'json', source], 2, operation: 'duplicates');
+    for (final args in [
+      <String>[],
+      ['--include-values'],
+      ['--check-placeholders', source],
+      [source, source],
+      [source, source.toUpperCase()],
+      [file(source).absolute.path],
+      ['../outside.json'],
+      ['app.arb'],
+      ['missing.json'],
+    ]) {
+      await duplicates(args, 2);
+    }
+    if (!Platform.isWindows) {
+      Link(file('linked.json').path).createSync(file(source).path);
+      await duplicates(['linked.json'], 2);
+    }
+    for (final invalid in [
+      '{"title":"Private unfinished"',
+      '{"cart":{"bad.key":"Private nested"}}',
+      '{"cart":{"title":42}}',
+    ]) {
+      write(arabic, invalid);
+      await duplicates(['--include-values', source, arabic], 2);
+    }
+  });
+
+  test('accepts at most 64 explicit JSON assets for duplicates', () async {
+    final paths = [for (var i = 0; i < 65; i++) 'asset$i.json'];
+    for (final path in paths) {
+      catalog(path, {'title': 'Private same across assets'});
+    }
+    final data = await duplicates(['--include-values', ...paths.take(64)], 0);
+    expect(data['catalogs'], hasLength(64));
+    await duplicates(paths, 2);
+  });
+
+  test('bounds expanded nested paths in audit and duplicates', () async {
+    catalog(source, {'title': 'Private source'});
+    catalog(arabic, {
+      'a' * 65536: {for (var i = 0; i < 140; i++) 'key$i': 'Private leaf'},
+    });
+    await audit([arabic], 2);
+    await duplicates([arabic], 2);
+  });
 
   test('rejects forbidden literal segments, duplicate keys and nonstring leaves', () async {
     catalog(source, {

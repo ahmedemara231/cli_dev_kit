@@ -2582,6 +2582,11 @@ capabilities:
       nonblank Easy Localization strings on request, with bounded redacted evidence.
     specification_section: 39
     status: verified
+  - id: C22.37
+    requirement: Locate repeated decoded keys in Easy Localization assets and group
+      identical nonblank values by effective key only for unambiguous catalogs.
+    specification_section: 39
+    status: verified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
   implementation_paths:
@@ -2598,6 +2603,7 @@ capabilities:
   - l10n add KEY FILE --expect-configuration SHA --expect-baseline SHA --expect-candidate SHA
   - l10n audit
   - l10n audit --adapter easy-localization-json [--check-placeholders] SOURCE TARGET [TARGET...]
+  - l10n duplicates --adapter easy-localization-json [--include-values] FILE [FILE...]
   - l10n missing
   - l10n missing --include-untranslated
   - l10n missing --include-inherited
@@ -2659,7 +2665,8 @@ capabilities:
     - T-006ah/Structural placeholder changes
     - T-006ai/Easy Localization JSON audit
     - T-006aj/Easy Localization placeholders
-    source_revision: T-006aj
+    - T-006ak/Easy Localization duplicates
+    source_revision: T-006ak
   limitations:
   - Bounded Flutter ARB and explicitly selected Easy Localization JSON. Simple placeholder
     evidence excludes runtime arguments and custom loaders.
@@ -2669,7 +2676,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Check duplicate keys and optional repeated values within explicit Easy Localization assets in T-006ak.
+  next_action: Verify a selected generated locale refresh from a multi-locale comparison in T-006al.
 - id: C23
   name: AI Agent Integration
   specification_refs:

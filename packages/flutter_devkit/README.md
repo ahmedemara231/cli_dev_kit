@@ -60,6 +60,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `impact --git-diff [--base SHA [--base-snapshot ID]]` | Report current Git change impact and optional historical impact for removed paths. |
 | `l10n audit SOURCE TARGET [TARGET...]` | Audit Flutter ARB translation coverage. |
 | `l10n audit --adapter easy-localization-json SOURCE TARGET [TARGET...]` | Audit string coverage in explicitly selected Easy Localization JSON assets. Add `--check-placeholders` to compare positional counts and named identifiers. |
+| `l10n duplicates --adapter easy-localization-json FILE [FILE...]` | Locate repeated JSON keys by UTF-16 offset. Add `--include-values` to review identical nonblank strings within each unambiguous catalog. |
 | `mcp serve` | Serve scoped read-only MCP tools over stdio. |
 | `workflow validate\|run FILE` | Validate or execute an allowlisted, read-only dependency graph. |
 | `security secrets [--path PATH]` | Check supported files for known credential shapes. |

@@ -291,6 +291,7 @@
 | T-006ah | Report compatible structural ICU role changes as redacted validation advisories. |
 | T-006ai | Add explicit read-only Easy Localization JSON key coverage with pinned Flutter runtime evidence. |
 | T-006aj | Compare simple named and positional placeholders on request for Easy Localization JSON audits. |
+| T-006ak | Locate repeated JSON keys and review identical effective messages within individual Easy Localization assets. |
 | T-011b | Export a deterministic local bundle with an exact installed profile, selected resources and create-only protections. |
 | T-011c | Preview exact local profile bundle installation with catalog and resource destinations, hashes, effective protections and zero writes. |
 | T-011d | Install reviewed local bundles with exact digests, create-only receipt and output publication, and non-destructive retry. |

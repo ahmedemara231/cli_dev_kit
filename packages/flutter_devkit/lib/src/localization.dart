@@ -19,7 +19,7 @@ final class LocalizationGenerationIncomplete implements Exception {
   String toString() => 'The configured Flutter ARB inventory is incomplete.';
 }
 
-/// Reads and plans scoped changes to configured Flutter ARB catalogs.
+/// Audits localization catalogs and plans scoped Flutter ARB changes.
 final class LocalizationService {
   LocalizationService(this.project);
 
@@ -44,6 +44,8 @@ final class LocalizationService {
   static const _maxTargets = 64;
   static const _maxCatalogBytes = 1024 * 1024;
   static const _maxCatalogSetBytes = 8 * 1024 * 1024;
+  static const _maxJsonDepth = 32;
+  static const _maxExpandedKeyUnits = 8 * 1024 * 1024;
   static const _maxReportedKeys = 128;
   static const _maxReportedKeyLength = 256;
 
@@ -936,16 +938,19 @@ final class LocalizationService {
     List<int> bytes,
     String label,
   ) {
-    final _CatalogDocument document;
-    try {
-      document = _decodeText(_utf8(bytes, label), label);
-    } on StackOverflowError {
-      throw FormatException('Document exceeds the structure limit in $label.');
-    }
+    final document = _decodeCatalogBytes(bytes, label);
     if (document.duplicateEntries != 0) {
       throw FormatException('Duplicate JSON object keys in $label.');
     }
     return document.data;
+  }
+
+  static _CatalogDocument _decodeCatalogBytes(List<int> bytes, String label) {
+    try {
+      return _decodeText(_utf8(bytes, label), label);
+    } on StackOverflowError {
+      throw FormatException('Document exceeds the structure limit in $label.');
+    }
   }
 
   static void _validateAddedMessage(
@@ -1806,6 +1811,118 @@ final class LocalizationService {
     };
   }
 
+  ({_CatalogDocument document, String digest, int size}) _readJsonAsset(
+    String path,
+    int remaining,
+  ) {
+    if (p.posix.extension(path).toLowerCase() != '.json') {
+      throw const FormatException('Specify a project-relative JSON catalog.');
+    }
+    final file = File(project.resolve(path));
+    if (FileSystemEntity.typeSync(file.path, followLinks: false) !=
+        FileSystemEntityType.file) {
+      throw const FormatException('Expected a regular JSON catalog.');
+    }
+    final bytes = _readBytes(
+      file,
+      path,
+      remaining < _maxCatalogBytes ? remaining : _maxCatalogBytes,
+    );
+    return (
+      document: _decodeCatalogBytes(bytes, path),
+      digest: _digest(bytes),
+      size: bytes.length,
+    );
+  }
+
+  /// Inspects each explicit asset independently, before runtime fallback.
+  Map<String, Object?> duplicatesEasyLocalizationJson(
+    List<String> paths, {
+    bool includeValues = false,
+  }) {
+    if (paths.isEmpty ||
+        paths.length > _maxTargets ||
+        paths.map((path) => path.toLowerCase()).toSet().length !=
+            paths.length) {
+      throw const FormatException(
+        'Supply between 1 and 64 distinct JSON catalogs.',
+      );
+    }
+    final catalogs = <Map<String, Object?>>[];
+    var remaining = _maxCatalogSetBytes;
+    var errors = 0;
+    var warnings = 0;
+    for (final path in paths) {
+      final asset = _readJsonAsset(path, remaining);
+      remaining -= asset.size;
+      final document = asset.document;
+      final repeated = document.duplicateEntries;
+      final messages = _easyLocalizationMessages(document.data);
+      final locations = repeated == 0
+          ? const <Map<String, Object>>[]
+          : _duplicateJsonLocations(document.text);
+      final values = !includeValues
+          ? null
+          : repeated == 0
+          ? _reportDuplicateValues(messages)
+          : _unavailableDuplicateValues('duplicate_keys');
+      final groups = values?['group_count'] as int? ?? 0;
+      errors += repeated;
+      warnings += groups;
+      catalogs.add({
+        'path': path,
+        'sha256': asset.digest,
+        'status': _status(repeated, groups),
+        'duplicate_entries': repeated,
+        'duplicate_keys': locations,
+        if (repeated > locations.length)
+          'entries_omitted': repeated - locations.length,
+        if (includeValues) 'duplicate_values': values,
+      });
+    }
+    return {
+      'adapter': 'easy-localization-json',
+      'status': _status(errors, warnings),
+      'catalogs': catalogs,
+      'counts': {
+        'catalogs': catalogs.length,
+        'errors': errors,
+        'warnings': warnings,
+      },
+    };
+  }
+
+  // Inspect only validated JSON. The decoded map has lost repeated members.
+  // An offset identifies the precise object even when keys contain dots.
+  static List<Map<String, Object>> _duplicateJsonLocations(String text) {
+    final locations = <Map<String, Object>>[];
+    final objects = <Set<String>>[];
+    for (var index = 0; index < text.length; index++) {
+      switch (text.codeUnitAt(index)) {
+        case 0x7b: // {
+          if (objects.length >= _maxJsonDepth) {
+            throw const FormatException(
+              'JSON catalog exceeds the nesting limit.',
+            );
+          }
+          objects.add(<String>{});
+        case 0x7d: // }
+          objects.removeLast();
+        case 0x22:
+          final start = index;
+          index = _jsonStringEnd(text, start) - 1;
+          final property = _jsonProperty(text, start, index + 1);
+          if (property == null) continue;
+          final key = property.name;
+          if (!objects.last.add(key) && key.length <= _maxReportedKeyLength) {
+            locations.add({'key': key, 'offset_utf16': start});
+          }
+      }
+      if (locations.length == _maxReportedKeys) break;
+    }
+    return locations;
+  }
+
   /// Compares the declared string leaves of explicit Easy Localization assets.
   Map<String, Object?> auditEasyLocalizationJson(
     String source,
@@ -1828,23 +1945,14 @@ final class LocalizationService {
     }
     var remaining = _maxCatalogSetBytes;
     ({Map<String, String> messages, String digest}) read(String path) {
-      if (p.posix.extension(path).toLowerCase() != '.json') {
-        throw const FormatException('Specify a project-relative JSON catalog.');
+      final asset = _readJsonAsset(path, remaining);
+      remaining -= asset.size;
+      if (asset.document.duplicateEntries != 0) {
+        throw FormatException('Duplicate JSON object keys in $path.');
       }
-      final file = File(project.resolve(path));
-      if (FileSystemEntity.typeSync(file.path, followLinks: false) !=
-          FileSystemEntityType.file) {
-        throw const FormatException('Expected a regular JSON catalog.');
-      }
-      final bytes = _readBytes(
-        file,
-        path,
-        remaining < _maxCatalogBytes ? remaining : _maxCatalogBytes,
-      );
-      remaining -= bytes.length;
       return (
-        messages: _easyLocalizationMessages(_decodeAddDocument(bytes, path)),
-        digest: _digest(bytes),
+        messages: _easyLocalizationMessages(asset.document.data),
+        digest: asset.digest,
       );
     }
 
@@ -2004,8 +2112,10 @@ final class LocalizationService {
   ) {
     final messages = <String, String>{};
     final exact = <String, String>{};
+    // A short asset can repeat the same long prefix in thousands of paths.
+    var remainingKeyUnits = _maxExpandedKeyUnits;
     void collect(Map<String, dynamic> branch, String prefix, int depth) {
-      if (depth > 32) {
+      if (depth > _maxJsonDepth) {
         throw const FormatException('JSON catalog exceeds the nesting limit.');
       }
       for (final MapEntry(:key, :value) in branch.entries) {
@@ -2014,6 +2124,13 @@ final class LocalizationService {
             (dotted && (prefix.isNotEmpty || value is! String))) {
           throw const FormatException(
             'Invalid key structure in nested JSON catalog.',
+          );
+        }
+        remainingKeyUnits -=
+            key.length + (prefix.isEmpty ? 0 : prefix.length + 1);
+        if (remainingKeyUnits < 0) {
+          throw const FormatException(
+            'Expanded JSON keys exceed the catalog limit.',
           );
         }
         final path = prefix.isEmpty ? key : '$prefix.$key';
@@ -2096,7 +2213,7 @@ final class LocalizationService {
           if (duplicates) 'duplicate_entries': 0,
           if (duplicates) 'duplicate_keys': const [],
           if (includeValues)
-            'duplicate_values': _reportDuplicateValues(catalog),
+            'duplicate_values': _reportDuplicateValues(catalog.messages),
         },
       );
     } on FormatException catch (error) {
@@ -2268,16 +2385,18 @@ final class LocalizationService {
       return _unavailableDuplicateValues('duplicate_message_keys');
     }
     try {
-      return _reportDuplicateValues(_parse(relative, document.data));
+      return _reportDuplicateValues(_parse(relative, document.data).messages);
     } on FormatException {
       // Retain the duplicate-key findings even if metadata validation fails.
       return _unavailableDuplicateValues('invalid_catalog');
     }
   }
 
-  static Map<String, Object?> _reportDuplicateValues(_Catalog catalog) {
+  static Map<String, Object?> _reportDuplicateValues(
+    Map<String, String> messages,
+  ) {
     final byValue = <String, List<String>>{};
-    for (final entry in catalog.messages.entries) {
+    for (final entry in messages.entries) {
       if (entry.value.trim().isEmpty) continue;
       byValue.putIfAbsent(entry.value, () => []).add(entry.key);
     }
@@ -2330,20 +2449,29 @@ final class LocalizationService {
           final start = index;
           index = _jsonStringEnd(text, start) - 1;
           if (depth != 1) continue;
-          var next = index + 1;
-          while (next < text.length && text.codeUnitAt(next) <= 0x20) {
-            next++;
-          }
-          if (next < text.length && text.codeUnitAt(next) == 0x3a) {
-            final name = jsonDecode(text.substring(start, index + 1)) as String;
-            next++;
-            while (text.codeUnitAt(next) <= 0x20) {
-              next++;
-            }
-            yield (name: name, valueStart: next);
-          }
+          final property = _jsonProperty(text, start, index + 1);
+          if (property != null) yield property;
       }
     }
+  }
+
+  // The caller supplies the span of a string in an already parsed document.
+  static ({String name, int valueStart})? _jsonProperty(
+    String text,
+    int start,
+    int end,
+  ) {
+    var next = end;
+    while (next < text.length && text.codeUnitAt(next) <= 0x20) {
+      next++;
+    }
+    if (next == text.length || text.codeUnitAt(next) != 0x3a) return null;
+    next++;
+    while (text.codeUnitAt(next) <= 0x20) {
+      next++;
+    }
+    final name = jsonDecode(text.substring(start, end)) as String;
+    return (name: name, valueStart: next);
   }
 
   static int _jsonStringEnd(String text, int quote) {
