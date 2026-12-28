@@ -72,13 +72,14 @@ final class GenerationService {
     ];
   }
 
-  /// Describes inputs without reading template contents, substituting values
-  /// or resolving project symbols. Binding declarations take precedence.
+  /// Describes inputs without substituting values or resolving project symbols.
+  /// Only validation reads template files. Binding declarations take precedence.
   Map<String, Object?> inspectCustomGenerator(
     String generator,
-    Map<String, Map<String, String>> bindings,
-  ) {
-    final template = inspectCustomTemplate(generator);
+    Map<String, Map<String, String>> bindings, {
+    bool validate = false,
+  }) {
+    final template = inspectCustomTemplate(generator, validate: validate);
     final definition = _custom[generator]!;
     final inputs = definition.variables.keys.toList()..sort();
     final extra =
@@ -117,10 +118,39 @@ final class GenerationService {
                   : 'default',
           },
       ],
+      if (validate) 'invalid_path_patterns': _invalidPathPatterns(definition),
       'undeclared_bindings': extra,
       'required_dependencies': required,
       'missing_dependencies': missing,
     };
+  }
+
+  // Check literal constraints without substituting user values. A placeholder
+  // can supply the file extension, so a dynamic suffix needs a concrete make.
+  static List<String> _invalidPathPatterns(_Definition definition) {
+    final invalid = <String>[];
+    for (final (field, pattern) in [
+      ('output', definition.output),
+      ('naming', definition.naming),
+    ]) {
+      try {
+        final parts = _pathSegments(pattern.replaceAll(_placeholder, 'x'));
+        if (field != 'naming') continue;
+        final placeholders = _placeholder.allMatches(pattern);
+        final canEndInDart =
+            pattern.endsWith('.dart') ||
+            (placeholders.isNotEmpty &&
+                '.dart'.endsWith(pattern.substring(placeholders.last.end)));
+        if (parts.length != 1 ||
+            placeholders.any((match) => match[1] == 'feature_path') ||
+            !canEndInDart) {
+          invalid.add(field);
+        }
+      } on FormatException {
+        invalid.add(field);
+      }
+    }
+    return invalid;
   }
 
   /// Inspects one exact custom template, optionally validating placeholders.

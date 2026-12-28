@@ -253,7 +253,9 @@ These tasks extend decomposition of the 11 parent workstreams. Readiness follows
 | T-011g | §§11 and 82, C52.9, T-011d–f | Verify the installed receipt, resources and catalog against a reviewed descriptor from local files or a pinned Git commit. Test drift, missing files, provenance, link safety and read-only CLI behavior. | Linux verified |
 | T-011h | §§11, 82 and 86, T-011g, T-002p–q, C52.10 | Report declared SDK compatibility from the exact captured bundle during local and pinned Git review. Verify compatible, mismatched, absent and unknown SDK evidence without writes or implicit approval. | Linux verified |
 | T-002t | §§19–20, T-003m, T-012d, E02.3 | Inspect one effective custom generator, its source, declared inputs, core bindings and runtime package requirements without rendering or exposing defaults. Verify project overrides, installed profiles, missing packages and invalid names. | Linux verified |
-| T-002u | §§19–20, T-002t, E02.4 | Validate a custom generator definition against template placeholders, package declarations and actual core selectors. Distinguish malformed definitions from unavailable evidence and prove no rendering or writes. | In progress |
+| T-002u | §§19–20, T-002t, E02.4 | Validate a custom generator definition against template placeholders, package declarations and actual core selectors. Distinguish malformed definitions from unavailable evidence and prove no rendering or writes. | Linux verified |
+| T-002v | §§19–20, E02.5, T-002u | Create one portable generator definition from a bounded local template with explicit output and naming patterns. Verify deterministic dry-run, safe create-only destination, placeholder checks and a rendered round trip. | In progress |
+| T-002w | §§19 and 88, T-002v, T-001na, E02.1 | Import the definition into project configuration with reviewed digest checks and backup. Verify stale and conflict refusal, unchanged unrelated settings and actual make output. | Queued |
 
 ## Roadmap and implementation slices
 

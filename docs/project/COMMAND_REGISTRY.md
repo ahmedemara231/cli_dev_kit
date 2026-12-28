@@ -17,6 +17,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C02, C11, E01, E02 | `profile list`, `profile inspect`, `profile import`, `generator list`, `make list`, `make TYPE NAME` | profile and generation tests |
 | C11.6, C02.15 | `generator list`, `make list`, `make TYPE NAME` | Optional per-generator `required_dependencies` checks direct runtime declarations. See generation_test.dart and the Greenhouse Flutter workflow. |
 | E02.3 | `generator inspect TYPE` | Effective custom definition metadata. Exit 4 for missing dependencies or template evidence and undeclared bindings. |
+| E02.4 | `generator validate TYPE` | Exit 3 for definition errors, exit 4 for unavailable evidence. Does not render or write. |
 | C52.3 | `profile inspect-bundle FILE` | `test/profile_bundle_cli_test.dart`. Checks the descriptor and exact project-scoped bundle member bytes. Exit 4 reports an occupied exact profile destination. |
 | C52.4 | `profile export-bundle ID VERSION OUTPUT [--resource PATH ...] [--license ID] [--dry-run]` | `test/profile_bundle_cli_test.dart`. Exports a deterministic descriptor and byte-exact selected resources through protected create-only writes. |
 | C52.5 | `profile install FILE --dry-run` | `test/profile_bundle_cli_test.dart`. Reports reviewed digests and version-scoped destinations. Exit 4 reports blocked destinations. |

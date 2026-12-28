@@ -4649,6 +4649,11 @@ capabilities:
       input sources, core declarations and missing direct dependencies without rendering.
     specification_section: 19
     status: verified
+  - id: E02.4
+    requirement: Validate the effective generator definition and resolve its public role bindings
+      without generating files or reporting template bodies, defaults or resolved values.
+    specification_section: 19
+    status: verified
   acceptance_criteria:
   - Register arbitrary compatible generators with versioned templates, validation, conditional inputs and role bindings.
   implementation_paths:
@@ -4662,6 +4667,7 @@ capabilities:
   - profile import
   - generator list
   - generator inspect TYPE
+  - generator validate TYPE
   - make list
   - make TYPE NAME
   tests:
@@ -4674,13 +4680,14 @@ capabilities:
     evidence:
     - T-002t/Custom generator inspection
     - T-012d/Riverpod and custom generator dependencies
-    source_revision: T-002t checkpoint
+    - T-002u/Custom generator validation
+    source_revision: T-002u checkpoint
   limitations:
-  - Inspection covers declarations only. Generator validation, conditional inputs and lifecycle remain open.
+  - Concrete values, destination conflicts and builds need separate verification. Conditional inputs and lifecycle remain open.
   blockers: []
   remaining_tasks:
   - Register arbitrary compatible generators with versioned templates, validation, conditional inputs and role bindings.
-  next_action: Validate effective custom generators in T-002u.
+  next_action: Create portable generator definitions in T-002v, then support reviewed import.
 - id: E03
   name: Core Infrastructure Configuration
   specification_refs:

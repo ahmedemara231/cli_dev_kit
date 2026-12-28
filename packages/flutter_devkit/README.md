@@ -28,6 +28,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `profile list\|inspect [ID VERSION]`, `profile validate [ID VERSION]`, `profile import FILE` | Inspect, check or install local profile versions. |
 | `generator list`, `make list` | Inspect compatible generator types. |
 | `generator inspect TYPE` | Inspect a custom generator’s origin, template reference, output patterns, inputs, core selectors and direct package requirements. |
+| `generator validate TYPE` | Check a definition and resolve its public core bindings without rendering or writing files. |
 | `template list` | List effective custom generator template sources. Missing and invalid paths yield partial output and exit code 4. |
 | `template inspect GENERATOR`, `template validate GENERATOR` | Inspect an exact effective custom template and check nonempty UTF-8 source and declared placeholders. Validation covers up to 16 MiB of source. |
 | `template extract SOURCE OUTPUT --replace NAME=LITERAL` | Extract a template from one selected Dart file using exact literal replacements. `--dry-run` previews the create-only output. |
@@ -166,8 +167,12 @@ Use `generator inspect TYPE` to see which generator definition wins when the
 project overrides a pinned profile. Input names are sorted and labeled
 `required`, `default` or `core_role`. Default values and template bodies are
 omitted. Missing dependencies or templates and undeclared bindings produce
-exit 4. Inspection leaves source validation and actual role resolution to
-separate checks.
+exit 4. Run `generator validate TYPE` to check the template source, declared
+placeholders, static output patterns and actual public role bindings. Exit 3
+reports a failed definition check. Exit 4 reports incomplete evidence, such
+as an unavailable package, template file or public role. The command omits
+resolved values. Use `make TYPE NAME --dry-run` for the concrete path and
+rendered output checks.
 
 A custom generator may declare `required_dependencies` alongside `output` and
 `naming`. Use a list of 1–128 distinct lowercase Pub package names (up to 255

@@ -46,6 +46,111 @@ void main() {
     return result;
   }
 
+  test(
+    'validates template, static paths and package gates without rendering',
+    () async {
+      const command = ['generator', 'validate', 'card'];
+      void configure({String output = 'lib', String naming = '{{name}}.dart'}) {
+        write('devkit.yaml', '''
+schema_version: 1
+profile: custom
+generators:
+  card:
+    template: card.txt
+    output: '$output'
+    naming: '$naming'
+    variables: {label: null}
+    required_dependencies: [display]
+''');
+      }
+
+      configure();
+      final missing = (await run(command, 4))['data'];
+      expect(missing['missing_dependencies'], ['display']);
+      expect(missing['template']['validation']['status'], 'unavailable');
+      write('card.txt', 'private_source {{unknown}}');
+      final invalid = await run(command, 3);
+      expect(jsonEncode(invalid), isNot(contains('private_source')));
+      expect(invalid['data']['status'], 'invalid');
+      write('card.txt', 'class {{class_name}} { final label = "{{label}}"; }');
+      expect((await run(command, 4))['data']['status'], 'partial');
+      write('pubspec.yaml', 'dependencies: {display: any}');
+      configure(output: '../lib', naming: 'nested/{{name}}.txt');
+      expect((await run(command, 3))['data']['invalid_path_patterns'], [
+        'output',
+        'naming',
+      ]);
+      configure(naming: '{{feature_path}}.dart');
+      expect((await run(command, 3))['data']['invalid_path_patterns'], [
+        'naming',
+      ]);
+      configure();
+      final before = snapshot();
+      final complete = (await run(command, 0))['data'];
+      expect(complete['status'], 'valid');
+      expect(complete['validation_scope'], 'definition');
+      expect(complete['core_bindings'], 'not_required');
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
+    'validates actual public bindings without exposing resolved values',
+    () async {
+      write('pubspec.yaml', 'name: demo\nenvironment:\n  sdk: ^3.13.0\n');
+      write(
+        '.dart_tool/package_config.json',
+        jsonEncode({
+          'configVersion': 2,
+          'packages': [
+            {
+              'name': 'demo',
+              'rootUri': '../',
+              'packageUri': 'lib/',
+              'languageVersion': '3.13',
+            },
+          ],
+        }),
+      );
+      write('lib/src/model.dart', 'class LocalModel {}');
+      write('lib/demo.dart', "export 'src/model.dart';");
+      const config = '''
+schema_version: 1
+profile: custom
+infrastructure_roots: [lib/src]
+infrastructure_roles:
+  model: {symbol: LocalModel}
+generators:
+  card:
+    content: "import '{{uri}}';"
+    output: lib/cards
+    naming: '{{name}}.dart'
+    variables: {uri: null}
+generator_role_bindings:
+  card:
+    uri: {role: model, select: import_uri}
+''';
+      const command = ['generator', 'validate', 'card'];
+      write('devkit.yaml', config.replaceFirst('role: model', 'role: unknown'));
+      expect((await run(command, 3))['data']['unconfigured_role_inputs'], [
+        'uri',
+      ]);
+      write('devkit.yaml', config.replaceFirst('uri: {role:', 'other: {role:'));
+      expect((await run(command, 3))['data']['undeclared_bindings'], ['other']);
+      write('devkit.yaml', config);
+      final before = snapshot();
+      final resolved = await run(command, 0);
+      expect(resolved['data']['core_bindings'], 'resolved');
+      expect(jsonEncode(resolved), isNot(contains('package:demo')));
+      expect(jsonEncode(resolved), isNot(contains('LocalModel')));
+      expect(snapshot(), before);
+      write('lib/demo.dart', 'library;');
+      final after = snapshot();
+      expect((await run(command, 4))['data']['core_bindings'], 'unresolved');
+      expect(snapshot(), after);
+    },
+  );
+
   Map<String, dynamic> templateFrom(Map<String, dynamic> result) {
     final data = result['data'] as Map;
     expect(data['scope'], 'effective_custom_generators');

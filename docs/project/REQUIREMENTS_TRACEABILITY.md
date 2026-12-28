@@ -116,6 +116,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C11.5 | §18 | `api_models.dart`, `api_models_test.dart` and `api_model_cli_test.dart` exercise strict nested DTO field codecs. |
 | C11.6 | §§18–19, 92 | T-012d verifies runtime dependency declarations for listing, decision links and rendering, including shadowed built-ins, development-only declarations and overrides. Existing generation, binding, template and Flutter tests establish partial C11.1–4 coverage. |
 | E02.3 | §§19–20 | T-002t checks exact effective project and pinned generator metadata. T-003m, T-012d and core_bindings tests provide partial E02.1–2 evidence. |
+| E02.4 | §§19–20 | T-002u verifies template and static path patterns, required packages, declared variables and public bindings. Tests distinguish invalid definitions and missing evidence. |
 | C16.5 | §28 | `api_models.dart` and the T-004d and T-004e Dart codec tests verify typed selected component generation. |
 | C16.6 | §28 | `api_models.dart`, `json_pointer.dart` and the T-004e service and CLI tests verify scoped reference resolution and rejection before writing. |
 | C16.7 | §28 | Bounded read-only Swagger 2 operation inspection verifies exact source bytes, effective parameter identity and override, explicit unresolved references and malformed input refusal. |

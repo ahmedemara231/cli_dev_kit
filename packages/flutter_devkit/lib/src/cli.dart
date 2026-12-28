@@ -103,6 +103,7 @@ Commands
   make feature --spec FILE                 Generate a scaffold from an exact feature draft
   generator list                            List available generator types
   generator inspect TYPE                    Describe an effective custom generator
+  generator validate TYPE                   Check the template, packages and core roles
   template list                             List effective custom generator templates
   template inspect GENERATOR                Show metadata for an exact custom template
   template validate GENERATOR               Check bounded source and declared placeholders
@@ -598,11 +599,15 @@ final class DevKitCli {
         );
       case 'generator':
         if (command case ['generator', 'list']) return _generatorList(project);
-        if (command case ['generator', 'inspect', final type]) {
-          return _inspectGenerator(project, type);
+        if (command case ['generator', 'inspect' || 'validate', final type]) {
+          return _inspectGenerator(
+            project,
+            type,
+            validate: command[1] == 'validate',
+          );
         }
         throw const FormatException(
-          'Usage: devkit generator list | inspect TYPE',
+          'Usage: devkit generator list | inspect TYPE | validate TYPE',
         );
       case 'template':
         return _template(
@@ -2424,21 +2429,92 @@ final class DevKitCli {
     if (chunk.isNotEmpty) yield chunk;
   }
 
-  _Result _inspectGenerator(Project project, String type) {
+  Future<_Result> _inspectGenerator(
+    Project project,
+    String type, {
+    required bool validate,
+  }) async {
     final raw = project.config();
     final config = ProfileCatalog(project).effectiveConfig(raw);
     final generation = GenerationService(project.root, config);
-    final bindings = CoreBindings(project, config).declarationsFor(type);
-    final metadata = generation.inspectCustomGenerator(type, bindings);
+    final core = CoreBindings(project, config);
+    final bindings = core.declarationsFor(type);
+    final metadata = generation.inspectCustomGenerator(
+      type,
+      bindings,
+      validate: validate,
+    );
     final local = raw['generators'];
-    final data = redactConfigurationForDisplay({
+    final details = <String, Object?>{
       'scope': 'effective_custom_generators',
       'profile': generation.profile,
       if (config.containsKey('profile_version'))
         'profile_version': config['profile_version'],
       'origin': local is Map && local.containsKey(type) ? 'project' : 'catalog',
       ...metadata,
-    });
+    };
+    if (validate) {
+      final validation = (metadata['template'] as Map)['validation'] as Map;
+      final roles = config['infrastructure_roles'];
+      final unconfigured =
+          bindings.entries
+              .where(
+                (entry) =>
+                    roles is! Map || !roles.containsKey(entry.value['role']),
+              )
+              .map((entry) => entry.key)
+              .toList()
+            ..sort();
+      final invalid =
+          validation['status'] == 'invalid' ||
+          (metadata['invalid_path_patterns'] as List).isNotEmpty ||
+          (metadata['undeclared_bindings'] as List).isNotEmpty ||
+          unconfigured.isNotEmpty;
+      final ready =
+          !invalid &&
+          validation['status'] == 'valid' &&
+          metadata['status'] == 'inspected';
+      var bindingStatus = bindings.isEmpty ? 'not_required' : 'skipped';
+      if (ready && bindings.isNotEmpty) {
+        try {
+          await core.resolve(type, const {});
+          bindingStatus = 'resolved';
+        } on FormatException {
+          bindingStatus = 'unresolved';
+        } on FileSystemException {
+          bindingStatus = 'unavailable';
+        }
+      }
+      final passed = ready && (bindings.isEmpty || bindingStatus == 'resolved');
+      final evidence = redactConfigurationForDisplay({
+        ...details,
+        'validation_scope': 'definition',
+        'status': invalid
+            ? 'invalid'
+            : passed
+            ? 'valid'
+            : 'partial',
+        'unconfigured_role_inputs': unconfigured,
+        'core_bindings': bindingStatus,
+      });
+      if (invalid) {
+        return _Result.error(
+          3,
+          'validation_failed',
+          'Generator definition checks failed.',
+          evidence,
+        );
+      }
+      return passed
+          ? _Result.ok(evidence)
+          : _Result.error(
+              4,
+              'partial',
+              'Generator evidence is incomplete. Check the template, dependencies and core roles.',
+              evidence,
+            );
+    }
+    final data = redactConfigurationForDisplay(details);
     return metadata['status'] == 'inspected'
         ? _Result.ok(data)
         : _Result.error(
