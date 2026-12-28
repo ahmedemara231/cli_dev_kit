@@ -81,7 +81,9 @@ final class ProfileCatalog {
 
   /// Checks the exact profile member without installing or selecting it.
   Map<String, Object?> bundleManifestEvidence(List<int> bytes) {
-    final (:id, :version, :destination, normalized: _) = bundleManifest(bytes);
+    final (:id, :version, :destination, :sdk, normalized: _) = bundleManifest(
+      bytes,
+    );
     final absolute = project.resolve(destination);
     final occupied =
         FileSystemEntity.typeSync(absolute, followLinks: false) !=
@@ -91,11 +93,18 @@ final class ProfileCatalog {
       'version': version,
       'destination': destination,
       'destination_status': occupied ? 'occupied' : 'available',
+      ...sdk,
     };
   }
 
   /// Validates a bundle's profile and identifies its exact catalog record.
-  ({String id, String version, String destination, String normalized})
+  ({
+    String id,
+    String version,
+    String destination,
+    String normalized,
+    Map<String, Object?> sdk,
+  })
   bundleManifest(List<int> bytes) {
     final manifest = _parse(
       decodeProjectYamlObject(
@@ -111,6 +120,7 @@ final class ProfileCatalog {
       version: version,
       destination: _path(id, version),
       normalized: _encodeManifest(manifest),
+      sdk: _manifestSdkEvidence(manifest),
     );
   }
 
@@ -341,8 +351,12 @@ final class ProfileCatalog {
     };
   }
 
-  Map<String, Object?> sdkEvidence(String id, String version) {
-    final manifest = load(id, version);
+  Map<String, Object?> sdkEvidence(String id, String version) =>
+      _manifestSdkEvidence(load(id, version));
+
+  // A bundle under review may differ from an installed record with the same
+  // identity. Always evaluate the constraints on the exact parsed manifest.
+  Map<String, Object?> _manifestSdkEvidence(Map<String, Object?> manifest) {
     final dart = manifest['dart_sdk'];
     final flutter = manifest['flutter_sdk'];
     final flutterVersion = flutter == null

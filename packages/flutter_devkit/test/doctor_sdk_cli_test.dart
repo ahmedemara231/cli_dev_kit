@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -115,6 +116,35 @@ void main() {
       profileFile.writeAsStringSync(
         'schema_version: 1\nid: fixture\nversion: $version\nflutter_sdk: "$constraint"\n',
       );
+      final bundle = File(p.join(project.path, 'bundle.json'));
+      bundle.writeAsStringSync(
+        jsonEncode({
+          'schema_version': 1,
+          'profile': {
+            'path': 'profile.yaml',
+            'sha256': sha256.convert(profileFile.readAsBytesSync()).toString(),
+          },
+          'resources': [],
+        }),
+      );
+      final preview = await cli([
+        'profile',
+        'install',
+        'bundle.json',
+        '--dry-run',
+      ], 0);
+      expect(preview['compatibility_status'], 'pending');
+      expect(preview['trust_status'], 'pending');
+      expect((preview['profile'] as Map)['flutter_sdk'], {
+        'constraint': constraint,
+        'status': version == '1.0.0' ? 'compatible' : 'incompatible',
+        'cached_version': '3.50.1',
+      });
+      expect(
+        File(p.join(project.path, preview['receipt_path'] as String))
+            .existsSync(),
+        isFalse,
+      );
       await cli(['profile', 'import', 'profile.yaml'], 0);
     }
     expect(
@@ -145,6 +175,15 @@ void main() {
     );
 
     cache.deleteSync();
+    final collision = await cli([
+      'profile',
+      'inspect-bundle',
+      'bundle.json',
+    ], 4);
+    expect((collision['profile'] as Map)['flutter_sdk'], {
+      'constraint': '>=4.0.0',
+      'status': 'unavailable',
+    });
     expect(
       (await cli([
         'profile',

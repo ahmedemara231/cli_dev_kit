@@ -4502,6 +4502,11 @@ capabilities:
       exact receipt, provenance, normalized profile and declared resources.
     specification_section: 82
     status: verified
+  - id: C52.10
+    requirement: Evaluate advisory SDK constraints on exact local and pinned Git profile bundle
+      manifests before installation, with explicit unavailable evidence and no implicit migration.
+    specification_section: 82
+    status: verified
   acceptance_criteria:
   - Share and explicitly update pinned versioned profiles across local, Git and approved sources.
   implementation_paths:
@@ -4522,6 +4527,7 @@ capabilities:
   - packages/flutter_devkit/test/profile_bundle_cli_test.dart
   - packages/flutter_devkit/test/profile_bundle_install_test.dart
   - packages/flutter_devkit/test/profile_bundle_git_test.dart
+  - packages/flutter_devkit/test/doctor_sdk_cli_test.dart
   verification:
     status: partial
     evidence:
@@ -4532,7 +4538,8 @@ capabilities:
     - T-011e/Exact Git profile bundle inspection
     - T-011f/Reviewed exact Git profile bundle publication and update
     - T-011g/Installed bundle verification
-    source_revision: T-011g checkpoint
+    - T-011h/Captured bundle SDK constraints
+    source_revision: T-011h checkpoint
   limitations:
   - Local inspection checks exact declared bytes and reports catalog collision evidence.
   - Local export includes only explicit resources and leaves active selection unchanged.
@@ -4540,7 +4547,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Share and explicitly update pinned versioned profiles across local, Git and approved sources.
-  next_action: Review captured local and pinned Git SDK constraints in T-011h.
+  next_action: Define publisher trust evidence and remaining compatibility contracts for supported distribution.
 - id: C53
   name: Community Ecosystem
   specification_refs:

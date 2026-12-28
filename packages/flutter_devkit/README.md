@@ -171,6 +171,14 @@ built-in. A development dependency, override or transitive package alone
 cannot satisfy the check. Flutter requires `sdk: flutter`. Use Pub and analysis
 to check actual version compatibility and imports.
 
+When reviewing a bundle with `profile inspect-bundle FILE` or
+`profile install FILE --dry-run`, look under `profile.dart_sdk` and
+`profile.flutter_sdk` for declared constraints. These advisory checks use
+the running Dart version and the cached Flutter version without launching
+Flutter. An absent constraint produces no field. A missing Flutter cache
+produces `unavailable`. Even on a catalog collision the evidence describes
+the selected bundle, including when read from a pinned Git commit.
+
 To check an installed profile without changing it, use
 `devkit profile verify-install FILE --expect-descriptor SHA` with the reviewed
 bundle descriptor and its SHA-256 digest. For a Git installation, include

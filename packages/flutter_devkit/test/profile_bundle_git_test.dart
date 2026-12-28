@@ -48,11 +48,13 @@ void main() {
   ({List<int> profileBytes, List<int> descriptorBytes}) writeBundle({
     String directory = project,
     String description = privateDescription,
+    String? dartSdk,
     List<int> resourceBytes = originalResource,
   }) {
     final profileBytes = utf8.encode(
       'schema_version: 1\r\nid: $id\r\nversion: $version\r\n'
-      'description: $description\r\n',
+      'description: $description\r\n'
+      '${dartSdk == null ? '' : 'dart_sdk: "$dartSdk"\r\n'}',
     );
     final descriptorBytes = bundleBytes(profileBytes, [
       member(resource, resourceBytes),
@@ -143,7 +145,7 @@ void main() {
     test(
       'uses historical tree blobs independently of HEAD, stage and worktree',
       () async {
-        final original = writeBundle();
+        final original = writeBundle(dartSdk: '>=999.0.0');
         git(['add', '--all']);
         git([
           'update-index',
@@ -184,6 +186,11 @@ void main() {
         expect(matchedProfile['destination'], catalog);
         expect(matchedProfile['destination_status'], 'available');
         expect(matchedProfile['path'], 'profile.yaml');
+        expect(matchedProfile['dart_sdk'], {
+          'constraint': '>=999.0.0',
+          'status': 'incompatible',
+        });
+        expect(matchedProfile, isNot(contains('flutter_sdk')));
         expect(matchedProfile['sha256'], digest(original.profileBytes));
         expect(matchedProfile['bytes'], original.profileBytes.length);
         expect(

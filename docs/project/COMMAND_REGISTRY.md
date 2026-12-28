@@ -23,6 +23,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C52.7 | `profile inspect-bundle FILE --from-commit SHA` | Inspects exact regular blobs from a full local Git commit ID, reporting object IDs and bundle digests. Collision still returns exit 4. |
 | C52.8 | `profile install FILE --from-commit SHA [--dry-run or --expect-descriptor SHA]` | Reviews and installs immutable bundle blobs. Recovery requires the same commit, descriptor path and digest. Profile activation remains separately reviewed. |
 | C52.9 | `profile verify-install FILE [--from-commit SHA] --expect-descriptor SHA` | Read-only receipt, catalog and member comparison. Exit 4 for drift, exit 2 for invalid reviewed inputs. |
+| C52.10 | `profile inspect-bundle`, `profile install`, `profile verify-install` | Optional advisory profile.dart_sdk and profile.flutter_sdk evidence is evaluated on the selected manifest. |
 | E04–E06, E08 | `core discover`, `core validate`, `core find`, `core index`, `core snapshots`, `core diff` | infrastructure and core snapshot tests |
 | C03, C04, C28, E34 | `skill list`, `rule list`, `rule validate`, `validate` | guidance and CLI workflow tests |
 | C10, C26, C31, E29, E32 | `feature import`, `feature list`, `feature inspect`, `feature pending`, `feature export` | feature and handoff tests |

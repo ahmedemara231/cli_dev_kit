@@ -293,6 +293,7 @@ final class _InstallPlanCapture {
       'destination_status': _status(manifest.destination),
       'normalized_sha256': sha256.convert(_normalized).toString(),
       'normalized_bytes': _normalized.length,
+      ...manifest.sdk,
     };
   }
 

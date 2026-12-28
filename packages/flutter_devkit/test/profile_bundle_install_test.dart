@@ -44,6 +44,7 @@ void main() {
   String bundle(
     String directory, {
     String profileDescription = description,
+    String? dartSdk,
     Map<String, List<int>> resources = const {empty: [], binary: binaryBytes},
   }) {
     final profile = utf8.encode('''
@@ -51,7 +52,7 @@ schema_version: 1
 id: $id
 version: $version
 description: $profileDescription
-''');
+${dartSdk == null ? '' : 'dart_sdk: "$dartSdk"\n'}''');
     write('$directory/profile.yaml', profile);
     final records = <Map<String, String>>[];
     for (final entry in resources.entries) {
@@ -116,6 +117,39 @@ description: $profileDescription
   });
 
   tearDown(() => root.deleteSync(recursive: true));
+
+  test(
+    'reports captured constraints even with a conflicting installed profile',
+    () async {
+      final approved = bundle('approved', dartSdk: 'any');
+      final expected = digest(file(approved).readAsBytesSync());
+      final applied = await success(
+        applyArguments(path: approved, expected: expected),
+      );
+      expect(
+        (applied['profile'] as Map)['dart_sdk'],
+        containsPair('status', 'compatible'),
+      );
+      final candidate = bundle('candidate', dartSdk: '>=999.0.0');
+      final before = snapshot();
+      final blocked = await run(['install', candidate, '--dry-run']);
+      expect(blocked.code, 4);
+      final proposed = (blocked.report['data'] as Map)['profile'] as Map;
+      expect(proposed['dart_sdk'], containsPair('status', 'incompatible'));
+      final verified = await success([
+        'verify-install',
+        approved,
+        '--expect-descriptor',
+        expected,
+      ]);
+      expect(verified['status'], 'matches');
+      expect(
+        verified['profile'],
+        containsPair('dart_sdk', {'constraint': 'any', 'status': 'compatible'}),
+      );
+      expect(snapshot(), before);
+    },
+  );
 
   List<String> verifyArgs() => [
     'verify-install',
