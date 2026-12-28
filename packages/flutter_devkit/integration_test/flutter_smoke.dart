@@ -67,6 +67,15 @@ Future<void> main(List<String> arguments) async {
       repository,
       expectedExit: expectedExit,
     );
+    final readingRoom = Directory(p.join(scratch.path, 'reading-room'))
+      ..createSync();
+    await _verifyReadingRoom(
+      flutter,
+      readingRoom,
+      Directory(p.join(fixtures.parent.path, 'reading_room')),
+      (args, {expectedExit = 0}) =>
+          devkit(args, app: readingRoom, expectedExit: expectedExit),
+    );
     await devkit(['init']);
     await devkit(['make', 'model', 'inventory']);
     await devkit(['make', 'screen', 'inventory']);
@@ -177,6 +186,111 @@ Map<String, String> _webArtifactHashes(Directory project, String output) => {
   for (final artifact in ['index.html', 'main.dart.js'])
     artifact: _fileHash(File(p.join(project.path, output, artifact))),
 };
+
+Future<void> _verifyReadingRoom(
+  String flutter,
+  Directory project,
+  Directory fixtures,
+  Future<String> Function(List<String>, {int expectedExit}) devkit,
+) async {
+  const core = 'lib/src/shelf.dart';
+  const barrel = 'lib/reading_room.dart';
+  const output = 'lib/views/saved_books_page.dart';
+  const skill = 'skills/shelf-view/SKILL.md';
+  _copyFixtures(fixtures, project, [
+    for (final name in [
+      'pubspec.yaml',
+      core,
+      barrel,
+      skill,
+      'test/shelf_test.dart',
+    ])
+      ('$name.txt', name),
+    for (final name in ['devkit.yaml', 'profile.yaml', 'feature.yaml'])
+      (name, name),
+  ]);
+  Future<Map> data(List<String> args) async =>
+      (jsonDecode(await devkit(args)) as Map)['data'] as Map;
+
+  await _run(flutter, ['pub', 'get'], project);
+  await devkit(['profile', 'import', 'profile.yaml']);
+  const use = ['profile', 'use', 'reading-room', '1.0.0'];
+  final initial = _projectFileHashes(project);
+  final pin = await data([...use, '--dry-run']);
+  _verifyFileHashes(project, initial);
+  await devkit([
+    ...use,
+    for (final key in ['baseline', 'candidate', 'profile']) ...[
+      '--expect-$key',
+      pin['${key}_sha256'] as String,
+    ],
+  ]);
+  await devkit(['profile', 'validate']);
+  final guidance = await data(['skill', 'validate', 'shelf-view']);
+  if ((guidance['skills'] as List).length != 1) {
+    throw StateError('The selected shelf guidance was not available.');
+  }
+  final discovery = await data(['core', 'validate']);
+  final role = (discovery['roles'] as List).single as Map;
+  if (role['status'] != 'resolved' ||
+      role['role'] != 'reading_list' ||
+      role['symbol'] != 'SavedTitles') {
+    throw StateError(
+      'The configured reading list must resolve to the shared Cubit.',
+    );
+  }
+
+  await devkit(['feature', 'import', 'feature.yaml']);
+  const make = ['make', 'feature', '--spec', 'feature.yaml', '--journal'];
+  final before = _projectFileHashes(project);
+  await devkit([...make, '--var', 'shelf_type=Unverified'], expectedExit: 2);
+  final preview = await data([...make, '--dry-run']);
+  _verifyFileHashes(project, before);
+  if ((preview['files'] as List).single != output ||
+      (preview['feature_specification'] as Map)['sha256'] !=
+          before['feature.yaml']) {
+    throw StateError(
+      'The preview must be bound to the selected feature draft.',
+    );
+  }
+  final applied = await data(make);
+  final current = _projectFileHashes(project);
+  final source = File(p.join(project.path, output)).readAsStringSync();
+  if (current[output] != (preview['sha256'] as Map)[output] ||
+      current[output] != (applied['sha256'] as Map)[output] ||
+      !source.contains("import 'package:reading_room/reading_room.dart';") ||
+      source.contains('package:reading_room/src/') ||
+      current[core] != initial[core] ||
+      current[barrel] != initial[barrel]) {
+    throw StateError(
+      'The generated page must reuse the original public contract.',
+    );
+  }
+  final receipt = await data([
+    'transaction',
+    'inspect',
+    applied['transaction_id'] as String,
+  ]);
+  if (receipt['status'] != 'complete' ||
+      (receipt['paths'] as List).single['status'] != 'matches') {
+    throw StateError('The generated page needs a complete matching receipt.');
+  }
+  final validation = await data(['validate', '--fast']);
+  final findings = (validation['findings'] as List).cast<Map>();
+  if (findings.length != 2 ||
+      findings.any((row) => row['status'] != 'passed')) {
+    throw StateError('Both custom architecture rules must pass.');
+  }
+  await _run(flutter, ['analyze', '--no-pub'], project);
+  await _run(flutter, ['test', '--no-pub', '--reporter', 'expanded'], project);
+  final pending = await data(['feature', 'pending']);
+  final item = (pending['enhancements'] as List).single as Map;
+  if (item['name'] != 'saved_books' ||
+      item['id'] != 'review_ordering' ||
+      item['status'] != 'pending') {
+    throw StateError('The ordering preference still needs a product decision.');
+  }
+}
 
 Future<String> _verifyPreview(
   Directory project,

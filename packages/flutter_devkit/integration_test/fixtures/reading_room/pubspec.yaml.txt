@@ -1,0 +1,15 @@
+name: reading_room
+description: Independent saved books fixture for the custom Cubit profile.
+publish_to: none
+environment:
+  sdk: '>=3.13.0 <4.0.0'
+dependencies:
+  bloc: 9.1.0
+  flutter:
+    sdk: flutter
+  material_ui: 1.11.1
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+flutter:
+  uses-material-design: true

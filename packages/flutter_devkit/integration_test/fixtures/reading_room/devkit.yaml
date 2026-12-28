@@ -1,0 +1,12 @@
+schema_version: 1
+profile: minimal
+infrastructure_roots: [lib/src]
+infrastructure_roles:
+  reading_list:
+    symbol: SavedTitles
+    library_uri: package:reading_room/src/shelf.dart
+generator_role_bindings:
+  feature:
+    shelf_type: {role: reading_list, select: symbol}
+    shelf_import: {role: reading_list, select: import_uri}
+skills: [skills/shelf-view]

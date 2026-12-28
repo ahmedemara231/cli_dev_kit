@@ -1,0 +1,65 @@
+schema_version: 1
+id: reading-room
+version: 1.0.0
+description: Reading views driven by the library's existing Cubit.
+generators:
+  feature:
+    content: |
+      import 'package:material_ui/material_ui.dart';
+      import '{{shelf_import}}';
+
+      class {{class_name}}Screen extends StatelessWidget {
+        const {{class_name}}Screen({super.key, required this.controller});
+
+        final {{shelf_type}} controller;
+
+        @override
+        Widget build(BuildContext context) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Saved books')),
+            body: StreamBuilder<List<String>>(
+              key: ObjectKey(controller),
+              stream: controller.stream,
+              initialData: controller.state,
+              builder: (context, snapshot) {
+                final titles = snapshot.requireData;
+                if (titles.isEmpty) {
+                  return const Center(child: Text('No saved books yet.'));
+                }
+                return ListView(
+                  children: [
+                    for (final title in titles)
+                      ListTile(
+                        title: Text(title),
+                        trailing: TextButton(
+                          onPressed: () => controller.remove(title),
+                          child: const Text('Remove'),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          );
+        }
+      }
+    output: lib/views
+    naming: '{{name}}_page.dart'
+    variables:
+      shelf_type: null
+      shelf_import: null
+rules:
+  - id: READING-CORE
+    severity: error
+    enforcement: deterministic
+    validator: required_paths
+    config:
+      paths: [lib/reading_room.dart, lib/src/shelf.dart]
+  - id: READING-VIEWS
+    severity: error
+    enforcement: deterministic
+    validator: file_name_pattern
+    scope: ['lib/views/*.dart']
+    config:
+      regex: '[a-z][a-z0-9_]*_page[.]dart'
+protected_paths: [lib/reading_room.dart, lib/src]

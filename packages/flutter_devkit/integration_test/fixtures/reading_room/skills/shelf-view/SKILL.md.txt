@@ -1,0 +1,11 @@
+---
+name: shelf-view
+description: Build a shelf view using the public library controller.
+metadata:
+  version: '1.0.0'
+---
+# Shelf view
+
+Use the reading list exposed by the library. The caller owns its Cubit.
+Show the current titles, update on stream events and remove only the selected
+title. Preserve insertion order until the ordering preference is reviewed.

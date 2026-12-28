@@ -247,7 +247,8 @@ These tasks extend decomposition of the 11 parent workstreams. Readiness follows
 | T-011d | T-011, C02, C52.1, C52.2, C52.5, T-011c | Apply one reviewed local bundle using exact current input digests and destination preconditions. Publish the compatible immutable catalog record after version-scoped resources. Verify competing writers, drift, interrupted recovery and unchanged active selection. | Complete for guarded local publication and Linux interruption recovery. |
 | T-011e | T-011, §82, C52.2, C52.6, T-011d | Inspect a normalized bundle descriptor and exact members from a full commit ID in the project repository. Verify immutable source selection, bounded regular blobs, conflicts and no checkout or writes. | Complete for SHA-1 and SHA-256 project Git repositories. |
 | T-011f | T-011, §82, C52.2, C52.6, C52.7, T-011e | Review and install a bundle from a full project Git commit by publishing captured blobs through the local receipt-first pipeline. Bind exact Git source provenance, preserve existing local receipts and verify reviewed update only after installation. | Complete for pinned Git publication and reviewed update in the selected project repository. |
-| T-012c | T-012, §90 B, C02, E06 | Run a synthetic no-AI profile through real shared contract reuse, generation and validation. Record executed and unresolved acceptance evidence. | In progress |
+| T-012c | T-012, §90 B, C02, E06 | Run a synthetic no-AI profile through real shared contract reuse, generation and validation. Record executed and unresolved acceptance evidence. | Linux verified |
+| T-012d | §92, T-012c, C02.15 | Exercise a separate Riverpod profile with distinct role, generator, naming and validator. Check dependencies, protected writes, offline generation, analysis and widget behavior. | In progress |
 
 ## Roadmap and implementation slices
 
