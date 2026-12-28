@@ -251,7 +251,7 @@ capabilities:
     requirement: Verify an independent Riverpod custom panel, including a public service,
       protected destination, missing package refusal, import validation and isolated overrides.
     specification_section: 92
-    status: implemented_unverified
+    status: verified
   acceptance_criteria:
   - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
     sources.
@@ -295,7 +295,8 @@ capabilities:
     - T-002s/Exact local profile manifest export
     - T-012c/Custom architecture Flutter
     - T-012d/Riverpod and custom generator dependencies
-    source_revision: T-012d checkpoint
+    - T-012d/Greenhouse replay
+    source_revision: 8c7d769
   limitations:
   - Combined profile acceptance, distributed sources, inheritance and explicit migration remain open.
   blockers: []

@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-012d, §92, C02.15 and C11.6 (in progress).** Confirm final Greenhouse CLI replay after selecting the public garden export, using the Dart Riverpod service and checking package declarations before discovery. Verify both refusal cases, unchanged service, public import, rule and widgets.
+1. **T-012e, §§90 H and 92, C02.3 and E35.4 (in progress).** Exercise the three public profiles with one CLI and compare their generated collection behavior, dependency isolation and custom feature type evidence.
 2. **T-006af, C22.32 (verified).** Ubuntu, macOS, Windows and Flutter passed in [run 51915900318 at e7400b3](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/51915900318).
 3. **T-006aa, C22.27 (verified).** The complete matrix at [run 51229639300 at 148fcaa](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/51229639300) includes the blank-token, backup and same-length stale input cases.
 4. Corrected T-006s and T-006z passed the full compatible native and Flutter matrix in [run 51228271355 at 17a3e25](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/51228271355).
