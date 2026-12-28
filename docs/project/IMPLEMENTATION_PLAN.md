@@ -249,7 +249,8 @@ These tasks extend decomposition of the 11 parent workstreams. Readiness follows
 | T-011f | T-011, §82, C52.2, C52.6, C52.7, T-011e | Review and install a bundle from a full project Git commit by publishing captured blobs through the local receipt-first pipeline. Bind exact Git source provenance, preserve existing local receipts and verify reviewed update only after installation. | Complete for pinned Git publication and reviewed update in the selected project repository. |
 | T-012c | T-012, §90 B, C02, E06 | Run a synthetic no-AI profile through real shared contract reuse, generation and validation. Record executed and unresolved acceptance evidence. | Linux verified |
 | T-012d | §92, T-012c, C02.15, C11.6 | Exercise a separate Riverpod profile with distinct role, generator, naming and validator. Check dependencies, protected writes, offline generation, analysis and widget behavior. | Linux verified |
-| T-012e | §§90 H, 92, T-012b–d, C02.3, E35.4 | Compare collection behavior in minimal, Cubit and Riverpod examples using the same CLI. Verify custom feature type preservation, compatible catalogs, no forced state packages, distinct naming and shared-state behavior in the combined Flutter run. | In progress |
+| T-012e | §§90 H, 92, T-012b–d, C02.3, E35.4 | Compare collection behavior in minimal, Cubit and Riverpod examples using the same CLI. Verify custom feature type preservation, compatible catalogs, no forced state packages, distinct naming and shared-state behavior in the combined Flutter run. | Linux verified |
+| T-011g | §§11 and 82, C52.9, T-011d–f | Verify the installed receipt, resources and catalog against a reviewed descriptor from local files or a pinned Git commit. Test drift, missing files, provenance, link safety and read-only CLI behavior. | In progress |
 
 ## Roadmap and implementation slices
 

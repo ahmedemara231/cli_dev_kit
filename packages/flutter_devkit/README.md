@@ -173,15 +173,20 @@ to check actual version compatibility and imports.
 
 ### Run the architecture examples
 
-From this package, run `dart run integration_test/flutter_smoke.dart` with
-Flutter on PATH. The test copies the public fixtures into temporary projects
+From this package, run
+`dart run integration_test/flutter_smoke.dart --profiles-only` with Flutter on
+PATH. Omit the flag to include localization, or use `--build-web` for the
+full run with production and preview Web builds. The test copies the public
+fixtures into temporary projects
 and removes the final `.txt` suffix from Dart sources and package manifests.
 Pub may download packages. A single compiled CLI runs offline with AI disabled.
+The run checks each app's generator catalog, package manifest and resolved
+state packages. Each collection uses the state mechanism selected by the app.
 
 | Project under `integration_test/fixtures` | Generation | Checks |
 | --- | --- | --- |
 | `openapi` | Minimal Flutter model and screen, OpenAPI list and form | Default UI and widget behavior |
-| `reading_room` | Import the Cubit profile, review and pin it, then run `make feature --spec feature.yaml --journal` | Public shelf export, skill, naming rules, receipt, book removal, controller replacement and pending ordering |
+| `reading_room` | Import the Cubit profile, review and pin it, then run `make feature --spec feature.yaml --journal` | Custom `curated_collection` type, public shelf export, skill, naming rules, receipt, book removal, controller replacement and pending ordering |
 | `greenhouse` | Import the Riverpod profile, load its pinned configuration and run `make panel watering` | Missing package and protected settings refusal, service import rule, provider updates and isolated overrides |
 
 Initialization can observe explicit local Pub workspace members and bounded

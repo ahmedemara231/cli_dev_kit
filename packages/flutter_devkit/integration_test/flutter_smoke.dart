@@ -5,9 +5,12 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 Future<void> main(List<String> arguments) async {
-  if (arguments.any((argument) => argument != '--build-web')) {
+  if (arguments.length > 1 ||
+      arguments.any(
+        (arg) => !const {'--build-web', '--profiles-only'}.contains(arg),
+      )) {
     throw ArgumentError(
-      'Usage: dart run integration_test/flutter_smoke.dart [--build-web]',
+      'Usage: dart run integration_test/flutter_smoke.dart [--build-web|--profiles-only]',
     );
   }
   final buildWeb = arguments.contains('--build-web');
@@ -41,6 +44,7 @@ Future<void> main(List<String> arguments) async {
       ),
       if (buildWeb) ('main.dart.txt', 'lib/main.dart'),
     ]);
+    final manifest = _fileHash(File(p.join(project.path, 'pubspec.yaml')));
     final snapshot = p.join(scratch.path, 'devkit.dill');
     await _run(Platform.resolvedExecutable, [
       'compile',
@@ -86,6 +90,16 @@ Future<void> main(List<String> arguments) async {
           devkit(args, app: greenhouse, expectedExit: expectedExit),
     );
     await devkit(['init']);
+    final minimal =
+        (jsonDecode(await devkit(['make', 'list']))['data']['types'] as List)
+            .cast<String>();
+    if (!minimal.contains('screen') ||
+        !minimal.contains('model') ||
+        minimal.contains('panel')) {
+      throw StateError(
+        'Minimal generators must be isolated from installed profiles.',
+      );
+    }
     await devkit(['make', 'model', 'inventory']);
     await devkit(['make', 'screen', 'inventory']);
     await devkit(['api', 'import', 'contract.yaml']);
@@ -115,6 +129,8 @@ Future<void> main(List<String> arguments) async {
       '--reporter',
       'expanded',
     ], project);
+    _verifyProfilePackages(project, manifest, const {});
+    if (arguments.contains('--profiles-only')) return;
     if (buildWeb) {
       await _run(flutter, ['build', 'web', '--no-pub'], project);
       final production = _webArtifactHashes(project, 'build/web');
@@ -196,6 +212,30 @@ Map<String, String> _webArtifactHashes(Directory project, String output) => {
     artifact: _fileHash(File(p.join(project.path, output, artifact))),
 };
 
+// Check the actual Pub graph independently of the template or project config.
+// The generated collections are compiled and exercised by each app's widgets.
+void _verifyProfilePackages(
+  Directory project,
+  String expectedManifest,
+  Set<String> expectedStatePackages,
+) {
+  final config = File(
+    p.join(project.path, '.dart_tool', 'package_config.json'),
+  );
+  final packages = (jsonDecode(config.readAsStringSync())['packages'] as List)
+      .map((row) => row['name'] as String)
+      .toSet();
+  final state = packages.intersection({'bloc', 'flutter_riverpod', 'riverpod'});
+  if (state.length != expectedStatePackages.length ||
+      !state.containsAll(expectedStatePackages) ||
+      _fileHash(File(p.join(project.path, 'pubspec.yaml'))) !=
+          expectedManifest) {
+    throw StateError(
+      'Unexpected state dependencies or manifest changes in ${p.basename(project.path)}.',
+    );
+  }
+}
+
 Future<void> _verifyGreenhouse(
   String flutter,
   Directory project,
@@ -218,6 +258,7 @@ Future<void> _verifyGreenhouse(
   Future<Map> data(List<String> args) async =>
       (jsonDecode(await devkit(args)) as Map)['data'] as Map;
 
+  final manifest = _fileHash(File(p.join(project.path, 'pubspec.yaml')));
   await _run(flutter, ['pub', 'get'], project);
   await devkit(['profile', 'import', 'profile.yaml']);
   _copyFixtures(fixtures, project, [('devkit.yaml', 'devkit.yaml')]);
@@ -272,6 +313,10 @@ Future<void> _verifyGreenhouse(
   if (finding['status'] != 'passed') {
     throw StateError('Panels cannot import private services.');
   }
+  _verifyProfilePackages(project, manifest, const {
+    'riverpod',
+    'flutter_riverpod',
+  });
   await _run(flutter, ['analyze', '--no-pub'], project);
   await _run(flutter, ['test', '--no-pub', '--reporter', 'expanded'], project);
 }
@@ -301,6 +346,7 @@ Future<void> _verifyReadingRoom(
   Future<Map> data(List<String> args) async =>
       (jsonDecode(await devkit(args)) as Map)['data'] as Map;
 
+  final manifest = _fileHash(File(p.join(project.path, 'pubspec.yaml')));
   await _run(flutter, ['pub', 'get'], project);
   await devkit(['profile', 'import', 'profile.yaml']);
   const use = ['profile', 'use', 'reading-room', '1.0.0'];
@@ -315,6 +361,12 @@ Future<void> _verifyReadingRoom(
     ],
   ]);
   await devkit(['profile', 'validate']);
+  final types = (await data(['make', 'list']))['types'] as List;
+  if (types.single != 'feature') {
+    throw StateError(
+      'Only the Reading Room feature generator should be available.',
+    );
+  }
   final guidance = await data(['skill', 'validate', 'shelf-view']);
   if ((guidance['skills'] as List).length != 1) {
     throw StateError('The selected shelf guidance was not available.');
@@ -335,9 +387,10 @@ Future<void> _verifyReadingRoom(
   await devkit([...make, '--var', 'shelf_type=Unverified'], expectedExit: 2);
   final preview = await data([...make, '--dry-run']);
   _verifyFileHashes(project, before);
+  final specification = preview['feature_specification'] as Map;
   if ((preview['files'] as List).single != output ||
-      (preview['feature_specification'] as Map)['sha256'] !=
-          before['feature.yaml']) {
+      specification['type'] != 'curated_collection' ||
+      specification['sha256'] != before['feature.yaml']) {
     throw StateError(
       'The preview must be bound to the selected feature draft.',
     );
@@ -345,7 +398,9 @@ Future<void> _verifyReadingRoom(
   final applied = await data(make);
   final current = _projectFileHashes(project);
   final source = File(p.join(project.path, output)).readAsStringSync();
-  if (current[output] != (preview['sha256'] as Map)[output] ||
+  if ((applied['feature_specification'] as Map)['type'] !=
+          specification['type'] ||
+      current[output] != (preview['sha256'] as Map)[output] ||
       current[output] != (applied['sha256'] as Map)[output] ||
       !source.contains("import 'package:reading_room/reading_room.dart';") ||
       source.contains('package:reading_room/src/') ||
@@ -370,6 +425,7 @@ Future<void> _verifyReadingRoom(
       findings.any((row) => row['status'] != 'passed')) {
     throw StateError('Both custom architecture rules must pass.');
   }
+  _verifyProfilePackages(project, manifest, const {'bloc'});
   await _run(flutter, ['analyze', '--no-pub'], project);
   await _run(flutter, ['test', '--no-pub', '--reporter', 'expanded'], project);
   final pending = await data(['feature', 'pending']);

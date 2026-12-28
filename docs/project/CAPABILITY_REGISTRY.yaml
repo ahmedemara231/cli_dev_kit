@@ -191,7 +191,7 @@ capabilities:
   - id: C02.3
     requirement: Apply section 92 (Architecture independence acceptance) to Custom Architecture Profiles.
     specification_section: 92
-    status: partially_implemented
+    status: verified
   - id: C02.4
     requirement: Validate active project profile definitions and exact installed versions independently without
       writes.
@@ -296,9 +296,10 @@ capabilities:
     - T-012c/Custom architecture Flutter
     - T-012d/Riverpod and custom generator dependencies
     - T-012d/Greenhouse replay
-    source_revision: 8c7d769
+    - T-012e/Architecture independence
+    source_revision: T-012e checkpoint
   limitations:
-  - Combined profile acceptance, distributed sources, inheritance and explicit migration remain open.
+  - Distributed sources, inheritance and explicit migration remain open.
   blockers: []
   remaining_tasks:
   - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
@@ -6083,7 +6084,7 @@ capabilities:
   - id: E35.4
     requirement: Apply section 92 (Architecture independence acceptance) to Built-In Minimal Profile.
     specification_section: 92
-    status: partially_implemented
+    status: verified
   acceptance_criteria:
   - Use an independent public profile for verified no-AI generation, UI, forms, validation and examples.
   implementation_paths:
@@ -6105,10 +6106,11 @@ capabilities:
     - T-012b/Activated-Flutter
     - T-012c/Custom architecture Flutter
     - T-012d/Riverpod and custom generator dependencies
-    source_revision: T-012d checkpoint
+    - T-012e/Architecture independence
+    source_revision: T-012e checkpoint
   limitations:
   - Minimal token, localization and guidance coverage remains incomplete.
   blockers: []
   remaining_tasks:
   - Use an independent public profile for verified no-AI generation, UI, forms, validation and examples.
-  next_action: Compare all three independent examples after T-012d.
+  next_action: Verify remaining minimal profile scaffolding, localization, tokens and manual guidance.
