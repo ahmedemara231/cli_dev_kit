@@ -252,7 +252,8 @@ These tasks extend decomposition of the 11 parent workstreams. Readiness follows
 | T-012e | §§90 H, 92, T-012b–d, C02.3, E35.4 | Compare collection behavior in minimal, Cubit and Riverpod examples using the same CLI. Verify custom feature type preservation, compatible catalogs, no forced state packages, distinct naming and shared-state behavior in the combined Flutter run. | Linux verified |
 | T-011g | §§11 and 82, C52.9, T-011d–f | Verify the installed receipt, resources and catalog against a reviewed descriptor from local files or a pinned Git commit. Test drift, missing files, provenance, link safety and read-only CLI behavior. | Linux verified |
 | T-011h | §§11, 82 and 86, T-011g, T-002p–q, C52.10 | Report declared SDK compatibility from the exact captured bundle during local and pinned Git review. Verify compatible, mismatched, absent and unknown SDK evidence without writes or implicit approval. | Linux verified |
-| T-002t | §§19–20, T-003m, T-012d, E02.3 | Inspect one effective custom generator, its source, declared inputs, core bindings and runtime package requirements without rendering or exposing defaults. Verify project overrides, installed profiles, missing packages and invalid names. | In progress |
+| T-002t | §§19–20, T-003m, T-012d, E02.3 | Inspect one effective custom generator, its source, declared inputs, core bindings and runtime package requirements without rendering or exposing defaults. Verify project overrides, installed profiles, missing packages and invalid names. | Linux verified |
+| T-002u | §§19–20, T-002t, E02.4 | Validate a custom generator definition against template placeholders, package declarations and actual core selectors. Distinguish malformed definitions from unavailable evidence and prove no rendering or writes. | In progress |
 
 ## Roadmap and implementation slices
 

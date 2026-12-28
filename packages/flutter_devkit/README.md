@@ -27,6 +27,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `doctor`, `status`, `config show\|validate` | Inspect the toolchain or project settings. |
 | `profile list\|inspect [ID VERSION]`, `profile validate [ID VERSION]`, `profile import FILE` | Inspect, check or install local profile versions. |
 | `generator list`, `make list` | Inspect compatible generator types. |
+| `generator inspect TYPE` | Inspect a custom generator’s origin, template reference, output patterns, inputs, core selectors and direct package requirements. |
 | `template list` | List effective custom generator template sources. Missing and invalid paths yield partial output and exit code 4. |
 | `template inspect GENERATOR`, `template validate GENERATOR` | Inspect an exact effective custom template and check nonempty UTF-8 source and declared placeholders. Validation covers up to 16 MiB of source. |
 | `template extract SOURCE OUTPUT --replace NAME=LITERAL` | Extract a template from one selected Dart file using exact literal replacements. `--dry-run` previews the create-only output. |
@@ -160,6 +161,13 @@ Apply with the reviewed `--expect-baseline`, `--expect-candidate` and
 values and reports a local backup. Use `profile update ID VERSION --dry-run`
 to compare a newer exact installed version of the active pinned profile.
 Apply that update with its three reviewed digests.
+
+Use `generator inspect TYPE` to see which generator definition wins when the
+project overrides a pinned profile. Input names are sorted and labeled
+`required`, `default` or `core_role`. Default values and template bodies are
+omitted. Missing dependencies or templates and undeclared bindings produce
+exit 4. Inspection leaves source validation and actual role resolution to
+separate checks.
 
 A custom generator may declare `required_dependencies` alongside `output` and
 `naming`. Use a list of 1–128 distinct lowercase Pub package names (up to 255

@@ -53,6 +53,114 @@ void main() {
   }
 
   test(
+    'inspects a pinned generator and its project override without rendering',
+    () async {
+      await run(['init'], 0);
+      write('profile.yaml', '''
+schema_version: 1
+id: library
+version: 1.0.0
+generators:
+  reading:
+    output: lib/books
+    naming: '{{name}}_book.dart'
+    content: 'body_marker {{reader}} {{title}} {{length}}'
+    variables:
+      title: null
+      reader: null
+      length: private_default
+    required_dependencies: [shelf, bookmarks]
+''');
+      await run(['profile', 'import', 'profile.yaml'], 0);
+      const config = '''
+schema_version: 1
+profile: library
+profile_version: 1.0.0
+generator_role_bindings:
+  reading:
+    reader: {role: library_reader, select: symbol}
+''';
+      write('devkit.yaml', config);
+      write(
+        'pubspec.yaml',
+        'dependencies: {shelf: any}\ndev_dependencies: {bookmarks: any}',
+      );
+      const command = ['generator', 'inspect', 'reading'];
+      final before = snapshot();
+      final result = await run(command, 4);
+      final data = result['data'] as Map;
+      expect(data['origin'], 'catalog');
+      expect(data['profile'], 'library');
+      expect(data['profile_version'], '1.0.0');
+      expect(data['required_dependencies'], ['bookmarks', 'shelf']);
+      expect(data['missing_dependencies'], ['bookmarks']);
+      expect(data['inputs'], [
+        {'name': 'length', 'source': 'default'},
+        {
+          'name': 'reader',
+          'source': 'core_role',
+          'role': 'library_reader',
+          'select': 'symbol',
+        },
+        {'name': 'title', 'source': 'required'},
+      ]);
+      expect(data['output'], 'lib/books');
+      expect(data['naming'], '{{name}}_book.dart');
+      expect(jsonEncode(result), isNot(contains('body_marker')));
+      expect(jsonEncode(result), isNot(contains('private_default')));
+      expect(snapshot(), before);
+
+      write('devkit.yaml', '''${config}generators:
+  reading:
+    output: lib/local
+    naming: '{{name}}.dart'
+    template: templates/local
+    variables: {reader: null}
+''');
+      final missing = templateFrom(await run(command, 4));
+      expect(missing['status'], 'missing');
+      write('templates/local', '').writeAsBytesSync([0xff]);
+      final files = snapshot();
+      final local = (await run(command, 0))['data'] as Map;
+      expect(local['origin'], 'project');
+      expect(local['status'], 'inspected');
+      expect(local['required_dependencies'], isEmpty);
+      expect(local['template'], containsPair('path', 'templates/local'));
+      expect(local['output'], 'lib/local');
+      expect(snapshot(), files);
+    },
+  );
+
+  test(
+    'reports extra bindings and refuses unknown generator requests',
+    () async {
+      write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+generators:
+  note: {output: lib, naming: '{{name}}.dart', content: private_body}
+generator_role_bindings:
+  note:
+    missing: {role: data_source, select: import_uri}
+''');
+      final before = snapshot();
+      final report = await run(['generator', 'inspect', 'note'], 4);
+      expect(report['data']['undeclared_bindings'], ['missing']);
+      expect(jsonEncode(report), isNot(contains('private_body')));
+      for (final args in [
+        <String>[],
+        ['list'],
+        ['model'],
+        ['../note'],
+        ['note', 'extra'],
+      ]) {
+        await run(['generator', 'inspect', ...args], 2);
+      }
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
     'lists an empty effective template catalog and validates usage',
     () async {
       await run(['init'], 0);

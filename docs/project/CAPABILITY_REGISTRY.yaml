@@ -4639,36 +4639,48 @@ capabilities:
   - id: E02.1
     requirement: Apply section 19 (Custom generator registry) to Dynamic Custom Generator Registry.
     specification_section: 19
-    status: not_started
+    status: partially_implemented
   - id: E02.2
     requirement: Apply section 20 (Template engine and extraction) to Dynamic Custom Generator Registry.
     specification_section: 20
-    status: not_started
+    status: partially_implemented
+  - id: E02.3
+    requirement: Inspect effective custom generator origin, template reference, output patterns,
+      input sources, core declarations and missing direct dependencies without rendering.
+    specification_section: 19
+    status: verified
   acceptance_criteria:
   - Register arbitrary compatible generators with versioned templates, validation, conditional inputs and role bindings.
   implementation_paths:
   - packages/flutter_devkit/lib/src/generation.dart
   - packages/flutter_devkit/lib/src/profiles.dart
+  - packages/flutter_devkit/lib/src/core_bindings.dart
+  - packages/flutter_devkit/lib/src/cli.dart
   commands:
   - profile list
   - profile inspect
   - profile import
   - generator list
+  - generator inspect TYPE
   - make list
   - make TYPE NAME
   tests:
   - packages/flutter_devkit/test/generation_test.dart
   - packages/flutter_devkit/test/profiles_test.dart
+  - packages/flutter_devkit/test/template_cli_test.dart
+  - packages/flutter_devkit/test/core_bindings_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
+    status: partial
+    evidence:
+    - T-002t/Custom generator inspection
+    - T-012d/Riverpod and custom generator dependencies
+    source_revision: T-002t checkpoint
   limitations:
-  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - Inspection covers declarations only. Generator validation, conditional inputs and lifecycle remain open.
   blockers: []
   remaining_tasks:
   - Register arbitrary compatible generators with versioned templates, validation, conditional inputs and role bindings.
-  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+  next_action: Validate effective custom generators in T-002u.
 - id: E03
   name: Core Infrastructure Configuration
   specification_refs:

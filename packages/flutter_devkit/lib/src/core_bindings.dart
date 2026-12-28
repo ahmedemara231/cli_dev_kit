@@ -11,6 +11,18 @@ final class CoreBindings {
 
   static final _identifier = RegExp(r'^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$');
 
+  /// Returns declared selectors only. Public symbol resolution happens on make.
+  Map<String, Map<String, String>> declarationsFor(String generator) => {
+    for (final binding in _bindings[generator] ?? const <_Binding>[])
+      binding.variable: {
+        'role': binding.role,
+        'select': switch (binding.select) {
+          _Selection.symbol => 'symbol',
+          _Selection.importUri => 'import_uri',
+        },
+      },
+  };
+
   /// Reuses one fresh discovery report for all roles used by [generator].
   ///
   /// The caller's map is returned unchanged when there are no bindings. Bound

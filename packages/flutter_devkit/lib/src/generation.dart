@@ -72,6 +72,57 @@ final class GenerationService {
     ];
   }
 
+  /// Describes inputs without reading template contents, substituting values
+  /// or resolving project symbols. Binding declarations take precedence.
+  Map<String, Object?> inspectCustomGenerator(
+    String generator,
+    Map<String, Map<String, String>> bindings,
+  ) {
+    final template = inspectCustomTemplate(generator);
+    final definition = _custom[generator]!;
+    final inputs = definition.variables.keys.toList()..sort();
+    final extra =
+        bindings.keys
+            .where((key) => !definition.variables.containsKey(key))
+            .toList()
+          ..sort();
+    final required = definition.requiredDependencies;
+    final dependencies = required.isEmpty
+        ? _ProjectDependencies.none
+        : _dependencies();
+    final missing = required
+        .where((name) => !dependencies.hasRuntime(name))
+        .toList();
+    final available = const {
+      'configured',
+      'resolved',
+    }.contains(template['status']);
+    return {
+      'status': available && missing.isEmpty && extra.isEmpty
+          ? 'inspected'
+          : 'partial',
+      'template': template,
+      'output': definition.output,
+      'naming': definition.naming,
+      'inputs': [
+        for (final name in inputs)
+          {
+            'name': name,
+            if (bindings.containsKey(name)) ...{
+              'source': 'core_role',
+              ...bindings[name]!,
+            } else
+              'source': definition.variables[name] == null
+                  ? 'required'
+                  : 'default',
+          },
+      ],
+      'undeclared_bindings': extra,
+      'required_dependencies': required,
+      'missing_dependencies': missing,
+    };
+  }
+
   /// Inspects one exact custom template, optionally validating placeholders.
   Map<String, Object?> inspectCustomTemplate(
     String generator, {

@@ -102,6 +102,7 @@ Commands
                         [--journal]        Record evidence for a generated create
   make feature --spec FILE                 Generate a scaffold from an exact feature draft
   generator list                            List available generator types
+  generator inspect TYPE                    Describe an effective custom generator
   template list                             List effective custom generator templates
   template inspect GENERATOR                Show metadata for an exact custom template
   template validate GENERATOR               Check bounded source and declared placeholders
@@ -596,11 +597,13 @@ final class DevKitCli {
           options.flag('dry-run'),
         );
       case 'generator':
-        _requireCount(command, 2, 'generator list');
-        if (command[1] != 'list') {
-          throw const FormatException('Usage: devkit generator list');
+        if (command case ['generator', 'list']) return _generatorList(project);
+        if (command case ['generator', 'inspect', final type]) {
+          return _inspectGenerator(project, type);
         }
-        return _generatorList(project);
+        throw const FormatException(
+          'Usage: devkit generator list | inspect TYPE',
+        );
       case 'template':
         return _template(
           project,
@@ -2419,6 +2422,31 @@ final class DevKitCli {
       }
     }
     if (chunk.isNotEmpty) yield chunk;
+  }
+
+  _Result _inspectGenerator(Project project, String type) {
+    final raw = project.config();
+    final config = ProfileCatalog(project).effectiveConfig(raw);
+    final generation = GenerationService(project.root, config);
+    final bindings = CoreBindings(project, config).declarationsFor(type);
+    final metadata = generation.inspectCustomGenerator(type, bindings);
+    final local = raw['generators'];
+    final data = redactConfigurationForDisplay({
+      'scope': 'effective_custom_generators',
+      'profile': generation.profile,
+      if (config.containsKey('profile_version'))
+        'profile_version': config['profile_version'],
+      'origin': local is Map && local.containsKey(type) ? 'project' : 'catalog',
+      ...metadata,
+    });
+    return metadata['status'] == 'inspected'
+        ? _Result.ok(data)
+        : _Result.error(
+            4,
+            'partial',
+            'Some generator requirements are unavailable.',
+            data,
+          );
   }
 
   _Result _generatorList(Project project) {
