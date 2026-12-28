@@ -247,6 +247,11 @@ capabilities:
       contract reuse, profile rules, guidance, working Flutter UI and a deferred semantic decision.
     specification_section: 92
     status: verified
+  - id: C02.15
+    requirement: Verify an independent Riverpod custom panel, including a public service,
+      protected destination, missing package refusal, import validation and isolated overrides.
+    specification_section: 92
+    status: implemented_unverified
   acceptance_criteria:
   - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
     sources.
@@ -273,6 +278,7 @@ capabilities:
   - packages/flutter_devkit/test/cli_workflow_test.dart
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   - packages/flutter_devkit/integration_test/fixtures/reading_room
+  - packages/flutter_devkit/integration_test/fixtures/greenhouse
   verification:
     status: partial
     evidence:
@@ -288,9 +294,10 @@ capabilities:
     - T-002r/Local profile manifest creation
     - T-002s/Exact local profile manifest export
     - T-012c/Custom architecture Flutter
-    source_revision: T-012c checkpoint
+    - T-012d/Riverpod and custom generator dependencies
+    source_revision: T-012d checkpoint
   limitations:
-  - Riverpod acceptance, distributed sources, inheritance and explicit migration remain open.
+  - Combined profile acceptance, distributed sources, inheritance and explicit migration remain open.
   blockers: []
   remaining_tasks:
   - Validate, lock and explicitly evolve independent profiles across built-in, project, global, team and distribution
@@ -1054,22 +1061,27 @@ capabilities:
   - id: C11.1
     requirement: Apply section 17 (Core-first generation and implementation) to Code Generation.
     specification_section: 17
-    status: not_started
+    status: partially_implemented
   - id: C11.2
     requirement: Apply section 18 (Basic code generation) to Code Generation.
     specification_section: 18
-    status: not_started
+    status: partially_implemented
   - id: C11.3
     requirement: Apply section 19 (Custom generator registry) to Code Generation.
     specification_section: 19
-    status: not_started
+    status: partially_implemented
   - id: C11.4
     requirement: Apply section 20 (Template engine and extraction) to Code Generation.
     specification_section: 20
-    status: not_started
+    status: partially_implemented
   - id: C11.5
     requirement: Generate nested typed Dart DTOs that enforce field presence, nullability and value types.
     specification_section: 18
+    status: verified
+  - id: C11.6
+    requirement: Gate custom generator listing, link availability and rendering on declared
+      direct runtime package requirements without implicit built-in fallback.
+    specification_section: 19
     status: verified
   acceptance_criteria:
   - Generate profile-compatible code with resolved roles, imports, conflict checks and verification.
@@ -1093,11 +1105,13 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-004e
+    source_revision: T-012d checkpoint
     evidence:
     - T-004e/Nested DTOs
+    - T-012c/Custom architecture Flutter
+    - T-012d/Riverpod and custom generator dependencies
   limitations:
-  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - Dependency declarations do not prove compatible versions, successful resolution or valid imports.
   - DTOs support selected finite local component graphs with nested objects and arrays. Composition,
     recursion, external references and additional schema constraints remain open.
   blockers: []
@@ -6056,37 +6070,44 @@ capabilities:
   - id: E35.1
     requirement: Apply section 34 (Default UI generation (mandatory P0)) to Built-In Minimal Profile.
     specification_section: 34
-    status: not_started
+    status: partially_implemented
   - id: E35.2
     requirement: Apply section 54 (Built-in minimal profile) to Built-In Minimal Profile.
     specification_section: 54
-    status: not_started
+    status: partially_implemented
   - id: E35.3
     requirement: Apply section 90 (Mandatory end-to-end experiences) to Built-In Minimal Profile.
     specification_section: 90
-    status: not_started
+    status: partially_implemented
   - id: E35.4
     requirement: Apply section 92 (Architecture independence acceptance) to Built-In Minimal Profile.
     specification_section: 92
-    status: not_started
+    status: partially_implemented
   acceptance_criteria:
   - Use an independent public profile for verified no-AI generation, UI, forms, validation and examples.
   implementation_paths:
   - packages/flutter_devkit/lib/src/profiles.dart
   - packages/flutter_devkit/lib/src/generation.dart
   - packages/flutter_devkit/lib/src/contracts.dart
-  commands: []
+  commands:
+  - make TYPE NAME
+  - api generate list
+  - api generate form
   tests:
   - packages/flutter_devkit/test/profiles_test.dart
   - packages/flutter_devkit/test/generation_test.dart
   - packages/flutter_devkit/test/contracts_test.dart
+  - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
+    status: partial
+    evidence:
+    - T-012b/Activated-Flutter
+    - T-012c/Custom architecture Flutter
+    - T-012d/Riverpod and custom generator dependencies
+    source_revision: T-012d checkpoint
   limitations:
-  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - Minimal token, localization and guidance coverage remains incomplete.
   blockers: []
   remaining_tasks:
   - Use an independent public profile for verified no-AI generation, UI, forms, validation and examples.
-  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+  next_action: Compare all three independent examples after T-012d.

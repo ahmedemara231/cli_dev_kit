@@ -161,6 +161,29 @@ values and reports a local backup. Use `profile update ID VERSION --dry-run`
 to compare a newer exact installed version of the active pinned profile.
 Apply that update with its three reviewed digests.
 
+A custom generator may declare `required_dependencies` alongside `output` and
+`naming`. Use a list of 1–128 distinct lowercase Pub package names (up to 255
+characters each). For example, the Greenhouse panel declares
+`required_dependencies: [flutter, flutter_riverpod, material_ui, riverpod]`.
+Both generator lists hide the entry if a direct runtime declaration is missing.
+Generation explains what to add, even when the custom generator shadows a
+built-in. A development dependency, override or transitive package alone
+cannot satisfy the check. Flutter requires `sdk: flutter`. Use Pub and analysis
+to check actual version compatibility and imports.
+
+### Run the architecture examples
+
+From this package, run `dart run integration_test/flutter_smoke.dart` with
+Flutter on PATH. The test copies the public fixtures into temporary projects
+and removes the final `.txt` suffix from Dart sources and package manifests.
+Pub may download packages. A single compiled CLI runs offline with AI disabled.
+
+| Project under `integration_test/fixtures` | Generation | Checks |
+| --- | --- | --- |
+| `openapi` | Minimal Flutter model and screen, OpenAPI list and form | Default UI and widget behavior |
+| `reading_room` | Import the Cubit profile, review and pin it, then run `make feature --spec feature.yaml --journal` | Public shelf export, skill, naming rules, receipt, book removal, controller replacement and pending ordering |
+| `greenhouse` | Import the Riverpod profile, load its pinned configuration and run `make panel watering` | Missing package and protected settings refusal, service import rule, provider updates and isolated overrides |
+
 Initialization can observe explicit local Pub workspace members and bounded
 `prefix/*` declarations. This evidence does not select a workspace root or
 alter the generated configuration. It also reports existing local skill, rule,

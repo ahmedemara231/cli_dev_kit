@@ -1,0 +1,16 @@
+name: greenhouse
+description: Independent watering panel fixture for the Riverpod profile.
+publish_to: none
+environment:
+  sdk: '>=3.13.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: 3.5.0
+  riverpod: 3.5.0
+  material_ui: 1.11.1
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+flutter:
+  uses-material-design: true

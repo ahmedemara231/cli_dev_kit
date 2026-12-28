@@ -76,6 +76,15 @@ Future<void> main(List<String> arguments) async {
       (args, {expectedExit = 0}) =>
           devkit(args, app: readingRoom, expectedExit: expectedExit),
     );
+    final greenhouse = Directory(p.join(scratch.path, 'greenhouse'))
+      ..createSync();
+    await _verifyGreenhouse(
+      flutter,
+      greenhouse,
+      Directory(p.join(fixtures.parent.path, 'greenhouse')),
+      (args, {expectedExit = 0}) =>
+          devkit(args, app: greenhouse, expectedExit: expectedExit),
+    );
     await devkit(['init']);
     await devkit(['make', 'model', 'inventory']);
     await devkit(['make', 'screen', 'inventory']);
@@ -186,6 +195,86 @@ Map<String, String> _webArtifactHashes(Directory project, String output) => {
   for (final artifact in ['index.html', 'main.dart.js'])
     artifact: _fileHash(File(p.join(project.path, output, artifact))),
 };
+
+Future<void> _verifyGreenhouse(
+  String flutter,
+  Directory project,
+  Directory fixtures,
+  Future<String> Function(List<String>, {int expectedExit}) devkit,
+) async {
+  const core = 'lib/services/irrigation.dart';
+  const barrel = 'lib/garden.dart';
+  const output = 'lib/panels/panel_watering.dart';
+  _copyFixtures(fixtures, project, [
+    for (final name in [
+      'pubspec.yaml',
+      core,
+      barrel,
+      'test/watering_test.dart',
+    ])
+      ('$name.txt', name),
+    ('profile.yaml', 'profile.yaml'),
+  ]);
+  Future<Map> data(List<String> args) async =>
+      (jsonDecode(await devkit(args)) as Map)['data'] as Map;
+
+  await _run(flutter, ['pub', 'get'], project);
+  await devkit(['profile', 'import', 'profile.yaml']);
+  _copyFixtures(fixtures, project, [('devkit.yaml', 'devkit.yaml')]);
+  await devkit(['profile', 'validate']);
+  const make = ['make', 'panel', 'watering'];
+  final pubspec = File(p.join(project.path, 'pubspec.yaml'));
+  final original = pubspec.readAsStringSync();
+  // Retain the resolved package graph to distinguish a direct declaration
+  // from an incidental package available to the analyzer.
+  pubspec.writeAsStringSync(
+    original.replaceFirst('  flutter_riverpod:', '  # flutter_riverpod:'),
+  );
+  final missing = _projectFileHashes(project);
+  final unavailable = await data(['generator', 'list']);
+  final rejected = await devkit(make, expectedExit: 2);
+  if ((unavailable['types'] as List).isNotEmpty ||
+      !rejected.contains(
+        'requires runtime dependencies in pubspec.yaml: flutter_riverpod',
+      )) {
+    throw StateError(
+      'A missing direct Riverpod dependency must block the panel.',
+    );
+  }
+  _verifyFileHashes(project, missing);
+  pubspec.writeAsStringSync(original);
+  final before = _projectFileHashes(project);
+  final available = await data(['make', 'list']);
+  final protected = await devkit([
+    'make',
+    'panel',
+    'settings',
+  ], expectedExit: 2);
+  if ((available['types'] as List).single != 'panel' ||
+      !protected.contains('protected path: lib/panels/panel_settings.dart')) {
+    throw StateError(
+      'The profile must reserve the hand-written settings panel.',
+    );
+  }
+  final preview = await data([...make, '--dry-run']);
+  _verifyFileHashes(project, before);
+  await devkit(make);
+  final current = _projectFileHashes(project);
+  final source = File(p.join(project.path, output)).readAsStringSync();
+  if (current[output] != (preview['sha256'] as Map)[output] ||
+      !source.contains("import 'package:greenhouse/garden.dart';") ||
+      current[core] != before[core] ||
+      current[barrel] != before[barrel]) {
+    throw StateError('The panel must use the existing garden service.');
+  }
+  final validation = await data(['validate', '--fast']);
+  final finding = (validation['findings'] as List).single as Map;
+  if (finding['status'] != 'passed') {
+    throw StateError('Panels cannot import private services.');
+  }
+  await _run(flutter, ['analyze', '--no-pub'], project);
+  await _run(flutter, ['test', '--no-pub', '--reporter', 'expanded'], project);
+}
 
 Future<void> _verifyReadingRoom(
   String flutter,

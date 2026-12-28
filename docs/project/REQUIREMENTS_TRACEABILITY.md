@@ -114,6 +114,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | ID | Specification | Source and verification |
 | --- | --- | --- |
 | C11.5 | §18 | `api_models.dart`, `api_models_test.dart` and `api_model_cli_test.dart` exercise strict nested DTO field codecs. |
+| C11.6 | §§18–19, 92 | T-012d verifies runtime dependency declarations for listing, decision links and rendering, including shadowed built-ins, development-only declarations and overrides. Existing generation, binding, template and Flutter tests establish partial C11.1–4 coverage. |
 | C16.5 | §28 | `api_models.dart` and the T-004d and T-004e Dart codec tests verify typed selected component generation. |
 | C16.6 | §28 | `api_models.dart`, `json_pointer.dart` and the T-004e service and CLI tests verify scoped reference resolution and rejection before writing. |
 | C16.7 | §28 | Bounded read-only Swagger 2 operation inspection verifies exact source bytes, effective parameter identity and override, explicit unresolved references and malformed input refusal. |
@@ -332,6 +333,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | C38.7 | §68 | T-009c2b verifies exact official Flutter notes, Dart stable VERSION and pinned changelogs, source digests, explicit publisher labels and offline release matching. |
 | C02.13 | §§11, 86 | T-002s verifies explicit exact export, deterministic digest, independent import, protected destinations and unchanged active selection. |
 | C02.14 | §§11, 16–17, 90 B, 92 | T-012c generates a custom Flutter screen from an imported specification and installed Cubit profile. Tests verify public core reuse, rules, skill, receipt, removal, controller changes and pending review. E06.1–2 remain partial. |
+| C02.15 | §§90 G, 92 | T-012d uses a Riverpod panel with independent path, naming, role binding and import validator. Shared state and isolated override verification pending. T-012b–d supply partial E35.1–4 evidence. |
 | C38.8 | §§67, 68 | T-009d1 verifies five live Android checker captures, exact offline revision-bound replay, missing and mismatched captures, and read-only target declaration review. |
 | C38.9 | §§67, 68 | T-009d2 verifies source digests and offline replay for exact reviewed design packages, range applicability, declared dependency constraints and unresolved alternate sources. |
 | C38.10 | §68 | T-009e1 verifies broader exact Flutter and Dart rows, observed inventory-only releases, distinct missing sources and sections, unclassified or truncated content, and identical guidance in offline inspection and planning. |

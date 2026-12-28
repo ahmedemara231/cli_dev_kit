@@ -1,0 +1,49 @@
+schema_version: 1
+id: greenhouse
+version: 1.0.0
+description: Riverpod panels for greenhouse operations.
+generators:
+  panel:
+    required_dependencies: [flutter, flutter_riverpod, material_ui, riverpod]
+    output: lib/panels
+    naming: 'panel_{{name}}.dart'
+    variables:
+      garden_import: null
+      controller_type: null
+    content: |
+      import 'package:flutter_riverpod/flutter_riverpod.dart';
+      import 'package:material_ui/material_ui.dart';
+      import '{{garden_import}}';
+
+      class {{class_name}}Panel extends ConsumerWidget {
+        const {{class_name}}Panel({super.key});
+
+        @override
+        Widget build(BuildContext context, WidgetRef ref) {
+          final queued = ref.watch(irrigationProvider);
+          return Scaffold(
+            appBar: AppBar(title: const Text('Watering')),
+            body: ListView(
+              children: [
+                for (final zone in {{controller_type}}.zones)
+                  CheckboxListTile(
+                    title: Text(zone),
+                    value: queued.contains(zone),
+                    onChanged: (value) {
+                      ref.read(irrigationProvider.notifier).setQueued(zone, value!);
+                    },
+                  ),
+              ],
+            ),
+          );
+        }
+      }
+rules:
+  - id: GARDEN-PUBLIC
+    severity: error
+    enforcement: deterministic
+    validator: forbidden_imports
+    scope: ['lib/panels/*.dart']
+    config:
+      uri_prefixes: ['package:greenhouse/services/']
+protected_paths: [lib/services, lib/garden.dart, lib/panels/panel_settings.dart]

@@ -37,12 +37,22 @@ final class GenerationService {
 
   /// Lists compatible minimal generators and the project's custom generators.
   List<String> get types {
-    final names = <String>{..._custom.keys};
+    late final project = _dependencies();
+    final names = <String>{
+      for (final entry in _custom.entries)
+        if (entry.value.requiredDependencies.every(
+          (name) => project.hasRuntime(name),
+        ))
+          entry.key,
+    };
     if (profile == 'minimal') {
-      final project = _dependencies();
       names.addAll(
         _builtIn.entries
-            .where((entry) => entry.value.isCompatible(project))
+            .where(
+              (entry) =>
+                  !_custom.containsKey(entry.key) &&
+                  entry.value.isCompatible(project),
+            )
             .map((entry) => entry.key),
       );
     }
@@ -301,6 +311,13 @@ final class GenerationService {
     final evidence = {'source': 'effective_generator_catalog', 'generator': id};
     if (_custom[id] case final definition?) {
       final reference = definition.template;
+      if (!_availableCustomTemplate(definition)) {
+        return {
+          ...evidence,
+          'template_source': reference == null ? 'inline' : 'file',
+          'status': 'unavailable',
+        };
+      }
       if (reference == null) {
         return {...evidence, 'template_source': 'inline', 'status': 'resolved'};
       }
@@ -321,6 +338,17 @@ final class GenerationService {
     };
   }
 
+  bool _availableCustomTemplate(_Definition definition) {
+    if (definition.requiredDependencies.isEmpty) return true;
+    try {
+      return definition.requiredDependencies.every(_dependencies().hasRuntime);
+    } on FormatException {
+      return false;
+    } on FileSystemException {
+      return false;
+    }
+  }
+
   bool _availableBuiltInTemplate(_BuiltIn builtIn) {
     if (profile != 'minimal') return false;
     try {
@@ -333,6 +361,20 @@ final class GenerationService {
       return false;
     } on FileSystemException {
       return false;
+    }
+  }
+
+  /// Reject a missing package before resolving possibly unavailable core roles.
+  /// Rendering rechecks the manifest after asynchronous discovery.
+  void checkRequiredDependencies(String type) {
+    final required = _custom[type]?.requiredDependencies;
+    if (required == null || required.isEmpty) return;
+    final dependencies = _dependencies();
+    final missing = required.where((name) => !dependencies.hasRuntime(name));
+    if (missing.isNotEmpty) {
+      throw FormatException(
+        'Generator "$type" requires runtime dependencies in pubspec.yaml: ${missing.join(', ')}.',
+      );
     }
   }
 
@@ -362,6 +404,7 @@ final class GenerationService {
     };
     final definition = _custom[type];
     if (definition != null) {
+      checkRequiredDependencies(type);
       return _renderDefinition(definition, values, variables);
     }
     final builtIn = profile == 'minimal' ? _builtIn[type] : null;
@@ -542,7 +585,14 @@ final class GenerationService {
   }
 
   static _Definition _customDefinition(String type, Object? value) {
-    const fields = {'content', 'template', 'output', 'naming', 'variables'};
+    const fields = {
+      'content',
+      'template',
+      'output',
+      'naming',
+      'variables',
+      'required_dependencies',
+    };
     if (value is! Map) {
       throw FormatException('Generator "$type" must be a YAML mapping.');
     }
@@ -574,7 +624,29 @@ final class GenerationService {
       content: content as String?,
       template: template as String?,
       variables: _customVariables(value['variables']),
+      requiredDependencies: value.containsKey('required_dependencies')
+          ? _requiredDependencies(value['required_dependencies'])
+          : const [],
     );
+  }
+
+  static List<String> _requiredDependencies(Object? value) {
+    if (value is! List || value.isEmpty || value.length > 128) {
+      throw const FormatException('Expected 1 to 128 required_dependencies.');
+    }
+    final names = <String>{};
+    final packageName = RegExp(r'^[a-z_][a-z0-9_]*$');
+    for (final name in value) {
+      if (name is! String ||
+          name.length > 255 ||
+          !packageName.hasMatch(name) ||
+          !names.add(name)) {
+        throw const FormatException(
+          'Expected unique package names in required_dependencies.',
+        );
+      }
+    }
+    return names.toList()..sort();
   }
 
   static Map<String, String?> _customVariables(Object? value) {
@@ -758,6 +830,7 @@ final class _Definition {
     this.content,
     this.template,
     this.variables = const {},
+    this.requiredDependencies = const [],
   });
 
   final String output;
@@ -765,6 +838,7 @@ final class _Definition {
   final String? content;
   final String? template;
   final Map<String, String?> variables;
+  final List<String> requiredDependencies;
 }
 
 final class _ProjectDependencies {
@@ -774,6 +848,14 @@ final class _ProjectDependencies {
 
   final Map<Object?, Object?> runtime;
   final Map<Object?, Object?> development;
+
+  bool hasRuntime(String name) {
+    if (name == 'flutter') return flutter;
+    if (!runtime.containsKey(name)) return false;
+    // A bare package key is Pub shorthand for an unconstrained dependency.
+    final value = runtime[name];
+    return value == null || value is String || value is Map;
+  }
 
   bool get flutter {
     final dependency = runtime['flutter'];

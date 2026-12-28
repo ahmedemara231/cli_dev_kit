@@ -1,0 +1,23 @@
+import 'package:riverpod/riverpod.dart';
+
+final irrigationProvider = NotifierProvider<Irrigation, Set<String>>(
+  Irrigation.new,
+);
+
+final class Irrigation extends Notifier<Set<String>> {
+  static const zones = ['Herbs', 'Ferns'];
+
+  @override
+  Set<String> build() => const {};
+
+  void setQueued(String zone, bool queued) {
+    if (!zones.contains(zone) || state.contains(zone) == queued) return;
+    final next = {...state};
+    if (queued) {
+      next.add(zone);
+    } else {
+      next.remove(zone);
+    }
+    state = Set.unmodifiable(next);
+  }
+}

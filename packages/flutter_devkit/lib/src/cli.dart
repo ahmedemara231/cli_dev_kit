@@ -2454,11 +2454,10 @@ final class DevKitCli {
       );
     }
     final name = spec == null ? local.rest[1] : spec['name']! as String;
+    final generation = GenerationService(project.root, config)
+      ..checkRequiredDependencies(type);
     final bound = await CoreBindings(project, config).resolve(type, variables);
-    final files = GenerationService(
-      project.root,
-      config,
-    ).render(type, name, variables: bound);
+    final files = generation.render(type, name, variables: bound);
     final result = await _apply(
       project,
       config,

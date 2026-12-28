@@ -20,6 +20,97 @@ void main() {
 
   tearDown(() => root.deleteSync(recursive: true));
 
+  test(
+    'runtime requirements gate custom types, links and rendering together',
+    () {
+      final generator = GenerationService(root, {
+        'generators': {
+          'model': {
+            'content': 'class {{class_name}}Custom {}',
+            'naming': '{{name}}.dart',
+            'output': 'lib',
+            'required_dependencies': ['zone_state', 'flutter'],
+          },
+        },
+      });
+      void unavailable() {
+        expect(generator.types, isNot(contains('model')));
+        expect(
+          generator.logicalTemplateReferenceEvidence('model')['status'],
+          'unavailable',
+        );
+        expect(() => generator.render('model', 'zone'), throwsFormatException);
+      }
+
+      unavailable();
+      writeFixture('pubspec.yaml', '''
+dependencies:
+  flutter: {sdk: flutter}
+dev_dependencies:
+  zone_state: any
+dependency_overrides:
+  zone_state: any
+''');
+      unavailable();
+      for (final declaration in [
+        '{flutter: any, zone_state: any}',
+        '{flutter: {sdk: flutter}, zone_state: false}',
+      ]) {
+        writeFixture('pubspec.yaml', 'dependencies: $declaration');
+        unavailable();
+      }
+      writeFixture('pubspec.yaml', '''
+dependencies:
+  flutter: {sdk: flutter}
+  zone_state: {path: ../state}
+''');
+      expect(generator.types, contains('model'));
+      expect(
+        generator.logicalTemplateReferenceEvidence('model')['status'],
+        'resolved',
+      );
+      expect(generator.render('model', 'zone'), {
+        'lib/zone.dart': 'class ZoneCustom {}',
+      });
+      writeFixture('pubspec.yaml', 'dependencies: []');
+      expect(() => generator.types, throwsFormatException);
+      expect(
+        generator.logicalTemplateReferenceEvidence('model')['status'],
+        'unavailable',
+      );
+      expect(() => generator.render('model', 'zone'), throwsFormatException);
+    },
+  );
+
+  test('rejects malformed runtime requirements before using a profile', () {
+    for (final invalid in <Object?>[
+      null,
+      [],
+      'a',
+      [''],
+      [42],
+      ['a', 'a'],
+      ['../lib'],
+      ['two words'],
+      ['a' * 256],
+      List.generate(129, (i) => 'p$i'),
+    ]) {
+      expect(
+        () => GenerationService(root, {
+          'generators': {
+            'panel': {
+              'content': 'class Panel {}',
+              'naming': 'panel.dart',
+              'output': 'lib',
+              'required_dependencies': invalid,
+            },
+          },
+        }),
+        throwsFormatException,
+      );
+    }
+  });
+
   test('renders and runs a model outside the repository', () async {
     final generator = GenerationService(root, {});
     final plan = generator.render('model', 'user_account');

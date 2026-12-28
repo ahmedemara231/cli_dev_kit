@@ -26,6 +26,7 @@
 | T-012a | `8060a24` | Verify Linux path activation and clean-checkout regression, and record scenario A–L coverage. |
 | T-012b | `497aaba` | Verify the complete activated CLI no-AI scenario against a generated Flutter project. |
 | T-012c | `e8adf6e` | Exercise custom profile pinning, core reuse, feature generation, rules and pending work with Reading Room. |
+| T-012d WIP | `31924bd` | Add custom generator runtime requirements and the independent Greenhouse Riverpod example. Final integration verification in progress. |
 | T-005b | `4696900` | Report scoped resolved library dependencies, outside-scope imports and strongly connected cycles. |
 - T-R01 restored the verified GitHub branch, integrated the recovered core bindings without replacing newer remote features, and retained both Web artifact assertions while reusing one CLI snapshot in the smoke test.
 - T-008a added offline Flutter Linux release-range inspection and verified the real 3.44.0–3.50.1 archive metadata.

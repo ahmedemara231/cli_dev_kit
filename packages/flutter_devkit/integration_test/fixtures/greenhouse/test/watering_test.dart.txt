@@ -1,0 +1,63 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:greenhouse/garden.dart';
+import 'package:greenhouse/panels/panel_watering.dart';
+import 'package:material_ui/material_ui.dart';
+
+bool checked(WidgetTester tester, String zone) => tester
+    .widget<CheckboxListTile>(find.widgetWithText(CheckboxListTile, zone))
+    .value!;
+
+void main() {
+  testWidgets('the panel and shared irrigation queue stay in sync', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const ProviderScope(child: MaterialApp(home: WateringPanel())),
+    );
+    final garden = tester.container();
+    expect(checked(tester, 'Herbs'), isFalse);
+    expect(checked(tester, 'Ferns'), isFalse);
+
+    await tester.tap(find.text('Herbs'));
+    await tester.pumpAndSettle();
+    expect(garden.read(irrigationProvider), {'Herbs'});
+    expect(checked(tester, 'Herbs'), isTrue);
+
+    garden.read(irrigationProvider.notifier).setQueued('Ferns', true);
+    await tester.pumpAndSettle();
+    expect(checked(tester, 'Ferns'), isTrue);
+
+    await tester.tap(find.text('Herbs'));
+    await tester.pumpAndSettle();
+    expect(garden.read(irrigationProvider), {'Ferns'});
+    expect(checked(tester, 'Herbs'), isFalse);
+    expect(checked(tester, 'Ferns'), isTrue);
+  });
+
+  testWidgets('a local override isolates the panel from the garden', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: ProviderScope(
+            overrides: [
+              irrigationProvider.overrideWithBuild((_, _) => const {'Ferns'}),
+            ],
+            child: const WateringPanel(),
+          ),
+        ),
+      ),
+    );
+    final garden = tester.container(of: find.byType(MaterialApp));
+    final panel = tester.container(of: find.byType(WateringPanel));
+    expect(garden.read(irrigationProvider), isEmpty);
+    expect(checked(tester, 'Ferns'), isTrue);
+
+    await tester.tap(find.text('Herbs'));
+    await tester.pumpAndSettle();
+    expect(panel.read(irrigationProvider), {'Ferns', 'Herbs'});
+    expect(garden.read(irrigationProvider), isEmpty);
+  });
+}

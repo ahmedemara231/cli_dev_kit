@@ -4,6 +4,7 @@ version: 1.0.0
 description: Reading views driven by the library's existing Cubit.
 generators:
   feature:
+    required_dependencies: [flutter, bloc, material_ui]
     content: |
       import 'package:material_ui/material_ui.dart';
       import '{{shelf_import}}';
