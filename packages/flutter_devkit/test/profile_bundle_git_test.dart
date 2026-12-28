@@ -98,6 +98,7 @@ void main() {
       stderr: errors,
     ).run(['--project', absolute(project), '--json', 'profile', ...arguments]);
     expect(code, expected, reason: '$output\n$errors');
+    expect(errors.toString(), isEmpty);
     final report = (jsonDecode(output.toString()) as Map)
         .cast<String, Object?>();
     expect(report['exit_code'], expected);
@@ -538,6 +539,96 @@ void main() {
         expect(report['status'], 'invalid_input');
         expect(snapshot(), before);
       }
+
+      const privateResource = 'Private Git resource fixture bytes';
+
+      Future<Map<String, Object?>> verifyInstall(
+        String revision,
+        int expected, {
+        String? review,
+      }) async {
+        final before = snapshot();
+        final report = await run([
+          'verify-install',
+          descriptor,
+          '--from-commit',
+          revision,
+          if (review != null) ...['--expect-descriptor', review],
+        ], expected);
+        final evidence = jsonEncode(report);
+        expect(evidence, isNot(contains(privateDescription)));
+        expect(evidence, isNot(contains(privateResource)));
+        expect(
+          evidence,
+          isNot(contains(base64Encode(utf8.encode(privateResource)))),
+        );
+        expect(snapshot(), before);
+        return report;
+      }
+
+      test(
+        'verifies only the installed commit without checking it out',
+        () async {
+          final original = writeBundle(
+            resourceBytes: utf8.encode(privateResource),
+          );
+          final approved = commit();
+          write('$project/unrelated.txt', [0x61]);
+          final head = commit();
+          final review = digest(original.descriptorBytes);
+          await install(0, revision: approved, review: review);
+          write('$project/$descriptor', utf8.encode('staged descriptor'));
+          git(['add', '--', '$project/$descriptor']);
+          projectFile(descriptor).deleteSync();
+          projectFile('incoming/$resource').deleteSync();
+
+          final matched = await verifyInstall(approved, 0, review: review);
+          final drift = await verifyInstall(head, 4, review: review);
+
+          expect(matched['status'], 'ok');
+          expect(matched['data'], containsPair('status', 'matches'));
+          expect(matched['data'], containsPair('receipt_status', 'matches'));
+          expect(drift['status'], 'partial');
+          expect(drift['data'], containsPair('status', 'drift'));
+          expect(drift['data'], containsPair('receipt_status', 'changed'));
+          for (final (report, revision) in [
+            (matched, approved),
+            (drift, head),
+          ]) {
+            final data = report['data'] as Map;
+            expect(data['git_commit'], revision);
+            expect(data['descriptor_sha256'], review);
+            expect(
+              data['profile'],
+              containsPair('destination_status', 'matches'),
+            );
+            expect(
+              (data['resources'] as List).single,
+              containsPair('destination_status', 'matches'),
+            );
+          }
+        },
+      );
+
+      test(
+        'requires an exact descriptor digest to verify a Git installation',
+        () async {
+          final original = writeBundle(
+            resourceBytes: utf8.encode(privateResource),
+          );
+          final approved = commit();
+          await install(
+            0,
+            revision: approved,
+            review: digest(original.descriptorBytes),
+          );
+
+          for (final review in [null, 'invalid', '0' * 64]) {
+            final report = await verifyInstall(approved, 2, review: review);
+            expect(report['status'], 'invalid_input');
+          }
+        },
+      );
 
       test('previews and publishes historical bytes without changing the index or active selection', () async {
         final original = writeBundle();

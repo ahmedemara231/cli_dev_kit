@@ -89,6 +89,8 @@ Commands
                                             Preview profile bundle installation
   profile install FILE [--from-commit SHA] --expect-descriptor SHA
                                             Install the reviewed profile bundle
+  profile verify-install FILE [--from-commit SHA] --expect-descriptor SHA
+                                            Check installed receipt and contents
   profile diff ID BEFORE AFTER              Compare two exact installed versions
   profile use ID VERSION --dry-run          Preview explicit local profile selection
   profile use ID VERSION --expect-baseline SHA --expect-candidate SHA --expect-profile SHA
@@ -1764,7 +1766,7 @@ final class DevKitCli {
     bool dryRun,
   ) async {
     const syntax =
-        'profile list | inspect [ID VERSION] | inspect-bundle FILE | validate [ID VERSION] | create ID VERSION OUTPUT | import FILE | export ID VERSION OUTPUT | export-bundle ID VERSION OUTPUT | install FILE [--dry-run | --expect-descriptor SHA] | diff ID BEFORE AFTER | use ID VERSION | update ID VERSION --dry-run';
+        'profile list | inspect [ID VERSION] | inspect-bundle FILE | validate [ID VERSION] | create ID VERSION OUTPUT | import FILE | export ID VERSION OUTPUT | export-bundle ID VERSION OUTPUT | install FILE [--dry-run | --expect-descriptor SHA] | verify-install FILE [--from-commit SHA] --expect-descriptor SHA | diff ID BEFORE AFTER | use ID VERSION | update ID VERSION --dry-run';
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
     final catalog = ProfileCatalog(project);
     if (arguments.first == 'inspect-bundle') {
@@ -1795,7 +1797,8 @@ final class DevKitCli {
       _requireCount(arguments, 4, 'profile diff ID BEFORE AFTER');
       return _Result.ok(catalog.diff(arguments[1], arguments[2], arguments[3]));
     }
-    if (arguments.first == 'install') {
+    final verifyInstall = arguments.first == 'verify-install';
+    if (arguments.first == 'install' || verifyInstall) {
       final options =
           (ArgParser()
                 ..addOption('from-commit')
@@ -1804,11 +1807,34 @@ final class DevKitCli {
       _requireCount(
         options.rest,
         1,
-        'profile install FILE [--from-commit SHA] [--dry-run | --expect-descriptor SHA]',
+        verifyInstall
+            ? 'profile verify-install FILE [--from-commit SHA] --expect-descriptor SHA'
+            : 'profile install FILE [--from-commit SHA] [--dry-run | --expect-descriptor SHA]',
       );
       final descriptor = options.rest.single;
       final commit = options.option('from-commit');
       final expected = options.option('expect-descriptor');
+      if (verifyInstall) {
+        if (expected == null) {
+          throw const FormatException(
+            'Supply the reviewed --expect-descriptor SHA.',
+          );
+        }
+        final evidence = await ProfileBundleInstallation.verify(
+          project,
+          descriptor,
+          expected,
+          commit: commit,
+        );
+        return evidence['status'] == 'matches'
+            ? _Result.ok(evidence)
+            : _Result.error(
+                4,
+                'partial',
+                'The installation could not be verified against the reviewed bundle.',
+                evidence,
+              );
+      }
       if (!dryRun && expected == null) {
         return _Result.error(
           7,

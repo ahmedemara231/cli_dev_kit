@@ -304,6 +304,7 @@
 | T-011d | Install reviewed local bundles with exact digests, create-only receipt and output publication, and non-destructive retry. |
 | T-011e | Inspect exact profile bundle blobs from a pinned local Git commit without changing the index or worktree. |
 | T-011f | Preview and install exact Git-backed bundles with source-bound receipts and a separately reviewed profile update. |
+| T-011g | Verify installed local or pinned Git profile bundles against a reviewed descriptor without applying repairs. |
 | T-009e9 | Extend exact Android toolchain replay with Gradle JVM Java and conditional external KGP policy and record the combined release evidence gate. |
 | T-009e10 | Bind reviewed design package advisories to observed local lockfile versions and source classes. |
 | T-009e11 | Capture and replay official pub.dev metadata for explicitly selected exact public package versions. |

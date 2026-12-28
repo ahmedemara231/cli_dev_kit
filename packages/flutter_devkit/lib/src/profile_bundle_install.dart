@@ -48,12 +48,16 @@ final class ProfileBundleInstallation {
     return _apply(plan, expectedDescriptor);
   }
 
-  static void _validateApproval(String expectedDescriptor) {
+  static void _validateDigest(String expectedDescriptor) {
     if (!_digest.hasMatch(expectedDescriptor)) {
       throw const FormatException(
         'Expected a lowercase SHA-256 descriptor digest.',
       );
     }
+  }
+
+  static void _validateApproval(String expectedDescriptor) {
+    _validateDigest(expectedDescriptor);
     if (!isExclusiveFilePublicationSupported) {
       throw const FileSystemException(
         'Profile installation requires native create-only publication.',
@@ -61,7 +65,75 @@ final class ProfileBundleInstallation {
     }
   }
 
-  Map<String, Object?> _apply(
+  /// Rebuild the expected receipt from the reviewed source, never from paths
+  /// in the installed receipt. Inspection does not need an active profile or
+  /// native publication support, even if the selected catalog is damaged.
+  static Future<Map<String, Object?>> verify(
+    Project project,
+    String descriptor,
+    String expectedDescriptor, {
+    String? commit,
+  }) async {
+    _validateDigest(expectedDescriptor);
+    final inspection = ProfileBundleInspection(project);
+    final plan = commit == null
+        ? inspection.installPlan(descriptor, protectedPaths: const [])
+        : await inspection.installCommitPlan(
+            descriptor,
+            commit,
+            protectedPaths: const [],
+          );
+    final (:approval, :outputs) = _expected(plan, expectedDescriptor);
+    final receiptStatus = _compare(project, plan.receiptPath, approval);
+    final statuses = {
+      for (final entry in outputs.entries)
+        entry.key: _compare(project, entry.key, entry.value),
+    };
+    final matches =
+        receiptStatus == 'matches' &&
+        statuses.values.every((status) => status == 'matches');
+    Map<String, Object?> member(Map<String, Object?> row) => {
+      ...row,
+      'destination_status': statuses[row['destination']],
+    };
+    return {
+      ...plan.report,
+      'status': matches ? 'matches' : 'drift',
+      'receipt_status': receiptStatus,
+      'profile': member(plan.report['profile'] as Map<String, Object?>),
+      'resources': [
+        for (final row
+            in plan.report['resources'] as List<Map<String, Object?>>)
+          member(row),
+      ],
+    }..remove('dry_run');
+  }
+
+  static String _compare(Project project, String path, _Output expected) {
+    try {
+      final absolute = project.resolve(path);
+      final kind = FileSystemEntity.typeSync(absolute, followLinks: false);
+      if (kind == FileSystemEntityType.notFound) return 'missing';
+      if (kind != FileSystemEntityType.file) return 'unavailable';
+      if (File(absolute).lengthSync() != expected.bytes.length) {
+        return 'changed';
+      }
+      final observed = readSnapshotRecord(
+        project,
+        path,
+        (_) => const {},
+        _conflict,
+        maxBytes: expected.bytes.length,
+      );
+      return observed.sha256 == expected.digest ? 'matches' : 'changed';
+    } on FormatException {
+      return 'unavailable';
+    } on FileSystemException {
+      return 'unavailable';
+    }
+  }
+
+  static ({_Output approval, Map<String, _Output> outputs}) _expected(
     ProfileBundleInstallPlan plan,
     String expectedDescriptor,
   ) {
@@ -93,6 +165,14 @@ final class ProfileBundleInstallation {
       bytes: receipt,
       digest: sha256.convert(receipt).toString(),
     );
+    return (approval: approval, outputs: outputs);
+  }
+
+  Map<String, Object?> _apply(
+    ProfileBundleInstallPlan plan,
+    String expectedDescriptor,
+  ) {
+    final (:approval, :outputs) = _expected(plan, expectedDescriptor);
     final baseline = _create();
     final receiptState = baseline.destinationStatus(plan.receiptPath);
     if (receiptState == CreateDestinationStatus.occupied) {

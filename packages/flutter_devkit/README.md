@@ -171,6 +171,16 @@ built-in. A development dependency, override or transitive package alone
 cannot satisfy the check. Flutter requires `sdk: flutter`. Use Pub and analysis
 to check actual version compatibility and imports.
 
+To check an installed profile without changing it, use
+`devkit profile verify-install FILE --expect-descriptor SHA` with the reviewed
+bundle descriptor and its SHA-256 digest. For a Git installation, include
+`--from-commit SHA` with the original full commit ID and descriptor path.
+The command compares the receipt, normalized catalog entry and each declared
+resource against the source. Exit 4 reports drift, including missing or
+unavailable paths. Exit 2 indicates invalid input such as a changed source
+digest. The check leaves extra files alone and cannot establish publisher
+trust or runtime compatibility.
+
 ### Run the architecture examples
 
 From this package, run

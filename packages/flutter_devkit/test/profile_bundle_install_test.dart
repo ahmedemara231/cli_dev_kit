@@ -117,6 +117,114 @@ description: $profileDescription
 
   tearDown(() => root.deleteSync(recursive: true));
 
+  List<String> verifyArgs() => [
+    'verify-install',
+    descriptor,
+    '--expect-descriptor',
+    descriptorDigest,
+  ];
+
+  Future<Map> verify(int expected) async {
+    final before = snapshot();
+    final result = await run(verifyArgs());
+    expect(snapshot(), before);
+    expect(result.code, expected, reason: jsonEncode(result.report));
+    expect(jsonEncode(result.report), isNot(contains(description)));
+    final data = result.report['data'] as Map;
+    expect(data['status'], expected == 0 ? 'matches' : 'drift');
+    expect(data.containsKey('dry_run'), isFalse);
+    expect(data['trust_status'], 'pending');
+    expect(data['compatibility_status'], 'pending');
+    return data;
+  }
+
+  test(
+    'verifies a local receipt, catalog and binary resources without repair',
+    () async {
+      final absent = await verify(4);
+      expect(absent['receipt_status'], 'missing');
+      expect((absent['profile'] as Map)['destination_status'], 'missing');
+      await success(applyArguments());
+      final complete = await verify(0);
+      expect(complete['receipt_status'], 'matches');
+      expect(
+        (complete['resources'] as List).map((r) => r['destination_status']),
+        everyElement('matches'),
+      );
+      write(
+        configurationFile,
+        utf8.encode(
+          'schema_version: 1\nprofile: $id\nprofile_version: $version\n',
+        ),
+      );
+      write(catalog, utf8.encode('damaged'));
+      write('$resourceRoot/$binary', [1, ...binaryBytes.skip(1)]);
+      file('$resourceRoot/$empty').deleteSync();
+      final damaged = await verify(4);
+      expect(damaged['receipt_status'], 'matches');
+      expect((damaged['profile'] as Map)['destination_status'], 'changed');
+      expect(
+        {
+          for (final r in damaged['resources'] as List)
+            r['path']: r['destination_status'],
+        },
+        {binary: 'changed', empty: 'missing'},
+      );
+    },
+  );
+
+  test(
+    'does not take output paths from a modified installation receipt',
+    () async {
+      await success(applyArguments());
+      write(receipt, utf8.encode('{"outputs":{"../private":"unreviewed"}}'));
+      final changed = await verify(4);
+      expect(changed['receipt_status'], 'changed');
+      expect(jsonEncode(changed), isNot(contains('private')));
+      expect((changed['profile'] as Map)['destination_status'], 'matches');
+      file(receipt).deleteSync();
+      expect((await verify(4))['receipt_status'], 'missing');
+      Directory(file(receipt).path).createSync();
+      expect((await verify(4))['receipt_status'], 'unavailable');
+    },
+  );
+
+  test(
+    'does not follow a linked installation root with identical content',
+    () async {
+      await success(applyArguments());
+      final path = file(resourceRoot).path;
+      final moved = Directory(path).renameSync('${path}_old');
+      Link(path).createSync(moved.path);
+      final report = await verify(4);
+      expect(
+        (report['resources'] as List).map((r) => r['destination_status']),
+        everyElement('unavailable'),
+      );
+    },
+    skip: Platform.isWindows,
+  );
+
+  test(
+    'requires the reviewed descriptor and refuses invalid source evidence',
+    () async {
+      for (final args in [
+        ['verify-install', descriptor],
+        [...verifyArgs(), '--dry-run'],
+        [...verifyArgs().take(3), 'bad'],
+        [...verifyArgs().take(3), '0' * 64],
+      ]) {
+        final before = snapshot();
+        expect((await run(args)).code, 2);
+        expect(snapshot(), before);
+      }
+      write('incoming/$binary', [10]);
+      final before = snapshot();
+      expect((await run(verifyArgs())).code, 2);
+      expect(snapshot(), before);
+    },
+  );
+
   test(
     'publishes reviewed bytes once and leaves the active profile selected',
     () async {
