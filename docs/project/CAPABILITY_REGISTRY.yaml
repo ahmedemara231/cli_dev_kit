@@ -2599,7 +2599,7 @@ capabilities:
       comparison, binding all SDK output, the actual successor and deferred changes
       to approval and requiring a fresh completed receipt before the next refresh.
     specification_section: 39
-    status: implemented_unverified
+    status: verified
   acceptance_criteria:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
   implementation_paths:
@@ -2690,7 +2690,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Audit and preserve project-native translations, placeholders and RTL with explicit untranslated states.
-  next_action: Confirm the T-006al native matrix. Flutter replay passed.
+  next_action: Extend regeneration to staged multi-file updates with verified backup and interruption evidence.
 - id: C23
   name: AI Agent Integration
   specification_refs:
