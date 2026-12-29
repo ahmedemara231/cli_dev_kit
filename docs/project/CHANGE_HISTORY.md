@@ -258,6 +258,7 @@
 | T-002u | Validate a custom generator against template, static path, dependency and public contract evidence. |
 | T-002v WIP | Preserve recovered portable generator creation source before behavioral verification. |
 | T-002v | Correct missing option handling and verify portable generation and refusal paths after recovery. |
+| T-002w | Register a reviewed generator in project YAML through the existing configuration backup transaction. |
 | T-009d1 | Capture pinned Android Gradle and AGP rules and replay exact revision matches in release ranges and upgrade plans. |
 | T-009d2 | Capture exact reviewed standalone Material and Cupertino changelogs and compare declared package constraints without resolving dependencies. |
 | T-009e1 | Reconcile exact SDK captures and independent inventory into observed release rows with source gaps and classification evidence. |

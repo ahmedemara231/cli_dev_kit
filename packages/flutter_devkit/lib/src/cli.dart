@@ -104,6 +104,9 @@ Commands
   generator list                            List available generator types
   generator create TYPE FILE --template PATH --output DIR --naming PATTERN
                          [--input KEY] [--requires PACKAGE] [--dry-run]
+  generator import FILE --dry-run          Preview project generator registration
+  generator import FILE --expect-baseline SHA --expect-candidate SHA
+                        --expect-generator SHA
   generator inspect TYPE                    Describe an effective custom generator
   generator validate TYPE                   Check the template, packages and core roles
   template list                             List effective custom generator templates
@@ -491,7 +494,11 @@ final class DevKitCli {
         !(verb == 'init' ||
             verb == 'preview' ||
             verb == 'make' && command.length > 2 ||
-            verb == 'generator' && command.elementAtOrNull(1) == 'create' ||
+            verb == 'generator' &&
+                const {
+                  'create',
+                  'import',
+                }.contains(command.elementAtOrNull(1)) ||
             verb == 'template' &&
                 const {
                   'extract',
@@ -601,6 +608,13 @@ final class DevKitCli {
           options.flag('dry-run'),
         );
       case 'generator':
+        if (command.elementAtOrNull(1) == 'import') {
+          return _importGenerator(
+            project,
+            command.skip(2),
+            options.flag('dry-run'),
+          );
+        }
         if (command.elementAtOrNull(1) == 'create') {
           final args =
               (ArgParser()
@@ -641,7 +655,7 @@ final class DevKitCli {
           );
         }
         throw const FormatException(
-          'Usage: devkit generator list | create TYPE FILE [options] | inspect TYPE | validate TYPE',
+          'Usage: devkit generator list | create TYPE FILE [options] | import FILE | inspect TYPE | validate TYPE',
         );
       case 'template':
         return _template(
@@ -2201,15 +2215,22 @@ final class DevKitCli {
     List<int> baseline,
     String id,
     String version,
+  ) => _editedConfigurationBytes(baseline, (editor) {
+    editor.update(['profile'], id);
+    editor.update(['profile_version'], version);
+  });
+
+  static List<int> _editedConfigurationBytes(
+    List<int> baseline,
+    void Function(YamlEditor editor) update,
   ) {
     const refused = FormatException(
       'Could not safely edit the active YAML configuration.',
     );
     try {
       final source = utf8.decode(baseline);
-      final editor = YamlEditor(source)
-        ..update(['profile'], id)
-        ..update(['profile_version'], version);
+      final editor = YamlEditor(source);
+      update(editor);
       final bareLf = RegExp(r'(?<!\r)\n');
       final result = source.contains('\r\n') && !bareLf.hasMatch(source)
           ? editor.toString().replaceAll(bareLf, '\r\n')
@@ -2461,6 +2482,140 @@ final class DevKitCli {
       }
     }
     if (chunk.isNotEmpty) yield chunk;
+  }
+
+  Future<_Result> _importGenerator(
+    Project project,
+    Iterable<String> arguments,
+    bool dryRun,
+  ) async {
+    final args =
+        (ArgParser()
+              ..addOption('expect-baseline')
+              ..addOption('expect-candidate')
+              ..addOption('expect-generator'))
+            .parse(arguments);
+    _requireCount(
+      args.rest,
+      1,
+      'generator import FILE [--dry-run | --expect-baseline SHA --expect-candidate SHA --expect-generator SHA]',
+    );
+    final baseline = args.option('expect-baseline');
+    final candidate = args.option('expect-candidate');
+    final expected = args.option('expect-generator');
+    if (baseline != null || candidate != null || expected != null) {
+      if (baseline == null ||
+          candidate == null ||
+          !_sha256Digest.hasMatch(expected ?? '')) {
+        throw const FormatException(
+          'Supply all three reviewed SHA-256 digests.',
+        );
+      }
+    } else if (!dryRun) {
+      return _Result.error(
+        7,
+        'approval_required',
+        'Preview with --dry-run and supply all three reviewed SHA-256 digests.',
+      );
+    }
+    return _reviewConfigurationEdit(
+      project,
+      () => _captureGeneratorImport(project, args.rest.single, expected),
+      dryRun: dryRun,
+      expectedBaseline: baseline,
+      expectedCandidate: candidate,
+    );
+  }
+
+  _ConfigEdit _captureGeneratorImport(
+    Project project,
+    String source,
+    String? expected,
+  ) {
+    const invalid = FormatException(
+      'Expected one readable, safe, inline generator definition.',
+    );
+    final draft = readSnapshotRecord(project, source, (bytes) {
+      try {
+        final document = decodeProjectYamlObject(
+          bytes,
+          'Generator definition',
+          boundExpandedText: true,
+        );
+        GenerationService.validatePortableGenerator(document);
+        return document;
+      } on YamlException {
+        throw invalid;
+      } on StackOverflowError {
+        throw invalid;
+      }
+    }, invalid);
+    if (expected != null && draft.sha256 != expected) {
+      throw const FormatException('Generator source changed after review.');
+    }
+    final entry = (draft.record['generators'] as Map).entries.single;
+    final type = entry.key as String;
+    final baseline = readSnapshotRecord(
+      project,
+      configurationFile,
+      (bytes) => {'bytes': bytes},
+      const FormatException('Could not capture the active configuration.'),
+    );
+    final bytes = baseline.record['bytes'] as List<int>;
+    final active = project.configCandidateBytes(bytes);
+    final config = _checkedCandidateConfiguration(project, active);
+    final protected = _protectedPaths(config);
+    if (ConfigEditWriter.overlapsProtectedPaths(protected)) {
+      throw const FormatException(
+        'Generator import or its recovery storage overlaps a protected path.',
+      );
+    }
+    if (GenerationService(project.root, config).hasDefinition(type)) {
+      throw const FormatException(
+        'A generator with this name already exists in the active project or profile.',
+      );
+    }
+    final local = active['generators'] as Map<String, dynamic>?;
+    final desired = {
+      ...active,
+      'generators': {...?local, type: entry.value},
+    };
+    final candidateBytes = _editedConfigurationBytes(bytes, (editor) {
+      if (local == null) {
+        editor.update(['generators'], {type: entry.value});
+      } else {
+        editor.update(['generators', type], entry.value);
+      }
+    });
+    final candidate = project.configCandidateBytes(candidateBytes);
+    if (!sameProjectValue(candidate, desired)) {
+      throw const FormatException(
+        'The import would change unrelated configuration values.',
+      );
+    }
+    final after = _checkedCandidateConfiguration(project, candidate);
+    final metadata = GenerationService(project.root, after)
+        .inspectCustomGenerator(
+          type,
+          CoreBindings(project, after).declarationsFor(type),
+        );
+    if ((metadata['undeclared_bindings'] as List).isNotEmpty) {
+      throw const FormatException(
+        'Configured role bindings require undeclared generator inputs.',
+      );
+    }
+    return (
+      baselineBytes: bytes,
+      candidateBytes: candidateBytes,
+      baselineSha256: baseline.sha256,
+      candidateSha256: sha256.convert(candidateBytes).toString(),
+      protectedPaths: protected,
+      evidence: {
+        'generator': type,
+        'generator_sha256': draft.sha256,
+        'missing_dependencies': metadata['missing_dependencies'],
+      },
+    );
   }
 
   Future<_Result> _inspectGenerator(

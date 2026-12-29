@@ -28,6 +28,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `profile list\|inspect [ID VERSION]`, `profile validate [ID VERSION]`, `profile import FILE` | Inspect, check or install local profile versions. |
 | `generator list`, `make list` | Inspect compatible generator types. |
 | `generator create TYPE FILE --template PATH --output DIR --naming PATTERN` | Package a local template as a portable, create-only YAML or JSON definition. |
+| `generator import FILE --dry-run` | Review a single portable generator for registration in the active project. |
 | `generator inspect TYPE` | Inspect a custom generator’s origin, template reference, output patterns, inputs, core selectors and direct package requirements. |
 | `generator validate TYPE` | Check a definition and resolve its public core bindings without rendering or writing files. |
 | `template list` | List effective custom generator template sources. Missing and invalid paths yield partial output and exit code 4. |
@@ -170,6 +171,22 @@ Repeat `--input` for each required custom placeholder and `--requires` for
 each runtime package. Omit `--dry-run` to create the file. It embeds the
 template text, so review it before sharing. Creation leaves the active project
 configuration unchanged.
+
+Review the file with `devkit generator import drafts/label.json --dry-run`.
+Check the generator name, missing packages and proposed configuration change.
+Apply to the same project with the reviewed digests.
+
+```sh
+devkit generator import drafts/label.json \
+  --expect-baseline "$BASELINE_SHA" --expect-candidate "$CANDIDATE_SHA" \
+  --expect-generator "$GENERATOR_SHA"
+devkit generator validate label
+devkit make label book --var value=Reading --dry-run
+```
+
+The import registers one inline definition, retains a backup and refuses to
+replace project, installed profile or built-in generators. It does not add Pub
+dependencies. Review and install any missing packages before using the new type.
 
 Use `generator inspect TYPE` to see which generator definition wins when the
 project overrides a pinned profile. Input names are sorted and labeled

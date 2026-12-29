@@ -255,7 +255,10 @@ These tasks extend decomposition of the 11 parent workstreams. Readiness follows
 | T-002t | §§19–20, T-003m, T-012d, E02.3 | Inspect one effective custom generator, its source, declared inputs, core bindings and runtime package requirements without rendering or exposing defaults. Verify project overrides, installed profiles, missing packages and invalid names. | Linux verified |
 | T-002u | §§19–20, T-002t, E02.4 | Validate a custom generator definition against template placeholders, package declarations and actual core selectors. Distinguish malformed definitions from unavailable evidence and prove no rendering or writes. | Linux verified |
 | T-002v | §§19–20, E02.5, T-002u | Create one portable generator definition from a bounded local template with explicit output and naming patterns. Verify deterministic dry-run, safe create-only destination, placeholder checks and a rendered round trip. | Linux verified |
-| T-002w | §§19 and 88, T-002v, T-001na, E02.1 | Import the definition into project configuration with reviewed digest checks and backup. Verify stale and conflict refusal, unchanged unrelated settings and actual make output. | In progress |
+| T-002w | §§19 and 88, T-002v, T-001na, E02.1, E02.6 | Import the definition into project configuration with reviewed digest checks and backup. Verify stale and conflict refusal, unchanged unrelated settings and actual make output. | Linux verified |
+| T-002x | §18, E01.1, T-012e, T-002u | Add compatible Cubit, Bloc, provider and notifier generators to the public profiles. Verify real generated behavior, package gates, conflicting files and incompatible profile refusal. | In progress |
+| T-002y | §18, E01.1, T-002u | Supply a compatible opt-in interceptor generator and verify real request and response behavior with local fixtures and no network credentials. | Queued |
+| T-002z | §§18, 54, E01.1–2, T-002x–y | Reconcile all 26 basic generator types with executable compatibility, formatting, imports, conflict and negative evidence. | Queued |
 
 ## Roadmap and implementation slices
 

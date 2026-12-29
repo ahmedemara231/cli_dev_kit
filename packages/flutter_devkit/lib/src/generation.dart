@@ -36,6 +36,11 @@ final class GenerationService {
   final String profile;
   final Map<String, _Definition> _custom;
 
+  /// Includes configured entries that are currently missing dependencies.
+  bool hasDefinition(String type) =>
+      _custom.containsKey(type) ||
+      (profile == 'minimal' && _builtIn.containsKey(type));
+
   /// Lists compatible minimal generators and the project's custom generators.
   List<String> get types {
     late final project = _dependencies();

@@ -4659,6 +4659,11 @@ capabilities:
       inputs, dependencies and output patterns through deterministic create-only writes.
     specification_section: 19
     status: verified
+  - id: E02.6
+    requirement: Register one reviewed portable generator in a Linux project with exact source
+      and configuration digests, retained original and no implicit generator replacement.
+    specification_section: 19
+    status: verified
   acceptance_criteria:
   - Register arbitrary compatible generators with versioned templates, validation, conditional inputs and role bindings.
   implementation_paths:
@@ -4672,6 +4677,7 @@ capabilities:
   - profile import
   - generator list
   - generator create TYPE FILE --template PATH --output DIR --naming PATTERN
+  - generator import FILE
   - generator inspect TYPE
   - generator validate TYPE
   - make list
@@ -4681,6 +4687,7 @@ capabilities:
   - packages/flutter_devkit/test/profiles_test.dart
   - packages/flutter_devkit/test/template_cli_test.dart
   - packages/flutter_devkit/test/core_bindings_test.dart
+  - packages/flutter_devkit/test/generator_import_cli_test.dart
   verification:
     status: partial
     evidence:
@@ -4689,13 +4696,14 @@ capabilities:
     - T-002u/Custom generator validation
     - T-002v/Recovery
     - T-002v/Portable generator creation
-    source_revision: T-002v checkpoint
+    - T-002w/Reviewed project generator import
+    source_revision: T-002w checkpoint
   limitations:
   - Concrete values, destination conflicts and builds need separate verification. Conditional inputs and lifecycle remain open.
   blockers: []
   remaining_tasks:
   - Register arbitrary compatible generators with versioned templates, validation, conditional inputs and role bindings.
-  next_action: Support reviewed project import in T-002w.
+  next_action: Verify macOS and Windows import, then address conditional inputs and version linkage.
 - id: E03
   name: Core Infrastructure Configuration
   specification_refs:
