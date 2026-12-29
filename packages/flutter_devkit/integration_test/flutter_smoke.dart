@@ -102,18 +102,10 @@ Future<void> main(List<String> arguments) async {
           devkit(args, app: greenhouse, expectedExit: expectedExit),
     );
     await devkit(['init']);
-    final minimal =
-        (jsonDecode(await devkit(['make', 'list']))['data']['types'] as List)
-            .cast<String>();
-    if (!minimal.contains('screen') ||
-        !minimal.contains('model') ||
-        minimal.contains('panel')) {
-      throw StateError(
-        'Minimal generators must be isolated from installed profiles.',
-      );
-    }
-    await devkit(['make', 'model', 'inventory']);
-    await devkit(['make', 'screen', 'inventory']);
+    _copyFixtures(fixtures, project, [
+      ('basic_test.dart.txt', 'test/basic_test.dart'),
+    ]);
+    await _verifyMinimalGenerators(project, devkit);
     await devkit(['api', 'import', 'contract.yaml']);
     await devkit(['api', 'model', 'contract', 'ModelItem', 'inventory_item']);
     for (final (kind, name, operation) in [
@@ -308,20 +300,89 @@ Future<void> _verifyProfileGenerators(
   _verifyFileHashes(project, before);
 
   for (final MapEntry(key: type, value: name) in examples.entries) {
-    final make = ['make', type, name];
-    final output = '$directory/${name}_$type.dart';
-    final baseline = _projectFileHashes(project);
-    final preview = jsonDecode(await devkit([...make, '--dry-run']))['data'];
-    _verifyFileHashes(project, baseline);
-    if ((preview['files'] as List).single != output) {
-      throw StateError('Unexpected $type destination.');
-    }
-    await devkit(make);
-    final expected = {...baseline, output: preview['sha256'][output] as String};
-    _verifyFileHashes(project, expected);
-    await devkit(make, expectedExit: 2);
-    _verifyFileHashes(project, expected);
+    await _verifyMake(
+      project,
+      devkit,
+      type,
+      name,
+      '$directory/${name}_$type.dart',
+    );
   }
+}
+
+Future<void> _verifyMinimalGenerators(
+  Directory project,
+  Future<String> Function(List<String>, {int expectedExit}) devkit,
+) async {
+  const examples = {
+    'model': 'inventory',
+    'screen': 'inventory',
+    'widget': 'app_button',
+    'repository': 'properties',
+    'datasource': 'properties',
+    'service': 'notifications',
+    'usecase': 'get_properties',
+    'entity': 'property',
+    'enum': 'property_status',
+    'extension': 'string',
+    'mixin': 'validation',
+    'interface': 'payment_service',
+    'mapper': 'user',
+    'validator': 'email',
+    'exception': 'network',
+    'failure': 'network',
+    'route': 'settings',
+    'dialog': 'confirmation',
+    'form': 'registration',
+    'test': 'login',
+    'feature': 'profile',
+  };
+  final types =
+      (jsonDecode(await devkit(['make', 'list']))['data']['types'] as List)
+          .cast<String>();
+  if (types.length != examples.length ||
+      !types.toSet().containsAll(examples.keys)) {
+    throw StateError('Unexpected minimal generator catalog: $types');
+  }
+  for (final MapEntry(key: type, value: name) in examples.entries) {
+    final output = switch (type) {
+      'feature' => 'lib/features/$name/${name}_screen.dart',
+      'test' => 'test/${name}_test.dart',
+      _ => 'lib/$type/${name}_$type.dart',
+    };
+    await _verifyMake(
+      project,
+      devkit,
+      type,
+      name,
+      output,
+      arguments: type == 'enum'
+          ? const ['--var', 'values=active,archived']
+          : const [],
+    );
+  }
+}
+
+Future<void> _verifyMake(
+  Directory project,
+  Future<String> Function(List<String>, {int expectedExit}) devkit,
+  String type,
+  String name,
+  String output, {
+  List<String> arguments = const [],
+}) async {
+  final make = ['make', type, name, ...arguments];
+  final baseline = _projectFileHashes(project);
+  final preview = jsonDecode(await devkit([...make, '--dry-run']))['data'];
+  _verifyFileHashes(project, baseline);
+  if ((preview['files'] as List).single != output) {
+    throw StateError('Unexpected $type destination.');
+  }
+  await devkit(make);
+  final expected = {...baseline, output: preview['sha256'][output] as String};
+  _verifyFileHashes(project, expected);
+  await devkit(make, expectedExit: 2);
+  _verifyFileHashes(project, expected);
 }
 
 Future<void> _verifyGreenhouse(

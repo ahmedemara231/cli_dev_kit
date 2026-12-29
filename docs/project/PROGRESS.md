@@ -83,7 +83,7 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 
 **T-002w.** E02.6 verified on Linux. The CLI imports one reviewed generator with exact source, baseline and candidate digests. T-002x–z cover the remaining profile-specific types and §18 matrix.
 
-**T-002x.** E01.3 verified four profile-specific state generators. The minimal generator and Flutter evidence also establishes partial E01.1–2 coverage. T-002y verified E01.4 against a local HTTP server. T-002z addresses the full basic generator matrix.
+**T-002x.** E01.3 verified four profile-specific state generators. The minimal generator and Flutter evidence also establishes partial E01.1–2 coverage. T-002y verified E01.4 against a local HTTP server. T-002z added a basic generator matrix. Analysis and 65 Dart tests passed. Generated Flutter verification is in progress.
 
 **T-005b.** `core graph`, `graph --all` and `graph --cycles` report index-scoped library dependencies and cycle evidence. Impact traversal and application-wide incremental indexing remain open.
 

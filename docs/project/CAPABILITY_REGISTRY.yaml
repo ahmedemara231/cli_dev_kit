@@ -4629,6 +4629,7 @@ capabilities:
   tests:
   - packages/flutter_devkit/test/generation_test.dart
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
+  - packages/flutter_devkit/integration_test/fixtures/openapi/basic_test.dart.txt
   - packages/flutter_devkit/test/profiles_test.dart
   verification:
     status: partial
@@ -4642,7 +4643,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Generate the requested compatible basic types deterministically with dry-run and no unauthorized overwrite.
-  next_action: Verify the complete §18 matrix in T-002z.
+  next_action: Complete the T-002z compiled CLI and Flutter gate.
 - id: E02
   name: Dynamic Custom Generator Registry
   specification_refs:

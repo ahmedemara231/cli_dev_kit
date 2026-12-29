@@ -241,10 +241,19 @@ state packages. Each collection uses the state mechanism selected by the app.
 
 | Project under `integration_test/fixtures` | Generation | Checks |
 | --- | --- | --- |
-| `openapi` | Minimal Flutter model and screen, OpenAPI list and form | Default UI and widget behavior |
+| `openapi` | 21 minimal generators, OpenAPI list and form | File previews, conflict refusal, data conversion, validation, navigation and default UI behavior |
 | `reading_room` | Import the Cubit profile, review and pin it, then run `make feature --spec feature.yaml --journal` | Custom `curated_collection` type, public shelf export, skill, naming rules, receipt, book removal, controller replacement and pending ordering |
 | `greenhouse` | Import the Riverpod profile, load its pinned configuration and run `make panel watering` | Missing package and protected settings refusal, service import rule, provider updates and isolated overrides |
 | `delivery` | Pin the HTTP profile and run `make interceptor trace` | Caller-supplied request IDs, response status and body preservation, malformed ID refusal and client cleanup |
+
+With the minimal profile, use `make list` to see the types available in
+the project. Preview with `make model inventory --dry-run`. Most generators
+write `lib/TYPE/NAME_TYPE.dart`. Use `make feature profile` for
+`lib/features/profile/profile_screen.dart` and `make test login` for
+`test/login_test.dart`. The test is explicitly skipped until you supply
+acceptance assertions. Provide business values for an enum, for example
+`make enum property_status --var values=active,archived`. An extension
+can infer a core type from its name, as in `make extension string`.
 
 Use `dart run integration_test/flutter_smoke.dart --http-only` for the
 standalone Dart interceptor example. Pub resolves `http` in the temporary
