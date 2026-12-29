@@ -1067,7 +1067,7 @@ capabilities:
   - id: C11.2
     requirement: Apply section 18 (Basic code generation) to Code Generation.
     specification_section: 18
-    status: partially_implemented
+    status: verified
   - id: C11.3
     requirement: Apply section 19 (Custom generator registry) to Code Generation.
     specification_section: 19
@@ -1107,8 +1107,9 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-012d checkpoint
+    source_revision: T-002z checkpoint
     evidence:
+    - T-002z/Basic generators
     - T-004e/Nested DTOs
     - T-012c/Custom architecture Flutter
     - T-012d/Riverpod and custom generator dependencies
@@ -4597,7 +4598,7 @@ capabilities:
   - id: E01.1
     requirement: Apply section 18 (Basic code generation) to Basic Generators.
     specification_section: 18
-    status: partially_implemented
+    status: verified
   - id: E01.2
     requirement: Apply section 54 (Built-in minimal profile) to Basic Generators.
     specification_section: 54
@@ -4634,16 +4635,17 @@ capabilities:
   verification:
     status: partial
     evidence:
+    - T-002z/Basic generators
     - T-012e/Architecture independence
     - T-002x/State generators
     - T-002y/HTTP generator
-    source_revision: T-002y checkpoint
+    source_revision: T-002z checkpoint
   limitations:
-  - Full generator matrix and remaining minimal scaffolding are open.
+  - Minimal §54 token, localization and guidance scaffolding remains open.
   blockers: []
   remaining_tasks:
-  - Generate the requested compatible basic types deterministically with dry-run and no unauthorized overwrite.
-  next_action: Complete the T-002z compiled CLI and Flutter gate.
+  - Complete and verify the minimal profile scaffolding.
+  next_action: Verify the opt-in minimal starter in T-002aa.
 - id: E02
   name: Dynamic Custom Generator Registry
   specification_refs:
