@@ -4,8 +4,9 @@ import 'dart:io';
 import 'package:path/path.dart' as path;
 import 'package:yaml/yaml.dart';
 
-import 'project.dart' show validateRelativePath;
-import 'security.dart' show secretFindings;
+import 'project.dart'
+    show configurationFile, maxProjectDocumentBytes, validateRelativePath;
+import 'security.dart' show containsRecognizedCredential, secretFindings;
 
 /// Resolves project-local generators into a plan of relative Dart paths.
 ///
@@ -205,6 +206,14 @@ final class GenerationService {
         ],
       };
     }
+    final issues = _placeholderIssues(definition, source);
+    return {'status': issues.isEmpty ? 'valid' : 'invalid', 'issues': issues};
+  }
+
+  static List<Map<String, Object?>> _placeholderIssues(
+    _Definition definition,
+    String source,
+  ) {
     final allowed = {..._standardVariables, ...definition.variables.keys};
     final issues = <Map<String, Object?>>[
       if (source.trim().isEmpty) {'kind': 'empty_source', 'field': 'source'},
@@ -236,7 +245,7 @@ final class GenerationService {
         });
       }
     }
-    return {'status': issues.isEmpty ? 'valid' : 'invalid', 'issues': issues};
+    return issues;
   }
 
   (String?, String?) _validationSource(_Definition definition, String status) {
@@ -268,6 +277,109 @@ final class GenerationService {
     } on FormatException {
       return (null, 'invalid_utf8');
     }
+  }
+
+  /// Packages one explicitly selected template as data, without executing it.
+  Map<String, String> createGenerator(
+    String type,
+    String destination, {
+    required String template,
+    required String output,
+    required String naming,
+    required List<String> inputs,
+    required List<String> dependencies,
+  }) {
+    final target = validateRelativePath(destination);
+    final source = validateRelativePath(template);
+    if (target.first.toLowerCase() == '.devkit' ||
+        source.first.toLowerCase() == '.devkit' ||
+        const {
+          configurationFile,
+          'pubspec.yaml',
+        }.contains(destination.toLowerCase()) ||
+        !const {
+          '.yaml',
+          '.yml',
+          '.json',
+        }.contains(path.posix.extension(destination).toLowerCase())) {
+      throw const FormatException(
+        'Choose an independent YAML or JSON generator file outside managed storage.',
+      );
+    }
+    _customName(type);
+    if (inputs.toSet().length != inputs.length) {
+      throw const FormatException('Declare each generator input once.');
+    }
+    final (text, issue) = _readBoundedTemplate(_pathSegments(template));
+    if (text == null) {
+      throw FormatException('Cannot capture the selected template ($issue).');
+    }
+    final document = {
+      'schema_version': 1,
+      'generators': {
+        type: {
+          'content': text,
+          'output': output,
+          'naming': naming,
+          if (inputs.isNotEmpty)
+            'variables': {
+              for (final name in inputs.toList()..sort()) name: null,
+            },
+          if (dependencies.isNotEmpty)
+            'required_dependencies': dependencies.toList()..sort(),
+        },
+      },
+    };
+    validatePortableGenerator(document);
+    final encoded = '${const JsonEncoder.withIndent('  ').convert(document)}\n';
+    if (utf8.encode(encoded).length > maxProjectDocumentBytes) {
+      throw const FormatException(
+        'Generator definition exceeds the document size limit.',
+      );
+    }
+    return {destination: encoded};
+  }
+
+  /// Validate a portable inline definition without requiring the destination
+  /// project to have installed its runtime dependencies yet.
+  static String validatePortableGenerator(Map<String, dynamic> document) {
+    final entries = document['generators'];
+    if (document.length != 2 ||
+        document['schema_version'] is! int ||
+        document['schema_version'] != 1 ||
+        entries is! Map ||
+        entries.length != 1) {
+      throw const FormatException(
+        'Expected a schema 1 document with one generator.',
+      );
+    }
+    final type = _customName(entries.keys.single);
+    final raw = entries.values.single;
+    if (raw is! Map ||
+        raw.containsKey('template') ||
+        raw['content'] is! String) {
+      throw const FormatException(
+        'A portable generator requires inline content.',
+      );
+    }
+    final definition = _customDefinition(type, raw);
+    final text = definition.content!;
+    if ([
+      text,
+      definition.output,
+      definition.naming,
+      ...definition.variables.values.whereType<String>(),
+    ].any(containsRecognizedCredential)) {
+      throw const FormatException('Generator may contain credentials.');
+    }
+    if (text.trim().isEmpty ||
+        _invalidPathPatterns(definition).isNotEmpty ||
+        _placeholderIssues(definition, text).isNotEmpty) {
+      throw const FormatException(
+        'Invalid generator content, path pattern or placeholder.',
+      );
+    }
+    return type;
   }
 
   /// Plans a template from explicitly selected Dart source and literal values.

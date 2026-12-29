@@ -102,6 +102,8 @@ Commands
                         [--journal]        Record evidence for a generated create
   make feature --spec FILE                 Generate a scaffold from an exact feature draft
   generator list                            List available generator types
+  generator create TYPE FILE --template PATH --output DIR --naming PATTERN
+                         [--input KEY] [--requires PACKAGE] [--dry-run]
   generator inspect TYPE                    Describe an effective custom generator
   generator validate TYPE                   Check the template, packages and core roles
   template list                             List effective custom generator templates
@@ -489,6 +491,7 @@ final class DevKitCli {
         !(verb == 'init' ||
             verb == 'preview' ||
             verb == 'make' && command.length > 2 ||
+            verb == 'generator' && command.elementAtOrNull(1) == 'create' ||
             verb == 'template' &&
                 const {
                   'extract',
@@ -598,6 +601,32 @@ final class DevKitCli {
           options.flag('dry-run'),
         );
       case 'generator':
+        if (command.elementAtOrNull(1) == 'create') {
+          final args =
+              (ArgParser()
+                    ..addOption('template', mandatory: true)
+                    ..addOption('output', mandatory: true)
+                    ..addOption('naming', mandatory: true)
+                    ..addMultiOption('input', splitCommas: false)
+                    ..addMultiOption('requires', splitCommas: false))
+                  .parse(command.skip(2));
+          _requireCount(
+            args.rest,
+            2,
+            'generator create TYPE FILE --template PATH --output DIR --naming PATTERN',
+          );
+          final config = _effectiveConfig(project);
+          final files = GenerationService(project.root, config).createGenerator(
+            args.rest.first,
+            args.rest.last,
+            template: args.option('template')!,
+            output: args.option('output')!,
+            naming: args.option('naming')!,
+            inputs: args.multiOption('input'),
+            dependencies: args.multiOption('requires'),
+          );
+          return _apply(project, config, files, options.flag('dry-run'));
+        }
         if (command case ['generator', 'list']) return _generatorList(project);
         if (command case ['generator', 'inspect' || 'validate', final type]) {
           return _inspectGenerator(
@@ -607,7 +636,7 @@ final class DevKitCli {
           );
         }
         throw const FormatException(
-          'Usage: devkit generator list | inspect TYPE | validate TYPE',
+          'Usage: devkit generator list | create TYPE FILE [options] | inspect TYPE | validate TYPE',
         );
       case 'template':
         return _template(

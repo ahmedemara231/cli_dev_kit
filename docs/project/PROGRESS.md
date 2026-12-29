@@ -12,10 +12,10 @@ Capability completion is **2/88 (2.27%)**. T-001na verified reviewed configurati
 
 | Requirement status | Registry entries |
 | --- | ---: |
-| Identified | 565 |
-| Implemented | 349 (61.77%) |
-| Verified | 349 (61.77%) |
-| Implemented, verification outstanding | 0 |
+| Identified | 566 |
+| Implemented | 350 (61.84%) |
+| Verified | 349 (61.66%) |
+| Implemented, verification outstanding | 1 |
 | Partially implemented | 27 |
 | Remaining | 216 |
 | Of remaining, recorded as not started | 189 |
@@ -78,6 +78,8 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 **T-002t.** E02.3 verified. Effective custom generator inspection reports origin, selectors and input requirements without rendering. Existing template, profile and core binding tests support partial E02.1–2.
 
 **T-002u.** E02.4 verified. Definition checks include public role resolution without exposing the resulting symbol values. T-002v and T-002w cover creation and reviewed import. Existing profile, generator, extraction and Flutter evidence establishes partial coverage for C11.1–4 and E35.1–4.
+
+**T-002v in progress.** Recovered E02.5 after a workspace restart. Analysis passed. CLI and behavioral tests are pending.
 
 **T-005b.** `core graph`, `graph --all` and `graph --cycles` report index-scoped library dependencies and cycle evidence. Impact traversal and application-wide incremental indexing remain open.
 

@@ -4654,6 +4654,11 @@ capabilities:
       without generating files or reporting template bodies, defaults or resolved values.
     specification_section: 19
     status: verified
+  - id: E02.5
+    requirement: Package a bounded local template as a portable inline generator with explicit
+      inputs, dependencies and output patterns through deterministic create-only writes.
+    specification_section: 19
+    status: implemented_unverified
   acceptance_criteria:
   - Register arbitrary compatible generators with versioned templates, validation, conditional inputs and role bindings.
   implementation_paths:
@@ -4666,6 +4671,7 @@ capabilities:
   - profile inspect
   - profile import
   - generator list
+  - generator create TYPE FILE --template PATH --output DIR --naming PATTERN
   - generator inspect TYPE
   - generator validate TYPE
   - make list
@@ -4681,7 +4687,8 @@ capabilities:
     - T-002t/Custom generator inspection
     - T-012d/Riverpod and custom generator dependencies
     - T-002u/Custom generator validation
-    source_revision: T-002u checkpoint
+    - T-002v/Recovery
+    source_revision: T-002v WIP
   limitations:
   - Concrete values, destination conflicts and builds need separate verification. Conditional inputs and lifecycle remain open.
   blockers: []
