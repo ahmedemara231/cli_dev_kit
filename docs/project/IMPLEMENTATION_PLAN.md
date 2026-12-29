@@ -259,7 +259,9 @@ These tasks extend decomposition of the 11 parent workstreams. Readiness follows
 | T-002x | §18, E01.3, T-012e, T-002u | Add compatible Cubit, Bloc, provider and notifier generators to the public profiles. Verify real generated behavior, package gates, conflicting files and incompatible profile refusal. | Linux verified |
 | T-002y | §18, E01.4, T-002u | Supply a compatible opt-in interceptor generator and verify real request and response behavior with local fixtures and no network credentials. | Linux verified |
 | T-002z | §§18, 54, E01.1, C11.2, T-002x–y | Reconcile all 26 basic generator types with executable compatibility, formatting, imports, conflict and negative evidence. | Linux verified |
-| T-002aa | §54, E01.2, E35.2, T-002z | Add opt-in minimal tokens, ARB starter, runnable test and guidance. Verify no implicit package edits, no conflicting writes and real localization and token behavior in Flutter. | In progress |
+| T-002aa | §54, E01.2, E35.2, T-002z | Add opt-in minimal tokens, ARB starter, runnable test and guidance. Verify no implicit package edits, no conflicting writes and real localization and token behavior in Flutter. | Linux verified |
+| T-002ab | §§18, 54, E01, T-002x–aa | Reconcile all E01 acceptance and verify the integrated native and Flutter matrix at the starter source checkpoint before closure. | Awaiting CI |
+| T-002ac | §19, E02.1, C11.3, T-002w | Validate conditional input declarations, report selectors without disclosing values, enforce conditions with defaults and verify portable generation and refusal paths. | In progress |
 
 ## Roadmap and implementation slices
 

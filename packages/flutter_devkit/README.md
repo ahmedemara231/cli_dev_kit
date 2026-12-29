@@ -26,6 +26,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `init [--core-root PATH] [--protect PATH] [--profile ID] [--profile-version VERSION]` | Create versioned settings and confirm any infrastructure paths. |
 | `doctor`, `status`, `config show\|validate` | Inspect the toolchain or project settings. |
 | `profile list\|inspect [ID VERSION]`, `profile validate [ID VERSION]`, `profile import FILE` | Inspect, check or install local profile versions. |
+| `profile scaffold minimal [--journal] [--dry-run]` | Create Flutter layout tokens, an English ARB catalog, a test and a setup guide. |
 | `generator list`, `make list` | Inspect compatible generator types. |
 | `generator create TYPE FILE --template PATH --output DIR --naming PATTERN` | Package a local template as a portable, create-only YAML or JSON definition. |
 | `generator import FILE --dry-run` | Review a single portable generator for registration in the active project. |
@@ -226,6 +227,36 @@ resource against the source. Exit 4 reports drift, including missing or
 unavailable paths. Exit 2 indicates invalid input such as a changed source
 digest. The check leaves extra files alone and cannot establish publisher
 trust or runtime compatibility.
+
+### Start a minimal Flutter project
+
+Use this optional step in an initialized Flutter package with the built-in
+minimal profile and the Flutter SDK dependencies `flutter` and
+`flutter_test` in dependencies and dev_dependencies respectively.
+
+```sh
+devkit profile scaffold minimal --dry-run --journal
+devkit profile scaffold minimal --journal
+```
+
+Review the five destinations and SHA-256 digests before creation.
+`DEVKIT_STARTER.md` explains how to use the responsive spacing and radius
+tokens in `lib/design/app_tokens.dart`, run `test/app_tokens_test.dart`
+and enable Flutter localization with `l10n.yaml` and `lib/l10n/app_en.arb`.
+The command leaves dependencies, app code and navigation unchanged.
+An English source alone reports `target_catalogs_missing` (exit 4) in
+`l10n validate`. Add a translated catalog when ready.
+
+Use your existing design and localization conventions if present. The
+starter rejects occupied or protected outputs, common design and locale
+directories and recognized competing localization packages. It cannot
+detect every custom layout. The optional journal records each creation
+for review if a later file fails. Use `transaction inspect ID` to check it.
+
+Run `dart run integration_test/flutter_smoke.dart --starter-only` to test
+English and Arabic in a disposable configured Flutter app. Flutter 3.50.1
+emits two deprecations in its own localization output. The harness reports
+them and rejects other diagnostics.
 
 ### Run the architecture examples
 

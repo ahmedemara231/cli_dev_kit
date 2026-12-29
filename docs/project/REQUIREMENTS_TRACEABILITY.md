@@ -122,6 +122,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | E01.3 | §§18, 92 | T-002x exercises Cubit, Bloc, provider and notifier through two package-specific profile definitions with actual generated Flutter behavior, dependency and conflict gates. |
 | E01.4 | §18 | T-002y exercises an explicitly selected interceptor profile with a real package:http client. The minimal CLI has no HTTP client dependency requirement. |
 | E01.1, C11.2 | §18 | T-002z verified 21 built-ins plus five explicit profile types. Each preview matched its generated file and each duplicate failed without changing project bytes. Generated imports resolved. Four added tests use every minimal library. The test scaffold is intentionally skipped until customized. |
+| E01.2, E35.2 | §54 | T-002aa verifies a guarded minimal starter, token test, manual wiring guide, English source and real Arabic target. T-002z covers basic generators and the existing OpenAPI list and form gates exercise loading, empty, failure, retry and submission. |
 | C16.5 | §28 | `api_models.dart` and the T-004d and T-004e Dart codec tests verify typed selected component generation. |
 | C16.6 | §28 | `api_models.dart`, `json_pointer.dart` and the T-004e service and CLI tests verify scoped reference resolution and rejection before writing. |
 | C16.7 | §28 | Bounded read-only Swagger 2 operation inspection verifies exact source bytes, effective parameter identity and override, explicit unresolved references and malformed input refusal. |

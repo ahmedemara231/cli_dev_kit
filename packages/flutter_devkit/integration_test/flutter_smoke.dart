@@ -11,10 +11,11 @@ Future<void> main(List<String> arguments) async {
           '--build-web',
           '--profiles-only',
           '--http-only',
+          '--starter-only',
         }.contains(arg),
       )) {
     throw ArgumentError(
-      'Usage: dart run integration_test/flutter_smoke.dart [--build-web|--profiles-only|--http-only]',
+      'Usage: dart run integration_test/flutter_smoke.dart [--build-web|--profiles-only|--http-only|--starter-only]',
     );
   }
   final buildWeb = arguments.contains('--build-web');
@@ -75,6 +76,17 @@ Future<void> main(List<String> arguments) async {
       repository,
       expectedExit: expectedExit,
     );
+    if (!arguments.contains('--http-only')) {
+      final starter = Directory(p.join(scratch.path, 'starter'))..createSync();
+      await _verifyStarter(
+        flutter,
+        starter,
+        Directory(p.join(fixtures.parent.path, 'localization')),
+        (args, {expectedExit = 0}) =>
+            devkit(args, app: starter, expectedExit: expectedExit),
+      );
+      if (arguments.contains('--starter-only')) return;
+    }
     final delivery = Directory(p.join(scratch.path, 'delivery'))..createSync();
     await _verifyHttpInterceptor(
       delivery,
@@ -308,6 +320,67 @@ Future<void> _verifyProfileGenerators(
       '$directory/${name}_$type.dart',
     );
   }
+}
+
+Future<void> _verifyStarter(
+  String flutter,
+  Directory project,
+  Directory fixtures,
+  Future<String> Function(List<String>, {int expectedExit}) devkit,
+) async {
+  _copyFixtures(fixtures, project, [('pubspec.yaml.txt', 'pubspec.yaml')]);
+  await devkit(['init']);
+  final baseline = _projectFileHashes(project);
+  const command = ['profile', 'scaffold', 'minimal', '--journal'];
+  final preview = jsonDecode(await devkit([...command, '--dry-run']))['data'];
+  _verifyFileHashes(project, baseline);
+  final applied = jsonDecode(await devkit(command))['data'];
+  if (applied['transaction_id'] is! String ||
+      jsonEncode(preview['sha256']) != jsonEncode(applied['sha256'])) {
+    throw StateError(
+      'Expected a journaled minimal starter matching the preview.',
+    );
+  }
+  final after = _projectFileHashes(project);
+  final expected = {
+    ...baseline,
+    ...(preview['sha256'] as Map).cast<String, String>(),
+  };
+  if (expected.entries.any((e) => after[e.key] != e.value)) {
+    throw StateError('Unexpected minimal starter bytes.');
+  }
+  await devkit(command, expectedExit: 2);
+  await devkit(['l10n', 'validate'], expectedExit: 4);
+  _verifyFileHashes(project, after);
+  _copyFixtures(fixtures, project, [
+    ('starter_ar.arb', 'lib/l10n/app_ar.arb'),
+    ('starter_test.dart.txt', 'test/starter_test.dart'),
+  ]);
+  await devkit(['l10n', 'validate']);
+  await _run(flutter, ['pub', 'get'], project);
+  await _run(flutter, ['gen-l10n'], project);
+  await _run(flutter, ['analyze', '--no-pub', 'lib/design', 'test'], project);
+  // T-009e75: Flutter 3.50.1 itself emits two deprecated delegates.
+  // Keep those diagnostics visible and reject any others, including infos.
+  final diagnostics = await _run(Platform.resolvedExecutable, [
+    'analyze',
+    '--format=machine',
+  ], project);
+  final known = {'GlobalMaterialLocalizations', 'GlobalCupertinoLocalizations'};
+  for (final row in const LineSplitter().convert(diagnostics)) {
+    final fields = row.split('|');
+    if (fields.length < 8 ||
+        fields.first != 'INFO' ||
+        fields[2] != 'DEPRECATED_MEMBER_USE' ||
+        !p.equals(
+          fields[3],
+          p.join(project.path, 'lib/l10n/app_localizations.dart'),
+        ) ||
+        !known.remove(fields[7].split("'").elementAtOrNull(1))) {
+      throw StateError('Unexpected starter diagnostic: $row');
+    }
+  }
+  await _run(flutter, ['test', '--no-pub', '--reporter', 'expanded'], project);
 }
 
 Future<void> _verifyMinimalGenerators(

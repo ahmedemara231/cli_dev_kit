@@ -39,6 +39,7 @@ import 'localization_generation.dart';
 import 'localization_usage.dart';
 import 'maintenance.dart';
 import 'mcp.dart';
+import 'minimal_starter.dart';
 import 'mock_data.dart';
 import 'openapi_draft_validation.dart';
 import 'package_guidance_directory.dart';
@@ -79,6 +80,7 @@ Commands
   profile list | inspect [ID VERSION]      Show bundled and local profile versions
   profile validate [ID VERSION]            Check the active or an installed profile
   profile create ID VERSION OUTPUT          Create a local profile manifest
+  profile scaffold minimal [--journal]     Add Flutter tokens, ARB, test and setup guide
   profile import FILE                       Import a local versioned profile
   profile export ID VERSION OUTPUT          Export an exact installed profile manifest
   profile export-bundle ID VERSION OUTPUT [--resource PATH ...] [--license ID] [--dry-run]
@@ -561,6 +563,7 @@ final class DevKitCli {
                   'import',
                   'export',
                   'export-bundle',
+                  'scaffold',
                   'install',
                   'use',
                   'update',
@@ -1822,7 +1825,7 @@ final class DevKitCli {
     bool dryRun,
   ) async {
     const syntax =
-        'profile list | inspect [ID VERSION] | inspect-bundle FILE | validate [ID VERSION] | create ID VERSION OUTPUT | import FILE | export ID VERSION OUTPUT | export-bundle ID VERSION OUTPUT | install FILE [--dry-run | --expect-descriptor SHA] | verify-install FILE [--from-commit SHA] --expect-descriptor SHA | diff ID BEFORE AFTER | use ID VERSION | update ID VERSION --dry-run';
+        'profile list | scaffold minimal [--journal] | inspect [ID VERSION] | inspect-bundle FILE | validate [ID VERSION] | create ID VERSION OUTPUT | import FILE | export ID VERSION OUTPUT | export-bundle ID VERSION OUTPUT | install FILE [--dry-run | --expect-descriptor SHA] | verify-install FILE [--from-commit SHA] --expect-descriptor SHA | diff ID BEFORE AFTER | use ID VERSION | update ID VERSION --dry-run';
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
     final catalog = ProfileCatalog(project);
     if (arguments.first == 'inspect-bundle') {
@@ -2018,6 +2021,22 @@ final class DevKitCli {
               : 'project',
           'generators': GenerationService(project.root, effective).types,
         });
+      case 'scaffold':
+        final options = (ArgParser()..addFlag('journal', negatable: false))
+            .parse(arguments.skip(1));
+        if (options.rest.length != 1 || options.rest.single != 'minimal') {
+          throw const FormatException(
+            'Usage: devkit profile scaffold minimal [--journal] [--dry-run]',
+          );
+        }
+        final effective = _effectiveConfig(project);
+        return _apply(
+          project,
+          effective,
+          minimalStarter(project, effective),
+          dryRun,
+          journal: options.flag('journal'),
+        );
       case 'create':
         _requireCount(arguments, 4, 'profile create ID VERSION OUTPUT');
         return _apply(

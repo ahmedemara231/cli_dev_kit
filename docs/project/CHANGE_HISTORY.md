@@ -262,6 +262,7 @@
 | T-002x | Verify Cubit and Bloc in Reading Room and Riverpod provider and notifier in Greenhouse using one CLI. |
 | T-002y | Add an independent package:http request interceptor profile with executable loopback acceptance. |
 | T-002z | Exercise the 21 minimal generators alongside five profile-specific generators and add combined data and widget tests. |
+| T-002aa | Add opt-in Flutter spacing and radius tokens, an executable test, ARB catalog and guide to the minimal profile. |
 | T-009d1 | Capture pinned Android Gradle and AGP rules and replay exact revision matches in release ranges and upgrade plans. |
 | T-009d2 | Capture exact reviewed standalone Material and Cupertino changelogs and compare declared package constraints without resolving dependencies. |
 | T-009e1 | Reconcile exact SDK captures and independent inventory into observed release rows with source gaps and classification evidence. |

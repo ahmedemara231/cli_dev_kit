@@ -4602,7 +4602,7 @@ capabilities:
   - id: E01.2
     requirement: Apply section 54 (Built-in minimal profile) to Basic Generators.
     specification_section: 54
-    status: partially_implemented
+    status: verified
   - id: E01.3
     requirement: Provide profile-compatible Cubit, Bloc, provider and notifier generators with
       runtime declaration checks, conflict refusal and generated behavior tests.
@@ -4616,11 +4616,13 @@ capabilities:
   acceptance_criteria:
   - Generate the requested compatible basic types deterministically with dry-run and no unauthorized overwrite.
   implementation_paths:
+  - packages/flutter_devkit/lib/src/minimal_starter.dart
   - packages/flutter_devkit/lib/src/generation.dart
   - packages/flutter_devkit/integration_test/fixtures/reading_room/profile.yaml
   - packages/flutter_devkit/integration_test/fixtures/greenhouse/profile.yaml
   - packages/flutter_devkit/integration_test/fixtures/delivery/profile.yaml
   commands:
+  - profile scaffold minimal
   - profile list
   - profile inspect
   - profile import
@@ -4628,6 +4630,7 @@ capabilities:
   - make list
   - make TYPE NAME
   tests:
+  - packages/flutter_devkit/test/minimal_starter_cli_test.dart
   - packages/flutter_devkit/test/generation_test.dart
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   - packages/flutter_devkit/integration_test/fixtures/openapi/basic_test.dart.txt
@@ -4635,17 +4638,18 @@ capabilities:
   verification:
     status: partial
     evidence:
+    - T-002aa/Minimal Flutter starter
     - T-002z/Basic generators
     - T-012e/Architecture independence
     - T-002x/State generators
     - T-002y/HTTP generator
-    source_revision: T-002z checkpoint
+    source_revision: T-002aa checkpoint
   limitations:
-  - Minimal §54 token, localization and guidance scaffolding remains open.
+  - Integrated native and Flutter regression evidence pending.
   blockers: []
   remaining_tasks:
-  - Complete and verify the minimal profile scaffolding.
-  next_action: Verify the opt-in minimal starter in T-002aa.
+  - Check the integrated source revision and all applicable acceptance evidence.
+  next_action: Reconcile the T-002ab gate after CI completes.
 - id: E02
   name: Dynamic Custom Generator Registry
   specification_refs:
@@ -6146,7 +6150,7 @@ capabilities:
   - id: E35.2
     requirement: Apply section 54 (Built-in minimal profile) to Built-In Minimal Profile.
     specification_section: 54
-    status: partially_implemented
+    status: verified
   - id: E35.3
     requirement: Apply section 90 (Mandatory end-to-end experiences) to Built-In Minimal Profile.
     specification_section: 90
@@ -6158,14 +6162,17 @@ capabilities:
   acceptance_criteria:
   - Use an independent public profile for verified no-AI generation, UI, forms, validation and examples.
   implementation_paths:
+  - packages/flutter_devkit/lib/src/minimal_starter.dart
   - packages/flutter_devkit/lib/src/profiles.dart
   - packages/flutter_devkit/lib/src/generation.dart
   - packages/flutter_devkit/lib/src/contracts.dart
   commands:
+  - profile scaffold minimal
   - make TYPE NAME
   - api generate list
   - api generate form
   tests:
+  - packages/flutter_devkit/test/minimal_starter_cli_test.dart
   - packages/flutter_devkit/test/profiles_test.dart
   - packages/flutter_devkit/test/generation_test.dart
   - packages/flutter_devkit/test/contracts_test.dart
@@ -6173,14 +6180,15 @@ capabilities:
   verification:
     status: partial
     evidence:
+    - T-002aa/Minimal Flutter starter
     - T-012b/Activated-Flutter
     - T-012c/Custom architecture Flutter
     - T-012d/Riverpod and custom generator dependencies
     - T-012e/Architecture independence
-    source_revision: T-012e checkpoint
+    source_revision: T-002aa checkpoint
   limitations:
-  - Minimal token, localization and guidance coverage remains incomplete.
+  - Only starter labels are localized. Richer UI generation and complete end-to-end coverage remain open.
   blockers: []
   remaining_tasks:
   - Use an independent public profile for verified no-AI generation, UI, forms, validation and examples.
-  next_action: Verify remaining minimal profile scaffolding, localization, tokens and manual guidance.
+  next_action: Check §34 default UI and §90 experience gaps with E24 and E25.
