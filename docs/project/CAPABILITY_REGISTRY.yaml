@@ -4607,12 +4607,18 @@ capabilities:
       runtime declaration checks, conflict refusal and generated behavior tests.
     specification_section: 18
     status: verified
+  - id: E01.4
+    requirement: Generate a compatible opt-in HTTP interceptor and verify request, response,
+      conflict, package and client lifecycle behavior.
+    specification_section: 18
+    status: verified
   acceptance_criteria:
   - Generate the requested compatible basic types deterministically with dry-run and no unauthorized overwrite.
   implementation_paths:
   - packages/flutter_devkit/lib/src/generation.dart
   - packages/flutter_devkit/integration_test/fixtures/reading_room/profile.yaml
   - packages/flutter_devkit/integration_test/fixtures/greenhouse/profile.yaml
+  - packages/flutter_devkit/integration_test/fixtures/delivery/profile.yaml
   commands:
   - profile list
   - profile inspect
@@ -4629,13 +4635,14 @@ capabilities:
     evidence:
     - T-012e/Architecture independence
     - T-002x/State generators
-    source_revision: T-002x checkpoint
+    - T-002y/HTTP generator
+    source_revision: T-002y checkpoint
   limitations:
-  - Interceptor, full generator matrix and remaining minimal scaffolding are open.
+  - Full generator matrix and remaining minimal scaffolding are open.
   blockers: []
   remaining_tasks:
   - Generate the requested compatible basic types deterministically with dry-run and no unauthorized overwrite.
-  next_action: Verify the profile-specific interceptor, then the complete §18 matrix.
+  next_action: Verify the complete §18 matrix in T-002z.
 - id: E02
   name: Dynamic Custom Generator Registry
   specification_refs:

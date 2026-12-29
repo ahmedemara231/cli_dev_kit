@@ -1,0 +1,41 @@
+schema_version: 1
+id: delivery
+version: 1.0.0
+description: Request correlation for a package:http service.
+generators:
+  interceptor:
+    required_dependencies: [http]
+    output: lib/transport
+    naming: '{{name}}_interceptor.dart'
+    content: |
+      import 'package:http/http.dart' as http;
+
+      /// Adds a caller-supplied correlation ID unless one was already provided.
+      /// This wrapper owns the delegated client and closes it once.
+      final class {{class_name}}Interceptor extends http.BaseClient {
+        {{class_name}}Interceptor(this._inner, {required this.nextId});
+
+        final http.Client _inner;
+        final String Function() nextId;
+        bool _closed = false;
+
+        @override
+        Future<http.StreamedResponse> send(http.BaseRequest request) async {
+          if (_closed) throw StateError('Client is closed.');
+          request.headers.putIfAbsent('x-request-id', () {
+            final id = nextId();
+            if (!RegExp(r'^[A-Za-z0-9._-]{1,128}$').hasMatch(id)) {
+              throw const FormatException('Invalid request ID.');
+            }
+            return id;
+          });
+          return _inner.send(request);
+        }
+
+        @override
+        void close() {
+          if (_closed) return;
+          _closed = true;
+          _inner.close();
+        }
+      }

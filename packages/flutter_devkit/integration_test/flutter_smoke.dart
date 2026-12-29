@@ -7,10 +7,14 @@ import 'package:path/path.dart' as p;
 Future<void> main(List<String> arguments) async {
   if (arguments.length > 1 ||
       arguments.any(
-        (arg) => !const {'--build-web', '--profiles-only'}.contains(arg),
+        (arg) => !const {
+          '--build-web',
+          '--profiles-only',
+          '--http-only',
+        }.contains(arg),
       )) {
     throw ArgumentError(
-      'Usage: dart run integration_test/flutter_smoke.dart [--build-web|--profiles-only]',
+      'Usage: dart run integration_test/flutter_smoke.dart [--build-web|--profiles-only|--http-only]',
     );
   }
   final buildWeb = arguments.contains('--build-web');
@@ -71,6 +75,14 @@ Future<void> main(List<String> arguments) async {
       repository,
       expectedExit: expectedExit,
     );
+    final delivery = Directory(p.join(scratch.path, 'delivery'))..createSync();
+    await _verifyHttpInterceptor(
+      delivery,
+      Directory(p.join(fixtures.parent.path, 'delivery')),
+      (args, {expectedExit = 0}) =>
+          devkit(args, app: delivery, expectedExit: expectedExit),
+    );
+    if (arguments.contains('--http-only')) return;
     final readingRoom = Directory(p.join(scratch.path, 'reading-room'))
       ..createSync();
     await _verifyReadingRoom(
@@ -236,7 +248,33 @@ void _verifyProfilePackages(
   }
 }
 
-Future<void> _verifyStateGenerators(
+Future<void> _verifyHttpInterceptor(
+  Directory project,
+  Directory fixtures,
+  Future<String> Function(List<String>, {int expectedExit}) devkit,
+) async {
+  _copyFixtures(fixtures, project, [
+    ('pubspec.yaml.txt', 'pubspec.yaml'),
+    ('profile.yaml', 'profile.yaml'),
+    ('verify.dart.txt', 'verify.dart'),
+  ]);
+  final dart = Platform.resolvedExecutable;
+  await _run(dart, ['pub', 'get'], project);
+  await devkit(['profile', 'import', 'profile.yaml']);
+  await devkit(['init', '--profile', 'delivery', '--profile-version', '1.0.0']);
+  await _verifyProfileGenerators(
+    project,
+    devkit,
+    dependency: 'http',
+    directory: 'lib/transport',
+    examples: const {'interceptor': 'trace'},
+    incompatible: const ['cubit'],
+  );
+  await _run(dart, ['analyze', '--fatal-infos'], project);
+  await _run(dart, ['verify.dart'], project);
+}
+
+Future<void> _verifyProfileGenerators(
   Directory project,
   Future<String> Function(List<String>, {int expectedExit}) devkit, {
   required String dependency,
@@ -248,7 +286,7 @@ Future<void> _verifyStateGenerators(
   for (final type in incompatible) {
     final result = await devkit(['make', type, 'other'], expectedExit: 2);
     if (!result.contains('unavailable in profile')) {
-      throw StateError('An incompatible state type must be refused.');
+      throw StateError('An incompatible generator type must be refused.');
     }
   }
   final manifest = File(p.join(project.path, 'pubspec.yaml'));
@@ -364,7 +402,7 @@ Future<void> _verifyGreenhouse(
   if (finding['status'] != 'passed') {
     throw StateError('Panels cannot import private services.');
   }
-  await _verifyStateGenerators(
+  await _verifyProfileGenerators(
     project,
     devkit,
     dependency: 'riverpod',
@@ -483,7 +521,7 @@ Future<void> _verifyReadingRoom(
       findings.any((row) => row['status'] != 'passed')) {
     throw StateError('Both custom architecture rules must pass.');
   }
-  await _verifyStateGenerators(
+  await _verifyProfileGenerators(
     project,
     devkit,
     dependency: 'bloc',

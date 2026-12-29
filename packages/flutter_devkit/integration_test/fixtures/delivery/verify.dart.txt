@@ -1,0 +1,87 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:delivery/transport/trace_interceptor.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
+
+final class Transport extends http.BaseClient {
+  final inner = IOClient(HttpClient()..findProxy = (_) => 'DIRECT');
+  int closes = 0;
+  int sends = 0;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    sends++;
+    return inner.send(request);
+  }
+
+  @override
+  void close() {
+    closes++;
+    inner.close();
+  }
+}
+
+void check(bool condition, String reason) {
+  if (!condition) throw StateError(reason);
+}
+
+Future<void> main() async {
+  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  final transport = Transport();
+  var next = 0;
+  final trace = TraceInterceptor(
+    transport,
+    nextId: () => ++next == 1 ? 'delivery-1' : 'invalid\nvalue',
+  );
+  final url = Uri.parse('http://127.0.0.1:${server.port}/orders');
+  final listener = server.listen((request) async {
+    final body = await utf8.decoder.bind(request).join();
+    request.response
+      ..statusCode = request.method == 'POST' ? 201 : 409
+      ..headers.set(
+        'x-observed-id',
+        request.headers.value('x-request-id') ?? 'absent',
+      )
+      ..write('${request.uri.path}=$body');
+    await request.response.close();
+  });
+  try {
+    final added = await trace.post(url, body: 'order-7');
+    check(
+      added.statusCode == 201 && added.body == '/orders=order-7',
+      'Unexpected payload',
+    );
+    check(added.headers['x-observed-id'] == 'delivery-1', 'Missing ID');
+    final supplied = await trace.get(
+      url,
+      headers: {'X-Request-ID': 'existing'},
+    );
+    check(
+      supplied.statusCode == 409 &&
+          supplied.headers['x-observed-id'] == 'existing' &&
+          next == 1,
+      'Existing ID or error response changed',
+    );
+    try {
+      await trace.get(url);
+      throw StateError('Expected invalid ID refusal');
+    } on FormatException {
+      check(transport.sends == 2, 'Invalid ID reached the transport');
+    }
+    trace.close();
+    trace.close();
+    check(transport.closes == 1, 'Delegated client closed more than once');
+    try {
+      await trace.get(url);
+      throw ArgumentError('Expected closed client refusal');
+    } on StateError {
+      check(transport.sends == 2, 'Closed client forwarded a request');
+    }
+  } finally {
+    trace.close();
+    await server.close(force: true);
+    await listener.cancel();
+  }
+}

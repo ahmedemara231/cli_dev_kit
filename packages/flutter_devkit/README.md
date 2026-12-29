@@ -244,8 +244,13 @@ state packages. Each collection uses the state mechanism selected by the app.
 | `openapi` | Minimal Flutter model and screen, OpenAPI list and form | Default UI and widget behavior |
 | `reading_room` | Import the Cubit profile, review and pin it, then run `make feature --spec feature.yaml --journal` | Custom `curated_collection` type, public shelf export, skill, naming rules, receipt, book removal, controller replacement and pending ordering |
 | `greenhouse` | Import the Riverpod profile, load its pinned configuration and run `make panel watering` | Missing package and protected settings refusal, service import rule, provider updates and isolated overrides |
+| `delivery` | Pin the HTTP profile and run `make interceptor trace` | Caller-supplied request IDs, response status and body preservation, malformed ID refusal and client cleanup |
 
-The two custom examples also provide package-specific state generators.
+Use `dart run integration_test/flutter_smoke.dart --http-only` for the
+standalone Dart interceptor example. Pub resolves `http` in the temporary
+project. The test uses a loopback server and sends no credentials.
+
+The two Flutter state examples also provide package-specific generators.
 Reading Room uses `make cubit reading_progress` for bounded page navigation and
 `make bloc chapter_history` for immutable navigation history. Greenhouse uses
 `make provider settings` for a derived list of queued zones and
