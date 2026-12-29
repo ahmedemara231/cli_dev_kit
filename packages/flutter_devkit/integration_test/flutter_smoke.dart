@@ -236,6 +236,56 @@ void _verifyProfilePackages(
   }
 }
 
+Future<void> _verifyStateGenerators(
+  Directory project,
+  Future<String> Function(List<String>, {int expectedExit}) devkit, {
+  required String dependency,
+  required String directory,
+  required Map<String, String> examples,
+  required List<String> incompatible,
+}) async {
+  final before = _projectFileHashes(project);
+  for (final type in incompatible) {
+    final result = await devkit(['make', type, 'other'], expectedExit: 2);
+    if (!result.contains('unavailable in profile')) {
+      throw StateError('An incompatible state type must be refused.');
+    }
+  }
+  final manifest = File(p.join(project.path, 'pubspec.yaml'));
+  final original = manifest.readAsStringSync();
+  manifest.writeAsStringSync(
+    original.replaceFirst('  $dependency:', '  # $dependency:'),
+  );
+  for (final entry in examples.entries) {
+    final result = await devkit([
+      'make',
+      entry.key,
+      entry.value,
+    ], expectedExit: 2);
+    if (!result.contains('runtime dependencies in pubspec.yaml: $dependency')) {
+      throw StateError('Missing $dependency must block ${entry.key}.');
+    }
+  }
+  manifest.writeAsStringSync(original);
+  _verifyFileHashes(project, before);
+
+  for (final MapEntry(key: type, value: name) in examples.entries) {
+    final make = ['make', type, name];
+    final output = '$directory/${name}_$type.dart';
+    final baseline = _projectFileHashes(project);
+    final preview = jsonDecode(await devkit([...make, '--dry-run']))['data'];
+    _verifyFileHashes(project, baseline);
+    if ((preview['files'] as List).single != output) {
+      throw StateError('Unexpected $type destination.');
+    }
+    await devkit(make);
+    final expected = {...baseline, output: preview['sha256'][output] as String};
+    _verifyFileHashes(project, expected);
+    await devkit(make, expectedExit: 2);
+    _verifyFileHashes(project, expected);
+  }
+}
+
 Future<void> _verifyGreenhouse(
   String flutter,
   Directory project,
@@ -251,6 +301,7 @@ Future<void> _verifyGreenhouse(
       core,
       barrel,
       'test/watering_test.dart',
+      'test/state_test.dart',
     ])
       ('$name.txt', name),
     ('profile.yaml', 'profile.yaml'),
@@ -274,7 +325,7 @@ Future<void> _verifyGreenhouse(
   final missing = _projectFileHashes(project);
   final unavailable = await data(['generator', 'list']);
   final rejected = await devkit(make, expectedExit: 2);
-  if ((unavailable['types'] as List).isNotEmpty ||
+  if ((unavailable['types'] as List).join(',') != 'notifier,provider' ||
       !rejected.contains(
         'requires runtime dependencies in pubspec.yaml: flutter_riverpod',
       )) {
@@ -291,7 +342,7 @@ Future<void> _verifyGreenhouse(
     'panel',
     'settings',
   ], expectedExit: 2);
-  if ((available['types'] as List).single != 'panel' ||
+  if ((available['types'] as List).join(',') != 'notifier,panel,provider' ||
       !protected.contains('protected path: lib/panels/panel_settings.dart')) {
     throw StateError(
       'The profile must reserve the hand-written settings panel.',
@@ -313,6 +364,14 @@ Future<void> _verifyGreenhouse(
   if (finding['status'] != 'passed') {
     throw StateError('Panels cannot import private services.');
   }
+  await _verifyStateGenerators(
+    project,
+    devkit,
+    dependency: 'riverpod',
+    directory: 'lib/state',
+    examples: const {'provider': 'settings', 'notifier': 'dashboard'},
+    incompatible: const ['bloc', 'cubit'],
+  );
   _verifyProfilePackages(project, manifest, const {
     'riverpod',
     'flutter_riverpod',
@@ -338,6 +397,7 @@ Future<void> _verifyReadingRoom(
       barrel,
       skill,
       'test/shelf_test.dart',
+      'test/state_test.dart',
     ])
       ('$name.txt', name),
     for (final name in ['devkit.yaml', 'profile.yaml', 'feature.yaml'])
@@ -362,10 +422,8 @@ Future<void> _verifyReadingRoom(
   ]);
   await devkit(['profile', 'validate']);
   final types = (await data(['make', 'list']))['types'] as List;
-  if (types.single != 'feature') {
-    throw StateError(
-      'Only the Reading Room feature generator should be available.',
-    );
+  if (types.join(',') != 'bloc,cubit,feature') {
+    throw StateError('Unexpected Reading Room generator catalog.');
   }
   final guidance = await data(['skill', 'validate', 'shelf-view']);
   if ((guidance['skills'] as List).length != 1) {
@@ -425,6 +483,14 @@ Future<void> _verifyReadingRoom(
       findings.any((row) => row['status'] != 'passed')) {
     throw StateError('Both custom architecture rules must pass.');
   }
+  await _verifyStateGenerators(
+    project,
+    devkit,
+    dependency: 'bloc',
+    directory: 'lib/controllers',
+    examples: const {'cubit': 'reading_progress', 'bloc': 'chapter_history'},
+    incompatible: const ['provider', 'notifier'],
+  );
   _verifyProfilePackages(project, manifest, const {'bloc'});
   await _run(flutter, ['analyze', '--no-pub'], project);
   await _run(flutter, ['test', '--no-pub', '--reporter', 'expanded'], project);

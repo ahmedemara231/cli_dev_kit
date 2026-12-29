@@ -119,6 +119,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | E02.4 | §§19–20 | T-002u verifies template and static path patterns, required packages, declared variables and public bindings. Tests distinguish invalid definitions and missing evidence. |
 | E02.5 | §§19–20, 88 | T-002v adds portable generator creation. CLI round trip, dry-run parity, safe output and refusal verified. |
 | E02.6 | §§19 and 88 | T-002w verifies guarded project import on Linux with no implicit dependency installation or override. Separate native gates and broader lifecycle remain open. |
+| E01.3 | §§18, 92 | T-002x exercises Cubit, Bloc, provider and notifier through two package-specific profile definitions with actual generated Flutter behavior, dependency and conflict gates. Existing minimal and custom generation evidence covers part of E01.1–2. |
 | C16.5 | §28 | `api_models.dart` and the T-004d and T-004e Dart codec tests verify typed selected component generation. |
 | C16.6 | §28 | `api_models.dart`, `json_pointer.dart` and the T-004e service and CLI tests verify scoped reference resolution and rejection before writing. |
 | C16.7 | §28 | Bounded read-only Swagger 2 operation inspection verifies exact source bytes, effective parameter identity and override, explicit unresolved references and malformed input refusal. |

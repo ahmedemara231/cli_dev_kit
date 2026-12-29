@@ -38,6 +38,39 @@ generators:
           );
         }
       }
+  provider:
+    required_dependencies: [riverpod]
+    output: lib/state
+    naming: '{{name}}_provider.dart'
+    content: |
+      import 'package:greenhouse/garden.dart';
+      import 'package:riverpod/riverpod.dart';
+
+      final {{camel_name}}Provider = Provider<List<String>>((ref) {
+        final queued = ref.watch(irrigationProvider);
+        return List.unmodifiable(Irrigation.zones.where(queued.contains));
+      });
+  notifier:
+    required_dependencies: [riverpod]
+    output: lib/state
+    naming: '{{name}}_notifier.dart'
+    content: |
+      import 'package:greenhouse/garden.dart';
+      import 'package:riverpod/riverpod.dart';
+
+      final {{camel_name}}Provider = NotifierProvider<{{class_name}}Notifier, String?>(
+        {{class_name}}Notifier.new,
+      );
+
+      final class {{class_name}}Notifier extends Notifier<String?> {
+        @override
+        String? build() => null;
+
+        void select(String? zone) {
+          if (zone != null && !Irrigation.zones.contains(zone)) return;
+          state = zone;
+        }
+      }
 rules:
   - id: GARDEN-PUBLIC
     severity: error

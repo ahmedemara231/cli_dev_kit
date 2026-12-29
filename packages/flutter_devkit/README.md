@@ -245,6 +245,15 @@ state packages. Each collection uses the state mechanism selected by the app.
 | `reading_room` | Import the Cubit profile, review and pin it, then run `make feature --spec feature.yaml --journal` | Custom `curated_collection` type, public shelf export, skill, naming rules, receipt, book removal, controller replacement and pending ordering |
 | `greenhouse` | Import the Riverpod profile, load its pinned configuration and run `make panel watering` | Missing package and protected settings refusal, service import rule, provider updates and isolated overrides |
 
+The two custom examples also provide package-specific state generators.
+Reading Room uses `make cubit reading_progress` for bounded page navigation and
+`make bloc chapter_history` for immutable navigation history. Greenhouse uses
+`make provider settings` for a derived list of queued zones and
+`make notifier dashboard` for the selected zone. Run these in projects using
+the corresponding fixture profile. The smoke test checks each preview against
+the generated file and rejects missing packages, repeated writes and
+generators meant for the other state library.
+
 Initialization can observe explicit local Pub workspace members and bounded
 `prefix/*` declarations. This evidence does not select a workspace root or
 alter the generated configuration. It also reports existing local skill, rule,

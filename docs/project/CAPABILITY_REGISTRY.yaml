@@ -4597,15 +4597,22 @@ capabilities:
   - id: E01.1
     requirement: Apply section 18 (Basic code generation) to Basic Generators.
     specification_section: 18
-    status: not_started
+    status: partially_implemented
   - id: E01.2
     requirement: Apply section 54 (Built-in minimal profile) to Basic Generators.
     specification_section: 54
-    status: not_started
+    status: partially_implemented
+  - id: E01.3
+    requirement: Provide profile-compatible Cubit, Bloc, provider and notifier generators with
+      runtime declaration checks, conflict refusal and generated behavior tests.
+    specification_section: 18
+    status: verified
   acceptance_criteria:
   - Generate the requested compatible basic types deterministically with dry-run and no unauthorized overwrite.
   implementation_paths:
   - packages/flutter_devkit/lib/src/generation.dart
+  - packages/flutter_devkit/integration_test/fixtures/reading_room/profile.yaml
+  - packages/flutter_devkit/integration_test/fixtures/greenhouse/profile.yaml
   commands:
   - profile list
   - profile inspect
@@ -4615,16 +4622,20 @@ capabilities:
   - make TYPE NAME
   tests:
   - packages/flutter_devkit/test/generation_test.dart
+  - packages/flutter_devkit/integration_test/flutter_smoke.dart
+  - packages/flutter_devkit/test/profiles_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
+    status: partial
+    evidence:
+    - T-012e/Architecture independence
+    - T-002x/State generators
+    source_revision: T-002x checkpoint
   limitations:
-  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - Interceptor, full generator matrix and remaining minimal scaffolding are open.
   blockers: []
   remaining_tasks:
   - Generate the requested compatible basic types deterministically with dry-run and no unauthorized overwrite.
-  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+  next_action: Verify the profile-specific interceptor, then the complete §18 matrix.
 - id: E02
   name: Dynamic Custom Generator Registry
   specification_refs:

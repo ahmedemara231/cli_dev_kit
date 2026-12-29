@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_devkit/src/generation.dart';
+import 'package:flutter_devkit/src/project.dart' show readYamlObject;
 import 'package:path/path.dart' as path;
 import 'package:test/test.dart';
 
@@ -299,6 +300,43 @@ dependencies:
     );
     expect(enumPlan.values.single, contains('{ forSale, sold }'));
   });
+
+  test(
+    'selects state generators by profile even when both packages are declared',
+    () {
+      writeFixture('pubspec.yaml', 'dependencies: {bloc: any, riverpod: any}');
+      for (final (fixture, types) in [
+        ('reading_room', {'cubit', 'bloc'}),
+        ('greenhouse', {'provider', 'notifier'}),
+      ]) {
+        final manifest = readYamlObject(
+          File(
+            path.join('integration_test', 'fixtures', fixture, 'profile.yaml'),
+          ),
+        );
+        final service = GenerationService(root, {
+          'profile': manifest['id'],
+          'generators': manifest['generators'],
+        });
+        for (final (type, name, folder) in [
+          ('cubit', 'login', 'controllers'),
+          ('bloc', 'authentication', 'controllers'),
+          ('provider', 'settings', 'state'),
+          ('notifier', 'dashboard', 'state'),
+        ]) {
+          if (!types.contains(type)) {
+            expect(service.types, isNot(contains(type)));
+            expect(() => service.render(type, name), throwsFormatException);
+            continue;
+          }
+          expect(service.types, contains(type));
+          final code = service.render(type, name);
+          expect(code.keys.single, 'lib/$folder/${name}_$type.dart');
+          expect(code.values.single, isNot(contains('{{')));
+        }
+      }
+    },
+  );
 
   test('requires explicit architecture-specific definitions', () {
     final generator = GenerationService(root, {});

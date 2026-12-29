@@ -1,0 +1,43 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:reading_room/controllers/chapter_history_bloc.dart';
+import 'package:reading_room/controllers/reading_progress_cubit.dart';
+
+void main() {
+  test(
+    'page navigation respects both bounds and avoids duplicate events',
+    () async {
+      expect(() => ReadingProgressCubit(0), throwsArgumentError);
+      final progress = ReadingProgressCubit(4);
+      final events = progress.stream.toList();
+      progress
+        ..previous()
+        ..next()
+        ..goTo(42)
+        ..next()
+        ..previous()
+        ..goTo(0);
+      expect(progress.state, 1);
+      await progress.close();
+      expect(await events, [2, 4, 3, 1]);
+    },
+  );
+
+  test('history keeps its first entry and immutable snapshots', () async {
+    final history = ChapterHistoryBloc<String>('Contents');
+    final events = history.stream.toList();
+    history
+      ..add(const ChapterHistoryBack())
+      ..add(const ChapterHistoryVisit('I'))
+      ..add(const ChapterHistoryVisit('I'))
+      ..add(const ChapterHistoryVisit('II'))
+      ..add(const ChapterHistoryBack());
+    await history.close();
+    final states = await events;
+    expect(states, [
+      ['Contents', 'I'],
+      ['Contents', 'I', 'II'],
+      ['Contents', 'I'],
+    ]);
+    expect(() => states.first.clear(), throwsUnsupportedError);
+  });
+}
