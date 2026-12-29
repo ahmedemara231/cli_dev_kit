@@ -151,6 +151,98 @@ generator_role_bindings:
     },
   );
 
+  List<String> createGenerator({
+    String file = 'drafts/label.json',
+    String template = 'templates/label',
+    String output = 'lib/labels',
+    String naming = '{{name}}_label.dart',
+  }) => [
+    'generator',
+    'create',
+    'label',
+    file,
+    '--template',
+    template,
+    '--output',
+    output,
+    '--naming',
+    naming,
+    '--input',
+    'value',
+    '--requires',
+    'labels',
+  ];
+
+  test('packages an independent generator with deterministic preview and rendering', () async {
+    await run(['init'], 0);
+    const body =
+        "class {{class_name}}Label { static const value = '{{value}}'; }\n";
+    final source = write('templates/label', body);
+    final before = snapshot();
+    final command = createGenerator();
+    final preview = await run([...command, '--dry-run'], 0);
+    expect(snapshot(), before);
+    expect(jsonEncode(preview), isNot(contains('static const')));
+    final applied = await run(command, 0);
+    final file = File(p.join(root.path, 'drafts', 'label.json'));
+    expect(applied['data']['sha256'], preview['data']['sha256']);
+    expect(applied['data']['sha256'], {
+      'drafts/label.json': sha256.convert(file.readAsBytesSync()).toString(),
+    });
+    final draft = jsonDecode(file.readAsStringSync());
+    expect(draft['generators']['label']['content'], body);
+    expect(draft['generators']['label']['variables'], {'value': null});
+    expect(draft['generators']['label']['required_dependencies'], ['labels']);
+    final after = snapshot();
+    await run(command, 2);
+    expect(snapshot(), after);
+    source.deleteSync();
+    write('devkit.yaml', jsonEncode({...draft as Map, 'profile': 'custom'}));
+    await run(['generator', 'inspect', 'label'], 4);
+    write('pubspec.yaml', 'dependencies: {labels: any}');
+    await run(['generator', 'validate', 'label'], 0);
+    await run(['make', 'label', 'book', '--var', 'value=Reading'], 0);
+    final code = File(p.join(root.path, 'lib', 'labels', 'book_label.dart'))
+        .readAsStringSync();
+    expect(code, contains('class BookLabel'));
+    expect(code, contains("value = 'Reading'"));
+  });
+
+  test(
+    'rejects invalid portable generators without writing or reporting source',
+    () async {
+      write(
+        'devkit.yaml',
+        'schema_version: 1\nprofile: minimal\nprotected_paths: [locked]',
+      );
+      write('templates/label', 'class {{class_name}} {}');
+      write('templates/bad', '{{unknown}}');
+      final secret = 'ghp_${'a' * 36}';
+      write('templates/private', "const token = '$secret';");
+      write('templates/utf8', '').writeAsBytesSync([0xff]);
+      final before = snapshot();
+      for (final args in [
+        createGenerator(file: 'locked/card.yaml'),
+        createGenerator(file: '.devkit/profiles/foo/1.0.0.json'),
+        createGenerator(file: 'bad.dart'),
+        createGenerator(template: 'templates/bad'),
+        createGenerator(template: 'templates/utf8'),
+        createGenerator(template: 'templates/private'),
+        createGenerator(template: '../label'),
+        createGenerator(output: '../outside'),
+        createGenerator(naming: '../x.dart'),
+        [...createGenerator(), '--input', 'value'],
+        [...createGenerator(), '--requires', 'labels'],
+        [...createGenerator(), '--input', 'name'],
+        ['generator', 'create', 'label', 'missing.json'],
+      ]) {
+        final result = await run(args, 2);
+        expect(jsonEncode(result), isNot(contains(secret)));
+        expect(snapshot(), before);
+      }
+    },
+  );
+
   Map<String, dynamic> templateFrom(Map<String, dynamic> result) {
     final data = result['data'] as Map;
     expect(data['scope'], 'effective_custom_generators');

@@ -615,6 +615,11 @@ final class DevKitCli {
             2,
             'generator create TYPE FILE --template PATH --output DIR --naming PATTERN',
           );
+          for (final field in ['template', 'output', 'naming']) {
+            if (!args.wasParsed(field)) {
+              throw FormatException('generator create requires --$field.');
+            }
+          }
           final config = _effectiveConfig(project);
           final files = GenerationService(project.root, config).createGenerator(
             args.rest.first,

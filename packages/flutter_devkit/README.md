@@ -27,6 +27,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `doctor`, `status`, `config show\|validate` | Inspect the toolchain or project settings. |
 | `profile list\|inspect [ID VERSION]`, `profile validate [ID VERSION]`, `profile import FILE` | Inspect, check or install local profile versions. |
 | `generator list`, `make list` | Inspect compatible generator types. |
+| `generator create TYPE FILE --template PATH --output DIR --naming PATTERN` | Package a local template as a portable, create-only YAML or JSON definition. |
 | `generator inspect TYPE` | Inspect a custom generator’s origin, template reference, output patterns, inputs, core selectors and direct package requirements. |
 | `generator validate TYPE` | Check a definition and resolve its public core bindings without rendering or writing files. |
 | `template list` | List effective custom generator template sources. Missing and invalid paths yield partial output and exit code 4. |
@@ -162,6 +163,13 @@ Apply with the reviewed `--expect-baseline`, `--expect-candidate` and
 values and reports a local backup. Use `profile update ID VERSION --dry-run`
 to compare a newer exact installed version of the active pinned profile.
 Apply that update with its three reviewed digests.
+
+Create a portable generator from a project template with
+`devkit generator create label drafts/label.json --template templates/label --output lib/labels --naming '{{name}}_label.dart' --input value --dry-run`.
+Repeat `--input` for each required custom placeholder and `--requires` for
+each runtime package. Omit `--dry-run` to create the file. It embeds the
+template text, so review it before sharing. Creation leaves the active project
+configuration unchanged.
 
 Use `generator inspect TYPE` to see which generator definition wins when the
 project overrides a pinned profile. Input names are sorted and labeled

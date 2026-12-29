@@ -4658,7 +4658,7 @@ capabilities:
     requirement: Package a bounded local template as a portable inline generator with explicit
       inputs, dependencies and output patterns through deterministic create-only writes.
     specification_section: 19
-    status: implemented_unverified
+    status: verified
   acceptance_criteria:
   - Register arbitrary compatible generators with versioned templates, validation, conditional inputs and role bindings.
   implementation_paths:
@@ -4688,13 +4688,14 @@ capabilities:
     - T-012d/Riverpod and custom generator dependencies
     - T-002u/Custom generator validation
     - T-002v/Recovery
-    source_revision: T-002v WIP
+    - T-002v/Portable generator creation
+    source_revision: T-002v checkpoint
   limitations:
   - Concrete values, destination conflicts and builds need separate verification. Conditional inputs and lifecycle remain open.
   blockers: []
   remaining_tasks:
   - Register arbitrary compatible generators with versioned templates, validation, conditional inputs and role bindings.
-  next_action: Create portable generator definitions in T-002v, then support reviewed import.
+  next_action: Support reviewed project import in T-002w.
 - id: E03
   name: Core Infrastructure Configuration
   specification_refs:
