@@ -120,6 +120,7 @@ See the [end-to-end scenario matrix](reports/SCENARIO_MATRIX.md) for individual 
 | E02.5 | §§19–20, 88 | T-002v adds portable generator creation. CLI round trip, dry-run parity, safe output and refusal verified. |
 | E02.6 | §§19 and 88 | T-002w verifies guarded project import on Linux with no implicit dependency installation or override. All four CI jobs passed at 8b953fa. Broader lifecycle remains open. |
 | E02.7 | §§19, 90 G | T-002ac verified selection by supplied and defaulted inputs, stale review refusal, path safety, redacted metadata and execution of both receipt types. |
+| E02.8 | §§19–20 | T-002ad checks exact template versions, raw file and inline content digests, inspection, validation, make, reviewed generator import, profile import and catalog reload. |
 | E01.3 | §§18, 92 | T-002x exercises Cubit, Bloc, provider and notifier through two package-specific profile definitions with actual generated Flutter behavior, dependency and conflict gates. |
 | E01.4 | §18 | T-002y exercises an explicitly selected interceptor profile with a real package:http client. The minimal CLI has no HTTP client dependency requirement. |
 | E01.1, C11.2 | §18 | T-002z verified 21 built-ins plus five explicit profile types. Each preview matched its generated file and each duplicate failed without changing project bytes. Generated imports resolved. Four added tests use every minimal library. The test scaffold is intentionally skipped until customized. |

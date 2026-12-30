@@ -21,6 +21,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | E02.5 | `generator create TYPE FILE --template PATH --output DIR --naming PATTERN [--input KEY] [--requires PACKAGE] [--dry-run]` | Create one inline generator definition. Verified by template_cli_test.dart. |
 | E02.6 | `generator import FILE --dry-run`, `generator import FILE --expect-baseline SHA --expect-candidate SHA --expect-generator SHA` | Register a new name under project generators with exact source and configuration approval. |
 | E02.7 | `generator inspect TYPE`, `generator validate TYPE`, `make TYPE NAME --var KEY=VALUE` | A required_when target needs a nonblank override on a match and uses its declared fallback otherwise. |
+| E02.8 | `generator create TYPE FILE --template PATH --output DIR --naming PATTERN --template-version VERSION` | Package the captured text with an exact version and UTF-8 digest. Validation and make enforce pins. |
 | E01.3 | `make cubit NAME`, `make bloc NAME`, `make provider NAME`, `make notifier NAME` | Explicit reference profiles only. The minimal profile stays independent of state packages. |
 | E01.4 | `make interceptor NAME` | The Delivery profile generates a request correlation wrapper using package:http. |
 | E01.1, C11.2 | `make enum property_status --var values=active,archived`, `make feature profile`, `make test login` | The minimal profile accepts explicit enum values, creates a feature screen and leaves test assertions for the developer. |

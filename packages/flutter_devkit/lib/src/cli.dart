@@ -105,7 +105,7 @@ Commands
   make feature --spec FILE                 Generate a scaffold from an exact feature draft
   generator list                            List available generator types
   generator create TYPE FILE --template PATH --output DIR --naming PATTERN
-                         [--input KEY] [--requires PACKAGE] [--dry-run]
+                         [--input KEY] [--requires PACKAGE] [--template-version VERSION] [--dry-run]
   generator import FILE --dry-run          Preview project generator registration
   generator import FILE --expect-baseline SHA --expect-candidate SHA
                         --expect-generator SHA
@@ -622,6 +622,7 @@ final class DevKitCli {
           final args =
               (ArgParser()
                     ..addOption('template', mandatory: true)
+                    ..addOption('template-version')
                     ..addOption('output', mandatory: true)
                     ..addOption('naming', mandatory: true)
                     ..addMultiOption('input', splitCommas: false)
@@ -642,6 +643,7 @@ final class DevKitCli {
             args.rest.first,
             args.rest.last,
             template: args.option('template')!,
+            templateVersion: args.option('template-version'),
             output: args.option('output')!,
             naming: args.option('naming')!,
             inputs: args.multiOption('input'),

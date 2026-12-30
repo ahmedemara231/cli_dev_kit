@@ -36,6 +36,45 @@ void main() {
 
   tearDown(() => root.deleteSync(recursive: true));
 
+  test('checks inline template integrity at import and on catalog reload', () {
+    const body = 'class {{class_name}}Receipt {}';
+    final digest = sha256.convert(utf8.encode(body)).toString();
+    final manifest = {
+      'schema_version': 1,
+      'id': 'shop',
+      'version': '1.0.0',
+      'generators': {
+        'receipt': {
+          'content': body,
+          'naming': '{{name}}.dart',
+          'output': 'lib',
+          'template_version': '2.0.1-rc.1+build.2',
+          'template_sha256': digest,
+        },
+      },
+    };
+    write(
+      'altered.json',
+      jsonEncode(manifest).replaceFirst('Receipt', 'Invoice'),
+    );
+    expect(() => catalog.importProfile('altered.json'), throwsFormatException);
+    expect(catalog.list(), isEmpty);
+    install(manifest);
+    final profile = catalog.load('shop', '1.0.0');
+    expect(profile['generators'], manifest['generators']);
+    final service = GenerationService(root, profile);
+    expect(service.render('receipt', 'cart'), {
+      'lib/cart.dart': 'class CartReceipt {}',
+    });
+    final record = File(
+      p.join(root.path, '.devkit', 'profiles', 'shop', '1.0.0.json'),
+    );
+    record.writeAsStringSync(
+      record.readAsStringSync().replaceFirst('Receipt', 'Invoice'),
+    );
+    expect(() => catalog.load('shop', '1.0.0'), throwsFormatException);
+  });
+
   test('plans and records an independently versioned YAML manifest', () {
     final source = write('incoming/profile.yaml', _profileYaml);
     final plan = catalog.importProfile('incoming/profile.yaml');

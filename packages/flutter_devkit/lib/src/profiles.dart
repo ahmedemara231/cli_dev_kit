@@ -536,7 +536,10 @@ final class ProfileCatalog {
     }
     // Reuse the CLI's generator parser. Render-time variables and Dart code are
     // validated by the generation/write pipeline with the caller's real inputs.
-    GenerationService(project.root, {'profile': id, 'generators': generators});
+    GenerationService(project.root, {
+      'profile': id,
+      'generators': generators,
+    }).checkInlinePins();
 
     final rules = _ruleList(document['rules']);
     for (final rule in rules) {

@@ -189,6 +189,22 @@ The import registers one inline definition, retains a backup and refuses to
 replace project, installed profile or built-in generators. It does not add Pub
 dependencies. Review and install any missing packages before using the new type.
 
+To pin the template, pass `--template-version 1.2.3` to `generator create`.
+The portable generator stores that exact semantic version in
+`template_version` and the lowercase SHA-256 of its inline UTF-8 content in
+`template_sha256`. A local definition using a `template` file instead must
+hash its exact bytes, including a byte-order mark and line endings. Set
+both fields or omit both. Template versions are independent of profile
+versions.
+
+`generator inspect TYPE` and `template inspect TYPE` report the declared
+pair. Use `generator validate TYPE` or `template validate TYPE` to check
+the digest. A mismatch fails validation and prevents previews and writes.
+`make` rechecks the bytes it renders. Portable import and local profile
+installation reject mismatched inline content. Review the definition and
+its source before trusting a new pair. A matching digest alone cannot
+establish authorship.
+
 Use `generator inspect TYPE` to see which generator definition wins when the
 project overrides a pinned profile. Input names are sorted and labeled
 `required`, `default`, `conditional` or `core_role`. Values and template bodies are

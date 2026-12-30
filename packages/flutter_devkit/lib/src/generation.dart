@@ -1,12 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as path;
 import 'package:yaml/yaml.dart';
 
 import 'project.dart'
     show configurationFile, maxProjectDocumentBytes, validateRelativePath;
 import 'security.dart' show containsRecognizedCredential, secretFindings;
+import 'semantic_version.dart';
 
 /// Resolves project-local generators into a plan of relative Dart paths.
 ///
@@ -210,6 +212,10 @@ final class GenerationService {
       'generator': generator,
       'source': reference == null ? 'inline' : 'file',
       'status': status,
+      if (definition.pin case final pin?) ...{
+        'template_version': pin.version,
+        'template_sha256': pin.digest,
+      },
       if (reference != null && status != 'invalid_scope') 'path': reference,
     };
   }
@@ -221,7 +227,10 @@ final class GenerationService {
     final (source, sourceIssue) = _validationSource(definition, status);
     if (source == null) {
       return {
-        'status': sourceIssue == 'invalid_utf8' ? 'invalid' : 'unavailable',
+        'status': switch (sourceIssue) {
+          'invalid_utf8' || 'template_digest_mismatch' => 'invalid',
+          _ => 'unavailable',
+        },
         'issues': [
           {'kind': sourceIssue, 'field': 'source'},
         ],
@@ -271,17 +280,25 @@ final class GenerationService {
 
   (String?, String?) _validationSource(_Definition definition, String status) {
     if (definition.content case final source?) {
-      if (source.length > _maxTemplateBytes ||
-          utf8.encode(source).length > _maxTemplateBytes) {
-        return (null, 'source_too_large');
+      if (source.length > _maxTemplateBytes) return (null, 'source_too_large');
+      final bytes = utf8.encode(source);
+      if (bytes.length > _maxTemplateBytes) return (null, 'source_too_large');
+      if (!definition.matchesPin(bytes)) {
+        return (null, 'template_digest_mismatch');
       }
       return (source, null);
     }
     if (status != 'resolved') return (null, 'source_unavailable');
-    return _readBoundedTemplate(_pathSegments(definition.template!));
+    return _readBoundedTemplate(
+      _pathSegments(definition.template!),
+      definition: definition,
+    );
   }
 
-  (String?, String?) _readBoundedTemplate(List<String> segments) {
+  (String?, String?) _readBoundedTemplate(
+    List<String> segments, {
+    _Definition? definition,
+  }) {
     try {
       final target = _templateTarget(segments, exactEntries: {});
       if (target.filePath == null) return (null, 'source_unavailable');
@@ -289,6 +306,9 @@ final class GenerationService {
       try {
         final bytes = input.readSync(_maxTemplateBytes + 1);
         if (bytes.length > _maxTemplateBytes) return (null, 'source_too_large');
+        if (definition != null && !definition.matchesPin(bytes)) {
+          return (null, 'template_digest_mismatch');
+        }
         return (utf8.decode(bytes), null);
       } finally {
         input.closeSync();
@@ -309,6 +329,7 @@ final class GenerationService {
     required String naming,
     required List<String> inputs,
     required List<String> dependencies,
+    String? templateVersion,
   }) {
     final target = validateRelativePath(destination);
     final source = validateRelativePath(template);
@@ -340,6 +361,10 @@ final class GenerationService {
       'generators': {
         type: {
           'content': text,
+          if (templateVersion != null) ...{
+            'template_version': templateVersion,
+            'template_sha256': sha256.convert(utf8.encode(text)).toString(),
+          },
           'output': output,
           'naming': naming,
           if (inputs.isNotEmpty)
@@ -359,6 +384,13 @@ final class GenerationService {
       );
     }
     return {destination: encoded};
+  }
+
+  /// Catalog manifests must not install or load altered pinned templates.
+  void checkInlinePins() {
+    for (final definition in _custom.values) {
+      definition.checkInlinePin();
+    }
   }
 
   /// Validate a portable inline definition without requiring the destination
@@ -394,6 +426,7 @@ final class GenerationService {
     ].any(containsRecognizedCredential)) {
       throw const FormatException('Generator may contain credentials.');
     }
+    definition.checkInlinePin();
     if (text.trim().isEmpty ||
         _invalidPathPatterns(definition).isNotEmpty ||
         _placeholderIssues(definition, text).isNotEmpty) {
@@ -702,7 +735,9 @@ final class GenerationService {
       );
     }
     final destination = [..._pathSegments(output), filename].join('/');
-    final source = definition.content ?? _readTemplate(definition.template!);
+    final source = definition.pin == null
+        ? definition.content ?? _readTemplate(definition.template!)
+        : _pinnedSource(definition);
     final content = _renderText(source, values);
     if (content.trim().isEmpty) {
       throw const FormatException(
@@ -710,6 +745,16 @@ final class GenerationService {
       );
     }
     return {destination: content};
+  }
+
+  // Render the same bounded snapshot checked against the pin, even if a
+  // template file changes between a previous validation and this call.
+  String _pinnedSource(_Definition definition) {
+    final (text, issue) = _validationSource(definition, 'resolved');
+    if (text == null) {
+      throw FormatException('Cannot render the pinned template ($issue).');
+    }
+    return text;
   }
 
   String _readTemplate(String relativePath) {
@@ -820,6 +865,8 @@ final class GenerationService {
     const fields = {
       'content',
       'template',
+      'template_version',
+      'template_sha256',
       'output',
       'naming',
       'variables',
@@ -857,6 +904,7 @@ final class GenerationService {
       naming: naming,
       content: content as String?,
       template: template as String?,
+      pin: _templatePin(value),
       variables: variables,
       requiredWhen: value.containsKey('required_when')
           ? _requiredWhen(value['required_when'], variables)
@@ -865,6 +913,26 @@ final class GenerationService {
           ? _requiredDependencies(value['required_dependencies'])
           : const [],
     );
+  }
+
+  static _TemplatePin? _templatePin(Map<dynamic, dynamic> definition) {
+    if (!definition.containsKey('template_version') &&
+        !definition.containsKey('template_sha256')) {
+      return null;
+    }
+    final version = definition['template_version'];
+    final digest = definition['template_sha256'];
+    if (version is! String ||
+        version.length > 256 ||
+        !isExactSemanticVersion(version) ||
+        containsRecognizedCredential(version) ||
+        digest is! String ||
+        !RegExp(r'^[0-9a-f]{64}(?![\s\S])').hasMatch(digest)) {
+      throw const FormatException(
+        'Use an exact template_version with a lowercase SHA-256 template_sha256.',
+      );
+    }
+    return (version: version, digest: digest);
   }
 
   static Map<String, _InputCondition> _requiredWhen(
@@ -1090,6 +1158,7 @@ final class GenerationService {
   };
 }
 
+typedef _TemplatePin = ({String version, String digest});
 typedef _InputCondition = ({String input, String equals});
 
 final class _Definition {
@@ -1098,6 +1167,7 @@ final class _Definition {
     required this.naming,
     this.content,
     this.template,
+    this.pin,
     this.variables = const {},
     this.requiredWhen = const {},
     this.requiredDependencies = const [],
@@ -1107,9 +1177,21 @@ final class _Definition {
   final String naming;
   final String? content;
   final String? template;
+  final _TemplatePin? pin;
   final Map<String, String?> variables;
   final Map<String, _InputCondition> requiredWhen;
   final List<String> requiredDependencies;
+
+  bool matchesPin(List<int> bytes) =>
+      pin == null || sha256.convert(bytes).toString() == pin!.digest;
+
+  void checkInlinePin() {
+    if (pin != null && content != null && !matchesPin(utf8.encode(content!))) {
+      throw const FormatException(
+        'Template digest does not match inline content.',
+      );
+    }
+  }
 }
 
 final class _ProjectDependencies {

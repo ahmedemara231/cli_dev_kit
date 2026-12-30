@@ -262,7 +262,8 @@ These tasks extend decomposition of the 11 parent workstreams. Readiness follows
 | T-002aa | §54, E01.2, E35.2, T-002z | Add opt-in minimal tokens, ARB starter, runnable test and guidance. Verify no implicit package edits, no conflicting writes and real localization and token behavior in Flutter. | Linux verified |
 | T-002ab | §§18, 54, E01, T-002x–aa | Reconcile all E01 acceptance and verify the integrated native and Flutter matrix at the starter source checkpoint before closure. | Awaiting CI |
 | T-002ac | §19, E02.1, C11.3, T-002w | Validate conditional input declarations, report selectors without disclosing values, enforce conditions with defaults and verify portable generation and refusal paths. | Linux verified |
-| T-002ad | §§19–20, E02.1–2, C11.3–4, T-002ac | Support optional exact template version and digest pairs for inline and local content. Check portable creation and import, metadata, drift and compatibility of unpinned definitions. | In progress |
+| T-002ad | §§19–20, E02.1–2, C11.3–4, T-002ac | Support optional exact template version and digest pairs for inline and local content. Check portable creation and import, metadata, drift and compatibility of unpinned definitions. | Linux verified |
+| T-002ae | §19, E02.1, C11.3, T-002ad | Support profile and project platform restrictions with deterministic inspection, compatible lists, guarded make and no fallback to shadowed built-ins. Verify negative and positive project and profile cases. | In progress |
 
 ## Roadmap and implementation slices
 

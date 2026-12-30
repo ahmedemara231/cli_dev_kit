@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_devkit/src/generation.dart';
 import 'package:flutter_devkit/src/project.dart' show readYamlObject;
 import 'package:path/path.dart' as path;
@@ -82,6 +84,69 @@ dependencies:
       expect(() => generator.render('model', 'zone'), throwsFormatException);
     },
   );
+
+  group('template pins', () {
+    const reference = 'templates/message.txt';
+    GenerationService service(Map<String, Object?> fields) =>
+        GenerationService(root, {
+          'generators': {
+            'message': {
+              'output': 'lib',
+              'naming': '{{name}}.dart',
+              'template': reference,
+              ...fields,
+            },
+          },
+        });
+
+    test('requires one exact version and a full lowercase digest together', () {
+      final digest = 'a' * 64;
+      for (final pin in [
+        {'template_version': '1.2.3'},
+        {'template_sha256': digest},
+        for (final version in [
+          null,
+          1,
+          '^1.0.0',
+          '1.0',
+          '01.0.0',
+          '1.0.0-01',
+          '1.0.0\n',
+          '1.0.0+${'x' * 256}',
+        ])
+          {'template_version': version, 'template_sha256': digest},
+        for (final invalid in [
+          null,
+          12,
+          'g' * 64,
+          'a' * 63,
+          digest.toUpperCase(),
+          '$digest\n',
+        ])
+          {'template_version': '1.2.3', 'template_sha256': invalid},
+      ]) {
+        expect(() => service(pin), throwsFormatException);
+      }
+    });
+
+    test('binds raw file bytes including BOM and rechecks every render', () {
+      const text = 'class {{class_name}}Message {}\r\n';
+      final bytes = [0xef, 0xbb, 0xbf, ...utf8.encode(text)];
+      final template = writeFixture(reference, '')..writeAsBytesSync(bytes);
+      final generator = service({
+        'template_version': '1.3.0',
+        'template_sha256': sha256.convert(bytes).toString(),
+      });
+      expect(
+        generator.render('message', 'send').values.single,
+        'class SendMessage {}\r\n',
+      );
+      template.writeAsStringSync(text);
+      expect(() => generator.render('message', 'send'), throwsFormatException);
+      template.writeAsBytesSync(bytes);
+      expect(generator.render('message', 'send').keys, ['lib/send.dart']);
+    });
+  });
 
   group('conditional generator inputs', () {
     const detailed = {'input': 'mode', 'equals': 'detailed'};
