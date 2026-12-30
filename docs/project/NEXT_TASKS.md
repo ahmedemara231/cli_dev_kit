@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-002ac, E02.1 and C11.3 (in progress).** Complete the compiled README receipt exercise for both conditional generator paths and verify analysis and execution. In parallel check T-002ab, the E01 integrated acceptance gate on the T-002aa source revision.
+1. **T-002ad, E02.1–2 and C11.3–4 (in progress).** Link exact template versions to source digests for local and inline generators. Verify inspection, validation and make including same-length drift. Check T-002ab against the macOS retry for 2e8def5 in run 52456055432.
 2. **T-006af, C22.32 (verified).** Ubuntu, macOS, Windows and Flutter passed in [run 51915900318 at e7400b3](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/51915900318).
 3. **T-006aa, C22.27 (verified).** The complete matrix at [run 51229639300 at 148fcaa](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/51229639300) includes the blank-token, backup and same-length stale input cases.
 4. Corrected T-006s and T-006z passed the full compatible native and Flutter matrix in [run 51228271355 at 17a3e25](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/51228271355).

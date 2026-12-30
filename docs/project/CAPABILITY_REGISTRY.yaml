@@ -4689,6 +4689,11 @@ capabilities:
       and configuration digests, retained original and no implicit generator replacement.
     specification_section: 19
     status: verified
+  - id: E02.7
+    requirement: Resolve conditional required inputs against declared selectors, apply inactive
+      defaults and reject inconsistent overrides without exposing comparison values.
+    specification_section: 19
+    status: verified
   acceptance_criteria:
   - Register arbitrary compatible generators with versioned templates, validation, conditional inputs and role bindings.
   implementation_paths:
@@ -4708,6 +4713,7 @@ capabilities:
   - make list
   - make TYPE NAME
   tests:
+  - packages/flutter_devkit/test/conditional_generator_cli_test.dart
   - packages/flutter_devkit/test/generation_test.dart
   - packages/flutter_devkit/test/profiles_test.dart
   - packages/flutter_devkit/test/template_cli_test.dart
@@ -4722,13 +4728,14 @@ capabilities:
     - T-002v/Recovery
     - T-002v/Portable generator creation
     - T-002w/Reviewed project generator import
-    source_revision: T-002w checkpoint
+    - T-002ac/Conditional generator inputs
+    source_revision: T-002ac checkpoint
   limitations:
-  - Concrete values, destination conflicts and builds need separate verification. Conditional inputs and lifecycle remain open.
+  - Concrete values, destination conflicts and builds need separate verification. Only exact equality on unconditional selectors is supported. Version linkage and lifecycle remain open.
   blockers: []
   remaining_tasks:
   - Register arbitrary compatible generators with versioned templates, validation, conditional inputs and role bindings.
-  next_action: Verify macOS and Windows import, then address conditional inputs and version linkage.
+  next_action: Verify optional exact template pins in T-002ad.
 - id: E03
   name: Core Infrastructure Configuration
   specification_refs:
