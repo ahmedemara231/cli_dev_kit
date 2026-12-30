@@ -1138,11 +1138,11 @@ capabilities:
   - id: C12.1
     requirement: Apply section 20 (Template engine and extraction) to Template Extraction and Builder.
     specification_section: 20
-    status: not_started
+    status: partially_implemented
   - id: C12.2
     requirement: Apply section 49 (Mandatory fallback matrix) to Template Extraction and Builder.
     specification_section: 49
-    status: not_started
+    status: partially_implemented
   - id: C12.3
     requirement: List effective custom generator template sources with exact file path evidence and no
       template content, preserving the precedence of project definitions over installed profile defaults.
@@ -1163,18 +1163,26 @@ capabilities:
       skill example using bounded reads and guarded creation.
     specification_section: 20
     status: verified
+  - id: C12.7
+    requirement: Review a named project feature for guided extraction with an exact
+      bounded source set, ordered paths and digests and no source bodies or writes.
+    specification_section: 20
+    status: verified
   acceptance_criteria:
   - Extract safe parameterized templates with guided variables and reproducible golden outputs.
   implementation_paths:
+  - packages/flutter_devkit/lib/src/feature_template_sources.dart
   - packages/flutter_devkit/lib/src/generation.dart
   - packages/flutter_devkit/lib/src/cli.dart
   commands:
+  - template extract FEATURE [--root PARENT]
   - template list
   - template inspect GENERATOR
   - template validate GENERATOR
   - template extract SOURCE OUTPUT --replace NAME=LITERAL
   - template create OUTPUT --from-skills NAME --example PATH --replace NAME=LITERAL
   tests:
+  - packages/flutter_devkit/test/template_feature_cli_test.dart
   - packages/flutter_devkit/test/template_cli_test.dart
   verification:
     status: partial
@@ -1183,7 +1191,8 @@ capabilities:
     - T-003m/Template inspection and validation
     - T-003s/Guided template extraction
     - T-003t/Template creation from skill examples
-    source_revision: T-003t
+    - T-003ay/Named feature source review
+    source_revision: T-003ay checkpoint
   limitations:
   - Checks cover effective custom generator definitions, exact local file presence, bounded UTF-8 and recognized
     placeholder declarations. Guided extraction covers one explicitly selected Dart file or skill example.
@@ -1192,7 +1201,7 @@ capabilities:
   remaining_tasks:
   - Extend template registration and validate rendered output with approved variables and golden fixtures.
   - Extend guided extraction to whole selected features and reviewed multidocument inputs.
-  next_action: Decompose exact feature source selection and golden fixture requirements for multi-file extraction.
+  next_action: Implement reviewed multi-file extraction and golden recovery tests in T-003az.
 - id: C13
   name: Project Intelligence
   specification_refs:

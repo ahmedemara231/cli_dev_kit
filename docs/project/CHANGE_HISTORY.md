@@ -275,6 +275,7 @@
 | T-002al | Add opt-in Mason sections to project and portable generators, with bounded rendering and validation of both branches. |
 | T-002am | Bind optional make approval to the exact reviewed destinations and formatted bytes, including the feature draft identity when supplied. |
 | T-002an | Reject statically invalid generator definitions before installing profiles and when reloading the catalog. Verify conditional version switches and preservation of edited output. |
+| T-003ay | Review an exact named feature source set and its ordered SHA-256 evidence before guided template extraction. |
 | T-002am WIP | Add optional make approval before journal and publication. Integrated tests pending. |
 | T-002ab | Close E01 after all 26 supported generators, minimal starter and integrated CI were verified. |
 | T-009d1 | Capture pinned Android Gradle and AGP rules and replay exact revision matches in release ranges and upgrade plans. |

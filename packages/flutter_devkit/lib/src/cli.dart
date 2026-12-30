@@ -25,6 +25,7 @@ import 'dart_release_inventory.dart';
 import 'decisions.dart';
 import 'dependency_graph.dart';
 import 'dependency_impact.dart';
+import 'feature_template_sources.dart';
 import 'features.dart';
 import 'flutter_archive_download.dart';
 import 'flutter_releases.dart';
@@ -116,6 +117,7 @@ Commands
   template list                             List effective custom generator templates
   template inspect GENERATOR                Show metadata for an exact custom template
   template validate GENERATOR               Check bounded source and declared placeholders
+  template extract FEATURE [--root PARENT] Review feature Dart sources without writing
   template extract SOURCE OUTPUT --replace NAME=LITERAL
                                             Extract a template from selected Dart source
   template create OUTPUT --from-skills NAME --example PATH
@@ -1504,7 +1506,7 @@ final class DevKitCli {
     bool dryRun,
   ) async {
     const syntax =
-        'template list | inspect GENERATOR | validate GENERATOR | extract SOURCE OUTPUT | create OUTPUT';
+        'template list | inspect GENERATOR | validate GENERATOR | extract FEATURE [--root PARENT] | extract SOURCE OUTPUT | create OUTPUT';
     const scope = 'effective_custom_generators';
     const available = {'configured', 'resolved'};
     late final config = _effectiveConfig(project);
@@ -1559,8 +1561,35 @@ final class DevKitCli {
             ..addOption('from-skills', mandatory: true)
             ..addOption('example', mandatory: true)
             ..addOption('skill-version');
+        } else {
+          parser.addMultiOption('root', splitCommas: false);
         }
         final local = parser.parse(command.skip(1).toList());
+        if (!fromSkill) {
+          final roots = local.multiOption('root');
+          if (local.rest.length == 1) {
+            if (roots.length > 1 || local.wasParsed('replace')) {
+              throw const FormatException(
+                'Review one feature with at most one --root parent.',
+              );
+            }
+            if (roots.isEmpty && generation.profile != 'minimal') {
+              throw const FormatException(
+                'Supply --root PARENT for this profile.',
+              );
+            }
+            return _Result.ok(
+              await FeatureTemplateSources(
+                project,
+              ).review(local.rest.single, roots.firstOrNull ?? 'lib/features'),
+            );
+          }
+          if (roots.isNotEmpty) {
+            throw const FormatException(
+              '--root applies only to named feature review.',
+            );
+          }
+        }
         _requireCount(
           local.rest,
           fromSkill ? 1 : 2,

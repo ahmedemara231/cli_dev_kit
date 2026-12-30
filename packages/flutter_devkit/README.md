@@ -34,6 +34,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `generator validate TYPE` | Check a definition and resolve its public core bindings without rendering or writing files. |
 | `template list` | List effective custom generator template sources. Missing and invalid paths yield partial output and exit code 4. |
 | `template inspect GENERATOR`, `template validate GENERATOR` | Inspect an exact effective custom template and check nonempty UTF-8 source and declared placeholders. Validation covers up to 16 MiB of source. |
+| `template extract FEATURE [--root PARENT]` | Review the Dart source set for guided extraction without writing files. |
 | `template extract SOURCE OUTPUT --replace NAME=LITERAL` | Extract a template from one selected Dart file using exact literal replacements. `--dry-run` previews the create-only output. |
 | `template create OUTPUT --from-skills NAME --example PATH [--skill-version VERSION] --replace NAME=LITERAL` | Create a template from one selected Dart example in an active or exact-version local skill. |
 | `make TYPE NAME [--var KEY=VALUE] [--journal]` | Generate from a built-in or configured Dart template. |
@@ -251,6 +252,23 @@ Validation and generation both limit template sources to 16 MiB of UTF-8.
 Match the exact spelling and case of each directory and file in the project.
 Symlinked components are rejected. Each preview and write reads the source
 again, even when no template version is set.
+
+#### Review a feature before extraction
+
+Run `devkit --json template extract login` to review `lib/features/login`
+in the minimal profile. With another layout, supply the parent explicitly,
+for example `devkit template extract login --root modules` for `modules/login`.
+The result lists sorted project-relative Dart paths with byte sizes and
+SHA-256 hashes. `source_sha256` covers that ordered list. No source bodies
+are printed, no template is published and non-Dart files are not read.
+
+This local review is limited to 128 Dart files, 16 MiB combined, 32 path
+components and 4,096 directory entries including ancestor checks.
+Use exact spelling. Links, hidden directory trees, invalid UTF-8, existing
+template markers and recognized credentials block review. Check for private
+business data yourself before sharing a template. The existing
+`template extract SOURCE OUTPUT --replace NAME=LITERAL` form still creates
+one explicitly selected template.
 
 #### Conditional source with Mason
 
