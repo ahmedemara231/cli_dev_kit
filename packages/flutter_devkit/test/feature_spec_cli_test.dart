@@ -48,6 +48,106 @@ void main() {
       cli(['feature', 'spec', 'validate', ...args], expected);
 
   test(
+    'make treats the second positional as a literal generator name',
+    () async {
+      write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+generators:
+  read:
+    output: '{{feature_path}}/queries'
+    naming: '{{name}}_read.dart'
+    content: 'class {{class_name}}Read {}'
+''');
+      final before = snapshot();
+      final list = await cli(['make', 'list'], 0);
+      expect(list['data']['types'], containsAll(['read', 'model']));
+      for (final invalid in [
+        ['make', 'list', 'feature'],
+        ['make', 'read'],
+        ['make', 'read', 'feature', 'properties'],
+        ['make', 'read', '--spec', 'draft.yaml'],
+        [
+          'make',
+          'read',
+          'feature',
+          '--var',
+          'name=wrong',
+          '--var',
+          'name=replaced',
+        ],
+      ]) {
+        await cli(invalid, 2);
+        expect(snapshot(), before);
+      }
+      for (final (type, name, output) in [
+        ('read', 'feature', 'lib/features/feature/queries/feature_read.dart'),
+        (
+          'read',
+          'properties',
+          'lib/features/properties/queries/properties_read.dart',
+        ),
+        ('read', 'list', 'lib/features/list/queries/list_read.dart'),
+        ('model', 'user', 'lib/model/user_model.dart'),
+      ]) {
+        final command = ['make', type, name];
+        final original = snapshot();
+        final preview = await cli([...command, '--dry-run'], 0);
+        expect(preview['data']['files'], [output]);
+        expect(snapshot(), original);
+        final actual = await cli(command, 0);
+        expect(actual['data']['sha256'], preview['data']['sha256']);
+        final generated = snapshot();
+        await cli(command, 2);
+        expect(snapshot(), generated);
+      }
+    },
+  );
+
+  test(
+    'reserves list as a command and refuses repeat spec selectors',
+    () async {
+      write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+generators:
+  list:
+    output: lib
+    naming: '{{name}}.dart'
+    content: 'class {{class_name}}List {}'
+''');
+      final original = snapshot();
+      await cli(['make', 'list'], 2);
+      await cli(['make', 'list', 'book'], 2);
+      expect(snapshot(), original);
+      write('devkit.yaml', 'schema_version: 1\nprofile: minimal\n');
+      write(
+        'pubspec.yaml',
+        'name: demo\ndependencies: {flutter: {sdk: flutter}}\n',
+      );
+      write('draft,one.yaml', _v5Spec('books', 'business_rules: null\n'));
+      write('draft.yaml', _v5Spec('catalog', 'business_rules: null\n'));
+      final before = snapshot();
+      for (final options in [
+        ['--spec=draft.yaml', '--spec', 'draft,one.yaml'],
+        ['--spec', 'draft.yaml', '--spec=draft.yaml'],
+        ['--spec=', '--spec=draft.yaml'],
+      ]) {
+        await cli(['make', 'feature', ...options, '--journal'], 2);
+        expect(snapshot(), before);
+      }
+      final valid = await cli([
+        'make',
+        'feature',
+        '--spec=draft,one.yaml',
+        '--dry-run',
+      ], 0);
+      expect(valid['data']['files'], ['lib/features/books/books_screen.dart']);
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
     'makes a guarded feature scaffold from an exact validated draft',
     () async {
       await cli(['init'], 0);

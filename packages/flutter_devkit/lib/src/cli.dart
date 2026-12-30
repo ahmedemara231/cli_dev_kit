@@ -2780,10 +2780,14 @@ final class DevKitCli {
     }
     final parser = ArgParser()
       ..addMultiOption('var', splitCommas: false)
-      ..addOption('spec')
+      ..addMultiOption('spec', splitCommas: false)
       ..addFlag('journal', negatable: false);
     final local = parser.parse(arguments);
-    final source = local.option('spec');
+    final sources = local.multiOption('spec');
+    if (sources.length > 1 || sources.any((path) => path.trim().isEmpty)) {
+      throw const FormatException('Supply --spec once with one draft path.');
+    }
+    final source = sources.firstOrNull;
     _requireCount(
       local.rest,
       source == null ? 2 : 1,
@@ -2792,6 +2796,9 @@ final class DevKitCli {
           : 'make feature --spec FILE [--var KEY=VALUE] [--journal]',
     );
     final type = local.rest.first;
+    if (type == 'list') {
+      throw const FormatException('Use make list without a generator name.');
+    }
     if (source != null && type != 'feature') {
       throw const FormatException('--spec applies to the feature generator.');
     }

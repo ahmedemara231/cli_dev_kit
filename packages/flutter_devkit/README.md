@@ -166,6 +166,20 @@ values and reports a local backup. Use `profile update ID VERSION --dry-run`
 to compare a newer exact installed version of the active pinned profile.
 Apply that update with its three reviewed digests.
 
+### Choose a generator and a name
+
+`make TYPE NAME` uses the first positional argument as the generator type
+and the second as the literal lower_snake_case name. With a configured
+`read` generator, `make read feature` names the output `feature`, and
+`make read properties` names it `properties`. Likewise `make model user`
+selects the model generator. Neither argument changes the active profile.
+
+`make list` takes no name. The type `list` is reserved, but `make read list`
+can still name an output `list`. Use `make feature --spec FILE` for a
+specification-driven scaffold. Its name comes from the draft. Supply
+exactly one file and omit the positional name. Other types reject
+`--spec`. Each `--var KEY=VALUE` key may appear once.
+
 Create a portable generator from a project template with
 `devkit generator create label drafts/label.json --template templates/label --output lib/labels --naming '{{name}}_label.dart' --input value --dry-run`.
 Repeat `--input` for each required custom placeholder and `--requires` for

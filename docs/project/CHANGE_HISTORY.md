@@ -268,6 +268,7 @@
 | T-002ae | Apply optional profile and platform restrictions before listing or rendering custom generators. |
 | T-002af | Require explicit generator pre-checks to pass under effective project rules before rendering. |
 | T-002ag | Run declared rules on isolated, formatted generator outputs before creation or journaling. |
+| T-002ah | Refuse multiple feature drafts before generation and document positional generator names. |
 | T-002ab | Close E01 after all 26 supported generators, minimal starter and integrated CI were verified. |
 | T-009d1 | Capture pinned Android Gradle and AGP rules and replay exact revision matches in release ranges and upgrade plans. |
 | T-009d2 | Capture exact reviewed standalone Material and Cupertino changelogs and compare declared package constraints without resolving dependencies. |

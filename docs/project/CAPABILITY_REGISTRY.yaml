@@ -4714,6 +4714,11 @@ capabilities:
       before creating project files or journals, including during dry runs.
     specification_section: 19
     status: verified
+  - id: E02.12
+    requirement: Disambiguate type and name, reserve list and reject repeated spec
+      selectors and conflicting positional arguments before generation.
+    specification_section: 19
+    status: verified
   acceptance_criteria:
   - Register arbitrary compatible generators with versioned templates, validation, conditional inputs and role bindings.
   implementation_paths:
@@ -4735,6 +4740,7 @@ capabilities:
   - make list
   - make TYPE NAME
   tests:
+  - packages/flutter_devkit/test/feature_spec_cli_test.dart
   - packages/flutter_devkit/test/generator_post_checks_cli_test.dart
   - packages/flutter_devkit/test/generator_pre_checks_cli_test.dart
   - packages/flutter_devkit/test/generator_compatibility_cli_test.dart
@@ -4759,13 +4765,14 @@ capabilities:
     - T-002ae/Generator compatibility
     - T-002af/Generator rule prerequisites
     - T-002ag/Staged generator rules
-    source_revision: T-002ag checkpoint
+    - T-002ah/Generator grammar
+    source_revision: T-002ah checkpoint
   limitations:
   - Concrete values, destination conflicts and builds need separate verification. Only exact equality on unconditional selectors is supported. The optional template pin identifies source bytes. Author trust and richer lifecycle checks remain separate.
   blockers: []
   remaining_tasks:
   - Register arbitrary compatible generators with versioned templates, validation, conditional inputs and role bindings.
-  next_action: Reconcile command grammar and verify reserved names and ambiguous inputs.
+  next_action: Verify both §19 custom definitions and omitted naming in T-002ai.
 - id: E03
   name: Core Infrastructure Configuration
   specification_refs:
