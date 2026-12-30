@@ -6,7 +6,12 @@ import 'package:path/path.dart' as path;
 import 'package:yaml/yaml.dart';
 
 import 'project.dart'
-    show configurationFile, maxProjectDocumentBytes, validateRelativePath;
+    show
+        Project,
+        configurationFile,
+        maxProjectDocumentBytes,
+        profileIdentifierPattern,
+        validateRelativePath;
 import 'security.dart' show containsRecognizedCredential, secretFindings;
 import 'semantic_version.dart';
 
@@ -59,11 +64,16 @@ final class GenerationService {
   /// Lists compatible minimal generators and the project's custom generators.
   List<String> get types {
     late final project = _dependencies();
+    late final platforms = Project.observedPlatforms(root);
     final names = <String>{
       for (final entry in _custom.entries)
-        if (entry.value.requiredDependencies.every(
-          (name) => project.hasRuntime(name),
-        ))
+        if (entry.value.supportsProfile(profile) &&
+            entry.value.requiredPlatforms.every(
+              (name) => platforms.contains(name),
+            ) &&
+            entry.value.requiredDependencies.every(
+              (name) => project.hasRuntime(name),
+            ))
           entry.key,
     };
     if (profile == 'minimal') {
@@ -115,12 +125,19 @@ final class GenerationService {
     final missing = required
         .where((name) => !dependencies.hasRuntime(name))
         .toList();
+    final profileCompatible = definition.supportsProfile(profile);
+    final missingPlatforms = _missingPlatforms(definition);
     final available = const {
       'configured',
       'resolved',
     }.contains(template['status']);
     return {
-      'status': available && missing.isEmpty && extra.isEmpty
+      'status':
+          available &&
+              profileCompatible &&
+              missingPlatforms.isEmpty &&
+              missing.isEmpty &&
+              extra.isEmpty
           ? 'inspected'
           : 'partial',
       'template': template,
@@ -146,6 +163,14 @@ final class GenerationService {
       'undeclared_bindings': extra,
       'required_dependencies': required,
       'missing_dependencies': missing,
+      if (definition.compatibleProfiles.isNotEmpty) ...{
+        'compatible_profiles': definition.compatibleProfiles,
+        'profile_compatible': profileCompatible,
+      },
+      if (definition.requiredPlatforms.isNotEmpty) ...{
+        'required_platforms': definition.requiredPlatforms,
+        'missing_platforms': missingPlatforms,
+      },
     };
   }
 
@@ -330,6 +355,8 @@ final class GenerationService {
     required List<String> inputs,
     required List<String> dependencies,
     String? templateVersion,
+    List<String> compatibleProfiles = const [],
+    List<String> requiredPlatforms = const [],
   }) {
     final target = validateRelativePath(destination);
     final source = validateRelativePath(template);
@@ -371,6 +398,10 @@ final class GenerationService {
             'variables': {
               for (final name in inputs.toList()..sort()) name: null,
             },
+          if (compatibleProfiles.isNotEmpty)
+            'compatible_profiles': compatibleProfiles.toList()..sort(),
+          if (requiredPlatforms.isNotEmpty)
+            'required_platforms': requiredPlatforms.toList()..sort(),
           if (dependencies.isNotEmpty)
             'required_dependencies': dependencies.toList()..sort(),
         },
@@ -587,8 +618,12 @@ final class GenerationService {
   }
 
   bool _availableCustomTemplate(_Definition definition) {
-    if (definition.requiredDependencies.isEmpty) return true;
     try {
+      if (!definition.supportsProfile(profile) ||
+          _missingPlatforms(definition).isNotEmpty) {
+        return false;
+      }
+      if (definition.requiredDependencies.isEmpty) return true;
       return definition.requiredDependencies.every(_dependencies().hasRuntime);
     } on FormatException {
       return false;
@@ -612,11 +647,31 @@ final class GenerationService {
     }
   }
 
-  /// Reject a missing package before resolving possibly unavailable core roles.
-  /// Rendering rechecks the manifest after asynchronous discovery.
-  void checkRequiredDependencies(String type) {
-    final required = _custom[type]?.requiredDependencies;
-    if (required == null || required.isEmpty) return;
+  List<String> _missingPlatforms(_Definition definition) {
+    if (definition.requiredPlatforms.isEmpty) return const [];
+    final platforms = Project.observedPlatforms(root);
+    return definition.requiredPlatforms
+        .where((name) => !platforms.contains(name))
+        .toList();
+  }
+
+  /// Check compatibility before core discovery and again when rendering.
+  void checkRequirements(String type) {
+    final definition = _custom[type];
+    if (definition == null) return;
+    if (!definition.supportsProfile(profile)) {
+      throw FormatException(
+        'Generator "$type" is unavailable in profile "$profile".',
+      );
+    }
+    final platforms = _missingPlatforms(definition);
+    if (platforms.isNotEmpty) {
+      throw FormatException(
+        'Generator "$type" requires platform directories: ${platforms.join(', ')}.',
+      );
+    }
+    final required = definition.requiredDependencies;
+    if (required.isEmpty) return;
     final dependencies = _dependencies();
     final missing = required.where((name) => !dependencies.hasRuntime(name));
     if (missing.isNotEmpty) {
@@ -652,7 +707,7 @@ final class GenerationService {
     };
     final definition = _custom[type];
     if (definition != null) {
-      checkRequiredDependencies(type);
+      checkRequirements(type);
       return _renderDefinition(definition, values, variables);
     }
     final builtIn = profile == 'minimal' ? _builtIn[type] : null;
@@ -872,6 +927,8 @@ final class GenerationService {
       'variables',
       'required_when',
       'required_dependencies',
+      'compatible_profiles',
+      'required_platforms',
     };
     if (value is! Map) {
       throw FormatException('Generator "$type" must be a YAML mapping.');
@@ -905,6 +962,18 @@ final class GenerationService {
       content: content as String?,
       template: template as String?,
       pin: _templatePin(value),
+      compatibleProfiles: _constraints(
+        value,
+        'compatible_profiles',
+        (id) =>
+            profileIdentifierPattern.stringMatch(id) == id &&
+            !containsRecognizedCredential(id),
+      ),
+      requiredPlatforms: _constraints(
+        value,
+        'required_platforms',
+        Project.platformNames.contains,
+      ),
       variables: variables,
       requiredWhen: value.containsKey('required_when')
           ? _requiredWhen(value['required_when'], variables)
@@ -913,6 +982,27 @@ final class GenerationService {
           ? _requiredDependencies(value['required_dependencies'])
           : const [],
     );
+  }
+
+  static List<String> _constraints(
+    Map<dynamic, dynamic> definition,
+    String field,
+    bool Function(String) valid,
+  ) {
+    if (!definition.containsKey(field)) return const [];
+    final value = definition[field];
+    final names = <String>{};
+    if (value is! List ||
+        value.isEmpty ||
+        value.length > 128 ||
+        value.any(
+          (name) => name is! String || !valid(name) || !names.add(name),
+        )) {
+      throw FormatException(
+        'Expected 1 to 128 unique valid identifiers in $field.',
+      );
+    }
+    return names.toList()..sort();
   }
 
   static _TemplatePin? _templatePin(Map<dynamic, dynamic> definition) {
@@ -1171,6 +1261,8 @@ final class _Definition {
     this.variables = const {},
     this.requiredWhen = const {},
     this.requiredDependencies = const [],
+    this.compatibleProfiles = const [],
+    this.requiredPlatforms = const [],
   });
 
   final String output;
@@ -1181,6 +1273,11 @@ final class _Definition {
   final Map<String, String?> variables;
   final Map<String, _InputCondition> requiredWhen;
   final List<String> requiredDependencies;
+  final List<String> compatibleProfiles;
+  final List<String> requiredPlatforms;
+
+  bool supportsProfile(String profile) =>
+      compatibleProfiles.isEmpty || compatibleProfiles.contains(profile);
 
   bool matchesPin(List<int> bytes) =>
       pin == null || sha256.convert(bytes).toString() == pin!.digest;

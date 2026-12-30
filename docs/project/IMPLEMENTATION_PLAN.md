@@ -263,7 +263,8 @@ These tasks extend decomposition of the 11 parent workstreams. Readiness follows
 | T-002ab | §§18, 54, E01, T-002x–aa | Reconcile all E01 acceptance and verify the integrated native and Flutter matrix at the starter source checkpoint before closure. | Awaiting CI |
 | T-002ac | §19, E02.1, C11.3, T-002w | Validate conditional input declarations, report selectors without disclosing values, enforce conditions with defaults and verify portable generation and refusal paths. | Linux verified |
 | T-002ad | §§19–20, E02.1–2, C11.3–4, T-002ac | Support optional exact template version and digest pairs for inline and local content. Check portable creation and import, metadata, drift and compatibility of unpinned definitions. | Linux verified |
-| T-002ae | §19, E02.1, C11.3, T-002ad | Support profile and project platform restrictions with deterministic inspection, compatible lists, guarded make and no fallback to shadowed built-ins. Verify negative and positive project and profile cases. | In progress |
+| T-002ae | §19, E02.1, C11.3, T-002ad | Support profile and project platform restrictions with deterministic inspection, compatible lists, guarded make and no fallback to shadowed built-ins. Verify negative and positive project and profile cases. | Linux verified |
+| T-002af | §19, E02.1, C11.3, T-002ae | Declare required pre-generation rules and resolve effective IDs without hooks. Verify metadata, import, missing, failed and pending findings, passing generation and unchanged files on refusal. | In progress |
 
 ## Roadmap and implementation slices
 

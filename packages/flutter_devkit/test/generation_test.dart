@@ -85,6 +85,95 @@ dependencies:
     },
   );
 
+  group('generator compatibility', () {
+    GenerationService generator(Map<String, Object?> fields) =>
+        GenerationService(root, {
+          'generators': {
+            'model': {
+              'content': 'class {{class_name}}Custom {}',
+              'output': 'lib',
+              'naming': '{{name}}.dart',
+              ...fields,
+            },
+          },
+        });
+
+    test('rejects invalid constraints without interpreting them as paths', () {
+      for (final key in ['compatible_profiles', 'required_platforms']) {
+        for (final invalid in [
+          null,
+          [],
+          'web',
+          [true],
+          ['web', 'web'],
+          ['Web'],
+          ['web\n'],
+          ['../web'],
+          if (key == 'required_platforms') ['unspecified'],
+          if (key == 'compatible_profiles')
+            List.generate(129, (i) => 'profile_$i'),
+        ]) {
+          expect(() => generator({key: invalid}), throwsFormatException);
+        }
+      }
+    });
+
+    test('rechecks directories for listing, planning and generation', () {
+      final service = generator({
+        'required_platforms': ['linux', 'web'],
+      });
+      void unavailable() {
+        expect(service.types, isNot(contains('model')));
+        expect(
+          service.logicalTemplateReferenceEvidence('model')['status'],
+          'unavailable',
+        );
+        expect(() => service.render('model', 'user'), throwsFormatException);
+      }
+
+      Directory(path.join(root.path, 'linux')).createSync();
+      unavailable();
+      final web = Directory(path.join(root.path, 'web'))..createSync();
+      expect(service.types, contains('model'));
+      expect(
+        service.logicalTemplateReferenceEvidence('model')['status'],
+        'resolved',
+      );
+      service.checkRequirements('model');
+      expect(
+        service.render('model', 'user').values.single,
+        contains('UserCustom'),
+      );
+      web.renameSync(path.join(root.path, 'other'));
+      unavailable();
+      writeFixture('web', 'not a directory');
+      unavailable();
+      final incompatible = generator({
+        'compatible_profiles': ['other'],
+      });
+      expect(
+        incompatible.logicalTemplateReferenceEvidence('model')['status'],
+        'unavailable',
+      );
+    });
+
+    test(
+      'a linked project directory does not satisfy a platform constraint',
+      () {
+        final dir = Directory(path.join(root.path, 'platform'))..createSync();
+        Link(path.join(root.path, 'web')).createSync(dir.path);
+        final service = generator({
+          'required_platforms': ['web'],
+        });
+        expect(service.types, isNot(contains('model')));
+        expect(() => service.render('model', 'user'), throwsFormatException);
+      },
+      skip: Platform.isWindows
+          ? 'Creating links may require privileges.'
+          : false,
+    );
+  });
+
   group('template pins', () {
     const reference = 'templates/message.txt';
     GenerationService service(Map<String, Object?> fields) =>

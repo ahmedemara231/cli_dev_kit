@@ -6,6 +6,7 @@ import 'package:pub_semver/pub_semver.dart';
 import 'package:yaml/yaml.dart';
 
 const configurationFile = 'devkit.yaml';
+final profileIdentifierPattern = RegExp(r'^[a-z][a-z0-9_-]*$');
 const maxProjectDocumentBytes = 16 * 1024 * 1024;
 
 Map<String, dynamic> readYamlObject(
@@ -168,10 +169,24 @@ final class Project {
     'infrastructure_candidates': infrastructureCandidates(),
   };
 
+  static const platformNames = [
+    'android',
+    'ios',
+    'linux',
+    'macos',
+    'web',
+    'windows',
+  ];
+
   /// Reports observed local platform directories, excluding linked targets.
-  List<String> platformDirectories() => [
-    for (final name in ['android', 'ios', 'linux', 'macos', 'web', 'windows'])
-      if (FileSystemEntity.typeSync(p.join(path, name), followLinks: false) ==
+  List<String> platformDirectories() => observedPlatforms(root);
+
+  static List<String> observedPlatforms(Directory root) => [
+    for (final name in platformNames)
+      if (FileSystemEntity.typeSync(
+            p.join(root.path, name),
+            followLinks: false,
+          ) ==
           FileSystemEntityType.directory)
         name,
   ];
@@ -479,7 +494,7 @@ final class Project {
       );
     }
     if (config['profile'] is! String ||
-        !RegExp(r'^[a-z][a-z0-9_-]*$').hasMatch(config['profile'] as String)) {
+        !profileIdentifierPattern.hasMatch(config['profile'] as String)) {
       throw const FormatException(
         'devkit.yaml profile must be a profile identifier.',
       );

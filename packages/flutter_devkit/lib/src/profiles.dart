@@ -18,7 +18,7 @@ final class ProfileCatalog {
   final Project project;
 
   static const _directory = '.devkit/profiles';
-  static final _id = RegExp(r'^[a-z][a-z0-9_-]*$');
+  static final _id = profileIdentifierPattern;
 
   /// Plans an explicitly named local profile manifest for later import.
   Map<String, String> createManifest(String id, String version, String output) {

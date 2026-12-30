@@ -243,6 +243,19 @@ core role. Selectors must be declared, unconditional inputs. Comparisons
 accept nonblank strings. Inspection reports only the selector name.
 Review the generated Dart and imports before use.
 
+Use `compatible_profiles: [minimal, team-app]` to allow either exact profile
+ID. Use `required_platforms: [linux, web]` to require both project directories.
+Supported directory names are android, ios, linux, macos, web and windows.
+A link or ordinary file cannot satisfy a directory requirement. Presence
+alone does not establish SDK or build compatibility.
+
+Both constraints are optional. To include them in a portable definition,
+repeat `--compatible-profile ID` and `--require-platform PLATFORM` on
+`generator create`. Import previews show any unmet constraints. The definition
+can still be registered. Incompatible entries stay hidden from generator
+lists, and `make` refuses to use them or substitute a shadowed built-in.
+Inspect or validate the generator to see what is missing.
+
 A custom generator may declare `required_dependencies` alongside `output` and
 `naming`. Use a list of 1–128 distinct lowercase Pub package names (up to 255
 characters each). For example, the Greenhouse panel declares

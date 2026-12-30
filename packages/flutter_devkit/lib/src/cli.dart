@@ -105,7 +105,8 @@ Commands
   make feature --spec FILE                 Generate a scaffold from an exact feature draft
   generator list                            List available generator types
   generator create TYPE FILE --template PATH --output DIR --naming PATTERN
-                         [--input KEY] [--requires PACKAGE] [--template-version VERSION] [--dry-run]
+                         [--input KEY] [--requires PACKAGE] [--template-version VERSION]
+                         [--compatible-profile ID] [--require-platform PLATFORM] [--dry-run]
   generator import FILE --dry-run          Preview project generator registration
   generator import FILE --expect-baseline SHA --expect-candidate SHA
                         --expect-generator SHA
@@ -623,6 +624,8 @@ final class DevKitCli {
               (ArgParser()
                     ..addOption('template', mandatory: true)
                     ..addOption('template-version')
+                    ..addMultiOption('compatible-profile', splitCommas: false)
+                    ..addMultiOption('require-platform', splitCommas: false)
                     ..addOption('output', mandatory: true)
                     ..addOption('naming', mandatory: true)
                     ..addMultiOption('input', splitCommas: false)
@@ -644,6 +647,8 @@ final class DevKitCli {
             args.rest.last,
             template: args.option('template')!,
             templateVersion: args.option('template-version'),
+            compatibleProfiles: args.multiOption('compatible-profile'),
+            requiredPlatforms: args.multiOption('require-platform'),
             output: args.option('output')!,
             naming: args.option('naming')!,
             inputs: args.multiOption('input'),
@@ -2635,6 +2640,13 @@ final class DevKitCli {
         'generator': type,
         'generator_sha256': draft.sha256,
         'missing_dependencies': metadata['missing_dependencies'],
+        for (final field in const [
+          'compatible_profiles',
+          'profile_compatible',
+          'required_platforms',
+          'missing_platforms',
+        ])
+          if (metadata.containsKey(field)) field: metadata[field],
       },
     );
   }
@@ -2720,7 +2732,7 @@ final class DevKitCli {
           : _Result.error(
               4,
               'partial',
-              'Generator evidence is incomplete. Check the template, dependencies and core roles.',
+              'Generator evidence is incomplete. Check the profile, platforms, template, dependencies and core roles.',
               evidence,
             );
     }
@@ -2795,7 +2807,7 @@ final class DevKitCli {
     }
     final name = spec == null ? local.rest[1] : spec['name']! as String;
     final generation = GenerationService(project.root, config)
-      ..checkRequiredDependencies(type);
+      ..checkRequirements(type);
     final bound = await CoreBindings(project, config).resolve(type, variables);
     final files = generation.render(type, name, variables: bound);
     final result = await _apply(
