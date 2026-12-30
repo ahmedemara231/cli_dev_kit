@@ -4658,6 +4658,7 @@ capabilities:
   specification_refs:
   - 19
   - 20
+  - 88
   priority: P0
   phase: 2
   dependencies:
@@ -4732,6 +4733,11 @@ capabilities:
       boolean inputs, validated references and literal one-pass Dart values.
     specification_section: 20
     status: verified
+  - id: E02.15
+    requirement: Allow approval of exact staged make output and reject changed
+      scope, draft or formatted artifacts before journal creation or publication.
+    specification_section: 88
+    status: verified
   acceptance_criteria:
   - Register arbitrary compatible generators with versioned templates, validation, conditional inputs and role bindings.
   implementation_paths:
@@ -4790,13 +4796,14 @@ capabilities:
     - T-002ak/Bounded template rendering
     - T-002al/Mason sections
     - T-002am/Approval WIP
-    source_revision: T-002am WIP checkpoint
+    - T-002am/Reviewed make outputs
+    source_revision: T-002am checkpoint
   limitations:
   - Concrete values, destination conflicts and builds need separate verification. Only exact equality on unconditional selectors is supported. The optional template pin identifies source bytes. Author trust and richer lifecycle checks remain separate.
   blockers: []
   remaining_tasks:
-  - Complete applicable section 20 template scope, staged approval and recovery checks.
-  next_action: Verify optional reviewed make outputs in T-002am.
+  - Complete applicable section 20 template scope and recovery checks.
+  next_action: Verify versioned profile rendering and recovery in T-002an.
 - id: E03
   name: Core Infrastructure Configuration
   specification_refs:
