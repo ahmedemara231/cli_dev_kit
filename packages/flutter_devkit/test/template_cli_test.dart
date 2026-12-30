@@ -585,6 +585,33 @@ generators:
     },
   );
 
+  test('make rechecks the unpinned template path and encoding', () async {
+    write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+generators:
+  card: {template: templates/card, output: lib}
+''');
+    final source = write('templates/card', 'class {{class_name}}Card {}');
+    const command = ['make', 'card', 'shelf', '--journal'];
+    await run([...command, '--dry-run'], 0);
+    source.writeAsBytesSync([...utf8.encode('private_source_marker'), 0xff]);
+    final invalid = snapshot();
+    final result = await run(command, 2);
+    expect(result['message'], contains('invalid_utf8'));
+    expect(jsonEncode(result), isNot(contains('private_source_marker')));
+    expect(snapshot(), invalid);
+
+    source.deleteSync();
+    write('templates/Card', 'class {{class_name}}Card {}');
+    final mismatch = snapshot();
+    for (final dryRun in [true, false]) {
+      final response = await run([...command, if (dryRun) '--dry-run'], 2);
+      expect(response['message'], contains('source_unavailable'));
+      expect(snapshot(), mismatch);
+    }
+  });
+
   test('distinguishes an empty template from an unavailable source', () async {
     write('devkit.yaml', '''
 schema_version: 1
@@ -647,6 +674,21 @@ generators:
         ],
       });
       expect(jsonEncode(result), isNot(contains('source_limit_marker')));
+      for (final dryRun in [true, false]) {
+        final refusal = await run([
+          'make',
+          'oversized',
+          'book',
+          '--journal',
+          if (dryRun) '--dry-run',
+        ], 2);
+        expect(refusal['message'], contains('source_too_large'));
+        expect(jsonEncode(refusal), isNot(contains('source_limit_marker')));
+        expect(
+          root.listSync().map((e) => p.basename(e.path)),
+          unorderedEquals(['devkit.yaml', 'templates']),
+        );
+      }
       expect(source.lengthSync(), before.size);
       expect(source.lastModifiedSync(), before.modified);
     },

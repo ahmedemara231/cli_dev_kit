@@ -236,6 +236,11 @@ The import registers one inline definition, retains a backup and refuses to
 replace project, installed profile or built-in generators. It does not add Pub
 dependencies. Review and install any missing packages before using the new type.
 
+Validation and generation both limit template sources to 16 MiB of UTF-8.
+Match the exact spelling and case of each directory and file in the project.
+Symlinked components are rejected. Each preview and write reads the source
+again, even when no template version is set.
+
 To pin the template, pass `--template-version 1.2.3` to `generator create`.
 The portable generator stores that exact semantic version in
 `template_version` and the lowercase SHA-256 of its inline UTF-8 content in

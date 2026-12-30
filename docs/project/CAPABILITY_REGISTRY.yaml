@@ -4722,6 +4722,11 @@ capabilities:
       selectors and conflicting positional arguments before generation.
     specification_section: 19
     status: verified
+  - id: E02.13
+    requirement: Render from an exact bounded UTF-8 snapshot with the same size,
+      path and encoding checks used by validation, including unpinned sources.
+    specification_section: 20
+    status: verified
   acceptance_criteria:
   - Register arbitrary compatible generators with versioned templates, validation, conditional inputs and role bindings.
   implementation_paths:
@@ -4773,13 +4778,14 @@ capabilities:
     - T-002af/Generator rule prerequisites
     - T-002ag/Staged generator rules
     - T-002ah/Generator grammar
-    source_revision: T-002aj checkpoint
+    - T-002ak/Bounded template rendering
+    source_revision: T-002ak checkpoint
   limitations:
   - Concrete values, destination conflicts and builds need separate verification. Only exact equality on unconditional selectors is supported. The optional template pin identifies source bytes. Author trust and richer lifecycle checks remain separate.
   blockers: []
   remaining_tasks:
   - Complete applicable section 20 template engine, conditional generation and recovery checks.
-  next_action: Align unpinned rendering with bounded source validation in T-002ak.
+  next_action: Integrate constrained conditional rendering in T-002al.
 - id: E03
   name: Core Infrastructure Configuration
   specification_refs:

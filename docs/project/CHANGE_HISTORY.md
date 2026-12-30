@@ -271,6 +271,7 @@
 | T-002ah | Refuse multiple feature drafts before generation and document positional generator names. |
 | T-002ai | Use the standard type suffix for omitted declarative naming and test the two §19 examples with Flutter. |
 | T-002aj | Verify imported summary generation against an existing protected public receipt, including refusal paths and behavior. |
+| T-002ak | Remove the unbounded unpinned rendering path and recheck exact UTF-8 source bytes before generation. |
 | T-002ab | Close E01 after all 26 supported generators, minimal starter and integrated CI were verified. |
 | T-009d1 | Capture pinned Android Gradle and AGP rules and replay exact revision matches in release ranges and upgrade plans. |
 | T-009d2 | Capture exact reviewed standalone Material and Cupertino changelogs and compare declared package constraints without resolving dependencies. |

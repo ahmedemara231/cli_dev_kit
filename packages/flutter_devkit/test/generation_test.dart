@@ -321,6 +321,30 @@ dependencies:
     });
   });
 
+  test('render bounds unpinned inline templates by UTF-8 byte length', () {
+    const limit = 16 * 1024 * 1024;
+    final boundary = 'é' * (limit ~/ 2);
+    GenerationService generator(String source) => GenerationService(root, {
+      'generators': {
+        'label': {'content': source, 'output': 'lib'},
+      },
+    });
+    expect(
+      generator(boundary).render('label', 'item').values.single.length,
+      boundary.length,
+    );
+    expect(
+      () => generator('${boundary}x').render('label', 'item'),
+      throwsA(
+        isA<FormatException>().having(
+          (e) => e.message,
+          'reason',
+          contains('source_too_large'),
+        ),
+      ),
+    );
+  });
+
   group('conditional generator inputs', () {
     const detailed = {'input': 'mode', 'equals': 'detailed'};
     Map<String, dynamic> definition(Object? rules) => {

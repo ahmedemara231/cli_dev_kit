@@ -871,9 +871,11 @@ final class GenerationService {
       );
     }
     final destination = [..._pathSegments(output), filename].join('/');
-    final source = definition.pin == null
-        ? definition.content ?? _readTemplate(definition.template!)
-        : _pinnedSource(definition);
+    // Recheck and render one bounded snapshot, even after a successful preview.
+    final (source, issue) = _validationSource(definition, 'resolved');
+    if (source == null) {
+      throw FormatException('Cannot render template ($issue).');
+    }
     final content = _renderText(source, values);
     if (content.trim().isEmpty) {
       throw const FormatException(
@@ -881,27 +883,6 @@ final class GenerationService {
       );
     }
     return {destination: content};
-  }
-
-  // Render the same bounded snapshot checked against the pin, even if a
-  // template file changes between a previous validation and this call.
-  String _pinnedSource(_Definition definition) {
-    final (text, issue) = _validationSource(definition, 'resolved');
-    if (text == null) {
-      throw FormatException('Cannot render the pinned template ($issue).');
-    }
-    return text;
-  }
-
-  String _readTemplate(String relativePath) {
-    final target = _templateTarget(_pathSegments(relativePath));
-    if (target.filePath == null) {
-      throw FormatException(
-        'Template "$relativePath" must be a regular project file with no '
-        'symbolic link components.',
-      );
-    }
-    return File(target.filePath!).readAsStringSync();
   }
 
   ({String status, String? filePath}) _templateTarget(
