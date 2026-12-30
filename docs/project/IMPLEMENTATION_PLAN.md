@@ -268,7 +268,8 @@ These tasks extend decomposition of the 11 parent workstreams. Readiness follows
 | T-002ag | §§13, 19, 20, E02.1–2, T-002af | Apply declared post_checks to the isolated formatted output before journal or publication. Require passing evidence with no scripts, verify naming, imports, paths, pending cases and dry-run parity. | Linux verified |
 | T-002ah | §19, E02.1, C11.3, T-002ag | Exercise positional generator type and name handling through CLI dispatch, document the reserved list command, reject ambiguous spec or input options and verify no unintended writes. | Linux verified |
 | T-002ai | §§19, 90 G, E02.1, C11.3, T-002ah | Verify exact command_receipt and desktop_panel template paths. Default an omitted naming pattern deterministically, preserve explicit naming and refuse invalid values. Check preview, conflicts and generated behavior. | Linux and Flutter verified |
-| T-002aj | §§19, 90 G, E02.1, C11.3, T-002ai | Register a versioned portable template in a disposable project with the compiled CLI. Verify digest review, original backup, protection and rule failures without writes, deterministic generation, analysis and execution. | In progress |
+| T-002aj | §§19, 90 G, E02.1, C11.3, T-002ai | Register a versioned portable template in a disposable project with the compiled CLI. Verify digest review, original backup, protection and rule failures without writes, deterministic generation, analysis and execution. | Linux and Flutter verified |
+| T-002ak | §§20, 62, E02.2, C11.4, T-002aj | Use the bounded exact snapshot for unpinned template generation. Test invalid encodings, excessive inputs, link and path refusals, pin regressions and no writes through CLI and renderer. | In progress |
 
 ## Roadmap and implementation slices
 

@@ -1071,7 +1071,7 @@ capabilities:
   - id: C11.3
     requirement: Apply section 19 (Custom generator registry) to Code Generation.
     specification_section: 19
-    status: partially_implemented
+    status: verified
   - id: C11.4
     requirement: Apply section 20 (Template engine and extraction) to Code Generation.
     specification_section: 20
@@ -1108,8 +1108,9 @@ capabilities:
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-002ai checkpoint
+    source_revision: T-002aj checkpoint
     evidence:
+    - T-002aj/Portable registration and reuse
     - T-002ai/Custom generator examples
     - T-002z/Basic generators
     - T-004e/Nested DTOs
@@ -4666,7 +4667,7 @@ capabilities:
   - id: E02.1
     requirement: Apply section 19 (Custom generator registry) to Dynamic Custom Generator Registry.
     specification_section: 19
-    status: partially_implemented
+    status: verified
   - id: E02.2
     requirement: Apply section 20 (Template engine and extraction) to Dynamic Custom Generator Registry.
     specification_section: 20
@@ -4758,6 +4759,7 @@ capabilities:
   verification:
     status: partial
     evidence:
+    - T-002aj/Portable registration and reuse
     - T-002ai/Custom generator examples
     - T-002t/Custom generator inspection
     - T-012d/Riverpod and custom generator dependencies
@@ -4771,13 +4773,13 @@ capabilities:
     - T-002af/Generator rule prerequisites
     - T-002ag/Staged generator rules
     - T-002ah/Generator grammar
-    source_revision: T-002ai checkpoint
+    source_revision: T-002aj checkpoint
   limitations:
   - Concrete values, destination conflicts and builds need separate verification. Only exact equality on unconditional selectors is supported. The optional template pin identifies source bytes. Author trust and richer lifecycle checks remain separate.
   blockers: []
   remaining_tasks:
-  - Register arbitrary compatible generators with versioned templates, validation, conditional inputs and role bindings.
-  next_action: Exercise the integrated versioned registration gate in T-002aj.
+  - Complete applicable section 20 template engine, conditional generation and recovery checks.
+  next_action: Align unpinned rendering with bounded source validation in T-002ak.
 - id: E03
   name: Core Infrastructure Configuration
   specification_refs:

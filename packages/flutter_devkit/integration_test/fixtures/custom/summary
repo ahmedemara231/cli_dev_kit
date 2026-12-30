@@ -1,0 +1,9 @@
+import '{{receipt_import}}';
+
+final class {{class_name}}Summary {
+  const {{class_name}}Summary(this.receipt);
+
+  final {{receipt_type}} receipt;
+
+  String get status => receipt.completed ? 'done' : 'pending';
+}

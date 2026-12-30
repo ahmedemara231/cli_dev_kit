@@ -346,6 +346,7 @@ Future<void> _verifyCustomGenerators(
     ('devkit.yaml', 'devkit.yaml'),
     ('command_receipt', 'templates/command_receipt'),
     ('desktop_panel', 'templates/desktop_panel'),
+    ('summary', 'templates/summary'),
     ('custom_test.dart.txt', 'test/custom_test.dart'),
   ]);
   await _verifyMake(
@@ -363,8 +364,112 @@ Future<void> _verifyCustomGenerators(
     'lib/features/settings/presentation/widgets/settings_desktop_panel.dart',
   );
   await _run(flutter, ['pub', 'get'], project);
+  // Adopt the generated receipt as protected infrastructure only after
+  // the project owns it. Subsequent generators must reuse the public type.
+  File(p.join(project.path, 'devkit.yaml')).writeAsStringSync(
+    File(p.join(fixtures.path, 'summary_config.yaml')).readAsStringSync(),
+    mode: FileMode.append,
+  );
+  await _verifyPortableSummary(project, devkit);
   await _run(flutter, ['analyze', '--no-pub'], project);
   await _run(flutter, ['test', '--no-pub', '--reporter', 'expanded'], project);
+}
+
+Future<void> _verifyPortableSummary(
+  Directory project,
+  Future<String> Function(List<String>, {int expectedExit}) devkit,
+) async {
+  const draft = 'drafts/summary.json';
+  const source = 'templates/summary';
+  const config = 'devkit.yaml';
+  const version = '1.0.0';
+  const create = [
+    'generator',
+    'create',
+    'summary',
+    draft,
+    '--template',
+    source,
+    '--template-version',
+    version,
+    '--output',
+    'lib/reports/{{name}}',
+    '--naming',
+    '{{name}}_summary.dart',
+    '--compatible-profile',
+    'minimal',
+    '--input',
+    'receipt_type',
+    '--input',
+    'receipt_import',
+    '--post-check',
+    'RECEIPT_NAME',
+  ];
+  final original = _projectFileHashes(project);
+  final plan = jsonDecode(await devkit([...create, '--dry-run']))['data'];
+  _verifyFileHashes(project, original);
+  await devkit(create);
+  final captured = {...original, draft: plan['sha256'][draft] as String};
+  _verifyFileHashes(project, captured);
+
+  const register = ['generator', 'import', draft];
+  final review = jsonDecode(await devkit([...register, '--dry-run']))['data'];
+  if (review['baseline_sha256'] != captured[config] ||
+      review['generator_sha256'] != captured[draft]) {
+    throw StateError('Import review does not match captured project files.');
+  }
+  List<String> approve(String digest) => [
+    ...register,
+    '--expect-baseline',
+    review['baseline_sha256'] as String,
+    '--expect-candidate',
+    review['candidate_sha256'] as String,
+    '--expect-generator',
+    digest,
+  ];
+  await devkit(approve('0' * 64), expectedExit: 2);
+  _verifyFileHashes(project, captured);
+  final applied = jsonDecode(await devkit(approve(captured[draft]!)))['data'];
+  final registered = _projectFileHashes(project);
+  if (registered[config] != review['candidate_sha256'] ||
+      registered[applied['backup']] != original[config] ||
+      registered[draft] != captured[draft]) {
+    throw StateError('Registration changed the draft, candidate or backup.');
+  }
+
+  // Prove the installed definition uses its own captured content.
+  for (final path in [draft, source]) {
+    File(p.join(project.path, path)).deleteSync();
+  }
+  final installed = _projectFileHashes(project);
+  final validation = jsonDecode(
+    await devkit(['generator', 'validate', 'summary']),
+  )['data'];
+  final template = validation['template'];
+  if (validation['status'] != 'valid' ||
+      template['template_version'] != version ||
+      template['template_sha256'] != original[source]) {
+    throw StateError('The registered summary lost its template pin.');
+  }
+  for (final (name, reason) in [
+    ('other', 'post-check "RECEIPT_NAME"'),
+    ('locked_receipt', 'protected path'),
+  ]) {
+    final result = jsonDecode(
+      await devkit(['make', 'summary', name, '--journal'], expectedExit: 2),
+    );
+    if (!(result['message'] as String).contains(reason)) {
+      throw StateError('Expected refusal for $reason.');
+    }
+    _verifyFileHashes(project, installed);
+  }
+  await _verifyMake(
+    project,
+    devkit,
+    'summary',
+    'logout_receipt',
+    'lib/reports/logout_receipt/logout_receipt_summary.dart',
+  );
 }
 
 Future<void> _verifyStarter(

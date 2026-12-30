@@ -27,6 +27,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | E02.11 | `generator create ... --post-check ID` | Repeat for required rule IDs. Use make with --dry-run for actual staged output validation. |
 | E02.12 | `make TYPE NAME`, `make list`, `make feature --spec FILE` | The type list is reserved. A feature draft supplies its own name. Repeated draft selectors are invalid. |
 | E02.1, C11.3 | `make command_receipt logout`, `make desktop_panel settings` | Declarative definitions default to `{{name}}_TYPE.dart` only if naming is omitted. Portable creation requires an explicit pattern. |
+| E02.1 | `generator create summary`, `generator import`, `generator validate summary`, `make summary logout_receipt` | See the complete version, review, rule and public binding arguments in flutter_smoke.dart --custom-only. |
 | E01.3 | `make cubit NAME`, `make bloc NAME`, `make provider NAME`, `make notifier NAME` | Explicit reference profiles only. The minimal profile stays independent of state packages. |
 | E01.4 | `make interceptor NAME` | The Delivery profile generates a request correlation wrapper using package:http. |
 | E01.1, C11.2 | `make enum property_status --var values=active,archived`, `make feature profile`, `make test login` | The minimal profile accepts explicit enum values, creates a feature screen and leaves test assertions for the developer. |

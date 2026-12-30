@@ -1,6 +1,6 @@
 # Next tasks
 
-1. **T-002aj, E02.1 and C11.3 (in progress).** Run §90 G with a real portable pin, compatible project, reviewed import, rules and path protection. Exercise refusal and generated behavior before reassessing §19.
+1. **T-002ak, E02.2 and C11.4 (in progress).** Align unpinned template rendering with the 16 MiB, exact path and UTF-8 validation rules. Check preview, apply, digest safety and zero writes on refusal.
 2. **T-006af, C22.32 (verified).** Ubuntu, macOS, Windows and Flutter passed in [run 51915900318 at e7400b3](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/51915900318).
 3. **T-006aa, C22.27 (verified).** The complete matrix at [run 51229639300 at 148fcaa](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/51229639300) includes the blank-token, backup and same-length stale input cases.
 4. Corrected T-006s and T-006z passed the full compatible native and Flutter matrix in [run 51228271355 at 17a3e25](https://github.com/ahmedemara231/cli_dev_kit/actions/runs/51228271355).

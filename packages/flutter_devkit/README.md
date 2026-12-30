@@ -203,8 +203,15 @@ generators:
 Both template paths point to regular files. See the runnable examples in
 `integration_test/fixtures/custom` and use
 `dart run integration_test/flutter_smoke.dart --custom-only` with Flutter
-on PATH to analyze and test the generated files. The portable creation
-command still requires an explicit `--naming` argument.
+on PATH to analyze and test the generated files.
+
+The same test then adopts the receipt directory as protected infrastructure
+with `summary_config.yaml`. It creates and imports a versioned `summary`
+generator using an explicit `--naming` pattern, as required for portable
+creation. The project binds the receipt type and its public import to the
+existing `LogoutReceipt` class. After removing the temporary draft and
+source template, the test runs `make summary logout_receipt` and exercises
+the generated summary with both receipt outcomes.
 
 Create a portable generator from a project template with
 `devkit generator create label drafts/label.json --template templates/label --output lib/labels --naming '{{name}}_label.dart' --input value --dry-run`.
