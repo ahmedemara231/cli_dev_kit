@@ -180,6 +180,32 @@ specification-driven scaffold. Its name comes from the draft. Supply
 exactly one file and omit the positional name. Other types reject
 `--spec`. Each `--var KEY=VALUE` key may appear once.
 
+In a declarative generator, omit `naming` to use the name followed by the
+generator type and `.dart`. This project configuration shows both forms.
+
+```yaml
+schema_version: 1
+profile: minimal
+generators:
+  command_receipt:
+    template: templates/command_receipt
+    output: "{{feature_path}}/data/models"
+    naming: "{{name}}_receipt.dart"
+  desktop_panel:
+    template: templates/desktop_panel
+    output: "{{feature_path}}/presentation/widgets"
+```
+
+`devkit make command_receipt logout` writes
+`lib/features/logout/data/models/logout_receipt.dart` using the explicit pattern.
+`devkit make desktop_panel settings` writes
+`lib/features/settings/presentation/widgets/settings_desktop_panel.dart`.
+Both template paths point to regular files. See the runnable examples in
+`integration_test/fixtures/custom` and use
+`dart run integration_test/flutter_smoke.dart --custom-only` with Flutter
+on PATH to analyze and test the generated files. The portable creation
+command still requires an explicit `--naming` argument.
+
 Create a portable generator from a project template with
 `devkit generator create label drafts/label.json --template templates/label --output lib/labels --naming '{{name}}_label.dart' --input value --dry-run`.
 Repeat `--input` for each required custom placeholder and `--requires` for

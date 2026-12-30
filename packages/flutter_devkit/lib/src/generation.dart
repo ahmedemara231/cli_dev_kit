@@ -762,7 +762,7 @@ final class GenerationService {
   /// Renders a generator for a snake_case [name].
   ///
   /// A custom definition can supply inline `content` or a project-relative
-  /// `template` file along with `output`, `naming`, and optional `variables`.
+  /// `template` file along with `output` and optional `naming` and `variables`.
   /// A null variable value declares a required argument. String values declare
   /// defaults. The placeholders are substituted once.
   Map<String, String> render(
@@ -1032,10 +1032,12 @@ final class GenerationService {
       );
     }
     final output = value['output'];
-    final naming = value['naming'];
+    final naming = value.containsKey('naming')
+        ? value['naming']
+        : '{{name}}_$type.dart';
     if (output is! String || naming is! String) {
       throw FormatException(
-        'Generator "$type" needs string output and naming.',
+        'Generator "$type" needs a string output and, if given, a string naming pattern.',
       );
     }
     final variables = _customVariables(value['variables']);

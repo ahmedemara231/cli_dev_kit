@@ -1101,14 +1101,16 @@ capabilities:
   - make TYPE NAME
   - api model CONTRACT COMPONENT NAME
   tests:
+  - packages/flutter_devkit/test/generator_examples_cli_test.dart
   - packages/flutter_devkit/test/generation_test.dart
   - packages/flutter_devkit/test/api_models_test.dart
   - packages/flutter_devkit/test/api_model_cli_test.dart
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   verification:
     status: partial
-    source_revision: T-002z checkpoint
+    source_revision: T-002ai checkpoint
     evidence:
+    - T-002ai/Custom generator examples
     - T-002z/Basic generators
     - T-004e/Nested DTOs
     - T-012c/Custom architecture Flutter
@@ -4740,6 +4742,8 @@ capabilities:
   - make list
   - make TYPE NAME
   tests:
+  - packages/flutter_devkit/test/generator_examples_cli_test.dart
+  - packages/flutter_devkit/integration_test/flutter_smoke.dart
   - packages/flutter_devkit/test/feature_spec_cli_test.dart
   - packages/flutter_devkit/test/generator_post_checks_cli_test.dart
   - packages/flutter_devkit/test/generator_pre_checks_cli_test.dart
@@ -4754,6 +4758,7 @@ capabilities:
   verification:
     status: partial
     evidence:
+    - T-002ai/Custom generator examples
     - T-002t/Custom generator inspection
     - T-012d/Riverpod and custom generator dependencies
     - T-002u/Custom generator validation
@@ -4766,13 +4771,13 @@ capabilities:
     - T-002af/Generator rule prerequisites
     - T-002ag/Staged generator rules
     - T-002ah/Generator grammar
-    source_revision: T-002ah checkpoint
+    source_revision: T-002ai checkpoint
   limitations:
   - Concrete values, destination conflicts and builds need separate verification. Only exact equality on unconditional selectors is supported. The optional template pin identifies source bytes. Author trust and richer lifecycle checks remain separate.
   blockers: []
   remaining_tasks:
   - Register arbitrary compatible generators with versioned templates, validation, conditional inputs and role bindings.
-  next_action: Verify both §19 custom definitions and omitted naming in T-002ai.
+  next_action: Exercise the integrated versioned registration gate in T-002aj.
 - id: E03
   name: Core Infrastructure Configuration
   specification_refs:

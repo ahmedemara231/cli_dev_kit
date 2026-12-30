@@ -12,10 +12,11 @@ Future<void> main(List<String> arguments) async {
           '--profiles-only',
           '--http-only',
           '--starter-only',
+          '--custom-only',
         }.contains(arg),
       )) {
     throw ArgumentError(
-      'Usage: dart run integration_test/flutter_smoke.dart [--build-web|--profiles-only|--http-only|--starter-only]',
+      'Usage: dart run integration_test/flutter_smoke.dart [--build-web|--profiles-only|--http-only|--starter-only|--custom-only]',
     );
   }
   final buildWeb = arguments.contains('--build-web');
@@ -76,6 +77,18 @@ Future<void> main(List<String> arguments) async {
       repository,
       expectedExit: expectedExit,
     );
+    if (!arguments.contains('--http-only') &&
+        !arguments.contains('--starter-only')) {
+      final custom = Directory(p.join(scratch.path, 'custom'))..createSync();
+      await _verifyCustomGenerators(
+        flutter,
+        custom,
+        Directory(p.join(fixtures.parent.path, 'custom')),
+        (args, {expectedExit = 0}) =>
+            devkit(args, app: custom, expectedExit: expectedExit),
+      );
+      if (arguments.contains('--custom-only')) return;
+    }
     if (!arguments.contains('--http-only')) {
       final starter = Directory(p.join(scratch.path, 'starter'))..createSync();
       await _verifyStarter(
@@ -320,6 +333,38 @@ Future<void> _verifyProfileGenerators(
       '$directory/${name}_$type.dart',
     );
   }
+}
+
+Future<void> _verifyCustomGenerators(
+  String flutter,
+  Directory project,
+  Directory fixtures,
+  Future<String> Function(List<String>, {int expectedExit}) devkit,
+) async {
+  _copyFixtures(fixtures, project, [
+    ('pubspec.yaml.txt', 'pubspec.yaml'),
+    ('devkit.yaml', 'devkit.yaml'),
+    ('command_receipt', 'templates/command_receipt'),
+    ('desktop_panel', 'templates/desktop_panel'),
+    ('custom_test.dart.txt', 'test/custom_test.dart'),
+  ]);
+  await _verifyMake(
+    project,
+    devkit,
+    'command_receipt',
+    'logout',
+    'lib/features/logout/data/models/logout_receipt.dart',
+  );
+  await _verifyMake(
+    project,
+    devkit,
+    'desktop_panel',
+    'settings',
+    'lib/features/settings/presentation/widgets/settings_desktop_panel.dart',
+  );
+  await _run(flutter, ['pub', 'get'], project);
+  await _run(flutter, ['analyze', '--no-pub'], project);
+  await _run(flutter, ['test', '--no-pub', '--reporter', 'expanded'], project);
 }
 
 Future<void> _verifyStarter(
