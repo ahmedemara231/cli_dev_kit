@@ -4727,9 +4727,15 @@ capabilities:
       path and encoding checks used by validation, including unpinned sources.
     specification_section: 20
     status: verified
+  - id: E02.14
+    requirement: Opt in to Mason positive and inverted source sections with explicit
+      boolean inputs, validated references and literal one-pass Dart values.
+    specification_section: 20
+    status: verified
   acceptance_criteria:
   - Register arbitrary compatible generators with versioned templates, validation, conditional inputs and role bindings.
   implementation_paths:
+  - packages/flutter_devkit/lib/src/mason_source.dart
   - packages/flutter_devkit/lib/src/changes.dart
   - packages/flutter_devkit/lib/src/guidance.dart
   - packages/flutter_devkit/lib/src/generation.dart
@@ -4748,6 +4754,8 @@ capabilities:
   - make list
   - make TYPE NAME
   tests:
+  - packages/flutter_devkit/test/mason_source_test.dart
+  - packages/flutter_devkit/test/mason_generator_cli_test.dart
   - packages/flutter_devkit/test/generator_examples_cli_test.dart
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   - packages/flutter_devkit/test/feature_spec_cli_test.dart
@@ -4779,13 +4787,14 @@ capabilities:
     - T-002ag/Staged generator rules
     - T-002ah/Generator grammar
     - T-002ak/Bounded template rendering
-    source_revision: T-002ak checkpoint
+    - T-002al/Mason sections
+    source_revision: T-002al checkpoint
   limitations:
   - Concrete values, destination conflicts and builds need separate verification. Only exact equality on unconditional selectors is supported. The optional template pin identifies source bytes. Author trust and richer lifecycle checks remain separate.
   blockers: []
   remaining_tasks:
-  - Complete applicable section 20 template engine, conditional generation and recovery checks.
-  next_action: Integrate constrained conditional rendering in T-002al.
+  - Complete applicable section 20 template scope, staged approval and recovery checks.
+  next_action: Verify optional reviewed make outputs in T-002am.
 - id: E03
   name: Core Infrastructure Configuration
   specification_refs:

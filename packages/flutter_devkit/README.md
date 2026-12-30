@@ -241,6 +241,39 @@ Match the exact spelling and case of each directory and file in the project.
 Symlinked components are rejected. Each preview and write reads the source
 again, even when no template version is set.
 
+#### Conditional source with Mason
+
+Set `template_engine: mason` on a generator or pass `--template-engine mason`
+to `generator create`. For example, this definition switches the generated
+field type and permits a null value only in the optional variant.
+
+```yaml
+generators:
+  field:
+    template_engine: mason
+    output: lib/fields
+    variables:
+      optional: 'false'
+    content: |
+      final class {{class_name}}Field {
+        const {{class_name}}Field(this.value);
+        final String{{#optional}}?{{/optional}} value;
+      }
+```
+
+Run `devkit make field email --var optional=true --dry-run` to preview a
+nullable field. Omit the override for a required string. Use
+`{{^optional}}...{{/optional}}` for the false branch. Selectors are
+declared inputs with exact string values `true` or `false`. Declare a
+selector as null to require it at invocation. All inputs and tags must be
+valid even in an inactive branch. Sections apply to source only. Paths
+and names use ordinary placeholders.
+
+The adapter accepts up to 8,192 tags, 32 levels of nesting and 16 MiB
+of rendered UTF-8. It preserves literal Dart and substitutes values once.
+It does not load bricks, hooks, lambdas or partials. Existing generators
+without an engine keep their ordinary placeholder syntax.
+
 To pin the template, pass `--template-version 1.2.3` to `generator create`.
 The portable generator stores that exact semantic version in
 `template_version` and the lowercase SHA-256 of its inline UTF-8 content in

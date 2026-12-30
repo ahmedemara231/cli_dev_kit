@@ -270,7 +270,8 @@ These tasks extend decomposition of the 11 parent workstreams. Readiness follows
 | T-002ai | §§19, 90 G, E02.1, C11.3, T-002ah | Verify exact command_receipt and desktop_panel template paths. Default an omitted naming pattern deterministically, preserve explicit naming and refuse invalid values. Check preview, conflicts and generated behavior. | Linux and Flutter verified |
 | T-002aj | §§19, 90 G, E02.1, C11.3, T-002ai | Register a versioned portable template in a disposable project with the compiled CLI. Verify digest review, original backup, protection and rule failures without writes, deterministic generation, analysis and execution. | Linux and Flutter verified |
 | T-002ak | §§20, 62, E02.2, C11.4, T-002aj | Use the bounded exact snapshot for unpinned template generation. Test invalid encodings, excessive inputs, link and path refusals, pin regressions and no writes through CLI and renderer. | Linux verified |
-| T-002al | §§20, 62, E02.2, C11.4, T-002ak | Evaluate Mason and introduce a constrained opt-in adapter for conditional source sections. Test both branches, malformed and undeclared references, no hooks, literal inputs, golden output and deterministic CLI previews. | In progress |
+| T-002al | §§20, 62, E02.2, C11.4, T-002ak | Evaluate Mason and introduce a constrained opt-in adapter for conditional source sections. Test both branches, malformed and undeclared references, no hooks, literal inputs, golden output and deterministic CLI previews. | Linux verified |
+| T-002am | §§20, 88, E02.2, C11.4, T-002al | Expose a deterministic make plan digest. Support an explicit reviewed digest on apply for the same project, destination, journal choice and staged bytes. Refuse drift, malformed and ambiguous approvals before journaling. Verify legacy make and recovery behavior. | In progress |
 
 ## Roadmap and implementation slices
 

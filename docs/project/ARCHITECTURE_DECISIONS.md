@@ -250,3 +250,9 @@ Reviewed local installation publishes a deterministic receipt under `.devkit/pro
 Pinned Git inspection reads exact regular blobs from the selected project path within one full commit ID. It verifies stored Git object IDs and descriptor member digests independently. Executable modes are observed as raw bytes. The reader ignores replacement refs and uses local objects with transport and lazy fetching disabled.
 
 Git installation plans keep the captured immutable blobs in memory through the shared publisher. The receipt records the exact commit, descriptor path and Git object IDs alongside existing SHA-256 digests. Existing schema-1 local receipts remain byte-compatible. A local copy, different path or different commit cannot reuse the Git receipt even when the payload bytes match.
+
+## ADR-011 — Opt-in Mason source sections
+
+For §20, `template_engine: mason` selects the in-process Mason 0.1.3 string renderer through `MasonSource`. Existing definitions retain literal substitution. The adapter validates every section before evaluating it. It passes only declared boolean selectors and chunk indices to Mason so HTML escaping and newline normalization cannot change Dart or user input. It inserts literal source and supplied values once, after selection. Paths and filenames keep the existing restricted grammar.
+
+Bound each source to 8,192 tags, 32 nested sections and 16 MiB of rendered UTF-8. Support positive and inverted sections with exact true and false strings. Reject undeclared or malformed references even in inactive branches. This adapter does not load bricks, invoke hooks, evaluate lambdas, resolve partials or read external resources. Template pins cover original bytes. Imported definitions remain subject to configuration review and staged checks.

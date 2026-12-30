@@ -6,6 +6,7 @@ import 'package:path/path.dart' as path;
 import 'package:yaml/yaml.dart';
 
 import 'guidance.dart';
+import 'mason_source.dart';
 import 'project.dart'
     show
         Project,
@@ -254,6 +255,7 @@ final class GenerationService {
       'generator': generator,
       'source': reference == null ? 'inline' : 'file',
       'status': status,
+      if (definition.mason) 'template_engine': 'mason',
       if (definition.pin case final pin?) ...{
         'template_version': pin.version,
         'template_sha256': pin.digest,
@@ -291,7 +293,7 @@ final class GenerationService {
       if (source.trim().isEmpty) {'kind': 'empty_source', 'field': 'source'},
     ];
     for (final (field, value) in [
-      ('source', source),
+      if (!definition.mason) ('source', source),
       ('output', definition.output),
       ('naming', definition.naming),
     ]) {
@@ -315,6 +317,17 @@ final class GenerationService {
           'field': field,
           'count': unknown,
         });
+      }
+    }
+    if (definition.mason) {
+      try {
+        MasonSource.parse(
+          source,
+          allowed: allowed,
+          inputs: definition.variables,
+        );
+      } on FormatException {
+        issues.add({'kind': 'invalid_mason_template', 'field': 'source'});
       }
     }
     return issues;
@@ -372,6 +385,7 @@ final class GenerationService {
     required List<String> inputs,
     required List<String> dependencies,
     String? templateVersion,
+    String? templateEngine,
     List<String> compatibleProfiles = const [],
     List<String> requiredPlatforms = const [],
     List<String> preChecks = const [],
@@ -407,6 +421,7 @@ final class GenerationService {
       'generators': {
         type: {
           'content': text,
+          if (templateEngine != null) 'template_engine': templateEngine,
           if (templateVersion != null) ...{
             'template_version': templateVersion,
             'template_sha256': sha256.convert(utf8.encode(text)).toString(),
@@ -876,7 +891,13 @@ final class GenerationService {
     if (source == null) {
       throw FormatException('Cannot render template ($issue).');
     }
-    final content = _renderText(source, values);
+    final content = definition.mason
+        ? MasonSource.parse(
+            source,
+            allowed: values.keys.toSet(),
+            inputs: definition.variables,
+          ).render(values)
+        : _renderText(source, values);
     if (content.trim().isEmpty) {
       throw const FormatException(
         'A generator must produce non-empty Dart code.',
@@ -982,6 +1003,7 @@ final class GenerationService {
     const fields = {
       'content',
       'template',
+      'template_engine',
       'template_version',
       'template_sha256',
       'output',
@@ -1021,6 +1043,10 @@ final class GenerationService {
         'Generator "$type" needs a string output and, if given, a string naming pattern.',
       );
     }
+    if (value.containsKey('template_engine') &&
+        value['template_engine'] != 'mason') {
+      throw const FormatException('Unsupported template_engine.');
+    }
     final variables = _customVariables(value['variables']);
     return _Definition(
       output: output,
@@ -1028,6 +1054,7 @@ final class GenerationService {
       content: content as String?,
       template: template as String?,
       pin: _templatePin(value),
+      mason: value['template_engine'] == 'mason',
       preChecks: _constraints(value, 'pre_checks', _safeRuleId),
       postChecks: _constraints(value, 'post_checks', _safeRuleId),
       compatibleProfiles: _constraints(
@@ -1329,6 +1356,7 @@ final class _Definition {
     this.content,
     this.template,
     this.pin,
+    this.mason = false,
     this.variables = const {},
     this.requiredWhen = const {},
     this.requiredDependencies = const [],
@@ -1343,6 +1371,7 @@ final class _Definition {
   final String? content;
   final String? template;
   final _TemplatePin? pin;
+  final bool mason;
   final Map<String, String?> variables;
   final Map<String, _InputCondition> requiredWhen;
   final List<String> requiredDependencies;
