@@ -282,7 +282,9 @@ and names use ordinary placeholders.
 
 The adapter accepts up to 8,192 tags, 32 levels of nesting and 16 MiB
 of rendered UTF-8. It preserves literal Dart and substitutes values once.
-It does not load bricks, hooks, lambdas or partials. Existing generators
+It does not load bricks, hooks, lambdas or partials. Profile imports and
+subsequent catalog reads check inline templates, including inactive
+sections, path patterns and declared placeholders. Existing generators
 without an engine keep their ordinary placeholder syntax.
 
 To pin the template, pass `--template-version 1.2.3` to `generator create`.

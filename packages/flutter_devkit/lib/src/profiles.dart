@@ -539,7 +539,7 @@ final class ProfileCatalog {
     GenerationService(project.root, {
       'profile': id,
       'generators': generators,
-    }).checkInlinePins();
+    }).validateCatalogTemplates();
 
     final rules = _ruleList(document['rules']);
     for (final rule in rules) {

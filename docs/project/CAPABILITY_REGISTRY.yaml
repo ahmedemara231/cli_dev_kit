@@ -4797,13 +4797,14 @@ capabilities:
     - T-002al/Mason sections
     - T-002am/Approval WIP
     - T-002am/Reviewed make outputs
-    source_revision: T-002am checkpoint
+    - T-002an/Installed template safety
+    source_revision: T-002an checkpoint
   limitations:
   - Concrete values, destination conflicts and builds need separate verification. Only exact equality on unconditional selectors is supported. The optional template pin identifies source bytes. Author trust and richer lifecycle checks remain separate.
   blockers: []
   remaining_tasks:
   - Complete applicable section 20 template scope and recovery checks.
-  next_action: Verify versioned profile rendering and recovery in T-002an.
+  next_action: Check integrated matrix and reconcile remaining acceptance in T-002ao.
 - id: E03
   name: Core Infrastructure Configuration
   specification_refs:

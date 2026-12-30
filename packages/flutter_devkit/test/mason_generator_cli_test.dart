@@ -234,4 +234,146 @@ void main() {
       await refuseMake();
     });
   }
+
+  Map<String, dynamic> profile(String version, String content) => {
+    'schema_version': 1,
+    'id': 'reader',
+    'version': version,
+    'generators': {
+      'badge': {
+        'output': 'lib',
+        'template_engine': 'mason',
+        'template_version': version,
+        'template_sha256': sha256.convert(utf8.encode(content)).toString(),
+        'variables': {'enabled': 'true', 'value': literal},
+        'content': content,
+      },
+    },
+  };
+
+  test(
+    'refuses invalid installed sources before catalog publication',
+    () async {
+      final incoming = file('reader.json');
+      for (final definition in [
+        {'content': '{{^enabled}}{{missing}}{{/enabled}}'},
+        {'content': '{{#enabled}}x{{/value}}'},
+        {'content': '{{> external}}'},
+        {'content': '{{value.upperCase()}}'},
+        {'output': '../lib'},
+        {'naming': 'nested/name.dart'},
+        {
+          'hooks': {'pre_gen': 'external'},
+        },
+        {'post_gen': 'external'},
+      ]) {
+        final manifest = profile(
+          '1.0.0',
+          definition['content'] as String? ?? body,
+        );
+        (manifest['generators']['badge'] as Map).addAll(definition);
+        incoming.writeAsStringSync(jsonEncode(manifest));
+        final before = snapshot();
+        for (final dry in [true, false]) {
+          await run([
+            'profile',
+            'import',
+            'reader.json',
+            if (dry) '--dry-run',
+          ], 2);
+          expect(snapshot(), before);
+        }
+      }
+    },
+  );
+
+  test(
+    'rechecks a rehashed invalid section when an installed catalog is loaded',
+    () async {
+      file('reader.json').writeAsStringSync(jsonEncode(profile('1.0.0', body)));
+      await run(['profile', 'import', 'reader.json']);
+      const validate = ['profile', 'validate', 'reader', '1.0.0'];
+      await run(validate);
+      final invalid = profile('1.0.0', '{{#missing}}privateMarker{{/missing}}');
+      file('.devkit/profiles/reader/1.0.0.json')
+          .writeAsStringSync(jsonEncode(invalid));
+      config.writeAsStringSync(
+        'schema_version: 1\nprofile: reader\nprofile_version: 1.0.0\n',
+      );
+      final before = snapshot();
+      await run(validate, 2);
+      await run(['profile', 'validate'], 2);
+      await run(['make', 'badge', 'shelf', '--journal'], 2);
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
+    'checks installed versions, project overrides and edited journal outputs',
+    () async {
+      const updated = '{{#enabled}}const privateMarker = 2;{{/enabled}}';
+      for (final (version, content) in [('1.0.0', body), ('2.0.0', updated)]) {
+        file('reader.json')
+            .writeAsStringSync(jsonEncode(profile(version, content)));
+        await run(['profile', 'import', 'reader.json']);
+      }
+      void select(String version, {bool override = false}) {
+        config.writeAsStringSync(
+          jsonEncode({
+            'schema_version': 1,
+            'profile': 'reader',
+            'profile_version': version,
+            if (override)
+              'generators': {
+                'badge': {
+                  'output': 'lib',
+                  'content': 'const privateMarker = 3;',
+                },
+              },
+          }),
+        );
+      }
+
+      const make = ['make', 'badge', 'shelf', '--journal'];
+      Future<String> review(String origin) async {
+        final before = snapshot();
+        final info = (await run(['generator', 'validate', 'badge']))['data'];
+        expect(info['origin'], origin);
+        expect(info['status'], 'valid');
+        final data = (await run([...make, '--dry-run']))['data'];
+        expect(snapshot(), before);
+        return data['plan_sha256'] as String;
+      }
+
+      select('1.0.0');
+      await checkMetadata('inline', digest(source));
+      final first = await review('catalog');
+      select('2.0.0');
+      final second = await review('catalog');
+      expect(second, isNot(first));
+      final changed = snapshot();
+      await run([...make, '--expect-plan', first], 2);
+      expect(snapshot(), changed);
+      select('2.0.0', override: true);
+      expect(await review('project'), isNot(second));
+      final overridden = snapshot();
+      await run([...make, '--expect-plan', second], 2);
+      expect(snapshot(), overridden);
+
+      select('2.0.0');
+      final result = (await run([...make, '--expect-plan', second]))['data'];
+      final generated = file('lib/shelf_badge.dart');
+      expect(generated.readAsStringSync().trim(), 'const privateMarker = 2;');
+      final id = result['transaction_id'] as String;
+      final recover = ['transaction', 'plan-recovery', id];
+      final beforeEdit = (await run(recover))['data'];
+      expect(beforeEdit['paths'].single['disposition'], 'preserve_completed');
+      generated.writeAsStringSync('// Changed by the developer.\n');
+      final edited = snapshot();
+      final afterEdit = (await run(recover))['data'];
+      expect(afterEdit['paths'].single['disposition'], 'preserve_changed');
+      expect(afterEdit['review_candidates'], 0);
+      expect(snapshot(), edited);
+    },
+  );
 }

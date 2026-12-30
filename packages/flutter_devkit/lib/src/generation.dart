@@ -453,10 +453,21 @@ final class GenerationService {
     return {destination: encoded};
   }
 
-  /// Catalog manifests must not install or load altered pinned templates.
-  void checkInlinePins() {
+  /// Reject invalid catalog sources before installation and on every load.
+  /// Caller-supplied inputs, role resolution and staged Dart still require make.
+  void validateCatalogTemplates() {
     for (final definition in _custom.values) {
+      final content = definition.content;
+      if (content == null) {
+        throw const FormatException('Catalog templates must be inline.');
+      }
       definition.checkInlinePin();
+      if (_invalidPathPatterns(definition).isNotEmpty ||
+          _placeholderIssues(definition, content).isNotEmpty) {
+        throw const FormatException(
+          'Invalid catalog generator template or path pattern.',
+        );
+      }
     }
   }
 
