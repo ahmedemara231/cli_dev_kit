@@ -85,6 +85,63 @@ dependencies:
     },
   );
 
+  test('pre-checks require unique rule IDs and never run commands', () {
+    GenerationService withChecks(Object? checks) => GenerationService(root, {
+      'generators': {
+        'model': {
+          'content': 'class {{class_name}}Model {}',
+          'naming': '{{name}}.dart',
+          'output': 'lib',
+          'pre_checks': checks,
+        },
+      },
+    });
+    for (final invalid in [
+      null,
+      [],
+      'rule',
+      ['rule', 'rule'],
+      [true],
+      ['echo hello'],
+      ['tool/check.sh'],
+      ['ghp_${'a' * 36}'],
+      ['file\n'],
+    ]) {
+      expect(() => withChecks(invalid), throwsFormatException);
+    }
+    final generator = withChecks(['unknown']);
+    expect(generator.types, isNot(contains('model')));
+    expect(
+      generator.logicalTemplateReferenceEvidence('model')['status'],
+      'unavailable',
+    );
+    expect(() => generator.render('model', 'test'), throwsFormatException);
+    expect(root.listSync(), isEmpty);
+  });
+
+  test('portable creation orders pre-check IDs without evaluating them', () {
+    writeFixture('templates/tile', 'class {{class_name}}Tile {}');
+    final service = GenerationService(root, {});
+    Map<String, String> portable(List<String> checks) =>
+        service.createGenerator(
+          'tile',
+          'draft.json',
+          template: 'templates/tile',
+          output: 'lib',
+          naming: '{{name}}.dart',
+          inputs: const [],
+          dependencies: const [],
+          preChecks: checks,
+        );
+    final draft = portable(['TILE-2', 'TILE-1']);
+    expect(draft, portable(['TILE-1', 'TILE-2']));
+    expect(
+      jsonDecode(draft.values.single)['generators']['tile']['pre_checks'],
+      ['TILE-1', 'TILE-2'],
+    );
+    expect(() => portable(['TILE-2', 'TILE-2']), throwsFormatException);
+  });
+
   group('generator compatibility', () {
     GenerationService generator(Map<String, Object?> fields) =>
         GenerationService(root, {

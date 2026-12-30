@@ -4704,6 +4704,11 @@ capabilities:
       portable creation, review, listing, logical references, validation and rendering.
     specification_section: 19
     status: verified
+  - id: E02.10
+    requirement: Resolve exact pre-generation rule references, evaluate only those required
+      and reject failed or incomplete evidence before rendering without exposing findings.
+    specification_section: 19
+    status: verified
   acceptance_criteria:
   - Register arbitrary compatible generators with versioned templates, validation, conditional inputs and role bindings.
   implementation_paths:
@@ -4723,6 +4728,7 @@ capabilities:
   - make list
   - make TYPE NAME
   tests:
+  - packages/flutter_devkit/test/generator_pre_checks_cli_test.dart
   - packages/flutter_devkit/test/generator_compatibility_cli_test.dart
   - packages/flutter_devkit/test/template_pin_cli_test.dart
   - packages/flutter_devkit/test/conditional_generator_cli_test.dart
@@ -4743,13 +4749,14 @@ capabilities:
     - T-002ac/Conditional generator inputs
     - T-002ad/Template pins
     - T-002ae/Generator compatibility
-    source_revision: T-002ae checkpoint
+    - T-002af/Generator rule prerequisites
+    source_revision: T-002af checkpoint
   limitations:
   - Concrete values, destination conflicts and builds need separate verification. Only exact equality on unconditional selectors is supported. The optional template pin identifies source bytes. Author trust and richer lifecycle checks remain separate.
   blockers: []
   remaining_tasks:
   - Register arbitrary compatible generators with versioned templates, validation, conditional inputs and role bindings.
-  next_action: Verify declared rule prerequisites in T-002af.
+  next_action: Validate generated files against explicit post-render rules before publication.
 - id: E03
   name: Core Infrastructure Configuration
   specification_refs:

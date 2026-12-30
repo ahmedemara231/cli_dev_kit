@@ -266,6 +266,7 @@
 | T-002ac | Resolve exact input conditions with declared fallbacks before rendering. Protect comparison values during inspection and reviewed import. |
 | T-002ad | Bind an optional exact template version to captured source bytes and refuse drift before rendering or installing altered inline content. |
 | T-002ae | Apply optional profile and platform restrictions before listing or rendering custom generators. |
+| T-002af | Require explicit generator pre-checks to pass under effective project rules before rendering. |
 | T-009d1 | Capture pinned Android Gradle and AGP rules and replay exact revision matches in release ranges and upgrade plans. |
 | T-009d2 | Capture exact reviewed standalone Material and Cupertino changelogs and compare declared package constraints without resolving dependencies. |
 | T-009e1 | Reconcile exact SDK captures and independent inventory into observed release rows with source gaps and classification evidence. |

@@ -106,7 +106,7 @@ Commands
   generator list                            List available generator types
   generator create TYPE FILE --template PATH --output DIR --naming PATTERN
                          [--input KEY] [--requires PACKAGE] [--template-version VERSION]
-                         [--compatible-profile ID] [--require-platform PLATFORM] [--dry-run]
+                         [--compatible-profile ID] [--require-platform PLATFORM] [--pre-check ID] [--dry-run]
   generator import FILE --dry-run          Preview project generator registration
   generator import FILE --expect-baseline SHA --expect-candidate SHA
                         --expect-generator SHA
@@ -626,6 +626,7 @@ final class DevKitCli {
                     ..addOption('template-version')
                     ..addMultiOption('compatible-profile', splitCommas: false)
                     ..addMultiOption('require-platform', splitCommas: false)
+                    ..addMultiOption('pre-check', splitCommas: false)
                     ..addOption('output', mandatory: true)
                     ..addOption('naming', mandatory: true)
                     ..addMultiOption('input', splitCommas: false)
@@ -649,6 +650,7 @@ final class DevKitCli {
             templateVersion: args.option('template-version'),
             compatibleProfiles: args.multiOption('compatible-profile'),
             requiredPlatforms: args.multiOption('require-platform'),
+            preChecks: args.multiOption('pre-check'),
             output: args.option('output')!,
             naming: args.option('naming')!,
             inputs: args.multiOption('input'),
@@ -2645,6 +2647,7 @@ final class DevKitCli {
           'profile_compatible',
           'required_platforms',
           'missing_platforms',
+          'pre_checks',
         ])
           if (metadata.containsKey(field)) field: metadata[field],
       },
@@ -2687,13 +2690,19 @@ final class DevKitCli {
               .map((entry) => entry.key)
               .toList()
             ..sort();
+      final results =
+          metadata['pre_check_results'] as Map<String, String>? ?? const {};
       final invalid =
+          results.values.any(
+            (status) => status == 'failed' || status == 'invalid_record',
+          ) ||
           validation['status'] == 'invalid' ||
           (metadata['invalid_path_patterns'] as List).isNotEmpty ||
           (metadata['undeclared_bindings'] as List).isNotEmpty ||
           unconfigured.isNotEmpty;
       final ready =
           !invalid &&
+          results.values.every((status) => status == 'passed') &&
           validation['status'] == 'valid' &&
           metadata['status'] == 'inspected';
       var bindingStatus = bindings.isEmpty ? 'not_required' : 'skipped';
@@ -2732,7 +2741,7 @@ final class DevKitCli {
           : _Result.error(
               4,
               'partial',
-              'Generator evidence is incomplete. Check the profile, platforms, template, dependencies and core roles.',
+              'Generator evidence is incomplete. Check the profile, platforms, template, dependencies, rules and core roles.',
               evidence,
             );
     }

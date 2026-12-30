@@ -256,6 +256,19 @@ can still be registered. Incompatible entries stay hidden from generator
 lists, and `make` refuses to use them or substitute a shadowed built-in.
 Inspect or validate the generator to see what is missing.
 
+Use `pre_checks: [PATH-001]` to require an existing project rule to pass
+before rendering. To package a generator with checks, repeat
+`--pre-check ID` on `generator create`. Each ID refers to a rule in the
+effective project configuration, including selected managed rule versions.
+No commands or script paths are accepted.
+
+Import review and inspection resolve IDs without evaluating project files.
+Generator validation reports rule outcomes by ID. Both `make --dry-run` and
+`make` evaluate the selected rules again. A failed or unavailable rule
+blocks generation regardless of severity. Manual, semantic and behavioral
+reviews remain pending and also block a required check. Use
+`rule explain ID` for local details.
+
 A custom generator may declare `required_dependencies` alongside `output` and
 `naming`. Use a list of 1–128 distinct lowercase Pub package names (up to 255
 characters each). For example, the Greenhouse panel declares
