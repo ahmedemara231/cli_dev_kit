@@ -70,13 +70,12 @@ final class GenerationService {
     late final project = _dependencies();
     late final platforms = Project.observedPlatforms(root);
     late final references = _guidance.ruleReferenceStatuses(
-      {for (final definition in _custom.values) ...definition.preChecks}
-          .toList(),
+      {for (final definition in _custom.values) ...definition.ruleIds}.toList(),
     );
     final names = <String>{
       for (final entry in _custom.entries)
         if (entry.value.supportsProfile(profile) &&
-            entry.value.preChecks.every((id) => references[id] == 'resolved') &&
+            entry.value.ruleIds.every((id) => references[id] == 'resolved') &&
             entry.value.requiredPlatforms.every(
               (name) => platforms.contains(name),
             ) &&
@@ -134,7 +133,8 @@ final class GenerationService {
     final missing = required
         .where((name) => !dependencies.hasRuntime(name))
         .toList();
-    final checks = _preCheckReferences(definition);
+    final checks = _ruleReferences(definition.preChecks);
+    final postChecks = _ruleReferences(definition.postChecks);
     final profileCompatible = definition.supportsProfile(profile);
     final missingPlatforms = _missingPlatforms(definition);
     final available = const {
@@ -145,6 +145,7 @@ final class GenerationService {
       'status':
           available &&
               checks.values.every((state) => state == 'resolved') &&
+              postChecks.values.every((state) => state == 'resolved') &&
               profileCompatible &&
               missingPlatforms.isEmpty &&
               missing.isEmpty &&
@@ -174,9 +175,10 @@ final class GenerationService {
       'undeclared_bindings': extra,
       'required_dependencies': required,
       'missing_dependencies': missing,
+      if (postChecks.isNotEmpty) 'post_checks': postChecks,
       if (checks.isNotEmpty) ...{
         'pre_checks': checks,
-        if (validate) 'pre_check_results': _preCheckResults(checks),
+        if (validate) 'pre_check_results': _checkResults(_guidance, checks),
       },
       if (definition.compatibleProfiles.isNotEmpty) ...{
         'compatible_profiles': definition.compatibleProfiles,
@@ -373,6 +375,7 @@ final class GenerationService {
     List<String> compatibleProfiles = const [],
     List<String> requiredPlatforms = const [],
     List<String> preChecks = const [],
+    List<String> postChecks = const [],
   }) {
     final target = validateRelativePath(destination);
     final source = validateRelativePath(template);
@@ -417,6 +420,7 @@ final class GenerationService {
           if (compatibleProfiles.isNotEmpty)
             'compatible_profiles': compatibleProfiles.toList()..sort(),
           if (preChecks.isNotEmpty) 'pre_checks': preChecks.toList()..sort(),
+          if (postChecks.isNotEmpty) 'post_checks': postChecks.toList()..sort(),
           if (requiredPlatforms.isNotEmpty)
             'required_platforms': requiredPlatforms.toList()..sort(),
           if (dependencies.isNotEmpty)
@@ -640,7 +644,7 @@ final class GenerationService {
           _missingPlatforms(definition).isNotEmpty) {
         return false;
       }
-      if (_preCheckReferences(definition).values
+      if (_ruleReferences(definition.ruleIds.toList()).values
           .any((state) => state != 'resolved')) {
         return false;
       }
@@ -668,13 +672,42 @@ final class GenerationService {
     }
   }
 
-  Map<String, String> _preCheckReferences(_Definition definition) =>
-      definition.preChecks.isEmpty
-      ? const {}
-      : _guidance.ruleReferenceStatuses(definition.preChecks);
+  Map<String, String> _ruleReferences(List<String> ids) =>
+      ids.isEmpty ? const {} : _guidance.ruleReferenceStatuses(ids);
+
+  /// Only the formatted output tree is visible to post-render validators.
+  void Function(Directory)? stageValidator(String type) {
+    final ids = _custom[type]?.postChecks;
+    if (ids == null || ids.isEmpty) return null;
+    return (stage) {
+      final guidance = GuidanceService(stage, _config);
+      _requirePassing('post-check', guidance, ids);
+    };
+  }
+
+  static void _requirePassing(
+    String phase,
+    GuidanceService guidance,
+    List<String> ids,
+  ) {
+    final results = _checkResults(
+      guidance,
+      guidance.ruleReferenceStatuses(ids),
+    );
+    for (final entry in results.entries) {
+      if (entry.value != 'passed') {
+        throw FormatException(
+          'Generator $phase "${entry.key}" did not pass (${entry.value}).',
+        );
+      }
+    }
+  }
 
   // Report only an ID and outcome. Findings may contain private project paths.
-  Map<String, String> _preCheckResults(Map<String, String> references) {
+  static Map<String, String> _checkResults(
+    GuidanceService guidance,
+    Map<String, String> references,
+  ) {
     final results = <String, String>{};
     for (final MapEntry(key: id, value: status) in references.entries) {
       if (status != 'resolved') {
@@ -682,7 +715,7 @@ final class GenerationService {
         continue;
       }
       try {
-        results[id] = _guidance.explainRule(id)['evaluation'] as String;
+        results[id] = guidance.explainRule(id)['evaluation'] as String;
       } on FileSystemException {
         results[id] = 'unavailable';
       } on FormatException {
@@ -753,13 +786,8 @@ final class GenerationService {
     final definition = _custom[type];
     if (definition != null) {
       checkRequirements(type);
-      final results = _preCheckResults(_preCheckReferences(definition));
-      for (final entry in results.entries) {
-        if (entry.value != 'passed') {
-          throw FormatException(
-            'Generator pre-check "${entry.key}" did not pass (${entry.value}).',
-          );
-        }
+      if (definition.preChecks.isNotEmpty) {
+        _requirePassing('pre-check', _guidance, definition.preChecks);
       }
       return _renderDefinition(definition, values, variables);
     }
@@ -983,6 +1011,7 @@ final class GenerationService {
       'compatible_profiles',
       'required_platforms',
       'pre_checks',
+      'post_checks',
     };
     if (value is! Map) {
       throw FormatException('Generator "$type" must be a YAML mapping.');
@@ -1016,12 +1045,8 @@ final class GenerationService {
       content: content as String?,
       template: template as String?,
       pin: _templatePin(value),
-      preChecks: _constraints(
-        value,
-        'pre_checks',
-        (id) =>
-            GuidanceService.isRuleId(id) && !containsRecognizedCredential(id),
-      ),
+      preChecks: _constraints(value, 'pre_checks', _safeRuleId),
+      postChecks: _constraints(value, 'post_checks', _safeRuleId),
       compatibleProfiles: _constraints(
         value,
         'compatible_profiles',
@@ -1043,6 +1068,9 @@ final class GenerationService {
           : const [],
     );
   }
+
+  static bool _safeRuleId(String id) =>
+      GuidanceService.isRuleId(id) && !containsRecognizedCredential(id);
 
   static List<String> _constraints(
     Map<dynamic, dynamic> definition,
@@ -1324,6 +1352,7 @@ final class _Definition {
     this.compatibleProfiles = const [],
     this.requiredPlatforms = const [],
     this.preChecks = const [],
+    this.postChecks = const [],
   });
 
   final String output;
@@ -1337,6 +1366,9 @@ final class _Definition {
   final List<String> compatibleProfiles;
   final List<String> requiredPlatforms;
   final List<String> preChecks;
+  final List<String> postChecks;
+
+  Iterable<String> get ruleIds => preChecks.followedBy(postChecks);
 
   bool supportsProfile(String profile) =>
       compatibleProfiles.isEmpty || compatibleProfiles.contains(profile);

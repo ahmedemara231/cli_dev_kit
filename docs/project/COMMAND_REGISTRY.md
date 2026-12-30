@@ -24,6 +24,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | E02.8 | `generator create TYPE FILE --template PATH --output DIR --naming PATTERN --template-version VERSION` | Package the captured text with an exact version and UTF-8 digest. Validation and make enforce pins. |
 | E02.9 | `generator create ... --compatible-profile ID --require-platform PLATFORM` | Repeat for allowed profiles and required real platform directories. Import review reports compatibility. |
 | E02.10 | `generator create ... --pre-check ID` | Repeat for required rule IDs. Validation reports outcomes. Rendering requires every selected check to pass. |
+| E02.11 | `generator create ... --post-check ID` | Repeat for required rule IDs. Use make with --dry-run for actual staged output validation. |
 | E01.3 | `make cubit NAME`, `make bloc NAME`, `make provider NAME`, `make notifier NAME` | Explicit reference profiles only. The minimal profile stays independent of state packages. |
 | E01.4 | `make interceptor NAME` | The Delivery profile generates a request correlation wrapper using package:http. |
 | E01.1, C11.2 | `make enum property_status --var values=active,archived`, `make feature profile`, `make test login` | The minimal profile accepts explicit enum values, creates a feature screen and leaves test assertions for the developer. |

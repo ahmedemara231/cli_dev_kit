@@ -173,33 +173,35 @@ generator_role_bindings:
     'labels',
   ];
 
-  test(
-    'packages pre-checks without assuming the destination has the rules',
-    () async {
-      await run(['init'], 0);
-      write('templates/label', 'class {{class_name}}Label {}');
-      final command = [
-        ...createGenerator(),
-        '--pre-check',
-        'UI-2',
-        '--pre-check',
-        'UI-1',
-      ];
-      final before = snapshot();
-      await run([...command, '--pre-check', 'UI-2'], 2);
-      await run([...command, '--pre-check', 'bad rule'], 2);
-      await run([...command, '--dry-run'], 0);
-      expect(snapshot(), before);
-      await run(command, 0);
-      final data = (await run([
-        'generator',
-        'import',
-        'drafts/label.json',
-        '--dry-run',
-      ], 0))['data'];
-      expect(data['pre_checks'], {'UI-1': 'missing', 'UI-2': 'missing'});
-    },
-  );
+  test('packages pre- and post-checks without assuming the destination has the rules', () async {
+    await run(['init'], 0);
+    write('templates/label', 'class {{class_name}}Label {}');
+    final command = [
+      ...createGenerator(),
+      '--pre-check',
+      'UI-2',
+      '--pre-check',
+      'UI-1',
+      '--post-check',
+      'STYLE-01',
+    ];
+    final before = snapshot();
+    await run([...command, '--pre-check', 'UI-2'], 2);
+    await run([...command, '--pre-check', 'bad rule'], 2);
+    await run([...command, '--post-check', 'bad rule'], 2);
+    await run([...command, '--post-check', 'STYLE-01'], 2);
+    await run([...command, '--dry-run'], 0);
+    expect(snapshot(), before);
+    await run(command, 0);
+    final data = (await run([
+      'generator',
+      'import',
+      'drafts/label.json',
+      '--dry-run',
+    ], 0))['data'];
+    expect(data['pre_checks'], {'UI-1': 'missing', 'UI-2': 'missing'});
+    expect(data['post_checks'], {'STYLE-01': 'missing'});
+  });
 
   test('packages an independent generator with deterministic preview and rendering', () async {
     await run(['init'], 0);

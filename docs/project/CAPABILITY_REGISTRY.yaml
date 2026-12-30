@@ -4709,9 +4709,16 @@ capabilities:
       and reject failed or incomplete evidence before rendering without exposing findings.
     specification_section: 19
     status: verified
+  - id: E02.11
+    requirement: Apply required post-render rules to the isolated formatted Dart output
+      before creating project files or journals, including during dry runs.
+    specification_section: 19
+    status: verified
   acceptance_criteria:
   - Register arbitrary compatible generators with versioned templates, validation, conditional inputs and role bindings.
   implementation_paths:
+  - packages/flutter_devkit/lib/src/changes.dart
+  - packages/flutter_devkit/lib/src/guidance.dart
   - packages/flutter_devkit/lib/src/generation.dart
   - packages/flutter_devkit/lib/src/profiles.dart
   - packages/flutter_devkit/lib/src/core_bindings.dart
@@ -4728,6 +4735,7 @@ capabilities:
   - make list
   - make TYPE NAME
   tests:
+  - packages/flutter_devkit/test/generator_post_checks_cli_test.dart
   - packages/flutter_devkit/test/generator_pre_checks_cli_test.dart
   - packages/flutter_devkit/test/generator_compatibility_cli_test.dart
   - packages/flutter_devkit/test/template_pin_cli_test.dart
@@ -4750,13 +4758,14 @@ capabilities:
     - T-002ad/Template pins
     - T-002ae/Generator compatibility
     - T-002af/Generator rule prerequisites
-    source_revision: T-002af checkpoint
+    - T-002ag/Staged generator rules
+    source_revision: T-002ag checkpoint
   limitations:
   - Concrete values, destination conflicts and builds need separate verification. Only exact equality on unconditional selectors is supported. The optional template pin identifies source bytes. Author trust and richer lifecycle checks remain separate.
   blockers: []
   remaining_tasks:
   - Register arbitrary compatible generators with versioned templates, validation, conditional inputs and role bindings.
-  next_action: Validate generated files against explicit post-render rules before publication.
+  next_action: Reconcile command grammar and verify reserved names and ambiguous inputs.
 - id: E03
   name: Core Infrastructure Configuration
   specification_refs:

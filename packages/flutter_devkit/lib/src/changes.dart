@@ -143,8 +143,17 @@ final class WriteFailure implements Exception {
   final String? transactionId;
 }
 
-Future<Map<String, String>> formatDartFiles(Map<String, String> draft) async {
+Future<Map<String, String>> formatDartFiles(
+  Map<String, String> draft, {
+  void Function(Directory)? validateStage,
+}) async {
   final files = Map<String, String>.of(draft);
+  if (validateStage != null &&
+      (files.isEmpty || files.keys.any((path) => !path.endsWith('.dart')))) {
+    throw const FormatException(
+      'Staged generator checks require Dart outputs.',
+    );
+  }
   if (!files.keys.any((path) => path.endsWith('.dart'))) return files;
   final stage = Directory.systemTemp.createTempSync('devkit-format-');
   try {
@@ -165,6 +174,7 @@ Future<Map<String, String>> formatDartFiles(Map<String, String> draft) async {
         'Generated Dart could not be formatted. Check the source template.',
       );
     }
+    validateStage?.call(stage);
     for (final path in files.keys.where((path) => path.endsWith('.dart'))) {
       files[path] = File(p.joinAll([stage.path, ...path.split('/')]))
           .readAsStringSync();

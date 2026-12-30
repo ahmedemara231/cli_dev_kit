@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter_devkit/src/changes.dart';
 import 'package:flutter_devkit/src/generation.dart';
 import 'package:flutter_devkit/src/project.dart' show readYamlObject;
 import 'package:path/path.dart' as path;
@@ -140,6 +141,32 @@ dependencies:
       ['TILE-1', 'TILE-2'],
     );
     expect(() => portable(['TILE-2', 'TILE-2']), throwsFormatException);
+  });
+
+  test('post-checks see only formatted staged Dart and leave no files on rejection', () async {
+    late Directory captured;
+    await expectLater(
+      formatDartFiles(
+        {'lib/card.dart': 'class Card{ }'},
+        validateStage: (stage) {
+          captured = stage;
+          final file = File(path.join(stage.path, 'lib', 'card.dart'));
+          expect(file.readAsStringSync().trim(), 'class Card {}');
+          throw const FormatException('rejected');
+        },
+      ),
+      throwsFormatException,
+    );
+    expect(captured.existsSync(), isFalse);
+    for (final invalid in <Map<String, String>>[
+      {},
+      {'lib/card.dart': 'class Card {}', 'unscanned.txt': 'mixed'},
+    ]) {
+      await expectLater(
+        formatDartFiles(invalid, validateStage: (_) => fail('invalid scope')),
+        throwsFormatException,
+      );
+    }
   });
 
   group('generator compatibility', () {

@@ -106,7 +106,7 @@ Commands
   generator list                            List available generator types
   generator create TYPE FILE --template PATH --output DIR --naming PATTERN
                          [--input KEY] [--requires PACKAGE] [--template-version VERSION]
-                         [--compatible-profile ID] [--require-platform PLATFORM] [--pre-check ID] [--dry-run]
+                         [--compatible-profile ID] [--require-platform PLATFORM] [--pre-check ID] [--post-check ID] [--dry-run]
   generator import FILE --dry-run          Preview project generator registration
   generator import FILE --expect-baseline SHA --expect-candidate SHA
                         --expect-generator SHA
@@ -627,6 +627,7 @@ final class DevKitCli {
                     ..addMultiOption('compatible-profile', splitCommas: false)
                     ..addMultiOption('require-platform', splitCommas: false)
                     ..addMultiOption('pre-check', splitCommas: false)
+                    ..addMultiOption('post-check', splitCommas: false)
                     ..addOption('output', mandatory: true)
                     ..addOption('naming', mandatory: true)
                     ..addMultiOption('input', splitCommas: false)
@@ -651,6 +652,7 @@ final class DevKitCli {
             compatibleProfiles: args.multiOption('compatible-profile'),
             requiredPlatforms: args.multiOption('require-platform'),
             preChecks: args.multiOption('pre-check'),
+            postChecks: args.multiOption('post-check'),
             output: args.option('output')!,
             naming: args.option('naming')!,
             inputs: args.multiOption('input'),
@@ -2648,6 +2650,7 @@ final class DevKitCli {
           'required_platforms',
           'missing_platforms',
           'pre_checks',
+          'post_checks',
         ])
           if (metadata.containsKey(field)) field: metadata[field],
       },
@@ -2692,7 +2695,10 @@ final class DevKitCli {
             ..sort();
       final results =
           metadata['pre_check_results'] as Map<String, String>? ?? const {};
+      final postChecks =
+          metadata['post_checks'] as Map<String, String>? ?? const {};
       final invalid =
+          postChecks.containsValue('invalid_record') ||
           results.values.any(
             (status) => status == 'failed' || status == 'invalid_record',
           ) ||
@@ -2825,6 +2831,7 @@ final class DevKitCli {
       files,
       dryRun,
       journal: local.flag('journal'),
+      validateStage: generation.stageValidator(type),
     );
     return spec == null || result.code != 0
         ? result
@@ -5853,12 +5860,16 @@ final class DevKitCli {
     Map<String, String> files,
     bool dryRun, {
     bool journal = false,
+    void Function(Directory)? validateStage,
   }) async {
     final protectedPaths = _protectedPaths(config);
     if (journal) _ensureJournalAllowed(protectedPaths);
     final changes = CreateFiles(project, protectedPaths: protectedPaths);
     final planned = changes.preflight(files.keys);
-    final formatted = await formatDartFiles(files);
+    final formatted = await formatDartFiles(
+      files,
+      validateStage: validateStage,
+    );
     final digests = {
       for (final path in planned)
         path: sha256.convert(utf8.encode(formatted[path]!)).toString(),

@@ -269,6 +269,15 @@ blocks generation regardless of severity. Manual, semantic and behavioral
 reviews remain pending and also block a required check. Use
 `rule explain ID` for local details.
 
+To check the generated Dart, add `post_checks: [NAMING-001]` or repeat
+`--post-check ID` on `generator create`. Inspection and generator validation
+resolve these IDs. Run `make TYPE NAME --dry-run` to evaluate them on
+the formatted files in an isolated directory. The directory contains
+only this generation's outputs. Use pre-checks for required paths in
+the existing project. Rules needing Git history or manual review remain
+pending. Any failed or incomplete required check blocks both preview and
+creation before a journal or project file is written.
+
 A custom generator may declare `required_dependencies` alongside `output` and
 `naming`. Use a list of 1–128 distinct lowercase Pub package names (up to 255
 characters each). For example, the Greenhouse panel declares
