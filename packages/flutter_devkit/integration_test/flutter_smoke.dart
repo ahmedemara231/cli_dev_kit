@@ -601,7 +601,13 @@ Future<void> _verifyMake(
   if ((preview['files'] as List).single != output) {
     throw StateError('Unexpected $type destination.');
   }
-  await devkit(make);
+  final digest = preview['plan_sha256'] as String;
+  final applied = jsonDecode(
+    await devkit([...make, '--expect-plan', digest]),
+  )['data'];
+  if (applied['plan_sha256'] != digest) {
+    throw StateError('Applied $type plan differs from its preview.');
+  }
   final expected = {...baseline, output: preview['sha256'][output] as String};
   _verifyFileHashes(project, expected);
   await devkit(make, expectedExit: 2);

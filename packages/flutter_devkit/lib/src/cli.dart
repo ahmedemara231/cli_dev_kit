@@ -102,6 +102,7 @@ Commands
                                             Apply an explicitly reviewed profile update
   make list | TYPE NAME [--var KEY=VALUE]   List or run local generators
                         [--journal]        Record evidence for a generated create
+                        [--expect-plan SHA] Require the reviewed make output plan
   make feature --spec FILE                 Generate a scaffold from an exact feature draft
   generator list                            List available generator types
   generator create TYPE FILE --template PATH --output DIR --naming PATTERN
@@ -2783,8 +2784,18 @@ final class DevKitCli {
     final parser = ArgParser()
       ..addMultiOption('var', splitCommas: false)
       ..addMultiOption('spec', splitCommas: false)
+      ..addMultiOption('expect-plan', splitCommas: false)
       ..addFlag('journal', negatable: false);
     final local = parser.parse(arguments);
+    final approvals = local.multiOption('expect-plan');
+    if (approvals.isNotEmpty &&
+        (dryRun ||
+            approvals.length != 1 ||
+            !_sha256Digest.hasMatch(approvals.single))) {
+      throw const FormatException(
+        'Supply one reviewed --expect-plan SHA-256 digest on make apply.',
+      );
+    }
     final sources = local.multiOption('spec');
     if (sources.length > 1 || sources.any((path) => path.trim().isEmpty)) {
       throw const FormatException('Supply --spec once with one draft path.');
@@ -2841,6 +2852,30 @@ final class DevKitCli {
       dryRun,
       journal: local.flag('journal'),
       validateStage: generation.stageValidator(type),
+      reviewPlan: (digests) {
+        // Bind the approved effects, without persisting variable values or
+        // template bodies. CreateFiles.preflight orders paths deterministically.
+        final plan = {
+          'operation': 'make',
+          'schema_version': 1,
+          'project': project.path,
+          'profile': generation.profile,
+          'profile_version': config['profile_version'],
+          'type': type,
+          'name': name,
+          'journal': local.flag('journal'),
+          if (spec != null)
+            'draft': {'path': spec['path'], 'sha256': spec['sha256']},
+          'sha256': digests,
+        };
+        final digest = sha256.convert(utf8.encode(jsonEncode(plan))).toString();
+        if (approvals.isNotEmpty && approvals.single != digest) {
+          throw const FormatException(
+            'Generation no longer matches the reviewed make plan.',
+          );
+        }
+        return digest;
+      },
     );
     return spec == null || result.code != 0
         ? result
@@ -5870,6 +5905,7 @@ final class DevKitCli {
     bool dryRun, {
     bool journal = false,
     void Function(Directory)? validateStage,
+    String Function(Map<String, String>)? reviewPlan,
   }) async {
     final protectedPaths = _protectedPaths(config);
     if (journal) _ensureJournalAllowed(protectedPaths);
@@ -5883,6 +5919,7 @@ final class DevKitCli {
       for (final path in planned)
         path: sha256.convert(utf8.encode(formatted[path]!)).toString(),
     };
+    final planDigest = reviewPlan?.call(digests);
     final operation = journal && !dryRun
         ? CreateJournal(project).begin(digests)
         : null;
@@ -5923,6 +5960,7 @@ final class DevKitCli {
       'dry_run': dryRun,
       'files': paths,
       'sha256': digests,
+      if (planDigest != null) 'plan_sha256': planDigest,
       if (operation != null) 'transaction_id': operation.id,
     });
   }

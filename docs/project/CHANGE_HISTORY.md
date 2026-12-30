@@ -273,6 +273,7 @@
 | T-002aj | Verify imported summary generation against an existing protected public receipt, including refusal paths and behavior. |
 | T-002ak | Remove the unbounded unpinned rendering path and recheck exact UTF-8 source bytes before generation. |
 | T-002al | Add opt-in Mason sections to project and portable generators, with bounded rendering and validation of both branches. |
+| T-002am WIP | Add optional make approval before journal and publication. Integrated tests pending. |
 | T-002ab | Close E01 after all 26 supported generators, minimal starter and integrated CI were verified. |
 | T-009d1 | Capture pinned Android Gradle and AGP rules and replay exact revision matches in release ranges and upgrade plans. |
 | T-009d2 | Capture exact reviewed standalone Material and Cupertino changelogs and compare declared package constraints without resolving dependencies. |

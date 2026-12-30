@@ -4754,6 +4754,7 @@ capabilities:
   - make list
   - make TYPE NAME
   tests:
+  - packages/flutter_devkit/test/make_plan_cli_test.dart
   - packages/flutter_devkit/test/mason_source_test.dart
   - packages/flutter_devkit/test/mason_generator_cli_test.dart
   - packages/flutter_devkit/test/generator_examples_cli_test.dart
@@ -4788,7 +4789,8 @@ capabilities:
     - T-002ah/Generator grammar
     - T-002ak/Bounded template rendering
     - T-002al/Mason sections
-    source_revision: T-002al checkpoint
+    - T-002am/Approval WIP
+    source_revision: T-002am WIP checkpoint
   limitations:
   - Concrete values, destination conflicts and builds need separate verification. Only exact equality on unconditional selectors is supported. The optional template pin identifies source bytes. Author trust and richer lifecycle checks remain separate.
   blockers: []

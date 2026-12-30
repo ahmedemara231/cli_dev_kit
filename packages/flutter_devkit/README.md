@@ -180,6 +180,17 @@ specification-driven scaffold. Its name comes from the draft. Supply
 exactly one file and omit the positional name. Other types reject
 `--spec`. Each `--var KEY=VALUE` key may appear once.
 
+For a reviewed create, run `devkit --json make model user --journal --dry-run`
+and inspect the proposed paths and SHA-256 values. Supply the returned
+`data.plan_sha256` on apply with
+`devkit make model user --journal --expect-plan SHA`. The digest binds the
+resolved project, profile and version, generator type, name, journal choice,
+output paths and formatted bytes. A feature draft also binds its path and
+exact bytes. An approval mismatch stops before any journal or output.
+The digest covers the requested effects. A template edit that leaves those
+effects unchanged may still match. Use a template pin to bind source bytes.
+Existing create-only invocations without an approval remain available.
+
 In a declarative generator, omit `naming` to use the name followed by the
 generator type and `.dart`. This project configuration shows both forms.
 

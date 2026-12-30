@@ -201,8 +201,12 @@ business_rules:
               as Map;
       final validation = (await run([path], 0))['data'] as Map;
       final planned = (await cli([...make, '--dry-run'], 0))['data'] as Map;
+      final digest = planned['plan_sha256'] as String;
+      expect(digest, matches(RegExp(r'^[0-9a-f]{64}$')));
+      expect(digest, isNot(direct['plan_sha256']));
       expect(planned, {
         ...direct,
+        'plan_sha256': digest,
         'feature_specification': {
           ...validation,
           'path': path,
@@ -218,7 +222,16 @@ business_rules:
       );
       expect(snapshot(), before);
 
-      final written = (await cli(make, 0))['data'] as Map;
+      final reviewed = [...make, '--expect-plan', digest];
+      draft.writeAsStringSync(draftText);
+      final changed = snapshot();
+      final rechecked = (await cli([...make, '--dry-run'], 0))['data'];
+      expect(rechecked['sha256'], planned['sha256']);
+      expect(rechecked['plan_sha256'], isNot(digest));
+      await cli(reviewed, 2);
+      expect(snapshot(), changed);
+      draft.writeAsBytesSync(draftBytes);
+      final written = (await cli(reviewed, 0))['data'] as Map;
       final target = File(p.joinAll([root.path, ...output.split('/')]));
       final bytes = target.readAsBytesSync();
       final transaction = written['transaction_id'] as String;

@@ -28,6 +28,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | E02.12 | `make TYPE NAME`, `make list`, `make feature --spec FILE` | The type list is reserved. A feature draft supplies its own name. Repeated draft selectors are invalid. |
 | E02.13 | `make TYPE NAME` | Preview and creation recheck exact regular template files and enforce the 16 MiB UTF-8 source limit with or without a pin. |
 | E02.14 | `generator create ... --template-engine mason`, `make TYPE NAME --var FLAG=true` | Opt-in Mason source sections use declared boolean strings. No external hooks, lambdas or partials. |
+| E02.2 | `make TYPE NAME [--journal] --expect-plan SHA` | T-002am WIP. Use the plan_sha256 from dry-run to bind the output and journal choice. |
 | E02.1, C11.3 | `make command_receipt logout`, `make desktop_panel settings` | Declarative definitions default to `{{name}}_TYPE.dart` only if naming is omitted. Portable creation requires an explicit pattern. |
 | E02.1 | `generator create summary`, `generator import`, `generator validate summary`, `make summary logout_receipt` | See the complete version, review, rule and public binding arguments in flutter_smoke.dart --custom-only. |
 | E01.3 | `make cubit NAME`, `make bloc NAME`, `make provider NAME`, `make notifier NAME` | Explicit reference profiles only. The minimal profile stays independent of state packages. |
