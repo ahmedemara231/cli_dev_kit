@@ -4593,7 +4593,7 @@ capabilities:
   phase: 2
   dependencies:
   - C02
-  status: partially_implemented
+  status: verified
   subrequirements:
   - id: E01.1
     requirement: Apply section 18 (Basic code generation) to Basic Generators.
@@ -4636,20 +4636,20 @@ capabilities:
   - packages/flutter_devkit/integration_test/fixtures/openapi/basic_test.dart.txt
   - packages/flutter_devkit/test/profiles_test.dart
   verification:
-    status: partial
+    status: verified
     evidence:
     - T-002aa/Minimal Flutter starter
     - T-002z/Basic generators
     - T-012e/Architecture independence
     - T-002x/State generators
     - T-002y/HTTP generator
-    source_revision: T-002aa checkpoint
+    - T-002ab/Basic generator closure
+    source_revision: f32f891
   limitations:
-  - Integrated native and Flutter regression evidence pending.
+  - Architecture-specific generators require compatible profiles and packages. The generic test scaffold is skipped until supplied with assertions.
   blockers: []
-  remaining_tasks:
-  - Check the integrated source revision and all applicable acceptance evidence.
-  next_action: Reconcile the T-002ab gate after CI completes.
+  remaining_tasks: []
+  next_action: Recheck affected generators after changes to profiles, templates or the shared generation pipeline.
 - id: E02
   name: Dynamic Custom Generator Registry
   specification_refs:

@@ -260,12 +260,13 @@ These tasks extend decomposition of the 11 parent workstreams. Readiness follows
 | T-002y | §18, E01.4, T-002u | Supply a compatible opt-in interceptor generator and verify real request and response behavior with local fixtures and no network credentials. | Linux verified |
 | T-002z | §§18, 54, E01.1, C11.2, T-002x–y | Reconcile all 26 basic generator types with executable compatibility, formatting, imports, conflict and negative evidence. | Linux verified |
 | T-002aa | §54, E01.2, E35.2, T-002z | Add opt-in minimal tokens, ARB starter, runnable test and guidance. Verify no implicit package edits, no conflicting writes and real localization and token behavior in Flutter. | Linux verified |
-| T-002ab | §§18, 54, E01, T-002x–aa | Reconcile all E01 acceptance and verify the integrated native and Flutter matrix at the starter source checkpoint before closure. | In progress |
+| T-002ab | §§18, 54, E01, T-002x–aa | Reconcile all E01 acceptance and verify the integrated native and Flutter matrix at the starter source checkpoint before closure. | Verified |
 | T-002ac | §19, E02.1, C11.3, T-002w | Validate conditional input declarations, report selectors without disclosing values, enforce conditions with defaults and verify portable generation and refusal paths. | Linux verified |
 | T-002ad | §§19–20, E02.1–2, C11.3–4, T-002ac | Support optional exact template version and digest pairs for inline and local content. Check portable creation and import, metadata, drift and compatibility of unpinned definitions. | Linux verified |
 | T-002ae | §19, E02.1, C11.3, T-002ad | Support profile and project platform restrictions with deterministic inspection, compatible lists, guarded make and no fallback to shadowed built-ins. Verify negative and positive project and profile cases. | Linux verified |
 | T-002af | §19, E02.1, C11.3, T-002ae | Declare required pre-generation rules and resolve effective IDs without hooks. Verify metadata, import, missing, failed and pending findings, passing generation and unchanged files on refusal. | Linux verified |
 | T-002ag | §§13, 19, 20, E02.1–2, T-002af | Apply declared post_checks to the isolated formatted output before journal or publication. Require passing evidence with no scripts, verify naming, imports, paths, pending cases and dry-run parity. | Linux verified |
+| T-002ah | §19, E02.1, C11.3, T-002ag | Exercise positional generator type and name handling through CLI dispatch, document the reserved list command, reject ambiguous spec or input options and verify no unintended writes. | In progress |
 
 ## Roadmap and implementation slices
 
