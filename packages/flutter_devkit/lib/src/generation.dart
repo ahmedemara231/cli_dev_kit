@@ -15,7 +15,20 @@ import 'security.dart' show containsRecognizedCredential, secretFindings;
 final class GenerationService {
   GenerationService(this.root, Map<String, dynamic> config)
     : profile = _profileName(config['profile']),
-      _custom = _customDefinitions(config['generators']);
+      _custom = _customDefinitions(config['generators']) {
+    final bindings = config['generator_role_bindings'];
+    if (bindings is Map) {
+      for (final entry in _custom.entries) {
+        final roles = bindings[entry.key];
+        if (roles is Map &&
+            entry.value.requiredWhen.keys.any(roles.containsKey)) {
+          throw const FormatException(
+            'A conditional generator input cannot also be supplied by a core role.',
+          );
+        }
+      }
+    }
+  }
 
   static final _identifier = RegExp(r'^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$');
   static final _placeholder = RegExp(r'\{\{\s*([a-z][a-z0-9_]*)\s*\}\}');
@@ -118,6 +131,9 @@ final class GenerationService {
             if (bindings.containsKey(name)) ...{
               'source': 'core_role',
               ...bindings[name]!,
+            } else if (definition.requiredWhen[name] case final condition?) ...{
+              'source': 'conditional',
+              'required_when_input': condition.input,
             } else
               'source': definition.variables[name] == null
                   ? 'required'
@@ -374,6 +390,7 @@ final class GenerationService {
       definition.output,
       definition.naming,
       ...definition.variables.values.whereType<String>(),
+      for (final condition in definition.requiredWhen.values) condition.equals,
     ].any(containsRecognizedCredential)) {
       throw const FormatException('Generator may contain credentials.');
     }
@@ -659,6 +676,23 @@ final class GenerationService {
       }
       values[entry.key] = value;
     }
+    // Resolve all selectors first. A selector can have a default or a core
+    // binding, but cannot itself depend on another conditional input.
+    for (final MapEntry(key: name, value: condition)
+        in definition.requiredWhen.entries) {
+      final selected = values[condition.input] == condition.equals;
+      final supplied = variables[name];
+      if (selected && (supplied == null || supplied.trim().isEmpty)) {
+        throw FormatException(
+          'Required conditional generator variable "$name".',
+        );
+      }
+      if (!selected && supplied != null) {
+        throw FormatException(
+          'Inactive conditional generator variable "$name".',
+        );
+      }
+    }
     final output = _renderText(definition.output, values);
     final filename = _renderText(definition.naming, values);
     final fileSegments = _pathSegments(filename);
@@ -789,6 +823,7 @@ final class GenerationService {
       'output',
       'naming',
       'variables',
+      'required_when',
       'required_dependencies',
     };
     if (value is! Map) {
@@ -816,16 +851,50 @@ final class GenerationService {
         'Generator "$type" needs string output and naming.',
       );
     }
+    final variables = _customVariables(value['variables']);
     return _Definition(
       output: output,
       naming: naming,
       content: content as String?,
       template: template as String?,
-      variables: _customVariables(value['variables']),
+      variables: variables,
+      requiredWhen: value.containsKey('required_when')
+          ? _requiredWhen(value['required_when'], variables)
+          : const {},
       requiredDependencies: value.containsKey('required_dependencies')
           ? _requiredDependencies(value['required_dependencies'])
           : const [],
     );
+  }
+
+  static Map<String, _InputCondition> _requiredWhen(
+    Object? value,
+    Map<String, String?> variables,
+  ) {
+    if (value is! Map || value.isEmpty) {
+      throw const FormatException('Expected a nonempty required_when mapping.');
+    }
+    final conditions = <String, _InputCondition>{};
+    for (final MapEntry(key: name, value: condition) in value.entries) {
+      if (name is! String || variables[name] == null) {
+        throw const FormatException(
+          'Each required_when target needs a declared string fallback.',
+        );
+      }
+      if (condition
+          case {'input': final String input, 'equals': final String equals}
+          when condition.length == 2 &&
+              variables.containsKey(input) &&
+              !value.containsKey(input) &&
+              equals.trim().isNotEmpty) {
+        conditions[name] = (input: input, equals: equals);
+      } else {
+        throw const FormatException(
+          'Use a declared unconditional input and a nonblank equals string in required_when.',
+        );
+      }
+    }
+    return conditions;
   }
 
   static List<String> _requiredDependencies(Object? value) {
@@ -1021,6 +1090,8 @@ final class GenerationService {
   };
 }
 
+typedef _InputCondition = ({String input, String equals});
+
 final class _Definition {
   const _Definition({
     required this.output,
@@ -1028,6 +1099,7 @@ final class _Definition {
     this.content,
     this.template,
     this.variables = const {},
+    this.requiredWhen = const {},
     this.requiredDependencies = const [],
   });
 
@@ -1036,6 +1108,7 @@ final class _Definition {
   final String? content;
   final String? template;
   final Map<String, String?> variables;
+  final Map<String, _InputCondition> requiredWhen;
   final List<String> requiredDependencies;
 }
 

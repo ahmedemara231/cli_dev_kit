@@ -191,7 +191,7 @@ dependencies. Review and install any missing packages before using the new type.
 
 Use `generator inspect TYPE` to see which generator definition wins when the
 project overrides a pinned profile. Input names are sorted and labeled
-`required`, `default` or `core_role`. Default values and template bodies are
+`required`, `default`, `conditional` or `core_role`. Values and template bodies are
 omitted. Missing dependencies or templates and undeclared bindings produce
 exit 4. Run `generator validate TYPE` to check the template source, declared
 placeholders, static output patterns and actual public role bindings. Exit 3
@@ -199,6 +199,33 @@ reports a failed definition check. Exit 4 reports incomplete evidence, such
 as an unavailable package, template file or public role. The command omits
 resolved values. Use `make TYPE NAME --dry-run` for the concrete path and
 rendered output checks.
+
+A generator can require a variable only for one value of another input.
+For example, the following definition can be used in a project or saved as
+a portable file for `generator import`.
+
+```yaml
+schema_version: 1
+generators:
+  receipt:
+    output: lib/receipts
+    naming: "{{name}}.dart"
+    content: "typedef {{class_name}}Receipt = {{payload_type}};"
+    variables:
+      mode: plain
+      payload_type: String
+    required_when:
+      payload_type: {input: mode, equals: detailed}
+```
+
+`make receipt logout` uses the String fallback. With
+`make receipt order --var mode=detailed --var payload_type=int`, the type
+is required explicitly. Comparisons are exact and case-sensitive after
+defaults and bindings resolve. An inactive input rejects overrides. Every
+conditional target needs a string fallback and cannot also be bound to a
+core role. Selectors must be declared, unconditional inputs. Comparisons
+accept nonblank strings. Inspection reports only the selector name.
+Review the generated Dart and imports before use.
 
 A custom generator may declare `required_dependencies` alongside `output` and
 `naming`. Use a list of 1–128 distinct lowercase Pub package names (up to 255

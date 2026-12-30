@@ -83,6 +83,127 @@ dependencies:
     },
   );
 
+  group('conditional generator inputs', () {
+    const detailed = {'input': 'mode', 'equals': 'detailed'};
+    Map<String, dynamic> definition(Object? rules) => {
+      'output': 'lib/{{folder}}',
+      'naming': '{{name}}.dart',
+      'content': 'const label = "{{label}}";',
+      'variables': {
+        'folder': 'plain',
+        'label': '',
+        'mode': 'detailed',
+        'other': null,
+      },
+      'required_when': rules,
+    };
+
+    GenerationService generator(Object? rules) => GenerationService(root, {
+      'generators': {'card': definition(rules)},
+    });
+
+    test('uses resolved selectors regardless of declaration order', () {
+      final service = generator({'folder': detailed, 'label': detailed});
+      Map<String, String> render(Map<String, String> values) => service.render(
+        'card',
+        'item',
+        variables: {'other': 'value', ...values},
+      );
+      expect(() => render({}), throwsFormatException);
+      expect(() => render({'folder': 'full'}), throwsFormatException);
+      expect(render({'folder': 'full', 'label': 'Title'}), {
+        'lib/full/item.dart': 'const label = "Title";',
+      });
+      expect(render({'mode': 'Detailed'}), {
+        'lib/plain/item.dart': 'const label = "";',
+      });
+      expect(
+        () => render({'mode': 'plain', 'folder': 'elsewhere'}),
+        throwsFormatException,
+      );
+      expect(
+        () => render({'folder': '../escape', 'label': 'Title'}),
+        throwsFormatException,
+      );
+    });
+
+    test('rejects malformed, chained, cyclic and undeclared conditions', () {
+      for (final rules in <Object?>[
+        null,
+        {},
+        [detailed],
+        {'missing': detailed},
+        {'other': detailed},
+        {'mode': detailed},
+        {
+          'folder': detailed,
+          'label': {'input': 'folder', 'equals': 'plain'},
+        },
+        {
+          'folder': {'input': 'label', 'equals': 'x'},
+          'label': {'input': 'folder', 'equals': 'y'},
+        },
+        for (final invalid in [
+          null,
+          'detailed',
+          {},
+          {'input': 'mode'},
+          {...detailed, 'extra': true},
+          {...detailed, 'input': 'missing'},
+          {...detailed, 'input': 'name'},
+          {...detailed, 'equals': true},
+          {...detailed, 'equals': '  '},
+        ])
+          {'label': invalid},
+      ]) {
+        expect(
+          () => generator(rules),
+          throwsFormatException,
+          reason: rules.toString(),
+        );
+      }
+    });
+
+    test(
+      'supports mandatory selectors and checks portable comparison values',
+      () {
+        final service = generator({
+          'label': {'input': 'other', 'equals': 'caption'},
+        });
+        expect(() => service.render('card', 'item'), throwsFormatException);
+        expect(
+          () => service.render('card', 'item', variables: {'other': 'caption'}),
+          throwsFormatException,
+        );
+        expect(
+          service
+              .render('card', 'item', variables: {'other': 'none'})
+              .values
+              .single,
+          'const label = "";',
+        );
+        final secret = 'ghp_${'a' * 36}';
+        expect(
+          () => GenerationService.validatePortableGenerator({
+            'schema_version': 1,
+            'generators': {
+              'card': definition({
+                'label': {...detailed, 'equals': secret},
+              }),
+            },
+          }),
+          throwsA(
+            isA<FormatException>().having(
+              (e) => e.message,
+              'message',
+              'Generator may contain credentials.',
+            ),
+          ),
+        );
+      },
+    );
+  });
+
   test('rejects malformed runtime requirements before using a profile', () {
     for (final invalid in <Object?>[
       null,

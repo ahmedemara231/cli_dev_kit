@@ -83,7 +83,7 @@ Phase 1 began with T-001. Git change evidence includes upstream divergence and m
 
 **T-002w.** E02.6 verified on Linux. The CLI imports one reviewed generator with exact source, baseline and candidate digests. T-002x–z cover the remaining profile-specific types and §18 matrix.
 
-**T-002x.** E01.3 verified four profile-specific state generators. T-002y verified E01.4 against a local HTTP server. T-002z added a basic generator matrix. Analysis and 65 Dart tests passed. Compiled CLI and Flutter behavior verified E01.1 and C11.2. T-002aa verified §54 scaffolding for E01.2 and E35.2. E01 awaits the integrated T-002ab gate. T-002ac is active for conditional generator inputs.
+**T-002x.** E01.3 verified four profile-specific state generators. T-002y verified E01.4 against a local HTTP server. T-002z added a basic generator matrix. Analysis and 65 Dart tests passed. Compiled CLI and Flutter behavior verified E01.1 and C11.2. T-002aa verified §54 scaffolding for E01.2 and E35.2. E01 awaits the integrated T-002ab gate. T-002ac recovered required_when validation, rendering, metadata and CLI tests. Compiled receipt verification is pending.
 
 **T-005b.** `core graph`, `graph --all` and `graph --cycles` report index-scoped library dependencies and cycle evidence. Impact traversal and application-wide incremental indexing remain open.
 
