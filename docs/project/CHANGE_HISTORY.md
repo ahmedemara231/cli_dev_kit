@@ -280,6 +280,7 @@
 | T-002ao | Verify E02.2 and close the dynamic generator registry against integrated CI and an isolated global activation. |
 | T-003ba | Harden file and skill extraction against credential-bearing links, managed destinations and ambiguous selectors. Reject unsafe replacement names across all extraction modes. |
 | T-003bb | Exercise actual exclusive-create failure after one template receipt and preserve competing files and later edits. |
+| T-003bc | Bind optional single-file and skill extraction approval to the selected raw source, scope and output and journal approved creates. |
 | T-002am WIP | Add optional make approval before journal and publication. Integrated tests pending. |
 | T-002ab | Close E01 after all 26 supported generators, minimal starter and integrated CI were verified. |
 | T-009d1 | Capture pinned Android Gradle and AGP rules and replay exact revision matches in release ranges and upgrade plans. |

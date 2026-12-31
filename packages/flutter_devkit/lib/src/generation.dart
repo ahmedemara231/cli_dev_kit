@@ -344,13 +344,14 @@ final class GenerationService {
       return (source, null);
     }
     if (status != 'resolved') return (null, 'source_unavailable');
-    return _readBoundedTemplate(
+    final (snapshot, issue) = _readBoundedTemplate(
       _pathSegments(definition.template!),
       definition: definition,
     );
+    return (snapshot?.text, issue);
   }
 
-  (String?, String?) _readBoundedTemplate(
+  (({String text, List<int> bytes})?, String?) _readBoundedTemplate(
     List<String> segments, {
     _Definition? definition,
   }) {
@@ -364,7 +365,7 @@ final class GenerationService {
         if (definition != null && !definition.matchesPin(bytes)) {
           return (null, 'template_digest_mismatch');
         }
-        return (utf8.decode(bytes), null);
+        return ((text: utf8.decode(bytes), bytes: bytes), null);
       } finally {
         input.closeSync();
       }
@@ -412,7 +413,8 @@ final class GenerationService {
     if (inputs.toSet().length != inputs.length) {
       throw const FormatException('Declare each generator input once.');
     }
-    final (text, issue) = _readBoundedTemplate(_pathSegments(template));
+    final (snapshot, issue) = _readBoundedTemplate(_pathSegments(template));
+    final text = snapshot?.text;
     if (text == null) {
       throw FormatException('Cannot capture the selected template ($issue).');
     }
@@ -520,6 +522,14 @@ final class GenerationService {
     String source,
     String output,
     Map<String, String> replacements,
+  ) => planTemplateExtraction(source, output, replacements).files;
+
+  /// Hash the same bounded bytes used to extract the template. The UTF-8
+  /// decoder discards a leading byte-order mark, but review must detect it.
+  ({Map<String, String> files, String sourceSha256}) planTemplateExtraction(
+    String source,
+    String output,
+    Map<String, String> replacements,
   ) {
     if (containsRecognizedCredential(source) ||
         containsRecognizedCredential(output)) {
@@ -541,17 +551,21 @@ final class GenerationService {
         'Choose Dart source and a non-Dart template output file.',
       );
     }
-    final (text, issue) = _readBoundedTemplate(segments);
-    if (text == null) {
+    final (snapshot, issue) = _readBoundedTemplate(segments);
+    if (snapshot == null) {
       throw FormatException('Cannot read selected Dart source ($issue).');
     }
+    final text = snapshot.text;
     if (text.contains('{{') || containsRecognizedCredential(text)) {
       throw const FormatException(
         'Selected source contains template syntax or possible credentials.',
       );
     }
 
-    return extractTemplates({output: text}, replacements);
+    return (
+      files: extractTemplates({output: text}, replacements),
+      sourceSha256: sha256.convert(snapshot.bytes).toString(),
+    );
   }
 
   /// Replace literals across previously captured, screened Dart sources.

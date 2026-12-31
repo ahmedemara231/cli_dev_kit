@@ -274,6 +274,15 @@ query values. Choose an ordinary output outside hidden directories and
 project configuration. Supply each skill selector once. Replacement names
 use lowercase snake case, like `class_name` or `item_label`.
 
+For one Dart file or skill example, add `--json --dry-run` to preview
+the template. Review the source and destination, then repeat with
+`--expect-plan SHA` instead of `--dry-run`, using `data.plan_sha256`.
+This binds the project, profile, selected source path and raw bytes,
+skill selectors when present, and the destination and output digest.
+Even changing only the UTF-8 byte-order mark invalidates the review.
+Reviewed creation writes a transaction receipt. The original one-step
+commands remain create-only without a journal or a prior approval check.
+
 To extract multiple templates, select literal replacements and a separate
 output directory. For a login feature with `LoginReceipt`, `login_view.dart`
 and a business-specific file that should stay local, preview with

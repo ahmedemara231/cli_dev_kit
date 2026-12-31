@@ -891,6 +891,117 @@ class CardTemplate {
 ''';
 
   test(
+    'file review binds raw bytes, source, profile and output before journaling',
+    () async {
+      const config = 'schema_version: 1\nprofile: minimal\n';
+      final configuration = write('devkit.yaml', config);
+      final source = write('lib/card.dart', activeExample);
+      write('lib/other.dart', activeExample);
+      const args = [
+        'template',
+        'extract',
+        'lib/card.dart',
+        'card.tmpl',
+        '--replace',
+        'class_name=CardTemplate',
+      ];
+      final before = snapshot();
+      final plan = (await run([...args, '--dry-run'], 0))['data'] as Map;
+      expect(
+        plan['source_sha256'],
+        sha256.convert(source.readAsBytesSync()).toString(),
+      );
+      expect(plan['variables'], ['class_name']);
+      expect(snapshot(), before);
+      final approval = ['--expect-plan', plan['plan_sha256'] as String];
+      final approved = [...args, ...approval];
+      Future<void> refuse(List<String> command) async {
+        final baseline = snapshot();
+        final error = await run(command, 2);
+        expect(jsonEncode(error), isNot(contains('CardTemplate')));
+        expect(snapshot(), baseline);
+      }
+
+      for (final command in [
+        [...approved, '--dry-run'],
+        [...approved, ...approval],
+        [...args, '--expect-plan', 'invalid'],
+        [...approved]..[2] = 'lib/other.dart',
+        [...approved]..[3] = 'other.tmpl',
+        [...approved]..[5] = 'other_name=CardTemplate',
+      ]) {
+        await refuse(command);
+      }
+
+      source.writeAsStringSync('\uFEFF$activeExample');
+      final updated = (await run([...args, '--dry-run'], 0))['data'] as Map;
+      expect(updated['sha256'], plan['sha256']);
+      expect(updated['source_sha256'], isNot(plan['source_sha256']));
+      await refuse(approved);
+      source.writeAsStringSync(activeExample);
+      configuration.writeAsStringSync(config.replaceFirst('minimal', 'custom'));
+      await refuse(approved);
+      configuration.writeAsStringSync(config);
+      expect(snapshot(), before);
+
+      final result = (await run(approved, 0))['data'] as Map;
+      expect(result['plan_sha256'], plan['plan_sha256']);
+      expect(result['sha256'], plan['sha256']);
+      final journal = await run([
+        'transaction',
+        'inspect',
+        result['transaction_id'] as String,
+      ], 0);
+      expect(journal['data']['status'], 'complete');
+      await refuse(approved);
+    },
+  );
+
+  test(
+    'skill approval rejects equivalent local and reselected examples',
+    () async {
+      await run(['init'], 0);
+      for (final skill in ['catalog', 'alternate']) {
+        write(
+          'skills/$skill/SKILL.md',
+          manifest.replaceFirst('name: catalog', 'name: $skill'),
+        );
+        write('skills/$skill/examples/card.dart', activeExample);
+      }
+      const target = 'out.tmpl';
+      final args = createFromSkill(target);
+      final before = snapshot();
+      final plan = (await run([...args, '--dry-run'], 0))['data'] as Map;
+      final approval = ['--expect-plan', plan['plan_sha256'] as String];
+      for (final changed in [
+        createFromSkill(target, skill: 'alternate'),
+        [
+          'template',
+          'extract',
+          'skills/catalog/examples/card.dart',
+          target,
+          '--replace',
+          'class_name=CardTemplate',
+        ],
+      ]) {
+        final other = (await run([...changed, '--dry-run'], 0))['data'] as Map;
+        expect(other['sha256'], plan['sha256']);
+        expect(other['source_sha256'], plan['source_sha256']);
+        final result = await run([...changed, ...approval], 2);
+        expect(jsonEncode(result), contains('reviewed plan'));
+        expect(snapshot(), before);
+      }
+      final result = (await run([...args, ...approval], 0))['data'] as Map;
+      expect(result['plan_sha256'], plan['plan_sha256']);
+      expect(jsonEncode(result), isNot(contains('active_fixture')));
+      expect(
+        File(p.join(root.path, target)).readAsStringSync(),
+        activeExample.replaceFirst('CardTemplate', '{{class_name}}'),
+      );
+    },
+  );
+
+  test(
     'screens links and selectors before publishing file or skill templates',
     () async {
       await run(['init'], 0);
