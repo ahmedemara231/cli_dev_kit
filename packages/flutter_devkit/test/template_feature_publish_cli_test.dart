@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -134,6 +135,66 @@ void main() {
       expect(recovery['paths'], hasLength(2));
       for (final row in recovery['paths'] as List) {
         expect(row['disposition'], 'preserve_completed');
+      }
+    },
+  );
+
+  test(
+    'reports partial publication and preserves competing files and edits',
+    () async {
+      final plan = await preview();
+      final first = file(item);
+      final second = file(route);
+      const competing = 'another writer';
+      const edited = 'developer edit';
+      final outer = Zone.current;
+      var injected = false;
+      // Use real files and exclusive creation. Interpose only to publish a
+      // competing file after preflight, just before the second reservation.
+      final error = await IOOverrides.runZoned(
+        () => run(apply(plan), expected: 4, writes: true),
+        createFile: (path) => outer.run(() {
+          final target = File(path);
+          if (!injected &&
+              p.basename(path) == p.basename(route) &&
+              first.existsSync()) {
+            expect(first.readAsStringSync(), templates[item]);
+            target.createSync(exclusive: true);
+            target.writeAsStringSync(competing);
+            injected = true;
+          }
+          return target;
+        }),
+      );
+      expect(injected, isTrue);
+      expect(error['created'], [item]);
+      expect(error['path'], route);
+      final id = error['transaction_id'] as String;
+      final details = await run(['transaction', 'inspect', id]);
+      expect(details['status'], 'incomplete');
+      final rows = (details['paths'] as List).cast<Map>();
+      expect(rows.map((row) => row['path']), [item, route]);
+      expect(rows.map((row) => row['recorded_created']), [true, false]);
+      expect(rows.map((row) => row['status']), ['matches', 'changed']);
+      Future<void> checkRecovery(int candidates, String disposition) async {
+        final recovery = await run(['transaction', 'plan-recovery', id]);
+        expect(recovery['review_candidates'], candidates);
+        final paths = (recovery['paths'] as List).cast<Map>();
+        expect(paths.map((row) => row['disposition']), [
+          disposition,
+          'preserve_changed',
+        ]);
+        expect(second.readAsStringSync(), competing);
+      }
+
+      await checkRecovery(1, 'review_candidate');
+      first.writeAsStringSync(edited);
+      await checkRecovery(0, 'preserve_changed');
+      await run(apply(plan), expected: 2);
+      expect(first.readAsStringSync(), edited);
+      expect(second.readAsStringSync(), competing);
+      for (final entry in sources.entries) {
+        expect(file('$feature/${entry.key}').readAsStringSync(), entry.value);
       }
     },
   );

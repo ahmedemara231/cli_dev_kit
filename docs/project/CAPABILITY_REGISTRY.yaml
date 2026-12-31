@@ -1130,6 +1130,7 @@ capabilities:
   - 20
   - 49
   - 62
+  - 88
   priority: P0
   phase: 2
   dependencies:
@@ -1208,7 +1209,8 @@ capabilities:
     - T-003ay/Named feature source review
     - T-003az/Reviewed feature extraction
     - T-003ba/Guided input safety
-    source_revision: T-003ba checkpoint
+    - T-003bb/Feature interruption
+    source_revision: T-003bb checkpoint
   limitations:
   - Checks cover effective custom generator definitions, exact local file presence, bounded UTF-8 and recognized
     placeholder declarations. Guided extraction covers a Dart file, skill example or bounded named feature.
@@ -1217,8 +1219,8 @@ capabilities:
   remaining_tasks:
   - Bind reviewed file and skill extraction to exact source bytes and selection.
   - Extend template registration and validate rendered output with approved variables and golden fixtures.
-  - Check cross-platform feature extraction and interrupted multi-file publication.
-  next_action: Verify interrupted multi-file publication in T-003bb.
+  - Check native CI for extraction and interrupted multi-file publication.
+  next_action: Bind reviewed file and skill extraction to exact inputs in T-003bc.
 - id: C13
   name: Project Intelligence
   specification_refs:
