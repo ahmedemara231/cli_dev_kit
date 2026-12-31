@@ -270,6 +270,31 @@ business data yourself before sharing a template. The existing
 `template extract SOURCE OUTPUT --replace NAME=LITERAL` form still creates
 one explicitly selected template.
 
+To extract multiple templates, select literal replacements and a separate
+output directory. For a login feature with `LoginReceipt`, `login_view.dart`
+and a business-specific file that should stay local, preview with
+
+```sh
+devkit --json template extract login --output templates/login \
+  --replace class_name=Login --replace name=login \
+  --exclude business.dart --dry-run
+```
+
+Check every listed path, replacement and exclusion. Repeat the command
+with `--expect-plan SHA` in place of `--dry-run`, using `data.plan_sha256`.
+Approval covers the project, profile, all reviewed source hashes (including
+excluded files), and every destination and template hash. Each selected file
+must contain a replacement, and each literal must match at least once.
+The longest match wins. Exclusions are exact paths relative to the feature
+directory. All source safety checks still apply to excluded files.
+
+The command keeps subdirectories and appends `.tmpl`, for example
+`templates/login/data/login_receipt.dart.tmpl`. It creates a journal
+and refuses existing files. Use `transaction inspect ID` and
+`transaction plan-recovery ID` after an interruption. Multiple creates
+can be interrupted between files. Register each output as a generator
+template and check imports and business rules before reusing it.
+
 #### Conditional source with Mason
 
 Set `template_engine: mason` on a generator or pass `--template-engine mason`

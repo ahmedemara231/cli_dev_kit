@@ -129,6 +129,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C12.5 | `template extract SOURCE OUTPUT --replace NAME=LITERAL` | `test/template_cli_test.dart`. Developer-guided extraction with dry-run parity and a golden `make` round trip. |
 | C12.6 | `template create OUTPUT --from-skills NAME --example PATH --replace NAME=LITERAL` | `test/template_cli_test.dart`. Creates a template from one explicit active or exact-version skill example. |
 | C12.7 | `template extract FEATURE [--root PARENT]` | Read-only ordered Dart inventory with source_sha256. Minimal defaults to lib/features. Other profiles supply a parent. |
+| C12.8 | `template extract FEATURE --output DIR --replace NAME=LITERAL [--exclude FILE] (--dry-run or --expect-plan SHA)` | Exact exclusions are feature-relative. The full source set and output selection are bound to approval. Apply appends .tmpl and records a journal. |
 | C04.4 | `rule explain ID` | `test/rule_explain_cli_test.dart`. Evaluates one exact effective rule and reports its evidence. |
 | C04.5 | `rule add FILE` | `test/rule_catalog_cli_test.dart`. Creates a managed local rule version with optional dry-run evidence. |
 | C04.6 | `rule inspect ID VERSION`, `rule list --versions` | `test/rule_catalog_cli_test.dart`. Checks one exact record or lists bounded managed metadata. |

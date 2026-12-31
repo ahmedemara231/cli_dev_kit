@@ -530,6 +530,26 @@ final class GenerationService {
         'Choose Dart source and a non-Dart template output file.',
       );
     }
+    final (text, issue) = _readBoundedTemplate(segments);
+    if (text == null) {
+      throw FormatException('Cannot read selected Dart source ($issue).');
+    }
+    if (text.contains('{{') || secretFindings(text, source).isNotEmpty) {
+      throw const FormatException(
+        'Selected source contains template syntax or possible credentials.',
+      );
+    }
+
+    return extractTemplates({output: text}, replacements);
+  }
+
+  /// Replace literals across previously captured, screened Dart sources.
+  /// Require an explicit replacement in every selected document so unrelated
+  /// files cannot silently pass through as unchanged templates.
+  static Map<String, String> extractTemplates(
+    Map<String, String> sourcesByOutput,
+    Map<String, String> replacements,
+  ) {
     if (replacements.isEmpty) {
       throw const FormatException('Select at least one literal replacement.');
     }
@@ -544,46 +564,51 @@ final class GenerationService {
       }
       variablesByLiteral[literal] = name;
     }
-    final (text, issue) = _readBoundedTemplate(segments);
-    if (text == null) {
-      throw FormatException('Cannot read selected Dart source ($issue).');
-    }
-    if (text.contains('{{') || secretFindings(text, source).isNotEmpty) {
-      throw const FormatException(
-        'Selected source contains template syntax or possible credentials.',
-      );
-    }
-
     final literals = variablesByLiteral.keys.toList()
       ..sort((first, second) => second.length.compareTo(first.length));
     final pattern = RegExp(literals.map(RegExp.escape).join('|'));
     final matched = <String>{};
-    final draft = StringBuffer();
-    var offset = 0;
-    for (final match in pattern.allMatches(text)) {
-      final literal = match.group(0)!;
-      final name = variablesByLiteral[literal]!;
-      draft
-        ..write(text.substring(offset, match.start))
-        ..write('{{$name}}');
-      if (draft.length > _maxTemplateBytes) {
-        throw const FormatException('Extracted template exceeds 16 MiB.');
+    final results = <String, String>{};
+    var remaining = _maxTemplateBytes;
+    for (final MapEntry(key: output, value: text) in sourcesByOutput.entries) {
+      final draft = StringBuffer();
+      var offset = 0;
+      for (final match in pattern.allMatches(text)) {
+        final literal = match.group(0)!;
+        final name = variablesByLiteral[literal]!;
+        draft
+          ..write(text.substring(offset, match.start))
+          ..write('{{$name}}');
+        if (draft.length > remaining) {
+          throw const FormatException('Extracted template exceeds 16 MiB.');
+        }
+        matched.add(literal);
+        offset = match.end;
       }
-      matched.add(literal);
-      offset = match.end;
+      if (offset == 0) {
+        throw const FormatException(
+          'Each selected file needs a replacement. Exclude unrelated files explicitly.',
+        );
+      }
+      draft.write(text.substring(offset));
+      final content = draft.toString();
+      remaining -= content.length > remaining
+          ? content.length
+          : utf8.encode(content).length;
+      if (remaining < 0) {
+        throw const FormatException('Extracted templates exceed 16 MiB.');
+      }
+      if (_renderText(content, replacements) != text) {
+        throw const FormatException('Ambiguous replacement boundaries.');
+      }
+      results[output] = content;
     }
     if (matched.length != variablesByLiteral.length) {
       throw const FormatException(
         'At least one selected literal has no replacement site.',
       );
     }
-    draft.write(text.substring(offset));
-    final content = draft.toString();
-    if (content.length > _maxTemplateBytes ||
-        utf8.encode(content).length > _maxTemplateBytes) {
-      throw const FormatException('Extracted template exceeds 16 MiB.');
-    }
-    return {output: content};
+    return results;
   }
 
   /// Checks exact configured template file paths without opening the files.

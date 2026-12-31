@@ -118,6 +118,8 @@ Commands
   template inspect GENERATOR                Show metadata for an exact custom template
   template validate GENERATOR               Check bounded source and declared placeholders
   template extract FEATURE [--root PARENT] Review feature Dart sources without writing
+                   [--output DIR --replace NAME=LITERAL [--exclude FILE]
+                    (--dry-run | --expect-plan SHA)]
   template extract SOURCE OUTPUT --replace NAME=LITERAL
                                             Extract a template from selected Dart source
   template create OUTPUT --from-skills NAME --example PATH
@@ -1562,41 +1564,13 @@ final class DevKitCli {
             ..addOption('example', mandatory: true)
             ..addOption('skill-version');
         } else {
-          parser.addMultiOption('root', splitCommas: false);
+          parser
+            ..addMultiOption('root', splitCommas: false)
+            ..addMultiOption('output', splitCommas: false)
+            ..addMultiOption('exclude', splitCommas: false)
+            ..addMultiOption('expect-plan', splitCommas: false);
         }
         final local = parser.parse(command.skip(1).toList());
-        if (!fromSkill) {
-          final roots = local.multiOption('root');
-          if (local.rest.length == 1) {
-            if (roots.length > 1 || local.wasParsed('replace')) {
-              throw const FormatException(
-                'Review one feature with at most one --root parent.',
-              );
-            }
-            if (roots.isEmpty && generation.profile != 'minimal') {
-              throw const FormatException(
-                'Supply --root PARENT for this profile.',
-              );
-            }
-            return _Result.ok(
-              await FeatureTemplateSources(
-                project,
-              ).review(local.rest.single, roots.firstOrNull ?? 'lib/features'),
-            );
-          }
-          if (roots.isNotEmpty) {
-            throw const FormatException(
-              '--root applies only to named feature review.',
-            );
-          }
-        }
-        _requireCount(
-          local.rest,
-          fromSkill ? 1 : 2,
-          fromSkill
-              ? 'template create OUTPUT --from-skills NAME --example PATH [--skill-version VERSION] --replace NAME=LITERAL'
-              : 'template extract SOURCE OUTPUT --replace NAME=LITERAL',
-        );
         final replacements = <String, String>{};
         for (final assignment in local.multiOption('replace')) {
           final separator = assignment.indexOf('=');
@@ -1609,6 +1583,35 @@ final class DevKitCli {
           }
           replacements[name] = assignment.substring(separator + 1);
         }
+        if (!fromSkill) {
+          if (local.rest.length == 1) {
+            return _extractFeatureTemplates(
+              project,
+              config,
+              generation.profile,
+              local,
+              replacements,
+              dryRun,
+            );
+          }
+          if (const [
+            'root',
+            'output',
+            'exclude',
+            'expect-plan',
+          ].any(local.wasParsed)) {
+            throw const FormatException(
+              'Feature options require one feature name.',
+            );
+          }
+        }
+        _requireCount(
+          local.rest,
+          fromSkill ? 1 : 2,
+          fromSkill
+              ? 'template create OUTPUT --from-skills NAME --example PATH [--skill-version VERSION] --replace NAME=LITERAL'
+              : 'template extract SOURCE OUTPUT --replace NAME=LITERAL',
+        );
         final source = fromSkill
             ? GuidanceService(project.root, config).selectSkillExample(
                 local.option('from-skills')!,
@@ -1625,6 +1628,95 @@ final class DevKitCli {
       default:
         throw const FormatException('Usage: devkit $syntax');
     }
+  }
+
+  Future<_Result> _extractFeatureTemplates(
+    Project project,
+    Map<String, dynamic> config,
+    String profile,
+    ArgResults local,
+    Map<String, String> replacements,
+    bool dryRun,
+  ) async {
+    final roots = local.multiOption('root');
+    final outputs = local.multiOption('output');
+    final approvals = local.multiOption('expect-plan');
+    final excluded = local.multiOption('exclude');
+    if (roots.length > 1 || outputs.length > 1 || approvals.length > 1) {
+      throw const FormatException(
+        'Supply one feature parent, output and approval at most.',
+      );
+    }
+    if (roots.isEmpty && profile != 'minimal') {
+      throw const FormatException('Supply --root PARENT for this profile.');
+    }
+    final expected = approvals.firstOrNull;
+    if (outputs.isEmpty) {
+      if (replacements.isNotEmpty || excluded.isNotEmpty || expected != null) {
+        throw const FormatException(
+          'Feature extraction options require --output DIR.',
+        );
+      }
+    } else {
+      if (replacements.isEmpty) {
+        throw const FormatException(
+          'Choose explicit --replace NAME=LITERAL values.',
+        );
+      }
+      if (expected != null && (dryRun || !_sha256Digest.hasMatch(expected))) {
+        throw const FormatException(
+          'Supply one reviewed digest on apply only.',
+        );
+      }
+      if (!dryRun && expected == null) {
+        return _Result.error(
+          7,
+          'approval_required',
+          'Preview the templates with --dry-run and apply with --expect-plan SHA.',
+        );
+      }
+    }
+    final (:evidence, :files) = await FeatureTemplateSources(project).capture(
+      local.rest.single,
+      roots.firstOrNull ?? 'lib/features',
+      output: outputs.firstOrNull,
+      exclude: excluded,
+    );
+    if (outputs.isEmpty) return _Result.ok(evidence);
+    final published = await _apply(
+      project,
+      config,
+      GenerationService.extractTemplates(files, replacements),
+      dryRun,
+      journal: true,
+      reviewPlan: (digests) {
+        final plan = {
+          'operation': 'template extract',
+          'output': outputs.single,
+          'excluded': excluded.toList()..sort(),
+          'schema_version': 1,
+          'project': project.path,
+          'profile': profile,
+          'profile_version': config['profile_version'],
+          'source_sha256': evidence['source_sha256'],
+          'sha256': digests,
+        };
+        final digest = sha256.convert(utf8.encode(jsonEncode(plan))).toString();
+        if (expected != null && expected != digest) {
+          throw const FormatException(
+            'Templates no longer match the reviewed plan.',
+          );
+        }
+        return digest;
+      },
+    );
+    if (published.code != 0) return published;
+    return _Result.ok({
+      ...evidence,
+      ...published.data,
+      'excluded': excluded.toList()..sort(),
+      'variables': replacements.keys.toList()..sort(),
+    });
   }
 
   Future<_Result> _decision(

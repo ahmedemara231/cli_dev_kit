@@ -22,7 +22,12 @@ final class FeatureTemplateSources {
   );
   static final _name = RegExp(r'^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$');
 
-  Future<Map<String, Object?>> review(String feature, String parent) async {
+  Future<({Map<String, Object?> evidence, Map<String, String> files})> capture(
+    String feature,
+    String parent, {
+    String? output,
+    List<String> exclude = const [],
+  }) async {
     if (!_name.hasMatch(feature)) throw _invalid;
     final directory = '$parent/$feature';
     try {
@@ -70,6 +75,19 @@ final class FeatureTemplateSources {
       paths.sort();
       var remaining = maxProjectDocumentBytes;
       final sources = <Map<String, Object?>>[];
+      final selected = <String, String>{};
+      final excluded = exclude.toSet();
+      if (excluded.length != exclude.length) throw _invalid;
+      if (output != null) {
+        _safePath(output);
+        final target = output.toLowerCase();
+        final origin = directory.toLowerCase();
+        if (target == origin ||
+            target.startsWith('$origin/') ||
+            origin.startsWith('$target/')) {
+          throw _invalid;
+        }
+      }
       for (final path in paths) {
         final snapshot = readSnapshotRecord(
           project,
@@ -81,6 +99,14 @@ final class FeatureTemplateSources {
                 containsRecognizedCredential(text)) {
               throw _invalid;
             }
+            if (output != null) {
+              final tail = path.substring(directory.length + 1);
+              if (!excluded.remove(tail)) {
+                final destination = '$output/$tail.tmpl';
+                _safePath(destination);
+                selected[destination] = text;
+              }
+            }
             remaining -= bytes.length;
             return {'path': path, 'bytes': bytes.length};
           },
@@ -89,7 +115,10 @@ final class FeatureTemplateSources {
         );
         sources.add({...snapshot.record, 'sha256': snapshot.sha256});
       }
-      return {
+      if (excluded.isNotEmpty || (output != null && selected.isEmpty)) {
+        throw _invalid;
+      }
+      final evidence = <String, Object?>{
         'feature': feature,
         'directory': directory,
         'sources': sources,
@@ -97,6 +126,7 @@ final class FeatureTemplateSources {
             .convert(utf8.encode(jsonEncode(sources)))
             .toString(),
       };
+      return (evidence: evidence, files: selected);
     } on FileSystemException {
       throw _invalid;
     } on FormatException catch (error) {

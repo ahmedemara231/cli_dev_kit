@@ -218,4 +218,46 @@ void main() {
         ? 'Creating symbolic links may require privileges.'
         : false,
   );
+
+  test('rejects ambiguous or unsafe multi-file extraction options', () async {
+    write('$directory/view.dart', source);
+    const options = ['login', '--replace', 'class_name=PrivateMarker'];
+    const output = ['--output', 'templates/auth'];
+    for (final args in [
+      ['--output', directory],
+      ['--output', '$directory/drafts'],
+      ['--output', 'lib/features'],
+      ['--output', '.devkit/profiles'],
+      ['--output', 'templates/../elsewhere'],
+      [...output, ...output],
+      [...output, '--exclude', 'missing.dart'],
+      [...output, '--exclude', 'view.dart'],
+      [...output, '--exclude', 'view.dart', '--exclude', 'view.dart'],
+      [...output, '--replace', 'name=PrivateMarker'],
+      [...output, '--expect-plan', 'a' * 64],
+      [...output, '--replace', 'class_name=other'],
+    ]) {
+      await review([...options, ...args, '--dry-run'], expected: 2);
+    }
+    for (final values in [
+      ['invalid'],
+      ['A' * 64],
+      ['a' * 64, '--expect-plan', 'a' * 64],
+    ]) {
+      await review([
+        ...options,
+        ...output,
+        '--expect-plan',
+        ...values,
+      ], expected: 2);
+    }
+    await review(['login', ...output, '--dry-run'], expected: 2);
+    await review([
+      '$directory/view.dart',
+      'out.tmpl',
+      ...output,
+      '--replace',
+      'class_name=PrivateMarker',
+    ], expected: 2);
+  });
 }
