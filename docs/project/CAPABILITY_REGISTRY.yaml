@@ -1129,6 +1129,7 @@ capabilities:
   specification_refs:
   - 20
   - 49
+  - 62
   priority: P0
   phase: 2
   dependencies:
@@ -1173,6 +1174,12 @@ capabilities:
       literal replacements, with reproducible outputs and journaled create-only writes.
     specification_section: 20
     status: verified
+  - id: C12.9
+    requirement: Refuse recognized credentials in guided extraction sources, paths
+      and placeholder names, ambiguous skill selection, undeclarable placeholders
+      and managed output destinations before writing.
+    specification_section: 62
+    status: verified
   acceptance_criteria:
   - Extract safe parameterized templates with guided variables and reproducible golden outputs.
   implementation_paths:
@@ -1200,16 +1207,18 @@ capabilities:
     - T-003t/Template creation from skill examples
     - T-003ay/Named feature source review
     - T-003az/Reviewed feature extraction
-    source_revision: T-003az checkpoint
+    - T-003ba/Guided input safety
+    source_revision: T-003ba checkpoint
   limitations:
   - Checks cover effective custom generator definitions, exact local file presence, bounded UTF-8 and recognized
     placeholder declarations. Guided extraction covers a Dart file, skill example or bounded named feature.
     Review business data and imports manually. Extracted files require explicit registration.
   blockers: []
   remaining_tasks:
+  - Bind reviewed file and skill extraction to exact source bytes and selection.
   - Extend template registration and validate rendered output with approved variables and golden fixtures.
   - Check cross-platform feature extraction and interrupted multi-file publication.
-  next_action: Harden guided extraction in T-003ba, then verify interrupted multi-file publication in T-003bb.
+  next_action: Verify interrupted multi-file publication in T-003bb.
 - id: C13
   name: Project Intelligence
   specification_refs:

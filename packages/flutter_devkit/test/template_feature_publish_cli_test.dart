@@ -138,6 +138,14 @@ void main() {
     },
   );
 
+  test('does not publish a credential-shaped replacement name', () async {
+    final token = 'ghp_${'a' * 36}';
+    final args = [...selected];
+    args[args.indexOf('name=login')] = '$token=login';
+    final result = await run([...args, '--dry-run'], expected: 2);
+    expect(jsonEncode(result), isNot(contains(token)));
+  });
+
   test('regenerates both templates with a different feature name', () async {
     await run(apply(await preview()), writes: true);
     write('devkit.yaml', '''

@@ -14,7 +14,7 @@ import 'project.dart'
         maxProjectDocumentBytes,
         profileIdentifierPattern,
         validateRelativePath;
-import 'security.dart' show containsRecognizedCredential, secretFindings;
+import 'security.dart' show containsRecognizedCredential;
 import 'semantic_version.dart';
 
 /// Resolves project-local generators into a plan of relative Dart paths.
@@ -521,8 +521,19 @@ final class GenerationService {
     String output,
     Map<String, String> replacements,
   ) {
+    if (containsRecognizedCredential(source) ||
+        containsRecognizedCredential(output)) {
+      throw const FormatException('Choose paths without credentials.');
+    }
     validateRelativePath(source);
-    validateRelativePath(output);
+    final destination = validateRelativePath(output);
+    if (destination.any((part) => part.startsWith('.')) ||
+        const {
+          configurationFile,
+          'pubspec.yaml',
+        }.contains(output.toLowerCase())) {
+      throw const FormatException('Choose an ordinary template destination.');
+    }
     final segments = _pathSegments(source);
     _pathSegments(output);
     if (!source.endsWith('.dart') || output.toLowerCase().endsWith('.dart')) {
@@ -534,7 +545,7 @@ final class GenerationService {
     if (text == null) {
       throw FormatException('Cannot read selected Dart source ($issue).');
     }
-    if (text.contains('{{') || secretFindings(text, source).isNotEmpty) {
+    if (text.contains('{{') || containsRecognizedCredential(text)) {
       throw const FormatException(
         'Selected source contains template syntax or possible credentials.',
       );
@@ -555,7 +566,8 @@ final class GenerationService {
     }
     final variablesByLiteral = <String, String>{};
     for (final MapEntry(key: name, value: literal) in replacements.entries) {
-      if (_placeholder.firstMatch('{{$name}}')?.group(1) != name ||
+      if (!_identifier.hasMatch(name) ||
+          containsRecognizedCredential(name) ||
           literal.isEmpty ||
           variablesByLiteral.containsKey(literal)) {
         throw const FormatException(

@@ -891,6 +891,81 @@ class CardTemplate {
 ''';
 
   test(
+    'screens links and selectors before publishing file or skill templates',
+    () async {
+      await run(['init'], 0);
+      write('skills/catalog/SKILL.md', manifest);
+      const local = [
+        'template',
+        'extract',
+        'lib/card.dart',
+        'out.source',
+        '--replace',
+        'class_name=CardTemplate',
+      ];
+      final token = 'ghp_${'a' * 36}';
+      const marker = 'never_disclose';
+      Future<void> refuse(List<String> command) async {
+        final before = snapshot();
+        for (final options in [
+          <String>['--dry-run'],
+          <String>[],
+        ]) {
+          final report = jsonEncode(await run([...command, ...options], 2));
+          expect(report, isNot(contains(token)));
+          expect(report, isNot(contains(marker)));
+          expect(snapshot(), before);
+        }
+      }
+
+      for (final link in [
+        'https://user:$marker@example.invalid/card',
+        'https://example.invalid/card?access_token=$marker',
+      ]) {
+        final text = "$activeExample\nconst endpoint = '$link';\n";
+        write('lib/card.dart', text);
+        write('skills/catalog/examples/card.dart', text);
+        await refuse(local);
+        await refuse(createFromSkill('out.source'));
+      }
+      write('lib/card.dart', activeExample);
+      write('skills/catalog/examples/card.dart', activeExample);
+      for (final command in [
+        [...local]..[2] = '../$token.dart',
+        [...local]..[3] = 'templates/$token.source',
+        [...local]..[3] = '.DevKit/skills/new.source',
+        [...local]..[3] = '.git/config',
+        [...local]..[3] = 'pubspec.yaml',
+        [...local]..[5] = '$token=CardTemplate',
+        [...local]..[5] = 'label__text=CardTemplate',
+        [...local]..[5] = 'label_=CardTemplate',
+        createFromSkill('.devkit/skills/catalog/extra.source'),
+        createFromSkill('out.source', skill: token),
+      ]) {
+        await refuse(command);
+      }
+    },
+  );
+
+  test(
+    'rejects duplicate skill selectors instead of using the last one',
+    () async {
+      await run(['init'], 0);
+      write('skills/catalog/SKILL.md', manifest);
+      write('skills/catalog/examples/card.dart', activeExample);
+      final before = snapshot();
+      for (final option in ['--from-skills', '--example', '--skill-version']) {
+        final args = createFromSkill('out.source');
+        args.insertAll(3, [option, 'unavailable']);
+        if (option == '--skill-version') args.addAll([option, '1.0.0']);
+        final result = await run(args, 2);
+        expect(jsonEncode(result), contains('one skill'));
+        expect(snapshot(), before);
+      }
+    },
+  );
+
+  test(
     'creates from the active example or the exact managed version',
     () async {
       await run(['init'], 0);

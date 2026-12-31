@@ -278,6 +278,7 @@
 | T-003ay | Review an exact named feature source set and its ordered SHA-256 evidence before guided template extraction. |
 | T-003az | Add approval-bound multi-file feature extraction with guided substitutions, explicit exclusions and a creation journal. |
 | T-002ao | Verify E02.2 and close the dynamic generator registry against integrated CI and an isolated global activation. |
+| T-003ba | Harden file and skill extraction against credential-bearing links, managed destinations and ambiguous selectors. Reject unsafe replacement names across all extraction modes. |
 | T-002am WIP | Add optional make approval before journal and publication. Integrated tests pending. |
 | T-002ab | Close E01 after all 26 supported generators, minimal starter and integrated CI were verified. |
 | T-009d1 | Capture pinned Android Gradle and AGP rules and replay exact revision matches in release ranges and upgrade plans. |

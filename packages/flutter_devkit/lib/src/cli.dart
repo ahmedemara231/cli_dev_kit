@@ -1560,9 +1560,9 @@ final class DevKitCli {
           ..addMultiOption('replace', splitCommas: false);
         if (fromSkill) {
           parser
-            ..addOption('from-skills', mandatory: true)
-            ..addOption('example', mandatory: true)
-            ..addOption('skill-version');
+            ..addMultiOption('from-skills', splitCommas: false)
+            ..addMultiOption('example', splitCommas: false)
+            ..addMultiOption('skill-version', splitCommas: false);
         } else {
           parser
             ..addMultiOption('root', splitCommas: false)
@@ -1612,13 +1612,31 @@ final class DevKitCli {
               ? 'template create OUTPUT --from-skills NAME --example PATH [--skill-version VERSION] --replace NAME=LITERAL'
               : 'template extract SOURCE OUTPUT --replace NAME=LITERAL',
         );
-        final source = fromSkill
-            ? GuidanceService(project.root, config).selectSkillExample(
-                local.option('from-skills')!,
-                local.option('example')!,
-                version: local.option('skill-version'),
-              )
-            : local.rest[0];
+        final String source;
+        if (fromSkill) {
+          final skills = local.multiOption('from-skills');
+          final examples = local.multiOption('example');
+          final versions = local.multiOption('skill-version');
+          if (skills.length != 1 ||
+              examples.length != 1 ||
+              versions.length > 1 ||
+              [
+                ...skills,
+                ...examples,
+                ...versions,
+              ].any(containsRecognizedCredential)) {
+            throw const FormatException(
+              'Select one skill, one example and at most one version without credentials.',
+            );
+          }
+          source = GuidanceService(project.root, config).selectSkillExample(
+            skills.single,
+            examples.single,
+            version: versions.firstOrNull,
+          );
+        } else {
+          source = local.rest.first;
+        }
         return _apply(
           project,
           config,

@@ -268,7 +268,11 @@ Use exact spelling. Links, hidden directory trees, invalid UTF-8, existing
 template markers and recognized credentials block review. Check for private
 business data yourself before sharing a template. The existing
 `template extract SOURCE OUTPUT --replace NAME=LITERAL` form still creates
-one explicitly selected template.
+one explicitly selected template. File and skill extraction screen for
+recognized credentials, including URLs with user information or sensitive
+query values. Choose an ordinary output outside hidden directories and
+project configuration. Supply each skill selector once. Replacement names
+use lowercase snake case, like `class_name` or `item_label`.
 
 To extract multiple templates, select literal replacements and a separate
 output directory. For a login feature with `LoginReceipt`, `login_view.dart`
