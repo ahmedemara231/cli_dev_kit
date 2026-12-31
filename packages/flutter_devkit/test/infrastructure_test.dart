@@ -196,7 +196,36 @@ part of '../whole.dart';
 enum Mode { live, simulated }
 ''');
       write('lib/demo.dart', "export 'src/whole.dart';\n");
-      final report = await discover(roots: ['lib/src', 'lib/src/parts']);
+      final report = await discover(
+        roots: ['lib/src', 'lib/src/parts'],
+        roles: {
+          'declared': {
+            'symbol': 'Mode',
+            'source': 'lib/src/parts/fragment.dart',
+            'library_uri': 'package:demo/demo.dart',
+          },
+          'owner': {'symbol': 'Mode', 'source': 'lib/src/whole.dart'},
+          'wrong_case': {
+            'symbol': 'Mode',
+            'source': 'lib/src/parts/Fragment.dart',
+          },
+          'wrong_library': {
+            'symbol': 'Mode',
+            'source': 'lib/src/parts/fragment.dart',
+            'library_uri': 'package:demo/other.dart',
+          },
+        },
+      );
+      final roles = rows(report, 'roles');
+      expect(roles.first['contract_id'], 'package:demo/src/whole.dart#Mode');
+      expect(
+        roles.skip(1).map((row) => row['status']),
+        everyElement('missing'),
+      );
+      expect(
+        roles.skip(1).map((row) => row['candidates']),
+        everyElement(isEmpty),
+      );
       expect(rows(report, 'findings'), isEmpty);
       final symbols = rows(report, 'symbols');
       expect(symbols.map((symbol) => symbol['name']), [
@@ -243,6 +272,34 @@ enum Mode { live, simulated }
       expect(findings.last['codes'], contains('uri_does_not_exist'));
     },
   );
+
+  test('rejects unsafe declaration selectors without echoing paths', () async {
+    for (final source in [
+      null,
+      42,
+      '',
+      '/private.dart',
+      '../private.dart',
+      'lib/.git/private.dart',
+      'package:demo/private.dart',
+      'lib/source.txt',
+    ]) {
+      await expectLater(
+        discover(
+          roles: {
+            'lookup': {'symbol': 'Store', 'source': source},
+          },
+        ),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            allOf(contains('Role source'), isNot(contains('private.dart'))),
+          ),
+        ),
+      );
+    }
+  });
 
   test('rejects invalid role selectors before walking roots', () async {
     await expectLater(

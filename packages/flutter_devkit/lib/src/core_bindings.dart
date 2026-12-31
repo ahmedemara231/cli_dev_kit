@@ -74,7 +74,7 @@ final class CoreBindings {
     if (status != 'resolved') {
       final remedy = switch (status) {
         'ambiguous' =>
-          'Select the intended library_uri in infrastructure_roles.',
+          'Select the intended source or library_uri in infrastructure_roles.',
         'not_importable' =>
           'Use a symbol exported by a public package library.',
         _ => 'Check the symbol selector and configured infrastructure roots.',

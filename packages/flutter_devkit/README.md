@@ -225,6 +225,23 @@ existing `LogoutReceipt` class. After removing the temporary draft and
 source template, the test runs `make summary logout_receipt` and exercises
 the generated summary with both receipt outcomes.
 
+If more than one library declares a symbol, narrow the role in
+`devkit.yaml` to its exact project-relative Dart declaration. For example,
+
+```yaml
+infrastructure_roots: [lib/src]
+infrastructure_roles:
+  request_client:
+    symbol: RequestClient
+    source: lib/src/client.dart
+    library_uri: package:demo/demo.dart
+```
+
+Both selectors are optional. When supplied they must agree. For a declaration
+in a Dart part, use the part path as `source`. This filter cannot add a root
+or authorize a private import. Use a public `library_uri` to choose between
+multiple exports. Check `devkit core validate` before generation.
+
 Create a portable generator from a project template with
 `devkit generator create label drafts/label.json --template templates/label --output lib/labels --naming '{{name}}_label.dart' --input value --dry-run`.
 Repeat `--input` for each required custom placeholder and `--requires` for

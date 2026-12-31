@@ -5014,6 +5014,12 @@ capabilities:
     requirement: Apply section 17 (Core-first generation and implementation) to Infrastructure Role Mapping.
     specification_section: 17
     status: partially_implemented
+  - id: E06.3
+    requirement: Narrow a public symbol by exact project-relative Dart declaration
+      source and optional library URI without extending discovery or bypassing
+      verified public imports.
+    specification_section: 16
+    status: verified
   acceptance_criteria:
   - Resolve logical roles by exported identity, enforce contracts and surface missing or ambiguous bindings.
   implementation_paths:
@@ -5039,14 +5045,15 @@ capabilities:
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-012c/Custom architecture Flutter
-    source_revision: T-012c checkpoint
+    - T-003bf/Role source selection
+    source_revision: T-003bf checkpoint
   limitations:
   - Explicit template variables accept resolved public identity. Automatic schema UI reuse and signature
     compatibility review remain open.
   blockers: []
   remaining_tasks:
   - Validate declared capabilities and reuse compatible shared components during schema-driven generation.
-  next_action: Implement exact source matching in T-003bf. Contract suitability and schema-driven component reuse remain open.
+  next_action: Check broken library parts before binding imports in T-003bg. Signature suitability and schema-driven component reuse remain open.
 - id: E07
   name: Core-First Implementation
   specification_refs:

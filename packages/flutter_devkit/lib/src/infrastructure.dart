@@ -500,7 +500,12 @@ List<Map<String, Object?>> _publicSignatures(Iterable<Element> members) {
   return sorted.map(_signature).toList();
 }
 
-typedef _RoleSelector = ({String role, String symbol, String? libraryUri});
+typedef _RoleSelector = ({
+  String role,
+  String symbol,
+  String? libraryUri,
+  String? source,
+});
 
 List<_RoleSelector> _roleSelectors(Object? raw) {
   if (raw == null) return [];
@@ -523,11 +528,26 @@ List<_RoleSelector> _roleSelectors(Object? raw) {
         'Each infrastructure role requires a symbol and may specify a library_uri.',
       );
     }
-    if (value.keys.any((key) => key != 'symbol' && key != 'library_uri')) {
+    if (value.keys.any(
+      (key) => !const {'symbol', 'library_uri', 'source'}.contains(key),
+    )) {
       throw FormatException('Unsupported infrastructure role field: $role.');
+    }
+    final source = value['source'];
+    if (value.containsKey('source')) {
+      const invalid = FormatException(
+        'Role source must be a safe project-relative Dart file.',
+      );
+      if (source is! String || !source.endsWith('.dart')) throw invalid;
+      try {
+        validateRelativePath(source);
+      } on FormatException {
+        throw invalid;
+      }
     }
     selectors.add((
       role: role,
+      source: source as String?,
       symbol: value['symbol'] as String,
       libraryUri: value['library_uri'] as String?,
     ));
@@ -542,6 +562,7 @@ Map<String, Object?> _matchRole(
   final matches = symbols.where((symbol) {
     final imports = symbol['import_uris'] as List<String>;
     return symbol['name'] == selector.symbol &&
+        (selector.source == null || symbol['source'] == selector.source) &&
         (selector.libraryUri == null ||
             symbol['library_uri'] == selector.libraryUri ||
             imports.contains(selector.libraryUri));

@@ -45,6 +45,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C52.9 | `profile verify-install FILE [--from-commit SHA] --expect-descriptor SHA` | Read-only receipt, catalog and member comparison. Exit 4 for drift, exit 2 for invalid reviewed inputs. |
 | C52.10 | `profile inspect-bundle`, `profile install`, `profile verify-install` | Optional advisory profile.dart_sdk and profile.flutter_sdk evidence is evaluated on the selected manifest. |
 | E04–E06, E08 | `core discover`, `core validate`, `core find`, `core index`, `core snapshots`, `core diff` | infrastructure and core snapshot tests |
+| E06.3 | `core discover`, `core validate`, `make TYPE NAME` | Optional `infrastructure_roles.ROLE.source` filters by exact project-relative declaration path within configured discovery. |
 | C03, C04, C28, E34 | `skill list`, `rule list`, `rule validate`, `validate` | guidance and CLI workflow tests |
 | C10, C26, C31, E29, E32 | `feature import`, `feature list`, `feature inspect`, `feature pending`, `feature export` | feature and handoff tests |
 | C16, E24, E25 | `api import`, `api list`, `api operations`, `api diff`, `api generate list`, `api generate form` | contract tests and Flutter smoke fixture |

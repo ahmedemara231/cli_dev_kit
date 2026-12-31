@@ -154,6 +154,31 @@ environment:
     },
   );
 
+  test(
+    'source selects a declaration without bypassing verified exports',
+    () async {
+      write('lib/src/alternate.dart', 'class RequestClient {}\n');
+      write('lib/alternate.dart', "export 'src/alternate.dart';\n");
+      Future<Map<String, String>> resolve(String symbol, String source) =>
+          CoreBindings(
+            project,
+            config({'symbol': symbol, 'source': source}),
+          ).resolve('request_adapter', {});
+      expect(await resolve('RequestClient', 'lib/src/alternate.dart'), {
+        'request_import': 'package:demo/alternate.dart',
+        'request_type': 'RequestClient',
+      });
+      await expectLater(
+        resolve('HiddenClient', 'lib/src/client.dart'),
+        throwsA(error('is not_importable')),
+      );
+      await expectLater(
+        resolve('RequestClient', 'lib/alternate.dart'),
+        throwsA(error('is missing')),
+      );
+    },
+  );
+
   test('fails each unresolved role state explicitly', () async {
     await expectLater(
       CoreBindings(project, config(null)).resolve('request_adapter', {}),

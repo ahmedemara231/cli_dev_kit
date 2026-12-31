@@ -1484,6 +1484,7 @@ infrastructure_roots: [lib/core]
 infrastructure_roles:
   request_client:
     symbol: AppClient
+    source: lib/core/client.dart
     library_uri: 'package:core_fixture/core/client.dart'
 generators:
   connection_report:
@@ -1501,6 +1502,17 @@ generator_role_bindings:
     client_type: {role: request_client, select: symbol}
 ''');
     final before = shared.readAsStringSync();
+    final config = File(p.join(directory.path, 'devkit.yaml'));
+    final selected = config.readAsStringSync();
+    config.writeAsStringSync(
+      selected.replaceFirst(
+        'source: lib/core/client.dart',
+        'source: lib/core/other.dart',
+      ),
+    );
+    await cli(['make', 'connection_report', 'summary', '--journal'], 2);
+    expect(Directory(p.join(directory.path, 'bin')).existsSync(), isFalse);
+    config.writeAsStringSync(selected);
     await cli([
       'make',
       'connection_report',
