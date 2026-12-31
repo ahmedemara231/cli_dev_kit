@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_devkit/src/cli.dart';
+import 'package:flutter_devkit/src/config_edit_writer.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -1149,6 +1150,101 @@ generators:
             .replaceFirst('active_fixture', 'managed_fixture'),
       );
     },
+  );
+
+  test(
+    'reviewed skill template survives pinned registration and source removal',
+    () async {
+      await run(['init'], 0);
+      write('skills/catalog/SKILL.md', manifest);
+      final example = write('skills/catalog/examples/card.dart', activeExample);
+
+      Future<Map> reviewed(List<String> args) async {
+        final before = snapshot();
+        final plan = (await run([...args, '--dry-run'], 0))['data'] as Map;
+        expect(snapshot(), before);
+        final receipt =
+            (await run([
+                  ...args,
+                  '--expect-plan',
+                  plan['plan_sha256'] as String,
+                ], 0))['data']
+                as Map;
+        expect(receipt['sha256'], plan['sha256']);
+        expect(receipt['transaction_id'], isNotNull);
+        return receipt;
+      }
+
+      const template = 'card.source';
+      const draft = 'draft.json';
+      const version = '1.2.3';
+      final extracted = await reviewed([
+        ...createFromSkill(template),
+        '--replace',
+        'source_label=active_fixture',
+      ]);
+      final digest = extracted['sha256'][template];
+      final captured = File(p.join(root.path, template));
+      expect(
+        captured.readAsStringSync(),
+        activeExample
+            .replaceFirst('CardTemplate', '{{class_name}}')
+            .replaceFirst('active_fixture', '{{source_label}}'),
+      );
+      await run([
+        'generator',
+        'create',
+        'card',
+        draft,
+        '--template',
+        template,
+        '--output',
+        'lib',
+        '--naming',
+        '{{name}}.dart',
+        '--input',
+        'source_label',
+        '--template-version',
+        version,
+      ], 0);
+      example.deleteSync();
+      captured.deleteSync();
+
+      const register = ['generator', 'import', draft];
+      final review = (await run([...register, '--dry-run'], 0))['data'] as Map;
+      await run([
+        ...register,
+        for (final key in ['baseline', 'candidate', 'generator']) ...[
+          '--expect-$key',
+          review['${key}_sha256'] as String,
+        ],
+      ], 0);
+      File(p.join(root.path, draft)).deleteSync();
+      final validated = await run(['template', 'validate', 'card'], 0);
+      final definition = validated['data']['template'] as Map;
+      expect(definition['template_version'], version);
+      expect(definition['template_sha256'], digest);
+
+      const generate = ['make', 'card', 'book_review', '--journal'];
+      final before = snapshot();
+      await run(generate, 2);
+      expect(snapshot(), before);
+      final receipt = await reviewed([
+        ...generate,
+        '--var',
+        'source_label=Reading list',
+      ]);
+      const golden =
+          "class BookReview {\n  static const origin = 'Reading list';\n}\n";
+      expect(
+        File(p.join(root.path, 'lib', 'book_review.dart')).readAsStringSync(),
+        golden,
+      );
+      expect(receipt['sha256'], {
+        'lib/book_review.dart': sha256.convert(utf8.encode(golden)).toString(),
+      });
+    },
+    skip: !ConfigEditWriter.isSupported,
   );
 
   test(

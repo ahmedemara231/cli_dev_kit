@@ -1144,7 +1144,7 @@ capabilities:
   - id: C12.2
     requirement: Apply section 49 (Mandatory fallback matrix) to Template Extraction and Builder.
     specification_section: 49
-    status: partially_implemented
+    status: verified
   - id: C12.3
     requirement: List effective custom generator template sources with exact file path evidence and no
       template content, preserving the precedence of project definitions over installed profile defaults.
@@ -1217,16 +1217,16 @@ capabilities:
     - T-003ba/Guided input safety
     - T-003bb/Feature interruption
     - T-003bc/Reviewed file and skill extraction
-    source_revision: T-003bc checkpoint
+    - T-003bd/Pinned extraction fallback
+    source_revision: T-003bd checkpoint
   limitations:
   - Checks cover effective custom generator definitions, exact local file presence, bounded UTF-8 and recognized
     placeholder declarations. Guided extraction covers a Dart file, skill example or bounded named feature.
     Review business data and imports manually. Extracted files require explicit registration.
   blockers: []
   remaining_tasks:
-  - Extend template registration and validate rendered output with approved variables and golden fixtures.
   - Check native CI for extraction and interrupted multi-file publication.
-  next_action: Verify reviewed extraction through pinned registration and golden generation in T-003bd.
+  next_action: Reconcile full section 20 acceptance against the integrated native matrix in T-003be.
 - id: C13
   name: Project Intelligence
   specification_refs:
@@ -5046,7 +5046,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Validate declared capabilities and reuse compatible shared components during schema-driven generation.
-  next_action: Define and verify contracts for schema-driven component reuse.
+  next_action: Implement exact source matching in T-003bf. Contract suitability and schema-driven component reuse remain open.
 - id: E07
   name: Core-First Implementation
   specification_refs:
