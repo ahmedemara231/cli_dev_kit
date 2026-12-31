@@ -1209,7 +1209,7 @@ capabilities:
   remaining_tasks:
   - Extend template registration and validate rendered output with approved variables and golden fixtures.
   - Check cross-platform feature extraction and interrupted multi-file publication.
-  next_action: Reconcile fallback and extraction acceptance after native and interruption evidence.
+  next_action: Harden guided extraction in T-003ba, then verify interrupted multi-file publication in T-003bb.
 - id: C13
   name: Project Intelligence
   specification_refs:
@@ -4680,7 +4680,7 @@ capabilities:
   phase: 2
   dependencies:
   - C02
-  status: partially_implemented
+  status: verified
   subrequirements:
   - id: E02.1
     requirement: Apply section 19 (Custom generator registry) to Dynamic Custom Generator Registry.
@@ -4689,7 +4689,7 @@ capabilities:
   - id: E02.2
     requirement: Apply section 20 (Template engine and extraction) to Dynamic Custom Generator Registry.
     specification_section: 20
-    status: partially_implemented
+    status: verified
   - id: E02.3
     requirement: Inspect effective custom generator origin, template reference, output patterns,
       input sources, core declarations and missing direct dependencies without rendering.
@@ -4777,6 +4777,9 @@ capabilities:
   - make list
   - make TYPE NAME
   tests:
+  - packages/flutter_devkit/test/create_journal_test.dart
+  - packages/flutter_devkit/test/journal_cli_test.dart
+  - packages/flutter_devkit/test/config_edit_writer_test.dart
   - packages/flutter_devkit/test/make_plan_cli_test.dart
   - packages/flutter_devkit/test/mason_source_test.dart
   - packages/flutter_devkit/test/mason_generator_cli_test.dart
@@ -4794,7 +4797,7 @@ capabilities:
   - packages/flutter_devkit/test/core_bindings_test.dart
   - packages/flutter_devkit/test/generator_import_cli_test.dart
   verification:
-    status: partial
+    status: verified
     evidence:
     - T-002aj/Portable registration and reuse
     - T-002ai/Custom generator examples
@@ -4815,13 +4818,13 @@ capabilities:
     - T-002am/Approval WIP
     - T-002am/Reviewed make outputs
     - T-002an/Installed template safety
-    source_revision: T-002an checkpoint
+    - T-002ao/Custom registry closure
+    source_revision: e56ff36
   limitations:
-  - Concrete values, destination conflicts and builds need separate verification. Only exact equality on unconditional selectors is supported. The optional template pin identifies source bytes. Author trust and richer lifecycle checks remain separate.
+  - Conditions use explicit selectors. Pins verify bytes only. Executable hooks are refused. Recovery plans preserve developer edits and require ownership review.
   blockers: []
-  remaining_tasks:
-  - Complete applicable section 20 template scope and recovery checks.
-  next_action: Check integrated matrix and reconcile remaining acceptance in T-002ao.
+  remaining_tasks: []
+  next_action: Recheck affected fixtures and the integrated matrix when rendering, profile loading, role binding or staging changes.
 - id: E03
   name: Core Infrastructure Configuration
   specification_refs:
