@@ -3,6 +3,10 @@ id: greenhouse
 version: 1.0.0
 description: Riverpod panels for greenhouse operations.
 infrastructure_roles:
+  queue_provider:
+    symbol: irrigationProvider
+    source: lib/services/irrigation.dart
+    library_uri: package:greenhouse/garden.dart
   zone_controller:
     symbol: Irrigation
     source: lib/services/irrigation.dart
@@ -21,6 +25,7 @@ generators:
     variables:
       garden_import: null
       controller_type: null
+      queue_symbol: null
     content: |
       import 'package:flutter_riverpod/flutter_riverpod.dart';
       import 'package:material_ui/material_ui.dart';
@@ -31,7 +36,7 @@ generators:
 
         @override
         Widget build(BuildContext context, WidgetRef ref) {
-          final queued = ref.watch(irrigationProvider);
+          final queued = ref.watch({{queue_symbol}});
           return Scaffold(
             appBar: AppBar(title: const Text('Watering')),
             body: ListView(
@@ -41,7 +46,7 @@ generators:
                     title: Text(zone),
                     value: queued.contains(zone),
                     onChanged: (value) {
-                      ref.read(irrigationProvider.notifier).setQueued(zone, value!);
+                      ref.read({{queue_symbol}}.notifier).setQueued(zone, value!);
                     },
                   ),
               ],
@@ -53,20 +58,27 @@ generators:
     required_dependencies: [riverpod]
     output: lib/state
     naming: '{{name}}_provider.dart'
+    variables:
+      queue_symbol: null
+      garden_import: null
+      controller_type: null
     content: |
-      import 'package:greenhouse/garden.dart';
+      import '{{garden_import}}';
       import 'package:riverpod/riverpod.dart';
 
       final {{camel_name}}Provider = Provider<List<String>>((ref) {
-        final queued = ref.watch(irrigationProvider);
-        return List.unmodifiable(Irrigation.zones.where(queued.contains));
+        final queued = ref.watch({{queue_symbol}});
+        return List.unmodifiable({{controller_type}}.zones.where(queued.contains));
       });
   notifier:
     required_dependencies: [riverpod]
     output: lib/state
     naming: '{{name}}_notifier.dart'
+    variables:
+      garden_import: null
+      controller_type: null
     content: |
-      import 'package:greenhouse/garden.dart';
+      import '{{garden_import}}';
       import 'package:riverpod/riverpod.dart';
 
       final {{camel_name}}Provider = NotifierProvider<{{class_name}}Notifier, String?>(
@@ -78,7 +90,7 @@ generators:
         String? build() => null;
 
         void select(String? zone) {
-          if (zone != null && !Irrigation.zones.contains(zone)) return;
+          if (zone != null && !{{controller_type}}.zones.contains(zone)) return;
           state = zone;
         }
       }

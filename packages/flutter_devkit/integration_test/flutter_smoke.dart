@@ -652,7 +652,16 @@ Future<void> _verifyGreenhouse(
   _copyFixtures(fixtures, project, [('devkit.yaml', 'devkit.yaml')]);
   await devkit(['profile', 'validate']);
   final discovery = await data(['core', 'validate']);
-  final role = (discovery['roles'] as List).single as Map;
+  Map roleFor(Map report, String name) => (report['roles'] as List)
+      .cast<Map>()
+      .singleWhere((r) => r['role'] == name);
+  final provider = roleFor(discovery, 'queue_provider');
+  if (provider['status'] != 'resolved' ||
+      provider['contract_id'] !=
+          'package:greenhouse/services/irrigation.dart#irrigationProvider') {
+    throw StateError('Expected the public irrigation provider.');
+  }
+  final role = roleFor(discovery, 'zone_controller');
   final method = (role['required_methods'] as List).single as Map;
   if (role['status'] != 'resolved' ||
       role['role'] != 'zone_controller' ||
@@ -698,10 +707,44 @@ Future<void> _verifyGreenhouse(
   }
   final preview = await data([...make, '--dry-run']);
   _verifyFileHashes(project, before);
-  await devkit(make);
+  final approved = [...make, '--expect-plan', preview['plan_sha256'] as String];
+  // Withdraw only the provider from the copied barrel. Its declaration and
+  // the controller must remain intact while the approved panel is rejected.
+  final garden = File(p.join(project.path, barrel));
+  final exports = garden.readAsStringSync();
+  final restricted = exports.replaceFirst(', irrigationProvider', '');
+  if (restricted == exports) throw StateError('Missing provider fixture.');
+  try {
+    garden.writeAsStringSync(restricted);
+    final drift = _projectFileHashes(project);
+    final check =
+        jsonDecode(await devkit(['core', 'validate'], expectedExit: 3)) as Map;
+    final report = check['data'] as Map;
+    if (roleFor(report, 'zone_controller')['status'] != 'resolved' ||
+        roleFor(report, 'queue_provider')['status'] != 'missing') {
+      throw StateError('Only the provider export should be unavailable.');
+    }
+    for (final request in [
+      approved,
+      ['make', 'provider', 'settings', '--dry-run'],
+    ]) {
+      final refused = jsonDecode(await devkit(request, expectedExit: 2)) as Map;
+      if (!(refused['message'] as String).contains(
+        'role "queue_provider" is missing',
+      )) {
+        throw StateError('Expected a missing provider role.');
+      }
+      _verifyFileHashes(project, drift);
+    }
+  } finally {
+    garden.writeAsStringSync(exports);
+  }
+  _verifyFileHashes(project, before);
+  final applied = await data(approved);
   final current = _projectFileHashes(project);
   final source = File(p.join(project.path, output)).readAsStringSync();
-  if (current[output] != (preview['sha256'] as Map)[output] ||
+  if (applied['plan_sha256'] != preview['plan_sha256'] ||
+      current[output] != (preview['sha256'] as Map)[output] ||
       !source.contains("import 'package:greenhouse/garden.dart';") ||
       current[core] != before[core] ||
       current[barrel] != before[barrel]) {

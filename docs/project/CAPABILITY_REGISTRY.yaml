@@ -5098,7 +5098,8 @@ capabilities:
     - T-003bj/Pinned role definitions
     - T-003bk/Flutter role contracts
     - T-003bl/Public import choices
-    source_revision: T-003bl checkpoint
+    - T-003bm/Provider WIP
+    source_revision: T-003bm fixture checkpoint
   limitations:
   - Exact checks use resolved type text on declared non-generic methods. They do not establish subtype compatibility, type identity across libraries, inherited behavior or default values.
   - Import checks cover failed discovery units. Full transitive build validation remains separate.
@@ -5107,7 +5108,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Validate declared capabilities and reuse compatible shared components during schema-driven generation.
-  next_action: Verify provider export removal in T-003bm and check integrated CI. Schema-driven component reuse remains open.
+  next_action: Complete the T-003bm Flutter run before accepting provider withdrawal. Schema-driven component reuse remains open.
 - id: E07
   name: Core-First Implementation
   specification_refs:

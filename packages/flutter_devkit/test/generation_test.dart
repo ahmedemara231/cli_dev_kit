@@ -713,7 +713,17 @@ dependencies:
             continue;
           }
           expect(service.types, contains(type));
-          final code = service.render(type, name);
+          final code = service.render(
+            type,
+            name,
+            variables: {
+              if (fixture == 'greenhouse') ...{
+                'garden_import': 'package:greenhouse/garden.dart',
+                'controller_type': 'Irrigation',
+                if (type == 'provider') 'queue_symbol': 'irrigationProvider',
+              },
+            },
+          );
           expect(code.keys.single, 'lib/$folder/${name}_$type.dart');
           expect(code.values.single, isNot(contains('{{')));
         }

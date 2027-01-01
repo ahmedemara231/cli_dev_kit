@@ -6,3 +6,11 @@ generator_role_bindings:
   panel:
     controller_type: {role: zone_controller, select: symbol}
     garden_import: {role: zone_controller, select: import_uri}
+    queue_symbol: {role: queue_provider, select: symbol}
+  provider:
+    controller_type: {role: zone_controller, select: symbol}
+    garden_import: {role: zone_controller, select: import_uri}
+    queue_symbol: {role: queue_provider, select: symbol}
+  notifier:
+    controller_type: {role: zone_controller, select: symbol}
+    garden_import: {role: zone_controller, select: import_uri}
