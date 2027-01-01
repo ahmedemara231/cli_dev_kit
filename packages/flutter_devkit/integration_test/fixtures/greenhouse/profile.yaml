@@ -11,6 +11,7 @@ infrastructure_roles:
     symbol: Irrigation
     source: lib/services/irrigation.dart
     library_uri: package:greenhouse/garden.dart
+    required_static_fields: {zones: 'List<String>'}
     required_methods:
       - name: setQueued
         return_type: void

@@ -296,6 +296,7 @@
 | T-003bn | Add current core contract inspection with exact identities, import evidence and scoped role matches. |
 | T-003bo | Locate explicit Dart references by identity in configured roots and preserve incomplete analysis evidence. |
 | T-003bp | Require typed static fields during discovery, reviewed generation and snapshot replay. Preserve field and method requirements independently on project remap. |
+| T-003bq WIP | Apply typed zones requirements to Greenhouse and test field-only drift on a disposable project. |
 | T-002am WIP | Add optional make approval before journal and publication. Integrated tests pending. |
 | T-002ab | Close E01 after all 26 supported generators, minimal starter and integrated CI were verified. |
 | T-009d1 | Capture pinned Android Gradle and AGP rules and replay exact revision matches in release ranges and upgrade plans. |

@@ -667,6 +667,7 @@ Future<void> _verifyGreenhouse(
       role['role'] != 'zone_controller' ||
       role['contract_id'] !=
           'package:greenhouse/services/irrigation.dart#Irrigation' ||
+      role['required_static_fields']['zones'] != 'List<String>' ||
       method['name'] != 'setQueued' ||
       (method['parameters'] as List).length != 2) {
     throw StateError('Expected the pinned Riverpod controller contract.');
@@ -708,6 +709,40 @@ Future<void> _verifyGreenhouse(
   final preview = await data([...make, '--dry-run']);
   _verifyFileHashes(project, before);
   final approved = [...make, '--expect-plan', preview['plan_sha256'] as String];
+  // Widen only the field type. All selected names, exports and method
+  // signatures still match the preview, but the generated panel needs strings.
+  final service = File(p.join(project.path, core));
+  final contract = service.readAsStringSync();
+  final widened = contract.replaceFirst(
+    'static const zones = [',
+    'static const zones = <Object>[',
+  );
+  if (widened == contract) throw StateError('Missing zones field fixture.');
+  try {
+    service.writeAsStringSync(widened);
+    final drift = _projectFileHashes(project);
+    final check =
+        jsonDecode(await devkit(['core', 'validate'], expectedExit: 3)) as Map;
+    final report = check['data'] as Map;
+    final controller = roleFor(report, 'zone_controller');
+    if (controller['status'] != 'incompatible' ||
+        (controller['static_field_mismatches'] as List).single != 'zones' ||
+        controller.containsKey('signature_mismatches') ||
+        roleFor(report, 'queue_provider')['status'] != 'resolved') {
+      throw StateError('Expected an isolated zones type mismatch.');
+    }
+    final refused = jsonDecode(await devkit(approved, expectedExit: 2)) as Map;
+    if (!(refused['message'] as String).contains(
+      'role "zone_controller" is incompatible',
+    )) {
+      throw StateError('Expected refusal of the incompatible panel plan.');
+    }
+    _verifyFileHashes(project, drift);
+  } finally {
+    service.writeAsStringSync(contract);
+  }
+  _verifyFileHashes(project, before);
+
   // Withdraw only the provider from the copied barrel. Its declaration and
   // the controller must remain intact while the approved panel is rejected.
   final garden = File(p.join(project.path, barrel));
