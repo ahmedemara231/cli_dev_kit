@@ -752,13 +752,16 @@ devkit api generate form edit_item --contract contract --operation addItem
 devkit validate --fast
 ```
 
-For list generation, add `--loading-role busy_state` to reuse the project
-or pinned profile's `busy_state` infrastructure role. Configure discovery
-roots and a verified public export first. The role must resolve to one
-concrete, non-generic Flutter widget with an unnamed constructor callable
-without arguments. A missing, ambiguous or incompatible selection stops
-generation before writing. Without the flag the standard loading indicator
-remains available. The list keeps its existing loading, retry and data logic.
+Use `--loading-role busy_state` and/or `--empty-role empty_state` on
+`api generate list` to select shared loading and empty widgets. Use
+`--submitting-role sending_state` on `api generate form` to replace the
+progress indicator. Each argument names a project or pinned profile
+infrastructure role. Configure discovery roots and public exports first.
+Each role must resolve to one concrete, non-generic Flutter widget with
+an unnamed constructor callable without arguments. The CLI resolves all
+selected roles together and imports each library once. A missing, ambiguous
+or incompatible selection stops generation before writing. Omitted roles keep
+the standard indicators, empty state, retry and submission protections.
 
 Import the generated files under `lib/devkit_generated/`. Pass a loading callback to the list and a submission callback to the form. Your application owns transport, auth, pagination, localization, navigation, and business behavior.
 

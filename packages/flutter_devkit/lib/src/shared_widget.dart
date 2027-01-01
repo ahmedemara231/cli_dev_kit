@@ -1,9 +1,9 @@
 import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/dart/element/element.dart';
 
-/// A loading slot supplies no arguments. Check the real exported Flutter
+/// A status widget receives no arguments. Check the real exported Flutter
 /// element in the same analyzer session, including indirect subclasses.
-Future<bool> supportsLoadingWidget(ClassElement declaration) async {
+Future<bool> supportsStatusWidget(ClassElement declaration) async {
   final constructor = declaration.unnamedConstructor;
   if (declaration.isAbstract ||
       declaration.typeParameters.isNotEmpty ||

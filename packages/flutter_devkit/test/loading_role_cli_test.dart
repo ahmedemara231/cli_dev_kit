@@ -26,6 +26,16 @@ class WaitPanel extends Widget {
     'listItems',
   ];
   const selection = ['--loading-role', 'pending_view'];
+  const form = [
+    'api',
+    'generate',
+    'form',
+    'item',
+    '--contract',
+    'contract',
+    '--operation',
+    'addItem',
+  ];
 
   File file(String path) => File(p.joinAll([project.path, ...path.split('/')]));
 
@@ -157,6 +167,62 @@ infrastructure_roles:
       ]);
     },
   );
+
+  test('uses shared status roles from distinct exports and verifies every selection', () async {
+    file('devkit.yaml').writeAsStringSync(
+      '  empty_view: {symbol: EmptyPanel}\n',
+      mode: FileMode.append,
+    );
+    write(
+      'lib/src/empty.dart',
+      '$widgetImport\nclass EmptyPanel extends Widget {}',
+    );
+    write('lib/empty.dart', "export 'src/empty.dart';");
+    const args = [...list, ...selection, '--empty-role', 'empty_view'];
+    await reject([...list, ...selection, '--empty-role', 'absent']);
+    await cli(args, 0);
+    final source = file('lib/devkit_generated/item_list.dart')
+        .readAsStringSync();
+    expect(source, contains('package:inventory/shared.dart'));
+    expect(source, contains('package:inventory/empty.dart'));
+    expect(source, contains('return devkitLoading.WaitPanel();'));
+    expect(
+      source,
+      contains('if (items.isEmpty) return devkitEmpty.EmptyPanel();'),
+    );
+    expect(source, isNot(contains('No items.')));
+  });
+
+  test('uses an empty role alone and accepts a form progress role', () async {
+    await cli([...list, '--empty-role', 'pending_view'], 0);
+    final source = file('lib/devkit_generated/item_list.dart')
+        .readAsStringSync();
+    expect(source, contains('CircularProgressIndicator('));
+    expect(source, contains('devkitEmpty.WaitPanel()'));
+    await cli([...form, '--submitting-role', 'pending_view'], 0);
+    final submission = file('lib/devkit_generated/item_form.dart')
+        .readAsStringSync();
+    expect(submission, contains('devkitSubmitting.WaitPanel()'));
+    expect(submission, isNot(contains('LinearProgressIndicator')));
+  });
+
+  test('rejects duplicate or misplaced status roles before writing', () async {
+    for (final args in [
+      [...list, '--submitting-role', 'pending_view'],
+      [...form, '--empty-role', 'pending_view'],
+      [
+        ...form,
+        '--submitting-role',
+        'pending_view',
+        '--submitting-role',
+        'other',
+      ],
+      [...list, '--empty-role', 'pending_view', '--empty-role', 'other'],
+      [...list, '--empty-role', ' '],
+    ]) {
+      await reject(args);
+    }
+  });
 
   test('rejects competing public exports without writes', () async {
     write('lib/other.dart', "export 'src/panel.dart';");

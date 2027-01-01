@@ -306,6 +306,7 @@
 | T-003bs, T-003bu | Verified independent controller and provider drift, recovery and §16 role mapping. E06.2 stays partial. |
 | T-003bv WIP | Add an explicit shared loading widget for list generation and exercise the generated Flutter UI. |
 | T-003bv | Verified explicit public loading widget selection and recovery after a failed list load. |
+| T-003bw WIP | Resolve multiple public status widgets together and reuse one import per library for generated lists and forms. |
 | T-002am WIP | Add optional make approval before journal and publication. Integrated tests pending. |
 | T-002ab | Close E01 after all 26 supported generators, minimal starter and integrated CI were verified. |
 | T-009d1 | Capture pinned Android Gradle and AGP rules and replay exact revision matches in release ranges and upgrade plans. |

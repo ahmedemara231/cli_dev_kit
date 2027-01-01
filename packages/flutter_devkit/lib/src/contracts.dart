@@ -104,6 +104,8 @@ final class ContractService {
     required String kind,
     bool useMaterialUi = false,
     ({String name, String importUri})? loadingWidget,
+    ({String name, String importUri})? emptyWidget,
+    ({String name, String importUri})? submittingWidget,
   }) {
     if (!RegExp(r'^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$').hasMatch(name)) {
       throw const FormatException('Expected a lowercase snake_case name.');
@@ -124,27 +126,39 @@ final class ContractService {
     }).join();
 
     final materialPackage = _materialPackage(useMaterialUi);
-    if (loadingWidget != null &&
-        (kind != 'list' ||
-            !RegExp(r'^[a-zA-Z$][a-zA-Z0-9_$]*$')
-                .hasMatch(loadingWidget.name) ||
-            !loadingWidget.importUri.startsWith('package:'))) {
-      throw const FormatException('Expected a public list loading widget.');
+    final prefixes = <String, String>{};
+    String? reference(
+      ({String name, String importUri})? component,
+      String expectedKind,
+      String alias,
+    ) {
+      if (component == null) return null;
+      if (kind != expectedKind ||
+          !RegExp(r'^[a-zA-Z$][a-zA-Z0-9_$]*$').hasMatch(component.name) ||
+          !component.importUri.startsWith('package:')) {
+        throw FormatException('Expected a public $expectedKind status widget.');
+      }
+      final prefix = prefixes.putIfAbsent(component.importUri, () => alias);
+      return '$prefix.${component.name}';
     }
-    final loadingImport = loadingWidget == null
-        ? ''
-        : 'import ${_dartString(loadingWidget.importUri)} as devkitLoading;\n';
+
+    final loading = reference(loadingWidget, 'list', 'devkitLoading');
+    final empty = reference(emptyWidget, 'list', 'devkitEmpty');
+    final submitting = reference(submittingWidget, 'form', 'devkitSubmitting');
+    final imports = [
+      "import '$materialPackage';\n",
+      for (final entry in prefixes.entries)
+        'import ${_dartString(entry.key)} as ${entry.value};\n',
+    ].join();
     final widget = kind == 'list'
         ? _listSource(
             operation,
             className,
-            loadingWidget: loadingWidget?.name,
+            loadingWidget: loading,
+            emptyWidget: empty,
           ).source
-        : _formSource(operation, className);
-    return {
-      'lib/devkit_generated/${name}_$kind.dart':
-          "import '$materialPackage';\n$loadingImport$widget",
-    };
+        : _formSource(operation, className, submittingWidget: submitting);
+    return {'lib/devkit_generated/${name}_$kind.dart': '$imports$widget'};
   }
 
   List<_Operation> _operations() {
@@ -194,6 +208,7 @@ final class ContractService {
     String className, {
     String? expectedStatus,
     String? loadingWidget,
+    String? emptyWidget,
     ({String title, String? subtitle})? displayFields,
   }) {
     if (operation.method != 'get') {
@@ -258,6 +273,7 @@ final class ContractService {
         className,
         titleField,
         loadingWidget: loadingWidget,
+        emptyWidget: emptyWidget,
         titleRequired: required.contains(title) && !titleField.nullable,
         subtitle: subtitleField,
         subtitleRequired:
@@ -307,6 +323,7 @@ final class ContractService {
     _Operation operation,
     String className, {
     bool preview = false,
+    String? submittingWidget,
   }) {
     if (!const ['post', 'put', 'patch'].contains(operation.method)) {
       throw const FormatException(
@@ -356,7 +373,12 @@ final class ContractService {
         ),
       );
     }
-    return _formWidget(className, fields, explicitOptions: preview);
+    return _formWidget(
+      className,
+      fields,
+      explicitOptions: preview,
+      submittingWidget: submittingWidget,
+    );
   }
 
   _RequestProperty _requestProperty(
@@ -919,12 +941,16 @@ String _listWidget(
   _DisplayField title, {
   required bool titleRequired,
   String? loadingWidget,
+  String? emptyWidget,
   _DisplayField? subtitle,
   required bool subtitleRequired,
 }) {
   final loading = loadingWidget == null
       ? "const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading items'))"
-      : 'devkitLoading.$loadingWidget()';
+      : '$loadingWidget()';
+  final empty = emptyWidget == null
+      ? "const Center(child: Text('No items.'))"
+      : '$emptyWidget()';
   final titleRead =
       "_field<${title.type}>(data, ${_dartString(title.name)}, required: $titleRequired)";
   final subtitleRead = subtitle == null
@@ -1000,7 +1026,7 @@ class _${name}ListState extends State<${name}List> {
           );
         }
         final items = snapshot.requireData;
-        if (items.isEmpty) return const Center(child: Text('No items.'));
+        if (items.isEmpty) return $empty;
         return ListView.builder(
           itemCount: items.length,
           itemBuilder: (context, index) {
@@ -1022,7 +1048,11 @@ String _formWidget(
   String name,
   List<_RequestProperty> fields, {
   required bool explicitOptions,
+  String? submittingWidget,
 }) {
+  final progress = submittingWidget == null
+      ? "const LinearProgressIndicator(semanticsLabel: 'Submitting')"
+      : '$submittingWidget()';
   final fieldSource = fields
       .map((field) => field.source(explicitOptions: explicitOptions))
       .join(',\n');
@@ -1144,7 +1174,7 @@ class _${name}FormState extends State<${name}Form> {
             Padding(padding: const EdgeInsets.only(bottom: 12), child: _field(field)),
           FilledButton(onPressed: _submitting ? null : _submit, child: const Text('Submit')),
           if (_submitting)
-            const LinearProgressIndicator(semanticsLabel: 'Submitting'),
+            $progress,
           if (_feedback case final message?)
             Semantics(liveRegion: true, child: Text(message)),
         ],

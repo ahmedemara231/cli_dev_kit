@@ -115,29 +115,50 @@ Future<void> main(List<String> arguments) async {
       ]);
       await _run(flutter, ['pub', 'get'], shared);
       await devkit(['api', 'import', 'contract.yaml'], app: shared);
-      const generate = [
-        'api',
-        'generate',
-        'list',
-        'inventory',
-        '--contract',
-        'contract',
-        '--operation',
-        'listItems',
-        '--loading-role',
-        'busy_state',
-      ];
-      final before = _projectFileHashes(shared);
-      final preview = jsonDecode(
-        await devkit([...generate, '--dry-run'], app: shared),
-      );
-      _verifyFileHashes(shared, before);
-      await devkit(generate, app: shared);
-      const output = 'lib/devkit_generated/inventory_list.dart';
-      _verifyFileHashes(shared, {
-        ...before,
-        output: preview['data']['sha256'][output] as String,
-      });
+      for (final (kind, name, operation, roles) in const [
+        (
+          'list',
+          'inventory',
+          'listItems',
+          ['--loading-role', 'busy_state', '--empty-role', 'empty_state'],
+        ),
+        (
+          'form',
+          'edit_item',
+          'addItem',
+          ['--submitting-role', 'sending_state'],
+        ),
+      ]) {
+        final generate = [
+          'api',
+          'generate',
+          kind,
+          name,
+          '--contract',
+          'contract',
+          '--operation',
+          operation,
+          ...roles,
+        ];
+        final before = _projectFileHashes(shared);
+        final preview = jsonDecode(
+          await devkit([...generate, '--dry-run'], app: shared),
+        );
+        _verifyFileHashes(shared, before);
+        await devkit(generate, app: shared);
+        final output = 'lib/devkit_generated/${name}_$kind.dart';
+        _verifyFileHashes(shared, {
+          ...before,
+          output: preview['data']['sha256'][output] as String,
+        });
+        final source = File(p.join(shared.path, output)).readAsStringSync();
+        final imports = RegExp(
+          r'''import ['"]package:contract_smoke_fixture/shared\.dart['"]''',
+        ).allMatches(source);
+        if (imports.length != 1) {
+          throw StateError('$output must import shared.dart exactly once.');
+        }
+      }
       await _run(flutter, ['analyze', '--no-pub'], shared);
       await _run(flutter, [
         'test',

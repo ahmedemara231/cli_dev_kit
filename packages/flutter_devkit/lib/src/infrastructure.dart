@@ -23,10 +23,10 @@ final class InfrastructureService {
 
   /// Evaluate a consumer-specific class constraint within the resolution
   /// session. Suitability never filters candidates or resolves ambiguity.
-  Future<Map<String, Object?>> discoverForClass(
-    String role,
+  Future<Map<String, Object?>> discoverForClasses(
+    Set<String> roles,
     Future<bool> Function(ClassElement) accepts,
-  ) => _discover(classCheck: (role: role, accepts: accepts));
+  ) => _discover(classCheck: (roles: roles, accepts: accepts));
 
   /// Resolves the exact requested Dart paths in the configured roots.
   Future<Map<String, Object?>> discoverFiles(Set<String> paths) =>
@@ -40,7 +40,8 @@ final class InfrastructureService {
   Future<Map<String, Object?>> _discover({
     Set<String>? requestedPaths,
     String? usageQuery,
-    ({String role, Future<bool> Function(ClassElement) accepts})? classCheck,
+    ({Set<String> roles, Future<bool> Function(ClassElement) accepts})?
+    classCheck,
   }) async {
     final usageTargets = <Element>[];
     final usageUnits = <String, ResolvedUnitResult>{};
@@ -48,9 +49,11 @@ final class InfrastructureService {
     final selectors = requestedPaths == null
         ? _roleSelectors(config['infrastructure_roles'])
         : const <_RoleSelector>[];
-    final checkedSymbol = classCheck == null
-        ? null
-        : selectors.where((s) => s.role == classCheck.role).firstOrNull?.symbol;
+    final checkedSymbols = {
+      if (classCheck != null)
+        for (final selector in selectors)
+          if (classCheck.roles.contains(selector.role)) selector.symbol,
+    };
     final roots = stringList(
       config['infrastructure_roots'],
       'infrastructure_roots',
@@ -223,7 +226,8 @@ final class InfrastructureService {
             }
             symbols.add({
               ...signature,
-              if (classCheck != null && signature['name'] == checkedSymbol)
+              if (classCheck != null &&
+                  checkedSymbols.contains(signature['name']))
                 'class_compatible':
                     declaration is ClassElement &&
                     await classCheck.accepts(declaration),

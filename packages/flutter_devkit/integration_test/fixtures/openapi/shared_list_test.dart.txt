@@ -1,9 +1,12 @@
 import 'dart:async';
 
+import 'package:contract_smoke_fixture/devkit_generated/edit_item_form.dart';
 import 'package:contract_smoke_fixture/devkit_generated/inventory_list.dart';
 import 'package:contract_smoke_fixture/shared.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+Widget host(Widget child) => MaterialApp(home: Scaffold(body: child));
 
 void main() {
   testWidgets('the shared loading widget returns on retry and yields to data', (
@@ -13,11 +16,9 @@ void main() {
     final retry = Completer<List<InventoryListRow>>();
     var attempts = 0;
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: InventoryList(
-            loadItems: () => ++attempts == 1 ? first.future : retry.future,
-          ),
+      host(
+        InventoryList(
+          loadItems: () => ++attempts == 1 ? first.future : retry.future,
         ),
       ),
     );
@@ -37,4 +38,66 @@ void main() {
     expect(find.text('Fern'), findsOneWidget);
     expect(attempts, 2);
   });
+
+  testWidgets(
+    'an empty response replaces loading with the shared empty state',
+    (tester) async {
+      final response = Completer<List<InventoryListRow>>();
+      await tester.pumpWidget(
+        host(InventoryList(loadItems: () => response.future)),
+      );
+      expect(find.byType(InventoryBusy), findsOneWidget);
+      expect(find.byType(InventoryEmpty), findsNothing);
+      response.complete([]);
+      await tester.pumpAndSettle();
+      expect(find.byType(InventoryBusy), findsNothing);
+      expect(find.byType(InventoryEmpty), findsOneWidget);
+      expect(find.text('Shelves are empty'), findsOneWidget);
+      expect(find.text('No items.'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'shared submission progress blocks duplicates and recovers on retry',
+    (tester) async {
+      final first = Completer<void>();
+      final retry = Completer<void>();
+      var attempts = 0;
+      await tester.pumpWidget(
+        host(
+          EditItemForm(
+            submit: (_) => ++attempts == 1 ? first.future : retry.future,
+          ),
+        ),
+      );
+      final submit = find.text('Submit');
+      final progress = find.byType(InventorySending);
+      final failure = find.text('Could not submit. Please try again.');
+      expect(progress, findsNothing);
+      await tester.enterText(find.byKey(const ValueKey('count')), '3');
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pump();
+      expect(progress, findsOneWidget);
+      expect(find.text('Saving item'), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      await tester.tap(submit);
+      await tester.pump();
+      expect(attempts, 1);
+
+      first.completeError(StateError('network'));
+      await tester.pumpAndSettle();
+      expect(progress, findsNothing);
+      expect(failure, findsOneWidget);
+      await tester.tap(submit);
+      await tester.pump();
+      expect(attempts, 2);
+      expect(failure, findsNothing);
+      expect(progress, findsOneWidget);
+      retry.complete();
+      await tester.pumpAndSettle();
+      expect(progress, findsNothing);
+      expect(find.text('Submitted.'), findsOneWidget);
+    },
+  );
 }

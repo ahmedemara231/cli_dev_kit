@@ -97,25 +97,30 @@ final class CoreBindings {
     return result;
   }
 
-  /// Resolve the same public identity and import as template bindings, then
-  /// require the specific class contract requested by this consumer.
-  Future<({String name, String importUri})> resolveClass(
-    String role,
+  /// Resolve one consistent set of widget roles with a single discovery.
+  Future<Map<String, ({String name, String importUri})>> resolveClasses(
+    Set<String> roles,
     Future<bool> Function(ClassElement) accepts,
   ) async {
+    if (roles.isEmpty) return {};
     final report = await InfrastructureService(
       project,
       config,
-    ).discoverForClass(role, accepts);
-    final resolution = _index(report['roles'], 'role')[role];
+    ).discoverForClasses(roles, accepts);
+    final resolutions = _index(report['roles'], 'role');
     final symbols = _index(report['symbols'], 'id');
-    final contract = _contract(role, resolution, symbols);
-    if (symbols[resolution!['contract_id']]?['class_compatible'] != true) {
-      throw FormatException(
-        'Core role "$role" does not satisfy the requested class contract.',
-      );
+    final contracts = <String, _PublicContract>{};
+    for (final role in roles) {
+      final resolution = resolutions[role];
+      final contract = _contract(role, resolution, symbols);
+      if (symbols[resolution!['contract_id']]?['class_compatible'] != true) {
+        throw FormatException(
+          'Core role "$role" does not satisfy the requested class contract.',
+        );
+      }
+      contracts[role] = contract;
     }
-    return contract;
+    return contracts;
   }
 
   _PublicContract _contract(

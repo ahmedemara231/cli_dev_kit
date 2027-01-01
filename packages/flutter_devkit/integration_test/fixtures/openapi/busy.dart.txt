@@ -6,3 +6,17 @@ class InventoryBusy extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const Text('Checking shelves');
 }
+
+class InventoryEmpty extends StatelessWidget {
+  const InventoryEmpty({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Text('Shelves are empty');
+}
+
+class InventorySending extends StatelessWidget {
+  const InventorySending({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Text('Saving item');
+}

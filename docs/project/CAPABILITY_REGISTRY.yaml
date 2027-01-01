@@ -5197,13 +5197,14 @@ capabilities:
     evidence:
     - docs/project/VERIFICATION_REPORT.md#verification-report
     - T-003bv/List loading role
-    source_revision: baa14b8
+    - T-003bw/Status widgets WIP
+    source_revision: T-003bw fixture checkpoint
   limitations:
   - Loading roles support concrete non-generic Widget classes with an unnamed constructor callable without arguments. Other slots and automatic reuse remain open.
   blockers: []
   remaining_tasks:
   - Validate declared capabilities and reuse compatible shared components during schema-driven generation.
-  next_action: Verify shared empty-list and form submission components in T-003bw.
+  next_action: Complete the real --shared-list-only Flutter gate for empty lists and form submission in T-003bw.
 - id: E08
   name: Core Contract Change Detection
   specification_refs:

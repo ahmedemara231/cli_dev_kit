@@ -1,7 +1,14 @@
 schema_version: 1
 profile: minimal
 infrastructure_roots: [lib/src]
+protected_paths: [lib/src, lib/shared.dart]
 infrastructure_roles:
   busy_state:
     symbol: InventoryBusy
+    library_uri: package:contract_smoke_fixture/shared.dart
+  empty_state:
+    symbol: InventoryEmpty
+    library_uri: package:contract_smoke_fixture/shared.dart
+  sending_state:
+    symbol: InventorySending
     library_uri: package:contract_smoke_fixture/shared.dart
