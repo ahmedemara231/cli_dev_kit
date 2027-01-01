@@ -5040,7 +5040,7 @@ capabilities:
   - id: E06.1
     requirement: Apply section 16 (Infrastructure role mapping) to Infrastructure Role Mapping.
     specification_section: 16
-    status: partially_implemented
+    status: verified
   - id: E06.2
     requirement: Apply section 17 (Core-first generation and implementation) to Infrastructure Role Mapping.
     specification_section: 17
@@ -5135,9 +5135,10 @@ capabilities:
     - T-003bp/Static field contracts
     - T-003bq/Greenhouse field
     - T-003br/Variable contracts
-    - T-003bs/Greenhouse variable WIP
+    - T-003bs/Greenhouse variable
     - T-003bu/Runnable impact
-    source_revision: T-003bu consumer checkpoint
+    - T-003bu/Role mapping review
+    source_revision: T-003bu review
   limitations:
   - Exact checks use resolved type text on declared non-generic methods, static fields and top-level variables. They do not establish subtype compatibility, type identity across libraries, inherited behavior or default values.
   - Import checks cover failed discovery units. Full transitive build validation remains separate.
@@ -5146,7 +5147,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Validate declared capabilities and reuse compatible shared components during schema-driven generation.
-  next_action: Verify provider type drift in T-003bs. Continue T-003bv for explicit shared loading widget selection in list generation.
+  next_action: Continue schema-driven shared widget consumption. Check integrated CI after changing role resolution.
 - id: E07
   name: Core-First Implementation
   specification_refs:
