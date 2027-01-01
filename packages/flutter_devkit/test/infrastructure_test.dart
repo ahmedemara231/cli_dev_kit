@@ -182,6 +182,142 @@ class HiddenPublicDeclaration {}
     expect(roles[1]['contract_id'], 'package:demo/first/api.dart#Client');
   });
 
+  test('requires declared public instance methods', () async {
+    write('lib/src/store.dart', '''
+class Base {
+  void reset() {}
+}
+class Store extends Base {
+  void save() {}
+  String load(int key) => 'value';
+  static void open() {}
+  bool get ready => true;
+  final int count = 0;
+}
+enum Mode {
+  local;
+  void save() {}
+}
+extension Extra on String {
+  void save() {}
+}
+''');
+    write('lib/demo.dart', "export 'src/store.dart' show Store, Mode, Extra;");
+    final report = await discover(
+      roles: {
+        'compatible': {
+          'symbol': 'Store',
+          'source': 'lib/src/store.dart',
+          'library_uri': 'package:demo/demo.dart',
+          'required_methods': ['save', 'load'],
+        },
+        'enum_role': {
+          'symbol': 'Mode',
+          'required_methods': ['save'],
+        },
+        'extension_role': {
+          'symbol': 'Extra',
+          'required_methods': ['save'],
+        },
+        'incompatible': {
+          'symbol': 'Store',
+          'required_methods': [
+            'reset',
+            'load',
+            'ready',
+            'open',
+            'count',
+            'drop',
+          ],
+        },
+        'unconstrained': {'symbol': 'Store'},
+      },
+    );
+    expect(rows(report, 'findings'), isEmpty);
+    const store = 'package:demo/src/store.dart#Store';
+    final roles = rows(report, 'roles');
+    expect(roles.first['status'], 'resolved');
+    expect(roles.first['required_methods'], ['load', 'save']);
+    expect(roles.first['contract_id'], store);
+    expect(roles[1]['status'], 'resolved');
+    expect(roles[1]['contract_id'], 'package:demo/src/store.dart#Mode');
+    expect(roles[2]['status'], 'incompatible');
+    expect(roles[2]['missing_methods'], ['save']);
+    expect(roles[2], isNot(contains('contract_id')));
+    expect(roles[3], {
+      'role': 'incompatible',
+      'symbol': 'Store',
+      'status': 'incompatible',
+      'required_methods': ['count', 'drop', 'load', 'open', 'ready', 'reset'],
+      'missing_methods': ['count', 'drop', 'open', 'ready', 'reset'],
+      'candidates': [store],
+    });
+    expect(roles.last, {
+      'role': 'unconstrained',
+      'symbol': 'Store',
+      'status': 'resolved',
+      'candidates': [store],
+      'contract_id': store,
+    });
+  });
+
+  test('checks methods only after resolving one importable symbol', () async {
+    write('lib/src/first.dart', 'class Client { void send() {} }');
+    write('lib/src/second.dart', 'class Client {} class Internal {}');
+    write('lib/first.dart', "export 'src/first.dart';");
+    write('lib/second.dart', "export 'src/second.dart' show Client;");
+    final report = await discover(
+      roles: {
+        for (final symbol in ['Client', 'Internal', 'Unknown'])
+          symbol.toLowerCase(): {
+            'symbol': symbol,
+            'required_methods': ['send'],
+          },
+      },
+    );
+    expect(rows(report, 'findings'), isEmpty);
+    final roles = rows(report, 'roles');
+    expect(roles.map((role) => role['status']), [
+      'ambiguous',
+      'not_importable',
+      'missing',
+    ]);
+    expect(roles.first['candidates'], [
+      'package:demo/src/first.dart#Client',
+      'package:demo/src/second.dart#Client',
+    ]);
+    for (final role in roles) {
+      expect(role, isNot(contains('contract_id')));
+      expect(role, isNot(contains('missing_methods')));
+    }
+  });
+
+  test('rejects malformed required method lists', () async {
+    for (final methods in [
+      null,
+      'load',
+      [],
+      ['load', 1],
+      ['load', 'load'],
+      [''],
+      ['_private'],
+      ['1load'],
+      [' load'],
+      ['Store.load'],
+      ['load()'],
+    ]) {
+      await expectLater(
+        discover(
+          roles: {
+            'lookup': {'symbol': 'Store', 'required_methods': methods},
+          },
+        ),
+        throwsFormatException,
+        reason: 'required_methods = $methods',
+      );
+    }
+  });
+
   test(
     'preserves declaring part provenance across overlapping roots',
     () async {

@@ -5035,9 +5035,17 @@ capabilities:
       and unrelated public role bindings.
     specification_section: 17
     status: verified
+  - id: E06.5
+    requirement: Require configured public instance method names on a uniquely
+      importable declaration, preserve ambiguity and reject incompatible generation
+      and inconsistent recorded method evidence.
+    specification_section: 16
+    status: verified
   acceptance_criteria:
   - Resolve logical roles by exported identity, enforce contracts and surface missing or ambiguous bindings.
   implementation_paths:
+  - packages/flutter_devkit/lib/src/role_methods.dart
+  - packages/flutter_devkit/lib/src/core_snapshots.dart
   - packages/flutter_devkit/lib/src/infrastructure.dart
   - packages/flutter_devkit/lib/src/core_bindings.dart
   - packages/flutter_devkit/lib/src/cli.dart
@@ -5050,6 +5058,7 @@ capabilities:
   - core diff
   - make TYPE NAME
   tests:
+  - packages/flutter_devkit/test/core_snapshots_test.dart
   - packages/flutter_devkit/test/template_cli_test.dart
   - packages/flutter_devkit/test/infrastructure_test.dart
   - packages/flutter_devkit/test/core_bindings_test.dart
@@ -5063,15 +5072,17 @@ capabilities:
     - T-012c/Custom architecture Flutter
     - T-003bf/Role source selection
     - T-003bg/Failed library units
-    source_revision: T-003bg checkpoint
+    - T-003bh/Required methods
+    source_revision: T-003bh checkpoint
   limitations:
+  - Required methods check names on the declaration only. They do not verify inherited members, argument types or behavior.
   - Import checks cover failed discovery units. Full transitive build validation remains separate.
   - Explicit template variables accept resolved public identity. Automatic schema UI reuse and signature
     compatibility review remain open.
   blockers: []
   remaining_tasks:
   - Validate declared capabilities and reuse compatible shared components during schema-driven generation.
-  next_action: Check required methods in T-003bh. Wider signature suitability and schema-driven component reuse remain open.
+  next_action: Verify explicit method signature requirements in T-003bi. Schema-driven component reuse remains open.
 - id: E07
   name: Core-First Implementation
   specification_refs:

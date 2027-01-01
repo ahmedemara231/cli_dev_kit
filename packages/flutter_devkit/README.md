@@ -235,9 +235,10 @@ infrastructure_roles:
     symbol: RequestClient
     source: lib/src/client.dart
     library_uri: package:demo/demo.dart
+    required_methods: [send]
 ```
 
-Both selectors are optional. When supplied they must agree. For a declaration
+The source and library selectors are optional. When supplied they must agree. For a declaration
 in a Dart part, use the part path as `source`. This filter cannot add a root
 or authorize a private import. Use a public `library_uri` to choose between
 multiple exports. A failed analysis unit in a discovered declaring or
@@ -245,6 +246,14 @@ exporting library prevents that library from supplying a verified import.
 A clean declaration can still appear in discovery results. Check
 `devkit core validate` before generation and analyze the generated project
 to cover dependencies outside the configured scan.
+
+Use the optional `required_methods` list to require one or more distinct
+public instance method names on the selected declaration. It checks names
+only, after identity and export resolution. A missing, static or inherited
+method, field or getter leaves the role `incompatible`. Ordinary extensions
+cannot supply methods for a role. Check `missing_methods` in
+`core validate --json`. No generator can use this binding until it passes.
+Verify parameters, return types and behavior separately.
 
 Create a portable generator from a project template with
 `devkit generator create label drafts/label.json --template templates/label --output lib/labels --naming '{{name}}_label.dart' --input value --dry-run`.

@@ -8,6 +8,7 @@ import 'package:analyzer/diagnostic/diagnostic.dart';
 import 'package:path/path.dart' as p;
 
 import 'project.dart';
+import 'role_methods.dart';
 
 /// Resolves declaration signatures from the project's configured core roots.
 final class InfrastructureService {
@@ -230,7 +231,7 @@ final class InfrastructureService {
         ],
         'Analysis uses the active Dart SDK and the existing project package configuration.',
         'Internal libraries require a verified export through a top-level lib Dart file.',
-        'Inventory covers declared members and import dependencies. Usage, inherited members, and contract compatibility are pending.',
+        'Inventory covers declared members and import dependencies. Required methods check declared instance names only. Usage, inheritance and signature compatibility remain separate.',
       ],
     };
   }
@@ -518,6 +519,7 @@ typedef _RoleSelector = ({
   String symbol,
   String? libraryUri,
   String? source,
+  List<String> requiredMethods,
 });
 
 List<_RoleSelector> _roleSelectors(Object? raw) {
@@ -542,7 +544,12 @@ List<_RoleSelector> _roleSelectors(Object? raw) {
       );
     }
     if (value.keys.any(
-      (key) => !const {'symbol', 'library_uri', 'source'}.contains(key),
+      (key) => !const {
+        'symbol',
+        'library_uri',
+        'source',
+        'required_methods',
+      }.contains(key),
     )) {
       throw FormatException('Unsupported infrastructure role field: $role.');
     }
@@ -561,6 +568,7 @@ List<_RoleSelector> _roleSelectors(Object? raw) {
     selectors.add((
       role: role,
       source: source as String?,
+      requiredMethods: requiredRoleMethods(value),
       symbol: value['symbol'] as String,
       libraryUri: value['library_uri'] as String?,
     ));
@@ -580,16 +588,16 @@ Map<String, Object?> _matchRole(
             symbol['library_uri'] == selector.libraryUri ||
             imports.contains(selector.libraryUri));
   }).toList();
-  final status = switch (matches.length) {
-    0 => 'missing',
-    1 when (matches.single['import_uris'] as List<String>).isEmpty =>
-      'not_importable',
-    1 => 'resolved',
-    _ => 'ambiguous',
-  };
+  final (:status, :missing) = assessRoleCandidates(
+    matches,
+    selector.requiredMethods,
+  );
   return {
     'role': selector.role,
     'symbol': selector.symbol,
+    if (selector.requiredMethods.isNotEmpty)
+      'required_methods': selector.requiredMethods,
+    if (missing.isNotEmpty) 'missing_methods': missing,
     'status': status,
     'candidates': [for (final candidate in matches) candidate['id']],
     if (status == 'resolved') 'contract_id': matches.single['id'],

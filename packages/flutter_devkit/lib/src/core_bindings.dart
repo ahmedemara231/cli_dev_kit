@@ -75,6 +75,7 @@ final class CoreBindings {
       final remedy = switch (status) {
         'ambiguous' =>
           'Select the intended source or library_uri in infrastructure_roles.',
+        'incompatible' => 'Check required_methods against the declared public instance methods.',
         'not_importable' =>
           'Use a symbol exported by a public package library.',
         _ => 'Check the symbol selector and configured infrastructure roots.',

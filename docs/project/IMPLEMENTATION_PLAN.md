@@ -283,7 +283,8 @@ These tasks extend decomposition of the 11 parent workstreams. Readiness follows
 | T-003be | §§20, 49, 62, 88, C12.1, C11.4, T-003bd | Reconcile all template engine, extraction and builder requirements against golden tests, integrated native CI and the Flutter gate. Resolve failures before closing C12. | Verified |
 | T-003bf | §§16–17, C11.1, E06.3, T-002aj | Select an exact project-relative declaration source for a role. Require conjunction with symbol and optional library, reject unsafe paths, preserve public import checks and verify missing, ambiguous and successful bindings. | Linux verified |
 | T-003bg | §§16–17, 62, E06.4, C11.1, T-003bf | Withhold public import evidence when a discovered declaring or exporting library has a failed unit. Reproduce a broken part and a broken owner, preserve unrelated roles, verify validation and make refusal, and restore success after repair. | Linux verified |
-| T-003bh | §§16–17, C11.1, E06.1–2, T-003bg | Gate unambiguous public roles on explicitly required instance methods. Verify compatible, missing, private, static and ambiguous cases, snapshot round trips, validation and generation refusal. Retain existing behavior when no requirements are given. | In progress |
+| T-003bh | §§16–17, C11.1, E06.5, T-003bg | Gate unambiguous public roles on explicitly required instance methods. Verify compatible, missing, private, static and ambiguous cases, snapshot round trips, validation and generation refusal. Retain existing behavior when no requirements are given. | Linux verified |
+| T-003bi | §§16–17, C11.1, E06.1–2, T-003bh | Check explicit method contracts against resolved return types and ordered positional and named parameters. Test compatible signatures, type and requiredness drift, snapshot evidence and generation refusal. Preserve name-only requirements. | In progress |
 
 ## Roadmap and implementation slices
 

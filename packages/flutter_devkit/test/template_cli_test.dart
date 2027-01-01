@@ -187,6 +187,42 @@ generator_role_bindings:
     },
   );
 
+  test(
+    'missing instance method blocks a role before publishing files',
+    () async {
+      final config = bindingFixture().replaceFirst(
+        'symbol: LocalModel',
+        'symbol: LocalModel, required_methods: [load]',
+      );
+      write('devkit.yaml', config);
+      final model = write(
+        'lib/src/model.dart',
+        'class LocalModel { static void load() {} }',
+      );
+      final before = snapshot();
+      final check = await run(['core', 'validate'], 3);
+      final role = (check['data']['roles'] as List).single;
+      expect(role['status'], 'incompatible');
+      expect(role['missing_methods'], ['load']);
+      expect(role, isNot(contains('contract_id')));
+      final validation = await run(bindingCheck, 4);
+      expect(validation['data']['core_bindings'], 'unresolved');
+      expect(jsonEncode(validation), isNot(contains('LocalModel')));
+      const make = ['make', 'card', 'sample', '--journal'];
+      await run(make, 2);
+      expect(snapshot(), before);
+      model.writeAsStringSync('class LocalModel { void load() {} }');
+      final result = await run(make, 0);
+      expect(result['data']['transaction_id'], isNotNull);
+      expect(
+        File(p.join(root.path, 'lib', 'cards', 'sample.dart'))
+            .readAsStringSync()
+            .trim(),
+        "import 'package:demo/demo.dart';",
+      );
+    },
+  );
+
   List<String> createGenerator({
     String file = 'drafts/label.json',
     String template = 'templates/label',

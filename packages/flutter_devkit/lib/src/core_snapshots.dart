@@ -9,6 +9,7 @@ import 'dependency_graph.dart';
 import 'git_provenance.dart';
 import 'project.dart';
 import 'project_inspection.dart';
+import 'role_methods.dart';
 import 'source_baseline_reference.dart';
 
 /// Prepares and compares immutable snapshots of core contracts and graphs.
@@ -541,8 +542,27 @@ _Snapshot _decode(List<int> bytes, String id) {
     }
     final status = row['status'];
     final contract = row['contract_id'];
+    final required = requiredRoleMethods(row);
+    if (required.isNotEmpty) {
+      final matches = [for (final id in candidates) symbols[id]!];
+      final assessment = assessRoleCandidates(matches, required);
+      if (matches.any((symbol) => symbol['name'] != row['symbol']) ||
+          status != assessment.status ||
+          (assessment.missing.isEmpty
+              ? row.containsKey('missing_methods')
+              : !_same(
+                  'missing_methods',
+                  _strings(row['missing_methods'], 'roles.missing_methods'),
+                  assessment.missing,
+                ))) {
+        throw const FormatException('Invalid core snapshot method evidence.');
+      }
+    } else if (row.containsKey('missing_methods') || status == 'incompatible') {
+      throw const FormatException('Unexpected core snapshot method evidence.');
+    }
     final validStatus = switch (status) {
       'resolved' => candidates.length == 1 && contract == candidates.single,
+      'incompatible' => contract == null,
       'not_importable' => candidates.length == 1 && contract == null,
       'ambiguous' => candidates.length > 1 && contract == null,
       'missing' => candidates.isEmpty && contract == null,
@@ -797,6 +817,8 @@ const _unorderedFields = {
   'interfaces',
   'library_dependencies',
   'methods',
+  'missing_methods',
+  'required_methods',
   'roots',
   'setters',
 };

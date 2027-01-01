@@ -234,6 +234,75 @@ void main() {
     expect(diff['roots_changed'], isFalse);
   });
 
+  test(
+    'checks recorded method requirements against the captured signature',
+    () {
+      final baseline = {
+        ...role('store', storeId),
+        'required_methods': ['load', 'save'],
+      };
+      final incompatible = {
+        ...baseline,
+        'status': 'incompatible',
+        'missing_methods': ['save'],
+      }..remove('contract_id');
+      final load = {...method('load'), 'static': false};
+      final instance = {...method('save'), 'static': false};
+      Map<String, Object?> capture(
+        Map<String, Object?> binding, {
+        bool isStatic = true,
+      }) => report(
+        symbols: [
+          symbol(
+            storeId,
+            methods: [
+              load,
+              {...instance, 'static': isStatic},
+            ],
+          ),
+        ],
+        roles: [binding],
+      );
+      save('healthy', capture(baseline, isStatic: false));
+      save('changed', capture(incompatible));
+      expect(snapshots.diff('healthy', 'changed')['affected_roles'], ['store']);
+      final reordered = {
+        ...baseline,
+        'required_methods': ['save', 'load'],
+      };
+      save('reordered', capture(reordered, isStatic: false));
+      expect(
+        (snapshots.diff('healthy', 'reordered')['roles'] as Map)['changed'],
+        isEmpty,
+      );
+
+      for (final forged in [
+        baseline,
+        {...incompatible, 'symbol': 'Another'},
+        {...incompatible, 'contract_id': storeId},
+        {
+          ...incompatible,
+          'missing_methods': [42],
+        },
+        {
+          ...incompatible,
+          'missing_methods': ['load'],
+        },
+        {
+          ...incompatible,
+          'required_methods': ['load', 'load'],
+        },
+        {...incompatible}..remove('required_methods'),
+        {...incompatible}..remove('missing_methods'),
+      ]) {
+        expect(
+          () => snapshots.create('invalid', capture(forged)),
+          throwsFormatException,
+        );
+      }
+    },
+  );
+
   test('preserves formal parameter order and detects changed role status', () {
     final parameters = [
       {'name': 'first', 'type': 'int'},
