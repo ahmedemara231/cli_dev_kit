@@ -286,7 +286,9 @@ These tasks extend decomposition of the 11 parent workstreams. Readiness follows
 | T-003bh | §§16–17, C11.1, E06.5, T-003bg | Gate unambiguous public roles on explicitly required instance methods. Verify compatible, missing, private, static and ambiguous cases, snapshot round trips, validation and generation refusal. Retain existing behavior when no requirements are given. | Linux verified |
 | T-003bi | §§16–17, C11.1, E06.6, T-003bh | Check explicit method contracts against resolved return types and ordered positional and named parameters. Test compatible signatures, type and requiredness drift, snapshot evidence and generation refusal. Preserve name-only requirements. | Linux verified |
 | T-003bj | §§11, 16–17, 62, E06.7, C02.1, T-003bi | Accept validated role declarations in an exact local profile without adding discovery roots. Verify import, export, reload, explicit project overrides, native public identity and invalid selector refusal. | Linux verified |
-| T-003bk | §§11, 16–17, 90 B, 92, E06.1–2, C11.1, T-003bj | Exercise pinned method requirements on independent Cubit and Riverpod examples. Require role and public import evidence, changed signature refusal with no writes, Flutter analysis and real widget behavior. | In progress |
+| T-003bk | §§11, 16–17, 90 B, 92, E06.1–2, C11.1, T-003bj | Exercise pinned method requirements on independent Cubit and Riverpod examples. Require role and public import evidence, changed signature refusal with no writes, Flutter analysis and real widget behavior. | Linux Flutter verified |
+| T-003bl | §§16–17, E06.8, T-003bi | Align discovery, validation and generation for one role with multiple public export choices. Require deterministic candidate URIs, explicit selection, no fallback on ambiguity, snapshot consistency and preservation of older evidence. | Linux verified |
+| T-003bm | §§16–17, 90 B, 92, E06.1–2, C11.1, T-003bk | Bind the Greenhouse provider and controller by public identity. Hide only the provider, verify failed validation and reviewed generation with no writes, then restore and verify Flutter behavior. | In progress |
 
 ## Roadmap and implementation slices
 

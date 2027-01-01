@@ -75,6 +75,7 @@ final class CoreBindings {
       final remedy = switch (status) {
         'ambiguous' =>
           'Select the intended source or library_uri in infrastructure_roles.',
+        'ambiguous_import' => 'The symbol has ambiguous public imports. Set library_uri to a verified export.',
         'incompatible' => 'Check required_methods against the declared public instance methods.',
         'not_importable' =>
           'Use a symbol exported by a public package library.',
@@ -93,8 +94,7 @@ final class CoreBindings {
     }
 
     final imports = (symbol['import_uris'] as List<String>).toSet();
-    final settings = (config['infrastructure_roles'] as Map)[role] as Map;
-    final preferred = settings['library_uri'];
+    final preferred = resolution['selected_import'];
     if (preferred is String && imports.contains(preferred)) {
       return (name: name, importUri: preferred);
     }

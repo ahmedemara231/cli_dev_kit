@@ -289,6 +289,8 @@
 | T-003bi | Check explicit role method signatures during resolution, generation and replay of recorded contracts. |
 | T-003bj | Support declarative pinned profile roles and project remapping without extending discovery scope. |
 | T-003bk WIP | Add pinned role contracts and controlled signature drift to the Cubit and Riverpod Flutter fixtures. Verification pending. |
+| T-003bk | Verified pinned contracts, drift refusal and generated behavior across two Flutter fixtures. |
+| T-003bl | Require explicit selection between competing exports and preserve this choice in snapshot comparisons. |
 | T-002am WIP | Add optional make approval before journal and publication. Integrated tests pending. |
 | T-002ab | Close E01 after all 26 supported generators, minimal starter and integrated CI were verified. |
 | T-009d1 | Capture pinned Android Gradle and AGP rules and replay exact revision matches in release ranges and upgrade plans. |

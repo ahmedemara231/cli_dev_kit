@@ -640,12 +640,24 @@ Map<String, Object?> _matchRole(
             symbol['library_uri'] == selector.libraryUri ||
             imports.contains(selector.libraryUri));
   }).toList();
-  final (:status, :missing, :mismatches) = assessRoleCandidates(
+  final (status: suitability, :missing, :mismatches) = assessRoleCandidates(
     matches,
     selector.requiredMethods,
   );
+  // A unique declaration can still have several legal public imports.
+  // Never choose one by directory traversal or lexical order.
+  final imports = suitability == 'resolved'
+      ? matches.single['import_uris'] as List<String>
+      : const <String>[];
+  final multiple = imports.length > 1;
+  final selected = selector.libraryUri;
+  final status = multiple && !imports.contains(selected)
+      ? 'ambiguous_import'
+      : suitability;
   return {
     'role': selector.role,
+    if (multiple) 'import_candidates': imports,
+    if (multiple && status == 'resolved') 'selected_import': selected,
     'symbol': selector.symbol,
     if (selector.requiredMethods.isNotEmpty)
       'required_methods': [

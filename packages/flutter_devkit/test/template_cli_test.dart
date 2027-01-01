@@ -307,6 +307,48 @@ infrastructure_roles:
     },
   );
 
+  test(
+    'core validation and generation require the same public export choice',
+    () async {
+      final config = bindingFixture().replaceFirst(
+        'symbol: LocalModel',
+        'symbol: LocalModel, required_methods: [load], library_uri: package:demo/src/model.dart',
+      );
+      write('lib/src/model.dart', 'class LocalModel { void load() {} }');
+      write('lib/other.dart', "export 'src/model.dart';");
+      final settings = write('devkit.yaml', config);
+      final before = snapshot();
+      const validate = ['core', 'validate'];
+      final rejected = await run(validate, 3);
+      final role = (rejected['data']['roles'] as List).single;
+      expect(role['status'], 'ambiguous_import');
+      expect(role['import_candidates'], [
+        'package:demo/demo.dart',
+        'package:demo/other.dart',
+      ]);
+      expect(role, isNot(contains('contract_id')));
+      expect(role, isNot(contains('selected_import')));
+      const make = ['make', 'card', 'sample'];
+      await run(make, 2);
+      expect(snapshot(), before);
+      settings.writeAsStringSync(
+        config.replaceFirst('src/model.dart', 'other.dart'),
+      );
+      final selected = await run(validate, 0);
+      expect(
+        (selected['data']['roles'] as List).single['selected_import'],
+        'package:demo/other.dart',
+      );
+      await run(make, 0);
+      expect(
+        File(p.join(root.path, 'lib', 'cards', 'sample.dart'))
+            .readAsStringSync()
+            .trim(),
+        "import 'package:demo/other.dart';",
+      );
+    },
+  );
+
   List<String> createGenerator({
     String file = 'drafts/label.json',
     String template = 'templates/label',

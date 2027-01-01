@@ -543,6 +543,31 @@ _Snapshot _decode(List<int> bytes, String id) {
     final status = row['status'];
     final contract = row['contract_id'];
     final required = requiredRoleMethods(row);
+    // Earlier snapshots did not capture export choices. Validate new
+    // evidence against the declaration without reinterpreting old captures.
+    final ambiguousImport = status == 'ambiguous_import';
+    final hasImports =
+        row.containsKey('import_candidates') ||
+        row.containsKey('selected_import') ||
+        ambiguousImport;
+    if (hasImports) {
+      final symbol = candidates.length == 1 ? symbols[candidates.single] : null;
+      final imports = _strings(
+        row['import_candidates'],
+        'roles.import_candidates',
+      );
+      if (symbol == null ||
+          symbol['name'] != row['symbol'] ||
+          imports.length < 2 ||
+          imports.toSet().length != imports.length ||
+          !_same('import_uris', imports, symbol['import_uris']) ||
+          (ambiguousImport
+              ? row.containsKey('selected_import')
+              : status != 'resolved' ||
+                    !imports.contains(row['selected_import']))) {
+        throw const FormatException('Invalid core snapshot import choices.');
+      }
+    }
     if (required.isNotEmpty) {
       final matches = [for (final id in candidates) symbols[id]!];
       final assessment = assessRoleCandidates(matches, required);
@@ -551,7 +576,7 @@ _Snapshot _decode(List<int> bytes, String id) {
           : _same(key, _strings(row[key], 'roles.$key'), names);
 
       if (matches.any((symbol) => symbol['name'] != row['symbol']) ||
-          status != assessment.status ||
+          (ambiguousImport ? 'resolved' : status) != assessment.status ||
           !matchesEvidence('missing_methods', assessment.missing) ||
           !matchesEvidence('signature_mismatches', assessment.mismatches)) {
         throw const FormatException('Invalid core snapshot method evidence.');
@@ -563,7 +588,7 @@ _Snapshot _decode(List<int> bytes, String id) {
     }
     final validStatus = switch (status) {
       'resolved' => candidates.length == 1 && contract == candidates.single,
-      'incompatible' => contract == null,
+      'incompatible' || 'ambiguous_import' => contract == null,
       'not_importable' => candidates.length == 1 && contract == null,
       'ambiguous' => candidates.length > 1 && contract == null,
       'missing' => candidates.isEmpty && contract == null,
@@ -815,6 +840,7 @@ const _unorderedFields = {
   'fields',
   'getters',
   'import_uris',
+  'import_candidates',
   'interfaces',
   'library_dependencies',
   'methods',

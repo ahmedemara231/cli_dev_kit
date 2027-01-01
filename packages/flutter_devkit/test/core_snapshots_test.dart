@@ -362,6 +362,50 @@ void main() {
     },
   );
 
+  test('records public import ambiguity and validates selected exports', () {
+    const imports = ['package:demo/demo.dart', 'package:demo/other.dart'];
+    final legacy = role('store', storeId);
+    final ambiguous = {
+      ...legacy,
+      'status': 'ambiguous_import',
+      'import_candidates': imports,
+    }..remove('contract_id');
+    Map<String, Object?> capture(Map<String, Object?> row) => report(
+      symbols: [symbol(storeId, imports: imports)],
+      roles: [row],
+    );
+    final selected = {
+      ...legacy,
+      'import_candidates': imports,
+      'selected_import': imports.first,
+    };
+    save('legacy', capture(legacy));
+    save('ambiguous', capture(ambiguous));
+    save('selected', capture(selected));
+    save('another', capture({...selected, 'selected_import': imports.last}));
+    expect(snapshots.diff('legacy', 'ambiguous')['affected_roles'], ['store']);
+    expect(snapshots.diff('ambiguous', 'selected')['affected_roles'], [
+      'store',
+    ]);
+    expect(snapshots.diff('selected', 'another')['affected_roles'], ['store']);
+    for (final malformed in [
+      {...selected, 'selected_import': 'package:external/other.dart'},
+      {...selected}..remove('selected_import'),
+      {...ambiguous}..remove('import_candidates'),
+      {...ambiguous, 'contract_id': storeId},
+      {
+        ...ambiguous,
+        'import_candidates': [imports.first, imports.first],
+      },
+      {...ambiguous, 'selected_import': imports.first},
+    ]) {
+      expect(
+        () => snapshots.create('bad', capture(malformed)),
+        throwsFormatException,
+      );
+    }
+  });
+
   test('preserves formal parameter order and detects changed role status', () {
     final parameters = [
       {'name': 'first', 'type': 'int'},

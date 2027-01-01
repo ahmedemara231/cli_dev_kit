@@ -5054,6 +5054,11 @@ capabilities:
       untrusted role data during import and catalog reads.
     specification_section: 16
     status: verified
+  - id: E06.8
+    requirement: Surface competing public imports for a unique declaration,
+      require an explicit verified choice and preserve it in role evidence.
+    specification_section: 16
+    status: verified
   acceptance_criteria:
   - Resolve logical roles by exported identity, enforce contracts and surface missing or ambiguous bindings.
   implementation_paths:
@@ -5080,6 +5085,7 @@ capabilities:
   - packages/flutter_devkit/test/cli_workflow_test.dart
   - packages/flutter_devkit/integration_test/flutter_smoke.dart
   - packages/flutter_devkit/integration_test/fixtures/reading_room
+  - packages/flutter_devkit/integration_test/fixtures/greenhouse
   verification:
     status: partial
     evidence:
@@ -5090,8 +5096,9 @@ capabilities:
     - T-003bh/Required methods
     - T-003bi/Method signatures
     - T-003bj/Pinned role definitions
-    - T-003bk/Role fixtures WIP
-    source_revision: T-003bk fixture checkpoint
+    - T-003bk/Flutter role contracts
+    - T-003bl/Public import choices
+    source_revision: T-003bl checkpoint
   limitations:
   - Exact checks use resolved type text on declared non-generic methods. They do not establish subtype compatibility, type identity across libraries, inherited behavior or default values.
   - Import checks cover failed discovery units. Full transitive build validation remains separate.
@@ -5100,7 +5107,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Validate declared capabilities and reuse compatible shared components during schema-driven generation.
-  next_action: Finish the Flutter --roles-only run for T-003bk and check integrated CI. Schema-driven component reuse remains open.
+  next_action: Verify provider export removal in T-003bm and check integrated CI. Schema-driven component reuse remains open.
 - id: E07
   name: Core-First Implementation
   specification_refs:

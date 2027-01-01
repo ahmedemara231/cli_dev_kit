@@ -250,7 +250,10 @@ The source and library selectors are optional. When supplied they must
 agree. For a declaration
 in a Dart part, use the part path as `source`. This filter cannot add a root
 or authorize a private import. Use a public `library_uri` to choose between
-multiple exports. A failed analysis unit in a discovered declaring or
+multiple exports. When a declaration has multiple public imports, `core validate`
+reports `ambiguous_import` and the verified `import_candidates` until you
+choose one. The selected URI is recorded in `selected_import` so changes
+are visible in `core diff`. A failed analysis unit in a discovered declaring or
 exporting library prevents that library from supplying a verified import.
 A clean declaration can still appear in discovery results. Check
 `devkit core validate` before generation and analyze the generated project
