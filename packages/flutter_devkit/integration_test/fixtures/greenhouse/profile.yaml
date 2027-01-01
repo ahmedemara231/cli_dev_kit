@@ -5,6 +5,7 @@ description: Riverpod panels for greenhouse operations.
 infrastructure_roles:
   queue_provider:
     symbol: irrigationProvider
+    required_variable_type: "NotifierProvider<Irrigation, Set<String>>"
     source: lib/services/irrigation.dart
     library_uri: package:greenhouse/garden.dart
   zone_controller:

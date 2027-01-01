@@ -657,6 +657,8 @@ Future<void> _verifyGreenhouse(
       .singleWhere((r) => r['role'] == name);
   final provider = roleFor(discovery, 'queue_provider');
   if (provider['status'] != 'resolved' ||
+      provider['required_variable_type'] !=
+          'NotifierProvider<Irrigation, Set<String>>' ||
       provider['contract_id'] !=
           'package:greenhouse/services/irrigation.dart#irrigationProvider') {
     throw StateError('Expected the public irrigation provider.');
@@ -709,39 +711,59 @@ Future<void> _verifyGreenhouse(
   final preview = await data([...make, '--dry-run']);
   _verifyFileHashes(project, before);
   final approved = [...make, '--expect-plan', preview['plan_sha256'] as String];
-  // Widen only the field type. All selected names, exports and method
-  // signatures still match the preview, but the generated panel needs strings.
+  // Keep names, exports, methods and generated text fixed while changing
+  // only the static field type or only the provider's declared type.
   final service = File(p.join(project.path, core));
   final contract = service.readAsStringSync();
-  final widened = contract.replaceFirst(
-    'static const zones = [',
-    'static const zones = <Object>[',
-  );
-  if (widened == contract) throw StateError('Missing zones field fixture.');
-  try {
-    service.writeAsStringSync(widened);
-    final drift = _projectFileHashes(project);
-    final check =
-        jsonDecode(await devkit(['core', 'validate'], expectedExit: 3)) as Map;
-    final report = check['data'] as Map;
-    final controller = roleFor(report, 'zone_controller');
-    if (controller['status'] != 'incompatible' ||
-        (controller['static_field_mismatches'] as List).single != 'zones' ||
-        controller.containsKey('signature_mismatches') ||
-        roleFor(report, 'queue_provider')['status'] != 'resolved') {
-      throw StateError('Expected an isolated zones type mismatch.');
+  for (final (affected, changed) in [
+    (
+      'zone_controller',
+      contract.replaceFirst(
+        'static const zones = [',
+        'static const zones = <Object>[',
+      ),
+    ),
+    (
+      'queue_provider',
+      contract.replaceFirst(
+        'final irrigationProvider =',
+        'final Object irrigationProvider =',
+      ),
+    ),
+  ]) {
+    if (changed == contract) throw StateError('Missing fixture for $affected.');
+    try {
+      service.writeAsStringSync(changed);
+      final drift = _projectFileHashes(project);
+      final check = jsonDecode(
+        await devkit(['core', 'validate'], expectedExit: 3),
+      ) as Map;
+      final report = check['data'] as Map;
+      final controller = roleFor(report, 'zone_controller');
+      final queue = roleFor(report, 'queue_provider');
+      final expected = affected == 'zone_controller'
+          ? controller['status'] == 'incompatible' &&
+                (controller['static_field_mismatches'] as List).single ==
+                    'zones' &&
+                !controller.containsKey('signature_mismatches') &&
+                queue['status'] == 'resolved'
+          : queue['status'] == 'incompatible' &&
+                queue['variable_type_mismatch'] == true &&
+                controller['status'] == 'resolved';
+      if (!expected) throw StateError('Expected isolated drift for $affected.');
+      final refused =
+          jsonDecode(await devkit(approved, expectedExit: 2)) as Map;
+      if (!(refused['message'] as String).contains(
+        'role "$affected" is incompatible',
+      )) {
+        throw StateError('Expected refusal of the incompatible panel plan.');
+      }
+      _verifyFileHashes(project, drift);
+    } finally {
+      service.writeAsStringSync(contract);
     }
-    final refused = jsonDecode(await devkit(approved, expectedExit: 2)) as Map;
-    if (!(refused['message'] as String).contains(
-      'role "zone_controller" is incompatible',
-    )) {
-      throw StateError('Expected refusal of the incompatible panel plan.');
-    }
-    _verifyFileHashes(project, drift);
-  } finally {
-    service.writeAsStringSync(contract);
+    _verifyFileHashes(project, before);
   }
-  _verifyFileHashes(project, before);
 
   // Withdraw only the provider from the copied barrel. Its declaration and
   // the controller must remain intact while the approved panel is rejected.
