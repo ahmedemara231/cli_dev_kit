@@ -62,7 +62,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `inspect feature NAME_OR_SCOPE/NAME` | Query compact recorded feature evidence and disambiguate by scope. |
 | `index [--changed-only]` | Fingerprint Dart sources in configured roots, optionally limited to local Git changes. |
 | `index --rebuild [--snapshot ID]` | Rebuild configured resolved evidence and optionally save a core graph snapshot. |
-| `core index ID`, `core snapshots`, `core diff OLD NEW` | Save and compare immutable local core snapshots. |
+| `core index ID`, `core snapshots`, `core diff OLD NEW` | Save and compare immutable local core snapshots. The `generator_impact` section lists direct consumers of changed roles and generators with changed bindings. Older captures without binding records have partial or unavailable evidence. |
 | `core graph`, `graph --all`, `graph --cycles` | Inspect dependencies and cycles within configured resolved libraries. |
 | `impact SYMBOL` | Report potential direct and indirect library importers of a resolved declaration. |
 | `impact --git-diff [--base SHA [--base-snapshot ID]]` | Report current Git change impact and optional historical impact for removed paths. |

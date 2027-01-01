@@ -1,5 +1,6 @@
 import 'infrastructure.dart';
 import 'project.dart';
+import 'security.dart' show containsRecognizedCredential;
 
 /// Resolves declared template variables against the project's public contracts.
 final class CoreBindings {
@@ -12,8 +13,42 @@ final class CoreBindings {
   static final _identifier = RegExp(r'^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$');
 
   /// Returns declared selectors only. Public symbol resolution happens on make.
-  Map<String, Map<String, String>> declarationsFor(String generator) => {
-    for (final binding in _bindings[generator] ?? const <_Binding>[])
+  Map<String, Map<String, String>> declarationsFor(String generator) =>
+      _declarations(_bindings[generator] ?? const []);
+
+  /// Store only explicit selectors. Do not persist templates, resolved values
+  /// or arbitrary configuration in the contract registry.
+  static Map<String, Map<String, Map<String, String>>> snapshotBindings(
+    Map<String, dynamic> config,
+  ) {
+    const invalid = FormatException('Invalid generator binding evidence.');
+    try {
+      final parsed = _parse(config);
+      final result = <String, Map<String, Map<String, String>>>{};
+      for (final name in parsed.keys.toList()..sort()) {
+        final bindings = parsed[name]!
+          ..sort((a, b) => a.variable.compareTo(b.variable));
+        if (containsRecognizedCredential(name) ||
+            bindings.any(
+              (b) =>
+                  containsRecognizedCredential(b.variable) ||
+                  containsRecognizedCredential(b.role) ||
+                  RegExp(r'[\x00-\x1f\x7f]').hasMatch(b.role),
+            )) {
+          throw invalid;
+        }
+        result[name] = _declarations(bindings);
+      }
+      return result;
+    } on FormatException {
+      throw invalid;
+    }
+  }
+
+  static Map<String, Map<String, String>> _declarations(
+    List<_Binding> bindings,
+  ) => {
+    for (final binding in bindings)
       binding.variable: {
         'role': binding.role,
         'select': switch (binding.select) {

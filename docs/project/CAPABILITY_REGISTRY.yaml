@@ -5086,6 +5086,12 @@ capabilities:
       field evidence. Reject incompatible generation before writing.
     specification_section: 16
     status: verified
+  - id: E06.10
+    requirement: Require a top-level variable role to retain its declaration kind
+      and exact analyzer type. Validate type requirements in pinned profiles,
+      remaps, reviewed generation and recorded evidence.
+    specification_section: 16
+    status: verified
   acceptance_criteria:
   - Resolve logical roles by exported identity, enforce contracts and surface missing or ambiguous bindings.
   implementation_paths:
@@ -5128,18 +5134,18 @@ capabilities:
     - T-003bm/Provider withdrawal
     - T-003bp/Static field contracts
     - T-003bq/Greenhouse field WIP
-    - T-003br/Variable WIP
+    - T-003br/Variable contracts
     - T-003bs/Greenhouse variable WIP
     source_revision: T-003bs fixture checkpoint
   limitations:
-  - Exact checks use resolved type text on declared non-generic methods and public static fields. They do not establish subtype compatibility, type identity across libraries, inherited behavior or default values.
+  - Exact checks use resolved type text on declared non-generic methods, static fields and top-level variables. They do not establish subtype compatibility, type identity across libraries, inherited behavior or default values.
   - Import checks cover failed discovery units. Full transitive build validation remains separate.
   - Explicit template variables accept resolved public identity. Automatic schema UI reuse and signature
     compatibility review remain open.
   blockers: []
   remaining_tasks:
   - Validate declared capabilities and reuse compatible shared components during schema-driven generation.
-  next_action: Reconcile the T-003br and T-003bq runs and verify the T-003bs Flutter fixture. Schema-driven component reuse remains open.
+  next_action: Verify variable type drift in the Greenhouse provider and reconcile the field gate. Schema-driven component reuse remains open.
 - id: E07
   name: Core-First Implementation
   specification_refs:
@@ -5199,7 +5205,7 @@ capabilities:
   - id: E08.1
     requirement: Apply section 17 (Core-first generation and implementation) to Core Contract Change Detection.
     specification_section: 17
-    status: not_started
+    status: partially_implemented
   - id: E08.2
     requirement: Apply section 25 (Project intelligence and indexing) to Core Contract Change Detection.
     specification_section: 25
@@ -5212,10 +5218,18 @@ capabilities:
     requirement: Apply section 90 (Mandatory end-to-end experiences) to Core Contract Change Detection.
     specification_section: 90
     status: not_started
+  - id: E08.5
+    requirement: Report direct generator consumers of changed role contracts
+      and explicitly changed bindings across two saved snapshots. Distinguish
+      missing historical binding evidence from an empty captured map.
+    specification_section: 17
+    status: verified
   acceptance_criteria:
   - Detect changes, affected consumers and invalidated evidence from relevant public contract fingerprints.
   implementation_paths:
   - packages/flutter_devkit/lib/src/core_snapshots.dart
+  - packages/flutter_devkit/lib/src/core_bindings.dart
+  - packages/flutter_devkit/lib/src/cli.dart
   commands:
   - core discover
   - core validate
@@ -5225,16 +5239,18 @@ capabilities:
   - core diff
   tests:
   - packages/flutter_devkit/test/core_snapshots_test.dart
+  - packages/flutter_devkit/test/template_cli_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
+    status: partial
+    evidence:
+    - T-003bt/Generator impact
+    source_revision: T-003bt checkpoint
   limitations:
-  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - Impact covers declared generator_role_bindings. It cannot infer unrecorded generator, feature, test, skill, validator or workflow consumers.
   blockers: []
   remaining_tasks:
   - Detect changes, affected consumers and invalidated evidence from relevant public contract fingerprints.
-  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+  next_action: Connect explicit downstream links and contract change evidence to revalidation.
 - id: E09
   name: External Shared Package Support
   specification_refs:

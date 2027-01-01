@@ -362,6 +362,109 @@ void main() {
     },
   );
 
+  test('tracks captured binding edits and distinguishes unknown history from empty maps', () {
+    Map<String, Object?> capture(Map bindings, {bool partial = false}) => {
+      ...report(
+        findings: [
+          if (partial) {'source': 'lib/missing', 'status': 'missing_root'},
+        ],
+      ),
+      'generator_role_bindings': bindings,
+    };
+    const original = {
+      'model': {'role': 'store', 'select': 'symbol'},
+    };
+    const changed = {
+      'model': {'role': 'store', 'select': 'import_uri'},
+    };
+    const same = {
+      'client': {'role': 'service', 'select': 'symbol'},
+    };
+    final first = capture({
+      'zeta': original,
+      'unchanged': same,
+      'card': original,
+    });
+    final last = capture({
+      'card': changed,
+      'alpha': original,
+      'unchanged': same,
+    });
+    save('first', first);
+    save('last', last);
+    save('empty', capture({}));
+    save('legacy', report());
+    save('partial', capture({}, partial: true));
+    Map impact(String a, String b) =>
+        snapshots.diff(a, b)['generator_impact'] as Map;
+    expect(impact('first', 'last')['affected_generators'], [
+      'alpha',
+      'card',
+      'zeta',
+    ]);
+    expect(impact('last', 'first')['affected_generators'], [
+      'alpha',
+      'card',
+      'zeta',
+    ]);
+    expect(impact('first', 'first')['affected_generators'], isEmpty);
+    expect(impact('first', 'empty')['affected_generators'], [
+      'card',
+      'unchanged',
+      'zeta',
+    ]);
+    expect(impact('empty', 'empty')['status'], 'available');
+    expect(impact('first', 'partial')['status'], 'partial');
+    expect(impact('legacy', 'legacy')['status'], 'unavailable');
+    final older = impact('legacy', 'first');
+    expect(older['status'], 'partial');
+    expect(older['before_captured'], isFalse);
+    expect(older['after_captured'], isTrue);
+    expect(older['affected_generators'], isEmpty);
+  });
+
+  test(
+    'rejects malformed binding evidence during creation and later reads',
+    () {
+      for (final invalid in [
+        null,
+        [],
+        {'bad-name': {}},
+        {
+          'card': {
+            'value': {'role': 'store', 'select': 'path'},
+          },
+        },
+        {
+          'card': {
+            'value': {'role': 'store', 'select': 'symbol', 'extra': true},
+          },
+        },
+        {
+          'card': {
+            'value': {'role': 'private\ninput', 'select': 'symbol'},
+          },
+        },
+      ]) {
+        expect(
+          () => snapshots.create('bad', {
+            ...report(),
+            'generator_role_bindings': invalid,
+          }),
+          throwsFormatException,
+        );
+      }
+      final file = save('original', report());
+      final document = jsonDecode(file.readAsStringSync());
+      document['report']['generator_role_bindings'] = {'card': 42};
+      file.writeAsStringSync(jsonEncode(document));
+      expect(
+        () => snapshots.diff('original', 'original'),
+        throwsFormatException,
+      );
+    },
+  );
+
   test('replays top-level variable type and kind evidence', () {
     const id = 'package:demo/src/store.dart#queue';
     final exact = {

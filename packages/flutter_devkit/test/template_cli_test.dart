@@ -164,6 +164,36 @@ generator_role_bindings:
   );
 
   test(
+    'core diff uses captured generator bindings after configuration changes',
+    () async {
+      final config = bindingFixture();
+      write('devkit.yaml', config);
+      final model = write(
+        'lib/src/model.dart',
+        'class LocalModel { void load(int id) {} }',
+      );
+      await run(['core', 'index', 'before'], 0);
+      model.writeAsStringSync('class LocalModel { void load(String id) {} }');
+      await run(['core', 'index', 'after', '--include-graph'], 0);
+      for (final id in ['before', 'after']) {
+        final file = File(
+          p.join(root.path, '.devkit', 'registry', 'core', '$id.json'),
+        );
+        expect(file.readAsStringSync(), isNot(contains('{{uri}}')));
+      }
+
+      write('devkit.yaml', config.split('generator_role_bindings:').first);
+      final before = snapshot();
+      final data = (await run(['core', 'diff', 'before', 'after'], 0))['data'];
+      expect(data['affected_roles'], ['model']);
+      expect(data['generator_impact']['status'], 'available');
+      expect(data['generator_impact']['affected_generators'], ['card']);
+      expect(jsonEncode(data), isNot(contains('{{uri}}')));
+      expect(snapshot(), before);
+    },
+  );
+
+  test(
     'refuses role generation until a broken library part is repaired',
     () async {
       write('devkit.yaml', bindingFixture());

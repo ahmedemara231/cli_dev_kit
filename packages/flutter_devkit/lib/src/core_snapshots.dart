@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import 'analyzer_inputs.dart';
+import 'core_bindings.dart';
 import 'dependency_graph.dart';
 import 'git_provenance.dart';
 import 'project.dart';
@@ -186,6 +187,11 @@ final class CoreSnapshots {
       'symbols': symbols.toJson(),
       'roles': roles.toJson(),
       'affected_roles': affectedRoles,
+      'generator_impact': _generatorImpact(
+        earlier,
+        later,
+        affectedRoles.toSet(),
+      ),
       'roots_changed': !_same('roots', earlier.roots, later.roots),
       'finding_counts': {
         'before': earlier.findings.length,
@@ -389,6 +395,44 @@ Map<String, Object?> _compareEdges(List<_Row> before, List<_Row> after) {
   };
 }
 
+/// Compare the two captured binding maps, never the currently active profile.
+/// Missing historical evidence is different from a captured empty mapping.
+Map<String, Object?> _generatorImpact(
+  _Snapshot before,
+  _Snapshot after,
+  Set<String> affectedRoles,
+) {
+  final first = before.bindings;
+  final last = after.bindings;
+  final both = first != null && last != null;
+  final affected = <String>{};
+  for (final map in [?first, ?last]) {
+    for (final entry in map.entries) {
+      if (entry.value.values.any(
+        (binding) => affectedRoles.contains(binding['role']),
+      )) {
+        affected.add(entry.key);
+      }
+    }
+  }
+  if (both) {
+    for (final name in {...first.keys, ...last.keys}) {
+      if (!_same('bindings', first[name], last[name])) affected.add(name);
+    }
+  }
+  return {
+    'status': first == null && last == null
+        ? 'unavailable'
+        : both && before.findings.isEmpty && after.findings.isEmpty
+        ? 'available'
+        : 'partial',
+    'before_captured': first != null,
+    'after_captured': last != null,
+    'affected_generators': affected.toList()..sort(),
+    'scope': 'declared_generator_role_bindings',
+  };
+}
+
 typedef _Row = Map<String, Object?>;
 
 final class _Snapshot {
@@ -403,6 +447,7 @@ final class _Snapshot {
     required this.roots,
     required this.symbols,
     required this.roles,
+    required this.bindings,
     required this.findings,
     required this.limitations,
   });
@@ -417,6 +462,7 @@ final class _Snapshot {
   final List<String> roots;
   final Map<String, _Row> symbols;
   final Map<String, _Row> roles;
+  final Map<String, Map<String, Map<String, String>>>? bindings;
   final List<_Row> findings;
   final List<String> limitations;
 
@@ -659,6 +705,9 @@ _Snapshot _decode(List<int> bytes, String id) {
     roots: roots,
     symbols: symbols,
     roles: roles,
+    bindings: report.containsKey('generator_role_bindings')
+        ? CoreBindings.snapshotBindings(report)
+        : null,
     findings: findings,
     limitations: _strings(report['limitations'], 'limitations'),
   );

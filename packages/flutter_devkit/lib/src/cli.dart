@@ -4489,7 +4489,10 @@ final class DevKitCli {
       latestConfig,
       CoreSnapshots(project).create(
         id,
-        report,
+        {
+          ...report,
+          'generator_role_bindings': CoreBindings.snapshotBindings(config),
+        },
         includeGraph: true,
         git: capturedGitProvenance(before, after),
         sourceBaseline: binding,
@@ -4526,8 +4529,15 @@ final class DevKitCli {
     final result = await _apply(
       project,
       config,
-      CoreSnapshots(project)
-          .create(id, report, includeGraph: includeGraph, git: git),
+      CoreSnapshots(project).create(
+        id,
+        {
+          ...report,
+          'generator_role_bindings': CoreBindings.snapshotBindings(config),
+        },
+        includeGraph: includeGraph,
+        git: git,
+      ),
       dryRun,
     );
     if (rebuild) {
