@@ -297,7 +297,8 @@ These tasks extend decomposition of the 11 parent workstreams. Readiness follows
 | T-003bs | §§16–17, 90 B, 92, E06.1–2, T-003br | Require the public Riverpod provider type in Greenhouse and verify isolated variable drift refusal, recovery and Flutter behavior. | Linux Flutter verified |
 | T-003bt | §§17, 29, 90 L, E06.2, E08.5, T-003bl | Capture explicit generator role bindings and report direct consumer impact in core diff across both snapshots. Verify signature change, binding changes, deterministic order, old and malformed evidence, and independence from current configuration. | Linux verified |
 | T-003bu | §§16–17, 90 B and L, E06.1–2, E08.5, T-003bs, T-003bt | Compare pinned profile role coverage against the section requirements and integrated fixtures. Record remaining generation gaps and confirm change impact on a real generator. | Linux Dart and Flutter review verified |
-| T-003bv | §§16–17, 30, 34, E06.2, E07.1–2, T-003bl | Allow explicit loading role selection for API list generation. Require a unique public Flutter Widget with a usable unnamed constructor. Reject missing, incompatible, ambiguous or spoofed components without writes. Preserve defaults without selection. | In progress |
+| T-003bv | §§16–17, 30, 34, E06.2, E07.3, T-003bl | Allow explicit loading role selection for API list generation. Require a unique public Flutter Widget with a usable unnamed constructor. Reject missing, incompatible, ambiguous or spoofed components without writes. Preserve defaults without selection. | Linux CLI and Flutter verified |
+| T-003bw | §§16–17, 30, 34–35, E06.2, E07.2, T-003bv | Reuse shared empty-list and form submission widgets. Resolve selected roles together, deduplicate imports, reject incompatible combinations and preserve default behavior. Verify Flutter loading, empty results, form progress and prevention of repeat submission. | In progress |
 
 ## Roadmap and implementation slices
 
