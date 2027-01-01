@@ -284,6 +284,7 @@
 | T-003bd | Verify developer-guided skill extraction through reviewed pinning, import and exact regeneration after source removal. |
 | T-003bf | Select a role by exact declaration source while retaining symbol, export and library identity checks. |
 | T-003bg | Withhold imports through libraries with failed discovered units and keep unaffected roles available. |
+| T-003be | Close template extraction and verify the §20 generation requirement after the integrated matrices passed. |
 | T-002am WIP | Add optional make approval before journal and publication. Integrated tests pending. |
 | T-002ab | Close E01 after all 26 supported generators, minimal starter and integrated CI were verified. |
 | T-009d1 | Capture pinned Android Gradle and AGP rules and replay exact revision matches in release ranges and upgrade plans. |
