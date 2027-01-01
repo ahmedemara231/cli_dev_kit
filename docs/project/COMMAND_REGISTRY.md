@@ -60,6 +60,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | C16, E24, E25 | `api import`, `api list`, `api operations`, `api diff`, `api generate list`, `api generate form` | contract tests and Flutter smoke fixture |
 | E06.2, E07.2 | `api generate list NAME --contract ID --operation OP --loading-role ROLE` | Opt in to a compatible public no-argument Flutter loading widget. |
 | E06.2, E07.4–5 | `api generate list NAME --contract ID --operation OP --empty-role ROLE` and `api generate form NAME --contract ID --operation OP --submitting-role ROLE` | Reuse public no-argument widgets for empty results and pending submissions. |
+| E06.2, E07.2 | `api generate` with `--error-role ROLE` for lists or forms and `--success-role ROLE` for forms | Keep list retry and live form feedback. Widgets receive no error details. |
 | C16.7 | `api inspect FILE` | Reads an explicit local Swagger 2.0 JSON or YAML file. Reports source SHA-256, operation identities, response status codes and parameter evidence. Unresolved references and conflicting body declarations return exit 4. |
 | C16.8 | `api import FILE`, `api list`, `api operations CONTRACT` | Imports a bounded Swagger 2 inventory projection with the original source digest. Replays captured operations from the catalog independently of the original file. |
 | C16.9 | `api inspect FILE`, `api operations CONTRACT` | Resolves Swagger 2 references to local reusable response definitions with a 32-entry chain limit. Lists resolved status codes and retains diagnostics for unresolved responses. |

@@ -120,13 +120,27 @@ Future<void> main(List<String> arguments) async {
           'list',
           'inventory',
           'listItems',
-          ['--loading-role', 'busy_state', '--empty-role', 'empty_state'],
+          [
+            '--loading-role',
+            'busy_state',
+            '--empty-role',
+            'empty_state',
+            '--error-role',
+            'failure_state',
+          ],
         ),
         (
           'form',
           'edit_item',
           'addItem',
-          ['--submitting-role', 'sending_state'],
+          [
+            '--submitting-role',
+            'sending_state',
+            '--error-role',
+            'failure_state',
+            '--success-role',
+            'saved_state',
+          ],
         ),
       ]) {
         final generate = [

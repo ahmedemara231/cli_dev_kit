@@ -5215,13 +5215,14 @@ capabilities:
     - T-003bv/List loading role
     - T-003bw/Status widgets WIP
     - T-003bw/Status widgets
-    source_revision: 7dda2fd
+    - T-003bx/Feedback WIP
+    source_revision: T-003bx fixture checkpoint
   limitations:
   - Status roles support concrete non-generic Widget classes with an unnamed constructor callable without arguments. Other slots and automatic reuse remain open.
   blockers: []
   remaining_tasks:
   - Validate declared capabilities and reuse compatible shared components during schema-driven generation.
-  next_action: Verify public error and success feedback roles in T-003bx.
+  next_action: Complete the --shared-list-only gate for T-003bx public error and success feedback.
 - id: E08
   name: Core Contract Change Detection
   specification_refs:

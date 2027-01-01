@@ -12,3 +12,9 @@ infrastructure_roles:
   sending_state:
     symbol: InventorySending
     library_uri: package:contract_smoke_fixture/shared.dart
+  failure_state:
+    symbol: InventoryFailure
+    library_uri: package:contract_smoke_fixture/shared.dart
+  saved_state:
+    symbol: InventorySaved
+    library_uri: package:contract_smoke_fixture/shared.dart

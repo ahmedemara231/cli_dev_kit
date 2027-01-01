@@ -20,3 +20,17 @@ class InventorySending extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const Text('Saving item');
 }
+
+class InventoryFailure extends StatelessWidget {
+  const InventoryFailure({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Text('Inventory unavailable');
+}
+
+class InventorySaved extends StatelessWidget {
+  const InventorySaved({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Text('Item saved');
+}

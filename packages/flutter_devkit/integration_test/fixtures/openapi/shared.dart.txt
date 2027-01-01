@@ -1,1 +1,7 @@
-export 'src/busy.dart' show InventoryBusy, InventoryEmpty, InventorySending;
+export 'src/busy.dart'
+    show
+        InventoryBusy,
+        InventoryEmpty,
+        InventorySending,
+        InventoryFailure,
+        InventorySaved;

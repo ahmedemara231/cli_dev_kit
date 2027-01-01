@@ -755,7 +755,10 @@ devkit validate --fast
 Use `--loading-role busy_state` and/or `--empty-role empty_state` on
 `api generate list` to select shared loading and empty widgets. Use
 `--submitting-role sending_state` on `api generate form` to replace the
-progress indicator. Each argument names a project or pinned profile
+progress indicator. Both commands accept `--error-role failure_state`.
+Forms also accept `--success-role saved_state`. A custom failure widget
+receives no exception details. The list retains its Retry button and the
+form announces feedback through a live region. Each argument names a project or pinned profile
 infrastructure role. Configure discovery roots and public exports first.
 Each role must resolve to one concrete, non-generic Flutter widget with
 an unnamed constructor callable without arguments. The CLI resolves all

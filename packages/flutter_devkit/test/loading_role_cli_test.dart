@@ -206,6 +206,35 @@ infrastructure_roles:
     expect(submission, isNot(contains('LinearProgressIndicator')));
   });
 
+  test('replaces only the selected feedback and keeps retry and live announcements', () async {
+    await cli([...list, '--error-role', 'pending_view'], 0);
+    final source = file('lib/devkit_generated/item_list.dart')
+        .readAsStringSync();
+    expect(source, contains('devkitError.WaitPanel()'));
+    expect(source, contains('onPressed: _retry'));
+    expect(source, isNot(contains('Could not load items.')));
+    expect(source, contains('No items.'));
+    await cli([...form, '--success-role', 'pending_view'], 0);
+    final submission = file('lib/devkit_generated/item_form.dart')
+        .readAsStringSync();
+    expect(submission, contains('devkitSuccess.WaitPanel()'));
+    expect(submission, contains('Semantics(liveRegion: true'));
+    expect(submission, contains('Could not submit. Please try again.'));
+    expect(submission, isNot(contains('Submitted.')));
+  });
+
+  test('a stale form error role prevents writes after preview', () async {
+    const args = [...form, '--error-role', 'pending_view'];
+    final before = snapshot();
+    await cli(['--dry-run', ...args], 0);
+    expect(snapshot(), before);
+    write(
+      'lib/src/panel.dart',
+      loader.replaceFirst('String? label', 'required String label'),
+    );
+    await reject(args);
+  });
+
   test('rejects duplicate or misplaced status roles before writing', () async {
     for (final args in [
       [...list, '--submitting-role', 'pending_view'],
@@ -219,6 +248,11 @@ infrastructure_roles:
       ],
       [...list, '--empty-role', 'pending_view', '--empty-role', 'other'],
       [...list, '--empty-role', ' '],
+      [...list, '--success-role', 'pending_view'],
+      [...list, '--error-role', 'pending_view', '--error-role=pending_view'],
+      [...form, '--success-role', 'pending_view', '--success-role=other'],
+      [...form, '--error-role', ' pending_view'],
+      [...form, '--error-role', 'pending_view', '--success-role', 'missing'],
     ]) {
       await reject(args);
     }

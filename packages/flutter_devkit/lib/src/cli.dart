@@ -261,7 +261,8 @@ Commands
                                             Review a local ARB draft from one selected literal
   api generate KIND NAME --contract CONTRACT --operation ID
       [--loading-role ROLE] [--empty-role ROLE]  List status widgets
-      [--submitting-role ROLE]                  Form progress widget
+      [--submitting-role ROLE] [--success-role ROLE]  Form progress and success
+      [--error-role ROLE]                    List or form failure widget
                                             Generate a Flutter list or form
   mock generate FILE [--seed N] [--scenario success|empty|nullables|error]
   mock generate FILE --scenario boundary --bound minimum|maximum [--property NAME]
@@ -5593,27 +5594,31 @@ final class DevKitCli {
                   ..addOption('operation')
                   ..addMultiOption('loading-role', splitCommas: false)
                   ..addMultiOption('empty-role', splitCommas: false)
-                  ..addMultiOption('submitting-role', splitCommas: false))
+                  ..addMultiOption('submitting-role', splitCommas: false)
+                  ..addMultiOption('error-role', splitCommas: false)
+                  ..addMultiOption('success-role', splitCommas: false))
                 .parse(rest);
         _requireCount(
           local.rest,
           2,
-          'api generate KIND NAME --contract ID --operation ID [--loading-role ROLE] [--empty-role ROLE] [--submitting-role ROLE]',
+          'api generate KIND NAME --contract ID --operation ID [--loading-role ROLE] [--empty-role ROLE] [--submitting-role ROLE] [--error-role ROLE] [--success-role ROLE]',
         );
         final contract = local.option('contract');
         final operation = local.option('operation');
         if (contract == null || operation == null) {
           throw const FormatException('Provide --contract and --operation.');
         }
-        String? roleFor(String option, String kind) {
+        String? roleFor(String option, [String? kind]) {
           final values = local.multiOption(option);
           if (values.isEmpty) return null;
           if (values.length != 1 ||
-              local.rest.first != kind ||
+              (kind != null && local.rest.first != kind) ||
               values.single.trim().isEmpty ||
               values.single != values.single.trim()) {
             throw FormatException(
-              'Supply one --$option for $kind generation only.',
+              kind == null
+                  ? 'Supply one --$option for list or form generation.'
+                  : 'Supply one --$option for $kind generation only.',
             );
           }
           return values.single;
@@ -5621,9 +5626,11 @@ final class DevKitCli {
         final loading = roleFor('loading-role', 'list');
         final empty = roleFor('empty-role', 'list');
         final submitting = roleFor('submitting-role', 'form');
+        final error = roleFor('error-role');
+        final success = roleFor('success-role', 'form');
         final dependencies = _flutterDependencies(project);
         final service = catalog.load(contract);
-        final roles = <String>{?loading, ?empty, ?submitting};
+        final roles = <String>{?loading, ?empty, ?submitting, ?error, ?success};
         final widgets = roles.isEmpty
             ? const <String, ({String name, String importUri})>{}
             : await CoreBindings(
@@ -5636,6 +5643,8 @@ final class DevKitCli {
           loadingWidget: widgets[loading],
           emptyWidget: widgets[empty],
           submittingWidget: widgets[submitting],
+          errorWidget: widgets[error],
+          successWidget: widgets[success],
           kind: local.rest[0],
           useMaterialUi: dependencies.containsKey('material_ui'),
         );
