@@ -240,7 +240,11 @@ infrastructure_roles:
 Both selectors are optional. When supplied they must agree. For a declaration
 in a Dart part, use the part path as `source`. This filter cannot add a root
 or authorize a private import. Use a public `library_uri` to choose between
-multiple exports. Check `devkit core validate` before generation.
+multiple exports. A failed analysis unit in a discovered declaring or
+exporting library prevents that library from supplying a verified import.
+A clean declaration can still appear in discovery results. Check
+`devkit core validate` before generation and analyze the generated project
+to cover dependencies outside the configured scan.
 
 Create a portable generator from a project template with
 `devkit generator create label drafts/label.json --template templates/label --output lib/labels --naming '{{name}}_label.dart' --input value --dry-run`.

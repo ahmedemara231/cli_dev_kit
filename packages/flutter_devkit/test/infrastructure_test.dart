@@ -273,6 +273,60 @@ enum Mode { live, simulated }
     },
   );
 
+  test('failed library units withhold only affected public imports', () async {
+    // A broken owner with a healthy declaration in its part.
+    write('lib/src/owner.dart', "part 'entry.dart'; void bad() => absent();");
+    write('lib/src/entry.dart', "part of 'owner.dart'; class Entry {}");
+    write('lib/entry.dart', "export 'src/owner.dart';");
+    // A clean owner with a broken sibling of its declaration.
+    write('lib/src/client.dart', "part 'client_part.dart'; class Client {}");
+    write(
+      'lib/src/client_part.dart',
+      "part of 'client.dart'; void bad() => absent();",
+    );
+    write('lib/clients.dart', "export 'src/client.dart';");
+    // A clean declaration exposed by a barrel whose own part fails.
+    write('lib/src/events.dart', 'class Event {}');
+    write(
+      'lib/events.dart',
+      "export 'src/events.dart'; part 'src/invalid.dart';",
+    );
+    write(
+      'lib/src/invalid.dart',
+      "part of '../events.dart'; void bad() => absent();",
+    );
+    write('lib/src/valid.dart', 'class Valid {}');
+    write('lib/valid.dart', "export 'src/valid.dart';");
+
+    final report = await discover(
+      roles: {
+        for (final name in ['Client', 'Entry', 'Event', 'Valid'])
+          name.toLowerCase(): {'symbol': name},
+      },
+    );
+    expect(
+      rows(report, 'findings').map((r) => r['source']),
+      unorderedEquals([
+        'lib/src/owner.dart',
+        'lib/src/client_part.dart',
+        'lib/src/invalid.dart',
+      ]),
+    );
+    expect(
+      rows(report, 'symbols').map((r) => r['name']),
+      unorderedEquals(['Client', 'Entry', 'Event', 'Valid']),
+    );
+    expect(
+      {for (final row in rows(report, 'roles')) row['role']: row['status']},
+      {
+        'client': 'not_importable',
+        'entry': 'not_importable',
+        'event': 'not_importable',
+        'valid': 'resolved',
+      },
+    );
+  });
+
   test('rejects unsafe declaration selectors without echoing paths', () async {
     for (final source in [
       null,

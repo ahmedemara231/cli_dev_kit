@@ -95,27 +95,25 @@ generators:
     },
   );
 
-  test(
-    'validates actual public bindings without exposing resolved values',
-    () async {
-      write('pubspec.yaml', 'name: demo\nenvironment:\n  sdk: ^3.13.0\n');
-      write(
-        '.dart_tool/package_config.json',
-        jsonEncode({
-          'configVersion': 2,
-          'packages': [
-            {
-              'name': 'demo',
-              'rootUri': '../',
-              'packageUri': 'lib/',
-              'languageVersion': '3.13',
-            },
-          ],
-        }),
-      );
-      write('lib/src/model.dart', 'class LocalModel {}');
-      write('lib/demo.dart', "export 'src/model.dart';");
-      const config = '''
+  String bindingFixture() {
+    write('pubspec.yaml', 'name: demo\nenvironment:\n  sdk: ^3.13.0\n');
+    write(
+      '.dart_tool/package_config.json',
+      jsonEncode({
+        'configVersion': 2,
+        'packages': [
+          {
+            'name': 'demo',
+            'rootUri': '../',
+            'packageUri': 'lib/',
+            'languageVersion': '3.13',
+          },
+        ],
+      }),
+    );
+    write('lib/src/model.dart', 'class LocalModel {}');
+    write('lib/demo.dart', "export 'src/model.dart';");
+    const config = '''
 schema_version: 1
 profile: custom
 infrastructure_roots: [lib/src]
@@ -131,24 +129,61 @@ generator_role_bindings:
   card:
     uri: {role: model, select: import_uri}
 ''';
-      const command = ['generator', 'validate', 'card'];
+    return config;
+  }
+
+  const bindingCheck = ['generator', 'validate', 'card'];
+
+  test(
+    'validates actual public bindings without exposing resolved values',
+    () async {
+      final config = bindingFixture();
       write('devkit.yaml', config.replaceFirst('role: model', 'role: unknown'));
-      expect((await run(command, 3))['data']['unconfigured_role_inputs'], [
+      expect((await run(bindingCheck, 3))['data']['unconfigured_role_inputs'], [
         'uri',
       ]);
       write('devkit.yaml', config.replaceFirst('uri: {role:', 'other: {role:'));
-      expect((await run(command, 3))['data']['undeclared_bindings'], ['other']);
+      expect((await run(bindingCheck, 3))['data']['undeclared_bindings'], [
+        'other',
+      ]);
       write('devkit.yaml', config);
       final before = snapshot();
-      final resolved = await run(command, 0);
+      final resolved = await run(bindingCheck, 0);
       expect(resolved['data']['core_bindings'], 'resolved');
       expect(jsonEncode(resolved), isNot(contains('package:demo')));
       expect(jsonEncode(resolved), isNot(contains('LocalModel')));
       expect(snapshot(), before);
       write('lib/demo.dart', 'library;');
       final after = snapshot();
-      expect((await run(command, 4))['data']['core_bindings'], 'unresolved');
+      expect(
+        (await run(bindingCheck, 4))['data']['core_bindings'],
+        'unresolved',
+      );
       expect(snapshot(), after);
+    },
+  );
+
+  test(
+    'refuses role generation until a broken library part is repaired',
+    () async {
+      write('devkit.yaml', bindingFixture());
+      write('lib/src/model.dart', "part 'helper.dart'; class LocalModel {}");
+      final helper = write(
+        'lib/src/helper.dart',
+        "part of 'model.dart'; void helper() => missing();",
+      );
+      final broken = snapshot();
+      final unavailable = await run(bindingCheck, 4);
+      expect(unavailable['data']['core_bindings'], 'unresolved');
+      expect(jsonEncode(unavailable), isNot(contains('LocalModel')));
+      const make = ['make', 'card', 'sample', '--journal'];
+      await run([...make, '--dry-run'], 2);
+      await run(make, 2);
+      expect(snapshot(), broken);
+      helper.writeAsStringSync("part of 'model.dart'; void helper() {}");
+      final repaired = snapshot();
+      await run([...make, '--dry-run'], 0);
+      expect(snapshot(), repaired);
     },
   );
 

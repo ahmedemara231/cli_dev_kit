@@ -115,10 +115,21 @@ final class InfrastructureService {
           }
           resolved[file] = unit;
         }
+        // A unit can resolve while another part of its library fails. Keep
+        // the clean declarations for inspection but never recommend an import
+        // through a declaring or exporting library with a known failed unit.
+        final failed = candidates.toSet()..removeAll(resolved.keys);
+        bool hasFailedUnit(LibraryElement library) =>
+            failed.isNotEmpty &&
+            library.fragments.any(
+              (part) => failed.contains(part.source.fullName),
+            );
+
         final publicLibraries = [
           for (final barrel in barrels)
             if (resolved[barrel] case final unit? when unit.isLibrary)
-              if (_publicPackageLibrary(unit.libraryElement))
+              if (_publicPackageLibrary(unit.libraryElement) &&
+                  !hasFailedUnit(unit.libraryElement))
                 unit.libraryElement,
         ];
         for (final file in files.toList()..sort()) {
@@ -144,8 +155,10 @@ final class InfrastructureService {
               .where((id) => !id.startsWith('project:'))
               .toList();
           final libraries = {
-            ...publicLibraries,
-            if (_publicPackageLibrary(ownLibrary)) ownLibrary,
+            if (!hasFailedUnit(ownLibrary)) ...[
+              ...publicLibraries,
+              if (_publicPackageLibrary(ownLibrary)) ownLibrary,
+            ],
           };
           final libraryUri = ownLibrary.uri.scheme == 'package'
               ? ownLibrary.uri.toString()
