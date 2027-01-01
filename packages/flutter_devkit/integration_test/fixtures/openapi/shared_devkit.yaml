@@ -1,0 +1,7 @@
+schema_version: 1
+profile: inventory
+profile_version: 1.0.0
+infrastructure_roots: [lib/src]
+api_widget_roles:
+  list:
+    empty: empty_state

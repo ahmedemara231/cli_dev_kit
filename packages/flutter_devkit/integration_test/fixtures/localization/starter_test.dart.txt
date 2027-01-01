@@ -1,0 +1,36 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:localization_smoke_fixture/design/app_tokens.dart';
+import 'package:localization_smoke_fixture/l10n/app_localizations.dart';
+
+void main() {
+  for (final (language, direction, width, label) in [
+    ('en', TextDirection.ltr, 320.0, 'Retry'),
+    ('ar', TextDirection.rtl, 1024.0, 'إعادة المحاولة'),
+  ]) {
+    testWidgets('starter renders $language at width $width', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 600);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff002211),
+          locale: Locale(language),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => Padding(
+            padding: const AppTokens().pageInsets(
+              MediaQuery.sizeOf(context).width,
+            ),
+            child: Text(AppLocalizations.of(context)!.retry),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final text = find.text(label);
+      expect(text, findsOneWidget);
+      expect(Directionality.of(tester.element(text)), direction);
+      expect(tester.getTopLeft(text).dx, width < 600 ? 16 : 32);
+    });
+  }
+}

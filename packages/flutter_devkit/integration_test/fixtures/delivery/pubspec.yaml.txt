@@ -1,0 +1,7 @@
+name: delivery
+description: Request tracing example for the optional HTTP profile.
+publish_to: none
+environment:
+  sdk: '>=3.13.0 <4.0.0'
+dependencies:
+  http: 1.6.0

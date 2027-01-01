@@ -1,0 +1,134 @@
+schema_version: 1
+id: reading-room
+version: 1.0.0
+description: Reading views driven by the library's existing Cubit.
+infrastructure_roles:
+  reading_list:
+    symbol: SavedTitles
+    required_methods:
+      - name: add
+        return_type: void
+        parameters:
+          - {type: String, named: false, required: true}
+      - name: remove
+        return_type: void
+        parameters:
+          - {type: String, named: false, required: true}
+generators:
+  cubit:
+    required_dependencies: [bloc]
+    output: lib/controllers
+    naming: '{{name}}_cubit.dart'
+    content: |
+      import 'package:bloc/bloc.dart';
+
+      /// One-based position in a bounded sequence of pages.
+      final class {{class_name}}Cubit extends Cubit<int> {
+        {{class_name}}Cubit(this.pageCount) : super(1) {
+          if (pageCount < 1) throw ArgumentError.value(pageCount, 'pageCount');
+        }
+
+        final int pageCount;
+
+        void goTo(int page) {
+          final next = page.clamp(1, pageCount);
+          if (next != state) emit(next);
+        }
+
+        void next() => goTo(state + 1);
+        void previous() => goTo(state - 1);
+      }
+  bloc:
+    required_dependencies: [bloc]
+    output: lib/controllers
+    naming: '{{name}}_bloc.dart'
+    content: |
+      import 'package:bloc/bloc.dart';
+
+      sealed class {{class_name}}Event<T> {
+        const {{class_name}}Event();
+      }
+
+      final class {{class_name}}Visit<T> extends {{class_name}}Event<T> {
+        const {{class_name}}Visit(this.item);
+        final T item;
+      }
+
+      final class {{class_name}}Back<T> extends {{class_name}}Event<T> {
+        const {{class_name}}Back();
+      }
+
+      /// Navigation history with a permanent first item.
+      final class {{class_name}}Bloc<T> extends Bloc<{{class_name}}Event<T>, List<T>> {
+        {{class_name}}Bloc(T first) : super(List<T>.unmodifiable([first])) {
+          on<{{class_name}}Event<T>>((event, emit) {
+            switch (event) {
+              case {{class_name}}Visit<T>(:final item):
+                if (item != state.last) emit(List<T>.unmodifiable([...state, item]));
+              case {{class_name}}Back<T>():
+                if (state.length > 1) emit(List<T>.unmodifiable(state.take(state.length - 1)));
+            }
+          });
+        }
+      }
+  feature:
+    required_dependencies: [flutter, bloc, material_ui]
+    content: |
+      import 'package:material_ui/material_ui.dart';
+      import '{{shelf_import}}';
+
+      class {{class_name}}Screen extends StatelessWidget {
+        const {{class_name}}Screen({super.key, required this.controller});
+
+        final {{shelf_type}} controller;
+
+        @override
+        Widget build(BuildContext context) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Saved books')),
+            body: StreamBuilder<List<String>>(
+              key: ObjectKey(controller),
+              stream: controller.stream,
+              initialData: controller.state,
+              builder: (context, snapshot) {
+                final titles = snapshot.requireData;
+                if (titles.isEmpty) {
+                  return const Center(child: Text('No saved books yet.'));
+                }
+                return ListView(
+                  children: [
+                    for (final title in titles)
+                      ListTile(
+                        title: Text(title),
+                        trailing: TextButton(
+                          onPressed: () => controller.remove(title),
+                          child: const Text('Remove'),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          );
+        }
+      }
+    output: lib/views
+    naming: '{{name}}_page.dart'
+    variables:
+      shelf_type: null
+      shelf_import: null
+rules:
+  - id: READING-CORE
+    severity: error
+    enforcement: deterministic
+    validator: required_paths
+    config:
+      paths: [lib/reading_room.dart, lib/src/shelf.dart]
+  - id: READING-VIEWS
+    severity: error
+    enforcement: deterministic
+    validator: file_name_pattern
+    scope: ['lib/views/*.dart']
+    config:
+      regex: '[a-z][a-z0-9_]*_page[.]dart'
+protected_paths: [lib/reading_room.dart, lib/src]

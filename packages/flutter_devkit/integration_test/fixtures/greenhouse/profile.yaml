@@ -1,0 +1,107 @@
+schema_version: 1
+id: greenhouse
+version: 1.0.0
+description: Riverpod panels for greenhouse operations.
+infrastructure_roles:
+  queue_provider:
+    symbol: irrigationProvider
+    required_variable_type: "NotifierProvider<Irrigation, Set<String>>"
+    source: lib/services/irrigation.dart
+    library_uri: package:greenhouse/garden.dart
+  zone_controller:
+    symbol: Irrigation
+    source: lib/services/irrigation.dart
+    library_uri: package:greenhouse/garden.dart
+    required_static_fields: {zones: 'List<String>'}
+    required_methods:
+      - name: setQueued
+        return_type: void
+        parameters:
+          - {type: String, named: false, required: true}
+          - {type: bool, named: false, required: true}
+generators:
+  panel:
+    required_dependencies: [flutter, flutter_riverpod, material_ui, riverpod]
+    output: lib/panels
+    naming: 'panel_{{name}}.dart'
+    variables:
+      garden_import: null
+      controller_type: null
+      queue_symbol: null
+    content: |
+      import 'package:flutter_riverpod/flutter_riverpod.dart';
+      import 'package:material_ui/material_ui.dart';
+      import '{{garden_import}}';
+
+      class {{class_name}}Panel extends ConsumerWidget {
+        const {{class_name}}Panel({super.key});
+
+        @override
+        Widget build(BuildContext context, WidgetRef ref) {
+          final queued = ref.watch({{queue_symbol}});
+          return Scaffold(
+            appBar: AppBar(title: const Text('Watering')),
+            body: ListView(
+              children: [
+                for (final zone in {{controller_type}}.zones)
+                  CheckboxListTile(
+                    title: Text(zone),
+                    value: queued.contains(zone),
+                    onChanged: (value) {
+                      ref.read({{queue_symbol}}.notifier).setQueued(zone, value!);
+                    },
+                  ),
+              ],
+            ),
+          );
+        }
+      }
+  provider:
+    required_dependencies: [riverpod]
+    output: lib/state
+    naming: '{{name}}_provider.dart'
+    variables:
+      queue_symbol: null
+      garden_import: null
+      controller_type: null
+    content: |
+      import '{{garden_import}}';
+      import 'package:riverpod/riverpod.dart';
+
+      final {{camel_name}}Provider = Provider<List<String>>((ref) {
+        final queued = ref.watch({{queue_symbol}});
+        return List.unmodifiable({{controller_type}}.zones.where(queued.contains));
+      });
+  notifier:
+    required_dependencies: [riverpod]
+    output: lib/state
+    naming: '{{name}}_notifier.dart'
+    variables:
+      garden_import: null
+      controller_type: null
+    content: |
+      import '{{garden_import}}';
+      import 'package:riverpod/riverpod.dart';
+
+      final {{camel_name}}Provider = NotifierProvider<{{class_name}}Notifier, String?>(
+        {{class_name}}Notifier.new,
+      );
+
+      final class {{class_name}}Notifier extends Notifier<String?> {
+        @override
+        String? build() => null;
+
+        void select(String? zone) {
+          if (zone != null && !{{controller_type}}.zones.contains(zone)) return;
+          state = zone;
+        }
+      }
+rules:
+  - id: GARDEN-PUBLIC
+    severity: error
+    enforcement: deterministic
+    validator: forbidden_imports
+    scope: ['lib/panels/*.dart']
+    config:
+      uri_prefixes: ['package:greenhouse/services/']
+protected_paths: [lib/services, lib/garden.dart, lib/panels/panel_settings.dart]

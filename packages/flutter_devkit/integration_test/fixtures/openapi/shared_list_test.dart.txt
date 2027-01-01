@@ -1,0 +1,143 @@
+import 'dart:async';
+
+import 'package:contract_smoke_fixture/devkit_generated/edit_item_form.dart';
+import 'package:contract_smoke_fixture/devkit_generated/inventory_list.dart';
+import 'package:contract_smoke_fixture/shared.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+Widget host(Widget child) => MaterialApp(home: Scaffold(body: child));
+
+void expectLiveFeedback(Finder feedback) {
+  expect(feedback, findsOneWidget);
+  expect(
+    find.ancestor(
+      of: feedback,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.liveRegion == true,
+      ),
+    ),
+    findsOneWidget,
+  );
+}
+
+void main() {
+  testWidgets('the shared loading widget returns on retry and yields to data', (
+    tester,
+  ) async {
+    final first = Completer<List<InventoryListRow>>();
+    final retry = Completer<List<InventoryListRow>>();
+    var attempts = 0;
+    await tester.pumpWidget(
+      host(
+        InventoryList(
+          loadItems: () => ++attempts == 1 ? first.future : retry.future,
+        ),
+      ),
+    );
+    expect(find.byType(InventoryBusy), findsOneWidget);
+    expect(find.text('Checking shelves'), findsOneWidget);
+    first.completeError(StateError('private load detail'));
+    await tester.pumpAndSettle();
+    expect(find.byType(InventoryBusy), findsNothing);
+    expect(find.byType(InventoryFailure), findsOneWidget);
+    expect(find.text('Inventory unavailable'), findsOneWidget);
+    expect(find.text('Could not load items.'), findsNothing);
+    expect(find.textContaining('private load detail'), findsNothing);
+    final retryButton = find.widgetWithText(InventoryAction, 'Retry');
+    expect(tester.widget<InventoryAction>(retryButton).onPressed, isNotNull);
+    await tester.tap(retryButton);
+    await tester.pump();
+    expect(find.byType(InventoryBusy), findsOneWidget);
+    expect(find.byType(InventoryFailure), findsNothing);
+    expect(find.byType(InventoryAction), findsNothing);
+    expect(find.text('Retry'), findsNothing);
+    retry.complete([
+      InventoryListRow.fromJson({'label': 'Fern', 'count': 3}),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.byType(InventoryBusy), findsNothing);
+    expect(find.byType(InventoryFailure), findsNothing);
+    expect(find.text('Fern'), findsOneWidget);
+    expect(attempts, 2);
+  });
+
+  testWidgets(
+    'an empty response replaces loading with the shared empty state',
+    (tester) async {
+      final response = Completer<List<InventoryListRow>>();
+      await tester.pumpWidget(
+        host(InventoryList(loadItems: () => response.future)),
+      );
+      expect(find.byType(InventoryBusy), findsOneWidget);
+      expect(find.byType(InventoryEmpty), findsNothing);
+      response.complete([]);
+      await tester.pumpAndSettle();
+      expect(find.byType(InventoryBusy), findsNothing);
+      expect(find.byType(InventoryEmpty), findsOneWidget);
+      expect(find.text('Shelves are empty'), findsOneWidget);
+      expect(find.text('No items.'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'shared submission progress blocks duplicates and recovers on retry',
+    (tester) async {
+      final first = Completer<void>();
+      final retry = Completer<void>();
+      var attempts = 0;
+      await tester.pumpWidget(
+        host(
+          EditItemForm(
+            submit: (_) => ++attempts == 1 ? first.future : retry.future,
+          ),
+        ),
+      );
+      final submit = find.widgetWithText(InventoryAction, 'Submit');
+      InventoryAction submitButton() => tester.widget<InventoryAction>(submit);
+      final progress = find.byType(InventorySending);
+      final failure = find.byType(InventoryFailure);
+      final success = find.byType(InventorySaved);
+      expect(progress, findsNothing);
+      expect(failure, findsNothing);
+      expect(success, findsNothing);
+      await tester.enterText(find.byKey(const ValueKey('count')), '3');
+      await tester.ensureVisible(submit);
+      expect(submitButton().onPressed, isNotNull);
+      await tester.tap(submit);
+      await tester.pump();
+      expect(submitButton().onPressed, isNull);
+      expect(progress, findsOneWidget);
+      expect(find.text('Saving item'), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      await tester.tap(submit);
+      await tester.pump();
+      expect(attempts, 1);
+
+      first.completeError(StateError('private submit detail'));
+      await tester.pumpAndSettle();
+      expect(progress, findsNothing);
+      expectLiveFeedback(failure);
+      expect(find.text('Inventory unavailable'), findsOneWidget);
+      expect(find.text('Could not submit. Please try again.'), findsNothing);
+      expect(find.textContaining('private submit detail'), findsNothing);
+      expect(success, findsNothing);
+      expect(submitButton().onPressed, isNotNull);
+      await tester.tap(submit);
+      await tester.pump();
+      expect(attempts, 2);
+      expect(failure, findsNothing);
+      expect(submitButton().onPressed, isNull);
+      expect(progress, findsOneWidget);
+      expect(success, findsNothing);
+      retry.complete();
+      await tester.pumpAndSettle();
+      expect(progress, findsNothing);
+      expect(failure, findsNothing);
+      expect(submitButton().onPressed, isNotNull);
+      expectLiveFeedback(success);
+      expect(find.text('Item saved'), findsOneWidget);
+      expect(find.text('Submitted.'), findsNothing);
+    },
+  );
+}

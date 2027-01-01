@@ -1,0 +1,5 @@
+{
+  "@@locale": "gsw",
+  "greeting": "Hoi, {name}!",
+  "issuedOn": "Usgstellt am {date}"
+}

@@ -1,0 +1,17 @@
+schema_version: 2
+scope: library
+name: saved_books
+type: curated_collection
+profile: reading-room
+profile_version: 1.0.0
+requirements:
+  - Display the saved titles from the shared reading list.
+  - Remove one title without disturbing the others.
+acceptance:
+  - Reflect additions from the shared controller.
+  - Show an empty shelf when the final book is removed.
+pending_enhancements:
+  - id: review_ordering
+    area: ui
+    reason: Confirm whether readers prefer date saved or alphabetical order.
+    required_inputs: [Reviewed ordering preference.]

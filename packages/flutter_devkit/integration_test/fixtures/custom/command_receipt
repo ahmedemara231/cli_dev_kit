@@ -1,0 +1,10 @@
+final class {{class_name}}Receipt {
+  const {{class_name}}Receipt(this.completed);
+
+  final bool completed;
+
+  Map<String, Object> toJson() => {
+    'command': '{{name}}',
+    'completed': completed,
+  };
+}

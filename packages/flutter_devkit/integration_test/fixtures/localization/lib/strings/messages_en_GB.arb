@@ -1,0 +1,4 @@
+{
+  "@@locale": "en_GB",
+  "greeting": "Hiya, {name}!"
+}

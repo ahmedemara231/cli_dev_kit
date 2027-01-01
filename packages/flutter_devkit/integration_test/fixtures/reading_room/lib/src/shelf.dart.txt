@@ -1,0 +1,14 @@
+import 'package:bloc/bloc.dart';
+
+final class SavedTitles extends Cubit<List<String>> {
+  SavedTitles() : super(const []);
+
+  void add(String title) {
+    if (state.contains(title)) return;
+    emit(List.unmodifiable([...state, title]));
+  }
+
+  void remove(String title) {
+    emit(List.unmodifiable(state.where((item) => item != title)));
+  }
+}

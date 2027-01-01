@@ -1,0 +1,52 @@
+import 'package:material_ui/material_ui.dart';
+
+class InventoryBusy extends StatelessWidget {
+  const InventoryBusy({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Text('Checking shelves');
+}
+
+class InventoryEmpty extends StatelessWidget {
+  const InventoryEmpty({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Text('Shelves are empty');
+}
+
+class InventorySending extends StatelessWidget {
+  const InventorySending({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Text('Saving item');
+}
+
+class InventoryFailure extends StatelessWidget {
+  const InventoryFailure({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Text('Inventory unavailable');
+}
+
+class InventorySaved extends StatelessWidget {
+  const InventorySaved({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Text('Item saved');
+}
+
+class InventoryAction extends StatelessWidget {
+  const InventoryAction({
+    required this.label,
+    required this.onPressed,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton(onPressed: onPressed, child: Text(label));
+  }
+}

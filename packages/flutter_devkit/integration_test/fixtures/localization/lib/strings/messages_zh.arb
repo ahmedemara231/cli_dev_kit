@@ -1,0 +1,5 @@
+{
+  "@@locale": "zh",
+  "greeting": "你好，{name}！",
+  "issuedOn": "日期：{date}"
+}

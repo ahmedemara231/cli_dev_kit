@@ -1,0 +1,134 @@
+openapi: '3.1.0'
+info:
+  title: Independent inventory
+  version: '1'
+paths:
+  /items:
+    get:
+      operationId: listItems
+      x-devkit-presentation:
+        titleField: label
+        subtitleField: count
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Item'
+        '401':
+          description: Unauthorized
+    post:
+      operationId: addItem
+      requestBody:
+        $ref: '#/components/requestBodies/AddItem'
+      responses:
+        '201':
+          description: Created
+  /preview-items:
+    post:
+      operationId: previewItem
+      requestBody:
+        $ref: '#/components/requestBodies/PreviewItem'
+      responses:
+        '201':
+          description: Created
+  /presentation-items:
+    get:
+      operationId: listPresentedItems
+      x-devkit-presentation:
+        titleField: label
+        subtitleField: count
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [label, count]
+                  properties:
+                    label: {type: string}
+                    count: {type: integer}
+                    access_token: {type: string}
+components:
+  schemas:
+    Item:
+      type: object
+      required: [label]
+      properties:
+        label:
+          type: string
+        count:
+          type: integer
+        access_token:
+          type: string
+    ModelItem:
+      type: object
+      required: [item, scores]
+      properties:
+        item:
+          $ref: '#/components/schemas/Item'
+        scores:
+          type: array
+          items:
+            type: [number, 'null']
+    Request:
+      type: object
+      required: ['item$label', count]
+      properties:
+        'item$label':
+          type: string
+          minLength: 1
+          maxLength: 20
+          default: 'special "$label"'
+        count:
+          type: integer
+          minimum: 1
+          maximum: 4
+        cost:
+          type: number
+          minimum: 0
+        active:
+          type: boolean
+          default: false
+        category:
+          type: string
+          enum: [standard, 'daily $offer']
+          default: standard
+    PreviewRequest:
+      type: object
+      required: [label, quantity]
+      properties:
+        label:
+          type: string
+          minLength: 2
+          maxLength: 40
+          default: withheld_preview_default
+          example: withheld_preview_example
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 4
+          default: 4
+          example: 2
+        category:
+          type: string
+          minLength: 24
+          maxLength: 24
+          enum: [x, withheld_preview_choice1, withheld_preview_choice2, withheld_preview_choice_long]
+          default: withheld_preview_choice1
+          example: withheld_preview_choice2
+  requestBodies:
+    AddItem:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Request'
+    PreviewItem:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PreviewRequest'

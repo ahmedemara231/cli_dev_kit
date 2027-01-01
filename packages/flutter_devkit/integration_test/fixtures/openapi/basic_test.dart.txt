@@ -1,0 +1,195 @@
+import 'package:contract_smoke_fixture/datasource/properties_datasource.dart';
+import 'package:contract_smoke_fixture/dialog/confirmation_dialog.dart';
+import 'package:contract_smoke_fixture/entity/property_entity.dart';
+import 'package:contract_smoke_fixture/enum/property_status_enum.dart';
+import 'package:contract_smoke_fixture/exception/network_exception.dart';
+import 'package:contract_smoke_fixture/extension/string_extension.dart';
+import 'package:contract_smoke_fixture/failure/network_failure.dart';
+import 'package:contract_smoke_fixture/features/profile/profile_screen.dart';
+import 'package:contract_smoke_fixture/form/registration_form.dart';
+import 'package:contract_smoke_fixture/interface/payment_service_interface.dart';
+import 'package:contract_smoke_fixture/mapper/user_mapper.dart';
+import 'package:contract_smoke_fixture/mixin/validation_mixin.dart';
+import 'package:contract_smoke_fixture/model/inventory_model.dart';
+import 'package:contract_smoke_fixture/repository/properties_repository.dart';
+import 'package:contract_smoke_fixture/route/settings_route.dart';
+import 'package:contract_smoke_fixture/screen/inventory_screen.dart';
+import 'package:contract_smoke_fixture/service/notifications_service.dart';
+import 'package:contract_smoke_fixture/usecase/get_properties_usecase.dart';
+import 'package:contract_smoke_fixture/validator/email_validator.dart';
+import 'package:contract_smoke_fixture/widget/app_button_widget.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+typedef _Json = Map<String, Object?>;
+
+class _Memory implements PropertiesDatasource {
+  final rows = <String, _Json>{};
+
+  @override
+  Future<_Json?> read(String id) async => rows[id];
+
+  @override
+  Future<void> write(String id, _Json data) async {
+    rows[id] = data;
+  }
+}
+
+class _Properties implements PropertiesRepository<PropertyEntity> {
+  _Properties(this.source);
+  final PropertiesDatasource source;
+  final mapper = UserMapper<_Json, InventoryModel>(
+    decode: InventoryModel.fromJson,
+    encode: (model) => model.toJson(),
+  );
+
+  @override
+  Future<PropertyEntity?> findById(String id) async {
+    final row = await source.read(id);
+    return row == null ? null : PropertyEntity(id: mapper.decode(row).id);
+  }
+
+  @override
+  Future<void> save(PropertyEntity value) =>
+      source.write(value.id, mapper.encode(InventoryModel(id: value.id)));
+}
+
+class _Payment
+    with ValidationMixin
+    implements PaymentServiceInterface<String, PropertyStatusValue> {
+  @override
+  Future<PropertyStatusValue> execute(String input) async {
+    if (requiredText(input) != null) {
+      throw const NetworkException('Missing status');
+    }
+    return input.mapValue(PropertyStatusValue.values.byName);
+  }
+}
+
+void main() {
+  test(
+    'property lookup round-trips a typed record and rejects corrupt data',
+    () async {
+      final source = _Memory();
+      final PropertiesRepository<PropertyEntity> repository = _Properties(
+        source,
+      );
+      final lookup = GetPropertiesUseCase<String, PropertyEntity?>(
+        repository.findById,
+      );
+      expect(await lookup('42'), isNull);
+      const property = PropertyEntity(id: '42');
+      await repository.save(property);
+      expect(await source.read('42'), {'id': '42'});
+      expect({property, await lookup('42')}, hasLength(1));
+      await source.write('42', {'id': 42});
+      await expectLater(lookup('42'), throwsFormatException);
+    },
+  );
+
+  test(
+    'service decodes statuses and preserves the cause of a failure',
+    () async {
+      final PaymentServiceInterface<String, PropertyStatusValue> payment =
+          _Payment();
+      var status = 'active';
+      final service = NotificationsService(() => payment.execute(status));
+      expect(await service.load(), PropertyStatusValue.active);
+      status = 'archived';
+      expect(await service.load(), PropertyStatusValue.archived);
+      status = '  ';
+      try {
+        await service.load();
+        fail('Expected blank status to fail');
+      } on NetworkException catch (error) {
+        final failure = NetworkFailure(error.message, cause: error);
+        expect(failure.message, 'Missing status');
+        expect(failure.cause, same(error));
+        expect(error.toString(), 'NetworkException: Missing status');
+      }
+    },
+  );
+
+  testWidgets(
+    'registration blocks invalid input and submits a corrected email',
+    (tester) async {
+      final submissions = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ProfileScreen(
+            title: 'Profile',
+            body: RegistrationForm(
+              label: 'Email',
+              initialValue: 'invalid',
+              submitLabel: 'Register',
+              validator: EmailValidator(
+                isValid: (value) => value.contains('@'),
+                errorMessage: 'Check email',
+              ).call,
+              onSubmit: submissions.add,
+            ),
+          ),
+        ),
+      );
+      expect(find.widgetWithText(AppBar, 'Profile'), findsOneWidget);
+      await tester.tap(find.text('Register'));
+      await tester.pumpAndSettle();
+      expect(find.text('Check email'), findsOneWidget);
+      expect(submissions, isEmpty);
+      await tester.enterText(find.byType(TextFormField), 'user@example.org');
+      await tester.tap(find.text('Register'));
+      await tester.pumpAndSettle();
+      expect(find.text('Check email'), findsNothing);
+      expect(submissions, ['user@example.org']);
+    },
+  );
+
+  testWidgets('button opens settings and returns the confirmation choice', (
+    tester,
+  ) async {
+    Widget settings(BuildContext context) => Scaffold(
+      body: AppButtonWidget(
+        label: 'Archive',
+        onPressed: () async {
+          final accepted = await showConfirmationDialog(
+            context: context,
+            title: 'Archive item?',
+            message: 'This hides the item.',
+            confirmLabel: 'Confirm',
+          );
+          if (context.mounted) Navigator.pop(context, accepted);
+        },
+      ),
+    );
+
+    final choices = <bool?>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => InventoryScreen(
+            title: 'Inventory',
+            body: AppButtonWidget(
+              label: 'Settings',
+              onPressed: () async {
+                final route = buildSettingsRoute<bool>(settings);
+                choices.add(await Navigator.push(context, route));
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    for (final accept in [false, true]) {
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Archive'));
+      await tester.pumpAndSettle();
+      expect(find.text('Archive item?'), findsOneWidget);
+      expect(find.text('This hides the item.'), findsOneWidget);
+      await tester.tap(accept ? find.text('Confirm') : find.byType(TextButton));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(AppBar, 'Inventory'), findsOneWidget);
+    }
+    expect(choices, [false, true]);
+  });
+}

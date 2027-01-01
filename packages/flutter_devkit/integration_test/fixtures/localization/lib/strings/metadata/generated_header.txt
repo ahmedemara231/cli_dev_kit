@@ -1,0 +1,3 @@
+// DevKit localization smoke fixture header.
+// Flutter 3.50 still generates references to its deprecated default delegates.
+// ignore_for_file: deprecated_member_use

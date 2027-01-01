@@ -1,0 +1,35 @@
+schema_version: 1
+id: inventory
+version: 1.0.0
+description: Shared inventory components
+api_widget_roles:
+  list:
+    loading: busy_state
+    empty: busy_state
+    error: busy_state
+    retry: inventory_action
+  form:
+    submitting: sending_state
+    error: failure_state
+    success: saved_state
+    submit: inventory_action
+protected_paths: [lib/src, lib/shared.dart]
+infrastructure_roles:
+  busy_state:
+    symbol: InventoryBusy
+    library_uri: package:contract_smoke_fixture/shared.dart
+  empty_state:
+    symbol: InventoryEmpty
+    library_uri: package:contract_smoke_fixture/shared.dart
+  sending_state:
+    symbol: InventorySending
+    library_uri: package:contract_smoke_fixture/shared.dart
+  failure_state:
+    symbol: InventoryFailure
+    library_uri: package:contract_smoke_fixture/shared.dart
+  saved_state:
+    symbol: InventorySaved
+    library_uri: package:contract_smoke_fixture/shared.dart
+  inventory_action:
+    symbol: InventoryAction
+    library_uri: package:contract_smoke_fixture/shared.dart

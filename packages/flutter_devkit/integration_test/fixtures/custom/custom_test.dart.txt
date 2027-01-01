@@ -1,0 +1,40 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:generator_smoke_fixture/features/logout/data/models/logout_receipt.dart';
+import 'package:generator_smoke_fixture/features/settings/presentation/widgets/settings_desktop_panel.dart';
+import 'package:generator_smoke_fixture/reports/logout_receipt/logout_receipt_summary.dart';
+
+void main() {
+  test('registered summary accepts the previously generated receipt', () {
+    expect(const LogoutReceiptSummary(LogoutReceipt(false)).status, 'pending');
+    expect(const LogoutReceiptSummary(LogoutReceipt(true)).status, 'done');
+  });
+
+  test('logout receipt records the command and outcome', () {
+    for (final completed in [false, true]) {
+      expect(LogoutReceipt(completed).toJson(), {
+        'command': 'logout',
+        'completed': completed,
+      });
+    }
+  });
+
+  testWidgets('settings panel renders a title above its content', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const Directionality(
+        textDirection: TextDirection.ltr,
+        child: SettingsDesktopPanel(child: Text('Preferences')),
+      ),
+    );
+    final title = find.text('Settings');
+    final content = find.text('Preferences');
+    expect(title, findsOneWidget);
+    expect(content, findsOneWidget);
+    expect(
+      tester.getTopLeft(content).dy,
+      greaterThan(tester.getTopLeft(title).dy),
+    );
+  });
+}

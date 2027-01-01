@@ -1,0 +1,34 @@
+{
+  "@@locale": "en",
+  "greeting": "Hello, {name}!",
+  "@greeting": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "issuedOn": "Issued on {date}",
+  "@issuedOn": {
+    "placeholders": {
+      "date": {"type": "DateTime", "format": "yMMMMd"}
+    }
+  },
+  "paidAmount": "Payable: {amount}",
+  "@paidAmount": {
+    "placeholders": {
+      "amount": {"type": "double", "format": "decimalPattern"}
+    }
+  },
+  "parcelCount": "{count, plural, one {One parcel} other {{count} parcels}}",
+  "@parcelCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "deliveryState": "{state, select, ready {{count, plural, one {One delivery ready} other {{count} deliveries ready}}} other {Delivery pending}}",
+  "@deliveryState": {
+    "placeholders": {
+      "state": {"type": "String"},
+      "count": {"type": "int"}
+    }
+  }
+}

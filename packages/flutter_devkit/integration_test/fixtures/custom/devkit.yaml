@@ -1,0 +1,10 @@
+schema_version: 1
+profile: minimal
+generators:
+  command_receipt:
+    template: templates/command_receipt
+    output: "{{feature_path}}/data/models"
+    naming: "{{name}}_receipt.dart"
+  desktop_panel:
+    template: templates/desktop_panel
+    output: "{{feature_path}}/presentation/widgets"

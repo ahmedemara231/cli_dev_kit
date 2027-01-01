@@ -1,0 +1,12 @@
+import 'package:flutter/widgets.dart';
+
+class {{class_name}}DesktopPanel extends StatelessWidget {
+  const {{class_name}}DesktopPanel({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [const Text('{{class_name}}'), Expanded(child: child)],
+  );
+}

@@ -1,0 +1,14 @@
+protected_paths: [lib/reports/locked_receipt]
+infrastructure_roots: [lib/features/logout/data/models]
+infrastructure_roles:
+  receipt: {symbol: LogoutReceipt}
+generator_role_bindings:
+  summary:
+    receipt_type: {role: receipt, select: symbol}
+    receipt_import: {role: receipt, select: import_uri}
+rules:
+  - id: RECEIPT_NAME
+    severity: error
+    enforcement: deterministic
+    validator: file_name_pattern
+    config: {pattern: '{name}_receipt_summary.dart'}

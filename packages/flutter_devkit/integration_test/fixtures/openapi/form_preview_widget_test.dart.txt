@@ -1,0 +1,170 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../tool/devkit_preview/catalog/inventory_form_preview.dart';
+
+String fieldValue(WidgetTester tester, Finder field) => tester
+    .widget<EditableText>(
+      find.descendant(of: field, matching: find.byType(EditableText)),
+    )
+    .controller
+    .text;
+
+void main() {
+  testWidgets('keyboard reaches required fields and submits the preview form', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const DevKitFormPreview());
+    await tester.pumpAndSettle();
+    final label = find.byKey(const ValueKey('label'));
+    final quantity = find.byKey(const ValueKey('quantity'));
+
+    Future<void> tabTo(Finder control) async {
+      final target = tester.element(control);
+      for (var attempt = 0; attempt < 16; attempt++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        var reached = false;
+        FocusManager.instance.primaryFocus?.context?.visitAncestorElements((
+          ancestor,
+        ) {
+          reached = identical(ancestor, target);
+          return !reached;
+        });
+        if (reached) return;
+      }
+      fail('Cannot reach $control by keyboard.');
+    }
+
+    await tabTo(label);
+    tester.testTextInput.enterText('Keyboard item');
+    await tester.pump();
+    expect(fieldValue(tester, label), 'Keyboard item');
+    await tabTo(quantity);
+    tester.testTextInput.enterText('3');
+    await tester.pump();
+    expect(fieldValue(tester, quantity), '3');
+    await tabTo(find.widgetWithText(FilledButton, 'Submit'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('Submitted.'), findsOneWidget);
+    expect(fieldValue(tester, label), 'Keyboard item');
+    expect(fieldValue(tester, quantity), '3');
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final width in [320.0, 1280.0]) {
+    testWidgets('form appearance changes preserve input at width $width', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 720);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpWidget(const DevKitFormPreview());
+      await tester.pumpAndSettle();
+      final label = find.byKey(const ValueKey('label'));
+      final quantity = find.byKey(const ValueKey('quantity'));
+      await tester.enterText(label, 'Demo item');
+      await tester.enterText(quantity, '3');
+
+      void verify(Brightness brightness, TextDirection direction) {
+        for (final field in [label, quantity]) {
+          final context = tester.element(field);
+          expect(Theme.of(context).brightness, brightness);
+          expect(Directionality.of(context), direction);
+        }
+        expect(fieldValue(tester, label), 'Demo item');
+        expect(fieldValue(tester, quantity), '3');
+        expect(tester.takeException(), isNull);
+      }
+
+      Future<void> toggle(String text) async {
+        await tester.tap(find.text(text));
+        await tester.pumpAndSettle();
+      }
+
+      verify(Brightness.light, TextDirection.ltr);
+      await toggle('Dark mode');
+      verify(Brightness.dark, TextDirection.ltr);
+      await toggle('Right to left');
+      verify(Brightness.dark, TextDirection.rtl);
+      await toggle('Dark mode');
+      verify(Brightness.light, TextDirection.rtl);
+      await toggle('Right to left');
+      verify(Brightness.light, TextDirection.ltr);
+    });
+  }
+
+  testWidgets('form preview validates, simulates failure and recovers', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const DevKitFormPreview());
+    await tester.pumpAndSettle();
+    expect(find.text('Synthetic form preview'), findsOneWidget);
+
+    final label = find.byKey(const ValueKey('label'));
+    final quantity = find.byKey(const ValueKey('quantity'));
+    final category = find.byKey(const ValueKey('category'));
+    final dropdown = find.descendant(
+      of: category,
+      matching: find.byType(DropdownButton<String>),
+    );
+    expect(fieldValue(tester, label), isEmpty);
+    expect(fieldValue(tester, quantity), isEmpty);
+    expect(tester.widget<DropdownButton<String>>(dropdown).value, isNull);
+    expect(find.textContaining('withheld_preview_'), findsNothing);
+
+    Future<void> submit() async {
+      final button = find.text('Submit');
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    await submit();
+    expect(find.text('Required.'), findsNWidgets(2));
+    expect(find.text('Submitted.'), findsNothing);
+
+    await tester.enterText(label, 'x');
+    await tester.enterText(quantity, '5');
+    await submit();
+    expect(find.text('Minimum characters: 2.'), findsOneWidget);
+    expect(find.text('Maximum: 4.'), findsOneWidget);
+    expect(find.text('Submitted.'), findsNothing);
+
+    await tester.enterText(label, 'Demo item');
+    await tester.enterText(quantity, '3');
+    await tester.ensureVisible(category);
+    await tester.tap(dropdown);
+    await tester.pumpAndSettle();
+    expect(find.text('Option 1'), findsWidgets);
+    expect(find.text('Option 2'), findsWidgets);
+    expect(find.text('Option 3'), findsNothing);
+    expect(find.textContaining('withheld_preview_'), findsNothing);
+    await tester.tap(find.text('Option 2').last);
+    await tester.pumpAndSettle();
+    await submit();
+    expect(find.text('Submitted.'), findsOneWidget);
+    expect(tester.widget<DropdownButton<String>>(dropdown).value, 'Option 2');
+
+    final failure = find.widgetWithText(SwitchListTile, 'Simulate failure');
+    await tester.tap(failure);
+    await tester.pumpAndSettle();
+    await submit();
+    expect(find.text('Could not submit. Please try again.'), findsOneWidget);
+    expect(find.text('Submitted.'), findsNothing);
+    expect(find.textContaining('Synthetic submit failure'), findsNothing);
+
+    await tester.tap(failure);
+    await tester.pumpAndSettle();
+    await submit();
+    expect(find.text('Submitted.'), findsOneWidget);
+    expect(find.text('Could not submit. Please try again.'), findsNothing);
+    expect(fieldValue(tester, label), 'Demo item');
+    expect(fieldValue(tester, quantity), '3');
+    expect(tester.widget<DropdownButton<String>>(dropdown).value, 'Option 2');
+    expect(tester.takeException(), isNull);
+  });
+}

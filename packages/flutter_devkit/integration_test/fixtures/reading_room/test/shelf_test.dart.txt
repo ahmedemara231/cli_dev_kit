@@ -1,0 +1,59 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:reading_room/reading_room.dart';
+import 'package:reading_room/views/saved_books_page.dart';
+
+Widget host(SavedTitles controller) =>
+    MaterialApp(home: SavedBooksScreen(controller: controller));
+
+void main() {
+  testWidgets('removing a book updates the shared shelf and the screen', (
+    tester,
+  ) async {
+    final shelf = SavedTitles()
+      ..add('Pale Fire')
+      ..add('The Waves');
+    addTearDown(shelf.close);
+
+    await tester.pumpWidget(host(shelf));
+    expect(find.text('Pale Fire'), findsOneWidget);
+    expect(find.text('The Waves'), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(
+        of: find.widgetWithText(ListTile, 'The Waves'),
+        matching: find.text('Remove'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(shelf.state, ['Pale Fire']);
+    expect(find.text('The Waves'), findsNothing);
+    expect(find.text('Pale Fire'), findsOneWidget);
+
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    expect(shelf.state, isEmpty);
+    expect(find.text('No saved books yet.'), findsOneWidget);
+  });
+
+  testWidgets('switching shelves updates the subscription', (tester) async {
+    final first = SavedTitles();
+    final second = SavedTitles();
+    addTearDown(first.close);
+    addTearDown(second.close);
+
+    await tester.pumpWidget(host(first));
+    expect(find.text('No saved books yet.'), findsOneWidget);
+    first.add('The Waves');
+    await tester.pumpAndSettle();
+    expect(find.text('The Waves'), findsOneWidget);
+
+    await tester.pumpWidget(host(second));
+    expect(find.text('No saved books yet.'), findsOneWidget);
+    first.add('Pale Fire');
+    second.add('The Bell');
+    await tester.pumpAndSettle();
+    expect(find.text('The Bell'), findsOneWidget);
+    expect(find.byType(ListTile), findsOneWidget);
+  });
+}

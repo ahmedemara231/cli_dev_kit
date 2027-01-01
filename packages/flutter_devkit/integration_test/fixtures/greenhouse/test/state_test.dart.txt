@@ -1,0 +1,42 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:greenhouse/garden.dart';
+import 'package:greenhouse/state/dashboard_notifier.dart';
+import 'package:greenhouse/state/settings_provider.dart';
+import 'package:riverpod/riverpod.dart';
+
+void main() {
+  test('settings follows the local queue in garden order', () {
+    final garden = ProviderContainer.test();
+    final local = ProviderContainer.test(
+      overrides: [
+        irrigationProvider.overrideWithBuild((_, _) => const {'Ferns'}),
+      ],
+    );
+    final queue = local.read(irrigationProvider.notifier);
+    expect(local.read(settingsProvider), ['Ferns']);
+
+    queue.setQueued('Herbs', true);
+    final selected = local.read(settingsProvider);
+    expect(selected, ['Herbs', 'Ferns']);
+    expect(selected.clear, throwsUnsupportedError);
+
+    queue.setQueued('Ferns', false);
+    expect(local.read(settingsProvider), ['Herbs']);
+    expect(garden.read(settingsProvider), isEmpty);
+  });
+
+  test('dashboard selects and clears a known zone without queuing it', () {
+    final garden = ProviderContainer.test();
+    final dashboard = garden.read(dashboardProvider.notifier);
+    expect(garden.read(dashboardProvider), isNull);
+
+    dashboard.select('Ferns');
+    expect(garden.read(dashboardProvider), 'Ferns');
+    dashboard.select('Unknown');
+    expect(garden.read(dashboardProvider), 'Ferns');
+    expect(garden.read(irrigationProvider), isEmpty);
+
+    dashboard.select(null);
+    expect(garden.read(dashboardProvider), isNull);
+  });
+}
