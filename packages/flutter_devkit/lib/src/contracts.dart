@@ -103,6 +103,7 @@ final class ContractService {
     String name, {
     required String kind,
     bool useMaterialUi = false,
+    ({String name, String importUri})? loadingWidget,
   }) {
     if (!RegExp(r'^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$').hasMatch(name)) {
       throw const FormatException('Expected a lowercase snake_case name.');
@@ -123,12 +124,26 @@ final class ContractService {
     }).join();
 
     final materialPackage = _materialPackage(useMaterialUi);
+    if (loadingWidget != null &&
+        (kind != 'list' ||
+            !RegExp(r'^[a-zA-Z$][a-zA-Z0-9_$]*$')
+                .hasMatch(loadingWidget.name) ||
+            !loadingWidget.importUri.startsWith('package:'))) {
+      throw const FormatException('Expected a public list loading widget.');
+    }
+    final loadingImport = loadingWidget == null
+        ? ''
+        : 'import ${_dartString(loadingWidget.importUri)} as devkitLoading;\n';
     final widget = kind == 'list'
-        ? _listSource(operation, className).source
+        ? _listSource(
+            operation,
+            className,
+            loadingWidget: loadingWidget?.name,
+          ).source
         : _formSource(operation, className);
     return {
       'lib/devkit_generated/${name}_$kind.dart':
-          "import '$materialPackage';\n$widget",
+          "import '$materialPackage';\n$loadingImport$widget",
     };
   }
 
@@ -178,6 +193,7 @@ final class ContractService {
     _Operation operation,
     String className, {
     String? expectedStatus,
+    String? loadingWidget,
     ({String title, String? subtitle})? displayFields,
   }) {
     if (operation.method != 'get') {
@@ -241,6 +257,7 @@ final class ContractService {
       source: _listWidget(
         className,
         titleField,
+        loadingWidget: loadingWidget,
         titleRequired: required.contains(title) && !titleField.nullable,
         subtitle: subtitleField,
         subtitleRequired:
@@ -901,9 +918,13 @@ String _listWidget(
   String name,
   _DisplayField title, {
   required bool titleRequired,
+  String? loadingWidget,
   _DisplayField? subtitle,
   required bool subtitleRequired,
 }) {
+  final loading = loadingWidget == null
+      ? "const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading items'))"
+      : 'devkitLoading.$loadingWidget()';
   final titleRead =
       "_field<${title.type}>(data, ${_dartString(title.name)}, required: $titleRequired)";
   final subtitleRead = subtitle == null
@@ -965,7 +986,7 @@ class _${name}ListState extends State<${name}List> {
       future: _items,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading items'));
+          return $loading;
         }
         if (snapshot.hasError) {
           return Center(

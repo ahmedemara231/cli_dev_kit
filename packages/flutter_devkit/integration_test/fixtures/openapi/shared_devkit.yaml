@@ -1,0 +1,7 @@
+schema_version: 1
+profile: minimal
+infrastructure_roots: [lib/src]
+infrastructure_roles:
+  busy_state:
+    symbol: InventoryBusy
+    library_uri: package:contract_smoke_fixture/shared.dart

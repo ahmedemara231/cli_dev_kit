@@ -1,3 +1,5 @@
+import 'package:analyzer/dart/element/element.dart';
+
 import 'infrastructure.dart';
 import 'project.dart';
 import 'security.dart' show containsRecognizedCredential;
@@ -93,6 +95,27 @@ final class CoreBindings {
       };
     }
     return result;
+  }
+
+  /// Resolve the same public identity and import as template bindings, then
+  /// require the specific class contract requested by this consumer.
+  Future<({String name, String importUri})> resolveClass(
+    String role,
+    Future<bool> Function(ClassElement) accepts,
+  ) async {
+    final report = await InfrastructureService(
+      project,
+      config,
+    ).discoverForClass(role, accepts);
+    final resolution = _index(report['roles'], 'role')[role];
+    final symbols = _index(report['symbols'], 'id');
+    final contract = _contract(role, resolution, symbols);
+    if (symbols[resolution!['contract_id']]?['class_compatible'] != true) {
+      throw FormatException(
+        'Core role "$role" does not satisfy the requested class contract.',
+      );
+    }
+    return contract;
   }
 
   _PublicContract _contract(

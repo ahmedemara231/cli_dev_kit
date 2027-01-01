@@ -752,6 +752,14 @@ devkit api generate form edit_item --contract contract --operation addItem
 devkit validate --fast
 ```
 
+For list generation, add `--loading-role busy_state` to reuse the project
+or pinned profile's `busy_state` infrastructure role. Configure discovery
+roots and a verified public export first. The role must resolve to one
+concrete, non-generic Flutter widget with an unnamed constructor callable
+without arguments. A missing, ambiguous or incompatible selection stops
+generation before writing. Without the flag the standard loading indicator
+remains available. The list keeps its existing loading, retry and data logic.
+
 Import the generated files under `lib/devkit_generated/`. Pass a loading callback to the list and a submission callback to the form. Your application owns transport, auth, pagination, localization, navigation, and business behavior.
 
 The [Flutter smoke test](integration_test/flutter_smoke.dart) exercises these commands with real Flutter analysis and widget tests. Run `dart run integration_test/flutter_smoke.dart` with Flutter 3.50.1 on your path. Add `--build-web` to compile the generated fixture for Web.

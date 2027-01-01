@@ -21,6 +21,13 @@ final class InfrastructureService {
 
   Future<Map<String, Object?>> discover() => _discover();
 
+  /// Evaluate a consumer-specific class constraint within the resolution
+  /// session. Suitability never filters candidates or resolves ambiguity.
+  Future<Map<String, Object?>> discoverForClass(
+    String role,
+    Future<bool> Function(ClassElement) accepts,
+  ) => _discover(classCheck: (role: role, accepts: accepts));
+
   /// Resolves the exact requested Dart paths in the configured roots.
   Future<Map<String, Object?>> discoverFiles(Set<String> paths) =>
       _discover(requestedPaths: paths);
@@ -33,6 +40,7 @@ final class InfrastructureService {
   Future<Map<String, Object?>> _discover({
     Set<String>? requestedPaths,
     String? usageQuery,
+    ({String role, Future<bool> Function(ClassElement) accepts})? classCheck,
   }) async {
     final usageTargets = <Element>[];
     final usageUnits = <String, ResolvedUnitResult>{};
@@ -40,6 +48,9 @@ final class InfrastructureService {
     final selectors = requestedPaths == null
         ? _roleSelectors(config['infrastructure_roles'])
         : const <_RoleSelector>[];
+    final checkedSymbol = classCheck == null
+        ? null
+        : selectors.where((s) => s.role == classCheck.role).firstOrNull?.symbol;
     final roots = stringList(
       config['infrastructure_roots'],
       'infrastructure_roots',
@@ -212,6 +223,10 @@ final class InfrastructureService {
             }
             symbols.add({
               ...signature,
+              if (classCheck != null && signature['name'] == checkedSymbol)
+                'class_compatible':
+                    declaration is ClassElement &&
+                    await classCheck.accepts(declaration),
               'id': id,
               ...unitEvidence,
               'library_dependencies': publicImports,

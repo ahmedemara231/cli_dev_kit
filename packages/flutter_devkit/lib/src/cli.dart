@@ -48,6 +48,7 @@ import 'postman_request_inventory.dart';
 import 'profile_bundle.dart';
 import 'profile_bundle_install.dart';
 import 'profiles.dart';
+import 'shared_widget.dart';
 import 'project.dart';
 import 'project_inspection.dart';
 import 'pub_package_metadata.dart'
@@ -258,7 +259,7 @@ Commands
                                             Find hardcoded Flutter string candidates
   l10n extract KEY OUTPUT --path FILE --line N --column N --dry-run
                                             Review a local ARB draft from one selected literal
-  api generate KIND NAME --contract CONTRACT --operation ID
+  api generate KIND NAME --contract CONTRACT --operation ID [--loading-role ROLE]
                                             Generate a Flutter list or form
   mock generate FILE [--seed N] [--scenario success|empty|nullables|error]
   mock generate FILE --scenario boundary --bound minimum|maximum [--property NAME]
@@ -5587,27 +5588,44 @@ final class DevKitCli {
         final local =
             (ArgParser()
                   ..addOption('contract')
-                  ..addOption('operation'))
+                  ..addOption('operation')
+                  ..addMultiOption('loading-role', splitCommas: false))
                 .parse(rest);
         _requireCount(
           local.rest,
           2,
-          'api generate KIND NAME --contract ID --operation ID',
+          'api generate KIND NAME --contract ID --operation ID [--loading-role ROLE]',
         );
         final contract = local.option('contract');
         final operation = local.option('operation');
         if (contract == null || operation == null) {
           throw const FormatException('Provide --contract and --operation.');
         }
+        final roles = local.multiOption('loading-role');
+        if (roles.isNotEmpty &&
+            (roles.length != 1 ||
+                local.rest.first != 'list' ||
+                roles.single.trim().isEmpty ||
+                roles.single != roles.single.trim())) {
+          throw const FormatException(
+            'Supply one --loading-role for list generation only.',
+          );
+        }
         final dependencies = _flutterDependencies(project);
-        final files = catalog
-            .load(contract)
-            .render(
-              operation,
-              local.rest[1],
-              kind: local.rest[0],
-              useMaterialUi: dependencies.containsKey('material_ui'),
-            );
+        final service = catalog.load(contract);
+        final loading = roles.isEmpty
+            ? null
+            : await CoreBindings(
+                project,
+                config,
+              ).resolveClass(roles.single, supportsLoadingWidget);
+        final files = service.render(
+          operation,
+          local.rest[1],
+          loadingWidget: loading,
+          kind: local.rest[0],
+          useMaterialUi: dependencies.containsKey('material_ui'),
+        );
         return _apply(project, config, files, dryRun);
       default:
         throw const FormatException('Usage: devkit $syntax');

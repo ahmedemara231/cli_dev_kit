@@ -1,0 +1,40 @@
+import 'dart:async';
+
+import 'package:contract_smoke_fixture/devkit_generated/inventory_list.dart';
+import 'package:contract_smoke_fixture/shared.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+void main() {
+  testWidgets('the shared loading widget returns on retry and yields to data', (
+    tester,
+  ) async {
+    final first = Completer<List<InventoryListRow>>();
+    final retry = Completer<List<InventoryListRow>>();
+    var attempts = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: InventoryList(
+            loadItems: () => ++attempts == 1 ? first.future : retry.future,
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(InventoryBusy), findsOneWidget);
+    expect(find.text('Checking shelves'), findsOneWidget);
+    first.completeError(StateError('network'));
+    await tester.pumpAndSettle();
+    expect(find.byType(InventoryBusy), findsNothing);
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    expect(find.byType(InventoryBusy), findsOneWidget);
+    retry.complete([
+      InventoryListRow.fromJson({'label': 'Fern', 'count': 3}),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.byType(InventoryBusy), findsNothing);
+    expect(find.text('Fern'), findsOneWidget);
+    expect(attempts, 2);
+  });
+}

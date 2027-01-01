@@ -11,13 +11,14 @@ Future<void> main(List<String> arguments) async {
           '--build-web',
           '--profiles-only',
           '--roles-only',
+          '--shared-list-only',
           '--http-only',
           '--starter-only',
           '--custom-only',
         }.contains(arg),
       )) {
     throw ArgumentError(
-      'Usage: dart run integration_test/flutter_smoke.dart [--build-web|--profiles-only|--roles-only|--http-only|--starter-only|--custom-only]',
+      'Usage: dart run integration_test/flutter_smoke.dart [--build-web|--profiles-only|--roles-only|--shared-list-only|--http-only|--starter-only|--custom-only]',
     );
   }
   final buildWeb = arguments.contains('--build-web');
@@ -97,6 +98,54 @@ Future<void> main(List<String> arguments) async {
         (args, {expectedExit = 0}) =>
             devkit(args, app: greenhouse, expectedExit: expectedExit),
       );
+    }
+
+    if (arguments.isEmpty ||
+        buildWeb ||
+        arguments.contains('--shared-list-only')) {
+      final shared = Directory(p.join(scratch.path, 'shared-list'))
+        ..createSync();
+      _copyFixtures(fixtures, shared, [
+        ('pubspec.yaml.txt', 'pubspec.yaml'),
+        ('contract.yaml', 'contract.yaml'),
+        ('shared_devkit.yaml', 'devkit.yaml'),
+        ('shared.dart.txt', 'lib/shared.dart'),
+        ('busy.dart.txt', 'lib/src/busy.dart'),
+        ('shared_list_test.dart.txt', 'test/shared_list_test.dart'),
+      ]);
+      await _run(flutter, ['pub', 'get'], shared);
+      await devkit(['api', 'import', 'contract.yaml'], app: shared);
+      const generate = [
+        'api',
+        'generate',
+        'list',
+        'inventory',
+        '--contract',
+        'contract',
+        '--operation',
+        'listItems',
+        '--loading-role',
+        'busy_state',
+      ];
+      final before = _projectFileHashes(shared);
+      final preview = jsonDecode(
+        await devkit([...generate, '--dry-run'], app: shared),
+      );
+      _verifyFileHashes(shared, before);
+      await devkit(generate, app: shared);
+      const output = 'lib/devkit_generated/inventory_list.dart';
+      _verifyFileHashes(shared, {
+        ...before,
+        output: preview['data']['sha256'][output] as String,
+      });
+      await _run(flutter, ['analyze', '--no-pub'], shared);
+      await _run(flutter, [
+        'test',
+        '--no-pub',
+        '--reporter',
+        'expanded',
+      ], shared);
+      if (arguments.contains('--shared-list-only')) return;
     }
 
     if (arguments.contains('--roles-only')) {

@@ -1,0 +1,8 @@
+import 'package:flutter/widgets.dart';
+
+class InventoryBusy extends StatelessWidget {
+  const InventoryBusy({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Text('Checking shelves');
+}

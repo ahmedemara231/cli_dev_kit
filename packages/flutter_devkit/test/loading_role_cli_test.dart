@@ -1,0 +1,202 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_devkit/src/cli.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+void main() {
+  late Directory project;
+  const widgetImport = "import 'package:flutter/widgets.dart';";
+  const loader =
+      '''
+$widgetImport
+class WaitPanel extends Widget {
+  WaitPanel({String? label});
+}
+''';
+  const list = [
+    'api',
+    'generate',
+    'list',
+    'item',
+    '--contract',
+    'contract',
+    '--operation',
+    'listItems',
+  ];
+  const selection = ['--loading-role', 'pending_view'];
+
+  File file(String path) => File(p.joinAll([project.path, ...path.split('/')]));
+
+  void write(String path, String contents) {
+    final target = file(path);
+    target.parent.createSync(recursive: true);
+    target.writeAsStringSync(contents);
+  }
+
+  Map<String, String?> snapshot() => {
+    for (final entry in project.listSync(recursive: true))
+      p.relative(entry.path, from: project.path): entry is File
+          ? entry.readAsStringSync()
+          : null,
+  };
+
+  Future<void> cli(List<String> args, int expected) async {
+    final output = StringBuffer();
+    final errors = StringBuffer();
+    final code = await DevKitCli(stdout: output, stderr: errors).run([
+      '--project',
+      project.path,
+      '--json',
+      '--offline',
+      '--no-ai',
+      ...args,
+    ]);
+    expect(errors.toString(), isEmpty);
+    final result = jsonDecode(output.toString()) as Map;
+    expect(code, expected, reason: result.toString());
+    expect(result['exit_code'], expected);
+  }
+
+  Future<void> reject(List<String> args) async {
+    final before = snapshot();
+    await cli(args, 2);
+    expect(snapshot(), before);
+  }
+
+  setUp(() async {
+    project = Directory.systemTemp.createTempSync('devkit-loading-');
+    write('pubspec.yaml', '''
+name: inventory
+environment:
+  sdk: ^3.13.0
+dependencies:
+  flutter: {sdk: flutter}
+''');
+    write(
+      '.dart_tool/package_config.json',
+      jsonEncode({
+        'configVersion': 2,
+        'packages': [
+          for (final (name, root) in [
+            ('inventory', '../'),
+            ('flutter', '../flutter/'),
+          ])
+            {
+              'name': name,
+              'rootUri': root,
+              'packageUri': 'lib/',
+              'languageVersion': '3.13',
+            },
+        ],
+      }),
+    );
+    write('flutter/lib/widgets.dart', 'abstract class Widget {}');
+    write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+infrastructure_roots: [lib/src]
+protected_paths: [lib/src, lib/shared.dart]
+infrastructure_roles:
+  pending_view: {symbol: WaitPanel}
+''');
+    write('lib/src/panel.dart', loader);
+    write('lib/shared.dart', "export 'src/panel.dart';");
+    final contract = File(
+      p.join('integration_test', 'fixtures', 'openapi', 'contract.yaml'),
+    );
+    write('contract.yaml', contract.readAsStringSync());
+    await cli(['api', 'import', 'contract.yaml'], 0);
+  });
+  tearDown(() => project.deleteSync(recursive: true));
+
+  test(
+    'uses the public export and calls the selected loading widget',
+    () async {
+      final before = snapshot();
+      await cli(['--dry-run', ...list, ...selection], 0);
+      expect(snapshot(), before);
+      await cli([...list, ...selection], 0);
+      final source = file('lib/devkit_generated/item_list.dart')
+          .readAsStringSync();
+      final prefix = RegExp(
+        r'''import ['"]package:inventory/shared\.dart['"] as (\w+);''',
+      ).firstMatch(source);
+      expect(prefix, isNotNull, reason: source);
+      expect(source, contains('${prefix!.group(1)}.WaitPanel()'));
+      expect(source, isNot(contains('package:inventory/src/')));
+      expect(source, isNot(contains('CircularProgressIndicator')));
+      expect(file('lib/src/panel.dart').readAsStringSync(), loader);
+    },
+  );
+
+  test('retains the Material loader without an explicit role', () async {
+    await cli(list, 0);
+    final source = file('lib/devkit_generated/item_list.dart')
+        .readAsStringSync();
+    expect(source, contains('CircularProgressIndicator('));
+    expect(source, isNot(contains('package:inventory/')));
+  });
+
+  test(
+    'rejects unknown, repeated and form loading roles without writes',
+    () async {
+      await reject([...list, '--loading-role', 'unknown']);
+      await reject([...list, ...selection, '--loading-role=pending_view']);
+      await reject([
+        'api',
+        'generate',
+        'form',
+        'item',
+        '--contract',
+        'contract',
+        '--operation',
+        'addItem',
+        ...selection,
+      ]);
+    },
+  );
+
+  test('rejects competing public exports without writes', () async {
+    write('lib/other.dart', "export 'src/panel.dart';");
+    await reject([...list, ...selection]);
+  });
+
+  test('rejects competing widget declarations without writes', () async {
+    write('lib/src/other.dart', loader);
+    write('lib/other.dart', "export 'src/other.dart';");
+    await reject([...list, ...selection]);
+  });
+
+  test('rejects an unrelated Widget class without writes', () async {
+    write(
+      'lib/src/panel.dart',
+      'class Widget {} class WaitPanel extends Widget {}',
+    );
+    await reject([...list, ...selection]);
+  });
+
+  for (final (reason, declaration) in [
+    ('missing symbol', 'class Other extends Widget {}'),
+    ('abstract class', 'abstract class WaitPanel extends Widget {}'),
+    ('generic class', 'class WaitPanel<T> extends Widget {}'),
+    (
+      'named constructor only',
+      'class WaitPanel extends Widget { WaitPanel.named(); }',
+    ),
+    (
+      'required positional argument',
+      'class WaitPanel extends Widget { WaitPanel(int count); }',
+    ),
+    (
+      'required named argument',
+      'class WaitPanel extends Widget { WaitPanel({required int count}); }',
+    ),
+  ]) {
+    test('rejects $reason without writes', () async {
+      write('lib/src/panel.dart', '$widgetImport\n$declaration');
+      await reject([...list, ...selection]);
+    });
+  }
+}
