@@ -255,7 +255,7 @@ final class InfrastructureService {
         ],
         'Analysis uses the active Dart SDK and the existing project package configuration.',
         'Internal libraries require a verified export through a top-level lib Dart file.',
-        'Inventory covers declared members and import dependencies. Role signatures check explicitly declared methods and static fields using exact analyzer type text. Inheritance, assignability and behavior require separate verification.',
+        'Inventory covers declared members and import dependencies. Role signatures check explicitly declared methods, static fields and top-level variables using exact analyzer type text. Inheritance, assignability and behavior require separate verification.',
       ],
     };
   }
@@ -543,8 +543,7 @@ typedef _RoleSelector = ({
   String symbol,
   String? libraryUri,
   String? source,
-  List<RoleMethod> requiredMethods,
-  Map<String, String> staticFields,
+  RoleRequirements requirements,
 });
 
 /// Validate declarative roles without reading project files or expanding roots.
@@ -584,12 +583,7 @@ Map<String, Map<String, dynamic>> normalizeProfileRoles(Object? raw) {
         'symbol': selector.symbol,
         if (uri != null) 'library_uri': uri,
         if (selector.source != null) 'source': selector.source,
-        if (selector.staticFields.isNotEmpty)
-          'required_static_fields': selector.staticFields,
-        if (selector.requiredMethods.isNotEmpty)
-          'required_methods': [
-            for (final method in selector.requiredMethods) method.evidence,
-          ],
+        ...selector.requirements.evidence,
       };
     }
   } on FormatException {
@@ -628,6 +622,7 @@ List<_RoleSelector> _roleSelectors(Object? raw) {
         'source',
         'required_methods',
         'required_static_fields',
+        'required_variable_type',
       }.contains(key),
     )) {
       throw FormatException('Unsupported infrastructure role field: $role.');
@@ -647,8 +642,7 @@ List<_RoleSelector> _roleSelectors(Object? raw) {
     selectors.add((
       role: role,
       source: source as String?,
-      requiredMethods: requiredRoleMethods(value),
-      staticFields: requiredStaticFields(value),
+      requirements: RoleRequirements(value),
       symbol: value['symbol'] as String,
       libraryUri: value['library_uri'] as String?,
     ));
@@ -668,17 +662,7 @@ Map<String, Object?> _matchRole(
             symbol['library_uri'] == selector.libraryUri ||
             imports.contains(selector.libraryUri));
   }).toList();
-  final (
-    status: suitability,
-    :missing,
-    :mismatches,
-    :missingFields,
-    :fieldMismatches,
-  ) = assessRoleCandidates(
-    matches,
-    selector.requiredMethods,
-    selector.staticFields,
-  );
+  final (status: suitability, :issues) = selector.requirements.assess(matches);
   // A unique declaration can still have several legal public imports.
   // Never choose one by directory traversal or lexical order.
   final imports = suitability == 'resolved'
@@ -694,16 +678,8 @@ Map<String, Object?> _matchRole(
     if (multiple) 'import_candidates': imports,
     if (multiple && status == 'resolved') 'selected_import': selected,
     'symbol': selector.symbol,
-    if (selector.requiredMethods.isNotEmpty)
-      'required_methods': [
-        for (final method in selector.requiredMethods) method.evidence,
-      ],
-    if (selector.staticFields.isNotEmpty)
-      'required_static_fields': selector.staticFields,
-    if (missingFields.isNotEmpty) 'missing_static_fields': missingFields,
-    if (fieldMismatches.isNotEmpty) 'static_field_mismatches': fieldMismatches,
-    if (mismatches.isNotEmpty) 'signature_mismatches': mismatches,
-    if (missing.isNotEmpty) 'missing_methods': missing,
+    ...selector.requirements.evidence,
+    ...issues,
     'status': status,
     'candidates': [for (final candidate in matches) candidate['id']],
     if (status == 'resolved') 'contract_id': matches.single['id'],

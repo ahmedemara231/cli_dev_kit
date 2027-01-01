@@ -292,7 +292,8 @@ These tasks extend decomposition of the 11 parent workstreams. Readiness follows
 | T-003bn | §§15–17, E05.4, E06.2, T-003bl | Add read-only core inspect NAME_OR_ID with public contract, export and role evidence. Verify precise and ambiguous matches, incomplete coverage, JSON, private data exclusion and no writes. | Linux verified |
 | T-003bo | §§15–17, E05.5, T-003bn | Report core usage NAME_OR_ID for resolved Dart type and identifier references in configured roots. Verify no text or shadow matches, exact identity, line and column, ambiguity, partial evidence and no writes. | Linux verified |
 | T-003bp | §16, E06.9, T-003bm | Require named public static fields and exact analyzer types through profile roles. Test missing and instance fields, type drift, profile remapping, recorded evidence and no-write generation refusal. | Linux verified |
-| T-003bq | §§16–17, 90 B, 92, E06.1–2, E06.9, T-003bp | Apply the typed zones requirement to Greenhouse. Verify field-only drift blocks reviewed panel generation without writes, restore, analyze and run the Flutter fixtures. | In progress |
+| T-003bq | §§16–17, 90 B, 92, E06.1–2, E06.9, T-003bp | Apply the typed zones requirement to Greenhouse. Verify field-only drift blocks reviewed panel generation without writes, restore, analyze and run the Flutter fixtures. | Flutter gate running |
+| T-003br | §§16–17, E06.1, T-003bm, T-003bp | Require exact analyzer types on top-level variable roles. Verify wrong declaration kind, type drift, independent profile remap, snapshot replay and reviewed write refusal. | In progress |
 
 ## Roadmap and implementation slices
 

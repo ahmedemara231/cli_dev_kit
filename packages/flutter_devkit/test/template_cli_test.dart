@@ -223,6 +223,39 @@ generator_role_bindings:
     },
   );
 
+  test(
+    'variable roles block type and declaration drift before approved creation',
+    () async {
+      final config = bindingFixture().replaceFirst(
+        'symbol: LocalModel',
+        "symbol: catalog, required_variable_type: 'List<String>'",
+      );
+      write('devkit.yaml', config);
+      const original = "final catalog = ['one'];";
+      final model = write('lib/src/model.dart', original);
+      const make = ['make', 'card', 'sample', '--journal'];
+      final plan = (await run([...make, '--dry-run'], 0))['data'];
+      final apply = [...make, '--expect-plan', plan['plan_sha256'] as String];
+      for (final drift in [
+        "final catalog = <String?>['one'];",
+        "List<String> get catalog => ['one'];",
+        "List<String> catalog() => ['one'];",
+      ]) {
+        model.writeAsStringSync(drift);
+        final before = snapshot();
+        final check = await run(['core', 'validate'], 3);
+        final role = (check['data']['roles'] as List).single;
+        expect(role['status'], 'incompatible');
+        expect(role['variable_type_mismatch'], isTrue);
+        expect(role, isNot(contains('contract_id')));
+        await run(apply, 2);
+        expect(snapshot(), before);
+      }
+      model.writeAsStringSync(original);
+      expect((await run(apply, 0))['data']['sha256'], plan['sha256']);
+    },
+  );
+
   test('static field drift blocks reviewed output before journaling', () async {
     final config = bindingFixture().replaceFirst(
       'symbol: LocalModel',

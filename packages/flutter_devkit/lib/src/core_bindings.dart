@@ -76,7 +76,7 @@ final class CoreBindings {
         'ambiguous' =>
           'Select the intended source or library_uri in infrastructure_roles.',
         'ambiguous_import' => 'The symbol has ambiguous public imports. Set library_uri to a verified export.',
-        'incompatible' => 'Check required_methods and required_static_fields against the public contract.',
+        'incompatible' => 'Check the required methods, static fields or variable type against the public contract.',
         'not_importable' =>
           'Use a symbol exported by a public package library.',
         _ => 'Check the symbol selector and configured infrastructure roots.',

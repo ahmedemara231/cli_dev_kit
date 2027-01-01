@@ -362,6 +362,45 @@ void main() {
     },
   );
 
+  test('replays top-level variable type and kind evidence', () {
+    const id = 'package:demo/src/store.dart#queue';
+    final exact = {
+      ...role('queue', id),
+      'required_variable_type': 'List<String>',
+    };
+    final mismatch = {
+      ...exact,
+      'status': 'incompatible',
+      'variable_type_mismatch': true,
+    }..remove('contract_id');
+    Map<String, Object?> capture(
+      Map<String, Object?> row,
+      String type, {
+      String kind = 'top_level_variable',
+    }) => report(
+      symbols: [
+        {...symbol(id), 'kind': kind, 'type': type},
+      ],
+      roles: [row],
+    );
+    save('exact', capture(exact, 'List<String>'));
+    save('drift', capture(mismatch, 'List<String?>'));
+    expect(snapshots.diff('exact', 'drift')['affected_roles'], ['queue']);
+    for (final forged in [
+      capture(exact, 'List<int>'),
+      capture(exact, 'List<String>', kind: 'getter'),
+      capture(mismatch, 'List<String>'),
+      capture({...mismatch, 'variable_type_mismatch': false}, 'List<int>'),
+      capture({...mismatch}..remove('required_variable_type'), 'List<int>'),
+      capture({
+        ...exact,
+        'required_methods': ['add'],
+      }, 'List<String>'),
+    ]) {
+      expect(() => snapshots.create('forged', forged), throwsFormatException);
+    }
+  });
+
   test('replays required static fields against recorded names and types', () {
     const required = {'zones': 'List<String>', 'count': 'int'};
     final exact = {

@@ -250,6 +250,10 @@ independently by supplying its own complete list or map. For example,
 static field with that exact analyzer type. Instance fields, getters and
 inherited members do not satisfy this requirement. Check
 `missing_static_fields` and `static_field_mismatches` in `core validate`.
+For a top-level variable, use `required_variable_type: 'List<String>'`
+instead of member requirements. The match requires a variable declaration
+and exact type text. A same-named getter or function fails this check.
+An explicit project override may replace the inherited type.
 Use `profile diff ID OLD_VERSION NEW_VERSION` to compare role names and
 `core validate` to check them against the selected project.
 

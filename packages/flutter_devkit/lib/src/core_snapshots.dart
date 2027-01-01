@@ -542,8 +542,7 @@ _Snapshot _decode(List<int> bytes, String id) {
     }
     final status = row['status'];
     final contract = row['contract_id'];
-    final required = requiredRoleMethods(row);
-    final staticFields = requiredStaticFields(row);
+    final requirements = RoleRequirements(row);
     // Earlier snapshots did not capture export choices. Validate new
     // evidence against the declaration without reinterpreting old captures.
     final ambiguousImport = status == 'ambiguous_import';
@@ -569,30 +568,27 @@ _Snapshot _decode(List<int> bytes, String id) {
         throw const FormatException('Invalid core snapshot import choices.');
       }
     }
-    if (required.isNotEmpty || staticFields.isNotEmpty) {
+    const issueKeys = {
+      'missing_methods',
+      'signature_mismatches',
+      'missing_static_fields',
+      'static_field_mismatches',
+      'variable_type_mismatch',
+    };
+    if (!requirements.isEmpty) {
       final matches = [for (final id in candidates) symbols[id]!];
-      final assessment = assessRoleCandidates(matches, required, staticFields);
-      bool matchesEvidence(String key, List<String> names) => names.isEmpty
-          ? !row.containsKey(key)
-          : _same(key, _strings(row[key], 'roles.$key'), names);
-
+      final assessment = requirements.assess(matches);
       if (matches.any((symbol) => symbol['name'] != row['symbol']) ||
           (ambiguousImport ? 'resolved' : status) != assessment.status ||
-          !matchesEvidence('missing_methods', assessment.missing) ||
-          !matchesEvidence('missing_static_fields', assessment.missingFields) ||
-          !matchesEvidence(
-            'static_field_mismatches',
-            assessment.fieldMismatches,
-          ) ||
-          !matchesEvidence('signature_mismatches', assessment.mismatches)) {
-        throw const FormatException('Invalid core snapshot member evidence.');
+          issueKeys.any(
+            (key) =>
+                row.containsKey(key) != assessment.issues.containsKey(key) ||
+                !_same(key, row[key], assessment.issues[key]),
+          )) {
+        throw const FormatException('Invalid core snapshot role evidence.');
       }
-    } else if (row.containsKey('missing_methods') ||
-        row.containsKey('missing_static_fields') ||
-        row.containsKey('static_field_mismatches') ||
-        row.containsKey('signature_mismatches') ||
-        status == 'incompatible') {
-      throw const FormatException('Unexpected core snapshot member evidence.');
+    } else if (issueKeys.any(row.containsKey) || status == 'incompatible') {
+      throw const FormatException('Unexpected core snapshot role evidence.');
     }
     final validStatus = switch (status) {
       'resolved' => candidates.length == 1 && contract == candidates.single,

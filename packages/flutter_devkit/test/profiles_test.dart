@@ -161,6 +161,44 @@ void main() {
     );
   });
 
+  test('pinned variable requirements survive remapping and reject conflicting members', () {
+    install({
+      ...roleManifest,
+      'infrastructure_roles': {
+        'queue': {'symbol': 'items', 'required_variable_type': 'Set<int>'},
+      },
+    });
+    Map remap(Map<String, Object?> overrides) =>
+        catalog.effectiveConfig({
+              'profile': 'catalog',
+              'profile_version': '1.0.0',
+              'infrastructure_roles': {
+                'queue': {'symbol': 'localItems', ...overrides},
+              },
+            })['infrastructure_roles']['queue']
+            as Map;
+    expect(remap({}), {
+      'symbol': 'localItems',
+      'required_variable_type': 'Set<int>',
+    });
+    expect(
+      remap({'required_variable_type': 'List<int>'})['required_variable_type'],
+      'List<int>',
+    );
+    for (final conflict in <Map<String, Object?>>[
+      {
+        'required_methods': ['load'],
+      },
+      {
+        'required_static_fields': {'zones': 'int'},
+      },
+      for (final type in [null, 42, '', ' String', 'String\n'])
+        {'required_variable_type': type},
+    ]) {
+      expect(() => remap(conflict), throwsFormatException);
+    }
+  });
+
   test('profile diff reports role changes without disclosing signatures', () {
     install(roleManifest);
     install({

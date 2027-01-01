@@ -143,87 +143,116 @@ Map<String, String> requiredStaticFields(Map role) {
   }
 }
 
-/// Resolve identity and exportability before checking any capabilities.
-/// A compatible-looking candidate cannot settle an ambiguous role.
-({
-  String status,
-  List<String> missing,
-  List<String> mismatches,
-  List<String> missingFields,
-  List<String> fieldMismatches,
-})
-assessRoleCandidates(
-  List<Map<String, Object?>> candidates,
-  List<RoleMethod> required,
-  Map<String, String> staticFields,
-) {
-  final status = switch (candidates.length) {
-    0 => 'missing',
-    1 when (candidates.single['import_uris'] as List).isEmpty =>
-      'not_importable',
-    1 => 'resolved',
-    _ => 'ambiguous',
-  };
-  if (status != 'resolved' || (required.isEmpty && staticFields.isEmpty)) {
-    return (
-      status: status,
-      missing: const [],
-      mismatches: const [],
-      missingFields: const [],
-      fieldMismatches: const [],
-    );
+/// The same declaration requirements apply to profiles, discovery and
+/// captured evidence. A top-level variable cannot declare class members.
+final class RoleRequirements {
+  RoleRequirements(Map role)
+    : required = requiredRoleMethods(role),
+      staticFields = requiredStaticFields(role) {
+    if (role.containsKey('required_variable_type')) {
+      const invalid = FormatException(
+        'Use required_variable_type with one exact type and no member requirements.',
+      );
+      if (required.isNotEmpty || staticFields.isNotEmpty) throw invalid;
+      try {
+        variableType = _type(role['required_variable_type']);
+      } on FormatException {
+        throw invalid;
+      }
+    } else {
+      variableType = null;
+    }
   }
 
-  final symbol = candidates.single;
-  const types = {'class', 'enum', 'mixin', 'extension_type'};
-  final available = <String, Map>{
-    if (types.contains(symbol['kind']))
-      for (final method
-          in (symbol['methods'] as List? ?? const []).whereType<Map>())
-        if (method['kind'] == 'method' &&
-            method['static'] == false &&
-            method['name'] is String)
-          method['name'] as String: method,
+  final List<RoleMethod> required;
+  final Map<String, String> staticFields;
+  late final String? variableType;
+
+  bool get isEmpty =>
+      required.isEmpty && staticFields.isEmpty && variableType == null;
+
+  Map<String, Object> get evidence => {
+    if (required.isNotEmpty)
+      'required_methods': [for (final method in required) method.evidence],
+    if (staticFields.isNotEmpty) 'required_static_fields': staticFields,
+    if (variableType != null) 'required_variable_type': variableType!,
   };
-  final missing = <String>[];
-  final mismatches = <String>[];
-  for (final requirement in required) {
-    final method = available[requirement.name];
-    if (method == null) {
-      missing.add(requirement.name);
-    } else if (!requirement.accepts(method)) {
-      mismatches.add(requirement.name);
+
+  /// Resolve identity and exportability before checking any capabilities.
+  /// A compatible-looking candidate cannot settle an ambiguous role.
+  ({String status, Map<String, Object> issues}) assess(
+    List<Map<String, Object?>> candidates,
+  ) {
+    final status = switch (candidates.length) {
+      0 => 'missing',
+      1 when (candidates.single['import_uris'] as List).isEmpty =>
+        'not_importable',
+      1 => 'resolved',
+      _ => 'ambiguous',
+    };
+    if (status != 'resolved' || isEmpty) {
+      return (status: status, issues: const {});
     }
-  }
-  final fields = <String, Map>{
-    if (staticFields.isNotEmpty && types.contains(symbol['kind']))
-      for (final field
-          in (symbol['fields'] as List? ?? const []).whereType<Map>())
-        if (field['kind'] == 'field' &&
-            field['static'] == true &&
-            field['name'] is String)
-          field['name'] as String: field,
-  };
-  final missingFields = <String>[];
-  final fieldMismatches = <String>[];
-  for (final entry in staticFields.entries) {
-    final field = fields[entry.key];
-    if (field == null) {
-      missingFields.add(entry.key);
-    } else if (field['type'] != entry.value) {
-      fieldMismatches.add(entry.key);
+    final symbol = candidates.single;
+    if (variableType != null) {
+      if (symbol['kind'] != 'top_level_variable' ||
+          symbol['type'] != variableType) {
+        return (
+          status: 'incompatible',
+          issues: const {'variable_type_mismatch': true},
+        );
+      }
+      return (status: 'resolved', issues: const {});
     }
+    const types = {'class', 'enum', 'mixin', 'extension_type'};
+    final available = <String, Map>{
+      if (types.contains(symbol['kind']))
+        for (final method
+            in (symbol['methods'] as List? ?? const []).whereType<Map>())
+          if (method['kind'] == 'method' &&
+              method['static'] == false &&
+              method['name'] is String)
+            method['name'] as String: method,
+    };
+    final missing = <String>[];
+    final mismatches = <String>[];
+    for (final requirement in required) {
+      final method = available[requirement.name];
+      if (method == null) {
+        missing.add(requirement.name);
+      } else if (!requirement.accepts(method)) {
+        mismatches.add(requirement.name);
+      }
+    }
+    final fields = <String, Map>{
+      if (staticFields.isNotEmpty && types.contains(symbol['kind']))
+        for (final field
+            in (symbol['fields'] as List? ?? const []).whereType<Map>())
+          if (field['kind'] == 'field' &&
+              field['static'] == true &&
+              field['name'] is String)
+            field['name'] as String: field,
+    };
+    final missingFields = <String>[];
+    final fieldMismatches = <String>[];
+    for (final entry in staticFields.entries) {
+      final field = fields[entry.key];
+      if (field == null) {
+        missingFields.add(entry.key);
+      } else if (field['type'] != entry.value) {
+        fieldMismatches.add(entry.key);
+      }
+    }
+    final issues = <String, Object>{
+      if (missingFields.isNotEmpty) 'missing_static_fields': missingFields,
+      if (fieldMismatches.isNotEmpty)
+        'static_field_mismatches': fieldMismatches,
+      if (mismatches.isNotEmpty) 'signature_mismatches': mismatches,
+      if (missing.isNotEmpty) 'missing_methods': missing,
+    };
+    return (
+      status: issues.isEmpty ? 'resolved' : 'incompatible',
+      issues: issues,
+    );
   }
-  final compatible =
-      missing.isEmpty &&
-      mismatches.isEmpty &&
-      missingFields.isEmpty &&
-      fieldMismatches.isEmpty;
-  return (
-    status: compatible ? 'resolved' : 'incompatible',
-    missing: missing,
-    mismatches: mismatches,
-    missingFields: missingFields,
-    fieldMismatches: fieldMismatches,
-  );
 }

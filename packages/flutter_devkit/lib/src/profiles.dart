@@ -504,12 +504,17 @@ final class ProfileCatalog {
     for (final entry in local.entries) {
       final inherited = defaults[entry.key] as Map?;
       roles[entry.key] = {
-        for (final key in ['required_methods', 'required_static_fields'])
+        for (final key in [
+          'required_methods',
+          'required_static_fields',
+          'required_variable_type',
+        ])
           if (inherited?[key] case final requirement?) key: requirement,
         ...entry.value,
       };
     }
-    return roles;
+    // A local member requirement may conflict with a pinned variable role.
+    return normalizeProfileRoles(roles);
   }
 
   Map<String, dynamic> _parse(Map<String, dynamic> document) {
