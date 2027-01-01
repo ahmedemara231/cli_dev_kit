@@ -182,6 +182,40 @@ class HiddenPublicDeclaration {}
     expect(roles[1]['contract_id'], 'package:demo/first/api.dart#Client');
   });
 
+  test('requires declared static fields without inferring a role from matching types', () async {
+    write('lib/src/a.dart', '''
+class Parent { static const limit = 3; }
+class Catalog extends Parent {
+  static const entries = ['one'];
+  static int get size => entries.length;
+}
+''');
+    write('lib/src/b.dart', 'class Catalog {}');
+    write('lib/demo.dart', "export 'src/a.dart';");
+    write('lib/other.dart', "export 'src/b.dart';");
+    const selector = {
+      'symbol': 'Catalog',
+      'required_static_fields': {'entries': 'List<String>'},
+    };
+    final report = await discover(
+      roles: {
+        'ambiguous': selector,
+        'exact': {...selector, 'source': 'lib/src/a.dart'},
+        'incompatible': {
+          ...selector,
+          'source': 'lib/src/a.dart',
+          'required_static_fields': {'size': 'int', 'limit': 'int'},
+        },
+      },
+    );
+    final roles = rows(report, 'roles');
+    expect(roles.first['status'], 'ambiguous');
+    expect(roles.first, isNot(contains('missing_static_fields')));
+    expect(roles[1]['status'], 'resolved');
+    expect(roles.last['status'], 'incompatible');
+    expect(roles.last['missing_static_fields'], ['limit', 'size']);
+  });
+
   test('requires declared public instance methods', () async {
     write('lib/src/store.dart', '''
 class Base {

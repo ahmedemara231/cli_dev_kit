@@ -502,9 +502,10 @@ final class ProfileCatalog {
     if (!config.containsKey('infrastructure_roles')) return roles;
     final local = normalizeProfileRoles(config['infrastructure_roles']);
     for (final entry in local.entries) {
-      final inherited = (defaults[entry.key] as Map?)?['required_methods'];
+      final inherited = defaults[entry.key] as Map?;
       roles[entry.key] = {
-        if (inherited != null) 'required_methods': inherited,
+        for (final key in ['required_methods', 'required_static_fields'])
+          if (inherited?[key] case final requirement?) key: requirement,
         ...entry.value,
       };
     }

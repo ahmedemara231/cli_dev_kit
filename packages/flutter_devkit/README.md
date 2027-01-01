@@ -244,7 +244,12 @@ An exact pinned profile can supply the same `infrastructure_roles` mapping.
 Keep `infrastructure_roots` in the project. Only those directories supply
 declarations, even when a profile names a specific source. A project role
 with the same name replaces the profile symbol and both selectors. It keeps
-the profile's method requirements unless it supplies its own explicit list.
+the profile's method and static field requirements. Each can be replaced
+independently by supplying its own complete list or map. For example,
+`required_static_fields: {zones: 'List<String>'}` requires a declared public
+static field with that exact analyzer type. Instance fields, getters and
+inherited members do not satisfy this requirement. Check
+`missing_static_fields` and `static_field_mismatches` in `core validate`.
 Use `profile diff ID OLD_VERSION NEW_VERSION` to compare role names and
 `core validate` to check them against the selected project.
 

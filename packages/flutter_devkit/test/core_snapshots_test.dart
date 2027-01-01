@@ -362,6 +362,75 @@ void main() {
     },
   );
 
+  test('replays required static fields against recorded names and types', () {
+    const required = {'zones': 'List<String>', 'count': 'int'};
+    final exact = {
+      ...role('store', storeId),
+      'required_static_fields': required,
+    };
+    final incompatible = {...exact, 'status': 'incompatible'}
+      ..remove('contract_id');
+    final missing = {
+      ...incompatible,
+      'missing_static_fields': ['count', 'zones'],
+    };
+    final drift = {
+      ...incompatible,
+      'static_field_mismatches': ['count', 'zones'],
+    };
+    Map<String, Object?> capture(
+      Map<String, Object?> row,
+      Map<String, String> types, {
+      bool isStatic = true,
+    }) => report(
+      symbols: [
+        symbol(
+          storeId,
+          fields: [
+            for (final field in types.entries)
+              {
+                'name': field.key,
+                'kind': 'field',
+                'static': isStatic,
+                'type': field.value,
+              },
+          ],
+        ),
+      ],
+      roles: [row],
+    );
+    const instance = {'zones': 'List<String>'};
+    const changed = {'zones': 'List<String?>', 'count': 'int?'};
+    save('exact', capture(exact, required));
+    save('missing', capture(missing, instance, isStatic: false));
+    save('drift', capture(drift, changed));
+    for (final id in ['missing', 'drift']) {
+      expect(snapshots.diff('exact', id)['affected_roles'], ['store']);
+    }
+    for (final forged in [
+      capture(exact, changed),
+      capture(exact, required, isStatic: false),
+      capture(missing, required),
+      capture(drift, {}),
+      capture({...drift, 'contract_id': storeId}, changed),
+      capture(incompatible, changed),
+      capture(incompatible, {}),
+      capture({...exact, 'missing_static_fields': []}, required),
+      capture({...exact, 'static_field_mismatches': []}, required),
+      capture({...missing}..remove('required_static_fields'), {}),
+      capture({
+        ...drift,
+        'static_field_mismatches': ['zones'],
+      }, changed),
+      capture({
+        ...missing,
+        'missing_static_fields': ['other'],
+      }, {}),
+    ]) {
+      expect(() => snapshots.create('forged', forged), throwsFormatException);
+    }
+  });
+
   test('records public import ambiguity and validates selected exports', () {
     const imports = ['package:demo/demo.dart', 'package:demo/other.dart'];
     final legacy = role('store', storeId);

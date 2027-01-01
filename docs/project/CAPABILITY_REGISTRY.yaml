@@ -5080,6 +5080,12 @@ capabilities:
       require an explicit verified choice and preserve it in role evidence.
     specification_section: 16
     status: verified
+  - id: E06.9
+    requirement: Require explicitly declared public static fields by name and
+      exact analyzer type, including project remapping and replay of captured
+      field evidence. Reject incompatible generation before writing.
+    specification_section: 16
+    status: verified
   acceptance_criteria:
   - Resolve logical roles by exported identity, enforce contracts and surface missing or ambiguous bindings.
   implementation_paths:
@@ -5120,16 +5126,17 @@ capabilities:
     - T-003bk/Flutter role contracts
     - T-003bl/Public import choices
     - T-003bm/Provider withdrawal
-    source_revision: a016c35
+    - T-003bp/Static field contracts
+    source_revision: T-003bp checkpoint
   limitations:
-  - Exact checks use resolved type text on declared non-generic methods. They do not establish subtype compatibility, type identity across libraries, inherited behavior or default values.
+  - Exact checks use resolved type text on declared non-generic methods and public static fields. They do not establish subtype compatibility, type identity across libraries, inherited behavior or default values.
   - Import checks cover failed discovery units. Full transitive build validation remains separate.
   - Explicit template variables accept resolved public identity. Automatic schema UI reuse and signature
     compatibility review remain open.
   blockers: []
   remaining_tasks:
   - Validate declared capabilities and reuse compatible shared components during schema-driven generation.
-  next_action: Audit static members and non-method requirements for public role suitability. Schema-driven component reuse remains open.
+  next_action: Verify the typed zones requirement on Greenhouse through T-003bq. Schema-driven component reuse remains open.
 - id: E07
   name: Core-First Implementation
   specification_refs:

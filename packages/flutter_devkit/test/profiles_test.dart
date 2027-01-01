@@ -80,6 +80,7 @@ void main() {
     'source': 'lib/src/client.dart',
     'library_uri': 'package:demo/demo.dart',
     'required_methods': ['load', 'save'],
+    'required_static_fields': {'zones': 'List<String>'},
   };
   const roleManifest = {
     'schema_version': 1,
@@ -122,6 +123,7 @@ void main() {
       'client': {
         'symbol': 'LocalClient',
         'required_methods': ['load', 'save'],
+        'required_static_fields': {'zones': 'List<String>'},
       },
       'clock': {'symbol': 'Clock'},
     });
@@ -134,9 +136,25 @@ void main() {
         },
       },
     });
-    expect(custom['infrastructure_roles']['client']['required_methods'], [
-      'fetch',
-    ]);
+    expect(custom['infrastructure_roles']['client'], {
+      'symbol': 'LocalClient',
+      'required_methods': ['fetch'],
+      'required_static_fields': {'zones': 'List<String>'},
+    });
+    final localFields = catalog.effectiveConfig({
+      ...pinned,
+      'infrastructure_roles': {
+        'client': {
+          'symbol': 'LocalClient',
+          'required_static_fields': {'regions': 'Set<int>'},
+        },
+      },
+    });
+    expect(localFields['infrastructure_roles']['client'], {
+      'symbol': 'LocalClient',
+      'required_methods': ['load', 'save'],
+      'required_static_fields': {'regions': 'Set<int>'},
+    });
     expect(
       catalog.load('catalog', '1.0.0')['infrastructure_roles'],
       roleManifest['infrastructure_roles'],
@@ -172,6 +190,17 @@ void main() {
         ...catalogRole,
         'required_methods': ['read', 'read'],
       },
+      for (final fields in [
+        {},
+        ['zones'],
+        {'_zones': 'List<String>'},
+        {'bad.name': 'String'},
+        {'zones': 42},
+        {'zones': ''},
+        {'zones': ' String'},
+        {'zones': marker},
+      ])
+        {...catalogRole, 'required_static_fields': fields},
       {...catalogRole, 'library_uri': 'https://example.invalid/client.dart'},
       {...catalogRole, 'library_uri': 'package:demo/%2e%2e/client.dart'},
       {...catalogRole, 'command': 'run'},

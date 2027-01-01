@@ -223,6 +223,39 @@ generator_role_bindings:
     },
   );
 
+  test('static field drift blocks reviewed output before journaling', () async {
+    final config = bindingFixture().replaceFirst(
+      'symbol: LocalModel',
+      "symbol: LocalModel, required_methods: [load], required_static_fields: {zones: 'List<String>', count: int}",
+    );
+    write('devkit.yaml', config);
+    const original =
+        'class LocalModel { static const zones = ["A"]; static const count = 1; void load() {} }';
+    final model = write('lib/src/model.dart', original);
+    const make = ['make', 'card', 'sample', '--journal'];
+    final plan = (await run([...make, '--dry-run'], 0))['data'];
+    final apply = [...make, '--expect-plan', plan['plan_sha256'] as String];
+    model.writeAsStringSync(
+      'class LocalModel { static const zones = [1]; final count = 1; }',
+    );
+    final before = snapshot();
+    final check = await run(['core', 'validate'], 3);
+    final role = (check['data']['roles'] as List).single;
+    expect(role['status'], 'incompatible');
+    expect(role['missing_methods'], ['load']);
+    expect(role['missing_static_fields'], ['count']);
+    expect(role['static_field_mismatches'], ['zones']);
+    expect(role, isNot(contains('contract_id')));
+    await run(apply, 2);
+    expect(snapshot(), before);
+    model.writeAsStringSync(original.replaceFirst('["A"]', '[1]'));
+    final mismatch = snapshot();
+    await run(apply, 2);
+    expect(snapshot(), mismatch);
+    model.writeAsStringSync(original);
+    expect((await run(apply, 0))['data']['sha256'], plan['sha256']);
+  });
+
   test(
     'method signature drift invalidates a reviewed make without writing',
     () async {
