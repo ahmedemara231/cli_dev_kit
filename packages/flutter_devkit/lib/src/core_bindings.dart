@@ -97,6 +97,12 @@ final class CoreBindings {
     return result;
   }
 
+  /// Check one public class using the same rules as [resolveClasses].
+  Future<({String name, String importUri})> resolveClass(
+    String role,
+    Future<bool> Function(ClassElement) accepts,
+  ) async => (await resolveClasses({role}, accepts))[role]!;
+
   /// Resolve one consistent set of widget roles with a single discovery.
   Future<Map<String, ({String name, String importUri})>> resolveClasses(
     Set<String> roles,

@@ -21,6 +21,12 @@ final class InfrastructureService {
 
   Future<Map<String, Object?>> discover() => _discover();
 
+  /// Evaluate the class constraint for a single role.
+  Future<Map<String, Object?>> discoverForClass(
+    String role,
+    Future<bool> Function(ClassElement) accepts,
+  ) => discoverForClasses({role}, accepts);
+
   /// Evaluate a consumer-specific class constraint within the resolution
   /// session. Suitability never filters candidates or resolves ambiguity.
   Future<Map<String, Object?>> discoverForClasses(
