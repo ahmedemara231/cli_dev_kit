@@ -33,14 +33,20 @@ final class ProjectInspection {
     Map<String, Object?>? discovery,
     String query, {
     String? kind,
+    bool includeContracts = false,
     Map<String, Object?>? snapshot,
   }) {
     final coverage = _coverage(discovery, captured: snapshot != null);
     final candidates = discovery == null
         ? const <Map<String, Object?>>[]
-        : _compactDeclarations(
+        : _declarations(
             matchResolvedSymbols(discovery, query, kind: kind),
+            includeContracts: includeContracts,
           );
+    final ids = {
+      if (includeContracts)
+        for (final row in candidates) row['id'],
+    };
     final match = discovery == null
         ? 'not_evaluated'
         : switch (candidates.length) {
@@ -56,7 +62,13 @@ final class ProjectInspection {
       if (snapshot != null) 'snapshot': snapshot,
       'coverage': coverage,
       'candidates': candidates,
+      if (includeContracts)
+        'roles': [
+          for (final role in _rows(discovery, 'roles'))
+            if ((role['candidates'] as List).any(ids.contains)) role,
+        ],
       'limitations': [
+        if (includeContracts) 'A declaration match does not guarantee a suitable role or a unique public import. Check import_uris and role status.',
         if (snapshot == null)
           'Matches use exact public declaration names or qualified identities in the configured roots.'
         else
@@ -89,7 +101,7 @@ final class ProjectInspection {
       if (snapshot != null) 'snapshot': snapshot,
       'coverage': coverage,
       'library_uris': libraries,
-      'declarations': _compactDeclarations(
+      'declarations': _declarations(
         _rows(discovery, 'symbols').where((row) => row['source'] == path),
       ),
       'limitations': [
@@ -110,22 +122,26 @@ final class ProjectInspection {
     }
   }
 
-  static List<Map<String, Object?>> _compactDeclarations(
-    Iterable<Map<String, Object?>> symbols,
-  ) =>
+  static List<Map<String, Object?>> _declarations(
+    Iterable<Map<String, Object?>> symbols, {
+    bool includeContracts = false,
+  }) =>
       [
         for (final symbol in symbols)
-          {
-            for (final field in [
-              'id',
-              'name',
-              'kind',
-              'library_uri',
-              'source',
-              'line',
-            ])
-              field: symbol[field],
-          },
+          if (includeContracts)
+            symbol
+          else
+            {
+              for (final field in [
+                'id',
+                'name',
+                'kind',
+                'library_uri',
+                'source',
+                'line',
+              ])
+                field: symbol[field],
+            },
       ]..sort((a, b) {
         final identity = (a['id'] as String).compareTo(b['id'] as String);
         if (identity != 0) return identity;

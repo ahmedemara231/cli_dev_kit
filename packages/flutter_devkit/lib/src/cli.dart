@@ -177,6 +177,7 @@ Commands
   index inspect-resolved-refresh ID [--check-baseline BASE | --check-analyzer-inputs]
                                            Read a saved graph and optionally compare evidence
   core find SYMBOL                          Find contracts by exact symbol name
+  core inspect NAME_OR_ID                   Inspect public signatures, imports and role matches
   core index ID [--include-graph]            Save a core snapshot with optional graph evidence
   core snapshots | diff OLD NEW [--include-graph]
                                            List and compare immutable core snapshots
@@ -4193,10 +4194,23 @@ final class DevKitCli {
     bool dryRun,
   ) async {
     const syntax =
-        'core discover | validate | graph [--snapshot ID] | find SYMBOL | index ID [--include-graph] | snapshots | diff OLD NEW';
+        'core discover | validate | graph [--snapshot ID] | find SYMBOL | inspect NAME_OR_ID | index ID [--include-graph] | snapshots | diff OLD NEW';
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
     final verb = arguments.first;
     final snapshots = CoreSnapshots(project);
+    if (verb == 'inspect') {
+      if (arguments case ['inspect', final query]
+          when query.trim().isNotEmpty) {
+        return _inspectionResult(
+          ProjectInspection.lookup(
+            await _readScopedDiscovery(project),
+            query,
+            includeContracts: true,
+          ),
+        );
+      }
+      throw const FormatException('Usage: devkit core inspect NAME_OR_ID');
+    }
     if (verb == 'graph') {
       final local =
           (ArgParser()

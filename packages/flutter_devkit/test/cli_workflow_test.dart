@@ -31,7 +31,7 @@ void main() {
     final code = await DevKitCli(stdout: output, stderr: errors).run([
       '--project',
       directory.path,
-      '--json',
+      if (!command.contains('--json')) '--json',
       '--offline',
       '--no-ai',
       ...command,
@@ -325,6 +325,106 @@ class Shared {
       expect(inexact['status'], 'missing');
       expect(inexact['match'], 'missing');
       expect(inexact['candidates'], isEmpty);
+    },
+  );
+
+  test('core inspect reports exact contracts and scoped role choices without writes', () async {
+    configurePackage('sample');
+    write('devkit.yaml', '''
+schema_version: 1
+profile: minimal
+infrastructure_roots: [lib/src]
+infrastructure_roles:
+  selected:
+    symbol: Store
+    library_uri: package:sample/main.dart
+    required_methods: [read]
+  undecided: {symbol: Store}
+  unrelated: {symbol: Other}
+''');
+    write('lib/src/a.dart', '''
+class Store {
+  String read({required int key}) => 'hidden_body';
+  void _secret() {}
+}
+class Other {}
+''');
+    write('lib/src/b.dart', 'class Store {}');
+    write('lib/main.dart', "export 'src/a.dart';");
+    write('lib/alternate.dart', "export 'src/a.dart' show Store;");
+    Map<String, String> files() => {
+      for (final file in directory.listSync(recursive: true).whereType<File>())
+        file.path: sha256.convert(file.readAsBytesSync()).toString(),
+    };
+    final before = files();
+    const id = 'package:sample/src/a.dart#Store';
+    final ambiguous = await cli(
+      ['core', 'inspect', 'Store', '--json'],
+      4,
+      hiddenMarker: 'hidden_body',
+    );
+    expect(ambiguous['match'], 'ambiguous');
+    expect((ambiguous['candidates'] as List).map((s) => s['id']), [
+      id,
+      'package:sample/src/b.dart#Store',
+    ]);
+    final found = await cli(
+      ['core', 'inspect', id],
+      0,
+      hiddenMarker: directory.path,
+    );
+    expect(found['match'], 'resolved');
+    final candidate = (found['candidates'] as List).single as Map;
+    expect(candidate['protected'], isTrue);
+    expect(candidate['source'], 'lib/src/a.dart');
+    expect(candidate['visibility'], 'public_declaration');
+    expect(candidate['import_uris'], [
+      'package:sample/alternate.dart',
+      'package:sample/main.dart',
+    ]);
+    final method = (candidate['methods'] as List).single as Map;
+    expect(method['name'], 'read');
+    expect(method['return_type'], 'String');
+    final parameter = (method['parameters'] as List).single as Map;
+    expect(parameter['type'], 'int');
+    expect(parameter['named'], isTrue);
+    expect(parameter['required'], isTrue);
+    final roles = (found['roles'] as List).cast<Map>();
+    expect(roles.map((row) => row['role']), ['selected', 'undecided']);
+    expect(roles.first['selected_import'], 'package:sample/main.dart');
+    expect(roles.last['status'], 'ambiguous');
+    expect(jsonEncode(found), isNot(contains('_secret')));
+    final missing = await cli(['core', 'inspect', 'store'], 5);
+    expect(missing['match'], 'missing');
+    expect(missing['roles'], isEmpty);
+    expect(files(), before);
+  });
+
+  test(
+    'core inspect preserves partial coverage and rejects malformed queries',
+    () async {
+      configurePackage('sample');
+      configureIndex(['lib/core', 'lib/missing']);
+      write('lib/core/a.dart', 'class Item {}');
+      final partial = await cli(['core', 'inspect', 'Item'], 4);
+      expect(partial['status'], 'partial');
+      expect(partial['match'], 'resolved');
+      expect(partial['coverage']['finding_counts'], {'missing_root': 1});
+      write('devkit.yaml', 'profile: [private_config');
+      final unavailable = await cli(
+        ['core', 'inspect', 'Item'],
+        4,
+        hiddenMarker: 'private_config',
+      );
+      expect(unavailable['match'], 'not_evaluated');
+      expect(unavailable['roles'], isEmpty);
+      for (final args in [
+        <String>[],
+        [' '],
+        ['Item', 'Other'],
+      ]) {
+        await cli(['core', 'inspect', ...args], 2);
+      }
     },
   );
 

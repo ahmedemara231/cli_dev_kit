@@ -4970,21 +4970,30 @@ capabilities:
   - id: E05.1
     requirement: Apply section 15 (Core infrastructure discovery and registry) to Infrastructure Contract Registry.
     specification_section: 15
-    status: not_started
+    status: partially_implemented
   - id: E05.2
     requirement: Apply section 16 (Infrastructure role mapping) to Infrastructure Contract Registry.
     specification_section: 16
-    status: not_started
+    status: partially_implemented
   - id: E05.3
     requirement: Apply section 17 (Core-first generation and implementation) to Infrastructure Contract Registry.
     specification_section: 17
-    status: not_started
+    status: partially_implemented
+  - id: E05.4
+    requirement: Inspect current public contracts by exact name or qualified identity
+      with signatures, verified import URIs, related role choices and explicit
+      evidence for ambiguous, missing and incompletely analyzed scopes.
+    specification_section: 17
+    status: verified
   acceptance_criteria:
   - Persist qualified public signatures, contracts, exports, fingerprints and visibility without guessing.
   implementation_paths:
   - packages/flutter_devkit/lib/src/infrastructure.dart
   - packages/flutter_devkit/lib/src/core_snapshots.dart
+  - packages/flutter_devkit/lib/src/project_inspection.dart
+  - packages/flutter_devkit/lib/src/cli.dart
   commands:
+  - core inspect NAME_OR_ID
   - core discover
   - core validate
   - core find
@@ -4994,16 +5003,19 @@ capabilities:
   tests:
   - packages/flutter_devkit/test/infrastructure_test.dart
   - packages/flutter_devkit/test/core_snapshots_test.dart
+  - packages/flutter_devkit/test/cli_workflow_test.dart
   verification:
-    status: not_run
-    evidence: []
-    source_revision: null
+    status: partial
+    evidence:
+    - T-003bl/Public import choices
+    - T-003bn/Contract inspection
+    source_revision: T-003bn checkpoint
   limitations:
-  - Existing paths identify relevant implementation. Acceptance has not been audited for this checkpoint.
+  - Current inspection reports scoped declarations and matching role candidates. It does not prove call-site usage or full-project compatibility.
   blockers: []
   remaining_tasks:
-  - Persist qualified public signatures, contracts, exports, fingerprints and visibility without guessing.
-  next_action: Run the relevant baseline tests and compare the current implementation with the referenced sections.
+  - Complete usage evidence, documentation, contract fingerprints, registry maintenance and invalidation across package scopes.
+  next_action: Verify resolved symbol references in configured roots in T-003bo.
 - id: E06
   name: Infrastructure Role Mapping
   specification_refs:
@@ -5098,8 +5110,8 @@ capabilities:
     - T-003bj/Pinned role definitions
     - T-003bk/Flutter role contracts
     - T-003bl/Public import choices
-    - T-003bm/Provider WIP
-    source_revision: T-003bm fixture checkpoint
+    - T-003bm/Provider withdrawal
+    source_revision: a016c35
   limitations:
   - Exact checks use resolved type text on declared non-generic methods. They do not establish subtype compatibility, type identity across libraries, inherited behavior or default values.
   - Import checks cover failed discovery units. Full transitive build validation remains separate.
@@ -5108,7 +5120,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Validate declared capabilities and reuse compatible shared components during schema-driven generation.
-  next_action: Complete the T-003bm Flutter run before accepting provider withdrawal. Schema-driven component reuse remains open.
+  next_action: Audit static members and non-method requirements for public role suitability. Schema-driven component reuse remains open.
 - id: E07
   name: Core-First Implementation
   specification_refs:
