@@ -178,6 +178,7 @@ Commands
                                            Read a saved graph and optionally compare evidence
   core find SYMBOL                          Find contracts by exact symbol name
   core inspect NAME_OR_ID                   Inspect public signatures, imports and role matches
+  core usage NAME_OR_ID                     Locate resolved references in configured roots
   core index ID [--include-graph]            Save a core snapshot with optional graph evidence
   core snapshots | diff OLD NEW [--include-graph]
                                            List and compare immutable core snapshots
@@ -1142,10 +1143,15 @@ final class DevKitCli {
     return _inspectionResult(report);
   }
 
-  Future<Map<String, Object?>?> _readScopedDiscovery(Project project) async {
+  Future<Map<String, Object?>?> _readScopedDiscovery(
+    Project project, {
+    String? usageQuery,
+  }) async {
     try {
-      final config = _effectiveConfig(project);
-      return await InfrastructureService(project, config).discover();
+      final service = InfrastructureService(project, _effectiveConfig(project));
+      return usageQuery == null
+          ? await service.discover()
+          : await service.discoverUsage(usageQuery);
     } on FormatException {
       return null;
     } on FileSystemException {
@@ -4194,22 +4200,29 @@ final class DevKitCli {
     bool dryRun,
   ) async {
     const syntax =
-        'core discover | validate | graph [--snapshot ID] | find SYMBOL | inspect NAME_OR_ID | index ID [--include-graph] | snapshots | diff OLD NEW';
+        'core discover | validate | graph [--snapshot ID] | find SYMBOL | inspect NAME_OR_ID | usage NAME_OR_ID | index ID [--include-graph] | snapshots | diff OLD NEW';
     if (arguments.isEmpty) throw const FormatException('Usage: devkit $syntax');
     final verb = arguments.first;
     final snapshots = CoreSnapshots(project);
-    if (verb == 'inspect') {
-      if (arguments case ['inspect', final query]
-          when query.trim().isNotEmpty) {
-        return _inspectionResult(
-          ProjectInspection.lookup(
-            await _readScopedDiscovery(project),
-            query,
-            includeContracts: true,
-          ),
-        );
+    if (verb == 'inspect' || verb == 'usage') {
+      if (arguments.length != 2 || arguments.last.trim().isEmpty) {
+        throw FormatException('Usage: devkit core $verb NAME_OR_ID');
       }
-      throw const FormatException('Usage: devkit core inspect NAME_OR_ID');
+      final query = arguments.last;
+      final usage = verb == 'usage';
+      final discovery = await _readScopedDiscovery(
+        project,
+        usageQuery: usage ? query : null,
+      );
+      return _inspectionResult(
+        usage
+            ? ProjectInspection.usage(discovery, query)
+            : ProjectInspection.lookup(
+                discovery,
+                query,
+                includeContracts: true,
+              ),
+      );
     }
     if (verb == 'graph') {
       final local =

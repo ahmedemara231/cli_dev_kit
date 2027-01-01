@@ -328,6 +328,11 @@ class Shared {
     },
   );
 
+  Map<String, String> projectDigests() => {
+    for (final file in directory.listSync(recursive: true).whereType<File>())
+      file.path: sha256.convert(file.readAsBytesSync()).toString(),
+  };
+
   test('core inspect reports exact contracts and scoped role choices without writes', () async {
     configurePackage('sample');
     write('devkit.yaml', '''
@@ -352,11 +357,7 @@ class Other {}
     write('lib/src/b.dart', 'class Store {}');
     write('lib/main.dart', "export 'src/a.dart';");
     write('lib/alternate.dart', "export 'src/a.dart' show Store;");
-    Map<String, String> files() => {
-      for (final file in directory.listSync(recursive: true).whereType<File>())
-        file.path: sha256.convert(file.readAsBytesSync()).toString(),
-    };
-    final before = files();
+    final before = projectDigests();
     const id = 'package:sample/src/a.dart#Store';
     final ambiguous = await cli(
       ['core', 'inspect', 'Store', '--json'],
@@ -397,7 +398,7 @@ class Other {}
     final missing = await cli(['core', 'inspect', 'store'], 5);
     expect(missing['match'], 'missing');
     expect(missing['roles'], isEmpty);
-    expect(files(), before);
+    expect(projectDigests(), before);
   });
 
   test(
@@ -427,6 +428,86 @@ class Other {}
       }
     },
   );
+
+  test('core usage resolves scoped type and constructor references by ID without writes', () async {
+    configurePackage('sample');
+    configureIndex(['lib/core', 'lib/core']);
+    write('lib/core/a.dart', 'class Item {}\nclass _Hidden {}\n');
+    write('lib/core/b.dart', 'class Item {}\n');
+    write('lib/public.dart', "export 'core/a.dart';\n");
+    write('lib/core/use.dart', '''
+import 'package:sample/public.dart' as a;
+import 'b.dart' as b;
+a.Item create() => a.Item();
+b.Item other() => b.Item();
+// a.Item()
+const text = 'hidden_body a.Item()';
+''');
+    write('lib/outside.dart', "import 'core/a.dart';\nItem make() => Item();");
+    final before = projectDigests();
+    const id = 'package:sample/core/a.dart#Item';
+    final ambiguous = await cli(['core', 'usage', 'Item'], 4);
+    expect(ambiguous['match'], 'ambiguous');
+    expect((ambiguous['candidates'] as List).map((s) => s['id']), [
+      id,
+      'package:sample/core/b.dart#Item',
+    ]);
+    expect(ambiguous['usages'], isEmpty);
+
+    final found = await cli(
+      ['core', 'usage', id, '--json'],
+      0,
+      hiddenMarker: 'hidden_body',
+    );
+    expect(found['status'], 'resolved');
+    expect(found['query'], id);
+    expect(found['coverage']['roots'], ['lib/core']);
+    expect(found['candidates'], [
+      inspectionCandidate(
+        name: 'Item',
+        library: 'package:sample/core/a.dart',
+        source: 'lib/core/a.dart',
+        line: 1,
+      ),
+    ]);
+    expect(found['usages'], [
+      {'source': 'lib/core/use.dart', 'line': 3, 'column': 3},
+      {'source': 'lib/core/use.dart', 'line': 3, 'column': 22},
+    ]);
+    final missing = await cli(['core', 'usage', '_Hidden'], 5);
+    expect(missing['match'], 'missing');
+    expect(missing['candidates'], isEmpty);
+    expect(missing['usages'], isEmpty);
+    expect(projectDigests(), before);
+  });
+
+  test('core usage excludes local shadows and retains references under partial coverage', () async {
+    configurePackage('sample');
+    configureIndex(['lib/core']);
+    write('lib/core/api.dart', 'int fetch(int n) => n;\nint count = 1;\n');
+    write('lib/core/use.dart', '''
+import 'api.dart';
+int read() => fetch(count);
+int shadow(int Function(int) fetch, int count) => fetch(count);
+''');
+    final function = await cli(['core', 'usage', 'fetch'], 0);
+    expect(function['match'], 'resolved');
+    expect(function['usages'], [
+      {'source': 'lib/core/use.dart', 'line': 2, 'column': 15},
+    ]);
+    configureIndex(['lib/core', 'lib/missing']);
+    final variable = await cli(
+      ['core', 'usage', 'count'],
+      4,
+      hiddenMarker: directory.path,
+    );
+    expect(variable['status'], 'partial');
+    expect(variable['match'], 'resolved');
+    expect(variable['coverage']['finding_counts'], {'missing_root': 1});
+    expect(variable['usages'], [
+      {'source': 'lib/core/use.dart', 'line': 2, 'column': 21},
+    ]);
+  });
 
   test('filters class inspection and excludes private or out-of-scope declarations', () async {
     configurePackage('class_fixture');

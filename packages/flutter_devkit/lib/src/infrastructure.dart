@@ -7,6 +7,7 @@ import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/diagnostic/diagnostic.dart';
 import 'package:path/path.dart' as p;
 
+import 'core_usage.dart';
 import 'project.dart';
 import 'role_methods.dart';
 import 'security.dart' show containsRecognizedCredential;
@@ -24,7 +25,18 @@ final class InfrastructureService {
   Future<Map<String, Object?>> discoverFiles(Set<String> paths) =>
       _discover(requestedPaths: paths);
 
-  Future<Map<String, Object?>> _discover({Set<String>? requestedPaths}) async {
+  /// Analyze references only for an explicit lookup. Ordinary discovery and
+  /// snapshot creation keep their existing scope, cost and output schema.
+  Future<Map<String, Object?>> discoverUsage(String query) =>
+      _discover(usageQuery: query);
+
+  Future<Map<String, Object?>> _discover({
+    Set<String>? requestedPaths,
+    String? usageQuery,
+  }) async {
+    final usageTargets = <Element>[];
+    final usageUnits = <String, ResolvedUnitResult>{};
+    var usages = const <Map<String, Object?>>[];
     final selectors = requestedPaths == null
         ? _roleSelectors(config['infrastructure_roles'])
         : const <_RoleSelector>[];
@@ -146,6 +158,7 @@ final class InfrastructureService {
             });
             continue;
           }
+          if (usageQuery != null) usageUnits[_relative(file)] = unit;
           final imports =
               unit.libraryFragment.importedLibraries
                   .map(_dependencyLibraryId)
@@ -191,9 +204,15 @@ final class InfrastructureService {
               for (final candidate in libraries)
                 if (_exports(candidate, declaration)) candidate.uri.toString(),
             }.toList()..sort();
+            final id = '$libraryUri#${declaration.lookupName}';
+            final signature = _signature(declaration);
+            if (usageQuery != null &&
+                (usageQuery == id || usageQuery == signature['name'])) {
+              usageTargets.add(declaration);
+            }
             symbols.add({
-              ..._signature(declaration),
-              'id': '$libraryUri#${declaration.lookupName}',
+              ...signature,
+              'id': id,
               ...unitEvidence,
               'library_dependencies': publicImports,
               'package': ownLibrary.uri.scheme == 'package'
@@ -208,6 +227,9 @@ final class InfrastructureService {
             });
           }
         }
+        if (usageTargets.length == 1) {
+          usages = resolvedUsages(usageTargets.single, usageUnits);
+        }
       } finally {
         await collection.dispose();
       }
@@ -217,6 +239,7 @@ final class InfrastructureService {
     return {
       'roots': roots,
       'symbols': symbols,
+      if (usageQuery != null) 'usages': usages,
       'library_units': libraryUnits,
       'conditional_directives': conditionalDirectives,
       'roles': [

@@ -53,6 +53,7 @@ If your shell cannot find `devkit`, use `dart pub global run flutter_devkit:devk
 | `feature spec migrate FILE OUTPUT` | Create a v2 migration candidate outside the active catalog. Use `--dry-run` to preview the output and digest. |
 | `feature export SCOPE NAME [--max-bytes N] [--include-decisions]` | Write a portable, scoped handoff to stdout. |
 | `core inspect NAME_OR_ID --json` | Read public signatures, imports, protection and matching role evidence from current configured roots. Use a qualified identity such as `package:demo/src/model.dart#Model` to resolve duplicate names. Ambiguity or incomplete coverage exits 4. A missing declaration with complete coverage exits 5. |
+| `core usage NAME_OR_ID --json` | Locate explicit Dart references by resolved identity within configured infrastructure roots. Returns project-relative files and one-based line and column numbers. Ambiguous matches return no locations. Partial results exit 4. |
 | `core discover\|validate`, `core find SYMBOL` | Resolve local declarations and configured infrastructure roles. |
 | `architecture discover` | Report local architecture observations and unresolved evidence. |
 | `inspect project` | Summarize scoped resolved libraries, source files, public declarations, roles, and coverage. |

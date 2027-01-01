@@ -4985,6 +4985,12 @@ capabilities:
       evidence for ambiguous, missing and incompletely analyzed scopes.
     specification_section: 17
     status: verified
+  - id: E05.5
+    requirement: Locate explicit resolved type and identifier references to one
+      public declaration in configured roots by file, line and column. Report
+      incomplete scope and avoid guessing when multiple declarations match.
+    specification_section: 17
+    status: verified
   acceptance_criteria:
   - Persist qualified public signatures, contracts, exports, fingerprints and visibility without guessing.
   implementation_paths:
@@ -4992,7 +4998,9 @@ capabilities:
   - packages/flutter_devkit/lib/src/core_snapshots.dart
   - packages/flutter_devkit/lib/src/project_inspection.dart
   - packages/flutter_devkit/lib/src/cli.dart
+  - packages/flutter_devkit/lib/src/core_usage.dart
   commands:
+  - core usage NAME_OR_ID
   - core inspect NAME_OR_ID
   - core discover
   - core validate
@@ -5009,13 +5017,14 @@ capabilities:
     evidence:
     - T-003bl/Public import choices
     - T-003bn/Contract inspection
-    source_revision: T-003bn checkpoint
+    - T-003bo/Resolved usage
+    source_revision: T-003bo checkpoint
   limitations:
-  - Current inspection reports scoped declarations and matching role candidates. It does not prove call-site usage or full-project compatibility.
+  - Current inspection reports scoped declarations and matching role candidates. Reference locations cover explicit AST identifiers and named types inside configured roots. Implicit calls, directives, dynamic dispatch and out-of-scope consumers remain outside this evidence.
   blockers: []
   remaining_tasks:
   - Complete usage evidence, documentation, contract fingerprints, registry maintenance and invalidation across package scopes.
-  next_action: Verify resolved symbol references in configured roots in T-003bo.
+  next_action: Extend registry evidence to per-contract fingerprints and reviewed change detection.
 - id: E06
   name: Infrastructure Role Mapping
   specification_refs:

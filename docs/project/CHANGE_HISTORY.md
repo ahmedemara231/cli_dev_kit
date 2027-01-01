@@ -294,6 +294,7 @@
 | T-003bm WIP | Bind Greenhouse generator inputs to public roles and exercise removal of the provider export in a disposable fixture. |
 | T-003bm | Verified the withdrawn Greenhouse provider without writes and recovered the reviewed output. |
 | T-003bn | Add current core contract inspection with exact identities, import evidence and scoped role matches. |
+| T-003bo | Locate explicit Dart references by identity in configured roots and preserve incomplete analysis evidence. |
 | T-002am WIP | Add optional make approval before journal and publication. Integrated tests pending. |
 | T-002ab | Close E01 after all 26 supported generators, minimal starter and integrated CI were verified. |
 | T-009d1 | Capture pinned Android Gradle and AGP rules and replay exact revision matches in release ranges and upgrade plans. |

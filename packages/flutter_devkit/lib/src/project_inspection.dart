@@ -78,6 +78,21 @@ final class ProjectInspection {
     };
   }
 
+  static Map<String, Object?> usage(
+    Map<String, Object?>? discovery,
+    String query,
+  ) {
+    final report = lookup(discovery, query);
+    return {
+      ...report,
+      'usages': _rows(discovery, 'usages'),
+      'limitations': [
+        ...report['limitations'] as List<String>,
+        'Only explicit type and identifier references to a unique declaration in resolved, configured sources are listed. Directives, documentation, implicit calls and dynamic dispatch are excluded.',
+      ],
+    };
+  }
+
   static Map<String, Object?> file(
     Map<String, Object?>? discovery,
     String path, {
