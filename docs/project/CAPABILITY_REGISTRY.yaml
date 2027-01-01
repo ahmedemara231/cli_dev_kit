@@ -5167,7 +5167,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Validate declared capabilities and reuse compatible shared components during schema-driven generation.
-  next_action: Verify mixed widget contracts at e40c92e and per-slot defaults in T-003bz.
+  next_action: Verify pinned defaults in T-003bz and surface unconfigured or incompatible widget contracts during core validate in T-003cb.
 - id: E07
   name: Core-First Implementation
   specification_refs:
@@ -5219,12 +5219,12 @@ capabilities:
     requirement: Reuse a shared list retry button with a verified named
       label and nullable callback alongside status components.
     specification_section: 34
-    status: implemented_unverified
+    status: verified
   - id: E07.9
     requirement: Reuse a shared form submit button, disable it while pending
       and restore the action after failure or success.
     specification_section: 35
-    status: implemented_unverified
+    status: verified
   acceptance_criteria:
   - Reuse suitable public contracts in generated code and protect shared sources.
   implementation_paths:
@@ -5260,13 +5260,14 @@ capabilities:
     - T-003bx/Feedback
     - T-003by/Action WIP
     - T-003bz/Widget defaults WIP
-    source_revision: T-003bz profile checkpoint
+    - T-003by/Actions
+    source_revision: e40c92e
   limitations:
   - Status roles support concrete non-generic Widget classes with an unnamed constructor callable without arguments. Actions require a named String label and nullable void callback. General component matching beyond explicit roles remains open.
   blockers: []
   remaining_tasks:
   - Validate declared capabilities and reuse compatible shared components during schema-driven generation.
-  next_action: Verify public action buttons in T-003by through the mixed-role CLI and Flutter tests.
+  next_action: Complete the pinned defaults gate and validate configured contracts before generation in T-003cb.
 - id: E08
   name: Core Contract Change Detection
   specification_refs:

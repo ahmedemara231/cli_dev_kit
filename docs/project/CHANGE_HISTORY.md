@@ -314,6 +314,7 @@
 | T-003by WIP | Check separate status and action contracts during one discovery and render shared retry and submit controls. |
 | T-003bz WIP | Reuse per-slot list and form widget defaults from exact profiles and project settings. Validate explicit selections and show changed slots in profile diffs. |
 | T-003ca | Record API widget defaults during core indexing and report directly affected slots from historical evidence. |
+| T-003by | Verified shared retry and submit buttons with disabled state and recovery. |
 | T-002am WIP | Add optional make approval before journal and publication. Integrated tests pending. |
 | T-002ab | Close E01 after all 26 supported generators, minimal starter and integrated CI were verified. |
 | T-009d1 | Capture pinned Android Gradle and AGP rules and replay exact revision matches in release ranges and upgrade plans. |
