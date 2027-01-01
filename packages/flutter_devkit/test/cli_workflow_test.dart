@@ -1713,6 +1713,88 @@ generator_role_bindings:
     expect(shared.readAsStringSync(), before);
   });
 
+  test('traces a changed pinned role to a runnable consumer and rejects stale generation', () async {
+    configurePackage('shelf');
+    const original = '''
+class Catalog {
+  static const keys = ['north'];
+  String read(String key) => key.toUpperCase();
+}
+final shared = Catalog();
+''';
+    final shared = write('lib/src/catalog.dart', original);
+    write('lib/public.dart', "export 'src/catalog.dart';");
+    write('shelf.yaml', '''
+schema_version: 1
+id: shelf
+version: 1.0.0
+protected_paths: [lib/src, lib/public.dart]
+infrastructure_roles:
+  reader:
+    symbol: Catalog
+    library_uri: package:shelf/public.dart
+    required_static_fields: {keys: 'List<String>'}
+    required_methods:
+      - name: read
+        return_type: String
+        parameters: [{type: String, named: false, required: true}]
+  instance:
+    symbol: shared
+    library_uri: package:shelf/public.dart
+    required_variable_type: Catalog
+generators:
+  report:
+    output: bin
+    naming: '{{name}}.dart'
+    variables: {uri: null, reader: null, instance: null}
+    content: |
+      import '{{uri}}';
+      void main() => print({{instance}}.read({{reader}}.keys.first));
+  other:
+    output: bin
+    naming: '{{name}}.dart'
+    variables: {uri: null}
+    content: "import '{{uri}}';"
+''');
+    await cli(['profile', 'import', 'shelf.yaml'], 0);
+    write('devkit.yaml', '''
+schema_version: 1
+profile: shelf
+profile_version: 1.0.0
+infrastructure_roots: [lib/src]
+generator_role_bindings:
+  report:
+    uri: {role: reader, select: import_uri}
+    reader: {role: reader, select: symbol}
+    instance: {role: instance, select: symbol}
+  other:
+    uri: {role: instance, select: import_uri}
+''');
+    const make = ['make', 'report', 'summary', '--journal'];
+    await cli(['core', 'index', 'original'], 0);
+    final plan = await cli([...make, '--dry-run'], 0);
+    final apply = [...make, '--expect-plan', plan['plan_sha256'] as String];
+    shared.writeAsStringSync(
+      original.replaceFirst('String read(', 'String? read('),
+    );
+    await cli(['core', 'index', 'drift', '--include-graph'], 0);
+    final before = projectDigests();
+    final change = await cli(['core', 'diff', 'original', 'drift'], 0);
+    expect(change['affected_roles'], ['reader']);
+    expect(change['generator_impact']['affected_generators'], ['report']);
+    await cli(apply, 2);
+    expect(projectDigests(), before);
+    shared.writeAsStringSync(original);
+    final receipt = await cli(apply, 0);
+    expect(receipt['sha256'], plan['sha256']);
+    expect(shared.readAsStringSync(), original);
+    final result = await Process.run(Platform.resolvedExecutable, [
+      'bin/summary.dart',
+    ], workingDirectory: directory.path);
+    expect(result.exitCode, 0, reason: result.stderr.toString());
+    expect(result.stdout.toString().trim(), 'NORTH');
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
   test('records and exports scoped requirements with no design link', () async {
     await cli(['init'], 0);
     write('inventory.yaml', '''

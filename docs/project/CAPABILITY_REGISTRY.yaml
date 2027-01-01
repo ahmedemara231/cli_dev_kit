@@ -5133,10 +5133,11 @@ capabilities:
     - T-003bl/Public import choices
     - T-003bm/Provider withdrawal
     - T-003bp/Static field contracts
-    - T-003bq/Greenhouse field WIP
+    - T-003bq/Greenhouse field
     - T-003br/Variable contracts
     - T-003bs/Greenhouse variable WIP
-    source_revision: T-003bs fixture checkpoint
+    - T-003bu/Runnable impact
+    source_revision: T-003bu consumer checkpoint
   limitations:
   - Exact checks use resolved type text on declared non-generic methods, static fields and top-level variables. They do not establish subtype compatibility, type identity across libraries, inherited behavior or default values.
   - Import checks cover failed discovery units. Full transitive build validation remains separate.
@@ -5145,7 +5146,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Validate declared capabilities and reuse compatible shared components during schema-driven generation.
-  next_action: Verify variable type drift in the Greenhouse provider and reconcile the field gate. Schema-driven component reuse remains open.
+  next_action: Verify provider type drift in T-003bs. Continue T-003bv for explicit shared loading widget selection in list generation.
 - id: E07
   name: Core-First Implementation
   specification_refs:
@@ -5240,11 +5241,13 @@ capabilities:
   tests:
   - packages/flutter_devkit/test/core_snapshots_test.dart
   - packages/flutter_devkit/test/template_cli_test.dart
+  - packages/flutter_devkit/test/cli_workflow_test.dart
   verification:
     status: partial
     evidence:
     - T-003bt/Generator impact
-    source_revision: T-003bt checkpoint
+    - T-003bu/Runnable impact
+    source_revision: T-003bu consumer checkpoint
   limitations:
   - Impact covers declared generator_role_bindings. It cannot infer unrecorded generator, feature, test, skill, validator or workflow consumers.
   blockers: []
