@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 
 import 'project.dart';
 import 'role_methods.dart';
+import 'security.dart' show containsRecognizedCredential;
 
 /// Resolves declaration signatures from the project's configured core roots.
 final class InfrastructureService {
@@ -521,6 +522,57 @@ typedef _RoleSelector = ({
   String? source,
   List<RoleMethod> requiredMethods,
 });
+
+/// Validate declarative roles without reading project files or expanding roots.
+/// Profile sources are filters over a later project-controlled discovery.
+Map<String, Map<String, dynamic>> normalizeProfileRoles(Object? raw) {
+  const invalid = FormatException('Invalid profile infrastructure role.');
+  if (raw is! Map) throw invalid;
+  final roles = <String, Map<String, dynamic>>{};
+  try {
+    for (final selector in _roleSelectors(raw)) {
+      final uri = selector.libraryUri;
+      if (selector.role.trim() != selector.role ||
+          selector.symbol.trim() != selector.symbol ||
+          selector.symbol.startsWith('_') ||
+          [selector.role, selector.symbol, ?uri, ?selector.source].any(
+            (value) =>
+                RegExp(r'[\x00-\x1f\x7f]').hasMatch(value) ||
+                containsRecognizedCredential(value),
+          )) {
+        throw invalid;
+      }
+      if (uri != null) {
+        final parsed = Uri.tryParse(uri);
+        if (parsed == null ||
+            !const {'package', 'project'}.contains(parsed.scheme) ||
+            parsed.hasAuthority ||
+            parsed.hasQuery ||
+            parsed.hasFragment ||
+            !uri.endsWith('.dart')) {
+          throw invalid;
+        }
+        validateRelativePath(
+          Uri.decodeComponent(uri.substring(uri.indexOf(':') + 1)),
+        );
+      }
+      roles[selector.role] = {
+        'symbol': selector.symbol,
+        if (uri != null) 'library_uri': uri,
+        if (selector.source != null) 'source': selector.source,
+        if (selector.requiredMethods.isNotEmpty)
+          'required_methods': [
+            for (final method in selector.requiredMethods) method.evidence,
+          ],
+      };
+    }
+  } on FormatException {
+    throw invalid;
+  } on ArgumentError {
+    throw invalid;
+  }
+  return roles;
+}
 
 List<_RoleSelector> _roleSelectors(Object? raw) {
   if (raw == null) return [];

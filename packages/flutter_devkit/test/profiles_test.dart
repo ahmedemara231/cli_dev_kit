@@ -75,6 +75,140 @@ void main() {
     expect(() => catalog.load('shop', '1.0.0'), throwsFormatException);
   });
 
+  const catalogRole = {
+    'symbol': 'CatalogClient',
+    'source': 'lib/src/client.dart',
+    'library_uri': 'package:demo/demo.dart',
+    'required_methods': ['load', 'save'],
+  };
+  const roleManifest = {
+    'schema_version': 1,
+    'id': 'catalog',
+    'version': '1.0.0',
+    'infrastructure_roles': {'client': catalogRole},
+  };
+
+  test('pinned role definitions round-trip and retain project-owned scope', () {
+    install(roleManifest);
+    final exported = catalog
+        .exportManifest('catalog', '1.0.0', 'out.json')
+        .values
+        .single;
+    expect(
+      jsonDecode(exported)['infrastructure_roles'],
+      roleManifest['infrastructure_roles'],
+    );
+    expect(catalog.bundleManifest(utf8.encode(exported)).normalized, exported);
+    const unpinned = {'profile': 'catalog'};
+    expect(catalog.effectiveConfig(unpinned), unpinned);
+    const pinned = {...unpinned, 'profile_version': '1.0.0'};
+    final effective = catalog.effectiveConfig(pinned);
+    expect(
+      effective['infrastructure_roles'],
+      roleManifest['infrastructure_roles'],
+    );
+    expect(effective, isNot(contains('infrastructure_roots')));
+
+    final remapped = catalog.effectiveConfig({
+      ...pinned,
+      'infrastructure_roots': ['lib/shared'],
+      'infrastructure_roles': {
+        'client': {'symbol': 'LocalClient'},
+        'clock': {'symbol': 'Clock'},
+      },
+    });
+    expect(remapped['infrastructure_roots'], ['lib/shared']);
+    expect(remapped['infrastructure_roles'], {
+      'client': {
+        'symbol': 'LocalClient',
+        'required_methods': ['load', 'save'],
+      },
+      'clock': {'symbol': 'Clock'},
+    });
+    final custom = catalog.effectiveConfig({
+      ...pinned,
+      'infrastructure_roles': {
+        'client': {
+          'symbol': 'LocalClient',
+          'required_methods': ['fetch'],
+        },
+      },
+    });
+    expect(custom['infrastructure_roles']['client']['required_methods'], [
+      'fetch',
+    ]);
+    expect(
+      catalog.load('catalog', '1.0.0')['infrastructure_roles'],
+      roleManifest['infrastructure_roles'],
+    );
+  });
+
+  test('profile diff reports role changes without disclosing signatures', () {
+    install(roleManifest);
+    install({
+      ...roleManifest,
+      'version': '2.0.0',
+      'infrastructure_roles': {
+        'client': {
+          ...catalogRole,
+          'required_methods': ['secretMethod'],
+        },
+      },
+    });
+    final diff = catalog.diff('catalog', '1.0.0', '2.0.0');
+    expect(diff['fields'], {'infrastructure_roles': 'changed'});
+    expect((diff['infrastructure_roles'] as Map)['changed'], ['client']);
+    expect(jsonEncode(diff), isNot(contains('secretMethod')));
+    expect(jsonEncode(diff), isNot(contains('client.dart')));
+  });
+
+  test('profile roles reject unsafe or malformed selections at admission and reload', () {
+    final marker = 'ghp_${'x' * 36}';
+    for (final role in [
+      {...catalogRole, 'source': '../outside.dart'},
+      {...catalogRole, 'source': 'lib/$marker.dart'},
+      {...catalogRole, 'symbol': '_Hidden'},
+      {
+        ...catalogRole,
+        'required_methods': ['read', 'read'],
+      },
+      {...catalogRole, 'library_uri': 'https://example.invalid/client.dart'},
+      {...catalogRole, 'library_uri': 'package:demo/%2e%2e/client.dart'},
+      {...catalogRole, 'command': 'run'},
+    ]) {
+      final bytes = jsonEncode({
+        ...roleManifest,
+        'infrastructure_roles': {'client': role},
+      });
+      write('incoming.json', bytes);
+      write('.devkit/profiles/catalog/1.0.0.json', bytes);
+      for (final attempt in [
+        () => catalog.importProfile('incoming.json'),
+        () => catalog.load('catalog', '1.0.0'),
+        () => catalog.bundleManifest(utf8.encode(bytes)),
+      ]) {
+        expect(
+          attempt,
+          throwsA(
+            isA<FormatException>().having(
+              (e) => e.message,
+              'message',
+              isNot(contains(marker)),
+            ),
+          ),
+        );
+      }
+    }
+    write(
+      'unsafe.json',
+      jsonEncode({
+        ...roleManifest,
+        'infrastructure_roots': ['lib'],
+      }),
+    );
+    expect(() => catalog.importProfile('unsafe.json'), throwsFormatException);
+  });
+
   test('plans and records an independently versioned YAML manifest', () {
     final source = write('incoming/profile.yaml', _profileYaml);
     final plan = catalog.importProfile('incoming/profile.yaml');

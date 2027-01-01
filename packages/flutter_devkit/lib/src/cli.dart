@@ -2207,6 +2207,8 @@ final class DevKitCli {
               ? 'built-in'
               : 'project',
           'generators': GenerationService(project.root, effective).types,
+          if (effective['infrastructure_roles'] case final Map roles)
+            'infrastructure_role_count': roles.length,
         });
       case 'scaffold':
         final options = (ArgParser()..addFlag('journal', negatable: false))
@@ -2395,6 +2397,8 @@ final class DevKitCli {
       'id': config['profile'] ?? 'minimal',
       'version': config['profile_version'],
       'generators': GenerationService(project.root, config).types,
+      if (config['infrastructure_roles'] case final Map roles)
+        'infrastructure_role_count': roles.length,
       'rules': [
         for (final rule in GuidanceService(project.root, config).listRules())
           rule['id'],

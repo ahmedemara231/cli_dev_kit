@@ -238,7 +238,16 @@ infrastructure_roles:
     required_methods: [send]
 ```
 
-The source and library selectors are optional. When supplied they must agree. For a declaration
+An exact pinned profile can supply the same `infrastructure_roles` mapping.
+Keep `infrastructure_roots` in the project. Only those directories supply
+declarations, even when a profile names a specific source. A project role
+with the same name replaces the profile symbol and both selectors. It keeps
+the profile's method requirements unless it supplies its own explicit list.
+Use `profile diff ID OLD_VERSION NEW_VERSION` to compare role names and
+`core validate` to check them against the selected project.
+
+The source and library selectors are optional. When supplied they must
+agree. For a declaration
 in a Dart part, use the part path as `source`. This filter cannot add a root
 or authorize a private import. Use a public `library_uri` to choose between
 multiple exports. A failed analysis unit in a discovered declaring or

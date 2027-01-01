@@ -253,6 +253,60 @@ generator_role_bindings:
     },
   );
 
+  test(
+    'pinned profile roles resolve only inside explicit project roots',
+    () async {
+      final config = bindingFixture().replaceFirst(
+        'infrastructure_roles:\n  model: {symbol: LocalModel}\n',
+        'profile_version: 1.0.0\n',
+      );
+      write('profile.yaml', '''
+schema_version: 1
+id: custom
+version: 1.0.0
+infrastructure_roles:
+  model:
+    symbol: LocalModel
+    source: lib/src/model.dart
+    required_methods:
+      - {name: load, return_type: int, parameters: []}
+''');
+      await run(['profile', 'import', 'profile.yaml'], 0);
+      write('devkit.yaml', 'schema_version: 1\nprofile: minimal\n');
+      final preview = await run([
+        'profile',
+        'use',
+        'custom',
+        '1.0.0',
+        '--dry-run',
+      ], 0);
+      expect(preview['data']['after']['infrastructure_role_count'], 1);
+      expect(jsonEncode(preview), isNot(contains('LocalModel')));
+      final settings = write(
+        'devkit.yaml',
+        config.replaceFirst('infrastructure_roots: [lib/src]\n', ''),
+      );
+      write('lib/src/model.dart', 'class LocalModel { int load() => 42; }');
+      const make = ['make', 'card', 'sample', '--journal'];
+      final blocked = snapshot();
+      await run(make, 2);
+      expect(snapshot(), blocked);
+      settings.writeAsStringSync(config);
+      final inspected = await run(['profile', 'inspect'], 0);
+      expect(inspected['data']['infrastructure_role_count'], 1);
+      expect(jsonEncode(inspected), isNot(contains('LocalModel')));
+      await run(bindingCheck, 0);
+      final result = await run(make, 0);
+      expect(result['data']['transaction_id'], isNotNull);
+      expect(
+        File(p.join(root.path, 'lib', 'cards', 'sample.dart'))
+            .readAsStringSync()
+            .trim(),
+        "import 'package:demo/demo.dart';",
+      );
+    },
+  );
+
   List<String> createGenerator({
     String file = 'drafts/label.json',
     String template = 'templates/label',

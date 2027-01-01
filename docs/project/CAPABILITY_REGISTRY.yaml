@@ -297,7 +297,8 @@ capabilities:
     - T-012d/Riverpod and custom generator dependencies
     - T-012d/Greenhouse replay
     - T-012e/Architecture independence
-    source_revision: T-012e checkpoint
+    - T-003bj/Pinned role definitions
+    source_revision: T-003bj checkpoint
   limitations:
   - Distributed sources, inheritance and explicit migration remain open.
   blockers: []
@@ -5047,9 +5048,16 @@ capabilities:
       before binding, including when replaying recorded role evidence.
     specification_section: 16
     status: verified
+  - id: E06.7
+    requirement: Define role selectors and method requirements in an exact profile
+      without granting file access, preserve explicit local remapping and revalidate
+      untrusted role data during import and catalog reads.
+    specification_section: 16
+    status: verified
   acceptance_criteria:
   - Resolve logical roles by exported identity, enforce contracts and surface missing or ambiguous bindings.
   implementation_paths:
+  - packages/flutter_devkit/lib/src/profiles.dart
   - packages/flutter_devkit/lib/src/role_methods.dart
   - packages/flutter_devkit/lib/src/core_snapshots.dart
   - packages/flutter_devkit/lib/src/infrastructure.dart
@@ -5064,6 +5072,7 @@ capabilities:
   - core diff
   - make TYPE NAME
   tests:
+  - packages/flutter_devkit/test/profiles_test.dart
   - packages/flutter_devkit/test/core_snapshots_test.dart
   - packages/flutter_devkit/test/template_cli_test.dart
   - packages/flutter_devkit/test/infrastructure_test.dart
@@ -5080,7 +5089,8 @@ capabilities:
     - T-003bg/Failed library units
     - T-003bh/Required methods
     - T-003bi/Method signatures
-    source_revision: T-003bi checkpoint
+    - T-003bj/Pinned role definitions
+    source_revision: T-003bj checkpoint
   limitations:
   - Exact checks use resolved type text on declared non-generic methods. They do not establish subtype compatibility, type identity across libraries, inherited behavior or default values.
   - Import checks cover failed discovery units. Full transitive build validation remains separate.
@@ -5089,7 +5099,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Validate declared capabilities and reuse compatible shared components during schema-driven generation.
-  next_action: Add validated pinned profile roles in T-003bj. Schema-driven component reuse remains open.
+  next_action: Verify actual independent Flutter role consumption and signature drift in T-003bk. Schema-driven component reuse remains open.
 - id: E07
   name: Core-First Implementation
   specification_refs:

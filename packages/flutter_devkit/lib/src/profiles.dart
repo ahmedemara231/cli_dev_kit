@@ -6,6 +6,7 @@ import 'package:yaml/yaml.dart';
 
 import 'generation.dart';
 import 'guidance.dart';
+import 'infrastructure.dart' show normalizeProfileRoles;
 import 'maintenance.dart';
 import 'project.dart';
 import 'rule_catalog.dart';
@@ -277,6 +278,7 @@ final class ProfileCatalog {
           'dart_sdk',
           'flutter_sdk',
           'generators',
+          'infrastructure_roles',
           'rules',
           'protected_paths',
         ])
@@ -303,6 +305,13 @@ final class ProfileCatalog {
           'generators': _diffNames(
             _generatorMap(baseline['generators']),
             _generatorMap(candidate['generators']),
+          ),
+        if (fields.containsKey('infrastructure_roles'))
+          'infrastructure_roles': _diffNames(
+            baseline['infrastructure_roles'] as Map<String, Object?>? ??
+                const {},
+            candidate['infrastructure_roles'] as Map<String, Object?>? ??
+                const {},
           ),
         if (fields.containsKey('rules'))
           'rules': _diffNames(
@@ -475,6 +484,8 @@ final class ProfileCatalog {
     return {
       ...projectConfig,
       if (generators != null) 'generators': generators,
+      if (manifest?['infrastructure_roles'] case final Map defaults)
+        'infrastructure_roles': _mergeRoles(defaults, projectConfig),
       'rules': rules.values.toList(),
       if (manifest != null)
         'protected_paths': [
@@ -482,6 +493,22 @@ final class ProfileCatalog {
           ..._protectedPaths(projectConfig['protected_paths']),
         ],
     };
+  }
+
+  // Project selectors replace a complete identity. Never retain an old
+  // source or library URI when the project remaps a role to another type.
+  Map<String, dynamic> _mergeRoles(Map defaults, Map<String, dynamic> config) {
+    final roles = Map<String, dynamic>.from(defaults);
+    if (!config.containsKey('infrastructure_roles')) return roles;
+    final local = normalizeProfileRoles(config['infrastructure_roles']);
+    for (final entry in local.entries) {
+      final inherited = (defaults[entry.key] as Map?)?['required_methods'];
+      roles[entry.key] = {
+        if (inherited != null) 'required_methods': inherited,
+        ...entry.value,
+      };
+    }
+    return roles;
   }
 
   Map<String, dynamic> _parse(Map<String, dynamic> document) {
@@ -493,6 +520,7 @@ final class ProfileCatalog {
       'dart_sdk',
       'flutter_sdk',
       'generators',
+      'infrastructure_roles',
       'rules',
       'protected_paths',
     }, 'profile manifest');
@@ -552,6 +580,10 @@ final class ProfileCatalog {
       if (description != null) 'description': description,
       ...constraints,
       'generators': generators,
+      if (document.containsKey('infrastructure_roles'))
+        'infrastructure_roles': normalizeProfileRoles(
+          document['infrastructure_roles'],
+        ),
       'rules': rules,
       'protected_paths': _protectedPaths(document['protected_paths']),
     };
