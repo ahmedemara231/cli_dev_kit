@@ -2,6 +2,18 @@ schema_version: 1
 id: reading-room
 version: 1.0.0
 description: Reading views driven by the library's existing Cubit.
+infrastructure_roles:
+  reading_list:
+    symbol: SavedTitles
+    required_methods:
+      - name: add
+        return_type: void
+        parameters:
+          - {type: String, named: false, required: true}
+      - name: remove
+        return_type: void
+        parameters:
+          - {type: String, named: false, required: true}
 generators:
   cubit:
     required_dependencies: [bloc]

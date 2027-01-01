@@ -2,6 +2,17 @@ schema_version: 1
 id: greenhouse
 version: 1.0.0
 description: Riverpod panels for greenhouse operations.
+infrastructure_roles:
+  zone_controller:
+    symbol: Irrigation
+    source: lib/services/irrigation.dart
+    library_uri: package:greenhouse/garden.dart
+    required_methods:
+      - name: setQueued
+        return_type: void
+        parameters:
+          - {type: String, named: false, required: true}
+          - {type: bool, named: false, required: true}
 generators:
   panel:
     required_dependencies: [flutter, flutter_riverpod, material_ui, riverpod]

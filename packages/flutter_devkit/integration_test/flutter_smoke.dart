@@ -10,13 +10,14 @@ Future<void> main(List<String> arguments) async {
         (arg) => !const {
           '--build-web',
           '--profiles-only',
+          '--roles-only',
           '--http-only',
           '--starter-only',
           '--custom-only',
         }.contains(arg),
       )) {
     throw ArgumentError(
-      'Usage: dart run integration_test/flutter_smoke.dart [--build-web|--profiles-only|--http-only|--starter-only|--custom-only]',
+      'Usage: dart run integration_test/flutter_smoke.dart [--build-web|--profiles-only|--roles-only|--http-only|--starter-only|--custom-only]',
     );
   }
   final buildWeb = arguments.contains('--build-web');
@@ -77,6 +78,31 @@ Future<void> main(List<String> arguments) async {
       repository,
       expectedExit: expectedExit,
     );
+    Future<void> verifyRoleProfiles() async {
+      final readingRoom = Directory(p.join(scratch.path, 'reading-room'))
+        ..createSync();
+      await _verifyReadingRoom(
+        flutter,
+        readingRoom,
+        Directory(p.join(fixtures.parent.path, 'reading_room')),
+        (args, {expectedExit = 0}) =>
+            devkit(args, app: readingRoom, expectedExit: expectedExit),
+      );
+      final greenhouse = Directory(p.join(scratch.path, 'greenhouse'))
+        ..createSync();
+      await _verifyGreenhouse(
+        flutter,
+        greenhouse,
+        Directory(p.join(fixtures.parent.path, 'greenhouse')),
+        (args, {expectedExit = 0}) =>
+            devkit(args, app: greenhouse, expectedExit: expectedExit),
+      );
+    }
+
+    if (arguments.contains('--roles-only')) {
+      await verifyRoleProfiles();
+      return;
+    }
     if (!arguments.contains('--http-only') &&
         !arguments.contains('--starter-only')) {
       final custom = Directory(p.join(scratch.path, 'custom'))..createSync();
@@ -108,24 +134,7 @@ Future<void> main(List<String> arguments) async {
           devkit(args, app: delivery, expectedExit: expectedExit),
     );
     if (arguments.contains('--http-only')) return;
-    final readingRoom = Directory(p.join(scratch.path, 'reading-room'))
-      ..createSync();
-    await _verifyReadingRoom(
-      flutter,
-      readingRoom,
-      Directory(p.join(fixtures.parent.path, 'reading_room')),
-      (args, {expectedExit = 0}) =>
-          devkit(args, app: readingRoom, expectedExit: expectedExit),
-    );
-    final greenhouse = Directory(p.join(scratch.path, 'greenhouse'))
-      ..createSync();
-    await _verifyGreenhouse(
-      flutter,
-      greenhouse,
-      Directory(p.join(fixtures.parent.path, 'greenhouse')),
-      (args, {expectedExit = 0}) =>
-          devkit(args, app: greenhouse, expectedExit: expectedExit),
-    );
+    await verifyRoleProfiles();
     await devkit(['init']);
     _copyFixtures(fixtures, project, [
       ('basic_test.dart.txt', 'test/basic_test.dart'),
@@ -642,6 +651,17 @@ Future<void> _verifyGreenhouse(
   await devkit(['profile', 'import', 'profile.yaml']);
   _copyFixtures(fixtures, project, [('devkit.yaml', 'devkit.yaml')]);
   await devkit(['profile', 'validate']);
+  final discovery = await data(['core', 'validate']);
+  final role = (discovery['roles'] as List).single as Map;
+  final method = (role['required_methods'] as List).single as Map;
+  if (role['status'] != 'resolved' ||
+      role['role'] != 'zone_controller' ||
+      role['contract_id'] !=
+          'package:greenhouse/services/irrigation.dart#Irrigation' ||
+      method['name'] != 'setQueued' ||
+      (method['parameters'] as List).length != 2) {
+    throw StateError('Expected the pinned Riverpod controller contract.');
+  }
   const make = ['make', 'panel', 'watering'];
   final pubspec = File(p.join(project.path, 'pubspec.yaml'));
   final original = pubspec.readAsStringSync();
@@ -761,7 +781,14 @@ Future<void> _verifyReadingRoom(
   final role = (discovery['roles'] as List).single as Map;
   if (role['status'] != 'resolved' ||
       role['role'] != 'reading_list' ||
-      role['symbol'] != 'SavedTitles') {
+      role['symbol'] != 'SavedTitles' ||
+      role['contract_id'] !=
+          'package:reading_room/src/shelf.dart#SavedTitles' ||
+      (role['required_methods'] as List)
+              .cast<Map>()
+              .map((m) => m['name'])
+              .join(',') !=
+          'add,remove') {
     throw StateError(
       'The configured reading list must resolve to the shared Cubit.',
     );
@@ -781,7 +808,36 @@ Future<void> _verifyReadingRoom(
       'The preview must be bound to the selected feature draft.',
     );
   }
-  final applied = await data(make);
+  final approved = [...make, '--expect-plan', preview['plan_sha256'] as String];
+  // Change only the fixture's signature. The rendered import and class name
+  // stay identical, so the contract gate must catch this before journaling.
+  final shelf = File(p.join(project.path, core));
+  final original = shelf.readAsStringSync();
+  final changed = original.replaceFirst(
+    'void remove(String title)',
+    'void remove(String? title)',
+  );
+  if (changed == original) throw StateError('Missing shelf method fixture.');
+  try {
+    shelf.writeAsStringSync(changed);
+    final drift = _projectFileHashes(project);
+    final result =
+        jsonDecode(await devkit(['core', 'validate'], expectedExit: 3)) as Map;
+    final broken = (result['data']['roles'] as List).single as Map;
+    if (broken['status'] != 'incompatible' ||
+        (broken['signature_mismatches'] as List).single != 'remove') {
+      throw StateError('Expected a shelf removal signature mismatch.');
+    }
+    final rejected = await devkit(approved, expectedExit: 2);
+    if (!rejected.contains('incompatible')) {
+      throw StateError('Expected refusal before publication.');
+    }
+    _verifyFileHashes(project, drift);
+  } finally {
+    shelf.writeAsStringSync(original);
+  }
+  _verifyFileHashes(project, before);
+  final applied = await data(approved);
   final current = _projectFileHashes(project);
   final source = File(p.join(project.path, output)).readAsStringSync();
   if ((applied['feature_specification'] as Map)['type'] !=

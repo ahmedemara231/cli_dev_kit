@@ -5090,7 +5090,8 @@ capabilities:
     - T-003bh/Required methods
     - T-003bi/Method signatures
     - T-003bj/Pinned role definitions
-    source_revision: T-003bj checkpoint
+    - T-003bk/Role fixtures WIP
+    source_revision: T-003bk fixture checkpoint
   limitations:
   - Exact checks use resolved type text on declared non-generic methods. They do not establish subtype compatibility, type identity across libraries, inherited behavior or default values.
   - Import checks cover failed discovery units. Full transitive build validation remains separate.
@@ -5099,7 +5100,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Validate declared capabilities and reuse compatible shared components during schema-driven generation.
-  next_action: Verify actual independent Flutter role consumption and signature drift in T-003bk. Schema-driven component reuse remains open.
+  next_action: Finish the Flutter --roles-only run for T-003bk and check integrated CI. Schema-driven component reuse remains open.
 - id: E07
   name: Core-First Implementation
   specification_refs:

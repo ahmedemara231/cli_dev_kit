@@ -2,10 +2,6 @@ schema_version: 1
 profile: greenhouse
 profile_version: 1.0.0
 infrastructure_roots: [lib/services]
-infrastructure_roles:
-  zone_controller:
-    symbol: Irrigation
-    library_uri: package:greenhouse/garden.dart
 generator_role_bindings:
   panel:
     controller_type: {role: zone_controller, select: symbol}

@@ -556,7 +556,11 @@ them and rejects other diagnostics.
 
 From this package, run
 `dart run integration_test/flutter_smoke.dart --profiles-only` with Flutter on
-PATH. Omit the flag to include localization, or use `--build-web` for the
+PATH. Use `--roles-only` for the Cubit and Riverpod role checks. The
+Reading Room fixture changes a method signature after preview, checks that
+the CLI refuses the approved write and restores the temporary source. The
+Greenhouse profile supplies the controller selector and method contract.
+Omit the flag to include localization, or use `--build-web` for the
 full run with production and preview Web builds. The test copies the public
 fixtures into temporary projects
 and removes the final `.txt` suffix from Dart sources and package manifests.
