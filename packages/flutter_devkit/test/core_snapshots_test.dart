@@ -465,6 +465,180 @@ void main() {
     },
   );
 
+  group('API widget impact', () {
+    const original = {
+      'list': {'retry': 'private_action', 'error': 'private_notice'},
+      'form': {'error': 'private_notice', 'submit': 'private_button'},
+    };
+
+    void check(
+      String before,
+      String after,
+      List<String> slots, {
+      String status = 'available',
+      bool beforeCaptured = true,
+      bool afterCaptured = true,
+    }) {
+      expect(snapshots.diff(before, after)['api_widget_impact'], {
+        'status': status,
+        'before_captured': beforeCaptured,
+        'after_captured': afterCaptured,
+        'affected_slots': slots,
+        'scope': 'declared_api_widget_roles',
+      });
+    }
+
+    test('compares added, removed and remapped slots in either direction', () {
+      save('first', {...report(), 'api_widget_roles': original});
+      save('last', {
+        ...report(),
+        'api_widget_roles': {
+          'form': {'submit': 'private_button', 'error': 'private_other'},
+          'list': {'error': 'private_notice', 'loading': 'private_spinner'},
+        },
+      });
+      const changed = ['form.error', 'list.loading', 'list.retry'];
+      check('first', 'last', changed);
+      check('last', 'first', changed);
+      check('first', 'first', []);
+      expect(
+        jsonEncode(snapshots.diff('first', 'last')),
+        isNot(contains('private_')),
+      );
+    });
+
+    test('propagates signature drift only to direct consumers with or without a graph', () {
+      Map<String, Object?> capture(String result) => {
+        ...report(
+          symbols: [
+            symbol(storeId, methods: [method('render', result: result)]),
+            symbol(addedId),
+          ],
+          roles: [
+            role('private_notice', storeId),
+            role('private_button', addedId),
+          ],
+        ),
+        'api_widget_roles': original,
+        'library_units': [
+          unit('package:demo/src/store.dart', 'lib/src/store.dart'),
+        ],
+      };
+      save('before', capture('String'), includeGraph: true);
+      save('after', capture('String?'), includeGraph: true);
+      write(
+        'devkit.yaml',
+        'api_widget_roles: {list: {empty: private_notice}}\n',
+      );
+      const changed = ['form.error', 'list.error'];
+      check('before', 'after', changed);
+      final diff = snapshots.diff('before', 'after');
+      expect(diff['affected_roles'], ['private_notice']);
+      final graphDiff = snapshots.diff('before', 'after', includeGraph: true);
+      expect(graphDiff['api_widget_impact'], diff['api_widget_impact']);
+      save('legacy', capture('String')..remove('api_widget_roles'));
+      check(
+        'legacy',
+        'after',
+        changed,
+        status: 'partial',
+        beforeCaptured: false,
+      );
+      check(
+        'after',
+        'legacy',
+        changed,
+        status: 'partial',
+        afterCaptured: false,
+      );
+    });
+
+    test(
+      'distinguishes missing history, captured empty defaults and findings',
+      () {
+        save('legacy', report());
+        save('empty', {...report(), 'api_widget_roles': {}});
+        save('first', {...report(), 'api_widget_roles': original});
+        save('partial', {
+          ...report(
+            findings: [
+              {'source': 'lib/missing', 'status': 'missing_root'},
+            ],
+          ),
+          'api_widget_roles': {},
+        });
+        const all = ['form.error', 'form.submit', 'list.error', 'list.retry'];
+        check('empty', 'empty', []);
+        check('first', 'empty', all);
+        check('partial', 'first', all, status: 'partial');
+        check('first', 'partial', all, status: 'partial');
+        check('legacy', 'first', [], status: 'partial', beforeCaptured: false);
+        check('first', 'legacy', [], status: 'partial', afterCaptured: false);
+        check(
+          'legacy',
+          'legacy',
+          [],
+          status: 'unavailable',
+          beforeCaptured: false,
+          afterCaptured: false,
+        );
+      },
+    );
+
+    test(
+      'rejects malformed captures and altered records without exposing values',
+      () {
+        final file = save('original', {
+          ...report(),
+          'api_widget_roles': original,
+        });
+        final document = jsonDecode(file.readAsStringSync());
+        final marker = 'ghp_${'x' * 36}';
+        final invalid = throwsA(
+          isA<FormatException>().having(
+            (e) => e.toString(),
+            'diagnostic',
+            allOf(isNot(contains(marker)), isNot(contains('private_'))),
+          ),
+        );
+        for (final value in <Object?>[
+          null,
+          [],
+          {'private_kind': {}},
+          {'list': null},
+          {
+            'form': {'retry': 'private_action'},
+          },
+          {
+            'list': {'private_slot': 'private_action'},
+          },
+          for (final name in [
+            null,
+            42,
+            '',
+            ' private_action',
+            'private_\ninput',
+            marker,
+          ])
+            {
+              'list': {'retry': name},
+            },
+        ]) {
+          expect(
+            () => snapshots.create('bad', {
+              ...report(),
+              'api_widget_roles': value,
+            }),
+            invalid,
+          );
+          document['report']['api_widget_roles'] = value;
+          file.writeAsStringSync(jsonEncode(document));
+          expect(() => snapshots.diff('original', 'original'), invalid);
+        }
+      },
+    );
+  });
+
   test('replays top-level variable type and kind evidence', () {
     const id = 'package:demo/src/store.dart#queue';
     final exact = {

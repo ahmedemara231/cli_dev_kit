@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import 'analyzer_inputs.dart';
+import 'api_widget_roles.dart';
 import 'core_bindings.dart';
 import 'dependency_graph.dart';
 import 'git_provenance.dart';
@@ -172,7 +173,9 @@ final class CoreSnapshots {
       ...symbols.removed,
       ...symbols.changed.keys,
     };
-    final affectedRoles = {
+    final hasFindings =
+        earlier.findings.isNotEmpty || later.findings.isNotEmpty;
+    final changedRoles = {
       ...roles.added,
       ...roles.removed,
       ...roles.changed.keys,
@@ -180,17 +183,30 @@ final class CoreSnapshots {
         for (final entry in snapshot.roles.entries)
           if ((entry.value['candidates'] as List).any(modifiedSymbols.contains))
             entry.key,
-    }.toList()..sort();
+    };
     return {
       'before': {'id': before, 'sha256': earlier.sha256},
       'after': {'id': after, 'sha256': later.sha256},
       'symbols': symbols.toJson(),
       'roles': roles.toJson(),
-      'affected_roles': affectedRoles,
-      'generator_impact': _generatorImpact(
-        earlier,
-        later,
-        affectedRoles.toSet(),
+      'affected_roles': changedRoles.toList()..sort(),
+      'generator_impact': _consumerImpact(
+        earlier.bindings,
+        later.bindings,
+        hasFindings: hasFindings,
+        affected: (bindings) => bindings.values.any(
+          (binding) => changedRoles.contains(binding['role']),
+        ),
+        key: 'affected_generators',
+        scope: 'declared_generator_role_bindings',
+      ),
+      'api_widget_impact': _consumerImpact(
+        earlier.widgetSlots,
+        later.widgetSlots,
+        hasFindings: hasFindings,
+        affected: changedRoles.contains,
+        key: 'affected_slots',
+        scope: 'declared_api_widget_roles',
       ),
       'roots_changed': !_same('roots', earlier.roots, later.roots),
       'finding_counts': {
@@ -202,6 +218,7 @@ final class CoreSnapshots {
         'Comparison covers captured declarations and role mappings.',
         'Removed IDs can reflect analysis gaps, root changes, or a declaration move.',
         'Usage impact and source compatibility require separate evidence.',
+        'API widget impact covers declared defaults only. Per-command overrides and actual generated files are not captured.',
         ...{...earlier.limitations, ...later.limitations},
       ],
     };
@@ -395,41 +412,35 @@ Map<String, Object?> _compareEdges(List<_Row> before, List<_Row> after) {
   };
 }
 
-/// Compare the two captured binding maps, never the currently active profile.
-/// Missing historical evidence is different from a captured empty mapping.
-Map<String, Object?> _generatorImpact(
-  _Snapshot before,
-  _Snapshot after,
-  Set<String> affectedRoles,
-) {
-  final first = before.bindings;
-  final last = after.bindings;
+/// Compare captured consumer declarations, never the current profile. A
+/// missing historical map cannot establish that a consumer was added.
+Map<String, Object?> _consumerImpact<T>(
+  Map<String, T>? first,
+  Map<String, T>? last, {
+  required bool hasFindings,
+  required bool Function(T) affected,
+  required String key,
+  required String scope,
+}) {
   final both = first != null && last != null;
-  final affected = <String>{};
-  for (final map in [?first, ?last]) {
-    for (final entry in map.entries) {
-      if (entry.value.values.any(
-        (binding) => affectedRoles.contains(binding['role']),
-      )) {
-        affected.add(entry.key);
-      }
-    }
-  }
-  if (both) {
-    for (final name in {...first.keys, ...last.keys}) {
-      if (!_same('bindings', first[name], last[name])) affected.add(name);
-    }
-  }
+  final consumers = {
+    for (final map in [?first, ?last])
+      for (final entry in map.entries)
+        if (affected(entry.value)) entry.key,
+    if (both)
+      for (final name in {...first.keys, ...last.keys})
+        if (!_same('bindings', first[name], last[name])) name,
+  };
   return {
     'status': first == null && last == null
         ? 'unavailable'
-        : both && before.findings.isEmpty && after.findings.isEmpty
+        : both && !hasFindings
         ? 'available'
         : 'partial',
     'before_captured': first != null,
     'after_captured': last != null,
-    'affected_generators': affected.toList()..sort(),
-    'scope': 'declared_generator_role_bindings',
+    key: consumers.toList()..sort(),
+    'scope': scope,
   };
 }
 
@@ -448,6 +459,7 @@ final class _Snapshot {
     required this.symbols,
     required this.roles,
     required this.bindings,
+    required this.widgetSlots,
     required this.findings,
     required this.limitations,
   });
@@ -463,6 +475,7 @@ final class _Snapshot {
   final Map<String, _Row> symbols;
   final Map<String, _Row> roles;
   final Map<String, Map<String, Map<String, String>>>? bindings;
+  final Map<String, String>? widgetSlots;
   final List<_Row> findings;
   final List<String> limitations;
 
@@ -705,6 +718,9 @@ _Snapshot _decode(List<int> bytes, String id) {
     roots: roots,
     symbols: symbols,
     roles: roles,
+    widgetSlots: report.containsKey('api_widget_roles')
+        ? apiWidgetSlots(report)
+        : null,
     bindings: report.containsKey('generator_role_bindings')
         ? CoreBindings.snapshotBindings(report)
         : null,

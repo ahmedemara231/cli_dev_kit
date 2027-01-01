@@ -12,6 +12,7 @@ import 'package:yaml_edit/yaml_edit.dart';
 import 'ai_capabilities.dart';
 import 'analyzer_inputs.dart';
 import 'api_models.dart';
+import 'api_widget_roles.dart';
 import 'architecture.dart';
 import 'build_info.dart';
 import 'changes.dart';
@@ -4498,6 +4499,7 @@ final class DevKitCli {
         {
           ...report,
           'generator_role_bindings': CoreBindings.snapshotBindings(config),
+          'api_widget_roles': config['api_widget_roles'] ?? const {},
         },
         includeGraph: true,
         git: capturedGitProvenance(before, after),
@@ -4540,6 +4542,7 @@ final class DevKitCli {
         {
           ...report,
           'generator_role_bindings': CoreBindings.snapshotBindings(config),
+          'api_widget_roles': config['api_widget_roles'] ?? const {},
         },
         includeGraph: includeGraph,
         git: git,

@@ -5104,6 +5104,8 @@ capabilities:
   - Resolve logical roles by exported identity, enforce contracts and surface missing or ambiguous bindings.
   implementation_paths:
   - packages/flutter_devkit/lib/src/profiles.dart
+  - packages/flutter_devkit/lib/src/api_widget_roles.dart
+  - packages/flutter_devkit/lib/src/shared_widget.dart
   - packages/flutter_devkit/lib/src/role_methods.dart
   - packages/flutter_devkit/lib/src/core_snapshots.dart
   - packages/flutter_devkit/lib/src/infrastructure.dart
@@ -5155,7 +5157,8 @@ capabilities:
     - T-003bx/Feedback
     - T-003by/Action WIP
     - T-003bz/Widget defaults WIP
-    source_revision: T-003bz profile checkpoint
+    - T-003ca/Widget impact
+    source_revision: T-003ca widget impact checkpoint
   limitations:
   - Exact checks use resolved type text on declared non-generic methods, static fields and top-level variables. They do not establish subtype compatibility, type identity across libraries, inherited behavior or default values.
   - Import checks cover failed discovery units. Full transitive build validation remains separate.
@@ -5300,11 +5303,18 @@ capabilities:
       missing historical binding evidence from an empty captured map.
     specification_section: 17
     status: verified
+  - id: E08.6
+    requirement: Compare captured API widget slot defaults and report the
+      direct consumers of changed public role contracts across saved indexes.
+      Distinguish unavailable history from explicit empty defaults.
+    specification_section: 17
+    status: verified
   acceptance_criteria:
   - Detect changes, affected consumers and invalidated evidence from relevant public contract fingerprints.
   implementation_paths:
   - packages/flutter_devkit/lib/src/core_snapshots.dart
   - packages/flutter_devkit/lib/src/core_bindings.dart
+  - packages/flutter_devkit/lib/src/api_widget_roles.dart
   - packages/flutter_devkit/lib/src/cli.dart
   commands:
   - core discover
@@ -5316,15 +5326,17 @@ capabilities:
   tests:
   - packages/flutter_devkit/test/core_snapshots_test.dart
   - packages/flutter_devkit/test/template_cli_test.dart
+  - packages/flutter_devkit/test/loading_role_cli_test.dart
   - packages/flutter_devkit/test/cli_workflow_test.dart
   verification:
     status: partial
     evidence:
     - T-003bt/Generator impact
     - T-003bu/Runnable impact
-    source_revision: T-003bu consumer checkpoint
+    - T-003ca/Widget impact
+    source_revision: T-003ca widget impact checkpoint
   limitations:
-  - Impact covers declared generator_role_bindings. It cannot infer unrecorded generator, feature, test, skill, validator or workflow consumers.
+  - Impact covers declared generator_role_bindings and api_widget_roles defaults. Individual CLI overrides are outside the recorded scope. It cannot infer unrecorded generator, feature, test, skill, validator or workflow consumers.
   blockers: []
   remaining_tasks:
   - Detect changes, affected consumers and invalidated evidence from relevant public contract fingerprints.

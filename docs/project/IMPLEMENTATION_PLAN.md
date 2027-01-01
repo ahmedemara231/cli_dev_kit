@@ -302,6 +302,7 @@ These tasks extend decomposition of the 11 parent workstreams. Readiness follows
 | T-003bx | §§16–17, 30, 34–35, E06.2, E07.6–7, T-003bw | Reuse public error widgets in generated lists and forms and success widgets on form completion. Preserve retry, live feedback, exception privacy and default behavior. Verify CLI rejection before writes and Flutter recovery. | Linux CLI and Flutter verified |
 | T-003by | §§16–17, 34–35, E06.2, E07.8–9, T-003bw | Resolve public button and status contracts in one pass. Validate named String label and nullable void callback before writing. Verify list retry, form submit, disabled state, stale refusal, protected sources, default controls and recovery in CLI and Flutter. | In progress |
 | T-003bz | §§11, 16–17, 34–35, 62, E06.2, E06.11, E07.2, T-003by | Apply declared API widget defaults from exact profiles and project settings with per-slot project and CLI overrides. Check safe import, export, diff, malformed input rejection, unresolved refusal and real Flutter behavior with protected sources. | In progress |
+| T-003ca | §§17, 25, 29, 62, 90 L, E06.2, E08.6, T-003bt and T-003bz mapping | Capture declared API widget consumers in core snapshots. Identify changed slots and role impact without consulting current defaults. Verify deterministic output, graph parity, legacy and malformed records, contract drift, remap and protected source preservation. | Linux CLI and snapshot tests verified |
 
 ## Roadmap and implementation slices
 

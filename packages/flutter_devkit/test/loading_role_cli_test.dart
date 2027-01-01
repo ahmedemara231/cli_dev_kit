@@ -55,7 +55,7 @@ class WaitPanel extends Widget {
           : null,
   };
 
-  Future<void> cli(List<String> args, int expected) async {
+  Future<Map> cli(List<String> args, int expected) async {
     final output = StringBuffer();
     final errors = StringBuffer();
     final code = await DevKitCli(stdout: output, stderr: errors).run([
@@ -70,6 +70,7 @@ class WaitPanel extends Widget {
     final result = jsonDecode(output.toString()) as Map;
     expect(code, expected, reason: result.toString());
     expect(result['exit_code'], expected);
+    return result;
   }
 
   Future<void> reject(List<String> args) async {
@@ -141,6 +142,52 @@ infrastructure_roles:
       expect(source, isNot(contains('package:inventory/src/')));
       expect(source, isNot(contains('CircularProgressIndicator')));
       expect(file('lib/src/panel.dart').readAsStringSync(), loader);
+    },
+  );
+
+  test(
+    'core diff reads captured widget slots after profile withdrawal',
+    () async {
+      write('inventory.yaml', '''
+schema_version: 1
+id: inventory
+version: 1.0.0
+api_widget_roles:
+  list: {loading: pending_view}
+  form: {error: pending_view}
+''');
+      await cli(['profile', 'import', 'inventory.yaml'], 0);
+      final config = file('devkit.yaml').readAsStringSync();
+      final pin = config.replaceFirst(
+        'profile: minimal',
+        'profile: inventory\nprofile_version: 1.0.0',
+      );
+      write('devkit.yaml', pin);
+      await cli(['core', 'index', 'first'], 0);
+      final drift = loader.replaceFirst(
+        'String? label',
+        'required String label',
+      );
+      write('lib/src/panel.dart', drift);
+      write(
+        'devkit.yaml',
+        '${pin}api_widget_roles: {list: {empty: pending_view}}\n',
+      );
+      await cli(['core', 'index', 'second', '--include-graph'], 0);
+      write('devkit.yaml', config);
+      final before = snapshot();
+      final result = await cli(['core', 'diff', 'first', 'second'], 0);
+      final data = result['data'] as Map;
+      expect(data['affected_roles'], ['pending_view']);
+      expect(data['api_widget_impact']['status'], 'available');
+      expect(data['api_widget_impact']['affected_slots'], [
+        'form.error',
+        'list.empty',
+        'list.loading',
+      ]);
+      expect(data['generator_impact']['affected_generators'], isEmpty);
+      expect(snapshot(), before);
+      expect(file('lib/src/panel.dart').readAsStringSync(), drift);
     },
   );
 

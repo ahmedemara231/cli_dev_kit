@@ -53,6 +53,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | E06.9 | `core validate`, `make`, `core diff` | required_static_fields maps public field names to exact analyzer types. Missing and mistyped static fields prevent binding. |
 | E06.10 | `core validate`, `make`, `core diff` | required_variable_type checks a public top-level variable with exact type text. Wrong type or kind yields variable_type_mismatch. |
 | E08.5 | `core index ID`, `core diff OLD NEW` | Captures selector metadata only. generator_impact reports affected_generators plus coverage on both sides. |
+| E08.6 | `core index ID`, `core diff OLD NEW` | api_widget_impact reports affected_slots using captured list and form defaults. Missing historical evidence is distinct from an empty map. |
 | E05.4 | `core inspect NAME_OR_ID --json` | Read-only signatures, public imports and associated role candidates. Exit 4 for ambiguous or incomplete evidence, 5 for missing declarations with complete scope. |
 | E05.5 | `core usage NAME_OR_ID --json` | Read-only resolved references in configured roots. Usage locations are one-based. Ambiguous selections have no locations. Exit 4 for incomplete scope or ambiguity and 5 for absent symbols with complete scope. |
 | C03, C04, C28, E34 | `skill list`, `rule list`, `rule validate`, `validate` | guidance and CLI workflow tests |
