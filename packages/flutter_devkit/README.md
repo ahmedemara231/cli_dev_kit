@@ -772,6 +772,18 @@ button. Its unnamed constructor must accept named `String label` and
 The nullable callback disables submission while the request is pending.
 Use separate logical roles for actions and status widgets.
 
+Declare defaults in a pinned profile or `devkit.yaml` to reuse shared
+widgets without repeating flags. Each entry names an infrastructure role.
+The project overrides individual profile entries and command flags override
+the corresponding project or profile entry. The selected roles must resolve
+in the project's discovery roots. A missing selection stops generation.
+
+```yaml
+api_widget_roles:
+  list: {loading: busy_state, empty: empty_state, error: failure_state, retry: inventory_action}
+  form: {submitting: sending_state, error: failure_state, success: saved_state, submit: inventory_action}
+```
+
 Import the generated files under `lib/devkit_generated/`. Pass a loading callback to the list and a submission callback to the form. Your application owns transport, auth, pagination, localization, navigation, and business behavior.
 
 The [Flutter smoke test](integration_test/flutter_smoke.dart) exercises these commands with real Flutter analysis and widget tests. Run `dart run integration_test/flutter_smoke.dart` with Flutter 3.50.1 on your path. Add `--build-web` to compile the generated fixture for Web.

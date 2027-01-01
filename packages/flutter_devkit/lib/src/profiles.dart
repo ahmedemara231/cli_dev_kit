@@ -10,7 +10,40 @@ import 'infrastructure.dart' show normalizeProfileRoles;
 import 'maintenance.dart';
 import 'project.dart';
 import 'rule_catalog.dart';
+import 'security.dart' show containsRecognizedCredential;
 import 'semantic_version.dart';
+
+/// Validates logical references only. The project can supply their definitions
+/// and generation checks the selected roles against discovered widget contracts.
+Map<String, Map<String, String>> normalizeApiWidgetRoles(Object? value) {
+  const slots = {
+    'list': {'loading', 'empty', 'error', 'retry'},
+    'form': {'submitting', 'error', 'success', 'submit'},
+  };
+  const invalid = FormatException('Invalid api_widget_roles configuration.');
+  if (value is! Map) throw invalid;
+  final controls = RegExp(r'[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]');
+  final result = <String, Map<String, String>>{};
+  for (final MapEntry(key: kind, value: selections) in value.entries) {
+    final allowed = slots[kind];
+    if (kind is! String || allowed == null || selections is! Map) throw invalid;
+    final roles = <String, String>{};
+    for (final MapEntry(key: slot, value: role) in selections.entries) {
+      if (slot is! String ||
+          !allowed.contains(slot) ||
+          role is! String ||
+          role.isEmpty ||
+          role.trim() != role ||
+          controls.hasMatch(role) ||
+          containsRecognizedCredential(role)) {
+        throw invalid;
+      }
+      roles[slot] = role;
+    }
+    result[kind] = roles;
+  }
+  return result;
+}
 
 /// Catalogs declarative profiles installed in the selected project.
 final class ProfileCatalog {
@@ -279,6 +312,7 @@ final class ProfileCatalog {
           'flutter_sdk',
           'generators',
           'infrastructure_roles',
+          'api_widget_roles',
           'rules',
           'protected_paths',
         ])
@@ -313,6 +347,11 @@ final class ProfileCatalog {
             candidate['infrastructure_roles'] as Map<String, Object?>? ??
                 const {},
           ),
+        if (fields.containsKey('api_widget_roles'))
+          'api_widget_roles': _diffNames(
+            _widgetSlots(baseline),
+            _widgetSlots(candidate),
+          ),
         if (fields.containsKey('rules'))
           'rules': _diffNames(
             _groupRules(baseline['rules']),
@@ -332,6 +371,17 @@ final class ProfileCatalog {
         'An installed profile record is nested too deeply.',
       );
     }
+  }
+
+  static Map<String, String> _widgetSlots(Map<String, dynamic> manifest) {
+    final roles =
+        manifest['api_widget_roles'] as Map<String, Map<String, String>>?;
+    return {
+      if (roles != null)
+        for (final kind in roles.entries)
+          for (final slot in kind.value.entries)
+            '${kind.key}.${slot.key}': slot.value,
+    };
   }
 
   Map<String, List<Map<String, dynamic>>> _groupRules(Object? value) {
@@ -436,8 +486,12 @@ final class ProfileCatalog {
   /// Applies explicit local profile and rule pins to configuration in memory.
   ///
   /// Project generator and rule definitions replace profile definitions of the
-  /// same identifier. Protected paths from both scopes always apply.
+  /// same identifier. API widget roles override individual slots. Protected
+  /// paths from both scopes always apply.
   Map<String, dynamic> effectiveConfig(Map<String, dynamic> projectConfig) {
+    final widgetRoles = projectConfig.containsKey('api_widget_roles')
+        ? normalizeApiWidgetRoles(projectConfig['api_widget_roles'])
+        : const <String, Map<String, String>>{};
     final profilePinned = projectConfig.containsKey('profile_version');
     final pins = projectConfig.containsKey('rule_versions')
         ? projectConfig['rule_versions']
@@ -486,6 +540,13 @@ final class ProfileCatalog {
       if (generators != null) 'generators': generators,
       if (manifest?['infrastructure_roles'] case final Map defaults)
         'infrastructure_roles': _mergeRoles(defaults, projectConfig),
+      if (manifest?['api_widget_roles']
+          case final Map<String, Map<String, String>> defaults)
+        'api_widget_roles': {
+          ...defaults,
+          for (final entry in widgetRoles.entries)
+            entry.key: {...?defaults[entry.key], ...entry.value},
+        },
       'rules': rules.values.toList(),
       if (manifest != null)
         'protected_paths': [
@@ -527,6 +588,7 @@ final class ProfileCatalog {
       'flutter_sdk',
       'generators',
       'infrastructure_roles',
+      'api_widget_roles',
       'rules',
       'protected_paths',
     }, 'profile manifest');
@@ -589,6 +651,10 @@ final class ProfileCatalog {
       if (document.containsKey('infrastructure_roles'))
         'infrastructure_roles': normalizeProfileRoles(
           document['infrastructure_roles'],
+        ),
+      if (document.containsKey('api_widget_roles'))
+        'api_widget_roles': normalizeApiWidgetRoles(
+          document['api_widget_roles'],
         ),
       'rules': rules,
       'protected_paths': _protectedPaths(document['protected_paths']),

@@ -276,6 +276,195 @@ void main() {
     expect(() => catalog.importProfile('unsafe.json'), throwsFormatException);
   });
 
+  const widgetRoles = {
+    'list': {
+      'loading': 'busy',
+      'empty': 'placeholder',
+      'error': 'list_failure',
+      'retry': 'try_again',
+    },
+    'form': {
+      'submitting': 'busy',
+      'error': 'form_failure',
+      'success': 'confirmation',
+      'submit': 'send',
+    },
+  };
+  const widgetManifest = {
+    'schema_version': 1,
+    'id': 'catalog',
+    'version': '1.0.0',
+    'api_widget_roles': widgetRoles,
+    'protected_paths': ['lib/shared'],
+  };
+  const widgetPin = {'profile': 'catalog', 'profile_version': '1.0.0'};
+
+  test('API widget roles round-trip without granting discovery roots', () {
+    install(widgetManifest);
+    final exported = catalog
+        .exportManifest('catalog', '1.0.0', 'out.json')
+        .values
+        .single;
+    expect(jsonDecode(exported)['api_widget_roles'], widgetRoles);
+    expect(catalog.bundleManifest(utf8.encode(exported)).normalized, exported);
+    final effective = catalog.effectiveConfig(widgetPin);
+    expect(effective['api_widget_roles'], widgetRoles);
+    expect(effective, isNot(contains('infrastructure_roots')));
+    expect(effective, isNot(contains('infrastructure_roles')));
+    expect(
+      catalog.effectiveConfig({'profile': 'catalog'}),
+      isNot(contains('api_widget_roles')),
+    );
+  });
+
+  test('API widget roles merge only matching slots on the exact pin', () {
+    install(widgetManifest);
+    install({
+      ...widgetManifest,
+      'version': '2.0.0',
+      'api_widget_roles': {
+        'form': {'submit': 'new_action'},
+      },
+    });
+    const local = {
+      'list': {'error': 'local_notice'},
+      'form': {'success': 'local_confirmation'},
+    };
+    const config = {
+      'api_widget_roles': local,
+      'infrastructure_roots': ['lib/project'],
+      'infrastructure_roles': {
+        'busy': {'symbol': 'ProjectSpinner'},
+      },
+      'protected_paths': ['lib/project'],
+    };
+    expect(catalog.effectiveConfig(config), config);
+    final effective = catalog.effectiveConfig({...config, ...widgetPin});
+    expect(effective['api_widget_roles'], {
+      'list': {...widgetRoles['list']!, 'error': 'local_notice'},
+      'form': {...widgetRoles['form']!, 'success': 'local_confirmation'},
+    });
+    expect(effective['infrastructure_roots'], ['lib/project']);
+    expect(effective['infrastructure_roles'], config['infrastructure_roles']);
+    expect(effective['protected_paths'], ['lib/shared', 'lib/project']);
+    expect(catalog.load('catalog', '1.0.0')['api_widget_roles'], widgetRoles);
+    final next = catalog.effectiveConfig({
+      ...config,
+      ...widgetPin,
+      'profile_version': '2.0.0',
+    });
+    expect(next['api_widget_roles'], {
+      'list': local['list'],
+      'form': {'submit': 'new_action', 'success': 'local_confirmation'},
+    });
+  });
+
+  test('API widget roles diff discloses only changed slot names', () {
+    install(roleManifest);
+    install({
+      ...roleManifest,
+      'version': '2.0.0',
+      'api_widget_roles': {
+        'list': {'error': 'private_notice', 'loading': 'private_spinner'},
+        'form': {'error': 'private_notice'},
+      },
+    });
+    install({
+      ...roleManifest,
+      'version': '3.0.0',
+      'api_widget_roles': {
+        'form': {'error': 'private_other', 'success': 'private_success'},
+        'list': {'error': 'private_notice'},
+      },
+    });
+    final added = catalog.diff('catalog', '1.0.0', '2.0.0');
+    expect(added['fields'], {'api_widget_roles': 'added'});
+    expect((added['api_widget_roles'] as Map)['added'], [
+      'form.error',
+      'list.error',
+      'list.loading',
+    ]);
+    final diff = catalog.diff('catalog', '2.0.0', '3.0.0');
+    expect(diff['fields'], {'api_widget_roles': 'changed'});
+    expect(diff['api_widget_roles'], {
+      'added': ['form.success'],
+      'removed': ['list.loading'],
+      'changed': ['form.error'],
+    });
+    expect(jsonEncode([added, diff]), isNot(contains('private_')));
+  });
+
+  test(
+    'API widget roles reject unsafe project, import and tampered record data',
+    () {
+      final marker = 'ghp_${'x' * 36}';
+      for (final value in <Object?>[
+        null,
+        [],
+        'private_input',
+        {'private_input': {}},
+        {'list': null},
+        {'form': []},
+        {
+          'list': {'submit': 'private_input'},
+        },
+        {
+          'form': {'loading': 'private_input'},
+        },
+        {
+          'form': {'private_input': 'send'},
+        },
+        for (final role in [
+          null,
+          42,
+          false,
+          {},
+          [],
+          '',
+          ' ',
+          ' busy',
+          'busy ',
+          'busy\nnow',
+          'busy\x00now',
+          'busy\x7fnow',
+          'busy\u0080now',
+          'https://example.invalid/?token=private_input',
+          marker,
+        ])
+          {
+            'list': {'loading': role},
+          },
+      ]) {
+        final config = {'api_widget_roles': value};
+        final bytes = jsonEncode({...widgetManifest, ...config});
+        write('incoming.json', bytes);
+        write('.devkit/profiles/catalog/1.0.0.json', bytes);
+        for (final attempt in [
+          () => catalog.effectiveConfig(config),
+          () => catalog.importProfile('incoming.json'),
+          () => catalog.bundleManifest(utf8.encode(bytes)),
+          () => catalog.load('catalog', '1.0.0'),
+          () => catalog.exportManifest('catalog', '1.0.0', 'out.json'),
+          () => catalog.effectiveConfig(widgetPin),
+        ]) {
+          expect(
+            attempt,
+            throwsA(
+              isA<FormatException>().having(
+                (e) => e.toString(),
+                'diagnostic',
+                allOf(
+                  isNot(contains(marker)),
+                  isNot(contains('private_input')),
+                ),
+              ),
+            ),
+          );
+        }
+      }
+    },
+  );
+
   test('plans and records an independently versioned YAML manifest', () {
     final source = write('incoming/profile.yaml', _profileYaml);
     final plan = catalog.importProfile('incoming/profile.yaml');

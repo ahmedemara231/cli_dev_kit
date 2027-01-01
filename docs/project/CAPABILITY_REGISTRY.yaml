@@ -5028,8 +5028,10 @@ capabilities:
 - id: E06
   name: Infrastructure Role Mapping
   specification_refs:
+  - 11
   - 16
   - 17
+  - 34
   priority: P0
   phase: 2
   dependencies:
@@ -5092,6 +5094,12 @@ capabilities:
       remaps, reviewed generation and recorded evidence.
     specification_section: 16
     status: verified
+  - id: E06.11
+    requirement: Select API widget roles from exact profile defaults, project
+      overrides and explicit arguments by slot. Validate untrusted settings
+      and check selected public contracts before generation.
+    specification_section: 17
+    status: implemented_unverified
   acceptance_criteria:
   - Resolve logical roles by exported identity, enforce contracts and surface missing or ambiguous bindings.
   implementation_paths:
@@ -5102,6 +5110,8 @@ capabilities:
   - packages/flutter_devkit/lib/src/core_bindings.dart
   - packages/flutter_devkit/lib/src/cli.dart
   commands:
+  - profile import
+  - profile diff
   - api generate
   - core discover
   - core validate
@@ -5144,7 +5154,8 @@ capabilities:
     - T-003bw/Status widgets
     - T-003bx/Feedback
     - T-003by/Action WIP
-    source_revision: T-003by action checkpoint
+    - T-003bz/Widget defaults WIP
+    source_revision: T-003bz profile checkpoint
   limitations:
   - Exact checks use resolved type text on declared non-generic methods, static fields and top-level variables. They do not establish subtype compatibility, type identity across libraries, inherited behavior or default values.
   - Import checks cover failed discovery units. Full transitive build validation remains separate.
@@ -5153,7 +5164,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Validate declared capabilities and reuse compatible shared components during schema-driven generation.
-  next_action: Verify public widget constructor compatibility for shared list and form actions in T-003by.
+  next_action: Verify mixed widget contracts at e40c92e and per-slot defaults in T-003bz.
 - id: E07
   name: Core-First Implementation
   specification_refs:
@@ -5201,6 +5212,16 @@ capabilities:
       without passing exception details. Clear obsolete feedback on retry.
     specification_section: 35
     status: verified
+  - id: E07.8
+    requirement: Reuse a shared list retry button with a verified named
+      label and nullable callback alongside status components.
+    specification_section: 34
+    status: implemented_unverified
+  - id: E07.9
+    requirement: Reuse a shared form submit button, disable it while pending
+      and restore the action after failure or success.
+    specification_section: 35
+    status: implemented_unverified
   acceptance_criteria:
   - Reuse suitable public contracts in generated code and protect shared sources.
   implementation_paths:
@@ -5215,6 +5236,8 @@ capabilities:
   - api generate form NAME --contract ID --operation ID --submitting-role ROLE
   - api generate list NAME --contract ID --operation ID --error-role ROLE
   - api generate form NAME --contract ID --operation ID --error-role ROLE --success-role ROLE
+  - api generate list NAME --contract ID --operation ID --retry-role ROLE
+  - api generate form NAME --contract ID --operation ID --submit-role ROLE
   - make TYPE NAME
   tests:
   - packages/flutter_devkit/test/core_bindings_test.dart
@@ -5233,9 +5256,10 @@ capabilities:
     - T-003bx/Formatted feedback
     - T-003bx/Feedback
     - T-003by/Action WIP
-    source_revision: T-003by action checkpoint
+    - T-003bz/Widget defaults WIP
+    source_revision: T-003bz profile checkpoint
   limitations:
-  - Status roles support concrete non-generic Widget classes with an unnamed constructor callable without arguments. Other slots and automatic reuse remain open.
+  - Status roles support concrete non-generic Widget classes with an unnamed constructor callable without arguments. Actions require a named String label and nullable void callback. General component matching beyond explicit roles remains open.
   blockers: []
   remaining_tasks:
   - Validate declared capabilities and reuse compatible shared components during schema-driven generation.

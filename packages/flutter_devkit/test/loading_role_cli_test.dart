@@ -144,6 +144,41 @@ infrastructure_roles:
     },
   );
 
+  test('project roles are applied by slot and isolated by kind', () async {
+    file('devkit.yaml').writeAsStringSync('''
+api_widget_roles:
+  list: {loading: pending_view, empty: pending_view}
+  form: {error: absent}
+''', mode: FileMode.append);
+    await reject(form);
+    await cli(list, 0);
+    final source = file('lib/devkit_generated/item_list.dart')
+        .readAsStringSync();
+    expect('devkitLoading.WaitPanel()'.allMatches(source), hasLength(2));
+    expect(source, contains('Could not load items.'));
+    await cli([...form, '--error-role', 'pending_view'], 0);
+    final submission = file('lib/devkit_generated/item_form.dart')
+        .readAsStringSync();
+    expect(submission, contains('devkitError.WaitPanel()'));
+    expect(submission, contains('Submitted.'));
+  });
+
+  test(
+    'invalid defaults and a failed explicit override never fall back',
+    () async {
+      final config = file('devkit.yaml');
+      final base = config.readAsStringSync();
+      config.writeAsStringSync(
+        '${base}api_widget_roles: {form: {retry: pending_view}}\n',
+      );
+      await reject(form);
+      config.writeAsStringSync(
+        '${base}api_widget_roles: {list: {loading: pending_view}}\n',
+      );
+      await reject([...list, '--loading-role', 'absent']);
+    },
+  );
+
   test('retains the Material loader without an explicit role', () async {
     await cli(list, 0);
     final source = file('lib/devkit_generated/item_list.dart')

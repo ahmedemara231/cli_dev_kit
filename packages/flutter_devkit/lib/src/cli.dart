@@ -5590,18 +5590,22 @@ final class DevKitCli {
         final models = ApiModelService(catalog.document(rest[0]));
         return _apply(project, config, models.render(rest[1], rest[2]), dryRun);
       case 'generate':
-        final local =
-            (ArgParser()
-                  ..addOption('contract')
-                  ..addOption('operation')
-                  ..addMultiOption('loading-role', splitCommas: false)
-                  ..addMultiOption('empty-role', splitCommas: false)
-                  ..addMultiOption('submitting-role', splitCommas: false)
-                  ..addMultiOption('error-role', splitCommas: false)
-                  ..addMultiOption('success-role', splitCommas: false)
-                  ..addMultiOption('retry-role', splitCommas: false)
-                  ..addMultiOption('submit-role', splitCommas: false))
-                .parse(rest);
+        const widgetSlots = [
+          'loading',
+          'empty',
+          'submitting',
+          'error',
+          'success',
+          'retry',
+          'submit',
+        ];
+        final parser = ArgParser()
+          ..addOption('contract')
+          ..addOption('operation');
+        for (final slot in widgetSlots) {
+          parser.addMultiOption('$slot-role', splitCommas: false);
+        }
+        final local = parser.parse(rest);
         _requireCount(
           local.rest,
           2,
@@ -5612,29 +5616,28 @@ final class DevKitCli {
         if (contract == null || operation == null) {
           throw const FormatException('Provide --contract and --operation.');
         }
-        String? roleFor(String option, [String? kind]) {
-          final values = local.multiOption(option);
-          if (values.isEmpty) return null;
-          if (values.length != 1 ||
-              (kind != null && local.rest.first != kind) ||
-              values.single.trim().isEmpty ||
-              values.single != values.single.trim()) {
-            throw FormatException(
-              kind == null
-                  ? 'Supply one --$option for list or form generation.'
-                  : 'Supply one --$option for $kind generation only.',
-            );
+        final kind = local.rest.first;
+        final defaults = config['api_widget_roles'] as Map?;
+        final selected = <String, String>{
+          if (defaults?[kind] case final Map slots)
+            ...slots.cast<String, String>(),
+        };
+        for (final slot in widgetSlots) {
+          final values = local.multiOption('$slot-role');
+          if (values.isEmpty) continue;
+          if (values.length != 1) {
+            throw FormatException('Supply one --$slot-role.');
           }
-          return values.single;
+          selected[slot] = values.single;
         }
-        final loading = roleFor('loading-role', 'list');
-        final empty = roleFor('empty-role', 'list');
-        final submitting = roleFor('submitting-role', 'form');
-        final error = roleFor('error-role');
-        final success = roleFor('success-role', 'form');
-        final retry = roleFor('retry-role', 'list');
-        final submit = roleFor('submit-role', 'form');
-        final action = retry ?? submit;
+        // Command overrides follow the same validation as pinned defaults.
+        final slots = normalizeApiWidgetRoles({kind: selected})[kind]!;
+        final loading = slots['loading'];
+        final empty = slots['empty'];
+        final submitting = slots['submitting'];
+        final error = slots['error'];
+        final success = slots['success'];
+        final action = slots['retry'] ?? slots['submit'];
         final dependencies = _flutterDependencies(project);
         final service = catalog.load(contract);
         final roles = <String>{?loading, ?empty, ?submitting, ?error, ?success};
@@ -5658,7 +5661,7 @@ final class DevKitCli {
           errorWidget: widgets[error],
           successWidget: widgets[success],
           actionWidget: widgets[action],
-          kind: local.rest[0],
+          kind: kind,
           useMaterialUi: dependencies.containsKey('material_ui'),
         );
         return _apply(project, config, files, dryRun);

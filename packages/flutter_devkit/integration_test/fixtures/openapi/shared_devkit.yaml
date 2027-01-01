@@ -1,23 +1,7 @@
 schema_version: 1
-profile: minimal
+profile: inventory
+profile_version: 1.0.0
 infrastructure_roots: [lib/src]
-protected_paths: [lib/src, lib/shared.dart]
-infrastructure_roles:
-  busy_state:
-    symbol: InventoryBusy
-    library_uri: package:contract_smoke_fixture/shared.dart
-  empty_state:
-    symbol: InventoryEmpty
-    library_uri: package:contract_smoke_fixture/shared.dart
-  sending_state:
-    symbol: InventorySending
-    library_uri: package:contract_smoke_fixture/shared.dart
-  failure_state:
-    symbol: InventoryFailure
-    library_uri: package:contract_smoke_fixture/shared.dart
-  saved_state:
-    symbol: InventorySaved
-    library_uri: package:contract_smoke_fixture/shared.dart
-  inventory_action:
-    symbol: InventoryAction
-    library_uri: package:contract_smoke_fixture/shared.dart
+api_widget_roles:
+  list:
+    empty: empty_state

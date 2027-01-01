@@ -108,44 +108,21 @@ Future<void> main(List<String> arguments) async {
       _copyFixtures(fixtures, shared, [
         ('pubspec.yaml.txt', 'pubspec.yaml'),
         ('contract.yaml', 'contract.yaml'),
-        ('shared_devkit.yaml', 'devkit.yaml'),
+        ('shared_profile.yaml', 'profile.yaml'),
         ('shared.dart.txt', 'lib/shared.dart'),
         ('busy.dart.txt', 'lib/src/busy.dart'),
         ('shared_list_test.dart.txt', 'test/shared_list_test.dart'),
       ]);
       await _run(flutter, ['pub', 'get'], shared);
+      await devkit(['profile', 'import', 'profile.yaml'], app: shared);
+      _copyFixtures(fixtures, shared, [('shared_devkit.yaml', 'devkit.yaml')]);
+      await devkit(['profile', 'validate'], app: shared);
       await devkit(['api', 'import', 'contract.yaml'], app: shared);
+      // Profile defaults supply the form and most of the list. Exercise
+      // project (empty) and command (error) overrides without losing siblings.
       for (final (kind, name, operation, roles) in const [
-        (
-          'list',
-          'inventory',
-          'listItems',
-          [
-            '--loading-role',
-            'busy_state',
-            '--empty-role',
-            'empty_state',
-            '--error-role',
-            'failure_state',
-            '--retry-role',
-            'inventory_action',
-          ],
-        ),
-        (
-          'form',
-          'edit_item',
-          'addItem',
-          [
-            '--submitting-role',
-            'sending_state',
-            '--error-role',
-            'failure_state',
-            '--success-role',
-            'saved_state',
-            '--submit-role',
-            'inventory_action',
-          ],
-        ),
+        ('list', 'inventory', 'listItems', ['--error-role', 'failure_state']),
+        ('form', 'edit_item', 'addItem', <String>[]),
       ]) {
         final generate = [
           'api',
