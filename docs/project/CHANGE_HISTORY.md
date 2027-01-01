@@ -309,6 +309,7 @@
 | T-003bw WIP | Resolve multiple public status widgets together and reuse one import per library for generated lists and forms. |
 | T-003bw | Preserved the public single-role methods and verified multiple status roles, empty-list presentation and pending submissions with real Flutter widgets. |
 | T-003bx WIP | Select shared error widgets in lists and forms and success widgets in forms. Keep submission outcomes separate from displayed text. |
+| T-003bx test | Accept line wrapping in generated live-region assertions and isolate separate analyzer checks. |
 | T-002am WIP | Add optional make approval before journal and publication. Integrated tests pending. |
 | T-002ab | Close E01 after all 26 supported generators, minimal starter and integrated CI were verified. |
 | T-009d1 | Capture pinned Android Gradle and AGP rules and replay exact revision matches in release ranges and upgrade plans. |

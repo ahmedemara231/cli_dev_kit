@@ -5216,7 +5216,8 @@ capabilities:
     - T-003bw/Status widgets WIP
     - T-003bw/Status widgets
     - T-003bx/Feedback WIP
-    source_revision: T-003bx fixture checkpoint
+    - T-003bx/Formatted feedback
+    source_revision: 13125ab
   limitations:
   - Status roles support concrete non-generic Widget classes with an unnamed constructor callable without arguments. Other slots and automatic reuse remain open.
   blockers: []

@@ -88,40 +88,41 @@ environment:
 
   tearDown(() => root.deleteSync(recursive: true));
 
-  test(
-    'single-role discovery and binding still check the selected class',
-    () async {
-      final configured = config({'symbol': 'RequestClient'});
-      const role = 'request_client';
-      final report = await InfrastructureService(
-        project,
-        configured,
-      ).discoverForClass(role, (element) async => false);
-      final symbols = (report['symbols'] as List).cast<Map>();
-      expect(
-        symbols.singleWhere(
-          (s) => s['name'] == 'RequestClient',
-        )['class_compatible'],
-        isFalse,
-      );
-      expect(
-        symbols.singleWhere((s) => s['name'] == 'HiddenClient'),
-        isNot(contains('class_compatible')),
-      );
-      final bindings = CoreBindings(project, configured);
-      await expectLater(
-        bindings.resolveClass(role, (_) async => false),
-        throwsFormatException,
-      );
-      expect(
-        await bindings.resolveClass(
-          role,
-          (element) async => element.name == 'RequestClient',
-        ),
-        (name: 'RequestClient', importUri: 'package:demo/demo.dart'),
-      );
-    },
-  );
+  test('single-role discovery only checks the selected class', () async {
+    final configured = config({'symbol': 'RequestClient'});
+    const role = 'request_client';
+    final report = await InfrastructureService(
+      project,
+      configured,
+    ).discoverForClass(role, (element) async => false);
+    final symbols = (report['symbols'] as List).cast<Map>();
+    expect(
+      symbols.singleWhere(
+        (s) => s['name'] == 'RequestClient',
+      )['class_compatible'],
+      isFalse,
+    );
+    expect(
+      symbols.singleWhere((s) => s['name'] == 'HiddenClient'),
+      isNot(contains('class_compatible')),
+    );
+  });
+
+  test('single-role binding honors the consumer constraint', () async {
+    const role = 'request_client';
+    final bindings = CoreBindings(project, config({'symbol': 'RequestClient'}));
+    await expectLater(
+      bindings.resolveClass(role, (_) async => false),
+      throwsFormatException,
+    );
+    expect(
+      await bindings.resolveClass(
+        role,
+        (element) async => element.name == 'RequestClient',
+      ),
+      (name: 'RequestClient', importUri: 'package:demo/demo.dart'),
+    );
+  });
 
   test(
     'uses real discovered symbols and public imports to render a generator',

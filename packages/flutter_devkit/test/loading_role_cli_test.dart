@@ -206,7 +206,7 @@ infrastructure_roles:
     expect(submission, isNot(contains('LinearProgressIndicator')));
   });
 
-  test('replaces only the selected feedback and keeps retry and live announcements', () async {
+  test('custom list failure preserves retry and default empty state', () async {
     await cli([...list, '--error-role', 'pending_view'], 0);
     final source = file('lib/devkit_generated/item_list.dart')
         .readAsStringSync();
@@ -214,14 +214,20 @@ infrastructure_roles:
     expect(source, contains('onPressed: _retry'));
     expect(source, isNot(contains('Could not load items.')));
     expect(source, contains('No items.'));
-    await cli([...form, '--success-role', 'pending_view'], 0);
-    final submission = file('lib/devkit_generated/item_form.dart')
-        .readAsStringSync();
-    expect(submission, contains('devkitSuccess.WaitPanel()'));
-    expect(submission, contains('Semantics(liveRegion: true'));
-    expect(submission, contains('Could not submit. Please try again.'));
-    expect(submission, isNot(contains('Submitted.')));
   });
+
+  test(
+    'custom success retains default failure and live announcements',
+    () async {
+      await cli([...form, '--success-role', 'pending_view'], 0);
+      final submission = file('lib/devkit_generated/item_form.dart')
+          .readAsStringSync();
+      expect(submission, contains('devkitSuccess.WaitPanel()'));
+      expect(submission, matches(RegExp(r'Semantics\(\s*liveRegion:\s*true,')));
+      expect(submission, contains('Could not submit. Please try again.'));
+      expect(submission, isNot(contains('Submitted.')));
+    },
+  );
 
   test('a stale form error role prevents writes after preview', () async {
     const args = [...form, '--error-role', 'pending_view'];
