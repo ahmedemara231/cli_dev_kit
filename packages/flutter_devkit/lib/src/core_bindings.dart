@@ -107,19 +107,26 @@ final class CoreBindings {
   Future<Map<String, ({String name, String importUri})>> resolveClasses(
     Set<String> roles,
     Future<bool> Function(ClassElement) accepts,
+  ) => resolveClassContracts({for (final role in roles) role: accepts});
+
+  /// Require each selected role to satisfy its own consumer contract.
+  Future<Map<String, ({String name, String importUri})>> resolveClassContracts(
+    Map<String, Future<bool> Function(ClassElement)> checks,
   ) async {
-    if (roles.isEmpty) return {};
+    if (checks.isEmpty) return {};
     final report = await InfrastructureService(
       project,
       config,
-    ).discoverForClasses(roles, accepts);
+    ).discoverForClassContracts(checks);
     final resolutions = _index(report['roles'], 'role');
     final symbols = _index(report['symbols'], 'id');
     final contracts = <String, _PublicContract>{};
-    for (final role in roles) {
+    for (final role in checks.keys) {
       final resolution = resolutions[role];
       final contract = _contract(role, resolution, symbols);
-      if (symbols[resolution!['contract_id']]?['class_compatible'] != true) {
+      final compatible =
+          symbols[resolution!['contract_id']]?['compatible_roles'];
+      if (compatible is! List || !compatible.contains(role)) {
         throw FormatException(
           'Core role "$role" does not satisfy the requested class contract.',
         );

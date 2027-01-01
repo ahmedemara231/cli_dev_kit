@@ -5142,7 +5142,9 @@ capabilities:
     - T-003bu/Role mapping review
     - T-003bv/List loading role
     - T-003bw/Status widgets
-    source_revision: 7dda2fd
+    - T-003bx/Feedback
+    - T-003by/Action WIP
+    source_revision: T-003by action checkpoint
   limitations:
   - Exact checks use resolved type text on declared non-generic methods, static fields and top-level variables. They do not establish subtype compatibility, type identity across libraries, inherited behavior or default values.
   - Import checks cover failed discovery units. Full transitive build validation remains separate.
@@ -5151,7 +5153,7 @@ capabilities:
   blockers: []
   remaining_tasks:
   - Validate declared capabilities and reuse compatible shared components during schema-driven generation.
-  next_action: Verify compatible public feedback roles on both failure and recovery in T-003bx.
+  next_action: Verify public widget constructor compatibility for shared list and form actions in T-003by.
 - id: E07
   name: Core-First Implementation
   specification_refs:
@@ -5189,6 +5191,16 @@ capabilities:
       Prevent duplicate submissions and recover after failure and retry.
     specification_section: 35
     status: verified
+  - id: E07.6
+    requirement: Render an explicitly selected list error widget without raw
+      exception details and keep retry available until recovery.
+    specification_section: 34
+    status: verified
+  - id: E07.7
+    requirement: Reuse public form failure and success widgets in a live region
+      without passing exception details. Clear obsolete feedback on retry.
+    specification_section: 35
+    status: verified
   acceptance_criteria:
   - Reuse suitable public contracts in generated code and protect shared sources.
   implementation_paths:
@@ -5201,6 +5213,8 @@ capabilities:
   - api generate list NAME --contract ID --operation ID --loading-role ROLE
   - api generate list NAME --contract ID --operation ID --empty-role ROLE
   - api generate form NAME --contract ID --operation ID --submitting-role ROLE
+  - api generate list NAME --contract ID --operation ID --error-role ROLE
+  - api generate form NAME --contract ID --operation ID --error-role ROLE --success-role ROLE
   - make TYPE NAME
   tests:
   - packages/flutter_devkit/test/core_bindings_test.dart
@@ -5217,13 +5231,15 @@ capabilities:
     - T-003bw/Status widgets
     - T-003bx/Feedback WIP
     - T-003bx/Formatted feedback
-    source_revision: 13125ab
+    - T-003bx/Feedback
+    - T-003by/Action WIP
+    source_revision: T-003by action checkpoint
   limitations:
   - Status roles support concrete non-generic Widget classes with an unnamed constructor callable without arguments. Other slots and automatic reuse remain open.
   blockers: []
   remaining_tasks:
   - Validate declared capabilities and reuse compatible shared components during schema-driven generation.
-  next_action: Complete the --shared-list-only gate for T-003bx public error and success feedback.
+  next_action: Verify public action buttons in T-003by through the mixed-role CLI and Flutter tests.
 - id: E08
   name: Core Contract Change Detection
   specification_refs:

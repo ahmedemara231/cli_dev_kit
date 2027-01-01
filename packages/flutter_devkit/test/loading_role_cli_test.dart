@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_devkit/src/cli.dart';
+import 'package:flutter_devkit/src/infrastructure.dart';
+import 'package:flutter_devkit/src/project.dart';
+import 'package:flutter_devkit/src/shared_widget.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -241,6 +244,98 @@ infrastructure_roles:
     await reject(args);
   });
 
+  const action =
+      '''
+$widgetImport
+typedef Tap = void Function();
+class ActionButton extends Widget {
+  ActionButton({required String label, required Tap? onPressed, int? key});
+}
+''';
+
+  void addAction() {
+    file('devkit.yaml').writeAsStringSync(
+      '  action: {symbol: ActionButton}\n',
+      mode: FileMode.append,
+    );
+    write('lib/src/action.dart', action);
+    write('lib/action.dart', "export 'src/action.dart';");
+  }
+
+  test(
+    'checks separate status and action contracts before list creation',
+    () async {
+      addAction();
+      const args = [...list, ...selection, '--retry-role', 'action'];
+      await reject([...list, ...selection, '--retry-role', 'pending_view']);
+      await cli(args, 0);
+      final source = file('lib/devkit_generated/item_list.dart')
+          .readAsStringSync();
+      expect(source, contains('devkitLoading.WaitPanel()'));
+      expect(source, contains('devkitAction.ActionButton('));
+      expect(source, contains("label: 'Retry'"));
+      expect(source, contains('onPressed: _retry'));
+      expect(source, isNot(contains('TextButton(')));
+    },
+  );
+
+  test(
+    'refuses a submit callback that loses nullability after preview',
+    () async {
+      addAction();
+      const args = [...form, '--submit-role', 'action'];
+      final before = snapshot();
+      await cli(['--dry-run', ...args], 0);
+      expect(snapshot(), before);
+      write('lib/src/action.dart', action.replaceFirst('Tap?', 'Tap'));
+      await reject(args);
+    },
+  );
+
+  test('action checks use resolved label and callback types for each role', () async {
+    const shapes = {
+      'Compatible':
+          'required String label, required void Function()? onPressed',
+      'NoLabel': 'void Function()? onPressed',
+      'WrongLabel': 'required int label, void Function()? onPressed',
+      'WrongReturn': 'required String label, int Function()? onPressed',
+      'TakesArgument': 'required String label, void Function(int)? onPressed',
+      'Generic': 'required String label, void Function<T>()? onPressed',
+      'NeedsMore':
+          'required String label, void Function()? onPressed, required int id',
+      'NotNullable':
+          'required String label, required void Function() onPressed',
+    };
+    write(
+      'lib/src/buttons.dart',
+      [
+        widgetImport,
+        for (final entry in shapes.entries)
+          'class ${entry.key} extends Widget { ${entry.key}({${entry.value}}); }',
+      ].join('\n'),
+    );
+    final report =
+        await InfrastructureService(Project.find(path: project.path), {
+          'infrastructure_roots': ['lib/src'],
+          'infrastructure_roles': {
+            for (final name in shapes.keys) name: {'symbol': name},
+            'other': {'symbol': 'Compatible'},
+          },
+        }).discoverForClassContracts({
+          for (final name in shapes.keys) name: supportsActionWidget,
+          'other': supportsStatusWidget,
+        });
+    final classes = (report['symbols'] as List).cast<Map>();
+    for (final name in shapes.keys) {
+      final symbol = classes.singleWhere((s) => s['name'] == name);
+      expect(
+        symbol['compatible_roles'],
+        name == 'Compatible' ? [name] : isEmpty,
+        reason: name,
+      );
+    }
+  });
+
   test('rejects duplicate or misplaced status roles before writing', () async {
     for (final args in [
       [...list, '--submitting-role', 'pending_view'],
@@ -255,6 +350,9 @@ infrastructure_roles:
       [...list, '--empty-role', 'pending_view', '--empty-role', 'other'],
       [...list, '--empty-role', ' '],
       [...list, '--success-role', 'pending_view'],
+      [...list, '--submit-role', 'pending_view'],
+      [...form, '--retry-role', 'pending_view'],
+      [...form, '--submit-role', 'action', '--submit-role=other'],
       [...list, '--error-role', 'pending_view', '--error-role=pending_view'],
       [...form, '--success-role', 'pending_view', '--success-role=other'],
       [...form, '--error-role', ' pending_view'],

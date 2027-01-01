@@ -263,6 +263,8 @@ Commands
       [--loading-role ROLE] [--empty-role ROLE]  List status widgets
       [--submitting-role ROLE] [--success-role ROLE]  Form progress and success
       [--error-role ROLE]                    List or form failure widget
+      [--retry-role ROLE]                    List retry button
+      [--submit-role ROLE]                   Form submit button
                                             Generate a Flutter list or form
   mock generate FILE [--seed N] [--scenario success|empty|nullables|error]
   mock generate FILE --scenario boundary --bound minimum|maximum [--property NAME]
@@ -5596,12 +5598,14 @@ final class DevKitCli {
                   ..addMultiOption('empty-role', splitCommas: false)
                   ..addMultiOption('submitting-role', splitCommas: false)
                   ..addMultiOption('error-role', splitCommas: false)
-                  ..addMultiOption('success-role', splitCommas: false))
+                  ..addMultiOption('success-role', splitCommas: false)
+                  ..addMultiOption('retry-role', splitCommas: false)
+                  ..addMultiOption('submit-role', splitCommas: false))
                 .parse(rest);
         _requireCount(
           local.rest,
           2,
-          'api generate KIND NAME --contract ID --operation ID [--loading-role ROLE] [--empty-role ROLE] [--submitting-role ROLE] [--error-role ROLE] [--success-role ROLE]',
+          'api generate KIND NAME --contract ID --operation ID [--loading-role ROLE] [--empty-role ROLE] [--submitting-role ROLE] [--error-role ROLE] [--success-role ROLE] [--retry-role ROLE] [--submit-role ROLE]',
         );
         final contract = local.option('contract');
         final operation = local.option('operation');
@@ -5628,15 +5632,23 @@ final class DevKitCli {
         final submitting = roleFor('submitting-role', 'form');
         final error = roleFor('error-role');
         final success = roleFor('success-role', 'form');
+        final retry = roleFor('retry-role', 'list');
+        final submit = roleFor('submit-role', 'form');
+        final action = retry ?? submit;
         final dependencies = _flutterDependencies(project);
         final service = catalog.load(contract);
         final roles = <String>{?loading, ?empty, ?submitting, ?error, ?success};
-        final widgets = roles.isEmpty
+        if (action != null && roles.contains(action)) {
+          throw const FormatException(
+            'Select separate action and status roles.',
+          );
+        }
+        final widgets = roles.isEmpty && action == null
             ? const <String, ({String name, String importUri})>{}
-            : await CoreBindings(
-                project,
-                config,
-              ).resolveClasses(roles, supportsStatusWidget);
+            : await CoreBindings(project, config).resolveClassContracts({
+                for (final role in roles) role: supportsStatusWidget,
+                if (action != null) action: supportsActionWidget,
+              });
         final files = service.render(
           operation,
           local.rest[1],
@@ -5645,6 +5657,7 @@ final class DevKitCli {
           submittingWidget: widgets[submitting],
           errorWidget: widgets[error],
           successWidget: widgets[success],
+          actionWidget: widgets[action],
           kind: local.rest[0],
           useMaterialUi: dependencies.containsKey('material_ui'),
         );

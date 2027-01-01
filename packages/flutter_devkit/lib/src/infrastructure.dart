@@ -32,7 +32,12 @@ final class InfrastructureService {
   Future<Map<String, Object?>> discoverForClasses(
     Set<String> roles,
     Future<bool> Function(ClassElement) accepts,
-  ) => _discover(classCheck: (roles: roles, accepts: accepts));
+  ) => discoverForClassContracts({for (final role in roles) role: accepts});
+
+  /// Check different consumer contracts in the same analysis session.
+  Future<Map<String, Object?>> discoverForClassContracts(
+    Map<String, Future<bool> Function(ClassElement)> checks,
+  ) => _discover(classChecks: checks);
 
   /// Resolves the exact requested Dart paths in the configured roots.
   Future<Map<String, Object?>> discoverFiles(Set<String> paths) =>
@@ -46,8 +51,7 @@ final class InfrastructureService {
   Future<Map<String, Object?>> _discover({
     Set<String>? requestedPaths,
     String? usageQuery,
-    ({Set<String> roles, Future<bool> Function(ClassElement) accepts})?
-    classCheck,
+    Map<String, Future<bool> Function(ClassElement)> classChecks = const {},
   }) async {
     final usageTargets = <Element>[];
     final usageUnits = <String, ResolvedUnitResult>{};
@@ -55,11 +59,12 @@ final class InfrastructureService {
     final selectors = requestedPaths == null
         ? _roleSelectors(config['infrastructure_roles'])
         : const <_RoleSelector>[];
-    final checkedSymbols = {
-      if (classCheck != null)
-        for (final selector in selectors)
-          if (classCheck.roles.contains(selector.role)) selector.symbol,
-    };
+    final checkedRoles = <String, List<String>>{};
+    for (final selector in selectors) {
+      if (classChecks.containsKey(selector.role)) {
+        (checkedRoles[selector.symbol] ??= []).add(selector.role);
+      }
+    }
     final roots = stringList(
       config['infrastructure_roots'],
       'infrastructure_roots',
@@ -230,13 +235,18 @@ final class InfrastructureService {
                 (usageQuery == id || usageQuery == signature['name'])) {
               usageTargets.add(declaration);
             }
+            final roles = checkedRoles[signature['name']];
+            final compatible = [
+              if (roles != null && declaration is ClassElement)
+                for (final role in roles)
+                  if (await classChecks[role]!(declaration)) role,
+            ];
             symbols.add({
               ...signature,
-              if (classCheck != null &&
-                  checkedSymbols.contains(signature['name']))
-                'class_compatible':
-                    declaration is ClassElement &&
-                    await classCheck.accepts(declaration),
+              if (roles != null) ...{
+                'class_compatible': compatible.length == roles.length,
+                'compatible_roles': compatible,
+              },
               'id': id,
               ...unitEvidence,
               'library_dependencies': publicImports,

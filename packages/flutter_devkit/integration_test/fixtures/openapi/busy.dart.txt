@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 
 class InventoryBusy extends StatelessWidget {
   const InventoryBusy({super.key});
@@ -33,4 +33,20 @@ class InventorySaved extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const Text('Item saved');
+}
+
+class InventoryAction extends StatelessWidget {
+  const InventoryAction({
+    required this.label,
+    required this.onPressed,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton(onPressed: onPressed, child: Text(label));
+  }
 }

@@ -108,6 +108,7 @@ final class ContractService {
     ({String name, String importUri})? submittingWidget,
     ({String name, String importUri})? errorWidget,
     ({String name, String importUri})? successWidget,
+    ({String name, String importUri})? actionWidget,
   }) {
     if (!RegExp(r'^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$').hasMatch(name)) {
       throw const FormatException('Expected a lowercase snake_case name.');
@@ -138,7 +139,7 @@ final class ContractService {
       if (kind != expectedKind ||
           !RegExp(r'^[a-zA-Z$][a-zA-Z0-9_$]*$').hasMatch(component.name) ||
           !component.importUri.startsWith('package:')) {
-        throw FormatException('Expected a public $expectedKind status widget.');
+        throw FormatException('Expected a public $expectedKind widget.');
       }
       final prefix = prefixes.putIfAbsent(component.importUri, () => alias);
       return '$prefix.${component.name}';
@@ -149,6 +150,7 @@ final class ContractService {
     final submitting = reference(submittingWidget, 'form', 'devkitSubmitting');
     final error = reference(errorWidget, kind, 'devkitError');
     final success = reference(successWidget, 'form', 'devkitSuccess');
+    final action = reference(actionWidget, kind, 'devkitAction');
     final imports = [
       "import '$materialPackage';\n",
       for (final entry in prefixes.entries)
@@ -160,6 +162,7 @@ final class ContractService {
             className,
             loadingWidget: loading,
             emptyWidget: empty,
+            actionWidget: action,
             errorWidget: error,
           ).source
         : _formSource(
@@ -168,6 +171,7 @@ final class ContractService {
             submittingWidget: submitting,
             errorWidget: error,
             successWidget: success,
+            actionWidget: action,
           );
     return {'lib/devkit_generated/${name}_$kind.dart': '$imports$widget'};
   }
@@ -220,6 +224,7 @@ final class ContractService {
     String? expectedStatus,
     String? loadingWidget,
     String? emptyWidget,
+    String? actionWidget,
     String? errorWidget,
     ({String title, String? subtitle})? displayFields,
   }) {
@@ -286,6 +291,7 @@ final class ContractService {
         titleField,
         loadingWidget: loadingWidget,
         emptyWidget: emptyWidget,
+        actionWidget: actionWidget,
         errorWidget: errorWidget,
         titleRequired: required.contains(title) && !titleField.nullable,
         subtitle: subtitleField,
@@ -337,6 +343,7 @@ final class ContractService {
     String className, {
     bool preview = false,
     String? submittingWidget,
+    String? actionWidget,
     String? errorWidget,
     String? successWidget,
   }) {
@@ -393,6 +400,7 @@ final class ContractService {
       fields,
       explicitOptions: preview,
       submittingWidget: submittingWidget,
+      actionWidget: actionWidget,
       errorWidget: errorWidget,
       successWidget: successWidget,
     );
@@ -959,6 +967,7 @@ String _listWidget(
   required bool titleRequired,
   String? loadingWidget,
   String? emptyWidget,
+  String? actionWidget,
   String? errorWidget,
   _DisplayField? subtitle,
   required bool subtitleRequired,
@@ -972,6 +981,9 @@ String _listWidget(
   final failure = errorWidget == null
       ? "const Text('Could not load items.')"
       : '$errorWidget()';
+  final retry = actionWidget == null
+      ? "TextButton(onPressed: _retry, child: const Text('Retry'))"
+      : "$actionWidget(label: 'Retry', onPressed: _retry)";
   final titleRead =
       "_field<${title.type}>(data, ${_dartString(title.name)}, required: $titleRequired)";
   final subtitleRead = subtitle == null
@@ -1041,7 +1053,7 @@ class _${name}ListState extends State<${name}List> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 $failure,
-                TextButton(onPressed: _retry, child: const Text('Retry')),
+                $retry,
               ],
             ),
           );
@@ -1070,6 +1082,7 @@ String _formWidget(
   List<_RequestProperty> fields, {
   required bool explicitOptions,
   String? submittingWidget,
+  String? actionWidget,
   String? errorWidget,
   String? successWidget,
 }) {
@@ -1079,6 +1092,9 @@ String _formWidget(
   final success = successWidget == null
       ? "const Text('Submitted.')"
       : '$successWidget()';
+  final submit = actionWidget == null
+      ? "FilledButton(onPressed: _submitting ? null : _submit, child: const Text('Submit'))"
+      : "$actionWidget(label: 'Submit', onPressed: _submitting ? null : _submit)";
   final progress = submittingWidget == null
       ? "const LinearProgressIndicator(semanticsLabel: 'Submitting')"
       : '$submittingWidget()';
@@ -1201,7 +1217,7 @@ class _${name}FormState extends State<${name}Form> {
         children: [
           for (final field in _fields)
             Padding(padding: const EdgeInsets.only(bottom: 12), child: _field(field)),
-          FilledButton(onPressed: _submitting ? null : _submit, child: const Text('Submit')),
+          $submit,
           if (_submitting)
             $progress,
           if (_submissionSucceeded case final succeeded?)

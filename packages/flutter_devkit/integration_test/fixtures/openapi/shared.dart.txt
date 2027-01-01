@@ -4,4 +4,5 @@ export 'src/busy.dart'
         InventoryEmpty,
         InventorySending,
         InventoryFailure,
-        InventorySaved;
+        InventorySaved,
+        InventoryAction;

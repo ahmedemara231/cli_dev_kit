@@ -127,6 +127,8 @@ Future<void> main(List<String> arguments) async {
             'empty_state',
             '--error-role',
             'failure_state',
+            '--retry-role',
+            'inventory_action',
           ],
         ),
         (
@@ -140,6 +142,8 @@ Future<void> main(List<String> arguments) async {
             'failure_state',
             '--success-role',
             'saved_state',
+            '--submit-role',
+            'inventory_action',
           ],
         ),
       ]) {

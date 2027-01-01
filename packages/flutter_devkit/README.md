@@ -766,6 +766,12 @@ selected roles together and imports each library once. A missing, ambiguous
 or incompatible selection stops generation before writing. Omitted roles keep
 the standard indicators, empty state, retry and submission protections.
 
+Use `--retry-role` on lists and `--submit-role` on forms to reuse an action
+button. Its unnamed constructor must accept named `String label` and
+`void Function()? onPressed` parameters with no other required arguments.
+The nullable callback disables submission while the request is pending.
+Use separate logical roles for actions and status widgets.
+
 Import the generated files under `lib/devkit_generated/`. Pass a loading callback to the list and a submission callback to the form. Your application owns transport, auth, pagination, localization, navigation, and business behavior.
 
 The [Flutter smoke test](integration_test/flutter_smoke.dart) exercises these commands with real Flutter analysis and widget tests. Run `dart run integration_test/flutter_smoke.dart` with Flutter 3.50.1 on your path. Add `--build-web` to compile the generated fixture for Web.
