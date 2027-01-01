@@ -261,6 +261,94 @@ extension Extra on String {
     });
   });
 
+  test('checks exact method signatures alongside name requirements', () async {
+    write('lib/src/store.dart', '''
+class Store {
+  void clear() {}
+  String? fetch(int key, String path, {bool refresh = false, required int limit}) => null;
+  void reset<T>() {}
+}
+''');
+    write('lib/demo.dart', "export 'src/store.dart';");
+    const key = {'type': 'int', 'named': false, 'required': true};
+    const path = {'type': 'String', 'named': false, 'required': true};
+    const limit = {
+      'name': 'limit',
+      'type': 'int',
+      'named': true,
+      'required': true,
+    };
+    const refresh = {
+      'name': 'refresh',
+      'type': 'bool',
+      'named': true,
+      'required': false,
+    };
+    // Positional names are irrelevant and named arguments may be reordered.
+    const fetch = {
+      'name': 'fetch',
+      'return_type': 'String?',
+      'parameters': [key, path, limit, refresh],
+    };
+    Map<String, Object> withRefresh(Map<String, Object> parameter) => {
+      ...fetch,
+      'parameters': [key, path, limit, parameter],
+    };
+    final variants = {
+      'compatible': fetch,
+      'return_type': {...fetch, 'return_type': 'String'},
+      'positional_order': {
+        ...fetch,
+        'parameters': [path, key, limit, refresh],
+      },
+      'missing_argument': {
+        ...fetch,
+        'parameters': [key, path, limit],
+      },
+      'named_type': withRefresh({...refresh, 'type': 'bool?'}),
+      'named_required': withRefresh({...refresh, 'required': true}),
+      'named_name': withRefresh({...refresh, 'name': 'force'}),
+    };
+    final report = await discover(
+      roles: {
+        for (final entry in variants.entries)
+          entry.key: {
+            'symbol': 'Store',
+            'required_methods': ['clear', entry.value],
+          },
+        'multiple': {
+          'symbol': 'Store',
+          'required_methods': [
+            {'name': 'reset', 'return_type': 'void', 'parameters': []},
+            'delete',
+            {...fetch, 'return_type': 'int'},
+          ],
+        },
+      },
+    );
+    expect(rows(report, 'findings'), isEmpty);
+    final roles = {for (final row in rows(report, 'roles')) row['role']: row};
+    final compatible = roles['compatible']!;
+    expect(compatible['status'], 'resolved');
+    expect(compatible['contract_id'], 'package:demo/src/store.dart#Store');
+    expect(compatible, isNot(contains('signature_mismatches')));
+    for (final name in {...variants.keys, 'multiple'}..remove('compatible')) {
+      final role = roles[name]!;
+      expect(role['status'], 'incompatible', reason: name);
+      expect(role, isNot(contains('contract_id')), reason: name);
+      expect(
+        role['signature_mismatches'],
+        name == 'multiple' ? ['fetch', 'reset'] : ['fetch'],
+        reason: name,
+      );
+      if (name == 'multiple') {
+        expect(role['missing_methods'], ['delete']);
+      } else {
+        expect(role, isNot(contains('missing_methods')), reason: name);
+      }
+    }
+  });
+
   test('checks methods only after resolving one importable symbol', () async {
     write('lib/src/first.dart', 'class Client { void send() {} }');
     write('lib/src/second.dart', 'class Client {} class Internal {}');
@@ -289,6 +377,61 @@ extension Extra on String {
     for (final role in roles) {
       expect(role, isNot(contains('contract_id')));
       expect(role, isNot(contains('missing_methods')));
+    }
+  });
+
+  test('rejects malformed or contradictory signature declarations', () async {
+    const method = {'name': 'send', 'return_type': 'void', 'parameters': []};
+    const value = {'type': 'int', 'named': false, 'required': true};
+    const named = {
+      'type': 'int',
+      'named': true,
+      'required': true,
+      'name': 'key',
+    };
+    for (final requirements in [
+      [method, 'send'],
+      [
+        {...method, 'extra': true},
+      ],
+      [
+        {...method, 'return_type': '  '},
+      ],
+      [
+        {...method}..remove('parameters'),
+      ],
+      for (final params in [
+        [named, named],
+        [named, value],
+        [
+          {...value, 'required': false},
+          value,
+        ],
+        [
+          {...value, 'name': 'position'},
+        ],
+        [
+          {...value, 'required': 'true'},
+        ],
+        [
+          {...value, 'named': true},
+        ],
+        [
+          {...value, 'type': 'bad\ninput'},
+        ],
+      ])
+        [
+          {...method, 'parameters': params},
+        ],
+    ]) {
+      await expectLater(
+        discover(
+          roles: {
+            'client': {'symbol': 'Client', 'required_methods': requirements},
+          },
+        ),
+        throwsFormatException,
+      );
     }
   });
 

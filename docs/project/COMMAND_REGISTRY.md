@@ -47,6 +47,7 @@ Existing CLI grammar is implemented in [cli.dart](../../packages/flutter_devkit/
 | E04–E06, E08 | `core discover`, `core validate`, `core find`, `core index`, `core snapshots`, `core diff` | infrastructure and core snapshot tests |
 | E06.3 | `core discover`, `core validate`, `make TYPE NAME` | Optional `infrastructure_roles.ROLE.source` filters by exact project-relative declaration path within configured discovery. |
 | E06.5 | `core validate`, `generator validate`, `make`, `core index`, `core diff` | Optional role `required_methods` checks declared public instance names after identity resolution. Incompatible roles report missing names and cannot bind a generator. |
+| E06.6 | `core validate`, `core index`, `core diff`, `make` | Typed `required_methods` entries check exact non-generic method shapes. `signature_mismatches` lists incompatible methods separately from missing names. |
 | C03, C04, C28, E34 | `skill list`, `rule list`, `rule validate`, `validate` | guidance and CLI workflow tests |
 | C10, C26, C31, E29, E32 | `feature import`, `feature list`, `feature inspect`, `feature pending`, `feature export` | feature and handoff tests |
 | C16, E24, E25 | `api import`, `api list`, `api operations`, `api diff`, `api generate list`, `api generate form` | contract tests and Flutter smoke fixture |

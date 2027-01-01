@@ -303,6 +303,65 @@ void main() {
     },
   );
 
+  test(
+    'replays return and argument requirements against snapshot evidence',
+    () {
+      const argument = {'type': 'String', 'named': false, 'required': true};
+      const requirement = {
+        'name': 'load',
+        'return_type': 'int',
+        'parameters': [argument],
+      };
+      final expected = {
+        ...role('store', storeId),
+        'required_methods': [requirement],
+      };
+      final drifted = {
+        ...expected,
+        'status': 'incompatible',
+        'signature_mismatches': ['load'],
+      }..remove('contract_id');
+      Map<String, Object?> capture(Map<String, Object?> row, String type) =>
+          report(
+            symbols: [
+              symbol(
+                storeId,
+                methods: [
+                  {
+                    ...method(
+                      'load',
+                      result: 'int',
+                      parameters: [
+                        {...argument, 'name': 'input', 'type': type},
+                      ],
+                    ),
+                    'static': false,
+                  },
+                ],
+              ),
+            ],
+            roles: [row],
+          );
+      save('exact', capture(expected, 'String'));
+      save('drift', capture(drifted, 'String?'));
+      expect(snapshots.diff('exact', 'drift')['affected_roles'], ['store']);
+      for (final invalid in [
+        capture(expected, 'String?'),
+        capture(drifted, 'String'),
+        capture({
+          ...drifted,
+          'signature_mismatches': ['other'],
+        }, 'String?'),
+        capture({...drifted}..remove('signature_mismatches'), 'String?'),
+      ]) {
+        expect(
+          () => snapshots.create('forged', invalid),
+          throwsFormatException,
+        );
+      }
+    },
+  );
+
   test('preserves formal parameter order and detects changed role status', () {
     final parameters = [
       {'name': 'first', 'type': 'int'},

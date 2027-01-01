@@ -546,18 +546,19 @@ _Snapshot _decode(List<int> bytes, String id) {
     if (required.isNotEmpty) {
       final matches = [for (final id in candidates) symbols[id]!];
       final assessment = assessRoleCandidates(matches, required);
+      bool matchesEvidence(String key, List<String> names) => names.isEmpty
+          ? !row.containsKey(key)
+          : _same(key, _strings(row[key], 'roles.$key'), names);
+
       if (matches.any((symbol) => symbol['name'] != row['symbol']) ||
           status != assessment.status ||
-          (assessment.missing.isEmpty
-              ? row.containsKey('missing_methods')
-              : !_same(
-                  'missing_methods',
-                  _strings(row['missing_methods'], 'roles.missing_methods'),
-                  assessment.missing,
-                ))) {
+          !matchesEvidence('missing_methods', assessment.missing) ||
+          !matchesEvidence('signature_mismatches', assessment.mismatches)) {
         throw const FormatException('Invalid core snapshot method evidence.');
       }
-    } else if (row.containsKey('missing_methods') || status == 'incompatible') {
+    } else if (row.containsKey('missing_methods') ||
+        row.containsKey('signature_mismatches') ||
+        status == 'incompatible') {
       throw const FormatException('Unexpected core snapshot method evidence.');
     }
     final validStatus = switch (status) {
@@ -818,6 +819,7 @@ const _unorderedFields = {
   'library_dependencies',
   'methods',
   'missing_methods',
+  'signature_mismatches',
   'required_methods',
   'roots',
   'setters',

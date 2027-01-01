@@ -286,6 +286,7 @@
 | T-003bg | Withhold imports through libraries with failed discovered units and keep unaffected roles available. |
 | T-003be | Close template extraction and verify the §20 generation requirement after the integrated matrices passed. |
 | T-003bh | Require declared public instance methods before binding and recheck recorded role evidence against captured signatures. |
+| T-003bi | Check explicit role method signatures during resolution, generation and replay of recorded contracts. |
 | T-002am WIP | Add optional make approval before journal and publication. Integrated tests pending. |
 | T-002ab | Close E01 after all 26 supported generators, minimal starter and integrated CI were verified. |
 | T-009d1 | Capture pinned Android Gradle and AGP rules and replay exact revision matches in release ranges and upgrade plans. |

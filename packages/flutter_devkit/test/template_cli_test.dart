@@ -223,6 +223,36 @@ generator_role_bindings:
     },
   );
 
+  test(
+    'method signature drift invalidates a reviewed make without writing',
+    () async {
+      final config = bindingFixture().replaceFirst(
+        'symbol: LocalModel',
+        'symbol: LocalModel, required_methods: [{name: load, return_type: String, parameters: [{name: key, type: int, named: true, required: true}]}]',
+      );
+      write('devkit.yaml', config);
+      const original =
+          "class LocalModel { String load({required int key}) => 'value'; }";
+      final model = write('lib/src/model.dart', original);
+      const make = ['make', 'card', 'sample', '--journal'];
+      final plan = (await run([...make, '--dry-run'], 0))['data'];
+      final apply = [...make, '--expect-plan', plan['plan_sha256'] as String];
+      model.writeAsStringSync(
+        original.replaceFirst('required int key', 'int? key'),
+      );
+      final before = snapshot();
+      final check = await run(['core', 'validate'], 3);
+      expect((check['data']['roles'] as List).single['signature_mismatches'], [
+        'load',
+      ]);
+      await run(apply, 2);
+      expect(snapshot(), before);
+      model.writeAsStringSync(original);
+      final receipt = (await run(apply, 0))['data'];
+      expect(receipt['sha256'], plan['sha256']);
+    },
+  );
+
   List<String> createGenerator({
     String file = 'drafts/label.json',
     String template = 'templates/label',

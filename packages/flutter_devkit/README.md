@@ -248,12 +248,35 @@ A clean declaration can still appear in discovery results. Check
 to cover dependencies outside the configured scan.
 
 Use the optional `required_methods` list to require one or more distinct
-public instance method names on the selected declaration. It checks names
-only, after identity and export resolution. A missing, static or inherited
+public instance methods on the selected declaration after identity and export
+resolution. A string checks the name only. A missing, static or inherited
 method, field or getter leaves the role `incompatible`. Ordinary extensions
 cannot supply methods for a role. Check `missing_methods` in
 `core validate --json`. No generator can use this binding until it passes.
-Verify parameters, return types and behavior separately.
+To check a specific call shape as well, describe the exact signature alongside
+any simple names. For example, this role requires a public `clear` method and
+a `String? fetch(int key, {bool refresh = false})` method.
+
+```yaml
+infrastructure_roles:
+  catalog:
+    symbol: Catalog
+    required_methods:
+      - clear
+      - name: fetch
+        return_type: 'String?'
+        parameters:
+          - {type: int, named: false, required: true}
+          - {name: refresh, type: bool, named: true, required: false}
+```
+
+Supply every parameter, using `[]` for a method without parameters. Keep
+positional parameters in order and omit their names. Named parameters may
+appear in any order after positional ones. Use the resolved type strings
+from `core discover`. Exact checks compare nullability and requiredness.
+Generic methods fail an exact check. `signature_mismatches` identifies
+methods whose shapes differ. Verify type identity across libraries, default
+values, subtype compatibility and behavior separately.
 
 Create a portable generator from a project template with
 `devkit generator create label drafts/label.json --template templates/label --output lib/labels --naming '{{name}}_label.dart' --input value --dry-run`.

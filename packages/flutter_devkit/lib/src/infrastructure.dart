@@ -231,7 +231,7 @@ final class InfrastructureService {
         ],
         'Analysis uses the active Dart SDK and the existing project package configuration.',
         'Internal libraries require a verified export through a top-level lib Dart file.',
-        'Inventory covers declared members and import dependencies. Required methods check declared instance names only. Usage, inheritance and signature compatibility remain separate.',
+        'Inventory covers declared members and import dependencies. Role signatures check explicit declared methods and exact analyzer type text. Inheritance, assignability and behavior require separate verification.',
       ],
     };
   }
@@ -519,7 +519,7 @@ typedef _RoleSelector = ({
   String symbol,
   String? libraryUri,
   String? source,
-  List<String> requiredMethods,
+  List<RoleMethod> requiredMethods,
 });
 
 List<_RoleSelector> _roleSelectors(Object? raw) {
@@ -588,7 +588,7 @@ Map<String, Object?> _matchRole(
             symbol['library_uri'] == selector.libraryUri ||
             imports.contains(selector.libraryUri));
   }).toList();
-  final (:status, :missing) = assessRoleCandidates(
+  final (:status, :missing, :mismatches) = assessRoleCandidates(
     matches,
     selector.requiredMethods,
   );
@@ -596,7 +596,10 @@ Map<String, Object?> _matchRole(
     'role': selector.role,
     'symbol': selector.symbol,
     if (selector.requiredMethods.isNotEmpty)
-      'required_methods': selector.requiredMethods,
+      'required_methods': [
+        for (final method in selector.requiredMethods) method.evidence,
+      ],
+    if (mismatches.isNotEmpty) 'signature_mismatches': mismatches,
     if (missing.isNotEmpty) 'missing_methods': missing,
     'status': status,
     'candidates': [for (final candidate in matches) candidate['id']],

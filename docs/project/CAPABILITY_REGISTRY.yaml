@@ -5041,6 +5041,12 @@ capabilities:
       and inconsistent recorded method evidence.
     specification_section: 16
     status: verified
+  - id: E06.6
+    requirement: Check explicitly declared non-generic method signatures against
+      resolved return types, positional order, named parameters and requiredness
+      before binding, including when replaying recorded role evidence.
+    specification_section: 16
+    status: verified
   acceptance_criteria:
   - Resolve logical roles by exported identity, enforce contracts and surface missing or ambiguous bindings.
   implementation_paths:
@@ -5073,16 +5079,17 @@ capabilities:
     - T-003bf/Role source selection
     - T-003bg/Failed library units
     - T-003bh/Required methods
-    source_revision: T-003bh checkpoint
+    - T-003bi/Method signatures
+    source_revision: T-003bi checkpoint
   limitations:
-  - Required methods check names on the declaration only. They do not verify inherited members, argument types or behavior.
+  - Exact checks use resolved type text on declared non-generic methods. They do not establish subtype compatibility, type identity across libraries, inherited behavior or default values.
   - Import checks cover failed discovery units. Full transitive build validation remains separate.
   - Explicit template variables accept resolved public identity. Automatic schema UI reuse and signature
     compatibility review remain open.
   blockers: []
   remaining_tasks:
   - Validate declared capabilities and reuse compatible shared components during schema-driven generation.
-  next_action: Verify explicit method signature requirements in T-003bi. Schema-driven component reuse remains open.
+  next_action: Add validated pinned profile roles in T-003bj. Schema-driven component reuse remains open.
 - id: E07
   name: Core-First Implementation
   specification_refs:
