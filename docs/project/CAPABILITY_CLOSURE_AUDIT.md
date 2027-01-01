@@ -119,7 +119,7 @@ The entries below are counts of stable registry identifiers, including section-l
 | E03 | 4 | 1 | 1 | 0 | 3 |
 | E04 | 3 | 0 | 0 | 0 | 3 |
 | E05 | 5 | 2 | 2 | 3 | 3 |
-| E06 | 11 | 10 | 9 | 1 | 1 |
+| E06 | 12 | 11 | 9 | 1 | 1 |
 | E07 | 9 | 7 | 7 | 2 | 2 |
 | E08 | 6 | 2 | 2 | 1 | 4 |
 | E09 | 3 | 0 | 0 | 0 | 3 |

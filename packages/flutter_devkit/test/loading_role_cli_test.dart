@@ -191,6 +191,74 @@ api_widget_roles:
     },
   );
 
+  Future<Map> validateDefaults(int expected) async {
+    final before = snapshot();
+    final result = await cli(['core', 'validate'], expected);
+    expect(snapshot(), before);
+    return result['data'] as Map;
+  }
+
+  test(
+    'core validate distinguishes undeclared and incompatible defaults',
+    () async {
+      final config = file('devkit.yaml');
+      config.writeAsStringSync('''
+api_widget_roles:
+  list: {retry: pending_view}
+  form: {error: absent}
+''', mode: FileMode.append);
+      final data = await validateDefaults(3);
+      expect(data['roles'].single['status'], 'resolved');
+      expect(data['api_widget_roles'], [
+        {
+          'role': 'absent',
+          'slots': ['form.error'],
+          'status': 'unconfigured',
+        },
+        {
+          'role': 'pending_view',
+          'slots': ['list.retry'],
+          'status': 'incompatible',
+        },
+      ]);
+    },
+  );
+
+  test('core validate preserves conflicts, export ambiguity and recovery', () async {
+    final config = file('devkit.yaml');
+    final base = config.readAsStringSync();
+    config.writeAsStringSync(
+      '${base}api_widget_roles: {list: {retry: pending_view, loading: pending_view}}\n',
+    );
+    final conflict = await validateDefaults(3);
+    expect(conflict['api_widget_roles'].single['status'], 'conflicting_slots');
+    config.writeAsStringSync('''${base}api_widget_roles:
+  list: {loading: pending_view}
+  form: {error: pending_view}
+''');
+    write('lib/other.dart', "export 'src/panel.dart';");
+    final ambiguous = await validateDefaults(3);
+    expect(ambiguous['api_widget_roles'].single['status'], 'ambiguous_import');
+    file('lib/other.dart').deleteSync();
+    final restored = await validateDefaults(0);
+    expect(restored['api_widget_roles'], [
+      {
+        'role': 'pending_view',
+        'slots': ['form.error', 'list.loading'],
+        'status': 'resolved',
+      },
+    ]);
+  });
+
+  test(
+    'core validate leaves the report unchanged without API defaults',
+    () async {
+      final report = await validateDefaults(0);
+      expect(report, isNot(contains('api_widget_roles')));
+      expect(report['symbols'].single, isNot(contains('compatible_roles')));
+    },
+  );
+
   test('project roles are applied by slot and isolated by kind', () async {
     file('devkit.yaml').writeAsStringSync('''
 api_widget_roles:

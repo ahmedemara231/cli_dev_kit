@@ -5100,6 +5100,12 @@ capabilities:
       and check selected public contracts before generation.
     specification_section: 17
     status: implemented_unverified
+  - id: E06.12
+    requirement: Validate default list and form widget roles against the
+      actual public constructor contracts without generating files. Preserve
+      missing, ambiguous, conflicting and incompatible diagnostics.
+    specification_section: 17
+    status: implemented_unverified
   acceptance_criteria:
   - Resolve logical roles by exported identity, enforce contracts and surface missing or ambiguous bindings.
   implementation_paths:
@@ -5158,7 +5164,8 @@ capabilities:
     - T-003by/Action WIP
     - T-003bz/Widget defaults WIP
     - T-003ca/Widget impact
-    source_revision: T-003ca widget impact checkpoint
+    - T-003cb/Validation WIP
+    source_revision: T-003cb validation checkpoint
   limitations:
   - Exact checks use resolved type text on declared non-generic methods, static fields and top-level variables. They do not establish subtype compatibility, type identity across libraries, inherited behavior or default values.
   - Import checks cover failed discovery units. Full transitive build validation remains separate.

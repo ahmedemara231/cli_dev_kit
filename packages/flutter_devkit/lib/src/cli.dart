@@ -4330,7 +4330,17 @@ final class DevKitCli {
       );
     }
     final config = _effectiveConfig(project);
-    final report = await InfrastructureService(project, config).discover();
+    final service = InfrastructureService(project, config);
+    final widgets = verb == 'validate' && config.containsKey('api_widget_roles')
+        ? WidgetRoleContracts(
+            normalizeApiWidgetRoles(config['api_widget_roles']),
+          )
+        : null;
+    final report = widgets == null
+        ? await service.discover()
+        : await service.discoverForClassContracts(widgets.checks);
+    final widgetRoles = widgets?.assess(report);
+    if (widgetRoles != null) report['api_widget_roles'] = widgetRoles;
     final findings = (report['findings'] as List).cast<Map>();
     final roles = (report['roles'] as List).cast<Map>();
     if (verb == 'find') {
@@ -4354,7 +4364,8 @@ final class DevKitCli {
       return _Result.ok(data);
     }
     if (verb == 'validate' &&
-        roles.any((role) => role['status'] != 'resolved')) {
+        (roles.any((role) => role['status'] != 'resolved') ||
+            widgetRoles?.any((role) => role['status'] != 'resolved') == true)) {
       return _Result.error(
         3,
         'validation_failed',
@@ -5643,18 +5654,10 @@ final class DevKitCli {
         final action = slots['retry'] ?? slots['submit'];
         final dependencies = _flutterDependencies(project);
         final service = catalog.load(contract);
-        final roles = <String>{?loading, ?empty, ?submitting, ?error, ?success};
-        if (action != null && roles.contains(action)) {
-          throw const FormatException(
-            'Select separate action and status roles.',
-          );
-        }
-        final widgets = roles.isEmpty && action == null
+        final checks = WidgetRoleContracts({kind: slots}).checks;
+        final widgets = checks.isEmpty
             ? const <String, ({String name, String importUri})>{}
-            : await CoreBindings(project, config).resolveClassContracts({
-                for (final role in roles) role: supportsStatusWidget,
-                if (action != null) action: supportsActionWidget,
-              });
+            : await CoreBindings(project, config).resolveClassContracts(checks);
         final files = service.render(
           operation,
           local.rest[1],

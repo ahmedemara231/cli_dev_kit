@@ -774,6 +774,12 @@ Use separate logical roles for actions and status widgets.
 
 Declare defaults in a pinned profile or `devkit.yaml` to reuse shared
 widgets without repeating flags. Each entry names an infrastructure role.
+Run `core validate --json` to check all configured defaults without writing
+files. The `api_widget_roles` result lists each role, its slots and the
+consumer check. An undeclared role is `unconfigured`. A resolved class
+that cannot fill its slots is `incompatible`. Role discovery keeps its own
+status so ambiguous declarations and exports remain visible.
+
 The project overrides individual profile entries and command flags override
 the corresponding project or profile entry. The selected roles must resolve
 in the project's discovery roots. A missing selection stops generation.
